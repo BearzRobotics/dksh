@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 const std = @import("std");
 
 // The version lives in build.zig.zon and nowhere else in the code.

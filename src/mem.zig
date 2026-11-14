@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Process-wide allocator. It is garbage collected (see gc.zig, which also
 //! explains how this differs from the reference counting sketched in SPEC 5.3),
 //! so nothing is ever freed by hand.

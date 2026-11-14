@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Our own `fnmatch` and filename globbing (SPEC 4.2). Backslash escapes the
 //! next pattern character, which is how quoted text is kept literal.
 

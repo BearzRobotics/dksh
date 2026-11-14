@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! JSON for `jsonParse` / `jsonStringify`. Objects become maps, so key order
 //! is preserved; integers that fit become `int`, everything else `float`.
 

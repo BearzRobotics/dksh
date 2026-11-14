@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Prompt strings: bash-style `PS1`/`PS2` escapes plus dksh interpolation.
 //!
 //! A template goes through two steps:

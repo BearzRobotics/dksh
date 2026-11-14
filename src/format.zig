@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! `printf` / `sprintf` with C format strings (SPEC 7.3). `%n` is rejected, and
 //! a conversion that does not match its argument's type is an error.
 

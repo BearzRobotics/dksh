@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Tab completion (SPEC 6.2): commands, files, variables and members.
 
 const std = @import("std");

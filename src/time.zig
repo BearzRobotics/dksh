@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Local time from `/etc/localtime` (TZif) and POSIX TZ rules, plus a
 //! `strftime` subset (SPEC 4.2). No libc, no locale.
 

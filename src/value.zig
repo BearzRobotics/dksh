@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Runtime values (SPEC 5.3).
 
 const std = @import("std");

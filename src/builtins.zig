@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Built-in commands (SPEC 7.1) and the standard library (SPEC 7.2).
 
 const std = @import("std");

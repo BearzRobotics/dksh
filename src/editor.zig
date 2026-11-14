@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Interactive line editor on raw termios (SPEC 6.1): Emacs keys, multi-line
 //! editing, shared history, Ctrl-R search, prefix history search, and a hook
 //! for tab completion.

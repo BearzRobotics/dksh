@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Recursive-descent parser for both command mode and expression mode
 //! (SPEC 5.1). The lexer is folded into the parser because the two modes
 //! tokenize the same bytes differently and only the parser knows which applies.

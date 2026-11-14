@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! The interactive loop: prompt, read, run (SPEC 6).
 
 const std = @import("std");

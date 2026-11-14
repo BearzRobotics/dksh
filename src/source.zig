@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Loaded source files and source-located diagnostics (SPEC 5.8).
 
 const std = @import("std");

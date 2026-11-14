@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Job control (SPEC 6.5): process groups, terminal ownership, stopped jobs.
 //!
 //! Job control is only active in an interactive shell. In scripts every

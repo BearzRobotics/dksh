@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Tree-walking interpreter for statements and expressions (SPEC 4).
 
 const std = @import("std");

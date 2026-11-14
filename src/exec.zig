@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Running commands: word expansion, pipelines, redirections and capture
 //! (SPEC 5.5, 5.6). Job control layers on top in `jobs.zig`.
 
