@@ -739,6 +739,21 @@ sleep 10 &                       # run in the background
 - `cmd &` runs in the background.
 - A standalone `}` word always ends a command; quote it to pass a brace: `echo '}'`.
 
+### Value pipe `|>`
+
+`|` connects processes with bytes. `|>` passes a *value* to a function, in the
+same process (no fork), so arrays, maps and objects stay intact. `x |> f(a)` is
+`f(x, a)`, and `x |> f` is `f(x)`. A chain may continue on the next line when
+it starts with `|>`.
+
+```dksh
+var ifs = $(ip -j addr) |> jsonParse()          # external JSON tool into values
+var names = ifs
+  |> filter(fn(i) { return i.operstate == "UP" })
+  |> map(fn(i) { return i.ifname })
+print(names)
+```
+
 ### Redirection
 
 | Form | Meaning |

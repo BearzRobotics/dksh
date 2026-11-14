@@ -638,7 +638,8 @@ pub const Parser = struct {
     /// Parse `lvalue op expr`, `lvalue++` or a call expression statement.
     fn parseAssignOrCall(p: *Parser) ParseError!Stmt {
         const start = p.pos;
-        const target = try p.parsePostfix();
+        var target = try p.parsePostfix();
+        target = try p.parsePipeTail(start, target);
         p.skipWs();
         const c = p.peekc();
         const c1 = p.at(1);
@@ -1081,9 +1082,37 @@ pub const Parser = struct {
         return p.parseTernary();
     }
 
+    /// Value pipe: `x |> f(a)` is `f(x, a)` and `x |> f` is `f(x)`. It runs
+    /// in-process (no fork) and leaves the byte-stream `|` alone. A chain may
+    /// continue on the next line when that line starts with `|>`.
+    fn parsePipeTail(p: *Parser, start: usize, first: *Expr) ParseError!*Expr {
+        var lhs = first;
+        while (true) {
+            const save = p.pos;
+            p.skipNewlines();
+            if (!p.startsWith("|>")) {
+                p.pos = save;
+                break;
+            }
+            p.pos += 2;
+            p.skipNewlines();
+            if (p.eof()) return p.fail(p.pos, "unexpected end of input after `|>`", .{});
+            const rhs = try p.parsePostfix();
+            var args: std.ArrayList(*Expr) = .empty;
+            args.append(mem.gpa, lhs) catch oom();
+            var callee = rhs;
+            if (rhs.kind == .call) {
+                callee = rhs.kind.call.callee;
+                args.appendSlice(mem.gpa, rhs.kind.call.args) catch oom();
+            }
+            lhs = p.newExpr(start, .{ .call = .{ .callee = callee, .args = args.items } });
+        }
+        return lhs;
+    }
+
     fn parseTernary(p: *Parser) ParseError!*Expr {
         const start = p.pos;
-        const c = try p.parseBinary(0);
+        const c = try p.parsePipeTail(start, try p.parseBinary(0));
         p.skipWs();
         if (p.peekc() == '?') {
             p.pos += 1;

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Value pipe `|>`: `x |> f(a)` calls `f(x, a)` in-process; `|` is unchanged.
+
 ## 0.0.1
 
 First tagged release. Everything in [SPEC.md](SPEC.md) is implemented.

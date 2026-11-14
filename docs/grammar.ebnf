@@ -67,3 +67,5 @@ string       = '"' { dqPart } '"' | "'" text "'" | '"""' { dqPart | newline } '"
 dqPart       = text | escape | "$" name | "${" expr "}" | "$(" commandList ")" ;
 escape       = "\n" | "\t" | "\r" | "\0" | "\e" | "\\" | '\"' | "\$" | "\u{" hex+ "}" ;
 name         = ( letter | "_" ) , { letter | digit | "_" } ;
+
+(* value pipe, expression level, lowest precedence: expr "|>" call-or-name  ==  call with expr as first argument *)
