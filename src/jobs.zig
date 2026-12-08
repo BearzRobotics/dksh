@@ -29,7 +29,6 @@ const Job = struct {
 };
 
 var table: std.ArrayList(*Job) = .empty;
-var next_id: u32 = 1;
 var shell_pgid: sys.pid_t = 0;
 var tty_fd: sys.fd_t = 0;
 var shell_modes: ?linux.termios = null;
@@ -113,8 +112,12 @@ fn restoreShellModes() void {
 
 fn newJob(pids: []const sys.pid_t, pgid: sys.pid_t, cmd: []const u8, state: State) *Job {
     const j = mem.gpa.create(Job) catch @panic("out of memory");
+    // One more than the highest in use, so that foreground commands, which
+    // are forgotten when they end, do not use up the numbers.
+    var id: u32 = 1;
+    for (table.items) |other| id = @max(id, other.id + 1);
     j.* = .{
-        .id = next_id,
+        .id = id,
         .pgid = pgid,
         .pids = mem.gpa.dupe(sys.pid_t, pids) catch @panic("out of memory"),
         .done = mem.gpa.alloc(bool, pids.len) catch @panic("out of memory"),
@@ -122,7 +125,6 @@ fn newJob(pids: []const sys.pid_t, pgid: sys.pid_t, cmd: []const u8, state: Stat
         .state = state,
     };
     @memset(j.done, false);
-    next_id += 1;
     table.append(mem.gpa, j) catch @panic("out of memory");
     return j;
 }
@@ -134,7 +136,6 @@ fn remove(j: *Job) void {
             break;
         }
     }
-    if (table.items.len == 0) next_id = 1;
 }
 
 fn spanText(span: ast.Span) []const u8 {
@@ -147,15 +148,27 @@ fn spanText(span: ast.Span) []const u8 {
 /// Wait for a job's processes. Returns its status, or 128+sig if it stopped.
 /// `codes`, when long enough, gets the status of each process.
 fn waitJob(ip: *Interp, j: *Job, codes: []u8) u8 {
+    return waitProcesses(ip, j, codes, false);
+}
+
+/// `breakable`: the processes are not in the foreground, so Ctrl-C reaches
+/// only the shell, which stops waiting and leaves the job as it is.
+fn waitProcesses(ip: *Interp, j: *Job, codes: []u8, breakable: bool) u8 {
     _ = ip;
     var status: u8 = 0;
     var stopped_at: ?usize = null;
     for (j.pids, 0..) |pid, i| {
         if (j.done[i]) continue;
-        const r = sys.waitpid(pid, linux.W.UNTRACED) catch {
-            j.done[i] = true;
-            continue;
-        };
+        const r: sys.WaitResult = if (breakable)
+            (sys.waitpidOrInterrupt(pid, linux.W.UNTRACED) catch {
+                j.done[i] = true;
+                continue;
+            }) orelse return 130
+        else
+            sys.waitpid(pid, linux.W.UNTRACED) catch {
+                j.done[i] = true;
+                continue;
+            };
         if (linux.W.IFSTOPPED(r.status)) {
             stopped_at = i;
             j.status = sys.exitStatus(r.status);
@@ -295,7 +308,6 @@ pub fn reapAndReport() void {
             _ = table.orderedRemove(i);
         } else i += 1;
     }
-    if (table.items.len == 0) next_id = 1;
 }
 
 fn parseSpec(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!?*Job {
@@ -341,7 +353,7 @@ pub fn disownCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
 pub fn waitCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     if (spec != null) {
         const j = (try parseSpec(ip, spec, span)) orelse return 0;
-        const st = waitJob(ip, j, &.{});
+        const st = waitProcesses(ip, j, &.{}, true);
         if (j.state == .done) remove(j);
         return st;
     }
@@ -352,7 +364,8 @@ pub fn waitCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
             _ = table.orderedRemove(0);
             continue;
         }
-        st = waitJob(ip, j, &.{});
+        st = waitProcesses(ip, j, &.{}, true);
+        if (j.state == .running) break; // Ctrl-C
         remove(j);
     }
     return st;

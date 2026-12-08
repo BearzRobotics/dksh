@@ -1044,7 +1044,8 @@ sleep 10 &                       # run in the background
   pipeline run by this shell (not one inside `$( )`). A single command does not
   change it.
 - `a && b` runs `b` only if `a` succeeded, `a || b` only if it failed.
-- `cmd &` runs in the background.
+- `cmd &` runs in the background. The `&` ends the command, so
+  `make & echo started` is two.
 - A standalone `}` word always ends a command; quote it to pass a brace: `echo '}'`.
 
 ### Value pipe `|>`

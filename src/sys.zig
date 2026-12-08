@@ -126,6 +126,18 @@ pub fn setpgid(pid: pid_t, pgid: pid_t) void {
 
 pub const WaitResult = struct { pid: pid_t, status: u32 };
 
+/// Like `waitpid`, but null when Ctrl-C arrives first (interactive shell).
+pub fn waitpidOrInterrupt(pid: pid_t, flags: u32) Error!?WaitResult {
+    while (true) {
+        if (interrupt_reads and signals.interruptPending()) return null;
+        var st: i32 = 0;
+        const rc = linux.waitpid(pid, &st, flags);
+        if (linux.errno(rc) == .INTR) continue;
+        const r = try check(rc);
+        return .{ .pid = @intCast(r), .status = @bitCast(st) };
+    }
+}
+
 /// Wait for `pid` (or any child with -1). Retries on EINTR.
 pub fn waitpid(pid: pid_t, flags: u32) Error!WaitResult {
     while (true) {

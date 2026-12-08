@@ -15,6 +15,16 @@
   it, and could not stop a loop of the shell's own at all.
 - Fixed: `list[f()] += 1` called `f()` twice.
 - Fixed: dksh aborted at startup under a small `ulimit -v`.
+- Fixed: a list or map that holds itself, or is nested very deeply, crashed
+  `print`, `==` and `json.stringify`.
+- Fixed: `exit` in a sourced file ended only the file.
+- Fixed: `a & b` on one line was a syntax error.
+- Fixed: `wait` could not be stopped with Ctrl-C; foreground commands used up
+  job numbers.
+- Fixed: environment names with `=` in them and values with a zero byte are
+  now errors.
+- `|`, `&&` and redirections after a block, redirecting a call, and
+  `cmd | while ...` now say what is wrong.
 - Fixed at the prompt: wide characters and two-line prompts misplaced the
   cursor; arguments such as `("a", 1)` were colored as missing commands.
 - **The whole Kitty graphics protocol** (kitty-zig 0.2.0): transfer by file,

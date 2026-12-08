@@ -33,7 +33,7 @@ the help text, `edit` and the terminal work fall is proposed.
 | 10 | Terminal (done, 0.4.0; the whole graphics protocol added after phase 12) | `term`, detection, widgets, help TUI, graphics, history search | terminal |
 | 11 | Editor support (done) | language server; highlighting file (`.lsh`) for Microsoft Edit | terminal |
 | 12 | Documentation check (done) | every document read against the shell and brought up to date | |
-| 13 | Bug hunt | find and fix | |
+| 13 | Bug hunt (done) | find and fix | |
 | 14 | Usable release | | |
 
 The owner added phases 11 to 14 on 2026-12-07; phase 14 is a release as well.
@@ -54,23 +54,15 @@ Second wave of stages.
 - Description files: util-core has them on an unreleased branch; util-unix has
   none yet. dksh reads format version 1.
 
-## Known problems for phase 13
+## After phase 13
 
-- At the prompt, Ctrl-C ends the current command but not the loop around it.
-- Under `ulimit -v` below about 256 MB, dksh aborts at startup: the collector
-  cannot reserve its heap.
-- `if (test -d x)` is read as an expression and fails to parse.
-- `cmd || break` and `cmd || continue` fail with "command not found", with no hint.
-- `break` and `continue` outside a loop are accepted, also by `-n`.
-  `dksh -c 'echo a; break; echo b'` ends after `a` with status 0. In a function
-  they end the caller's loop:
-  `while (true) { fn f() { break }; f(); print("x") }` prints nothing and ends.
-- A hint shows an internal name: `dksh -c 'var a = ["x"] |> where(.size > 1)'`
-  says ``help: write `len(\x00item)` ``.
-- `%=` does not exist: after `var a = 1`, `a %= 2` is "command not found: a",
-  with no hint, and `-n` accepts it.
-- Question, not clearly a bug: `|` binds looser than `&`, `^` and `orelse`
-  (SPEC 5.11). In Zig they share one level. `-c 'print(6 & 3 | 4)'` and its like
-  agree, but `print(4 | 1 & 3)` is 5 here and 1 in Zig.
-- The line editor counts one column per character, so wide characters can
-  misplace the cursor on the input line, although `width()` knows better.
+Fixed in phase 13: see CHANGELOG.md. Left as they are, for the owner to decide:
+
+- Ctrl-Z inside a loop stops the running program, and the loop goes on to its
+  next step (as bash does).
+- There is no `kill %1`: `kill` is the program, which knows no job numbers.
+- A failed command inside a function stops the script even when the call is
+  written `f || true`.
+- `yaml.save` refuses with "BrokenAlias" when a value that other aliases point
+  to was changed.
+- `{echo x}` without spaces is not a block, and the error does not say why.

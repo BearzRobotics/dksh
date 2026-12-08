@@ -6,7 +6,7 @@
    tests/docs.py has a case for every production here. *)
 
 program      = { terminator } , { statement , ( terminator | EOF ) , { terminator } } ;
-terminator   = newline | ";" ;
+terminator   = newline | ";" ;                   (* the "&" of a commandList also ends it *)
 (* A statement that ends in "}" needs no terminator before the next one. *)
 
 statement    = pubDecl | varDecl | unpack | assignment | ifStmt | loop | fnDecl
