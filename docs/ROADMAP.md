@@ -28,7 +28,7 @@ the help text, `edit` and the terminal work fall is proposed.
 | 5 | Tables and formats (done) | tables by default, the `table` and `list` stages, `width()`, YAML, XML | stages, review |
 | 6 | Speed (done) | cheaper scopes and calls; numbered slots were not added (decision 0005) | interpreter |
 | 7 | Debugger (done) | `--debug`, `breakpoint()`, gdb/lldb commands | debugging |
-| 8 | Hints (done) | `help:` lines, `--explain` | debugging |
+| 8 | Hints (done, 0.3.0) | `help:` lines, `--explain` | debugging |
 | 9 | Flowchart | ASCII and SVG | debugging |
 | 10 | Terminal | `term`, detection, widgets, help TUI, graphics, history search | terminal |
 | 11 | Editor support | language server; highlighting file (`.lsh`) for Microsoft Edit | terminal |

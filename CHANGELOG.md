@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **Error codes and hints:** common mistakes show a code and, when the fix is
   likely, a `help:` line: similar names, wrong argument counts, and bash habits
