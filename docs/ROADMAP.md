@@ -59,3 +59,4 @@ Second wave of stages.
 - At the prompt, Ctrl-C ends the current command but not the loop around it.
 - Under `ulimit -v` below about 256 MB, dksh aborts at startup: the collector
   cannot reserve its heap.
+- `if (test -d x)` is read as an expression and fails to parse.
