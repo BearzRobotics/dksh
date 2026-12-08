@@ -6,6 +6,7 @@
 const std = @import("std");
 const colors = @import("colors.zig");
 const source = @import("source.zig");
+const terminfo = @import("terminfo.zig");
 const linux = std.os.linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -303,13 +304,46 @@ fn readKey() Key {
     }
 }
 
+/// What the database says the sequence is, else what it usually is.
 fn readEscape() Key {
-    const b = readByte(60) orelse return .{ .alt = 27 };
+    sequence[0] = 27;
+    sequence_len = 1;
+    const usual = usualEscape();
+    const name = terminfo.keyName(sequence[0..sequence_len]) orelse return usual;
+    const named = [_]struct { []const u8, Key }{
+        .{ "up", .up },     .{ "down", .down }, .{ "left", .left },     .{ "right", .right },
+        .{ "home", .home }, .{ "end", .end },   .{ "delete", .delete },
+    };
+    for (named) |k| {
+        if (std.mem.eql(u8, name, k[0])) return k[1];
+    }
+    return .{ .alt = 0 };
+}
+
+var sequence: [16]u8 = undefined;
+var sequence_len: usize = 0;
+
+fn escapeByte() ?u8 {
+    const b = readByte(60) orelse return null;
+    if (sequence_len < sequence.len) {
+        sequence[sequence_len] = b;
+        sequence_len += 1;
+    }
+    return b;
+}
+
+fn usualEscape() Key {
+    const b = escapeByte() orelse return .{ .alt = 27 };
     if (b == '[') {
         var params: [8]u8 = undefined;
         var n: usize = 0;
         while (true) {
-            const c = readByte(60) orelse return .{ .alt = '[' };
+            const c = escapeByte() orelse return .{ .alt = '[' };
+            // The Linux console's F1 to F5 are ESC [ [ A to E.
+            if (c == '[' and n == 0) {
+                _ = escapeByte();
+                return .{ .alt = 0 };
+            }
             if ((c >= '0' and c <= '9') or c == ';' or c == '?') {
                 if (n < params.len) {
                     params[n] = c;
@@ -338,7 +372,7 @@ fn readEscape() Key {
         }
     }
     if (b == 'O') {
-        const c = readByte(60) orelse return .{ .alt = 'O' };
+        const c = escapeByte() orelse return .{ .alt = 'O' };
         return switch (c) {
             'H' => .home,
             'F' => .end,
@@ -351,9 +385,9 @@ fn readEscape() Key {
     }
     if (b == '_') {
         // A late graphics answer: ESC _ G ... ESC \.
-        const first = readByte(60) orelse return .{ .alt = '_' };
+        const first = escapeByte() orelse return .{ .alt = '_' };
         var last = first;
-        while (readByte(60)) |c| {
+        while (escapeByte()) |c| {
             if (last == 27 and c == '\\') break;
             last = c;
         }
@@ -479,6 +513,8 @@ fn layout(st: *State, width: usize, prompt_w: usize, cont_w: usize) Layout {
 fn suggestion(st: *State) []const u8 {
     const text = st.buf.items;
     if (!st.hooks.colors or !st.show_ghost or text.len == 0 or st.cursor != text.len) return "";
+    // Without colors it would look like something typed.
+    if (terminfo.colorCount() == 0) return "";
     if (std.mem.indexOfScalar(u8, text, '\n') != null) return "";
     var i = history.items.len;
     while (i > 0) {
@@ -492,8 +528,8 @@ fn suggestion(st: *State) []const u8 {
 fn refresh(st: *State) void {
     const width = termWidth();
     var out: std.ArrayList(u8) = .empty;
-    if (st.rows_above_cursor > 0) out.print(mem.gpa, "\x1b[{d}A", .{st.rows_above_cursor}) catch {};
-    out.appendSlice(mem.gpa, "\r\x1b[J") catch {};
+    if (st.rows_above_cursor > 0) out.appendSlice(mem.gpa, terminfo.up(st.rows_above_cursor)) catch {};
+    out.print(mem.gpa, "\r{s}", .{terminfo.clearToEnd()}) catch {};
     out.appendSlice(mem.gpa, stripMarkers(st.prompt)) catch {};
     const text = st.buf.items;
     var col: usize = visibleWidth(st.prompt);
@@ -544,9 +580,9 @@ fn refresh(st: *State) void {
             out.print(mem.gpa, "{s}{s}\x1b[0m", .{ on(.suggestion), st.ghost }) catch {};
         } else st.ghost = "";
     }
-    if (lay.end_row > lay.cur_row) out.print(mem.gpa, "\x1b[{d}A", .{lay.end_row - lay.cur_row}) catch {};
+    if (lay.end_row > lay.cur_row) out.appendSlice(mem.gpa, terminfo.up(lay.end_row - lay.cur_row)) catch {};
     out.appendSlice(mem.gpa, "\r") catch {};
-    if (lay.cur_col > 0) out.print(mem.gpa, "\x1b[{d}C", .{lay.cur_col}) catch {};
+    if (lay.cur_col > 0) out.appendSlice(mem.gpa, terminfo.right(lay.cur_col)) catch {};
     st.rows_above_cursor = lay.cur_row;
     sys.write(1, out.items);
 }
@@ -700,7 +736,8 @@ fn drawSearch(query: []const u8, found: []const usize, selected: usize, filter: 
     if (filter.folder != null) put(&head, "  [this folder]");
     if (filter.session) put(&head, "  [this session]");
     if (filter.succeeded) put(&head, "  [succeeded]");
-    put(&out, "\r\x1b[J");
+    put(&out, "\r");
+    put(&out, terminfo.clearToEnd());
     put(&out, head.items[0..term.prefix(head.items, cols -| 1)]);
     const top = if (selected >= rows) selected + 1 - rows else 0;
     var lines: usize = 0;
@@ -708,7 +745,7 @@ fn drawSearch(query: []const u8, found: []const usize, selected: usize, filter: 
         if (lines == rows) break;
         const line = mem.print("{s}{s}", .{ if (i == selected) "> " else "  ", term.clean(history.items[at], false) });
         put(&out, "\r\n");
-        if (i == selected and colored) put(&out, "\x1b[7m");
+        if (i == selected and colored) put(&out, terminfo.reverse());
         put(&out, line[0..term.prefix(line, cols -| 1)]);
         if (i == selected and colored) put(&out, "\x1b[0m");
         lines += 1;
@@ -723,9 +760,16 @@ fn drawSearch(query: []const u8, found: []const usize, selected: usize, filter: 
     put(&out, hint[0..term.prefix(hint, cols -| 1)]);
     if (colored) put(&out, "\x1b[0m");
     lines += 1;
-    put(&out, mem.print("\x1b[{d}A\r", .{lines}));
-    if (cursor_col > 0) put(&out, mem.print("\x1b[{d}C", .{cursor_col}));
+    put(&out, terminfo.up(lines));
+    put(&out, "\r");
+    if (cursor_col > 0) put(&out, terminfo.right(cursor_col));
     sys.write(1, out.items);
+}
+
+/// From the start of this line to the end of the screen.
+fn clearBelow() void {
+    sys.write(1, "\r");
+    sys.write(1, terminfo.clearToEnd());
 }
 
 /// Search the history in a list under the prompt. Returns the key that ended
@@ -737,7 +781,7 @@ fn reverseSearch(st: *State) ?Key {
     var filter: Filter = .{};
     var selected: usize = 0;
     // Start from the top of what is drawn, so the list has one place.
-    if (st.rows_above_cursor > 0) sys.write(1, mem.print("\x1b[{d}A", .{st.rows_above_cursor}));
+    if (st.rows_above_cursor > 0) sys.write(1, terminfo.up(st.rows_above_cursor));
     st.rows_above_cursor = 0;
     while (true) {
         const found = search(query.items, filter);
@@ -769,38 +813,38 @@ fn reverseSearch(st: *State) ?Key {
                 'g', 'c' => break,
                 else => {
                     setBuffer(st, chosen orelse saved);
-                    sys.write(1, "\r\x1b[J");
+                    clearBelow();
                     return key;
                 },
             },
             .tab => {
                 setBuffer(st, chosen orelse saved);
-                sys.write(1, "\r\x1b[J");
+                clearBelow();
                 return .{ .char = 0 };
             },
             .enter => {
                 if (chosen == null) continue;
                 setBuffer(st, chosen.?);
-                sys.write(1, "\r\x1b[J");
+                clearBelow();
                 return null;
             },
             // A lone Escape.
             .alt => |c| {
                 if (c == 27) break;
                 setBuffer(st, chosen orelse saved);
-                sys.write(1, "\r\x1b[J");
+                clearBelow();
                 return key;
             },
             .eof => break,
             else => {
                 setBuffer(st, chosen orelse saved);
-                sys.write(1, "\r\x1b[J");
+                clearBelow();
                 return key;
             },
         }
     }
     setBuffer(st, saved);
-    sys.write(1, "\r\x1b[J");
+    clearBelow();
     return .{ .char = 0 };
 }
 
@@ -823,7 +867,7 @@ fn showCandidates(st: *State, items: []const Item) void {
     const width = termWidth();
     const lay = layout(st, width, visibleWidth(st.prompt), visibleWidth(st.cont));
     var out: std.ArrayList(u8) = .empty;
-    if (lay.end_row > lay.cur_row) out.print(mem.gpa, "\x1b[{d}B", .{lay.end_row - lay.cur_row}) catch {};
+    if (lay.end_row > lay.cur_row) out.appendSlice(mem.gpa, terminfo.down(lay.end_row - lay.cur_row)) catch {};
     out.appendSlice(mem.gpa, "\r\n") catch {};
     var maxw: usize = 0;
     for (items) |it| maxw = @max(maxw, visibleWidth(it.shown));
@@ -881,7 +925,20 @@ fn transpose(st: *State) void {
 }
 
 /// Read one (possibly multi-line) command. Null means end of input.
+/// Where the line cannot be edited in place, the terminal's own line editing.
+fn readCooked(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]const u8 {
+    sys.write(1, stripMarkers(prompt));
+    var text = readPlain() orelse return null;
+    while (!hooks.isComplete(hooks.ctx, text)) {
+        sys.write(1, stripMarkers(cont_prompt));
+        const more = readPlain() orelse break;
+        text = mem.print("{s}\n{s}", .{ text, more });
+    }
+    return text;
+}
+
 pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]const u8 {
+    if (sys.isatty(0) and !terminfo.editable()) return readCooked(prompt, cont_prompt, hooks);
     if (!enterRaw()) {
         // Not a terminal: plain buffered read.
         sys.write(1, stripMarkers(prompt));
@@ -977,7 +1034,7 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
                 'y' => insertText(&st, st.kill),
                 't' => transpose(&st),
                 'l' => {
-                    sys.write(1, "\x1b[H\x1b[2J");
+                    sys.write(1, terminfo.clear());
                     st.rows_above_cursor = 0;
                 },
                 'p' => historyUp(&st),

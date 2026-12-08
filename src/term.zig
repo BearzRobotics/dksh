@@ -10,6 +10,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const signals = @import("signals.zig");
 const width = @import("width.zig");
+const terminfo = @import("terminfo.zig");
 
 // ============================================================ the session
 
@@ -37,8 +38,9 @@ const handled = [_]linux.SIG{ .INT, .QUIT, .TERM, .HUP, .PIPE, .ALRM, .USR1, .US
 var previous: [handled.len]linux.Sigaction = undefined;
 var installed: [handled.len]bool = @splat(false);
 
-const enter_screen = "\x1b[?1049h\x1b[H\x1b[2J\x1b[?25l";
-const leave_screen = "\x1b[0m\x1b[?25h\x1b[?1049l";
+// Looked up when a session opens, so that a signal only has to write them.
+var enter_screen: []const u8 = "";
+var leave_screen: []const u8 = "";
 
 fn sessionModes() linux.termios {
     var t = original;
@@ -171,7 +173,7 @@ pub fn begin(screen: bool, interactive: bool) bool {
         screens = 0;
         paused = false;
     }
-    if (screen and !sys.isatty(1)) return false;
+    if (screen and (!sys.isatty(1) or !terminfo.drawable())) return false;
     if (depth == 0) {
         if (!hasInput()) return false;
         if (linux.errno(linux.tcgetattr(0, &original)) != .SUCCESS) return false;
@@ -188,6 +190,8 @@ pub fn begin(screen: bool, interactive: bool) bool {
     if (screen) {
         screens += 1;
         if (screens == 1) {
+            enter_screen = terminfo.enterScreen();
+            leave_screen = terminfo.leaveScreen();
             image_mark = images.items.len;
             sys.write(tty_out, enter_screen);
         }
@@ -247,13 +251,13 @@ pub fn unpause() void {
 pub fn lineModes() void {
     if (!open() or paused) return;
     setModes(original);
-    if (screens > 0) sys.write(tty_out, "\x1b[?25h");
+    if (screens > 0) sys.write(tty_out, terminfo.showCursor());
 }
 
 pub fn keyModes() void {
     if (!open() or paused) return;
     setModes(sessionModes());
-    if (screens > 0) sys.write(tty_out, "\x1b[?25l");
+    if (screens > 0) sys.write(tty_out, terminfo.hideCursor());
 }
 
 pub fn inScreen() bool {
@@ -323,11 +327,20 @@ fn nextByte(timeout_ms: i32) Byte {
     return readRaw(timeout_ms);
 }
 
+/// The bytes of the escape sequence being read, to look up in terminfo.
+var sequence: [32]u8 = undefined;
+var sequence_len: usize = 0;
+
 fn follow() ?u8 {
-    return switch (nextByte(50)) {
+    const b = switch (nextByte(50)) {
         .byte => |b| b,
-        else => null,
+        else => return null,
     };
+    if (sequence_len < sequence.len) {
+        sequence[sequence_len] = b;
+        sequence_len += 1;
+    }
+    return b;
 }
 
 pub fn milliseconds() i64 {
@@ -409,7 +422,15 @@ fn skipString() void {
     }
 }
 
+/// What the database says the sequence is, else what it usually is.
 fn escape() ?[]const u8 {
+    sequence[0] = 27;
+    sequence_len = 1;
+    const usual = usualEscape();
+    return terminfo.keyName(sequence[0..sequence_len]) orelse usual;
+}
+
+fn usualEscape() ?[]const u8 {
     const b = follow() orelse return "escape";
     if (b == 27) return "escape";
     if (b == '_' or b == 'P' or b == ']') {
@@ -443,6 +464,11 @@ fn escape() ?[]const u8 {
     var n: usize = 0;
     const final = while (true) {
         const c = follow() orelse return if (n == 0) "alt-[" else null;
+        // The Linux console's F1 to F5 are ESC [ [ A to E.
+        if (c == '[' and n == 0) {
+            const f = follow() orelse return null;
+            return if (f >= 'A' and f <= 'E') mem.print("f{d}", .{f - 'A' + 1}) else null;
+        }
         if (c >= 0x40 and c <= 0x7e) break c;
         if (n < params.len) {
             params[n] = c;
@@ -513,7 +539,7 @@ pub fn passthrough() kitty.passthrough.Mode {
 
 /// Does the terminal speak the Kitty graphics protocol? Asked once.
 pub fn hasGraphics(term_name: []const u8, tmux: bool, interactive: bool) bool {
-    if (!hasScreen()) return false;
+    if (!hasScreen() or !terminfo.drawable() or terminfo.forced() != .graphics) return false;
     // These cannot, and some show the question on the screen.
     if (term_name.len == 0 or std.mem.eql(u8, term_name, "dumb") or std.mem.eql(u8, term_name, "linux")) return false;
     mux = if (tmux) .tmux else .none;

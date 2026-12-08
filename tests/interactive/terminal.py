@@ -5,7 +5,7 @@ driven through a pty with a small fake terminal.
     python3 tests/interactive/terminal.py ./zig-out/bin/dksh
 """
 import base64
-import os, shutil, signal, subprocess, sys, tempfile, time
+import os, shutil, signal, struct, subprocess, sys, tempfile, time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -968,6 +968,140 @@ for extra, want in (({"DKSH_COLORS": "heading=4;36"}, True), ({"NO_COLOR": "1", 
     else:
         check("NO_COLOR wins over DKSH_COLORS", b"\x1b[4;36m" not in t.raw and b"\x1b[1;35m" not in t.raw, t.raw[-600:])
     t.close()
+
+# ----------------------------------------------------------------- terminfo
+
+def entry(magic, colors, strings):
+    """A compiled terminfo file (term(5))."""
+    size = 2 if magic == 0o432 else 4
+    names = b"made|a test entry\0"
+    numbers = [-1] * 13 + [colors]
+    table, offsets = b"", [-1] * 400
+    for index, text in strings.items():
+        offsets[index] = len(table)
+        table += text + b"\0"
+    pad = b"\0" if len(names) % 2 else b""
+    return (struct.pack("<6h", magic, len(names), 0, len(numbers), len(offsets), len(table)) + names + pad
+            + b"".join(n.to_bytes(size, "little", signed=True) for n in numbers)
+            + struct.pack("<%dh" % len(offsets), *offsets) + table)
+
+
+DRAW = r"""
+print("level", term.level())
+try {
+    term.screen(fn() {
+        ui.box({width: 12, height: 3})
+        term.moveTo(2, 1)
+        term.write("hi", {fg: "bright-red", bold: true})
+        var k = term.readKey()
+        writeFile("key.txt", str(k))
+    })
+} catch (e) {
+    print(e.message)
+}
+print("end")
+"""
+
+
+def draw(name, key="x", env=None, graphics="no"):
+    if os.path.exists(HOME + "/key.txt"):
+        os.remove(HOME + "/key.txt")
+    t = start(DRAW, env=dict(env or {}, TERM=name), graphics=graphics)
+    if t.expect("hi", 4, where="raw"):
+        t.settle(0.2, 2)
+        t.send(key)
+    code = t.wait()
+    got = open(HOME + "/key.txt").read() if os.path.exists(HOME + "/key.txt") else None
+    return t, code, got
+
+
+have = os.path.exists("/usr/share/terminfo") or os.path.exists("/lib/terminfo")
+check("a terminfo database to test with", have)
+
+t, code, key = draw("xterm-256color", "\x1bOP")
+check("xterm-256color", code == 0 and b"level screen" in t.raw and b"\x1b[?1049h" in t.raw and b"\x1b[1;91m" in t.raw
+      and b"\x1b[?1049l" in t.raw and key == "f1" and restored(t), state(t))
+t.close()
+t, code, key = draw("linux", "\x1b[[B")
+check("linux console", code == 0 and b"level screen" in t.raw and b"?1049" not in t.raw and b"\x1b[1;31m" in t.raw
+      and b"[1;91m" not in t.raw and key == "f2" and t.modes() == (True, True), state(t))
+t.close()
+t, code, key = draw("vt100", "\x1bOA")
+check("vt100 has no colors", code == 0 and b"level screen" in t.raw and b"?1049" not in t.raw and b"\x1b[1mhi" in t.raw
+      and b"[91m" not in t.raw and key == "up" and b"$<" not in t.raw, state(t))
+t.close()
+for name in ("dumb", "unknown"):
+    t, code, key = draw(name)
+    check("%s is text only" % name, code == 0 and b"level text" in t.raw and b"cannot draw a screen" in t.raw
+          and b"end" in t.raw and b"\x1b[?" not in t.raw and key is None, state(t))
+    t.close()
+for label, name, env in (("a TERM nobody knows", "no-such-terminal", {}),
+                         ("no database", "xterm-256color", {"TERMINFO_DIRS": "/nonexistent"}),
+                         ("a TERM that is a path", "../../etc/passwd", {})):
+    t, code, key = draw(name, "\x1b[A", env)
+    check("%s: the usual sequences" % label, code == 0 and b"\x1b[?1049h\x1b[H\x1b[2J\x1b[?25l" in t.raw
+          and b"\x1b[1;91m" in t.raw and key == "up" and restored(t), state(t))
+    t.close()
+for forced, name in (("text", "text"), ("screen", "screen"), ("nonsense", "graphics")):
+    t, code, key = draw("xterm-kitty", env={"DKSH_TERM_LEVEL": forced}, graphics="yes")
+    check("DKSH_TERM_LEVEL=%s" % forced, code == 0 and ("level " + name).encode() in t.raw
+          and (QUERY in t.raw) == (name == "graphics") and (key == "x") == (name != "text"), state(t))
+    t.close()
+
+# Entries of our own, in both number sizes, from TERMINFO and ~/.terminfo.
+for magic, where, letter in ((0o432, "TERMINFO", "m"), (0o1036, "home", "6d")):
+    top = HOME + ("/ti-%o" % magic if where == "TERMINFO" else "/.terminfo")
+    os.makedirs(top + "/" + letter, exist_ok=True)
+    # clear, cup, setaf, kf1
+    made = entry(magic, 8, {5: b"\x1b[2J", 10: b"\x1b[%i%p1%d;%p2%df", 359: b"\x1b[3%p1%dm", 66: b"\x1b[Q"})
+    open(top + "/" + letter + "/made", "wb").write(made)
+    t, code, key = draw("made", "\x1b[Q", {"TERMINFO": top} if where == "TERMINFO" else {})
+    check("an entry from %s" % where, code == 0 and b"\x1b[2;3f" in t.raw and b"\x1b[1;31mhi" in t.raw and key == "f1", state(t))
+    t.close()
+    os.remove(top + "/" + letter + "/made")
+
+# Broken files and things that are not files: the usual sequences, no hang.
+top = HOME + "/ti-bad"
+os.makedirs(top + "/m", exist_ok=True)
+good = entry(0o432, 8, {10: b"\x1b[%i%p1%d;%p2%dH"})
+broken = [good[:5], good[:20], good[:-3], b"\x1a\x01" + b"\xff" * 40, b"x" * 100000, b""]
+for i, data in enumerate(broken):
+    open(top + "/m/made%d" % i, "wb").write(data)
+os.mkfifo(top + "/m/madepipe")
+os.mkdir(top + "/m/madedir")
+for name in ["made%d" % i for i in range(len(broken))] + ["madepipe", "madedir"]:
+    t = start('print("level", term.level())\nterm.screen(fn() { term.write("hi") })', env={"TERM": name, "TERMINFO": top}, graphics="no")
+    code = t.wait(8)
+    check("broken terminfo %s" % name, code == 0 and b"hi" in t.raw, state(t))
+    t.close()
+
+# The prompt.
+def prompt_on(name, env=None):
+    t = Terminal([DKSH], env=dict(ENV, TERM=name, **(env or {})), cwd=HOME, graphics="no")
+    t.expect("$")
+    t.settle()
+    return t
+
+
+for label, name, env in (("dumb", "dumb", {}), ("forced text", "xterm-256color", {"DKSH_TERM_LEVEL": "text"})):
+    t = prompt_on(name, env)
+    run(t, "if (true) {")
+    run(t, 'print("sum", 1 + 1) }', "sum 2")
+    check("%s prompt writes no escape sequences" % label, "sum 2" in t.screen.text() and b"\x1b" not in t.raw, t.raw[-500:])
+    t.send("\x04")
+    check("%s prompt ends at end of input" % label, t.wait() == 0, state(t))
+    t.close()
+t = prompt_on("linux", {"DKSH_COLORS": "command=38;5;226"})
+t.send("echo")
+t.settle()
+check("linux prompt uses eight colors", b"\x1b[33mecho" in t.raw and b"38;5" not in t.raw, t.raw[-500:])
+t.close()
+t = prompt_on("vt100")
+run(t, "echo plain-vt", "plain-vt")
+t.send("echo")
+t.settle()
+check("vt100 prompt uses no colors", b"[32m" not in t.raw and b"[90m" not in t.raw and "plain-vt" in t.screen.text(), t.raw[-500:])
+t.close()
 
 shutil.rmtree(HOME, ignore_errors=True)
 for name in failures:

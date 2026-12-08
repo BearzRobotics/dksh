@@ -513,6 +513,7 @@ const group_defs = [_]GroupDef{
         native("term.screen", 1, 1, screen.screenOf),
         native("term.readKey", 0, 1, screen.readKey),
         native("term.hasGraphics", 0, 0, graphics.hasGraphics),
+        native("term.level", 0, 0, graphics.termLevel),
         native("term.image", 1, 2, graphics.image),
         native("term.placeImage", 1, 2, graphics.placeImage),
         native("term.deleteImage", 1, 1, graphics.deleteImage),

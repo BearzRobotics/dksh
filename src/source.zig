@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const colors = @import("colors.zig");
+const terminfo = @import("terminfo.zig");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -98,7 +99,7 @@ const Paint = struct {
 
 /// The SGR parameters for one of dksh's colors, as `DKSH_COLORS` has it.
 pub fn colorOf(item: colors.Item) []const u8 {
-    return colors.of(envText("DKSH_COLORS"), item);
+    return terminfo.adapt(colors.of(envText("DKSH_COLORS"), item));
 }
 
 const bold = "1";

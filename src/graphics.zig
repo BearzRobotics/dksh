@@ -18,6 +18,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const value = @import("value.zig");
 const term = @import("term.zig");
+const terminfo = @import("terminfo.zig");
 const screen = @import("screen.zig");
 const ast = @import("ast.zig");
 const Interp = @import("interp.zig").Interp;
@@ -48,6 +49,19 @@ pub fn hasGraphics(ip: *Interp, args: []const Value, span: Span) Error!Value {
 fn positive(v: Value) ?u32 {
     if (v != .int or v.int <= 0 or v.int > std.math.maxInt(u32)) return null;
     return @intCast(v.int);
+}
+
+/// What this terminal can do for a script: "graphics", "screen" or "text".
+pub fn termLevel(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = args;
+    _ = span;
+    const name: []const u8 = if (!term.hasScreen() or !terminfo.drawable())
+        "text"
+    else if (available(ip))
+        "graphics"
+    else
+        "screen";
+    return .{ .str = name };
 }
 
 /// An id, or `{number: n}`.
@@ -425,7 +439,7 @@ pub fn placeholder(ip: *Interp, args: []const Value, span: Span) Error!Value {
     var row: u32 = 0;
     while (row < rows) : (row += 1) {
         if (x) |column| {
-            out.writer.print("\x1b[{d};{d}H", .{ @min(y.?, 100_000) + row + 1, @min(column, 100_000) + 1 }) catch @panic("out of memory");
+            out.writer.writeAll(terminfo.moveTo(@intCast(@min(column, 100_000)), @intCast(@min(y.?, 100_000) + row))) catch @panic("out of memory");
         } else if (row > 0) {
             out.writer.writeAll("\n") catch @panic("out of memory");
         }

@@ -289,6 +289,7 @@ fn runText(ip: *Interp, name: []const u8, text: []const u8, look: Look) u8 {
 // Unit tests are collected only from files referenced here.
 test {
     _ = @import("colors.zig");
+    _ = @import("terminfo.zig");
     _ = @import("term.zig");
     _ = @import("screen.zig");
     _ = @import("gc.zig");

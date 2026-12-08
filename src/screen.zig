@@ -8,6 +8,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const value = @import("value.zig");
 const term = @import("term.zig");
+const terminfo = @import("terminfo.zig");
 const width = @import("width.zig");
 const Interp = @import("interp.zig").Interp;
 
@@ -129,7 +130,9 @@ fn sgr(o: Options) Error![]const u8 {
     if (envText(o.ip, "NO_COLOR").len == 0) put(&codes, color.items);
     if (codes.items.len == 0 or !sys.isatty(1)) return "";
     if (std.mem.eql(u8, envText(o.ip, "TERM"), "dumb")) return "";
-    return mem.print("\x1b[{s}m", .{codes.items[1..]});
+    const params = terminfo.adapt(codes.items[1..]);
+    if (params.len == 0) return "";
+    return mem.print("\x1b[{s}m", .{params});
 }
 
 fn styled(o: Options, text: []const u8) Error![]const u8 {
@@ -176,14 +179,14 @@ pub fn style(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn escapeOut(text: []const u8) void {
-    if (sys.isatty(1)) sys.write(1, text);
+    if (sys.isatty(1) and terminfo.drawable()) sys.write(1, text);
 }
 
 pub fn moveTo(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args[0] != .int or args[1] != .int) return ip.raise(span, "term.moveTo needs a column and a row", .{});
     const x = std.math.clamp(args[0].int, 0, 99_999);
     const y = std.math.clamp(args[1].int, 0, 99_999);
-    escapeOut(mem.print("\x1b[{d};{d}H", .{ y + 1, x + 1 }));
+    escapeOut(terminfo.moveTo(@intCast(x), @intCast(y)));
     return .null_;
 }
 
@@ -191,20 +194,22 @@ pub fn clear(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = ip;
     _ = args;
     _ = span;
-    escapeOut("\x1b[H\x1b[2J");
+    escapeOut(terminfo.clear());
     return .null_;
 }
 
 pub fn cursor(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args[0] != .bool_) return ip.raise(span, "term.cursor needs true or false", .{});
     // Outside a screen nothing would show it again.
-    if (args[0].bool_) escapeOut("\x1b[?25h") else if (term.inScreen()) escapeOut("\x1b[?25l");
+    if (args[0].bool_) escapeOut(terminfo.showCursor()) else if (term.inScreen()) escapeOut(terminfo.hideCursor());
     return .null_;
 }
 
 /// Run `body` with a session open, closing it however the body ends.
 fn within(ip: *Interp, screen: bool, name: []const u8, span: Span) Error!void {
-    if (!term.begin(screen, ip.interactive)) return ip.raise(span, "{s} needs a terminal", .{name});
+    if (term.begin(screen, ip.interactive)) return;
+    if (term.hasScreen() and !terminfo.drawable()) return ip.raise(span, "{s}: this terminal cannot draw a screen (term.level() is \"text\")", .{name});
+    return ip.raise(span, "{s} needs a terminal", .{name});
 }
 
 fn finish(ip: *Interp, screen: bool, span: Span) Error!void {
@@ -281,11 +286,11 @@ fn rectOf(o: Options, default_height: ?usize) Error!Rect {
 }
 
 fn at(o: *Out, x: usize, y: usize) void {
-    put(o, mem.print("\x1b[{d};{d}H", .{ y + 1, x + 1 }));
+    put(o, terminfo.moveTo(@intCast(@min(x, 100_000)), @intCast(@min(y, 100_000))));
 }
 
 fn emit(o: *Out) void {
-    if (sys.isatty(1)) sys.write(1, o.items);
+    if (sys.isatty(1) and terminfo.drawable()) sys.write(1, o.items);
 }
 
 fn repeat(o: *Out, text: []const u8, n: usize) void {
@@ -419,7 +424,7 @@ fn drawList(o: *Out, r: Rect, items: []const Value, selected: usize, scroll: usi
     for (0..r.h) |row| {
         const i = scroll + row;
         const text = if (i < items.len) mem.print(" {s}", .{term.clean(value.toDisplayString(items[i]), false)}) else "";
-        const mark: []const u8 = if (i == selected and i < items.len) (if (focused) "\x1b[7m" else "\x1b[1m") else on;
+        const mark: []const u8 = if (i == selected and i < items.len) (if (focused) terminfo.reverse() else terminfo.bold()) else on;
         drawLine(o, r.x, r.y + row, r.w, text, mark);
     }
 }
@@ -450,7 +455,7 @@ pub fn status(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = screenSize();
     const y = try o.count("y", s.rows -| 1);
     var on = try sgr(o);
-    if (on.len == 0) on = "\x1b[7m";
+    if (on.len == 0) on = terminfo.reverse();
     var out: Out = .empty;
     // One cell short on the last row, so the screen cannot scroll.
     drawLine(&out, 0, y, s.columns -| 1, mem.print(" {s}", .{term.clean(value.toDisplayString(args[0]), false)}), on);
@@ -546,7 +551,7 @@ pub fn menu(ip: *Interp, args: []const Value, span: Span) Error!Value {
         const in = inside(r);
         scroll = scrollFor(items.len, in.h, selected, scroll);
         var out: Out = .empty;
-        put(&out, "\x1b[H\x1b[2J");
+        put(&out, terminfo.clear());
         drawBox(&out, r, title, "");
         drawList(&out, in, items, selected, scroll, "", true);
         emit(&out);
@@ -573,12 +578,12 @@ pub fn confirm(ip: *Interp, args: []const Value, span: Span) Error!Value {
         const r = centered(w, lines.len + 2);
         const in = inside(r);
         var out: Out = .empty;
-        put(&out, "\x1b[H\x1b[2J");
+        put(&out, terminfo.clear());
         drawBox(&out, r, "", "");
         drawText(&out, .{ .x = in.x, .y = in.y, .w = in.w, .h = in.h -| 2 }, lines, 0, "");
         const row = in.y + in.h -| 1;
-        drawLine(&out, in.x, row, 7, "  Yes  ", if (yes) "\x1b[7m" else "");
-        drawLine(&out, in.x + 8, row, 6, "  No  ", if (yes) "" else "\x1b[7m");
+        drawLine(&out, in.x, row, 7, "  Yes  ", if (yes) terminfo.reverse() else "");
+        drawLine(&out, in.x + 8, row, 6, "  No  ", if (yes) "" else terminfo.reverse());
         emit(&out);
         const k = try waitKey(ip, span);
         if (is(k, "y") or is(k, "Y")) {
@@ -625,10 +630,10 @@ pub fn input(ip: *Interp, args: []const Value, span: Span) Error!Value {
             from += std.unicode.utf8ByteSequenceLength(shown.items[from]) catch 1;
         }
         var out: Out = .empty;
-        put(&out, "\x1b[H\x1b[2J");
+        put(&out, terminfo.clear());
         drawBox(&out, r, prompt, "");
         drawLine(&out, in.x, in.y, in.w, shown.items[from..], "");
-        drawLine(&out, in.x + width.of(shown.items[from..]), in.y, 1, " ", "\x1b[7m");
+        drawLine(&out, in.x + width.of(shown.items[from..]), in.y, 1, " ", terminfo.reverse());
         emit(&out);
         const k = try waitKey(ip, span);
         if (is(k, "enter")) break true;
@@ -672,10 +677,10 @@ pub fn view(ip: *Interp, args: []const Value, span: Span) Error!Value {
         const most = lines.len -| in.h;
         scroll = @min(scroll, most);
         var out: Out = .empty;
-        put(&out, "\x1b[H\x1b[2J");
+        put(&out, terminfo.clear());
         drawBox(&out, r, title, "");
         drawText(&out, in, lines, scroll, "");
-        drawLine(&out, 0, s.rows -| 1, s.columns -| 1, " ↑↓ PgUp PgDn scroll   q close", "\x1b[7m");
+        drawLine(&out, 0, s.rows -| 1, s.columns -| 1, " ↑↓ PgUp PgDn scroll   q close", terminfo.reverse());
         emit(&out);
         const k = try waitKey(ip, span);
         if (is(k, "q") or is(k, "escape")) break;
