@@ -1,0 +1,3 @@
+fn cleanup(sig) { error("cleanup failed on ${sig}") }
+trap("EXIT", cleanup)
+echo body

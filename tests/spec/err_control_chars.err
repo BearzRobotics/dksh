@@ -1,0 +1,5 @@
+error: bad name: x\x1b[31mred\x07
+ --> err_control_chars.dksh:3:1
+  |
+3 | error("bad name: " + name)
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^

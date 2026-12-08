@@ -204,6 +204,27 @@ try:
         except ChildProcessError: pass
         s.close()
 
+    # diagnostics are colored on a terminal only, and never with NO_COLOR
+    def diag(args, **env):
+        e = {"HOME": home, "NO_COLOR": "", "TERM": "xterm"}
+        e.update(env)
+        d = Session([DKSH] + args, cwd=home, env=e)
+        d.read(0.8)
+        raw = d.buf.decode(errors="replace")
+        d.close()
+        return raw
+    failing = ["-c", 'fn f() { error("boom") }\nf()']
+    raw = diag(failing)
+    check("error is colored on a terminal", "\x1b[1;31merror\x1b[0m" in raw and "\x1b[1mf()\x1b[0m" in raw, raw)
+    raw = diag(failing, NO_COLOR="1")
+    check("NO_COLOR turns color off", "boom" in raw and "\x1b" not in raw, raw)
+    raw = diag(failing, TERM="dumb")
+    check("TERM=dumb turns color off", "boom" in raw and "\x1b" not in raw, raw)
+    raw = diag(["-n", "-c", "var a = 1\nif (true) { var a = 2 }"])
+    check("-n warning is yellow", "\x1b[1;33mwarning\x1b[0m" in raw, raw)
+    raw = diag(["-c", 'env.NO_COLOR = "1"\nerror("boom")'])
+    check("a script can set NO_COLOR", "boom" in raw and "\x1b" not in raw, raw)
+
     # exit builtin and login profile
     s = start(home, 'fn prompt() { return "PS> " }\n')
     out = run(s, "exit 3\r", 0.8)

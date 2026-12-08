@@ -1,0 +1,7 @@
+ls: cannot access 'no such dir': No such file or directory
+error: command failed with status 2: ls 'no such dir' > /dev/null
+ --> err_command_expanded.dksh:2:14
+  |
+2 | fn look(d) { ls $d > /dev/null }
+  |              ^^^^^^^^^^^^^^^^^^
+  in look()   called at err_command_expanded.dksh:3   look(dir)

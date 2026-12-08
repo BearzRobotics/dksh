@@ -1,0 +1,6 @@
+lib/fail.dksh 1
+half 3
+load 4
+Box.open 6
+0
+fn

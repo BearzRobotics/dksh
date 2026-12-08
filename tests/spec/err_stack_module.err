@@ -1,0 +1,7 @@
+error: division by zero
+ --> lib/fail.dksh:1:21
+  |
+1 | fn half(x) { return x / 0 }
+  |                     ^^^^^^
+  in half()       called at err_stack_module.dksh:2   class Box { fn open() { return m.half(1) } }
+  in Box.open()   called at err_stack_module.dksh:3   Box().open()

@@ -1,0 +1,3 @@
+var name = "x\u{1b}[31mred\u{7}"
+try { false $name } catch (e) { print(e.message) }
+error("bad name: " + name)

@@ -165,28 +165,70 @@ fn searchPath(ip: *Interp, name: []const u8) ?[:0]const u8 {
     return null;
 }
 
-/// `-x`: show the command as it will run, quoted so each argument is visible.
-fn traceCommand(argv: []const []const u8) void {
+/// `-x`: `+ file:line function: command`, the command as it will run.
+fn traceCommand(ip: *Interp, span: Span, argv: []const []const u8) void {
     var line: std.ArrayList(u8) = .empty;
-    line.appendSlice(mem.gpa, "+") catch {};
+    line.appendSlice(mem.gpa, "+ ") catch {};
+    source.printable(&line, source.get(span.file).name, false);
+    line.print(mem.gpa, ":{d}", .{source.locate(span).line}) catch {};
+    if (ip.frames.getLastOrNull()) |f| {
+        if (!f.module) {
+            const label = f.label();
+            line.append(mem.gpa, ' ') catch {};
+            source.printable(&line, label[0 .. label.len - 2], false); // without "()"
+        }
+    }
+    line.append(mem.gpa, ':') catch {};
     for (argv) |a| {
         line.append(mem.gpa, ' ') catch {};
-        var plain = a.len > 0;
-        for (a) |c| {
-            if (!(std.ascii.isAlphanumeric(c) or std.mem.indexOfScalar(u8, "_@%+=:,./-", c) != null)) plain = false;
-        }
-        if (plain) {
-            line.appendSlice(mem.gpa, a) catch {};
-        } else {
-            line.append(mem.gpa, '\'') catch {};
-            for (a) |c| {
-                if (c == '\'') line.appendSlice(mem.gpa, "'\\''") catch {} else line.append(mem.gpa, c) catch {};
-            }
-            line.append(mem.gpa, '\'') catch {};
-        }
+        source.quoteArg(&line, a);
     }
     line.append(mem.gpa, '\n') catch {};
     sys.write(2, line.items);
+}
+
+/// Longest argument and longest command line quoted in an error message.
+const arg_max = 100;
+const line_max = 300;
+
+fn cut(a: []const u8) []const u8 {
+    if (a.len <= arg_max) return a;
+    var n: usize = arg_max;
+    while (n > 0 and a[n] & 0xc0 == 0x80) n -= 1;
+    return a[0..n];
+}
+
+/// A failed command as it ran, quoted like `-x`, shortened when very long.
+fn commandLine(st: Stage) []const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    for (st.argv, 0..) |a, i| {
+        if (out.items.len > line_max) {
+            out.print(mem.gpa, " ... ({d} more arguments)", .{st.argv.len - i}) catch {};
+            break;
+        }
+        if (i > 0) out.append(mem.gpa, ' ') catch {};
+        source.quoteArg(&out, cut(a));
+        if (a.len > arg_max) out.appendSlice(mem.gpa, "...") catch {};
+    }
+    for (st.redirs) |r| {
+        const op = switch (r.kind) {
+            .out => ">",
+            .append => ">>",
+            .in => "<",
+            .err => "2>",
+            .err_append => "2>>",
+            .both => "&>",
+            .err_to_out => "2>&1",
+            .here_string => "<<<",
+        };
+        out.print(mem.gpa, " {s}", .{op}) catch {};
+        if (r.kind != .err_to_out) {
+            out.append(mem.gpa, ' ') catch {};
+            source.quoteArg(&out, cut(r.arg));
+            if (r.arg.len > arg_max) out.appendSlice(mem.gpa, "...") catch {};
+        }
+    }
+    return out.items;
 }
 
 fn isFunction(env: *Env, name: []const u8) bool {
@@ -264,7 +306,7 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
         }
         return ip.raiseStatus(cmd.words[0].span, 127, "command not found: {s}", .{name});
     }
-    if (ip.trace) traceCommand(argv.items);
+    if (ip.trace) traceCommand(ip, cmd.span, argv.items);
     return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs.items };
 }
 
@@ -365,7 +407,7 @@ fn childMain(ip: *Interp, st: Stage) noreturn {
             const status = runLocal(ip, st) catch |e| switch (e) {
                 error.Raise => blk: {
                     ip.report();
-                    break :blk @as(u8, 1);
+                    break :blk ip.errorStatus();
                 },
                 error.Exit => ip.exit_code,
                 else => 0,
@@ -394,7 +436,13 @@ fn runInProcess(ip: *Interp, st: Stage) Error!u8 {
     return runLocal(ip, st);
 }
 
-const PipeResult = struct { status: u8, span: Span, exempt: bool = false };
+const PipeResult = struct {
+    status: u8,
+    span: Span,
+    exempt: bool = false,
+    /// The command that gave `status`, for the error message.
+    stage: ?Stage = null,
+};
 
 fn runPipeline(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool) Error!PipeResult {
     var res = try runPipelineRaw(ip, pl, env, strict);
@@ -414,9 +462,9 @@ fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool) Error!
         switch (st.target) {
             .missing => {
                 closeRedirs(st.redirs);
-                return .{ .status = 127, .span = st.span };
+                return .{ .status = 127, .span = st.span, .stage = st };
             },
-            .func, .builtin => return .{ .status = try runInProcess(ip, st), .span = st.span },
+            .func, .builtin => return .{ .status = try runInProcess(ip, st), .span = st.span, .stage = st },
             .external => {},
         }
     }
@@ -457,8 +505,9 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span) Error!PipeResult {
     if (ip.interactive) {
         // Foreground job owns the terminal while it runs.
         const r = jobs.waitForeground(ip, pids, pgid, stages[stages.len - 1].span);
-        return .{ .status = r, .span = fail_span };
+        return .{ .status = r, .span = fail_span, .stage = stages[stages.len - 1] };
     }
+    var fail_stage = stages[stages.len - 1];
     for (pids, 0..) |pid, i| {
         const r = sys.waitpid(pid, 0) catch continue;
         const s = sys.exitStatus(r.status);
@@ -468,9 +517,10 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span) Error!PipeResult {
         if (s != 0) {
             status = s;
             fail_span = stages[i].span;
+            fail_stage = stages[i];
         }
     }
-    return .{ .status = status, .span = fail_span };
+    return .{ .status = status, .span = fail_span, .stage = fail_stage };
 }
 
 /// Run a command list. `strict` marks a normal statement: a failing last
@@ -488,7 +538,11 @@ pub fn runCommandList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict
         last_ran = i + 1;
     }
     if (strict and ip.errexit and status != 0 and last_ran == cl.rest.len and !res.exempt) {
-        return ip.raiseStatus(res.span, status, "command failed with status {d}: {s}", .{ status, commandText(res.span) });
+        const text = if (res.stage) |st| commandLine(st) else commandText(res.span);
+        return ip.raiseStatus(res.span, status, "command failed with status {d}: {s}", .{ status, text });
+    }
+    if (ip.want_failed and status != 0) {
+        if (res.stage) |st| ip.failed_text = commandLine(st);
     }
     // Only statements update `$?`-style state; conditions and status() do not.
     if (strict) ip.last_status = status;
@@ -518,7 +572,7 @@ fn runBackground(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
         const st = runCommandList(ip, &copy, env, false) catch |e| switch (e) {
             error.Raise => blk: {
                 ip.report();
-                break :blk @as(u8, 1);
+                break :blk ip.errorStatus();
             },
             error.Exit => ip.exit_code,
             else => 0,
@@ -533,30 +587,45 @@ fn runBackground(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
 /// Run `cl` with standard output captured; one trailing newline is removed.
 pub fn capture(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error![]const u8 {
     const p = sys.pipe() catch return ip.raise(cl.span, "cannot create pipe: {s}", .{sys.errnoText()});
+    // The child reports which command failed, as it ran, through `why`.
+    var why: [2]sys.fd_t = undefined;
+    if (linux.errno(linux.pipe2(&why, .{ .CLOEXEC = true, .NONBLOCK = true })) != .SUCCESS) why = .{ -1, -1 };
+    defer if (why[0] >= 0) sys.close(why[0]);
     const pid = sys.fork() catch return ip.raise(cl.span, "cannot fork: {s}", .{sys.errnoText()});
     if (pid == 0) {
         ip.in_child = true;
         ip.interactive = false;
+        ip.want_failed = true;
+        ip.failed_text = "";
         sys.dup2(p[1], 1) catch sys.exit(1);
         sys.close(p[0]);
         sys.close(p[1]);
         const st = runCommandList(ip, cl, env, false) catch |e| switch (e) {
             error.Raise => blk: {
                 ip.report();
-                break :blk @as(u8, 1);
+                break :blk ip.errorStatus();
             },
             error.Exit => ip.exit_code,
             else => 0,
         };
+        if (st != 0 and why[1] >= 0) sys.write(why[1], ip.failed_text);
         sys.exit(st);
     }
     sys.close(p[1]);
+    if (why[1] >= 0) sys.close(why[1]);
     const out = sys.readAll(mem.gpa, p[0]) catch &.{};
     sys.close(p[0]);
     const r = sys.waitpid(pid, 0) catch return ip.raise(cl.span, "wait failed", .{});
     const status = sys.exitStatus(r.status);
     if (status != 0 and ip.errexit) {
-        return ip.raiseStatus(cl.span, status, "command failed with status {d}: {s}", .{ status, commandText(cl.span) });
+        var buf: [2048]u8 = undefined;
+        var n: usize = 0;
+        if (why[0] >= 0) {
+            const rc = linux.read(why[0], &buf, buf.len);
+            if (linux.errno(rc) == .SUCCESS) n = rc;
+        }
+        const failed = if (n > 0) mem.dupe(buf[0..n]) else commandText(cl.span);
+        return ip.raiseStatus(cl.span, status, "command failed with status {d}: {s}", .{ status, failed });
     }
     var text: []const u8 = out;
     if (text.len > 0 and text[text.len - 1] == '\n') text = text[0 .. text.len - 1];

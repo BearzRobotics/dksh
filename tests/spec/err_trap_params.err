@@ -1,0 +1,5 @@
+error: a trap handler is called with one argument, the signal name: fn(sig) { ... }
+ --> err_trap_params.dksh:2:1
+  |
+2 | trap("EXIT", fn() { print("never") })
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

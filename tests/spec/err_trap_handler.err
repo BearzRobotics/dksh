@@ -1,0 +1,6 @@
+error: cleanup failed on EXIT
+ --> err_trap_handler.dksh:1:19
+  |
+1 | fn cleanup(sig) { error("cleanup failed on ${sig}") }
+  |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  in cleanup()   called at err_trap_handler.dksh:2   trap("EXIT", cleanup)

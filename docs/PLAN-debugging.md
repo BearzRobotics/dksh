@@ -1,6 +1,7 @@
 # Plan: errors, tracing, debugging, flowcharts
 
-Written 2026-12-07. Nothing here is implemented yet.
+Written 2026-12-07. Done: section 1 (except naming `|>` stages) and section 3.
+The rest is not implemented.
 
 ## What the owner asked for
 

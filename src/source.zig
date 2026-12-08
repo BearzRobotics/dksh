@@ -4,6 +4,8 @@
 const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
+const sys = @import("sys.zig");
+const value = @import("value.zig");
 
 pub const File = struct { name: []const u8, text: []const u8 };
 
@@ -37,6 +39,87 @@ pub fn locate(span: ast.Span) Loc {
     return .{ .line = line, .col = pos - ls + 1, .line_start = ls, .line_end = le };
 }
 
+/// The script's `env` map, so `NO_COLOR` and `TERM` set by a script count.
+pub var env_map: ?*const value.Map = null;
+
+fn envText(name: []const u8) []const u8 {
+    const m = env_map orelse return "";
+    const v = m.get(name) orelse return "";
+    return if (v == .str) v.str else "";
+}
+
+/// Diagnostics are colored only on a terminal, and never when `NO_COLOR` is
+/// non-empty or `TERM` is `dumb`. Asked each time: standard error can be
+/// redirected for one function call.
+fn useColor() bool {
+    return sys.isatty(2) and envText("NO_COLOR").len == 0 and !std.mem.eql(u8, envText("TERM"), "dumb");
+}
+
+const Paint = struct {
+    on: bool,
+
+    fn put(p: Paint, out: *std.ArrayList(u8), code: []const u8) void {
+        if (p.on) out.print(mem.gpa, "\x1b[{s}m", .{code}) catch {};
+    }
+    fn end(p: Paint, out: *std.ArrayList(u8)) void {
+        p.put(out, "0");
+    }
+};
+
+const red = "1;31";
+const yellow = "1;33";
+const blue = "1;34";
+const bold = "1";
+const dim = "2";
+
+/// Append `text` so that no control character can reach the terminal: control
+/// codes (also the C1 range) and bytes that are not UTF-8 are written as
+/// escapes. Tabs stay; newlines stay when `keep_newlines`.
+pub fn printable(out: *std.ArrayList(u8), text: []const u8, keep_newlines: bool) void {
+    var i: usize = 0;
+    while (i < text.len) {
+        const c = text[i];
+        const n = std.unicode.utf8ByteSequenceLength(c) catch 0;
+        const cp: ?u21 = if (n > 0 and i + n <= text.len) (std.unicode.utf8Decode(text[i..][0..n]) catch null) else null;
+        if (cp) |u| {
+            if (u == '\n' and keep_newlines) {
+                out.append(mem.gpa, '\n') catch {};
+            } else if (u == '\n') {
+                out.appendSlice(mem.gpa, "\\n") catch {};
+            } else if (u == '\r') {
+                out.appendSlice(mem.gpa, "\\r") catch {};
+            } else if (u != '\t' and (u < 0x20 or (u >= 0x7f and u < 0xa0))) {
+                out.print(mem.gpa, "\\x{x:0>2}", .{u}) catch {};
+            } else out.appendSlice(mem.gpa, text[i..][0..n]) catch {};
+            i += n;
+        } else {
+            out.print(mem.gpa, "\\x{x:0>2}", .{c}) catch {};
+            i += 1;
+        }
+    }
+}
+
+/// Append one command argument, quoted so word boundaries are visible.
+pub fn quoteArg(out: *std.ArrayList(u8), a: []const u8) void {
+    var plain = a.len > 0;
+    for (a) |c| {
+        if (!(std.ascii.isAlphanumeric(c) or std.mem.indexOfScalar(u8, "_@%+=:,./-", c) != null)) plain = false;
+    }
+    if (plain) {
+        out.appendSlice(mem.gpa, a) catch {};
+        return;
+    }
+    out.append(mem.gpa, '\'') catch {};
+    var it = std.mem.splitScalar(u8, a, '\'');
+    var first = true;
+    while (it.next()) |piece| {
+        if (!first) out.appendSlice(mem.gpa, "'\\''") catch {};
+        first = false;
+        printable(out, piece, false);
+    }
+    out.append(mem.gpa, '\'') catch {};
+}
+
 fn digits(n: u32) usize {
     var d: usize = 1;
     var v = n;
@@ -48,26 +131,146 @@ fn spaces(w: *std.ArrayList(u8), n: usize) void {
     w.appendNTimes(mem.gpa, ' ', n) catch {};
 }
 
+/// Columns `text` takes once made printable, counting one per character.
+fn columns(text: []const u8) usize {
+    var tmp: std.ArrayList(u8) = .empty;
+    printable(&tmp, text, false);
+    var n: usize = 0;
+    for (tmp.items) |c| {
+        if (c & 0xc0 != 0x80) n += 1;
+    }
+    return n;
+}
+
 /// Render a diagnostic in the format shown in SPEC 5.8.
 pub fn render(severity: []const u8, message: []const u8, span: ast.Span) []u8 {
     const f = files.items[span.file];
     const loc = locate(span);
+    const paint: Paint = .{ .on = useColor() };
+    const mark = if (std.mem.eql(u8, severity, "warning")) yellow else red;
     var out: std.ArrayList(u8) = .empty;
     const pad = digits(loc.line);
-    out.print(mem.gpa, "{s}: {s}\n", .{ severity, message }) catch {};
-    spaces(&out, pad);
-    out.print(mem.gpa, "--> {s}:{d}:{d}\n", .{ f.name, loc.line, loc.col }) catch {};
-    spaces(&out, pad + 1);
-    out.appendSlice(mem.gpa, "|\n") catch {};
-    const line_text = f.text[loc.line_start..loc.line_end];
-    out.print(mem.gpa, "{d} | {s}\n", .{ loc.line, line_text }) catch {};
-    spaces(&out, pad + 1);
-    out.appendSlice(mem.gpa, "| ") catch {};
-    const col0 = loc.col - 1;
-    for (line_text[0..@min(col0, line_text.len)]) |c| out.append(mem.gpa, if (c == '\t') '\t' else ' ') catch {};
-    const end = @min(span.end, loc.line_end);
-    const len = if (end > span.start) end - span.start else 1;
-    out.appendNTimes(mem.gpa, '^', @max(len, 1)) catch {};
+    paint.put(&out, mark);
+    out.appendSlice(mem.gpa, severity) catch {};
+    paint.end(&out);
+    paint.put(&out, bold);
+    out.appendSlice(mem.gpa, ": ") catch {};
+    printable(&out, message, true);
+    paint.end(&out);
     out.append(mem.gpa, '\n') catch {};
+    spaces(&out, pad);
+    paint.put(&out, blue);
+    out.appendSlice(mem.gpa, "--> ") catch {};
+    paint.end(&out);
+    printable(&out, f.name, false);
+    out.print(mem.gpa, ":{d}:{d}\n", .{ loc.line, loc.col }) catch {};
+    spaces(&out, pad + 1);
+    paint.put(&out, blue);
+    out.appendSlice(mem.gpa, "|") catch {};
+    paint.end(&out);
+    out.append(mem.gpa, '\n') catch {};
+    const line_text = f.text[loc.line_start..loc.line_end];
+    paint.put(&out, blue);
+    out.print(mem.gpa, "{d} |", .{loc.line}) catch {};
+    paint.end(&out);
+    out.append(mem.gpa, ' ') catch {};
+    printable(&out, line_text, false);
+    out.append(mem.gpa, '\n') catch {};
+    spaces(&out, pad + 1);
+    paint.put(&out, blue);
+    out.appendSlice(mem.gpa, "|") catch {};
+    paint.end(&out);
+    out.append(mem.gpa, ' ') catch {};
+    const col0 = @min(loc.col - 1, line_text.len);
+    // Pad under the line as printed, keeping tabs as tabs.
+    var chunks = std.mem.splitScalar(u8, line_text[0..col0], '\t');
+    var first = true;
+    while (chunks.next()) |chunk| {
+        if (!first) out.append(mem.gpa, '\t') catch {};
+        first = false;
+        spaces(&out, columns(chunk));
+    }
+    const end = @min(span.end, loc.line_end);
+    const len = if (end > span.start) columns(line_text[col0..@min(end - loc.line_start, line_text.len)]) else 1;
+    paint.put(&out, mark);
+    out.appendNTimes(mem.gpa, '^', @max(len, 1)) catch {};
+    paint.end(&out);
+    out.append(mem.gpa, '\n') catch {};
+    return out.items;
+}
+
+// ---------------------------------------------------------------- call stack
+
+/// One active call. Names are borrowed, so pushing a frame allocates nothing.
+pub const Frame = struct {
+    /// Function name ("" for an anonymous one), or the module's file name.
+    name: []const u8,
+    /// Class name for a method, else "".
+    owner: []const u8 = "",
+    /// Where it was called or imported from. `end == 0` means the shell did.
+    call: ast.Span,
+    module: bool = false,
+
+    pub fn label(f: Frame) []const u8 {
+        if (f.module) return mem.print("module {s}", .{std.fs.path.basename(f.name)});
+        const name = if (f.name.len > 0) f.name else "fn";
+        if (f.owner.len > 0) return mem.print("{s}.{s}()", .{ f.owner, name });
+        return mem.print("{s}()", .{name});
+    }
+};
+
+/// Frames shown at each end of a very deep stack.
+const stack_head = 8;
+const stack_tail = 4;
+const stack_line_max = 60;
+
+/// The calls under an error, innermost first. `frames` is outermost first.
+pub fn renderStack(frames: []const Frame) []u8 {
+    const paint: Paint = .{ .on = useColor() };
+    var out: std.ArrayList(u8) = .empty;
+    const cut = frames.len > stack_head + stack_tail + 1;
+    var width: usize = 0;
+    for (0..frames.len) |i| {
+        if (cut and i >= stack_head and i < frames.len - stack_tail) continue;
+        width = @max(width, @min(columns(frames[frames.len - 1 - i].label()), 32));
+    }
+    for (0..frames.len) |i| {
+        if (cut and i >= stack_head and i < frames.len - stack_tail) {
+            if (i == stack_head) {
+                paint.put(&out, dim);
+                out.print(mem.gpa, "  ... {d} more calls ...", .{frames.len - stack_head - stack_tail}) catch {};
+                paint.end(&out);
+                out.append(mem.gpa, '\n') catch {};
+            }
+            continue;
+        }
+        const f = frames[frames.len - 1 - i];
+        const name = f.label();
+        out.appendSlice(mem.gpa, "  in ") catch {};
+        paint.put(&out, bold);
+        printable(&out, name, false);
+        paint.end(&out);
+        if (f.call.end != 0) {
+            const file = files.items[f.call.file];
+            const loc = locate(f.call);
+            spaces(&out, width -| columns(name));
+            out.appendSlice(mem.gpa, if (f.module) "   imported at " else "   called at ") catch {};
+            printable(&out, file.name, false);
+            out.print(mem.gpa, ":{d}   ", .{loc.line}) catch {};
+            var text = std.mem.trim(u8, file.text[loc.line_start..loc.line_end], " \t\r");
+            var more = false;
+            if (text.len > stack_line_max) {
+                var n: usize = stack_line_max;
+                while (n > 0 and text[n] & 0xc0 == 0x80) n -= 1;
+                text = text[0..n];
+                more = true;
+            }
+            paint.put(&out, dim);
+            printable(&out, text, false);
+            if (more) out.appendSlice(mem.gpa, "...") catch {};
+            paint.end(&out);
+        }
+        out.append(mem.gpa, '\n') catch {};
+    }
     return out.items;
 }

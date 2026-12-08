@@ -1,0 +1,14 @@
+# e.stack: the calls under an error, innermost first.
+import "./lib/fail.dksh" as m
+fn load(n) { return m.half(n) }
+class Box { fn open() { return load(1) } }
+try {
+    Box().open()
+} catch (e) {
+    print(e.file, e.line)
+    for (f in e.stack) { print(f.function, f.line) }
+}
+try { error("top") } catch (e) { print(len(e.stack)) }
+try {
+    var r = [1] |> map(x => x / 0)
+} catch (e) { print(e.stack[0].function) }

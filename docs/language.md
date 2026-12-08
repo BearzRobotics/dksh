@@ -93,7 +93,7 @@ Things to notice:
 | `-l` | login shell: read `profile.dksh` first (also when argv[0] starts with `-`) |
 | `-i` | interactive even if standard input is not a terminal |
 | `-n` | parse and resolve only; report errors and warnings (including shadowed variables), run nothing |
-| `-x` | trace: print each command to stderr as `+ cmd arg ...` after expansion, before it runs; arguments are quoted so word boundaries are visible |
+| `-x` | trace: print each command to stderr as `+ file:line function: cmd arg ...` after expansion, before it runs; arguments are quoted so word boundaries are visible |
 | `-e` / `+e` | failed commands stop the script (the default) / do not |
 | `--dump-ast` | parse and resolve, then print the syntax tree (S-expressions with `line:col`) instead of running |
 | `--tree` | like `--dump-ast`, but drawn as an ASCII tree (`\|--`, `` `-- ``), with `[line:col]` on statements |
@@ -895,12 +895,24 @@ fn ls(...args) { command ls --color=auto @args }
 dksh errors are loud and tell you where they happened.
 
 ```
-error: command failed with status 1: grep -q root /etc/shadow
-  --> backup.dksh:14:5
-   |
-14 |     grep -q root /etc/shadow
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^
+error: command failed with status 2: ls /nope
+ --> backup.dksh:2:5
+  |
+2 |     ls $dir
+  |     ^^^^^^^
+  in backup()   called at backup.dksh:4   backup("/nope")
 ```
+
+The message shows a failed command **as it ran**, after expansion and quoted
+as `-x` quotes it; very long ones are shortened. Remember that this puts the
+values of variables, secrets included, into error output.
+
+Under the source line are the calls that led there, innermost first. Very deep
+stacks are cut in the middle.
+
+Errors and warnings are colored on a terminal. They are plain when standard
+error is not a terminal, when `NO_COLOR` is set and not empty, or when `TERM`
+is `dumb`. Control characters in messages are shown as escapes such as `\x1b`.
 
 In a script:
 
@@ -924,7 +936,11 @@ try {
 ```
 
 `e` is a map with `message`, `status` (exit status, or `null` for script
-errors), `file`, `line` and `column`.
+errors), `file`, `line`, `column` and `stack`.
+
+`stack` lists the active calls, innermost first. Each entry has `function`
+(`"Class.method"` for a method, `"fn"` for an unnamed function, `null` for an
+`import`) and the `file`, `line` and `column` it was called from.
 
 ```dksh
 try { error("boom") } catch (e) { print(e.message, e.status) }     # boom null
@@ -968,7 +984,8 @@ replaces the pending one.
 ### Exit status
 
 - `exit(3)` or `exit 3` ends the script with status 3.
-- An uncaught error ends it with status 1 (syntax and name errors: 2).
+- An uncaught failed command ends it with **that command's status**.
+- Any other uncaught error ends it with status 1 (syntax and name errors: 2).
 - A command that cannot be found is an error with status 127 (`permission denied`
   for a file that cannot be executed: 126), except inside `status(...)`, which
   returns 127 instead of raising.
@@ -1727,10 +1744,12 @@ echo $f "it's" | tr a-z A-Z
 
 ```
 $ dksh -x trace.dksh
-+ echo 'a b' 'it'\''s'
-+ tr a-z A-Z
++ trace.dksh:3: echo 'a b' 'it'\''s'
++ trace.dksh:3: tr a-z A-Z
 A B IT'S
 ```
+
+Inside a function the line also names it: `+ trace.dksh:2 backup: ls /nope`.
 
 **How it was parsed:** `dksh --tree script.dksh` draws the syntax tree, with
 `[line:col]` on statements:

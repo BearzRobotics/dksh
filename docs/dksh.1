@@ -30,7 +30,7 @@ Interactive even if standard input is not a terminal.
 Parse and resolve only. Reports syntax errors, undefined names and misuse of super.init, and warns about shadowed variables. Runs nothing.
 .TP
 \fB\-x\fR
-Trace. Print each command to standard error as "+ cmd arg ..." after expansion and before it runs, with arguments quoted so word boundaries are visible.
+Trace. Print each command to standard error as "+ file:line function: cmd arg ..." after expansion and before it runs, with arguments quoted so word boundaries are visible.
 .TP
 \fB\-e, +e\fR
 Failed commands stop the script (the default) / do not.
@@ -362,20 +362,21 @@ Show or set the file creation mask (octal).
 Show or set resource limits. Units are as in bash (blocks for \-c and \-f, kilobytes for \-d \-l \-m \-s \-v). With neither \-H nor \-S both the soft and hard limit are set.
 .SH ERRORS
 .PP
-In a script a command that exits non\-zero raises an error, which stops the script unless it is caught. The exceptions are a command used as the condition of if or while, on the left of && or ||, negated with !, or inside status(...). At the interactive prompt, errors are reported and the prompt returns; the shell never exits because a command failed. Every error shows the file, line, column and the source line:
+In a script a command that exits non\-zero raises an error, which stops the script unless it is caught. The exceptions are a command used as the condition of if or while, on the left of && or ||, negated with !, or inside status(...). At the interactive prompt, errors are reported and the prompt returns; the shell never exits because a command failed. Every error shows the file, line, column and the source line, then the calls that led there, innermost first. A failed command is shown as it ran, after expansion, so variable values (secrets included) appear in the message. Errors and warnings are colored on a terminal, unless NO_COLOR is set and not empty or TERM is dumb. Control characters are shown as escapes.
 .PP
 .nf
 .RS 4
-error: command failed with status 1: grep \-q root /etc/shadow
-  \-\-> backup.dksh:14:5
-   |
-14 |     grep \-q root /etc/shadow
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^
+error: command failed with status 2: ls /nope
+ \-\-> backup.dksh:2:5
+  |
+2 |     ls $dir
+  |     ^^^^^^^
+  in backup()   called at backup.dksh:4   backup("/nope")
 .RE
 .fi
 .SS try, catch, finally
 .PP
-try { ... } catch (e) { ... } finally { ... }. In the handler e is a map with message, status (the exit status, or null for script errors), file, line and column. finally runs however the body ends: success, a caught or uncaught error, return, break or continue. Either clause may be left out, but not both. An error raised inside finally replaces the pending one. error("message") raises an error from script code.
+try { ... } catch (e) { ... } finally { ... }. In the handler e is a map with message, status (the exit status, or null for script errors), file, line, column and stack (the active calls, innermost first, each with function, file, line and column). finally runs however the body ends: success, a caught or uncaught error, return, break or continue. Either clause may be left out, but not both. An error raised inside finally replaces the pending one. error("message") raises an error from script code.
 .PP
 .nf
 .RS 4
@@ -832,7 +833,7 @@ A syntax or name error, a bad option, or a non\-dksh script given to \-n.
 \fB126, 127\fR
 A file could not be executed; a command or script interpreter was not found.
 .PP
-exit(n) and exit n end a script with status n. A command killed by a signal has status 128 plus the signal number.
+exit(n) and exit n end a script with status n. An uncaught failed command ends it with that command's status; other uncaught errors end it with 1. A command killed by a signal has status 128 plus the signal number.
 .SH FILES
 .TP
 \fB/etc/dksh/profile.dksh, $XDG_CONFIG_HOME/dksh/profile.dksh\fR
@@ -858,7 +859,7 @@ Locations of the files above.
 The prompt templates and the number of directories \ew keeps; see The prompt.
 .TP
 \fBNO_COLOR, TERM\fR
-Colors and suggestions are disabled if NO_COLOR is set or TERM is dumb.
+Colors and suggestions at the prompt are disabled if NO_COLOR is set or TERM is dumb. Colors in error messages are disabled if NO_COLOR is set and not empty, if TERM is dumb, or if standard error is not a terminal.
 .TP
 \fBDKSH_GC_STRESS\fR
 For testing: run the garbage collector every N allocations.
@@ -896,7 +897,7 @@ See what a script really runs:
 .PP
 .nf
 .RS 4
-$ dksh \-x deploy.dksh 2>&1 | grep '^+ rsync'
+$ dksh \-x deploy.dksh 2>&1 | grep ': rsync '
 .RE
 .fi
 .SH BUGS

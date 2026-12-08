@@ -880,8 +880,20 @@ fn nTrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (handler != .null_ and handler != .func and handler != .native and handler != .bound) {
         return ip.raise(span, "a trap handler must be a function or null, got {s}", .{handler.typeName()});
     }
+    // Checked here, so the mistake is reported where it was made.
+    if (handler == .func) {
+        const params = handler.func.decl.params;
+        var required: usize = 0;
+        for (params) |p| {
+            if (p.default == null and !p.rest) required += 1;
+        }
+        if (params.len == 0 or required > 1) {
+            return ip.raise(span, "a trap handler is called with one argument, the signal name: fn(sig) {{ ... }}", .{});
+        }
+    }
     if (std.mem.eql(u8, name, "EXIT")) {
         ip.exit_trap = if (handler == .null_) null else handler;
+        ip.exit_trap_span = span;
         return .null_;
     }
     const sig = signals.parse(name) orelse return ip.raise(span, "unknown signal: {s}", .{name});
@@ -892,6 +904,7 @@ fn nTrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
         signals.set(sig, if (ip.interactive and (sig == .INT or sig == .QUIT or sig == .TSTP)) .ignore else .default);
     } else {
         ip.traps.put(mem.gpa, n, handler) catch @panic("out of memory");
+        ip.trap_spans[n] = span;
         signals.set(sig, .catch_);
     }
     return .null_;

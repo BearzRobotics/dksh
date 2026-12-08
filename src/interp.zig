@@ -26,6 +26,8 @@ pub const ErrInfo = struct {
     message: []const u8,
     status: ?i64 = null,
     span: Span,
+    /// Calls active when it was raised, outermost first.
+    stack: []const source.Frame = &.{},
 };
 
 const max_depth = 600;
@@ -49,6 +51,14 @@ pub const Interp = struct {
     /// True in a forked child (never owns the terminal or the job table).
     in_child: bool = false,
     depth: u32 = 0,
+    /// Active calls and imports, outermost first.
+    frames: std.ArrayList(source.Frame) = .empty,
+    /// Set in a `$( )` child: remember the failed command's text for the parent.
+    want_failed: bool = false,
+    failed_text: []const u8 = "",
+    /// Where each `trap()` was installed, for errors inside the handler.
+    trap_spans: [32]Span = @splat(.{}),
+    exit_trap_span: Span = .{},
     /// Handlers installed with `trap()`, by signal number.
     traps: std.AutoHashMapUnmanaged(u5, Value) = .empty,
     exit_trap: ?Value = null,
@@ -74,24 +84,36 @@ pub const Interp = struct {
         base.declare("env", .{ .map = env_map }, true);
         base.declare("args", .{ .array = arr }, true);
         ip.* = .{ .base = base, .globals = Env.create(base), .env_map = env_map };
+        source.env_map = env_map;
         return ip;
     }
 
     // ------------------------------------------------------------- errors
 
     pub fn raise(ip: *Interp, span: Span, comptime fmt: []const u8, args: anytype) Error {
-        ip.err = .{ .message = mem.print(fmt, args), .span = span };
+        ip.err = .{ .message = mem.print(fmt, args), .span = span, .stack = ip.stackNow() };
         return error.Raise;
     }
 
     pub fn raiseStatus(ip: *Interp, span: Span, status: i64, comptime fmt: []const u8, args: anytype) Error {
-        ip.err = .{ .message = mem.print(fmt, args), .status = status, .span = span };
+        ip.err = .{ .message = mem.print(fmt, args), .status = status, .span = span, .stack = ip.stackNow() };
         return error.Raise;
+    }
+
+    fn stackNow(ip: *Interp) []const source.Frame {
+        return mem.gpa.dupe(source.Frame, ip.frames.items) catch &.{};
     }
 
     /// Print the pending error in the SPEC 5.8 format to standard error.
     pub fn report(ip: *Interp) void {
         sys.write(2, source.render("error", ip.err.message, ip.err.span));
+        if (ip.err.stack.len > 0) sys.write(2, source.renderStack(ip.err.stack));
+    }
+
+    /// Exit status for an uncaught error: the failed command's, else 1.
+    pub fn errorStatus(ip: *const Interp) u8 {
+        const st = ip.err.status orelse return 1;
+        return if (st > 0 and st < 256) @intCast(st) else 1;
     }
 
     // ------------------------------------------------------------ running
@@ -115,7 +137,7 @@ pub const Interp = struct {
         ip.execStmts(stmts, env) catch |e| switch (e) {
             error.Raise => {
                 ip.report();
-                return 1;
+                return ip.errorStatus();
             },
             error.Exit => {
                 ip.exit_requested = true;
@@ -179,7 +201,7 @@ pub const Interp = struct {
                 ip.execBlock(body, env) catch |e| switch (e) {
                     error.Raise => {
                         ip.report();
-                        break :blk 1;
+                        break :blk ip.errorStatus();
                     },
                     error.Exit => break :blk ip.exit_code,
                     else => {},
@@ -196,7 +218,7 @@ pub const Interp = struct {
     }
 
     /// Run script functions registered with `trap()` for signals that arrived.
-    fn runTraps(ip: *Interp, span: Span) Error!void {
+    fn runTraps(ip: *Interp) Error!void {
         if (ip.in_trap) return;
         ip.in_trap = true;
         defer ip.in_trap = false;
@@ -206,7 +228,7 @@ pub const Interp = struct {
             if (bits & (@as(u32, 1) << n) != 0) {
                 if (ip.traps.get(n)) |handler| {
                     const sig: std.os.linux.SIG = @enumFromInt(n);
-                    _ = try ip.callValue(handler, &.{.{ .str = signals.nameOf(sig) }}, span);
+                    _ = try ip.callValue(handler, &.{.{ .str = signals.nameOf(sig) }}, ip.trap_spans[n]);
                 }
             }
             if (n == 31) break;
@@ -217,13 +239,13 @@ pub const Interp = struct {
     pub fn runExitTrap(ip: *Interp) void {
         const handler = ip.exit_trap orelse return;
         ip.exit_trap = null;
-        _ = ip.callValue(handler, &.{.{ .str = "EXIT" }}, .{}) catch |e| {
+        _ = ip.callValue(handler, &.{.{ .str = "EXIT" }}, ip.exit_trap_span) catch |e| {
             if (e == error.Raise) ip.report();
         };
     }
 
     pub fn execStmt(ip: *Interp, s: *const Stmt, env: *Env) Error!void {
-        if (signals.anyPending()) try ip.runTraps(s.span);
+        if (signals.anyPending()) try ip.runTraps();
         switch (s.kind) {
             .var_decl => |d| {
                 const v = try ip.eval(d.init, env);
@@ -365,6 +387,23 @@ pub const Interp = struct {
         m.put("file", Value.newStr(source.get(ip.err.span.file).name));
         m.put("line", .{ .int = loc.line });
         m.put("column", .{ .int = loc.col });
+        const stack = Value.newArray();
+        var i = ip.err.stack.len;
+        while (i > 0) {
+            i -= 1;
+            const f = ip.err.stack[i];
+            const entry = Value.newMap();
+            const name: Value = if (f.module) .null_ else Value.newStr(if (f.owner.len > 0) mem.print("{s}.{s}", .{ f.owner, f.name }) else if (f.name.len > 0) f.name else "fn");
+            entry.put("function", name);
+            if (f.call.end != 0) {
+                const at = source.locate(f.call);
+                entry.put("file", Value.newStr(source.get(f.call.file).name));
+                entry.put("line", .{ .int = at.line });
+                entry.put("column", .{ .int = at.col });
+            }
+            stack.items.append(mem.gpa, .{ .map = entry }) catch @panic("out of memory");
+        }
+        m.put("stack", .{ .array = stack });
         return .{ .map = m };
     }
 
@@ -537,7 +576,11 @@ pub const Interp = struct {
         // Mark as loading to stop import cycles from recursing forever.
         const ns = Value.newMap();
         ip.modules.put(mem.gpa, resolved, .{ .map = ns }) catch @panic("out of memory");
-        try ip.execStmts(prog.stmts, menv);
+        {
+            ip.frames.append(mem.gpa, .{ .name = resolved, .call = s.span, .module = true }) catch @panic("out of memory");
+            defer _ = ip.frames.pop();
+            try ip.execStmts(prog.stmts, menv);
+        }
         var it = menv.vars.iterator();
         while (it.next()) |e| {
             if (e.value_ptr.is_const) ns.put(e.key_ptr.*, e.value_ptr.value);
@@ -549,8 +592,11 @@ pub const Interp = struct {
         const relative = std.mem.startsWith(u8, path, "./") or std.mem.startsWith(u8, path, "../") or std.mem.indexOfScalar(u8, path, '/') != null;
         if (std.fs.path.isAbsolute(path)) return if (sys.kindOf(mem.gpa, path) == .file) path else null;
         if (relative) {
+            // Drop leading "./" so file names in errors stay readable.
+            var rest = path;
+            while (std.mem.startsWith(u8, rest, "./")) rest = std.mem.trimStart(u8, rest[2..], "/");
             const dir = std.fs.path.dirname(source.get(span.file).name) orelse ".";
-            const joined = std.fs.path.join(mem.gpa, &.{ dir, path }) catch return null;
+            const joined = if (std.mem.eql(u8, dir, ".")) rest else std.fs.path.join(mem.gpa, &.{ dir, rest }) catch return null;
             if (sys.kindOf(mem.gpa, joined) == .file) return joined;
         }
         // Bare names search $XDG_DATA_HOME/dksh/lib, then /usr/share/dksh/lib.
@@ -773,6 +819,8 @@ pub const Interp = struct {
     }
 
     pub fn callFunc(ip: *Interp, f: *value.Func, self_obj: ?*value.Object, args: []const Value, span: Span) Error!Value {
+        // The shell itself calls hooks with no span: point at the function.
+        const at = if (span.end == 0) f.decl.span else span;
         const all = f.decl.params;
         const has_rest = all.len > 0 and all[all.len - 1].rest;
         const params = if (has_rest) all[0 .. all.len - 1] else all;
@@ -783,11 +831,13 @@ pub const Interp = struct {
         if (args.len < required or (!has_rest and args.len > params.len)) {
             const name = if (f.decl.name.len > 0) f.decl.name else "function";
             const wanted = if (has_rest) mem.print("at least {d}", .{required}) else if (required == params.len) mem.print("{d}", .{required}) else mem.print("{d} to {d}", .{ required, params.len });
-            return ip.raise(span, "{s} expects {s} argument(s), got {d}", .{ name, wanted, args.len });
+            return ip.raise(at, "{s} expects {s} argument(s), got {d}", .{ name, wanted, args.len });
         }
-        if (ip.depth >= max_depth) return ip.raise(span, "stack overflow: calls nested more than {d} deep", .{max_depth});
+        if (ip.depth >= max_depth) return ip.raise(at, "stack overflow: calls nested more than {d} deep", .{max_depth});
         ip.depth += 1;
         defer ip.depth -= 1;
+        ip.frames.append(mem.gpa, .{ .name = f.decl.name, .owner = if (f.owner) |o| o.name else "", .call = span }) catch @panic("out of memory");
+        defer _ = ip.frames.pop();
         const scope = Env.create(f.env);
         if (self_obj) |o| {
             scope.declare("self", .{ .object = o }, true);

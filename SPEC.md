@@ -124,7 +124,7 @@ dksh is one binary built from these modules:
 | `dksh script.dksh args...` | Runs the script. `args` is available as the `args` array. |
 | `dksh -c 'source'` | Runs the string. |
 | `dksh -n script.dksh` | Parses and resolves only; reports errors without running anything. |
-| `dksh -x ...` | Traces each command to standard error before it runs. |
+| `dksh -x ...` | Traces each command to standard error before it runs, with its file, line and function. |
 | `dksh -i` | Interactive even when standard input is not a terminal. |
 | `dksh -e` / `+e` | Failed commands stop the script (default) / do not. |
 | `dksh --dump-ast ...` | Prints the syntax tree instead of running. |
@@ -313,7 +313,10 @@ greet Dakota Howdy | tr a-z A-Z           # called as a command
 - `try { … } catch (e) { … } finally { … }` catches errors; `finally` runs
   however the body ends, and either clause may be left out (not both).
 - `try { … } catch (e) { … }` catches errors. `e` is a map with `message`,
-  `status` (exit status or `null`), `file`, `line` and `column`.
+  `status` (exit status or `null`), `file`, `line`, `column` and `stack` (the
+  active calls, innermost first).
+- An uncaught failed command ends the script with that command's status; other
+  uncaught errors end it with 1.
 - `error("message")` raises an error from script code.
 - At the interactive prompt, errors are reported and the prompt returns. The
   shell never exits because a command failed.
@@ -321,12 +324,17 @@ greet Dakota Howdy | tr a-z A-Z           # called as a command
 Error output always shows where the problem is:
 
 ```
-error: command failed with status 1: grep -q root /etc/shadow
-  --> backup.dksh:14:5
-   |
-14 |     grep -q root /etc/shadow
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^
+error: command failed with status 2: ls /nope
+ --> backup.dksh:2:5
+  |
+2 |     ls $dir
+  |     ^^^^^^^
+  in backup()   called at backup.dksh:4   backup("/nope")
 ```
+
+A failed command is shown expanded. Diagnostics are colored only on a
+terminal, never with a non-empty `NO_COLOR` or `TERM=dumb`, and never carry
+raw control characters.
 
 ### 5.9 Classes (optional)
 

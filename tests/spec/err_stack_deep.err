@@ -1,0 +1,18 @@
+error: bottom
+ --> err_stack_deep.dksh:1:28
+  |
+1 | fn down(n) { if (n == 0) { error("bottom") }
+  |                            ^^^^^^^^^^^^^^^
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  ... 89 more calls ...
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:2   down(n - 1) }
+  in down()   called at err_stack_deep.dksh:3   down(100)

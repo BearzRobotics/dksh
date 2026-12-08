@@ -1,0 +1,3 @@
+import "./lib/fail.dksh" as m
+class Box { fn open() { return m.half(1) } }
+Box().open()

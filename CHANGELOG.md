@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Breaking:** an uncaught failed command now ends a script with that
+  command's exit status (before: always 1). `command not found` exits 127.
+- **Breaking:** `-x` lines are now `+ file:line function: command`.
+- Errors show the call stack; `catch` gets it as `e.stack`.
+- A failed command is shown expanded, as it ran.
+- Errors and warnings are colored on a terminal (`NO_COLOR` turns it off), and
+  control characters in them are escaped.
+- `trap()` rejects a handler that cannot take the signal name.
+- Fixed: imported files appeared as `././name` in errors.
 - Value pipe `|>`: `x |> f(a)` calls `f(x, a)` in-process; `|` is unchanged.
 - Rest parameters: `fn f(a, ...rest)`.
 - Arrow functions: `x => x * 2`, `(a, b) => a + b`.

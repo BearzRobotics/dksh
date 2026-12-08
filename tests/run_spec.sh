@@ -34,7 +34,8 @@ for t in *.dksh; do
     # Parse-only mode must agree with the real run on syntax and name errors.
     "$dksh" -n "$t" >/dev/null 2>&1; nstat=$?
     status="$(cat "$tmp/status")"
-    if [ "$status" = "2" ] && [ "$nstat" = "0" ]; then
+    # (A failed command can also exit 2: its status is passed on.)
+    if [ "$status" = "2" ] && [ "$nstat" = "0" ] && ! grep -q 'command failed with status' "$tmp/err"; then
         ok=0; echo "FAIL $n: dksh -n accepted a script the run rejected"
     fi
     if [ "$status" != "2" ] && [ "$nstat" != "0" ]; then

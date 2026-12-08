@@ -1,0 +1,3 @@
+var dir = "no such dir"
+fn look(d) { ls $d > /dev/null }
+look(dir)
