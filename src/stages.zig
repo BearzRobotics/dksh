@@ -827,11 +827,11 @@ fn schema(items: []const Value) Value {
 
 // ------------------------------------------------------------------- formats
 
-const Format = enum { json, jsonl, csv, tsv, toml };
+const Format = enum { json, jsonl, csv, tsv, toml, yaml, xml };
 
 fn formatArg(ip: *Interp, name: []const u8, args: []const Value, span: Span) Error!Format {
     if (args.len != 1 or args[0] != .str) return ip.raise(span, "{s} takes a format, as in {s}(\"json\")", .{ name, name });
-    return std.meta.stringToEnum(Format, args[0].str) orelse ip.raise(span, "{s} knows json, jsonl, csv, tsv and toml, not \"{s}\"", .{ name, args[0].str });
+    return std.meta.stringToEnum(Format, args[0].str) orelse ip.raise(span, "{s} knows json, jsonl, csv, tsv, toml, yaml and xml, not \"{s}\"", .{ name, args[0].str });
 }
 
 /// A string, or lines put back together.
@@ -879,6 +879,14 @@ fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value 
             const text = try textOf(ip, input, "from(\"toml\")", span);
             return formats.tomlParse(ip, &.{.{ .str = text }}, span);
         },
+        .yaml => {
+            const text = try textOf(ip, input, "from(\"yaml\")", span);
+            return formats.yamlParse(ip, &.{.{ .str = text }}, span);
+        },
+        .xml => {
+            const text = try textOf(ip, input, "from(\"xml\")", span);
+            return formats.xmlParse(ip, &.{.{ .str = text }}, span);
+        },
     }
 }
 
@@ -920,6 +928,11 @@ fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
             const text = try formats.tomlStringify(ip, &.{v}, span);
             return .{ .str = std.mem.trimEnd(u8, text.str, "\n") };
         },
+        .yaml => {
+            const text = try formats.yamlStringify(ip, &.{v}, span);
+            return .{ .str = std.mem.trimEnd(u8, text.str, "\n") };
+        },
+        .xml => return formats.xmlStringify(ip, &.{v}, span),
     }
     return .{ .str = out.items };
 }

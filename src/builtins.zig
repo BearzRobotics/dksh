@@ -467,6 +467,18 @@ const group_defs = [_]GroupDef{
         native("toml.load", 1, 1, formats.tomlLoad),
         native("toml.save", 2, 2, formats.tomlSave),
     } },
+    .{ .name = "yaml", .members = &.{
+        native("yaml.parse", 1, 1, formats.yamlParse),
+        native("yaml.stringify", 1, 1, formats.yamlStringify),
+        native("yaml.load", 1, 1, formats.yamlLoad),
+        native("yaml.save", 2, 2, formats.yamlSave),
+    } },
+    .{ .name = "xml", .members = &.{
+        native("xml.parse", 1, 1, formats.xmlParse),
+        native("xml.stringify", 1, 2, formats.xmlStringify),
+        native("xml.load", 1, 1, formats.xmlLoad),
+        native("xml.save", 2, 3, formats.xmlSave),
+    } },
     .{ .name = "time", .members = &.{
         native("time.now", 0, 0, lib.timeNow),
         native("time.at", 1, 1, lib.timeAt),

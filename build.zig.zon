@@ -12,6 +12,14 @@
             .url = "https://github.com/BearzRobotics/toml-zig/releases/download/v0.4.0/toml-0.4.0.tar.gz",
             .hash = "toml-0.4.0-dDatLG9BBAB97zJ1cEo-fK_yKQU_zLEaIXKvGGBcUvLD",
         },
+        .yaml = .{
+            .url = "https://github.com/BearzRobotics/yaml-zig/releases/download/v0.4.0/yaml-0.4.0.tar.gz",
+            .hash = "yaml-0.4.0-fE0bW-aNBQDztjXa-ne_Udu71_KmnXWoUjyB4CtkP0JM",
+        },
+        .xml = .{
+            .url = "https://github.com/BearzRobotics/xml-zig/releases/download/v0.4.0/xml-0.4.0.tar.gz",
+            .hash = "xml-0.4.0-qj7RMzAMBQBdqhncP7Z9SuUhwnyyNuhzbGKl0TqEhScG",
+        },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "data", "docs", "LICENSE", "README.md", "CHANGELOG.md", "SPEC.md" },
 }

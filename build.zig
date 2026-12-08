@@ -24,6 +24,10 @@ pub fn build(b: *std.Build) void {
     mod.addImport("regex_zig", regex.module("regex"));
     const toml = b.dependency("toml", .{ .target = target, .optimize = optimize });
     mod.addImport("toml_zig", toml.module("toml"));
+    const yaml = b.dependency("yaml", .{ .target = target, .optimize = optimize });
+    mod.addImport("yaml_zig", yaml.module("yaml"));
+    const xml = b.dependency("xml", .{ .target = target, .optimize = optimize });
+    mod.addImport("xml_zig", xml.module("xml"));
 
     const options = b.addOptions();
     options.addOption([]const u8, "version", zon.version);

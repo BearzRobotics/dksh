@@ -1,0 +1,44 @@
+{a: 1, b: [true, null, 2.5, "x"], c: {d: "7"}, big: "99999999999999999999"}
+s: "true"
+n: null
+f: 1.0
+l: []
+m: {}
+multi: |
+  a
+  b
+
+# top
+server:
+  port: 8080 # http
+  name: web
+list:
+  - 1 # one
+  - 3
+{base: {x: 1}, copy: {x: 1}}
+base: &b
+  x: 2
+copy:
+  x: 1
+YAML nests or repeats too much once its aliases are followed
+self reference refused
+bad yaml
+{"tag":"r","attrs":{"a":"1"},"content":[{"tag":"i","attrs":{"n":"2"},"content":["t & u"]},{"tag":"i","attrs":{},"content":[]}]}
+<r a="1"><i n="2">t &amp; u</i><i/></r>
+<r a="1">
+  <i n="2">t &amp; u</i>
+  <i/>
+</r>
+unknown entity refused
+too deep refused
+bad name refused
+an XML element has tag, attrs and content, not `extra`
+cycle refused
+cycle refused
+<?xml version="1.0" encoding="UTF-8"?>
+<r>
+  <v>1</v>
+</r>
+- n: 2
+a
+b

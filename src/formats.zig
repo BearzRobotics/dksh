@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The data format groups, `json` and `toml`: parse, stringify, load, save.
+//! The data format groups, `json`, `toml`, `yaml` and `xml`: parse, stringify,
+//! load, save.
 
 const std = @import("std");
 const toml = @import("toml_zig");
+const yaml = @import("yaml_zig");
+const xml = @import("xml_zig");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -321,5 +324,355 @@ pub fn tomlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const w: Writer = .{ .ip = ip, .span = span, .doc = &doc };
     const changed = try w.apply(doc.root, m, 0);
     if (changed or existing == null) try writeText(ip, path, try render(ip, &doc, span), span);
+    return .null_;
+}
+
+// -------------------------------------------------------------------- YAML
+
+/// Values one document may grow to once its aliases are followed.
+const yaml_budget = 1_000_000;
+
+fn parseYaml(ip: *Interp, text: []const u8, span: Span, what: []const u8) Error!yaml.Document {
+    var diag: yaml.Diagnostic = .{};
+    return yaml.Document.parse(mem.gpa, text, .{}, &diag) catch |e| switch (e) {
+        error.Unsupported => ip.raise(span, "YAML{s}: several documents or a form dksh cannot hold", .{what}),
+        else => ip.raise(span, "invalid YAML{s} at line {d}, column {d}: {s}", .{ what, diag.line, diag.column, diag.message }),
+    };
+}
+
+/// An alias becomes a copy of what it names, within a budget: a few lines of
+/// aliases can otherwise stand for billions of values, or for themselves.
+const FromYaml = struct {
+    ip: *Interp,
+    span: Span,
+    left: usize = yaml_budget,
+
+    fn value_(r: *FromYaml, v: yaml.Value, depth: usize) Error!Value {
+        if (depth > max_depth or r.left == 0) return r.ip.raise(r.span, "YAML nests or repeats too much once its aliases are followed", .{});
+        r.left -= 1;
+        switch (v.deref()) {
+            .scalar => |s| return switch (s.kind) {
+                .null => .null_,
+                .boolean => if (s.asBool()) |b| .{ .bool_ = b } else .{ .str = mem.dupe(s.text) },
+                // A number too large for dksh stays as it was written.
+                .integer => if (s.asInt()) |i| .{ .int = i } else .{ .str = mem.dupe(s.text) },
+                .float => if (s.asFloat()) |f| .{ .float = f } else .{ .str = mem.dupe(s.text) },
+                .string => .{ .str = mem.dupe(s.text) },
+            },
+            .seq => |q| {
+                const out = Value.newArray();
+                for (q.items.items) |item| out.items.append(mem.gpa, try r.value_(item, depth + 1)) catch oom();
+                return .{ .array = out };
+            },
+            .map => |m| {
+                const out = Value.newMap();
+                for (m.entries.keys(), m.entries.values()) |k, e| {
+                    const key = k.deref();
+                    if (key != .scalar) return r.ip.raise(r.span, "a YAML key that is a list or mapping has no place in a map", .{});
+                    out.put(mem.dupe(key.scalar.text), try r.value_(e.value, depth + 1));
+                }
+                return .{ .map = out };
+            },
+            .alias => return r.ip.raise(r.span, "a YAML alias that names nothing", .{}),
+        }
+    }
+};
+
+fn fromYaml(ip: *Interp, v: yaml.Value, span: Span) Error!Value {
+    var r: FromYaml = .{ .ip = ip, .span = span };
+    return r.value_(v, 0);
+}
+
+const ToYaml = struct {
+    ip: *Interp,
+    span: Span,
+    doc: *yaml.Document,
+    left: usize = yaml_budget,
+
+    fn string(w: *ToYaml, s: []const u8) Error!yaml.Value {
+        return w.doc.string(s) catch |e| switch (e) {
+            error.InvalidUtf8 => w.ip.raise(w.span, "YAML text must be UTF-8", .{}),
+            error.OutOfMemory => oom(),
+        };
+    }
+
+    fn value_(w: *ToYaml, v: Value, depth: usize) Error!yaml.Value {
+        if (depth >= max_depth or w.left == 0) return w.ip.raise(w.span, "too deeply nested or too large for YAML (or a value that contains itself)", .{});
+        w.left -= 1;
+        const a = w.doc.allocator();
+        switch (v) {
+            .null_ => return .{ .scalar = .{ .text = "null", .kind = .null } },
+            .bool_ => |b| return w.doc.boolean(b),
+            .int => |i| return w.doc.integer(i) catch oom(),
+            .float => |f| {
+                const text: []const u8 = if (std.math.isNan(f)) ".nan" else if (std.math.isInf(f)) (if (f > 0) ".inf" else "-.inf") else value.toDisplayString(v);
+                return .{ .scalar = .{ .text = w.doc.dupe(text) catch oom(), .kind = .float } };
+            },
+            .str => |s| return w.string(s),
+            .datetime => |d| return w.string(d.text()),
+            .enum_value => |e| return w.string(e.name),
+            .array => |arr| {
+                const out = w.doc.newSeq() catch oom();
+                for (arr.items.items) |item| out.seq.append(a, try w.value_(item, depth + 1)) catch oom();
+                return out;
+            },
+            .map => |m| {
+                const out = w.doc.newMap() catch oom();
+                var it = m.m.iterator();
+                while (it.next()) |e| {
+                    const key = (try w.string(e.key_ptr.*)).scalar.text;
+                    out.map.put(a, key, try w.value_(e.value_ptr.*, depth + 1)) catch oom();
+                }
+                return out;
+            },
+            else => return w.ip.raise(w.span, "cannot convert {s} to YAML", .{v.typeName()}),
+        }
+    }
+
+    /// Make the node at `slot` say what `new` says, replacing only what
+    /// differs, so that comments and the style of the rest survive.
+    fn apply(w: *ToYaml, slot: *yaml.Value, new: Value, depth: usize) Error!bool {
+        if (try sameYaml(w.ip, slot.*, new, w.span)) return false;
+        const a = w.doc.allocator();
+        if (depth < max_depth and slot.* == .map and new == .map) {
+            const m = slot.map;
+            var i: usize = 0;
+            while (i < m.entries.count()) {
+                const key = m.entries.keys()[i].deref();
+                if (key == .scalar and new.map.get(key.scalar.text) == null) {
+                    m.entries.orderedRemoveAt(i);
+                } else i += 1;
+            }
+            var it = new.map.m.iterator();
+            while (it.next()) |e| {
+                if (m.getPtr(e.key_ptr.*)) |old| {
+                    _ = try w.apply(old, e.value_ptr.*, depth + 1);
+                } else {
+                    const key = (try w.string(e.key_ptr.*)).scalar.text;
+                    m.put(a, key, try w.value_(e.value_ptr.*, depth + 1)) catch oom();
+                }
+            }
+            return true;
+        }
+        if (depth < max_depth and slot.* == .seq and new == .array and slot.seq.items.items.len == new.array.items.items.len) {
+            for (slot.seq.items.items, new.array.items.items) |*old, n| _ = try w.apply(old, n, depth + 1);
+            return true;
+        }
+        slot.* = try w.value_(new, depth);
+        return true;
+    }
+};
+
+fn sameYaml(ip: *Interp, old: yaml.Value, new: Value, span: Span) Error!bool {
+    const was = try fromYaml(ip, old, span);
+    return identical(was, new, 0);
+}
+
+/// The same data, kind for kind.
+fn identical(a: Value, b: Value, depth: usize) bool {
+    if (depth > max_depth) return false;
+    return switch (a) {
+        .null_ => b == .null_,
+        .bool_ => |x| b == .bool_ and b.bool_ == x,
+        .int => |x| b == .int and b.int == x,
+        .float => |x| b == .float and (b.float == x or (std.math.isNan(x) and std.math.isNan(b.float))),
+        .str => |x| (b == .str and std.mem.eql(u8, x, b.str)) or
+            (b == .enum_value and std.mem.eql(u8, x, b.enum_value.name)) or
+            (b == .datetime and std.mem.eql(u8, x, b.datetime.text())),
+        .array => |x| blk: {
+            if (b != .array or b.array.items.items.len != x.items.items.len) break :blk false;
+            for (x.items.items, b.array.items.items) |p, q| {
+                if (!identical(p, q, depth + 1)) break :blk false;
+            }
+            break :blk true;
+        },
+        .map => |x| blk: {
+            if (b != .map or b.map.m.count() != x.m.count()) break :blk false;
+            var it = x.m.iterator();
+            while (it.next()) |e| {
+                const other = b.map.get(e.key_ptr.*) orelse break :blk false;
+                if (!identical(e.value_ptr.*, other, depth + 1)) break :blk false;
+            }
+            break :blk true;
+        },
+        else => false,
+    };
+}
+
+fn renderYaml(ip: *Interp, doc: *yaml.Document, span: Span) Error![]const u8 {
+    return doc.toOwnedString(mem.gpa) catch |e| ip.raise(span, "cannot write YAML: {s}", .{@errorName(e)});
+}
+
+pub fn yamlParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    var doc = try parseYaml(ip, try needStr(ip, args[0], span, "argument"), span, "");
+    defer doc.deinit();
+    return fromYaml(ip, doc.root, span);
+}
+
+pub fn yamlStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    var doc = yaml.Document.init(mem.gpa) catch oom();
+    defer doc.deinit();
+    var w: ToYaml = .{ .ip = ip, .span = span, .doc = &doc };
+    doc.root = try w.value_(args[0], 0);
+    return .{ .str = try renderYaml(ip, &doc, span) };
+}
+
+pub fn yamlLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const path = try needStr(ip, args[0], span, "path");
+    var doc = try parseYaml(ip, try readText(ip, path, span), span, mem.print(" in {s}", .{path}));
+    defer doc.deinit();
+    return fromYaml(ip, doc.root, span);
+}
+
+/// yaml.save(path, value). An existing file is changed in place of what
+/// differs, keeping its comments. The result is read back before it replaces
+/// the file, and refused if it would not say what was asked.
+pub fn yamlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const path = try needStr(ip, args[0], span, "path");
+    const existing: ?[]const u8 = if (sys.kindOf(mem.gpa, path) == .none) null else try readText(ip, path, span);
+    var doc = if (existing) |text|
+        try parseYaml(ip, text, span, mem.print(" in {s} (the file is left as it is)", .{path}))
+    else
+        yaml.Document.init(mem.gpa) catch oom();
+    defer doc.deinit();
+    var w: ToYaml = .{ .ip = ip, .span = span, .doc = &doc };
+    var changed = true;
+    if (existing == null) {
+        doc.root = try w.value_(args[1], 0);
+    } else changed = try w.apply(&doc.root, args[1], 0);
+    if (!changed) return .null_;
+    const text = try renderYaml(ip, &doc, span);
+    var back = try parseYaml(ip, text, span, " as it would be written");
+    defer back.deinit();
+    if (!try sameYaml(ip, back.root, args[1], span)) {
+        return ip.raiseFile(span, path, "cannot change {s} without losing something (it may share values through anchors); write it anew with writeFile and yaml.stringify", .{path});
+    }
+    try writeText(ip, path, text, span);
+    return .null_;
+}
+
+// --------------------------------------------------------------------- XML
+//
+// An element is {tag: "name", attrs: {...}, content: [...]}, where content
+// holds elements and strings. docs/decisions/0004-xml.md says why.
+
+/// External entities and DTDs are never read; these bound the rest.
+const xml_options: xml.dom.Options = .{
+    .reader = .{ .namespaces = false, .max_depth = 128, .max_input_bytes = 16 * 1024 * 1024 },
+    .keep_comments = false,
+    .trim_blank_text = true,
+};
+
+fn element(el: *const xml.Element) Value {
+    const out = Value.newMap();
+    out.put("tag", .{ .str = mem.dupe(el.name.qualified) });
+    const attrs = Value.newMap();
+    for (el.attributes) |a| attrs.put(mem.dupe(a.name.qualified), .{ .str = mem.dupe(a.value) });
+    out.put("attrs", .{ .map = attrs });
+    const content = Value.newArray();
+    var run: std.ArrayList(u8) = .empty;
+    for (el.children) |node| switch (node) {
+        .text, .cdata => |t| run.appendSlice(mem.gpa, t) catch oom(),
+        .element => |child| {
+            if (run.items.len > 0) content.items.append(mem.gpa, .{ .str = run.items }) catch oom();
+            run = .empty;
+            content.items.append(mem.gpa, element(child)) catch oom();
+        },
+        else => {},
+    };
+    if (run.items.len > 0) content.items.append(mem.gpa, .{ .str = run.items }) catch oom();
+    out.put("content", .{ .array = content });
+    return .{ .map = out };
+}
+
+fn fromXml(ip: *Interp, text: []const u8, span: Span, what: []const u8) Error!Value {
+    var diag: xml.Diagnostic = .{};
+    var doc = xml.Document.parse(mem.gpa, text, xml_options, &diag) catch
+        return ip.raise(span, "invalid XML{s} at line {d}, column {d}: {s}", .{ what, diag.line, diag.column, diag.message });
+    defer doc.deinit();
+    return element(doc.root);
+}
+
+fn scalarText(ip: *Interp, v: Value, span: Span) Error![]const u8 {
+    return switch (v) {
+        .str => |s| s,
+        .int, .float, .bool_, .datetime, .enum_value => value.toDisplayString(v),
+        else => ip.raise(span, "XML text and attributes are strings or numbers, not {s}", .{v.typeName()}),
+    };
+}
+
+fn xmlFailed(ip: *Interp, e: anyerror, span: Span) Error {
+    return ip.raise(span, "cannot write XML: {s}", .{@errorName(e)});
+}
+
+fn writeElement(ip: *Interp, w: *xml.Writer, v: Value, depth: usize, span: Span) Error!void {
+    if (depth >= 128) return ip.raise(span, "too deeply nested for XML (or a value that contains itself)", .{});
+    if (v != .map) return ip.raise(span, "an XML element is a map with a tag, got {s}", .{v.typeName()});
+    var it = v.map.m.iterator();
+    while (it.next()) |e| {
+        const k = e.key_ptr.*;
+        if (!std.mem.eql(u8, k, "tag") and !std.mem.eql(u8, k, "attrs") and !std.mem.eql(u8, k, "content")) {
+            return ip.raise(span, "an XML element has tag, attrs and content, not `{s}`", .{k});
+        }
+    }
+    const tag = v.map.get("tag") orelse Value.null_;
+    if (tag != .str) return ip.raise(span, "an XML element needs a tag", .{});
+    w.start(tag.str) catch |e| return xmlFailed(ip, e, span);
+    if (v.map.get("attrs")) |attrs| if (attrs != .null_) {
+        if (attrs != .map) return ip.raise(span, "attrs must be a map", .{});
+        var a = attrs.map.m.iterator();
+        while (a.next()) |e| {
+            w.attribute(e.key_ptr.*, try scalarText(ip, e.value_ptr.*, span)) catch |err| return xmlFailed(ip, err, span);
+        }
+    };
+    const content = v.map.get("content") orelse Value.null_;
+    const one = [_]Value{content};
+    const items: []const Value = switch (content) {
+        .null_ => &.{},
+        .array => |a| a.items.items,
+        else => &one,
+    };
+    // Text beside elements must not gain indentation.
+    var texts: usize = 0;
+    for (items) |item| {
+        if (item != .map) texts += 1;
+    }
+    if (texts > 0 and items.len > texts) w.mixedContent() catch |e| return xmlFailed(ip, e, span);
+    for (items) |item| {
+        if (item == .map) {
+            try writeElement(ip, w, item, depth + 1, span);
+        } else w.text(try scalarText(ip, item, span)) catch |e| return xmlFailed(ip, e, span);
+    }
+    w.end() catch |e| return xmlFailed(ip, e, span);
+}
+
+fn toXml(ip: *Interp, v: Value, indent: usize, span: Span) Error![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(mem.gpa);
+    var w = xml.Writer.init(mem.gpa, &out.writer, .{ .indent = @intCast(indent), .namespaces = false });
+    defer w.deinit();
+    try writeElement(ip, &w, v, 0, span);
+    w.finish() catch |e| return xmlFailed(ip, e, span);
+    return std.mem.trimEnd(u8, out.written(), "\n");
+}
+
+pub fn xmlParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return fromXml(ip, try needStr(ip, args[0], span, "argument"), span, "");
+}
+
+pub fn xmlStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return .{ .str = try toXml(ip, args[0], try indentArg(ip, args, 1, 0, span), span) };
+}
+
+pub fn xmlLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const path = try needStr(ip, args[0], span, "path");
+    return fromXml(ip, try readText(ip, path, span), span, mem.print(" in {s}", .{path}));
+}
+
+/// xml.save(path, element, indent = 2): the file is replaced as a whole.
+/// Comments and a DOCTYPE in the old file are not kept.
+pub fn xmlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const path = try needStr(ip, args[0], span, "path");
+    const text = try toXml(ip, args[1], try indentArg(ip, args, 2, 2, span), span);
+    try writeText(ip, path, mem.print("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{s}\n", .{text}), span);
     return .null_;
 }

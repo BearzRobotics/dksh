@@ -17,7 +17,7 @@ print(pipeStatus())
 attempt(fn() { dkt-recs |> where(.size) })
 attempt(fn() { dkt-recs |> select(x => x) })
 attempt(fn() { dkt-recs |> command cat })
-attempt(fn() { dkt-recs |> to("yaml") })
+attempt(fn() { dkt-recs |> to("ini") })
 attempt(fn() { printf 'no' |> from("json") })
 var n = 3
 attempt(fn() { n |> first })

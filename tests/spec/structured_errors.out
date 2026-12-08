@@ -11,7 +11,7 @@ command: 1 command failed with status 1: false
 where needs true or false, got int
 select takes field names: `.name` or "name"
 a record's `path_bytes` is not hexadecimal
-to knows json, jsonl, csv, tsv and toml, not "yaml"
+to knows json, jsonl, csv, tsv, toml, yaml and xml, not "ini"
 from("json"): invalid literal at byte 0
 command: 127 command not found: n; for the variable write $n
 command: 127 command not found: mine; for your function's result write mine()
