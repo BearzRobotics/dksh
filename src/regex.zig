@@ -198,7 +198,7 @@ test "re2 search: quantifiers" {
     try expectMatch("a{2,3}?", "", "aaaa", "aa");
     try expectMatch("(abc){2}", "", "abcabcabc", "abcabc");
     try std.testing.expectError(error.Invalid, compile("a{,2}", "")); // write \\{
-    try expectMatch("x{1}{2}", "", "xx", "xx");
+    try std.testing.expectError(error.Invalid, compile("x{1}{2}", "")); // nested
     try expectMatch("(a*)*", "", "b", "");
     try expectMatch("(a*)+", "", "b", "");
     try expectMatch("(a|b)*", "", "abba", "abba");

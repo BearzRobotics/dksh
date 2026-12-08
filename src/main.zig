@@ -205,3 +205,14 @@ fn runText(ip: *Interp, name: []const u8, text: []const u8, check_only: bool, du
     }
     return ip.runSource(name, text, ip.globals);
 }
+
+// Unit tests are collected only from files referenced here.
+test {
+    _ = @import("gc.zig");
+    _ = @import("glob.zig");
+    _ = @import("parser.zig");
+    _ = @import("regex.zig");
+    _ = @import("text.zig");
+    _ = @import("time.zig");
+    _ = @import("value.zig");
+}

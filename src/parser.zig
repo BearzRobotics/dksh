@@ -80,6 +80,15 @@ pub const Parser = struct {
         return .{ .file = p.file, .start = @intCast(start), .end = @intCast(@max(p.pos, start)) };
     }
 
+    /// More input could complete this (the prompt asks for another line), but
+    /// the error points at `where` the open construct starts.
+    fn unfinished(p: *Parser, where: usize, comptime message: []const u8) ParseError {
+        return switch (p.fail(where, message, .{})) {
+            error.Parse => error.Incomplete,
+            else => |e| e,
+        };
+    }
+
     fn fail(p: *Parser, where: usize, comptime fmt: []const u8, args: anytype) ParseError {
         const end = @min(p.src.len, where + 1);
         diag = .{ .message = mem.print(fmt, args), .span = .{ .file = p.file, .start = @intCast(where), .end = @intCast(@max(end, where)) } };
@@ -1015,7 +1024,7 @@ pub const Parser = struct {
         const open = p.pos;
         var line_start = triple;
         while (true) {
-            if (p.pos >= p.src.len) return p.fail(open, "unterminated string", .{});
+            if (p.pos >= p.src.len) return p.unfinished(open, "unterminated string");
             if (line_start) {
                 var k: usize = 0;
                 while (k < indent and p.pos < p.src.len and (p.src[p.pos] == ' ' or p.src[p.pos] == '\t')) : (k += 1) p.pos += 1;
@@ -1280,7 +1289,7 @@ pub const Parser = struct {
                 p.pos += 1;
                 const s = p.pos;
                 while (p.pos < p.src.len and p.src[p.pos] != '\'') p.pos += 1;
-                if (p.pos >= p.src.len) return p.fail(start, "unterminated single-quoted string", .{});
+                if (p.pos >= p.src.len) return p.unfinished(start, "unterminated single-quoted string");
                 const text = p.src[s..p.pos];
                 p.pos += 1;
                 const parts = mem.gpa.alloc(ast.StrPart, 1) catch oom();

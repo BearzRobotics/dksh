@@ -14,6 +14,8 @@
 - A failed command is shown expanded, as it ran.
 - Errors and warnings are colored on a terminal (`NO_COLOR` turns it off), and
   control characters in them are escaped.
+- Fixed: at the prompt, an unclosed `"` or `'` in an expression now waits for
+  the rest instead of failing.
 - `trap()` rejects a handler that cannot take the signal name.
 - Fixed: imported files appeared as `././name` in errors.
 - Value pipe `|>`: `x |> f(a)` calls `f(x, a)` in-process; `|` is unchanged.
@@ -26,7 +28,7 @@
 - Relicensed from MIT to GPL-2.0-or-later (0.0.1 and 0.0.2 were released under MIT).
 - Requires Zig 0.17.1.
 - Regular expressions now come from regex-zig 0.8.0. Changes for scripts:
-  - Now errors: a literal `{` (write `\{`), `a{,2}`, `a**`, a lone `[` inside a
+  - Now errors: a literal `{` (write `\{`), `a{,2}`, `a**`, `x{1}{2}`, a lone `[` inside a
     class, `[\w-z]`, and very large Unicode repeats.
   - Changed meaning, with no error: `&&`, `--` and `~~` inside a class combine
     sets; `\<` and `\>` are word boundaries.

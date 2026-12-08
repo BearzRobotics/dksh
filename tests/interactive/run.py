@@ -182,6 +182,10 @@ try:
     out = run(s, "yes | head -n 2\r")
     check("pipeline with early-closing reader", "y\ny" in out.replace("\r", "") and "error" not in out, out)
 
+    run(s, 'var q = "ab\r'); run(s, 'cd"\r')
+    out = run(s, "print(len(q))\r")
+    check("an unclosed string waits for the rest", "\n5\n" in out and "error" not in out, out)
+
     s.send("\x04"); out = s.read(0.8)
     check("Ctrl-D exits", "exit" in out, out)
     s.close()
