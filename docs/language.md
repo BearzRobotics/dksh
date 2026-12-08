@@ -248,6 +248,7 @@ command named `print` with the argument `(x)`.
 | `map` | `{"key": 1, name: 2}` | insertion ordered; bare keys are strings |
 | `fn` | `fn(x) { return x }` | first class; closures capture by reference |
 | `regex` | `regex('^\d+$')` | compiled regular expression |
+| enum value | `State.running` | one of the names listed by an `enum` |
 | object | `Point(1, 2)` | instance of a class |
 
 ```dksh
@@ -340,6 +341,18 @@ print(env.HOME, env["PATH"])
 var local = "shell only"
 sh -c 'echo [$local]'         # [] (not exported)
 ```
+
+`env.NAME = null` removes a variable. `NAME=value` before a command sets it for
+that command only:
+
+```dksh
+LANG=C sort names.txt
+env.GREETING = null
+```
+
+The value is one word, expanded like any other but never globbed. At the start
+of a statement write it without spaces around `=`; `NAME` must not be a dksh
+variable, or the line is read as an assignment.
 
 In **command mode**, `$name` looks up a variable first, then `env`. In
 strings, `$name` and `${expr}` are interpolation (see below).
@@ -446,9 +459,12 @@ From highest to lowest precedence:
 | Operators | Associativity |
 |---|---|
 | `()` call, `[]` index, `.` member | left |
-| `!`, unary `-` | right |
+| `!`, `~`, unary `-` | right |
 | `*` `/` `%` | left |
 | `+` `-` | left |
+| `<<` `>>` | left |
+| `&` `^` `orelse` | left |
+| `\|` | left |
 | `<` `<=` `>` `>=` `in` | left |
 | `==` `!=` `=~` `!~` | left |
 | `&&` | left |
@@ -471,7 +487,16 @@ print("x" in ["x", "y"], "k" in {k: 1}, "ell" in "hello")  # true true true
 - `in` tests membership in an array, a key in a map, a substring in a string.
 - `=~` matches a string against a regex: `line =~ '^\s*#'`. The right side
   may be a `regex` value or a string (compiled once and cached). `!~` negates.
-- Assignment operators: `=  +=  -=  *=  /=  ++  --`.
+- `&  |  ^  ~  <<  >>` work on the bits of ints. `<<` drops bits that leave the
+  top, `>>` keeps the sign, and a shift is by 0 to 63. Their precedence is
+  Zig's: `x & 0xff == 0` means `(x & 0xff) == 0`.
+- `a orelse b` is `a`, or `b` when `a` is `null`; `b` is only evaluated then.
+- Assignment operators: `=  +=  -=  *=  /=  &=  |=  ^=  <<=  >>=  ++  --`.
+
+```dksh
+print(0b1100 & 0b1010, 1 << 4, ~0)      # 8 16 -1
+print(env.EDITOR orelse "vi")
+```
 
 ```dksh
 var line = "  # a comment"
@@ -610,7 +635,79 @@ for (line in @(ls /etc)) { echo "entry: $line" }
 if `b` is not above `a` the loop does not run. A range exists only here and in
 slices: it is not a value.
 
-`break` and `continue` work in all loops.
+`break` and `continue` work in all loops. To leave or continue an outer loop,
+label it:
+
+```dksh
+rows: for (i in 0..3) {
+    for (j in 0..3) {
+        if (j > i) { continue :rows }
+        if (i == 2) { break :rows }
+    }
+}
+```
+
+### switch
+
+```dksh
+enum State { running, stopped, failed }
+
+var s = State.stopped
+switch (s) {
+    .running => print("up"),
+    .stopped, .failed => { print("down") },
+}
+
+var size = switch (4096) {
+    0 => "empty",
+    1..1024 => "small",           # 1024 not included
+    else => "large",
+}
+```
+
+- Arms are `patterns => expression` or `patterns => { block }`, separated by a
+  comma or a new line. There is no fall-through.
+- A pattern is a value (compared with `==`), a range of numbers, or `.name`,
+  the member of the enum being switched on.
+- A switch on an enum names every member or has `else`. `dksh -n` checks this
+  where it can tell the enum; otherwise it is checked when the switch runs. Any
+  other switch needs `else`.
+- As a value, each arm gives the result; a block arm there may only leave
+  (`return`, `break`, `error()`).
+- A `{` after `=>` starts a block; wrap a map in parentheses.
+
+### Enums
+
+`enum Name { a, b }` lists names. A member is written `Name.a`, compares equal
+only to itself, prints as `Name.a`, and has `.name` (`"a"`). `for (m in Name)`
+visits the members in order. `jsonStringify` writes the name.
+
+### defer
+
+`defer` runs a statement or a block when the surrounding block is left, however
+it is left: at its end, by `return`, `break`, an error or `exit`. Several run in
+reverse order.
+
+```dksh
+fn build() {
+    var work = $(mktemp -d)
+    defer rm -rf $work
+    cp -r src $work
+    make -C $work/src
+}
+```
+
+A `defer` runs with the variables as they are then. It cannot `return`, `yield`
+or `break` out of itself.
+
+### Unpacking
+
+```dksh
+var [host, port] = split("example.org:22", ":")
+const [first, _, third] = [1, 2, 3]        # _ skips an item
+```
+
+The array must have exactly as many items as there are names.
 
 ---
 
@@ -854,6 +951,9 @@ sleep 10 &                       # run in the background
 - `a | b | c` connects standard output to standard input. The pipeline
   **fails if any command in it fails**, not just the last one. (An upstream
   command killed by SIGPIPE, as in `yes | head -n 1`, does not count.)
+- `pipeStatus()` is an array with the status of each step of the last `|`
+  pipeline run by this shell (not one inside `$( )`). A single command does not
+  change it.
 - `a && b` runs `b` only if `a` succeeded, `a || b` only if it failed.
 - `cmd &` runs in the background.
 - A standalone `}` word always ends a command; quote it to pass a brace: `echo '}'`.
@@ -1002,32 +1102,62 @@ try {
     mkdir /root/forbidden
 } catch (e) {
     print("failed:", e.message)
-    print("at ${e.file}:${e.line}:${e.column}, status ${e.status}")
+    print("at ${e.file}:${e.line}:${e.column}")
 }
 ```
 
-`e` is a map with `message`, `status` (exit status, or `null` for script
-errors), `file`, `line`, `column` and `stack`.
+`e` is an object of one of these classes:
+
+| Class | Raised by | Fields |
+|---|---|---|
+| `Error` | `error("text")` and the language itself | `message` `file` `line` `column` `stack` |
+| `CommandError` | a failed or missing command, `$( )`, `subshell` | also `status` `argv` |
+| `FileError` | `readFile` `readLines` `writeFile` `appendFile`, redirections | also `path` |
 
 `stack` lists the active calls, innermost first. Each entry has `function`
 (`"Class.method"` for a method, `"fn"` for an unnamed function, `null` for an
-`import`) and the `file`, `line` and `column` it was called from.
+`import`) and the `file`, `line` and `column` it was called from. An error
+prints as its message.
 
 ```dksh
-try { error("boom") } catch (e) { print(e.message, e.status) }     # boom null
-try { false } catch (e) { print(e.status, e.message) }             # 1 command failed with status 1: false
+try { error("boom") } catch (e) { print(e.message) }               # boom
+try { false } catch (e) { print(e.status, e.argv) }                # 1 ["false"]
 try { print(1 / 0) } catch (e) { print(e.message) }                # division by zero
-try { print([1][5]) } catch (e) { print(e.message) }               # index 5 out of range (length 1)
+try { readFile("/nope") } catch (e) { print(e.path) }              # /nope
 ```
 
-`error("message")` raises an error from your own code:
+`catch (e: Type)` takes only errors of that class and its subclasses. Several
+may follow one another; the first that matches runs. `catch (e)` takes all and
+comes last. An error that matches none goes on up.
+
+Your own errors extend `Error`:
 
 ```dksh
-fn check(v) {
-    if (v < 0) { error("negative value: ${v}") }
-    return v
+class BadPort extends Error {
+    var port = 0
+    fn init(port) {
+        super.init("bad port ${port}")
+        self.port = port
+    }
+}
+
+fn check(port) {
+    if (port > 65535) { error(BadPort(port)) }
+    return port
+}
+
+try {
+    check(99999)
+} catch (e: BadPort) {
+    print(e.port, e.message)                  # 99999 bad port 99999
+} catch (e: CommandError) {
+    print("command failed:", e.status)
 }
 ```
+
+`error("message")` raises a plain `Error`; `error(obj)` raises your object.
+Raising the caught object again inside its `catch` keeps the place it first came
+from. An uncaught `CommandError` ends the script with its `status`.
 
 `finally` runs however the body ends: success, a caught error, an uncaught
 error, `return`, `break` or `continue`. `catch` is optional when there is a
@@ -1354,7 +1484,7 @@ var line = sprintf("%03d-%s", 7, "x")                 # 007-x
 |---|---|
 | flags | `-  +  space  #  0` |
 | width, precision | numbers, or `*` taking an int argument |
-| conversions | `d i u o x X f F e E g G a A c s %` |
+| conversions | `d i u o x X b f F e E g G a A c s %` (`b` is binary) |
 | length modifiers | `l ll h hh z j t L` are accepted and ignored (every int is 64-bit) |
 
 `%n` is not supported. A conversion that does not match the argument's type
@@ -1387,8 +1517,9 @@ var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh
 
 | Function | Description |
 |---|---|
-| `type(v)` | `"null" "bool" "int" "float" "string" "array" "map" "fn" "regex" "class"` or the class name |
+| `type(v)` | `"null" "bool" "int" "float" "string" "array" "map" "fn" "regex" "class" "enum"`, or the class or enum name |
 | `int(v)` | from float (truncates), bool, or string (`"42"`, `"0x1f"`, `"1_000"`); else error |
+| `int(text, base)` | digits in base 2 to 36, without a prefix: `int("af", 16)` |
 | `float(v)` | from int or string |
 | `str(v)` | text form; calls `toString()` on objects |
 | `bool(v)` | `false` for `null`, `false`, `0`, `0.0`, `""`, `[]`, `{}`; otherwise `true` |
@@ -1446,7 +1577,8 @@ print(replace("a.b.c", ".", "/"), upper("MiXed"), shellQuote("it's a file"))
 | `cwd()`, `hostName()`, `pid()` | current directory, host name, process id |
 | `date(format = "%Y-%m-%d %H:%M:%S")` | local time via `strftime` conversions; `TZ` and `/etc/localtime` are honored |
 | `exit(status = 0)` | end the script |
-| `error(message)` | raise an error |
+| `error(message)`, `error(obj)` | raise an error (see Errors) |
+| `pipeStatus()` | status of each step of the last pipeline |
 | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `now()`, `time(fn)`, `trap(sig, fn)` | see Signals above |
 | `expandPrompt(template)` | what `PS1` would show for a template (see The prompt) |
 | `status(cmd)` | (special form) run a command, return its exit status as an int |
@@ -1849,6 +1981,11 @@ stable; they are for debugging the language itself.
 | `readonly x=5` | `const x = 5` |
 | `echo "$x"` | `echo $x` (never splits) or `print(x)` |
 | `export X=1` | `env.X = "1"` |
+| `unset X` | `env.X = null` |
+| `LANG=C sort f` | `LANG=C sort f` |
+| `case $x in ... esac` | `switch (x) { ... }` |
+| `${PIPESTATUS[@]}` | `pipeStatus()` |
+| `${X:-default}` | `env.X orelse "default"` (only when unset, not when empty) |
 | `$((a + b))` | `a + b` in expression mode: `var s = a + b` |
 | `${#arr[@]}` | `len(arr)` |
 | `"${arr[@]}"` | `@arr` |
@@ -1875,7 +2012,7 @@ stable; they are for debugging the language itself.
 | `$RANDOM`, `$$`, `$?` | `env`-less: use `pid()`, `status(...)`; no `$RANDOM` |
 
 Not supported (and not planned): POSIX `sh`/bash syntax of any kind,
-here-documents, `eval`, aliases, bitwise operators, brace expansion,
+here-documents, `eval`, aliases, brace expansion,
 process substitution (`<(cmd)`), `>&2`-style descriptor duplication other than
 `2>&1`.
 

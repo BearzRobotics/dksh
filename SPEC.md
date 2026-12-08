@@ -80,7 +80,6 @@ spec first.
   inheritance only (see 5.9).
 - **Regex backreferences and lookaround.** They rule out the linear-time
   engine (see 5.12).
-- **Bitwise operators.**
 - **NSS, locales and DNS.** Users and groups come straight from `/etc/passwd`
   and `/etc/group` (see 4.2).
 - **A plugin or extension API.**
@@ -191,10 +190,11 @@ program     = { statement terminator } ;
 terminator  = newline | ";" ;
 
 statement   = varDecl | assignment | ifStmt | whileStmt | forStmt
-            | fnDecl | classDecl | returnStmt | yieldStmt | tryStmt | importStmt
-            | "break" | "continue" | callStmt | commandList ;
+            | fnDecl | classDecl | enumDecl | switch | returnStmt | yieldStmt
+            | tryStmt | deferStmt | importStmt
+            | "break" [ ":" name ] | "continue" [ ":" name ] | callStmt | commandList ;
 
-varDecl     = ( "var" | "const" ) name "=" expr ;
+varDecl     = ( "var" | "const" ) ( name | "[" name { "," name } "]" ) "=" expr ;
 ifStmt      = "if" condition block { "else" "if" condition block } [ "else" block ] ;
 whileStmt   = "while" condition block ;
 condition   = "(" expr ")" | commandList ;       (* expression or command status *)
@@ -203,11 +203,14 @@ forStmt     = "for" "(" ( name "in" expr [ ".." expr ]
 fnDecl      = "fn" name "(" [ params ] ")" block ;
 params      = param { "," param } [ "," "..." name ] | "..." name ;
 param       = name [ "=" expr ] ;
-tryStmt     = "try" block "catch" "(" name ")" block ;
+tryStmt     = "try" block { "catch" "(" name [ ":" type ] ")" block } [ "finally" block ] ;
+enumDecl    = "enum" name "{" name { "," name } "}" ;
+switch      = "switch" "(" expr ")" "{" { patterns "=>" ( block | expr ) } "}" ;
+deferStmt   = "defer" ( block | statement ) ;
 
 commandList = pipeline { ( "&&" | "||" ) pipeline } [ "&" ] ;
 pipeline    = command { "|" command } ;
-command     = word { word | redirect } ;
+command     = { name "=" word } word { word | redirect } ;
 redirect    = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "2>&1" | "<<<" ) word ;
 ```
 
@@ -225,6 +228,7 @@ redirect    = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "2>&1" | "<<<" ) word ;
 | `fn` | `fn(x) { … }` | First-class, closures capture by reference. |
 | `regex` | `regex('^\d+$')` | A compiled regular expression (5.12). |
 | sequence | from a producer | Lazy; read once (5.7). |
+| enum value | `State.running` | One of the names of an `enum Name { a, b }`. |
 | object | `Point(1, 2)` | An instance of a class (5.9). |
 
 Positions and lengths of strings are in characters: Unicode code points, with
@@ -252,7 +256,9 @@ bytes.
   warning with `dksh -n`.
 - Shell variables are **not** environment variables. The environment is the
   `env` map: `env.PATH`, `env["HOME"]`. Assigning to `env.NAME` exports it
-  to commands started afterwards.
+  to commands started afterwards; assigning `null` removes it.
+  `NAME=value command` sets it for that command only.
+- `var [a, b] = array` declares one name for each item; `_` skips one.
 - In command mode, `$name` looks up a variable first, then `env`.
 
 ### 5.5 Strings and expansion
@@ -324,12 +330,16 @@ greet Dakota Howdy | tr a-z A-Z           # called as a command
 - A pipeline fails if any command in it fails, not just the last one.
 - `try { … } catch (e) { … } finally { … }` catches errors; `finally` runs
   however the body ends, and either clause may be left out (not both).
-- `try { … } catch (e) { … }` catches errors. `e` is a map with `message`,
-  `status` (exit status or `null`), `file`, `line`, `column` and `stack` (the
-  active calls, innermost first).
+- `e` is an object of class `Error` (`message`, `file`, `line`, `column`,
+  `stack`: the active calls, innermost first), `CommandError` (also `status`,
+  `argv`), `FileError` (also `path`) or a script's subclass of `Error`.
+- `catch (e: Type)` takes that class and its subclasses; several may follow one
+  another and the first match wins. `catch (e)` takes all and comes last.
 - An uncaught failed command ends the script with that command's status; other
   uncaught errors end it with 1.
-- `error("message")` raises an error from script code.
+- `error("message")` raises an error from script code; `error(obj)` raises an
+  object of a class that extends `Error`.
+- `defer` runs a statement or block when its block is left, last first.
 - At the interactive prompt, errors are reported and the prompt returns. The
   shell never exits because a command failed.
 
@@ -435,9 +445,12 @@ From highest to lowest precedence:
 | Operators | Associativity |
 |---|---|
 | `()` call, `[]` index and slice, `.` member | left |
-| `!`, unary `-` | right |
+| `!`, `~`, unary `-` | right |
 | `*`, `/`, `%` | left |
 | `+`, `-` | left |
+| `<<`, `>>` | left |
+| `&`, `^`, `orelse` | left |
+| `\|` | left |
 | `<`, `<=`, `>`, `>=` | left |
 | `==`, `!=`, `=~`, `!~` | left |
 | `&&` | left |
@@ -452,6 +465,14 @@ From highest to lowest precedence:
 - `&&` and `||` short-circuit, and mean the same thing as they do between
   commands: "only if this succeeded" and "only if this failed".
 - `in` tests membership: `"x" in list`, `"key" in map`.
+- `&`, `|`, `^`, `~`, `<<`, `>>` work on ints, with Zig's precedence. A shift
+  count is 0 to 63.
+- `a orelse b` is `a` unless it is `null`; `b` is evaluated only then.
+- `switch` is a statement or a value, with no fall-through. Patterns are values,
+  number ranges and, for enums, `.name`. An enum switch covers every member or
+  has `else`; `dksh -n` checks that where it knows the enum, and the switch
+  checks it when it runs. Other switches need `else`.
+- Loops may be labelled (`name: for`) for `break :name` and `continue :name`.
 
 ### 5.12 Regular expressions
 
@@ -600,11 +621,11 @@ rest of the language.
 | Output | `print(...)`, `printErr(...)`, `printf(format, ...)`, `sprintf(format, ...)` |
 | Regex | `regex(pattern, flags)` and its methods (5.12) |
 | Input | `readLine(prompt = "")`, `readPassword(prompt = "")` |
-| Types | `type(v)`, `int(v)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
+| Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)`, `collect(seq)` |
 | Strings | `substr(s, start, length)`, `byteLen(s)`, `byteSlice(s, start, length)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `baseName(p)`, `dirName(p)`, `glob(pattern)` |
-| System | `cwd()`, `hostName()`, `pid()`, `shortPath(p)`, `date(format = "%Y-%m-%d %H:%M:%S")`, `exit(status = 0)`, `error(message)`, `status(cmd)` |
+| System | `cwd()`, `hostName()`, `pid()`, `shortPath(p)`, `date(format = "%Y-%m-%d %H:%M:%S")`, `exit(status = 0)`, `error(message or Error)`, `status(cmd)`, `pipeStatus()` |
 | Processes and time | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `now()`, `time(fn)`, `trap(sig, fn)` |
 | Input and data | `readLines(path = "-")`, `readStdin()`, `shellQuote(s)`, `jsonParse(s)`, `jsonStringify(v, indent = 0)` |
 

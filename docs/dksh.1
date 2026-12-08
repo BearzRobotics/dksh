@@ -132,6 +132,9 @@ fn(x) { return x }. First class; closures capture variables by reference.
 \fBregex\fR
 regex('^\d+$'). A compiled regular expression.
 .TP
+\fBenum value\fR
+State.running: one of the names of an enum.
+.TP
 \fBobject\fR
 An instance of a class.
 .PP
@@ -212,6 +215,11 @@ print("a" in ["a", "b"], "k" in {k: 1})  # true true
 if (line =~ '^\es*#') { print("comment") }
 .RE
 .fi
+.PP
+\fB& | ^ ~ << >>\fR work on the bits of ints (shift count 0 to 63), with the
+precedence of Zig: tighter than comparisons.
+\fIa\fR \fBorelse\fR \fIb\fR is \fIb\fR only when \fIa\fR is null.
+Compound forms: \fB&= |= ^= <<= >>=\fR.
 .SH CONTROL FLOW
 .PP
 if, else if, else, while and for. The condition is either ( expression ) or a command, which is true when it exits with status 0 and whose failure does not stop the script. ! before a command negates its status. break and continue work in all loops.
@@ -227,6 +235,29 @@ for (var i = 0; i < 3; i++) { print(i) }
 for (key in someMap) { print(key) }
 for (i in 0..10) { print(i) }          # 0 to 9
 .RE
+.fi
+.PP
+A loop may be labelled and left from inside another:
+\fBouter: for ... { break :outer }\fR, \fBcontinue :outer\fR.
+.SS switch and enum
+.nf
+enum State { running, stopped }
+switch (s) {
+    .running => print("up"),
+    .stopped => { print("down") },
+}
+var size = switch (n) { 0 => "empty", 1..1024 => "small", else => "large" }
+.fi
+.PP
+No fall\-through. Patterns are values, number ranges (end excluded) and
+\fB.name\fR for enum members. An enum switch names every member or has
+\fBelse\fR (checked by \fB\-n\fR where the enum is known, and when it runs);
+other switches need \fBelse\fR. A member is written \fBState.running\fR and has
+\fB.name\fR; \fBfor (m in State)\fR visits them all.
+.SS defer and unpacking
+.nf
+defer rm \-rf $work            # when this block is left, however it is left
+var [host, port] = split(line, ":")
 .fi
 .SS Slices
 .PP
@@ -292,6 +323,10 @@ echo *.txt  "*.txt"            # expanded; literal
 .SS Pipelines and lists
 .PP
 a | b connects standard output to standard input; the pipeline fails if any command in it fails (an upstream command killed by SIGPIPE, as in yes | head, does not count). a && b runs b only if a succeeded and a || b only if it failed. cmd & runs in the background. A standalone } word always ends a command.
+.PP
+\fBpipeStatus()\fR gives the status of each step of the last \fB|\fR pipeline.
+\fBNAME=value command\fR sets an environment variable for that command only, and
+\fBenv.NAME = null\fR removes one.
 .SS Redirection
 .TP
 \fB> file, >> file\fR
@@ -383,7 +418,7 @@ error: command failed with status 2: ls /nope
 .fi
 .SS try, catch, finally
 .PP
-try { ... } catch (e) { ... } finally { ... }. In the handler e is a map with message, status (the exit status, or null for script errors), file, line, column and stack (the active calls, innermost first, each with function, file, line and column). finally runs however the body ends: success, a caught or uncaught error, return, break or continue. Either clause may be left out, but not both. An error raised inside finally replaces the pending one. error("message") raises an error from script code.
+try { ... } catch (e) { ... } finally { ... }. In the handler e is an error object (see Error classes below); its stack field lists the active calls, innermost first, each with function, file, line and column. finally runs however the body ends: success, a caught or uncaught error, return, break or continue. Either clause may be left out, but not both. An error raised inside finally replaces the pending one. error("message") raises an error from script code.
 .PP
 .nf
 .RS 4
@@ -397,6 +432,12 @@ try {
 }
 .RE
 .fi
+.SS Error classes
+A \fBcatch\fR gets an object, not a map: \fBError\fR (message, file, line,
+column, stack), \fBCommandError\fR (also status, argv) or \fBFileError\fR (also
+path). \fBcatch (e: Type)\fR takes that class and its subclasses; several may
+follow one another, and a \fBcatch (e)\fR comes last. Scripts extend
+\fBError\fR and raise their own with \fBerror(obj)\fR.
 .SS Signals and subshells
 .PP
 trap(signal, fn) registers a function that runs between statements when the signal arrives (a running foreground command finishes first); it receives the signal name. trap("EXIT", fn) runs when the shell exits, including after an error. trap(signal) or trap(signal, null) restores the default. Signals: HUP INT QUIT USR1 USR2 PIPE ALRM TERM CHLD CONT TSTP WINCH, by name with or without SIG, or by number. KILL and STOP cannot be trapped.
@@ -514,7 +555,7 @@ print(regex('^\ep{Lu}', "u").test("\eu{c4}"))       # true
 .fi
 .SH FORMATTED OUTPUT
 .PP
-print(a, b, ...) writes its arguments separated by spaces and a newline; printErr does the same to standard error. printf(format, ...) and sprintf(format, ...) follow C format strings: flags \- + space # 0; width and precision, including *; conversions d i u o x X f F e E g G a A c s and %; length modifiers (l, ll, h, z, ...) are accepted and ignored because every int is 64\-bit. %n is not supported, and a conversion that does not match its argument's type (%d with a string) is an error.
+print(a, b, ...) writes its arguments separated by spaces and a newline; printErr does the same to standard error. printf(format, ...) and sprintf(format, ...) follow C format strings: flags \- + space # 0; width and precision, including *; conversions d i u o x X b (binary) f F e E g G a A c s and %; length modifiers (l, ll, h, z, ...) are accepted and ignored because every int is 64\-bit. %n is not supported, and a conversion that does not match its argument's type (%d with a string) is an error.
 .PP
 .nf
 .RS 4
@@ -545,10 +586,10 @@ All of standard input as a string.
 .SS Types
 .TP
 \fBtype(v)\fR
-"null", "bool", "int", "float", "string", "array", "map", "fn", "regex", "class", or the class name.
+"null", "bool", "int", "float", "string", "array", "map", "fn", "regex", "class", "enum", or the class or enum name.
 .TP
 \fBint(v), float(v)\fR
-Conversions. int accepts floats (truncating), bools and strings ("42", "0x1f", "1_000").
+Conversions. int accepts floats (truncating), bools and strings ("42", "0x1f", "1_000"). int(text, base) reads digits in base 2 to 36 without a prefix.
 .TP
 \fBstr(v)\fR
 Text form; calls toString() on objects.
@@ -623,8 +664,11 @@ Current directory, host name, process id.
 \fBdate(format = "%Y\-%m\-%d %H:%M:%S")\fR
 Local time. Supports %Y %y %C %m %d %e %H %I %k %l %M %S %p %P %A %a %B %b %h %j %u %w %U %W %V %G %Z %z %s %F %T %R %D %c %x %X %n %t %%, and a \- flag (%\-d). TZ and /etc/localtime are honored.
 .TP
-\fBexit(status = 0), error(message)\fR
+\fBexit(status = 0), error(message or Error object)\fR
 End the script; raise an error.
+.TP
+\fBpipeStatus()\fR
+The status of each step of the last | pipeline.
 .TP
 \fBkill(pid, sig = "TERM")\fR
 Send a signal; a negative pid signals a process group.

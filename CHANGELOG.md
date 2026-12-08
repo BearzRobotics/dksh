@@ -5,6 +5,22 @@
 - Producers: a function with `yield` returns a lazy sequence, read by `for` or
   the new `collect()`; `map` and `filter` on a sequence stay lazy.
 - **Breaking:** `yield` is now a reserved word.
+- `enum`, and `switch` as a statement and as a value; an enum switch without
+  `else` must name every member.
+- Loop labels: `outer: for`, `break :outer`, `continue :outer`.
+- `defer`; unpacking `var [a, b] = list`.
+- Bit operators `& | ^ ~ << >>` and their assignments; `x orelse y`.
+- `int(text, base)`; `printf` has `%b`.
+- Error classes `Error`, `CommandError`, `FileError` and your own subclasses;
+  `error(obj)`; `catch (e: Type)`, several in a row.
+- **Breaking:** a caught error is an object, not a map: `keys(e)`, `e["message"]`
+  and `jsonStringify(e)` no longer work, and only a `CommandError` has
+  `status`.
+- `env.NAME = null` removes a variable; `NAME=value command` sets one for that
+  command; `pipeStatus()` gives the status of each step of the last pipeline.
+- **Breaking:** `enum`, `switch` and `defer` are reserved words.
+- Fixed: very deep recursion could crash the shell before the call limit was
+  reached; it is now an error.
 
 ## 0.1.0
 

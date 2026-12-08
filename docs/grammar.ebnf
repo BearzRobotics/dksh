@@ -6,17 +6,20 @@ program      = { terminator } , { statement , ( terminator | EOF ) , { terminato
 terminator   = newline | ";" ;
 (* A statement that ends in "}" needs no terminator before the next one. *)
 
-statement    = varDecl | assignment | ifStmt | whileStmt | forStmt | fnDecl
-             | classDecl | returnStmt | yieldStmt | tryStmt | subshellStmt | importStmt
-             | "break" | "continue" | callStmt | commandList ;
+statement    = varDecl | unpack | assignment | ifStmt | loop | fnDecl
+             | classDecl | enumDecl | switch | returnStmt | yieldStmt | tryStmt
+             | deferStmt | subshellStmt | importStmt
+             | ( "break" | "continue" ) , [ ":" , name ] | callStmt | commandList ;
 
 varDecl      = ( "var" | "const" ) , name , "=" , expr ;
-assignment   = lvalue , ( "=" | "+=" | "-=" | "*=" | "/=" ) , expr
+unpack       = ( "var" | "const" ) , "[" , name , { "," , name } , "]" , "=" , expr ;
+assignment   = lvalue , ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) , expr
              | lvalue , ( "++" | "--" ) ;
 lvalue       = name , { "." name | "[" expr "]" } ;               (* never inside a slice *)
 callStmt     = name , "(" , [ args ] , ")" , { postfix } ;       (* name( with no space *)
 
 ifStmt       = "if" , condition , block , { "else" "if" , condition , block } , [ "else" , block ] ;
+loop         = [ name , ":" ] , ( whileStmt | forStmt ) ;
 whileStmt    = "while" , condition , block ;
 condition    = "(" , expr , ")"  |  commandList ;                (* a "{" word ends the command *)
 forStmt      = "for" , "(" , ( name "in" expr [ ".." expr ]
@@ -29,7 +32,13 @@ classDecl    = "class" , name , [ "extends" , name ] , "{" , { classMember , { t
 classMember  = "var" , name , "=" , expr | fnDecl ;
 returnStmt   = "return" , [ expr ] ;             (* no expr in a function that yields *)
 yieldStmt    = "yield" , expr ;                  (* only inside a function, not in subshell *)
-tryStmt      = "try" , block , [ "catch" , "(" , name , ")" , block ] , [ "finally" , block ] ;   (* at least one of catch / finally *)
+tryStmt      = "try" , block , { catch } , [ "finally" , block ] ;   (* at least one of catch / finally *)
+catch        = "catch" , "(" , name , [ ":" , postfix ] , ")" , block ;   (* without a type: the last one *)
+deferStmt    = "defer" , ( block | assignment | callStmt | commandList ) ;
+enumDecl     = "enum" , name , "{" , name , { ( "," | terminator ) , name } , [ "," ] , "}" ;
+switch       = "switch" , "(" , expr , ")" , "{" , { arm , [ "," | terminator ] } , "}" ;
+arm          = ( pattern , { "," , pattern } | "else" ) , "=>" , ( block | expr ) ;   (* "else" last *)
+pattern      = "." name | expr [ ".." expr ] ;
 subshellStmt = "subshell" , block ;
 importStmt   = "import" , string , "as" , name ;
 block        = "{" , { statement-or-terminator } , "}" ;
@@ -37,7 +46,8 @@ block        = "{" , { statement-or-terminator } , "}" ;
 (* ---- command mode ---- *)
 commandList  = pipeline , { ( "&&" | "||" ) , pipeline } , [ "&" ] ;
 pipeline     = [ "!" ] , command , { "|" , command } ;      (* "!" negates the status; never raises *)
-command      = { word | redirect } ;                                (* at least one *)
+command      = { assignWord } , { word | redirect } ;                (* at least one word or redirect *)
+assignWord   = name , "=" , [ word ] ;      (* set for this command; with no command after, an ordinary word *)
 redirect     = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "<<<" ) , word | "2>&1" ;
 word         = { wordPart } ;
 wordPart     = bareText | "'" text "'" | '"' , { dqPart } , '"'
@@ -52,14 +62,14 @@ expr         = ternary ;
 ternary      = binary , [ "?" ternary ":" ternary ] ;
 binary       = unary , { binop , unary } ;                          (* precedence: SPEC 5.11 *)
 binop        = "||" | "&&" | "==" | "!=" | "=~" | "!~" | "<" | "<=" | ">" | ">="
-             | "in" | "+" | "-" | "*" | "/" | "%" ;
-unary        = ( "!" | "-" ) , unary | postfix ;
+             | "in" | "|" | "&" | "^" | "orelse" | "<<" | ">>" | "+" | "-" | "*" | "/" | "%" ;
+unary        = ( "!" | "-" | "~" ) , unary | postfix ;
 postfix      = primary , { "(" [ args ] ")" | "[" expr "]" | "[" slice "]" | "." name } ;
 slice        = expr ".." [ expr ] | ".." expr ;
 args         = expr , { "," , expr } ;
 primary      = number | string | name | "true" | "false" | "null"
              | "[" [ args ] "]" | "{" [ mapEntry , { "," , mapEntry } ] "}"
-             | "(" expr ")" | "fn" "(" [ params ] ")" block | arrow
+             | "(" expr ")" | "fn" "(" [ params ] ")" block | arrow | switch
              | "$(" commandList ")" | "@(" commandList ")" | "status(" commandList ")" ;
 arrow        = ( name | "(" [ params ] ")" ) , "=>" , expr ;        (* "{" after "=>" is a map *)
 mapEntry     = ( name | expr ) , ":" , expr ;                       (* bare names are strings *)
