@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - A command or `|` pipeline can start a `|>` chain: `ls |> where(.size > 1024)`.
   Programs with a description file give records, others lines. `$( )` around a
