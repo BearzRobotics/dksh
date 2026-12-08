@@ -93,7 +93,7 @@ fn commandExists(ctx: *Ctx, word: []const u8) bool {
 }
 
 /// Syntax colors: command words (green when they resolve, red when not),
-/// keywords, quoted text, `$variables` and comments.
+/// stages after `|>`, keywords, quoted text, `$variables` and comments.
 fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
     const ctx: *Ctx = @ptrCast(@alignCast(ctx_ptr));
     const C = editor.Class;
@@ -166,7 +166,9 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
             const runs_program = in_chain and std.mem.eql(u8, word, "command");
             if (is_kw) {
                 cls = C.keyword;
-            } else cls = if (commandExists(ctx, word) or (in_chain and (structured.isStage(word) or runs_program))) C.command_ok else C.command_bad;
+            } else if (in_chain and (structured.isStage(word) or runs_program)) {
+                cls = C.stage;
+            } else cls = if (commandExists(ctx, word)) C.command_ok else C.command_bad;
             for (start..i) |k| {
                 if (classes[k] == C.plain) classes[k] = cls;
             }

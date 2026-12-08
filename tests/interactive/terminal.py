@@ -920,6 +920,55 @@ run(t, 'print("ok")', "ok")
 check("history search in a small terminal", "ok" in t.screen.text(), state(t))
 t.close()
 
+# ------------------------------------------------------------------- colors
+
+def painted(t, code, word):
+    return b"\x1b[" + code + b"m" + word in t.raw
+
+
+t = Terminal([DKSH], env=dict(ENV), cwd=HOME)
+t.expect("$")
+t.settle()
+t.send("ls |> where .size |> command wc")
+t.settle()
+check("stages have their own color and programs stay green",
+      painted(t, b"32", b"ls") and painted(t, b"35", b"where") and painted(t, b"35", b"command")
+      and painted(t, b"32", b"wc"), t.raw[-600:])
+t.send("\x03")
+t.settle()
+run(t, 'env.DKSH_COLORS = "command=38;5;208:missing=4;31:string="')
+t.raw = t.raw[:0]
+t.plain, t.seen = b"", 0
+t.send('ls nosuch; nosuchthing "q"')
+t.settle()
+check("DKSH_COLORS changes the typing colors", painted(t, b"38;5;208", b"ls") and painted(t, b"4;31", b"nosuchthing")
+      and b'\x1b[33m"' not in t.raw, t.raw[-600:])
+t.send("\x03")
+t.settle()
+t.close()
+
+BAD = "error=35;1\x1b]0;owned\x07:warning=2J\x1b[2J:error=31m\x1b[2J"
+t = start("nosuch(1)", env={"DKSH_COLORS": "error=1;35:location=4"})
+t.wait()
+check("DKSH_COLORS colors messages", painted(t, b"1;35", b"error") and painted(t, b"4", b"-->"), t.raw[:300])
+t.close()
+t = start("nosuch(1)", env={"DKSH_COLORS": BAD})
+t.wait()
+check("DKSH_COLORS cannot send other sequences", painted(t, b"1;31", b"error") and b"owned" not in t.raw
+      and b"\x1b[2J" not in t.raw, t.raw[:300])
+t.close()
+for extra, want in (({"DKSH_COLORS": "heading=4;36"}, True), ({"NO_COLOR": "1", "DKSH_COLORS": "heading=4;36:error=1;35"}, False)):
+    t = Terminal([DKSH], env=dict(ENV, **extra), cwd=HOME)
+    t.expect("$")
+    t.settle()
+    run(t, "history |> first(1)", "index")
+    run(t, "nosuchthing(1)", "nosuchthing")
+    if want:
+        check("DKSH_COLORS colors table headings", b"\x1b[4;36m" in t.raw, t.raw[-600:])
+    else:
+        check("NO_COLOR wins over DKSH_COLORS", b"\x1b[4;36m" not in t.raw and b"\x1b[1;35m" not in t.raw, t.raw[-600:])
+    t.close()
+
 shutil.rmtree(HOME, ignore_errors=True)
 for name in failures:
     print("failed:", name)

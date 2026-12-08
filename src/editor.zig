@@ -4,6 +4,8 @@
 //! for tab completion.
 
 const std = @import("std");
+const colors = @import("colors.zig");
+const source = @import("source.zig");
 const linux = std.os.linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -48,9 +50,16 @@ pub const Class = struct {
     pub const comment: u8 = 4;
     pub const variable: u8 = 5;
     pub const keyword: u8 = 6;
+    pub const stage: u8 = 7;
 };
 
-const class_colors = [_][]const u8{ "", "\x1b[32m", "\x1b[31m", "\x1b[33m", "\x1b[90m", "\x1b[36m", "\x1b[34m" };
+const class_colors = [_]?colors.Item{ null, .command, .missing, .string, .comment, .variable, .keyword, .stage };
+
+/// The sequence turning one of dksh's colors on; empty for none.
+fn on(item: colors.Item) []const u8 {
+    const code = source.colorOf(item);
+    return if (code.len == 0) "" else mem.print("\x1b[{s}m", .{code});
+}
 
 // ================================================================= history
 
@@ -506,7 +515,9 @@ fn refresh(st: *State) void {
         if (classes.len > 0 and classes[i] != cur_class and c != '\n') {
             cur_class = classes[i];
             out.appendSlice(mem.gpa, "\x1b[0m") catch {};
-            if (cur_class < class_colors.len) out.appendSlice(mem.gpa, class_colors[cur_class]) catch {};
+            if (cur_class < class_colors.len) {
+                if (class_colors[cur_class]) |item| out.appendSlice(mem.gpa, on(item)) catch {};
+            }
         }
         if (c == '\n') {
             out.appendSlice(mem.gpa, "\r\n") catch {};
@@ -530,7 +541,7 @@ fn refresh(st: *State) void {
     st.ghost = suggestion(st);
     if (st.ghost.len > 0) {
         if (lay.end_col + visibleWidth(st.ghost) + 1 < width) {
-            out.print(mem.gpa, "\x1b[90m{s}\x1b[0m", .{st.ghost}) catch {};
+            out.print(mem.gpa, "{s}{s}\x1b[0m", .{ on(.suggestion), st.ghost }) catch {};
         } else st.ghost = "";
     }
     if (lay.end_row > lay.cur_row) out.print(mem.gpa, "\x1b[{d}A", .{lay.end_row - lay.cur_row}) catch {};
@@ -673,7 +684,7 @@ fn termHeight() usize {
 }
 
 /// Draw the search below the cursor and leave the cursor after the query.
-fn drawSearch(query: []const u8, found: []const usize, selected: usize, filter: Filter, colors: bool) void {
+fn drawSearch(query: []const u8, found: []const usize, selected: usize, filter: Filter, colored: bool) void {
     const cols = termWidth();
     const rows = @min(10, termHeight() -| 3);
     var out: std.ArrayList(u8) = .empty;
@@ -697,9 +708,9 @@ fn drawSearch(query: []const u8, found: []const usize, selected: usize, filter: 
         if (lines == rows) break;
         const line = mem.print("{s}{s}", .{ if (i == selected) "> " else "  ", term.clean(history.items[at], false) });
         put(&out, "\r\n");
-        if (i == selected and colors) put(&out, "\x1b[7m");
+        if (i == selected and colored) put(&out, "\x1b[7m");
         put(&out, line[0..term.prefix(line, cols -| 1)]);
-        if (i == selected and colors) put(&out, "\x1b[0m");
+        if (i == selected and colored) put(&out, "\x1b[0m");
         lines += 1;
     }
     if (found.len == 0) {
@@ -708,9 +719,9 @@ fn drawSearch(query: []const u8, found: []const usize, selected: usize, filter: 
     }
     const hint = "Enter run  Tab edit  ^D folder  ^S session  ^O succeeded  Esc cancel";
     put(&out, "\r\n");
-    if (colors) put(&out, "\x1b[90m");
+    if (colored) put(&out, on(.suggestion));
     put(&out, hint[0..term.prefix(hint, cols -| 1)]);
-    if (colors) put(&out, "\x1b[0m");
+    if (colored) put(&out, "\x1b[0m");
     lines += 1;
     put(&out, mem.print("\x1b[{d}A\r", .{lines}));
     if (cursor_col > 0) put(&out, mem.print("\x1b[{d}C", .{cursor_col}));

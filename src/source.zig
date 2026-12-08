@@ -2,6 +2,7 @@
 //! Loaded source files and source-located diagnostics (SPEC 5.8).
 
 const std = @import("std");
+const colors = @import("colors.zig");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -71,7 +72,7 @@ pub fn locate(span: ast.Span) Loc {
 /// The script's `env` map, so `NO_COLOR` and `TERM` set by a script count.
 pub var env_map: ?*const value.Map = null;
 
-fn envText(name: []const u8) []const u8 {
+pub fn envText(name: []const u8) []const u8 {
     const m = env_map orelse return "";
     const v = m.get(name) orelse return "";
     return if (v == .str) v.str else "";
@@ -88,16 +89,18 @@ const Paint = struct {
     on: bool,
 
     fn put(p: Paint, out: *std.ArrayList(u8), code: []const u8) void {
-        if (p.on) out.print(mem.gpa, "\x1b[{s}m", .{code}) catch {};
+        if (p.on and code.len > 0) out.print(mem.gpa, "\x1b[{s}m", .{code}) catch {};
     }
     fn end(p: Paint, out: *std.ArrayList(u8)) void {
         p.put(out, "0");
     }
 };
 
-const red = "1;31";
-const yellow = "1;33";
-const blue = "1;34";
+/// The SGR parameters for one of dksh's colors, as `DKSH_COLORS` has it.
+pub fn colorOf(item: colors.Item) []const u8 {
+    return colors.of(envText("DKSH_COLORS"), item);
+}
+
 const bold = "1";
 const dim = "2";
 
@@ -181,7 +184,7 @@ pub fn renderHint(severity: []const u8, message: []const u8, span: ast.Span, cod
     const f = get(span.file);
     const loc = locate(span);
     const paint: Paint = .{ .on = useColor() };
-    const mark = if (std.mem.eql(u8, severity, "warning")) yellow else red;
+    const mark = colorOf(if (std.mem.eql(u8, severity, "warning")) .warning else .@"error");
     var out: std.ArrayList(u8) = .empty;
     const pad = digits(loc.line);
     paint.put(&out, mark);
@@ -194,25 +197,25 @@ pub fn renderHint(severity: []const u8, message: []const u8, span: ast.Span, cod
     paint.end(&out);
     out.append(mem.gpa, '\n') catch {};
     spaces(&out, pad);
-    paint.put(&out, blue);
+    paint.put(&out, colorOf(.location));
     out.appendSlice(mem.gpa, "--> ") catch {};
     paint.end(&out);
     printable(&out, f.name, false);
     out.print(mem.gpa, ":{d}:{d}\n", .{ loc.line, loc.col }) catch {};
     spaces(&out, pad + 1);
-    paint.put(&out, blue);
+    paint.put(&out, colorOf(.location));
     out.appendSlice(mem.gpa, "|") catch {};
     paint.end(&out);
     out.append(mem.gpa, '\n') catch {};
     const line_text = f.text[loc.line_start..loc.line_end];
-    paint.put(&out, blue);
+    paint.put(&out, colorOf(.location));
     out.print(mem.gpa, "{d} |", .{loc.line}) catch {};
     paint.end(&out);
     out.append(mem.gpa, ' ') catch {};
     printable(&out, line_text, false);
     out.append(mem.gpa, '\n') catch {};
     spaces(&out, pad + 1);
-    paint.put(&out, blue);
+    paint.put(&out, colorOf(.location));
     out.appendSlice(mem.gpa, "|") catch {};
     paint.end(&out);
     out.append(mem.gpa, ' ') catch {};

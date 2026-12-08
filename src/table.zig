@@ -3,6 +3,7 @@
 //! for a terminal before it is measured or written.
 
 const std = @import("std");
+const colors = @import("colors.zig");
 const linux = std.os.linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -303,7 +304,7 @@ pub const Table = struct {
 
     fn header(t: *Table) void {
         var out: std.ArrayList(u8) = .empty;
-        if (t.opts.color) append(&out, "\x1b[1m");
+        if (t.opts.color) append(&out, on(.heading));
         for (t.names, t.widths, 0..) |name, w, i| {
             if (i > 0) pad(&out, 2);
             const text = clip(heading(name), @max(w, 1));
@@ -316,11 +317,17 @@ pub const Table = struct {
         t.emit(&out);
     }
 
+    /// The sequence turning one of dksh's colors on; empty for none.
+    fn on(item: colors.Item) []const u8 {
+        const code = source.colorOf(item);
+        return if (code.len == 0) "" else mem.print("\x1b[{s}m", .{code});
+    }
+
     fn color(record: Value) []const u8 {
         const kind = field(record, "type") orelse return "";
         if (kind != .str) return "";
-        if (std.mem.eql(u8, kind.str, "directory") or std.mem.eql(u8, kind.str, "dir")) return "\x1b[1;34m";
-        if (std.mem.eql(u8, kind.str, "symlink") or std.mem.eql(u8, kind.str, "link")) return "\x1b[36m";
+        if (std.mem.eql(u8, kind.str, "directory") or std.mem.eql(u8, kind.str, "dir")) return on(.directory);
+        if (std.mem.eql(u8, kind.str, "symlink") or std.mem.eql(u8, kind.str, "link")) return on(.link);
         return "";
     }
 
@@ -335,7 +342,7 @@ pub const Table = struct {
             for (names) |name| {
                 out = .empty;
                 const label = heading(name);
-                if (t.opts.color) append(&out, "\x1b[1m");
+                if (t.opts.color) append(&out, on(.heading));
                 append(&out, label);
                 if (t.opts.color) append(&out, "\x1b[0m");
                 append(&out, ":");
