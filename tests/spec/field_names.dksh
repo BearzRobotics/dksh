@@ -1,0 +1,42 @@
+# A misspelt field is named, however it is used.
+fn attempt(f) { try { f() } catch (e) { print(e.message) } }
+var r = [{size: 1, name: "a", info: {owner: "x"}}, {size: 2, name: "b", info: {owner: "y"}}]
+
+attempt(fn() { printf '{"size":1}\n' |> from("jsonl") |> where(.sizee > 0) })
+attempt(fn() { $r |> where(.sizee > 0) })
+attempt(fn() { $r |> where(.sizee) })
+attempt(fn() { $r |> where(.name == "a" && .sizee < 5) })
+attempt(fn() { $r |> map(.sizee + 1) })
+attempt(fn() { $r |> map(.nmae.startsWith("a")) })
+attempt(fn() { $r |> map(.nmae.len) })
+attempt(fn() { $r |> map(-.sizee) })
+attempt(fn() { $r |> sortBy(.sizee * 2) })
+attempt(fn() { $r |> groupBy(.sizee % 2) })
+attempt(fn() { $r |> uniq(.sizee + 1) })
+attempt(fn() { $r |> any(.sizee > 1) })
+attempt(fn() { $r |> all(.sizee) })
+attempt(fn() { $r |> insert("x", .sizee * 2) })
+attempt(fn() { $r |> update("size", .sizee * 2) })
+attempt(fn() { $r |> measure(.sizee * 2) })
+attempt(fn() { $r |> filter(.sizee > 1) |> count })
+attempt(fn() { $r |> map(.info.ownr + "!") })
+attempt(fn() { $r |> map(.inf.owner) })
+attempt(fn() { $r |> where(.zzzz > 0) })
+attempt(fn() { $r |> where(.sizee == 1) })
+attempt(fn() { $r |> select(.nam) })
+
+# Records may differ: asking about a missing field is fine.
+var mixed = [{a: 1}, {b: 2}]
+$mixed |> where(.a == null)
+$mixed |> where(.a != null && .a > 0)
+$mixed |> map(.a orelse 0)
+$mixed |> map((.a orelse 10) + 1)
+$mixed |> sortBy(.a)
+# Using it without a guard says which record lacks it.
+attempt(fn() { $mixed |> map(.a + 1) })
+# A field that is there and null keeps the plain message.
+var n = [{a: null}]
+attempt(fn() { $n |> where(.a > 0) })
+# So does an error that has nothing to do with it.
+var m = [{a: "x"}, {b: 1}]
+attempt(fn() { $m |> where(.a > 0) })

@@ -161,6 +161,8 @@ pub const FnDecl = struct {
     is_producer: bool = false,
     /// For the function a `.field` argument makes: the fields it reads.
     item_fields: []const []const u8 = &.{},
+    /// The same with what follows, `a.b`.
+    item_paths: []const []const u8 = &.{},
 };
 
 pub const FieldDecl = struct { name: []const u8, init: *Expr, span: Span };

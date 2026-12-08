@@ -1384,7 +1384,10 @@ pub const Interp = struct {
 
     pub fn callValue(ip: *Interp, f: Value, args: []const Value, span: Span) Error!Value {
         switch (f) {
-            .func => |fun| return ip.callFunc(fun, fun.self_obj, args, span),
+            .func => |fun| return ip.callFunc(fun, fun.self_obj, args, span) catch |e| {
+                if (e == error.Raise and fun.decl.item_paths.len > 0 and args.len == 1) stages.explain(ip, fun.decl, args[0]);
+                return e;
+            },
             .native => |n| {
                 if (args.len < n.min_args or args.len > n.max_args) {
                     return ip.raise(span, "{s}() takes {s} argument(s), got {d}", .{ n.name, arityText(n.min_args, n.max_args), args.len });

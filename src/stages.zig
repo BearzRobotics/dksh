@@ -95,12 +95,73 @@ fn fieldsText(v: Value) []const u8 {
 
 // ------------------------------------------------------------ misspelt fields
 
+/// Letters to add, remove or change to get from `a` to `b`.
+fn distance(a: []const u8, b: []const u8) usize {
+    var row: [65]usize = undefined;
+    if (a.len > 64 or b.len > 64) return 64;
+    for (0..b.len + 1) |j| row[j] = j;
+    for (a, 1..) |x, i| {
+        var diagonal = row[0];
+        row[0] = i;
+        for (b, 1..) |y, j| {
+            const above = row[j];
+            const change = diagonal + @intFromBool(std.ascii.toLower(x) != std.ascii.toLower(y));
+            row[j] = @min(change, @min(above, row[j - 1]) + 1);
+            diagonal = above;
+        }
+    }
+    return row[b.len];
+}
+
+/// ", did you mean `size`?" when a field's name is close to `name`.
+fn suggestion(name: []const u8, record: Value) []const u8 {
+    const keys = switch (record) {
+        .map => |m| m.m.keys(),
+        .object => |o| o.fields.keys(),
+        else => return "",
+    };
+    var best: ?[]const u8 = null;
+    var best_distance: usize = if (name.len < 4) 2 else 3;
+    for (keys) |k| {
+        const d = distance(name, k);
+        if (d < best_distance and d < name.len) {
+            best = k;
+            best_distance = d;
+        }
+    }
+    return if (best) |b| mem.print(" (did you mean `{s}`?)", .{b}) else "";
+}
+
+/// A `.field` expression failed over a null: if this record lacks one of the
+/// fields it reads, say so. Records may well differ, so this only adds to an
+/// error that was happening anyway.
+pub fn explain(ip: *Interp, decl: *const ast.FnDecl, item: Value) void {
+    if (ip.err.object != null or ip.err.kind != .plain) return;
+    if (std.mem.indexOf(u8, ip.err.message, "null") == null) return;
+    if (std.mem.startsWith(u8, ip.err.message, "no field `")) return;
+    for (decl.item_paths) |path| {
+        var at = item;
+        var parts = std.mem.splitScalar(u8, path, '.');
+        while (parts.next()) |part| {
+            if (at != .map) break;
+            at = at.map.get(part) orelse {
+                const where = at;
+                const hint = suggestion(part, where);
+                const name = path[0 .. (parts.index orelse path.len + 1) - 1];
+                const about = if (hint.len > 0) hint else mem.print(" (it has: {s})", .{fieldsText(where)});
+                ip.err.message = mem.print("no field `{s}` in this record{s}: {s}", .{ name, about, ip.err.message });
+                return;
+            };
+        }
+    }
+}
+
 /// A field that no record at all has is a mistake, not an empty result.
 pub const Check = struct {
     names: []const []const u8,
     found: []bool,
     records: bool = false,
-    sample: []const u8 = "",
+    sample: ?Value = null,
     span: Span,
 
     pub fn create(wanted: []const []const u8, span: Span) ?*Check {
@@ -118,14 +179,14 @@ pub const Check = struct {
         for (c.names, c.found) |n, *f| {
             if (!f.* and lookupPath(item, n) != null) f.* = true;
         }
-        if (c.sample.len == 0) c.sample = fieldsText(item);
+        if (c.sample == null) c.sample = item;
     }
 
     /// At the end of the items.
     pub fn done(c: *Check, ip: *Interp) Error!void {
         if (!c.records) return;
         for (c.names, c.found) |n, f| {
-            if (!f) return ip.raise(c.span, "no record has a field `{s}`; they have: {s}", .{ n, c.sample });
+            if (!f) return ip.raise(c.span, "no record has a field `{s}`{s}; they have: {s}", .{ n, suggestion(n, c.sample.?), fieldsText(c.sample.?) });
         }
     }
 };
@@ -192,7 +253,11 @@ pub fn pick(ip: *Interp, wanted: []const []const u8, item: Value, span: Span) Er
 /// Does `where` keep this item?
 pub fn keep(ip: *Interp, f: Value, item: Value, span: Span) Error!bool {
     const r = try ip.callValue(f, &.{item}, span);
-    if (r != .bool_) return ip.raise(span, "where needs true or false, got {s}", .{r.typeName()});
+    if (r != .bool_) {
+        const e = ip.raise(span, "where needs true or false, got {s}", .{r.typeName()});
+        if (f == .func) explain(ip, f.func.decl, item);
+        return e;
+    }
     return r.bool_;
 }
 
@@ -533,7 +598,11 @@ const Quantifier = struct {
     fn visit(c: *Quantifier, item: Value) Error!bool {
         see(c.check, item);
         const r = try c.ip.callValue(c.f, &.{item}, c.span);
-        if (r != .bool_) return c.ip.raise(c.span, "the condition must be true or false, got {s}", .{r.typeName()});
+        if (r != .bool_) {
+            const e = c.ip.raise(c.span, "the condition must be true or false, got {s}", .{r.typeName()});
+            if (c.f == .func) explain(c.ip, c.f.func.decl, item);
+            return e;
+        }
         if (r.bool_ == c.want) {
             c.hit = true;
             return false;

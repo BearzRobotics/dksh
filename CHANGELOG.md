@@ -9,7 +9,7 @@
   sortBy groupBy reverse map each insert update rename default flatten enumerate
   append prepend merge zip count measure reduce schema tap lines`, and `from`
   and `to` for JSON, JSON lines, CSV, TSV and TOML. Naming a field that no
-  record has is an error.
+  record has is an error, and a misspelt one is pointed out.
 - A program can follow `|>`: `find . -name '*.o' |> rm`. Records are given to
   it as the files they name, all checked first; other items as lines.
 - `jobs`, `history` and `type` give records before `|>`.

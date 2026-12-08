@@ -1039,7 +1039,10 @@ and `sortBy` keeps them last.
 In their arguments `.name` means that field of the current item:
 `where(.size > 1024)` is `where(f => f.size > 1024)`. Use an arrow function
 when you need the whole item. Naming a field that none of the records has is an
-error, so a misspelling is not taken for an empty result.
+error, so a misspelling is not taken for an empty result. When
+arithmetic, a comparison or a method fails because a record lacks the field,
+the error says so and suggests a close name. Records may still differ:
+`.a == null` and `.a orelse 0` are fine.
 
 CSV and TSV take field names from the first line and every value is text. CSV
 is quoted as in RFC 4180. TSV has no quoting, so a value with a tab or a line

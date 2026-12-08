@@ -63,6 +63,7 @@ pub const Parser = struct {
     saw_field: bool = false,
     /// The fields that argument reads.
     item_fields: std.ArrayList([]const u8) = .empty,
+    item_paths: std.ArrayList([]const u8) = .empty,
 
     pub fn init(file: u16) Parser {
         var p: Parser = .{ .src = source.get(file).text, .file = file };
@@ -1836,6 +1837,8 @@ pub const Parser = struct {
         p.saw_field = false;
         const saved_fields = p.item_fields;
         p.item_fields = .empty;
+        const saved_paths = p.item_paths;
+        p.item_paths = .empty;
         p.pushScope();
         p.declare(structured.item_name);
         const value = try p.parseExpr();
@@ -1843,6 +1846,8 @@ pub const Parser = struct {
         const used = p.saw_field;
         const fields = p.item_fields.items;
         p.item_fields = saved_fields;
+        const paths = p.item_paths.items;
+        p.item_paths = saved_paths;
         p.field_arg = saved_arg;
         p.saw_field = saved_saw;
         if (!used) return value;
@@ -1851,7 +1856,7 @@ pub const Parser = struct {
         const body = mem.gpa.alloc(Stmt, 1) catch oom();
         body[0] = .{ .span = value.span, .kind = .{ .return_ = value } };
         const d = mem.gpa.create(ast.FnDecl) catch oom();
-        d.* = .{ .span = p.span(start), .name = "", .params = params, .body = body, .item_fields = fields };
+        d.* = .{ .span = p.span(start), .name = "", .params = params, .body = body, .item_fields = fields, .item_paths = paths };
         return p.newExpr(start, .{ .fn_ = d });
     }
 
@@ -2063,6 +2068,15 @@ pub const Parser = struct {
                 var end = p.pos + 2;
                 while (end < p.src.len and isIdentChar(p.src[end])) end += 1;
                 p.item_fields.append(mem.gpa, p.src[p.pos + 1 .. end]) catch oom();
+                // `.a.b` too, up to a method call.
+                var deep = end;
+                while (deep + 1 < p.src.len and p.src[deep] == '.' and isIdentStart(p.src[deep + 1])) {
+                    var after = deep + 2;
+                    while (after < p.src.len and isIdentChar(p.src[after])) after += 1;
+                    if (after < p.src.len and p.src[after] == '(') break;
+                    deep = after;
+                }
+                p.item_paths.append(mem.gpa, p.src[p.pos + 1 .. deep]) catch oom();
                 // The postfix loop reads the `.name` itself.
                 return p.newExpr(start, .{ .ident = structured.item_name });
             },

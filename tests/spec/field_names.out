@@ -1,0 +1,33 @@
+no field `sizee` in this record (did you mean `size`?): cannot compare null and int
+no field `sizee` in this record (did you mean `size`?): cannot compare null and int
+no field `sizee` in this record (did you mean `size`?): where needs true or false, got null
+no field `sizee` in this record (did you mean `size`?): cannot compare null and int
+no field `sizee` in this record (did you mean `size`?): cannot apply `+` to null and int
+no field `nmae` in this record (did you mean `name`?): null has no members
+no field `nmae` in this record (did you mean `name`?): null has no members
+no field `sizee` in this record (did you mean `size`?): cannot negate null
+no field `sizee` in this record (did you mean `size`?): cannot apply `*` to null and int
+no field `sizee` in this record (did you mean `size`?): cannot apply `%` to null and int
+no field `sizee` in this record (did you mean `size`?): cannot apply `+` to null and int
+no field `sizee` in this record (did you mean `size`?): cannot compare null and int
+no field `sizee` in this record (did you mean `size`?): the condition must be true or false, got null
+no field `sizee` in this record (did you mean `size`?): cannot apply `*` to null and int
+no field `sizee` in this record (did you mean `size`?): cannot apply `*` to null and int
+no field `sizee` in this record (did you mean `size`?): cannot apply `*` to null and int
+no field `sizee` in this record (did you mean `size`?): cannot compare null and int
+no field `info.ownr` in this record (did you mean `owner`?): cannot apply `+` to null and string
+no field `inf` in this record (did you mean `info`?): null has no members
+no field `zzzz` in this record (it has: size, name, info): cannot compare null and int
+no record has a field `sizee` (did you mean `size`?); they have: size, name, info
+no record has a field `nam` (did you mean `name`?); they have: size, name, info
+{"b":2}
+{"a":1}
+1
+0
+2
+11
+{"a":1}
+{"b":2}
+no field `a` in this record (it has: b): cannot apply `+` to null and int
+cannot compare null and int
+cannot compare string and int
