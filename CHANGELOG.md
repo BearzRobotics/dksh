@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Value pipe `|>`: `x |> f(a)` calls `f(x, a)` in-process; `|` is unchanged.
-- Relicensed from MIT to GPL-2.0-or-later (0.0.1 was released under MIT).
+- Relicensed from MIT to GPL-2.0-or-later (0.0.1 and 0.0.2 were released under MIT).
 - Requires Zig 0.17.1.
 - Regular expressions now come from regex-zig 0.8.0. Changes for scripts:
   - Now errors: a literal `{` (write `\{`), `a{,2}`, `a**`, a lone `[` inside a
@@ -14,6 +14,11 @@
   - With `u`, POSIX classes such as `[[:digit:]]` are Unicode too, as documented.
   - Fixed: wrong `\b`, and wrong choices in repeats that can match nothing.
 - `--version` no longer prints a Unicode version.
+
+## 0.0.2
+
+- Add `examples/`: ten runnable scripts covering variables, collections, classes,
+  errors, regex, pipelines, JSON and `trap` cleanup.
 
 ## 0.0.1
 
