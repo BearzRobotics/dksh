@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - **Breaking:** strings are counted in characters, not bytes: `len`, `s[i]`,
   slices, `substr`, `printf` width and precision, regex match `start`/`end`,
