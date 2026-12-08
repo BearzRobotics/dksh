@@ -11,7 +11,7 @@
 - A `|>` chain ending on a terminal draws records as a table.
 - Stages `table` and `list`, and `width(s)`, the terminal columns a string takes.
 - `yaml` and `xml` groups, and `from`/`to` for both. `yaml.save` keeps comments.
-- Description files may list `table_options`.
+- Description files may list `table_options` and `table_drop_options`.
 
 ## 0.2.0
 

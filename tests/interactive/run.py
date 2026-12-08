@@ -297,7 +297,7 @@ try:
     rows = ('case "$*" in *--json*) cat <<\'E\'\n[{"name":"d","size":4096,"type":"directory"},'
             '{"name":"f","size":3,"type":"file"},{"name":"total","size":4099,"total":true}]\nE\n;;\n'
             '*) echo PLAIN-TEXT ;;\nesac\n')
-    program("dkt-ls", rows, table_options=["-a"])
+    program("dkt-ls", rows, table_options=["-a"], table_drop_options=["-h", "--human", "-B="])
     program("dkt-wide", 'echo \'[{"name":"nnnnnnnnnn","a":"aaaaaaaaaa","b":"bbbbbbbbbb","c":"cccccccccc"}]\'\n',
             columns=["name", "a", "b", "c"])
     program("dkt-text", "echo not json at all\nexit 3\n")
@@ -317,6 +317,9 @@ try:
     check("a table uses color", b"\x1b[1;34md" in t.buf, t.buf)
     out = run(t, "dkt-ls -a\r")
     check("an allowed option keeps the table", "name   size  type" in out and ran("dkt-ls")[-1] == "--json -a", (out, ran("dkt-ls")))
+    out = run(t, "dkt-ls -ha --human -B 4 -a\r")
+    check("dropped options keep the table and are left off",
+          "name   size  type" in out and ran("dkt-ls")[-1] == "--json -a -a", (out, ran("dkt-ls")))
     before = len(ran("dkt-ls"))
     out = run(t, "dkt-ls -z\r")
     check("another option gives the program's text, run once",

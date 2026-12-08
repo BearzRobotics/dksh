@@ -1126,7 +1126,7 @@ You get the program's own output instead:
 
 `ls`, `du` and `df` keep the table with their usual options (`ls -la`,
 `du -sh`, `df -h`). Other programs keep it only without options, unless their
-description lists `table_options`. A program shown as a table cannot be
+description lists `table_options` or `table_drop_options`. A program shown as a table cannot be
 stopped with Ctrl-Z.
 
 In a table, sizes are in K, M, G (powers of 1024) and times are local; the
@@ -1170,7 +1170,8 @@ directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`):
 | `json_args_at` | `"end"` to add them after your arguments instead of before |
 | `columns` | which fields to show, and in what order, on a terminal; needed for a table at the prompt, unless `shape` is `"map"` |
 | `types` | fields that are `"bytes"`, `"epoch_seconds"` or `"percent"`, for display |
-| `table_options` | options that still give a table at the prompt: `"-a"`; `"-x="` or `"--name="` when it takes a value; `"!-h"` for one to leave out |
+| `table_options` | options that still give a table at the prompt: `"-a"`; `"-x="` or `"--name="` when it takes a value |
+| `table_drop_options` | options that also keep the table but are left off the command line, such as `"-h"`, written the same way |
 
 Other keys are ignored. The program must write one JSON object per line or one
 array. Relative directories are skipped, so a file in the current directory is

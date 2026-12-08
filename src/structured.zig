@@ -54,6 +54,9 @@ pub const Description = struct {
     units: ?[]const value.FieldUnit,
     /// Options that still give records (`table_options`), when it says.
     table_options: ?[]const []const u8,
+    /// Options to leave out of the command line for a table
+    /// (`table_drop_options`).
+    table_drop_options: ?[]const []const u8,
     /// The output is one record, not a list.
     one_record: bool,
 };
@@ -265,6 +268,7 @@ pub fn describe(ip: *Interp, word: []const u8, path: []const u8) ?Description {
             .columns = stringList(m.get("columns")),
             .units = unitList(m.get("types")),
             .table_options = stringList(m.get("table_options")),
+            .table_drop_options = stringList(m.get("table_drop_options")),
             .one_record = shape == .str and std.mem.eql(u8, shape.str, "map"),
         };
     }
@@ -871,20 +875,50 @@ pub fn show(ip: *Interp, v: Value, span: Span) Error!void {
 
 // ----------------------------------------------------- tables at the prompt
 
-/// Options of the listing programs that still give records. A description can
-/// say instead with `table_options`. "--name=" and "-x=" take a value. A
-/// leading "!" marks one that asks for what a table does anyway: it is left
-/// out, since the program refuses it together with JSON.
-fn builtinOptions(name: []const u8) []const []const u8 {
-    for ([_][]const u8{ "ls", "dir", "vdir" }) |n| if (std.mem.eql(u8, name, n)) return &.{
+/// Which options still allow a table. `keep` are passed on to the program.
+/// `drop` ask for what a table does anyway and are left out of the command
+/// line, since the program refuses them together with JSON. "--name=" and
+/// "-x=" take a value.
+const TableOptions = struct {
+    keep: []const []const u8 = &.{},
+    drop: []const []const u8 = &.{},
+};
+
+/// The listing programs. A description can say instead, with `table_options`
+/// and `table_drop_options`.
+fn builtinOptions(name: []const u8) TableOptions {
+    for ([_][]const u8{ "ls", "dir", "vdir" }) |n| if (std.mem.eql(u8, name, n)) return .{ .keep = &.{
         "-a",               "-A",        "-d",          "-h",      "-l",      "-r",
         "-R",               "-S",        "-t",          "-U",      "-v",      "-X",
         "--all",            "--sort=",   "--time=",     "--reverse",
         "--almost-all",     "--directory", "--recursive", "--human-readable",
+    } };
+    if (std.mem.eql(u8, name, "du")) return .{
+        .keep = &.{ "-a", "-c", "-d=", "-s", "-x", "-L", "-P", "--all", "--total", "--summarize", "--one-file-system", "--max-depth=", "--dereference" },
+        .drop = &.{ "-h", "--human-readable" },
     };
-    if (std.mem.eql(u8, name, "du")) return &.{ "!-h", "!--human-readable", "-a", "-c", "-d=", "-s", "-x", "-L", "-P", "--all", "--total", "--summarize", "--one-file-system", "--max-depth=", "--dereference" };
-    if (std.mem.eql(u8, name, "df")) return &.{ "!-h", "!--human-readable", "!-T", "!--print-type", "-a", "-l", "-t=", "-x=", "--all", "--local", "--total", "--type=", "--exclude-type=" };
-    return &.{};
+    if (std.mem.eql(u8, name, "df")) return .{
+        .keep = &.{ "-a", "-l", "-t=", "-x=", "--all", "--local", "--total", "--type=", "--exclude-type=" },
+        .drop = &.{ "-h", "--human-readable", "-T", "--print-type" },
+    };
+    return .{};
+}
+
+fn matchesLong(list: []const []const u8, arg: []const u8) bool {
+    for (list) |o| {
+        if (std.mem.eql(u8, arg, o) or (std.mem.endsWith(u8, o, "=") and std.mem.startsWith(u8, arg, o))) return true;
+    }
+    return false;
+}
+
+/// Whether the one-letter option takes a value; null when it is not listed.
+fn shortOption(list: []const []const u8, letter: u8) ?bool {
+    for (list) |o| {
+        if (o.len < 2 or o[0] != '-' or o[1] != letter) continue;
+        if (o.len == 2) return false;
+        if (o.len == 3 and o[2] == '=') return true;
+    }
+    return null;
 }
 
 /// The arguments to run with, when they leave a program's output something to
@@ -892,7 +926,10 @@ fn builtinOptions(name: []const u8) []const []const u8 {
 /// any option not known here means. Decided before running: a program is
 /// never run a second time.
 fn tableArguments(name: []const u8, d: Description, args: []const []const u8) ?[]const []const u8 {
-    const allowed = d.table_options orelse builtinOptions(name);
+    const allowed: TableOptions = if (d.table_options == null and d.table_drop_options == null)
+        builtinOptions(name)
+    else
+        .{ .keep = d.table_options orelse &.{}, .drop = d.table_drop_options orelse &.{} };
     var out: std.ArrayList([]const u8) = .empty;
     var operands: usize = 0;
     var options_done = false;
@@ -902,44 +939,36 @@ fn tableArguments(name: []const u8, d: Description, args: []const []const u8) ?[
         if (!options_done and std.mem.eql(u8, a, "--")) {
             options_done = true;
         } else if (!options_done and a.len > 2 and a[0] == '-' and a[1] == '-') {
-            var drop = false;
-            for (allowed) |entry| {
-                const marked = entry.len > 0 and entry[0] == '!';
-                const o = if (marked) entry[1..] else entry;
-                if (std.mem.eql(u8, a, o) or (std.mem.endsWith(u8, o, "=") and std.mem.startsWith(u8, a, o))) {
-                    drop = marked;
-                    break;
-                }
-            } else return null;
-            if (drop) continue;
+            if (matchesLong(allowed.drop, a)) continue;
+            if (!matchesLong(allowed.keep, a)) return null;
         } else if (!options_done and a.len > 1 and a[0] == '-') {
             var kept: std.ArrayList(u8) = .empty;
             kept.append(mem.gpa, '-') catch @panic("out of memory");
             var value_next = false;
+            var drop_next = false;
             var at: usize = 1;
             letters: while (at < a.len) : (at += 1) {
-                for (allowed) |entry| {
-                    const marked = entry.len > 0 and entry[0] == '!';
-                    const o = if (marked) entry[1..] else entry;
-                    if (o.len < 2 or o[0] != '-' or o[1] != a[at]) continue;
-                    if (o.len == 2) {
-                        if (!marked) kept.append(mem.gpa, a[at]) catch @panic("out of memory");
-                        continue :letters;
-                    }
-                    if (o.len == 3 and o[2] == '=') {
-                        // The rest, or the next word, is its value.
-                        kept.appendSlice(mem.gpa, a[at..]) catch @panic("out of memory");
-                        value_next = at + 1 == a.len;
-                        break :letters;
-                    }
+                if (shortOption(allowed.drop, a[at])) |takes_value| {
+                    if (!takes_value) continue;
+                    // The rest, or the next word, is its value.
+                    drop_next = at + 1 == a.len;
+                    break :letters;
                 }
-                return null;
+                const takes_value = shortOption(allowed.keep, a[at]) orelse return null;
+                if (!takes_value) {
+                    kept.append(mem.gpa, a[at]) catch @panic("out of memory");
+                    continue;
+                }
+                kept.appendSlice(mem.gpa, a[at..]) catch @panic("out of memory");
+                value_next = at + 1 == a.len;
+                break :letters;
             }
             if (kept.items.len > 1) out.append(mem.gpa, kept.items) catch @panic("out of memory");
             if (value_next and i + 1 < args.len) {
                 i += 1;
                 out.append(mem.gpa, args[i]) catch @panic("out of memory");
             }
+            if (drop_next) i += 1;
             continue;
         } else {
             // `+FORMAT` and standard input are about text; other operands
@@ -980,7 +1009,7 @@ pub fn promptDescription(ip: *Interp, argv: []const []const u8, path: []const u8
 
 test "which command lines become tables" {
     const t = std.testing;
-    const d: Description = .{ .json_args = &.{"--json"}, .at_end = false, .json_in_args = null, .json_in_needs = &.{}, .path_key = "path", .columns = null, .units = null, .table_options = null, .one_record = false };
+    const d: Description = .{ .json_args = &.{"--json"}, .at_end = false, .json_in_args = null, .json_in_needs = &.{}, .path_key = "path", .columns = null, .units = null, .table_options = null, .table_drop_options = null, .one_record = false };
     try t.expect(tableArguments("ls", d, &.{ "-la", "x" }) != null);
     try t.expect(tableArguments("ls", d, &.{"-1"}) == null);
     try t.expect(tableArguments("ls", d, &.{"--color=auto"}) == null);

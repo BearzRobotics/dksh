@@ -407,7 +407,7 @@ output is a terminal. Scripts, pipes, redirections, $( ), blocks, lists,
 paths and options not known to suit a table give the program's own output; the
 program is never run twice. ls, du and df keep the table with their usual
 options; others only without options, unless the description lists
-table_options. Setting
+table_options or table_drop_options. Setting
 .B DKSH_TABLES
 to off turns this off, and
 .B NO_COLOR
@@ -436,8 +436,9 @@ json_in_needs. path_key names the field that says which file a record is about.
 "shape": "map" means the output is one record.
 columns orders the fields shown. types marks fields as bytes, epoch_seconds or
 percent. table_options lists the options that still give a table at the prompt
-("\-a", "\-x=" and "\-\-name=" when they take a value, "!\-h" for one to be
-left out). Other keys are ignored. The program
+("\-a", or "\-x=" and "\-\-name=" when they take a value).
+table_drop_options lists those, written the same way, that also keep the table
+but are left off the command line. Other keys are ignored. The program
 must write one JSON object per line or one array.
 .SS Capturing output and status
 .PP
