@@ -155,6 +155,9 @@ pub const ClassDecl = struct {
     methods: []const *FnDecl,
 };
 
+/// `catch (name)` or `catch (name: Type)`.
+pub const Catch = struct { span: Span, name: []const u8, type: ?*Expr, body: []const Stmt };
+
 pub const EnumDecl = struct { span: Span, name: []const u8, members: []const []const u8 };
 
 pub const Cond = union(enum) {
@@ -188,7 +191,7 @@ pub const Stmt = struct {
         continue_: ?[]const u8,
         /// Runs when the enclosing block is left.
         defer_: []const Stmt,
-        try_: struct { body: []const Stmt, name: []const u8, handler: ?[]const Stmt, finally_: ?[]const Stmt },
+        try_: struct { body: []const Stmt, catches: []const Catch, finally_: ?[]const Stmt },
         subshell: []const Stmt,
         import: struct { path: []const u8, alias: []const u8 },
         expr: *Expr,

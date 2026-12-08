@@ -12,6 +12,11 @@ pub const File = struct { name: []const u8, text: []const u8 };
 
 var files: std.ArrayList(File) = .empty;
 
+/// The id of the dksh code built into the shell, kept apart from the files
+/// of the script.
+pub const builtin_file: u16 = std.math.maxInt(u16);
+pub var builtin_text: []const u8 = "";
+
 /// Register a file and return its id for use in `Span.file`.
 pub fn add(name: []const u8, text: []const u8) u16 {
     files.append(mem.gpa, .{ .name = name, .text = text }) catch @panic("out of memory");
@@ -19,6 +24,7 @@ pub fn add(name: []const u8, text: []const u8) u16 {
 }
 
 pub fn get(id: u16) File {
+    if (id == builtin_file) return .{ .name = "<builtin>", .text = builtin_text };
     return files.items[id];
 }
 
@@ -26,7 +32,7 @@ pub fn get(id: u16) File {
 pub const Loc = struct { line: u32, col: u32, byte: u32, line_start: u32, line_end: u32 };
 
 pub fn locate(span: ast.Span) Loc {
-    const text = files.items[span.file].text;
+    const text = get(span.file).text;
     const pos = @min(span.start, text.len);
     var line: u32 = 1;
     var ls: u32 = 0;
@@ -147,7 +153,7 @@ fn columns(text: []const u8) usize {
 
 /// Render a diagnostic in the format shown in SPEC 5.8.
 pub fn render(severity: []const u8, message: []const u8, span: ast.Span) []u8 {
-    const f = files.items[span.file];
+    const f = get(span.file);
     const loc = locate(span);
     const paint: Paint = .{ .on = useColor() };
     const mark = if (std.mem.eql(u8, severity, "warning")) yellow else red;

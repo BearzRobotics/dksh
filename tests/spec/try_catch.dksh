@@ -1,4 +1,4 @@
-try { error("boom") } catch (e) { print("caught:", e.message, e.line, e.column, e.file, e.status) }
+try { error("boom") } catch (e) { print("caught:", e.message, e.line, e.column, e.file, type(e)) }
 try { false } catch (e) { print("status:", e.status, e.message) }
 try { sh -c 'exit 3' } catch (e) { print("status:", e.status) }
 try {

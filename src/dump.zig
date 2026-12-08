@@ -387,10 +387,15 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
         .try_ => |t| {
             w(o, "(try\n", .{});
             block(o, t.body, depth + 1);
-            if (t.handler) |h| {
+            for (t.catches) |c| {
                 pad(o, depth);
-                w(o, "catch {s}\n", .{t.name});
-                block(o, h, depth + 1);
+                w(o, "catch {s}", .{c.name});
+                if (c.type) |class| {
+                    w(o, ": ", .{});
+                    expr(o, class);
+                }
+                w(o, "\n", .{});
+                block(o, c.body, depth + 1);
             }
             if (t.finally_) |f| {
                 pad(o, depth);

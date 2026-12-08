@@ -60,6 +60,7 @@ pub const Parser = struct {
         p.pushScope();
         p.declare("env");
         p.declare("args");
+        for (error_classes) |name| p.declare(name);
         var it = global_names.keyIterator();
         while (it.next()) |k| p.declare(k.*);
         return p;
@@ -935,27 +936,40 @@ pub const Parser = struct {
         const start = p.pos;
         p.pos += 3;
         const body = try p.parseBlock();
-        var name: []const u8 = "";
-        var handler: ?[]const Stmt = null;
+        var catches: std.ArrayList(ast.Catch) = .empty;
         var finally_: ?[]const Stmt = null;
 
         var save = p.pos;
         p.skipNewlines();
-        if (p.peekIdent()) |kw| {
-            if (std.mem.eql(u8, kw, "catch")) {
-                p.pos += 5;
-                p.skipWs();
-                try p.expect('(');
-                p.skipWs();
-                name = p.readIdent() orelse return p.fail(p.pos, "expected a name for the error", .{});
-                try p.expect(')');
-                p.pushScope();
-                p.declare(name);
-                defer p.popScope();
-                handler = try p.parseBlock();
-                save = p.pos;
-                p.skipNewlines();
+        while (p.peekIdent()) |kw| {
+            if (!std.mem.eql(u8, kw, "catch")) break;
+            const at_catch = p.pos;
+            if (catches.items.len > 0 and catches.items[catches.items.len - 1].type == null) {
+                return p.fail(at_catch, "nothing can follow a `catch` that takes every error", .{});
             }
+            p.pos += 5;
+            p.skipWs();
+            try p.expect('(');
+            p.nest += 1;
+            p.skipWs();
+            const name = p.readIdent() orelse return p.fail(p.pos, "expected a name for the error", .{});
+            p.skipWs();
+            var class: ?*Expr = null;
+            if (p.peekc() == ':') {
+                p.pos += 1;
+                p.skipWs();
+                class = try p.parsePostfix();
+                p.skipWs();
+            }
+            p.dec();
+            try p.expect(')');
+            p.pushScope();
+            p.declare(name);
+            defer p.popScope();
+            const handler = try p.parseBlock();
+            catches.append(mem.gpa, .{ .span = p.span(at_catch), .name = name, .type = class, .body = handler }) catch oom();
+            save = p.pos;
+            p.skipNewlines();
         }
         if (p.peekIdent()) |kw| {
             if (std.mem.eql(u8, kw, "finally")) {
@@ -965,8 +979,8 @@ pub const Parser = struct {
             }
         }
         p.pos = save;
-        if (handler == null and finally_ == null) return p.fail(save, "expected `catch` or `finally` after try block", .{});
-        return .{ .span = p.span(start), .kind = .{ .try_ = .{ .body = body, .name = name, .handler = handler, .finally_ = finally_ } } };
+        if (catches.items.len == 0 and finally_ == null) return p.fail(save, "expected `catch` or `finally` after try block", .{});
+        return .{ .span = p.span(start), .kind = .{ .try_ = .{ .body = body, .catches = catches.items, .finally_ = finally_ } } };
     }
 
     fn parseImport(p: *Parser) ParseError!Stmt {
@@ -1925,6 +1939,16 @@ pub const Parser = struct {
 };
 
 /// Parse `text` as a whole program registered under `name`.
+/// The classes every script starts with.
+pub const error_classes = [_][]const u8{ "Error", "CommandError", "FileError" };
+
+/// Parse the code built into the shell. It cannot fail.
+pub fn parseBuiltin(text: []const u8) []const Stmt {
+    source.builtin_text = text;
+    var p = Parser.init(source.builtin_file);
+    return p.parseProgram() catch unreachable;
+}
+
 pub fn parseSource(name: []const u8, text: []const u8) ParseError!struct { stmts: []const Stmt, file: u16 } {
     const file = source.add(name, text);
     // A NUL is indistinguishable from end of input inside the scanner.

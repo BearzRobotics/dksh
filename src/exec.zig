@@ -256,13 +256,13 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
                 const append = r.kind == .append or r.kind == .err_append;
                 fd = sys.open(mem.gpa, arg, .{ .ACCMODE = .WRONLY, .CREAT = true, .TRUNC = !append, .APPEND = append, .CLOEXEC = true }, 0o666) catch {
                     closeRedirs(redirs.items);
-                    return ip.raise(r.span, "cannot open {s} for writing: {s}", .{ arg, sys.errnoText() });
+                    return ip.raiseFile(r.span, arg, "cannot open {s} for writing: {s}", .{ arg, sys.errnoText() });
                 };
             },
             .in => {
                 fd = sys.open(mem.gpa, arg, .{ .CLOEXEC = true }, 0) catch {
                     closeRedirs(redirs.items);
-                    return ip.raise(r.span, "cannot open {s} for reading: {s}", .{ arg, sys.errnoText() });
+                    return ip.raiseFile(r.span, arg, "cannot open {s} for reading: {s}", .{ arg, sys.errnoText() });
                 };
             },
             else => {},
@@ -306,9 +306,9 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
     // A command that cannot be found is always an error, except inside status().
     if (target == .missing and ip.status_depth == 0) {
         if (std.mem.indexOfScalar(u8, name, '/') != null and sys.kindOf(mem.gpa, name) != .none) {
-            return ip.raiseStatus(cmd.words[0].span, 126, "permission denied: {s}", .{name});
+            return ip.raiseCommand(cmd.words[0].span, 126, argv.items, "permission denied: {s}", .{name});
         }
-        return ip.raiseStatus(cmd.words[0].span, 127, "command not found: {s}", .{name});
+        return ip.raiseCommand(cmd.words[0].span, 127, argv.items, "command not found: {s}", .{name});
     }
     if (ip.trace) traceCommand(ip, cmd.span, argv.items);
     return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs.items };
@@ -543,10 +543,14 @@ pub fn runCommandList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict
     }
     if (strict and ip.errexit and status != 0 and last_ran == cl.rest.len and !res.exempt) {
         const text = if (res.stage) |st| commandLine(st) else commandText(res.span);
-        return ip.raiseStatus(res.span, status, "command failed with status {d}: {s}", .{ status, text });
+        const argv: []const []const u8 = if (res.stage) |st| st.argv else &.{};
+        return ip.raiseCommand(res.span, status, argv, "command failed with status {d}: {s}", .{ status, text });
     }
     if (ip.want_failed and status != 0) {
-        if (res.stage) |st| ip.failed_text = commandLine(st);
+        if (res.stage) |st| {
+            ip.failed_text = commandLine(st);
+            ip.failed_argv = st.argv;
+        }
     }
     // Only statements update `$?`-style state; conditions and status() do not.
     if (strict) ip.last_status = status;
@@ -601,18 +605,30 @@ pub fn capture(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error![]const
         ip.interactive = false;
         ip.want_failed = true;
         ip.failed_text = "";
+        ip.failed_argv = &.{};
         sys.dup2(p[1], 1) catch sys.exit(1);
         sys.close(p[0]);
         sys.close(p[1]);
         const st = runCommandList(ip, cl, env, false) catch |e| switch (e) {
             error.Raise => blk: {
                 ip.report();
+                if (ip.err.kind == .command) ip.failed_argv = ip.err.argv;
                 break :blk ip.errorStatus();
             },
             error.Exit => ip.exit_code,
             else => 0,
         };
-        if (st != 0 and why[1] >= 0) sys.write(why[1], ip.failed_text);
+        // The command as text, then each argument, separated by NUL.
+        if (st != 0 and why[1] >= 0) {
+            var report: std.ArrayList(u8) = .empty;
+            report.appendSlice(mem.gpa, ip.failed_text) catch @panic("out of memory");
+            report.append(mem.gpa, 0) catch @panic("out of memory");
+            for (ip.failed_argv) |a| {
+                report.appendSlice(mem.gpa, a) catch @panic("out of memory");
+                report.append(mem.gpa, 0) catch @panic("out of memory");
+            }
+            sys.write(why[1], report.items);
+        }
         sys.exit(st);
     }
     sys.close(p[1]);
@@ -622,14 +638,21 @@ pub fn capture(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error![]const
     const r = sys.waitpid(pid, 0) catch return ip.raise(cl.span, "wait failed", .{});
     const status = sys.exitStatus(r.status);
     if (status != 0 and ip.errexit) {
-        var buf: [2048]u8 = undefined;
+        const buf = mem.gpa.alloc(u8, 65536) catch @panic("out of memory");
         var n: usize = 0;
         if (why[0] >= 0) {
-            const rc = linux.read(why[0], &buf, buf.len);
+            const rc = linux.read(why[0], buf.ptr, buf.len);
             if (linux.errno(rc) == .SUCCESS) n = rc;
         }
-        const failed = if (n > 0) mem.dupe(buf[0..n]) else commandText(cl.span);
-        return ip.raiseStatus(cl.span, status, "command failed with status {d}: {s}", .{ status, failed });
+        var parts = std.mem.splitScalar(u8, buf[0..n], 0);
+        const line = parts.first();
+        var argv: std.ArrayList([]const u8) = .empty;
+        // Every argument ends with a NUL, so the last piece is empty.
+        while (parts.next()) |a| {
+            if (parts.peek() != null) argv.append(mem.gpa, a) catch @panic("out of memory");
+        }
+        const failed = if (line.len > 0) line else commandText(cl.span);
+        return ip.raiseCommand(cl.span, status, argv.items, "command failed with status {d}: {s}", .{ status, failed });
     }
     var text: []const u8 = out;
     if (text.len > 0 and text[text.len - 1] == '\n') text = text[0 .. text.len - 1];

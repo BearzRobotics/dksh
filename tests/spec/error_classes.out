@@ -1,0 +1,23 @@
+Error plain true true plain
+CommandError 7 ["sh", "-c", "exit 7"]
+CommandError 127 ["no-such-command-here", "a", "b"]
+CommandError 4 ["sh", "-c", "echo x; exit 4"]
+CommandError 5 ["sh", "-c", "exit 5"]
+CommandError 6 0
+FileError /nonexistent/x cannot read /nonexistent/x: No such file or directory
+FileError /nonexistent/x
+FileError /nonexistent/x
+FileError /nonexistent/x
+not found: nothing there
+port 99999 bad port 99999
+command 1
+passed on: text true
+not found: 
+finally
+then x
+changed 47 1 inner
+later [<NotFound: later>] 0
+55 true
+error() takes a message or an object of a class that extends Error, got Point
+`catch` takes a class that extends Error
+cannot read /nonexistent/x: No such file or directory

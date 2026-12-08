@@ -1,4 +1,4 @@
-caught: boom 1 7 try_catch.dksh null
+caught: boom 1 7 try_catch.dksh Error
 status: 1 command failed with status 1: false
 status: 3
 outer from inner

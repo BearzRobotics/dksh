@@ -1,0 +1,63 @@
+try { error("plain") } catch (e) { print(type(e), e.message, e.line > 0, e.column > 0, e) }
+try { sh -c 'exit 7' } catch (e) { print(type(e), e.status, e.argv) }
+try { no-such-command-here a b } catch (e) { print(type(e), e.status, e.argv) }
+try { var out = $(sh -c 'echo x; exit 4') } catch (e) { print(type(e), e.status, e.argv) }
+try { false | sh -c 'exit 5' } catch (e) { print(type(e), e.status, e.argv) }
+try { subshell { exit(6) } } catch (e) { print(type(e), e.status, len(e.argv)) }
+try { readFile("/nonexistent/x") } catch (e) { print(type(e), e.path, e.message) }
+try { writeFile("/nonexistent/x", "") } catch (e) { print(type(e), e.path) }
+try { echo hi > /nonexistent/x } catch (e) { print(type(e), e.path) }
+try { readLines("/nonexistent/x") } catch (e: FileError) { print(type(e), e.path) }
+
+class NotFound extends Error { }
+class BadPort extends Error {
+    var port = 0
+    fn init(port) {
+        super.init("bad port ${port}")
+        self.port = port
+    }
+}
+fn pick(n) {
+    try {
+        switch (n) {
+            0 => { error(NotFound("nothing there")) }
+            1 => { error(BadPort(99999)) }
+            2 => { false }
+            3 => { error("text") }
+            else => { error(NotFound()) }
+        }
+    } catch (e: NotFound) {
+        print("not found:", e.message)
+    } catch (e: BadPort) {
+        print("port", e.port, e.message)
+    } catch (e: CommandError) {
+        print("command", e.status)
+    }
+}
+for (i in 0..3) { pick(i) }
+try { pick(3) } catch (e: Error) { print("passed on:", e.message, isInstance(e, Error)) }
+pick(4)
+
+# finally runs even when no catch matches
+try {
+    try { error("x") } catch (e: FileError) { print("wrong") } finally { print("finally") }
+} catch (e) { print("then", e.message) }
+
+# raising a caught error again keeps where it came from
+fn inner() { error(BadPort(1)) }
+try {
+    try { inner() } catch (e) { e.message = "changed"; error(e) }
+} catch (e) { print(e.message, e.line, len(e.stack), e.stack[0].function) }
+
+# a fresh raise is located at the raise
+var saved = NotFound("later")
+print(saved, [saved], saved.line)
+try { error(saved) } catch (e) { print(e.line, e == saved) }
+
+class Point { }
+try { error(Point()) } catch (e) { print(e.message) }
+try {
+    try { error("y") } catch (e: Point) { print("wrong") }
+} catch (e) { print(e.message) }
+try { keys(readFile("/nonexistent/x")) } catch (e) { print(e) }
+error(CommandError("gave up", 3))

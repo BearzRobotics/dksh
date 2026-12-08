@@ -143,7 +143,7 @@ fn cmdHistory(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 
 fn cmdExec(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     if (argv.len < 2) return 0;
-    const path = findExecutable(ip, argv[1]) orelse return ip.raiseStatus(span, 127, "exec: command not found: {s}", .{argv[1]});
+    const path = findExecutable(ip, argv[1]) orelse return ip.raiseCommand(span, 127, argv[1..], "exec: command not found: {s}", .{argv[1]});
     const args = mem.gpa.alloc(?[*:0]const u8, argv.len) catch @panic("out of memory");
     for (argv[1..], 0..) |a, i| args[i] = (sys.dupeZ(mem.gpa, a) catch @panic("out of memory")).ptr;
     args[argv.len - 1] = null;
@@ -826,21 +826,21 @@ fn nIsDir(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nReadFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const p = try needStr(ip, args[0], span, "path");
-    const data = sys.readFile(mem.gpa, p) catch return ip.raise(span, "cannot read {s}: {s}", .{ p, sys.errnoText() });
+    const data = sys.readFile(mem.gpa, p) catch return ip.raiseFile(span, p, "cannot read {s}: {s}", .{ p, sys.errnoText() });
     return .{ .str = data };
 }
 
 fn nWriteFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const p = try needStr(ip, args[0], span, "path");
     const d = try needStr(ip, args[1], span, "contents");
-    sys.writeFile(mem.gpa, p, d, false) catch return ip.raise(span, "cannot write {s}: {s}", .{ p, sys.errnoText() });
+    sys.writeFile(mem.gpa, p, d, false) catch return ip.raiseFile(span, p, "cannot write {s}: {s}", .{ p, sys.errnoText() });
     return .null_;
 }
 
 fn nAppendFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const p = try needStr(ip, args[0], span, "path");
     const d = try needStr(ip, args[1], span, "contents");
-    sys.writeFile(mem.gpa, p, d, true) catch return ip.raise(span, "cannot append to {s}: {s}", .{ p, sys.errnoText() });
+    sys.writeFile(mem.gpa, p, d, true) catch return ip.raiseFile(span, p, "cannot append to {s}: {s}", .{ p, sys.errnoText() });
     return .null_;
 }
 
@@ -912,7 +912,7 @@ fn nExit(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nError(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return ip.raise(span, "{s}", .{value.toDisplayString(args[0])});
+    return ip.raiseValue(span, args[0]);
 }
 
 // ------------------------------------------------- processes, time, signals
@@ -1041,7 +1041,7 @@ fn nReadLines(ip: *Interp, args: []const Value, span: Span) Error!Value {
         return splitLines(data);
     }
     const p = try needStr(ip, args[0], span, "path");
-    const data = sys.readFile(mem.gpa, p) catch return ip.raise(span, "cannot read {s}: {s}", .{ p, sys.errnoText() });
+    const data = sys.readFile(mem.gpa, p) catch return ip.raiseFile(span, p, "cannot read {s}: {s}", .{ p, sys.errnoText() });
     return splitLines(data);
 }
 

@@ -409,7 +409,15 @@ fn stmtNode(s: *const ast.Stmt) *Node {
         .try_ => |t| blk: {
             const k = node("try", .{});
             k.add(blockNode("body", t.body));
-            if (t.handler) |h| k.add(blockNode(mem.print("catch {s}", .{t.name}), h));
+            for (t.catches) |c| {
+                const handler = blockNode(mem.print("catch {s}", .{c.name}), c.body);
+                if (c.type) |class| {
+                    const typed = node("type", .{});
+                    typed.add(exprNode(class));
+                    handler.add(typed);
+                }
+                k.add(handler);
+            }
             if (t.finally_) |f| k.add(blockNode("finally", f));
             break :blk k;
         },

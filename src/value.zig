@@ -85,6 +85,8 @@ pub const Class = struct {
     fields: []const ast.FieldDecl,
     methods: std.StringHashMapUnmanaged(*Func) = .empty,
     env: *Env,
+    /// `Error` and the classes that extend it.
+    is_error: bool = false,
 
     pub fn findMethod(self: *Class, name: []const u8) ?*Func {
         var c: ?*Class = self;
@@ -120,6 +122,9 @@ pub const EnumValue = struct { owner: *const Enum, name: []const u8 };
 pub const Object = struct {
     class: *Class,
     fields: std.StringArrayHashMapUnmanaged(Value) = .empty,
+    /// While a `catch` handles this error: where it was raised, so raising it
+    /// again keeps that place.
+    origin: ?*const anyopaque = null,
 };
 
 pub const Value = union(enum) {
@@ -235,7 +240,15 @@ pub fn display(buf: *std.ArrayList(u8), v: Value, quote_strings: bool) void {
         .native => |n| buf.print(mem.gpa, "<builtin {s}>", .{n.name}) catch {},
         .bound => |b| buf.print(mem.gpa, "<method {s}>", .{b.native.name}) catch {},
         .regex => |r| buf.print(mem.gpa, "<regex {s}>", .{r.pattern}) catch {},
-        .object => |o| buf.print(mem.gpa, "<{s} object>", .{o.class.name}) catch {},
+        .object => |o| if (o.class.is_error) {
+            // An error prints as its message.
+            const message = o.fields.get("message") orelse Value.null_;
+            if (quote_strings) {
+                buf.print(mem.gpa, "<{s}: ", .{o.class.name}) catch {};
+                display(buf, message, false);
+                buf.append(mem.gpa, '>') catch {};
+            } else display(buf, message, false);
+        } else buf.print(mem.gpa, "<{s} object>", .{o.class.name}) catch {},
         .class => |c| buf.print(mem.gpa, "<class {s}>", .{c.name}) catch {},
         .seq => |q| buf.print(mem.gpa, "<sequence {s}>", .{q.name()}) catch {},
         .enum_type => |e| buf.print(mem.gpa, "<enum {s}>", .{e.name}) catch {},

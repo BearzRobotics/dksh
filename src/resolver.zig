@@ -239,10 +239,11 @@ const Resolver = struct {
             },
             .try_ => |t| {
                 r.block(t.body);
-                if (t.handler) |h| {
+                for (t.catches) |c| {
+                    if (c.type) |t_expr| r.expr(t_expr);
                     r.push(&.{});
-                    r.declare(t.name, s.span);
-                    r.block(h);
+                    r.declare(c.name, c.span);
+                    r.block(c.body);
                     r.pop();
                 }
                 if (t.finally_) |f| r.block(f);
@@ -414,6 +415,7 @@ fn pass(stmts: []const Stmt, assigned: *std.StringHashMapUnmanaged(void)) []cons
     var base: Scope = .{};
     base.visible.put(mem.gpa, "env", {}) catch @panic("out of memory");
     base.visible.put(mem.gpa, "args", {}) catch @panic("out of memory");
+    for (@import("parser.zig").error_classes) |name| base.visible.put(mem.gpa, name, {}) catch @panic("out of memory");
     var it = @import("parser.zig").global_names.keyIterator();
     while (it.next()) |k| base.visible.put(mem.gpa, k.*, {}) catch @panic("out of memory");
     r.scopes.append(mem.gpa, base) catch @panic("out of memory");

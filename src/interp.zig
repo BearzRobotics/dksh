@@ -31,7 +31,40 @@ pub const ErrInfo = struct {
     span: Span,
     /// Calls active when it was raised, outermost first.
     stack: []const source.Frame = &.{},
+    /// Which built-in class a `catch` gets.
+    kind: enum { plain, command, file } = .plain,
+    argv: []const []const u8 = &.{},
+    path: []const u8 = "",
+    /// The error object, when there already is one.
+    object: ?*value.Object = null,
 };
+
+const prelude =
+    \\class Error {
+    \\    var message = ""
+    \\    var file = ""
+    \\    var line = 0
+    \\    var column = 0
+    \\    var stack = []
+    \\    fn init(message = "") { self.message = message }
+    \\}
+    \\class CommandError extends Error {
+    \\    var status = 1
+    \\    var argv = []
+    \\    fn init(message = "", status = 1, argv = []) {
+    \\        super.init(message)
+    \\        self.status = status
+    \\        self.argv = argv
+    \\    }
+    \\}
+    \\class FileError extends Error {
+    \\    var path = ""
+    \\    fn init(message = "", path = "") {
+    \\        super.init(message)
+    \\        self.path = path
+    \\    }
+    \\}
+;
 
 pub const max_depth = 600;
 
@@ -41,6 +74,9 @@ pub const Interp = struct {
     globals: *Env,
     env_map: *value.Map,
     err: ErrInfo = .{ .message = "", .span = .{} },
+    error_class: *value.Class = undefined,
+    command_error_class: *value.Class = undefined,
+    file_error_class: *value.Class = undefined,
     exit_code: u8 = 0,
     /// `exit` ran; the interactive loop should stop.
     exit_requested: bool = false,
@@ -64,6 +100,7 @@ pub const Interp = struct {
     frames: std.ArrayList(source.Frame) = .empty,
     /// Set in a `$( )` child: remember the failed command's text for the parent.
     want_failed: bool = false,
+    failed_argv: []const []const u8 = &.{},
     failed_text: []const u8 = "",
     /// Where each `trap()` was installed, for errors inside the handler.
     trap_spans: [32]Span = @splat(.{}),
@@ -99,18 +136,57 @@ pub const Interp = struct {
         var r: std.os.linux.rlimit = undefined;
         if (std.os.linux.errno(std.os.linux.getrlimit(.STACK, &r)) == .SUCCESS) limit = @intCast(@min(r.cur, 256 << 20));
         ip.stack_floor = @frameAddress() -| (limit -| @min(coro.stack_margin, limit / 4));
+        ip.declareErrorClasses();
         return ip;
     }
 
     // ------------------------------------------------------------- errors
+
+    fn declareErrorClasses(ip: *Interp) void {
+        for (parser.parseBuiltin(prelude)) |s| {
+            const decl = s.kind.class_decl;
+            ip.declareClass(decl, ip.base) catch unreachable;
+            const class = ip.base.lookup(decl.name).?.value.class;
+            class.is_error = true;
+        }
+        ip.error_class = ip.base.lookup("Error").?.value.class;
+        ip.command_error_class = ip.base.lookup("CommandError").?.value.class;
+        ip.file_error_class = ip.base.lookup("FileError").?.value.class;
+    }
 
     pub fn raise(ip: *Interp, span: Span, comptime fmt: []const u8, args: anytype) Error {
         ip.err = .{ .message = mem.print(fmt, args), .span = span, .stack = ip.stackNow() };
         return error.Raise;
     }
 
-    pub fn raiseStatus(ip: *Interp, span: Span, status: i64, comptime fmt: []const u8, args: anytype) Error {
-        ip.err = .{ .message = mem.print(fmt, args), .status = status, .span = span, .stack = ip.stackNow() };
+    /// A command failed, with this exit status.
+    pub fn raiseCommand(ip: *Interp, span: Span, status: i64, argv: []const []const u8, comptime fmt: []const u8, args: anytype) Error {
+        ip.err = .{ .message = mem.print(fmt, args), .status = status, .span = span, .stack = ip.stackNow(), .kind = .command, .argv = argv };
+        return error.Raise;
+    }
+
+    /// A file could not be read, written or opened.
+    pub fn raiseFile(ip: *Interp, span: Span, path: []const u8, comptime fmt: []const u8, args: anytype) Error {
+        ip.err = .{ .message = mem.print(fmt, args), .span = span, .stack = ip.stackNow(), .kind = .file, .path = path };
+        return error.Raise;
+    }
+
+    /// `error(value)`: a message, or an object of an error class.
+    pub fn raiseValue(ip: *Interp, span: Span, v: Value) Error {
+        if (v != .object) return ip.raise(span, "{s}", .{value.toDisplayString(v)});
+        const obj = v.object;
+        if (!obj.class.is_error) return ip.raise(span, "error() takes a message or an object of a class that extends Error, got {s}", .{obj.class.name});
+        const caught: ?*const ErrInfo = if (obj.origin) |o| @ptrCast(@alignCast(o)) else null;
+        ip.err = if (caught) |c| c.* else .{ .message = "", .span = span, .stack = ip.stackNow() };
+        const message = value.toDisplayString(obj.fields.get("message") orelse Value.null_);
+        ip.err.message = if (message.len > 0 and !std.mem.eql(u8, message, "null")) message else obj.class.name;
+        ip.err.object = obj;
+        ip.err.status = null;
+        if (obj.class.isSubclassOf(ip.command_error_class)) {
+            const st = obj.fields.get("status") orelse Value.null_;
+            if (st == .int) ip.err.status = st.int;
+        }
+        if (caught == null) ip.locateError(obj);
         return error.Raise;
     }
 
@@ -285,7 +361,7 @@ pub const Interp = struct {
         const r = sys.waitpid(pid, 0) catch return ip.raise(s.span, "wait failed", .{});
         const st = sys.exitStatus(r.status);
         ip.last_status = st;
-        if (st != 0 and ip.errexit) return ip.raiseStatus(s.span, st, "subshell exited with status {d}", .{st});
+        if (st != 0 and ip.errexit) return ip.raiseCommand(s.span, st, &.{}, "subshell exited with status {d}", .{st});
     }
 
     /// Run script functions registered with `trap()` for signals that arrived.
@@ -395,14 +471,41 @@ pub const Interp = struct {
         try seq.close(ip, q, span);
     }
 
-    fn errorMap(ip: *Interp) Value {
-        const m = Value.newMap();
+    /// The object a `catch` gets for the pending error.
+    fn errorObject(ip: *Interp) *value.Object {
+        if (ip.err.object) |o| return o;
+        const obj = mem.gpa.create(value.Object) catch @panic("out of memory");
+        obj.* = .{ .class = switch (ip.err.kind) {
+            .plain => ip.error_class,
+            .command => ip.command_error_class,
+            .file => ip.file_error_class,
+        } };
+        setField(obj, "message", Value.newStr(ip.err.message));
+        ip.locateError(obj);
+        switch (ip.err.kind) {
+            .plain => {},
+            .command => {
+                setField(obj, "status", .{ .int = ip.err.status orelse 1 });
+                const argv = Value.newArray();
+                for (ip.err.argv) |a| argv.items.append(mem.gpa, Value.newStr(a)) catch @panic("out of memory");
+                setField(obj, "argv", .{ .array = argv });
+            },
+            .file => setField(obj, "path", Value.newStr(ip.err.path)),
+        }
+        ip.err.object = obj;
+        return obj;
+    }
+
+    fn setField(obj: *value.Object, name: []const u8, v: Value) void {
+        obj.fields.put(mem.gpa, name, v) catch @panic("out of memory");
+    }
+
+    /// Fill in where the pending error was raised.
+    fn locateError(ip: *Interp, obj: *value.Object) void {
         const loc = source.locate(ip.err.span);
-        m.put("message", Value.newStr(ip.err.message));
-        m.put("status", if (ip.err.status) |st| .{ .int = st } else .null_);
-        m.put("file", Value.newStr(source.get(ip.err.span.file).name));
-        m.put("line", .{ .int = loc.line });
-        m.put("column", .{ .int = loc.col });
+        setField(obj, "file", Value.newStr(source.get(ip.err.span.file).name));
+        setField(obj, "line", .{ .int = loc.line });
+        setField(obj, "column", .{ .int = loc.col });
         const stack = Value.newArray();
         var i = ip.err.stack.len;
         while (i > 0) {
@@ -419,8 +522,7 @@ pub const Interp = struct {
             }
             stack.items.append(mem.gpa, .{ .map = entry }) catch @panic("out of memory");
         }
-        m.put("stack", .{ .array = stack });
-        return .{ .map = m };
+        setField(obj, "stack", .{ .array = stack });
     }
 
     fn execAssign(ip: *Interp, s: *const Stmt, a: anytype, env: *Env) Error!void {
@@ -606,7 +708,7 @@ pub const Interp = struct {
             }
         }
         const cls = mem.gpa.create(value.Class) catch @panic("out of memory");
-        cls.* = .{ .name = c.name, .parent = parent, .fields = c.fields, .env = env };
+        cls.* = .{ .name = c.name, .parent = parent, .fields = c.fields, .env = env, .is_error = if (parent) |p| p.is_error else false };
         for (c.methods) |m| {
             const f = mem.gpa.create(value.Func) catch @panic("out of memory");
             f.* = .{ .decl = m, .env = env, .owner = cls };
@@ -855,15 +957,38 @@ pub const Interp = struct {
         }
     }
 
+    /// Run the first `catch` that takes the pending error; with none, it
+    /// stays raised.
+    fn handle(ip: *Interp, catches: []const ast.Catch, env: *Env) Error!void {
+        const obj = ip.errorObject();
+        const raised = ip.err;
+        for (catches) |c| {
+            if (c.type) |type_expr| {
+                const class = try ip.eval(type_expr, env);
+                if (class != .class or !class.class.is_error) return ip.raise(type_expr.span, "`catch` takes a class that extends Error", .{});
+                ip.err = raised;
+                if (!obj.class.isSubclassOf(class.class)) continue;
+            }
+            const scope = Env.create(env);
+            scope.declare(c.name, .{ .object = obj }, false);
+            const origin = mem.gpa.create(ErrInfo) catch @panic("out of memory");
+            origin.* = raised;
+            const outer = obj.origin;
+            obj.origin = origin;
+            defer obj.origin = outer;
+            return ip.execStmts(c.body, scope);
+        }
+        ip.err = raised;
+        return error.Raise;
+    }
+
     noinline fn execTry(ip: *Interp, t: anytype, env: *Env) Error!void {
         // Whatever escapes the body or the handler is re-raised once
         // `finally` has run; an error inside `finally` replaces it.
         var pending: ?Error = null;
         ip.execBlock(t.body, env) catch |e| {
-            if (e == error.Raise and t.handler != null) {
-                const scope = Env.create(env);
-                scope.declare(t.name, ip.errorMap(), false);
-                ip.execStmts(t.handler.?, scope) catch |e2| {
+            if (e == error.Raise and t.catches.len > 0) {
+                ip.handle(t.catches, env) catch |e2| {
                     pending = e2;
                 };
             } else pending = e;
