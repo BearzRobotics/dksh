@@ -53,3 +53,9 @@ Second wave of stages.
   Needed by phase 10.
 - Description files: util-core has them on an unreleased branch; util-unix has
   none yet. Phase 4 can be built against format version 1.
+
+## Known problems for phase 13
+
+- At the prompt, Ctrl-C ends the current command but not the loop around it.
+- Under `ulimit -v` below about 256 MB, dksh aborts at startup: the collector
+  cannot reserve its heap.
