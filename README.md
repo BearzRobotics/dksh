@@ -12,7 +12,7 @@ instead of being silently ignored.
 fn backup(src, dest = "/mnt/backup") {
     if (!isDir(src)) { error("not a directory: ${src}") }
     mkdir -p $dest
-    tar -czf "${dest}/${baseName(src)}.tar.gz" $src
+    tar -czf "${dest}/${path.base(src)}.tar.gz" $src
 }
 
 for (d in @(ls -d /etc /home/*)) { backup(d) }
@@ -28,8 +28,9 @@ machine you cannot recover. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
-Needs Zig 0.17.1. The one dependency,
-[regex-zig](https://github.com/BearzRobotics/regex-zig), is fetched by the first
+Needs Zig 0.17.1. The two dependencies,
+[regex-zig](https://github.com/BearzRobotics/regex-zig) and
+[toml-zig](https://github.com/BearzRobotics/toml-zig), are fetched by the first
 build and linked statically.
 
 ```
@@ -144,3 +145,7 @@ Bug reports and reviews are very welcome.
 Copyright (c) 2026 Dakota James Owen Keeler, linked statically under
 `LGPL-2.1-or-later WITH Simple-Library-Usage-exception`. Its Unicode tables are
 under the [Unicode License](https://www.unicode.org/license.txt).
+
+**dksh uses [toml-zig](https://github.com/BearzRobotics/toml-zig)**,
+Copyright (c) 2026 Dakota James Owen Keeler, linked statically under
+`LGPL-2.1-or-later WITH Simple-Library-Usage-exception`.

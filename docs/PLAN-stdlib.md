@@ -1,6 +1,8 @@
 # Plan: standard library and modules
 
-Written 2026-12-07. To be built in phase 3 of ROADMAP.md.
+Written 2026-12-07. To be built in phase 3 of ROADMAP.md. Built, except
+`width` (phase 5), `ui` (phase 10), `from`/`to` (phase 4), `assert` and
+`--test`.
 
 ## Decided by the owner
 
@@ -66,8 +68,8 @@ Proposed: every format is a group with the same functions.
 - toml-zig keeps comments through parse, edit and write (not inside arrays and
   inline tables). A dksh map carries none, so `save` applies the map to the
   existing document instead of writing it fresh.
-- dksh has no date type. TOML dates read as strings, and `save` must leave an
-  unchanged one as a date.
+- TOML dates read as the `datetime` type agreed later
+  (decisions/0002-date-time.md), and `save` leaves an unchanged one as it is.
 
 ## Language additions in phase 3
 

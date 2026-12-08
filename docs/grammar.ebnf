@@ -6,17 +6,21 @@ program      = { terminator } , { statement , ( terminator | EOF ) , { terminato
 terminator   = newline | ";" ;
 (* A statement that ends in "}" needs no terminator before the next one. *)
 
-statement    = varDecl | unpack | assignment | ifStmt | loop | fnDecl
+statement    = pubDecl | varDecl | unpack | assignment | ifStmt | loop | fnDecl
              | classDecl | enumDecl | switch | returnStmt | yieldStmt | tryStmt
              | deferStmt | subshellStmt | importStmt
              | ( "break" | "continue" ) , [ ":" , name ] | callStmt | commandList ;
 
+pubDecl      = "pub" , ( constDecl | fnDecl | classDecl | enumDecl ) ;   (* top level of a file only *)
+constDecl    = "const" , ( name | "[" , name , { "," , name } , "]" ) , "=" , expr ;
 varDecl      = ( "var" | "const" ) , name , "=" , expr ;
 unpack       = ( "var" | "const" ) , "[" , name , { "," , name } , "]" , "=" , expr ;
 assignment   = lvalue , ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) , expr
              | lvalue , ( "++" | "--" ) ;
 lvalue       = name , { "." name | "[" expr "]" } ;               (* never inside a slice *)
-callStmt     = name , "(" , [ args ] , ")" , { postfix } ;       (* name( with no space *)
+callStmt     = name , "(" , [ args ] , ")" , { postfix }         (* name( with no space *)
+             | group , "." , name , "(" , [ args ] , ")" , { postfix } ;   (* unless the name is declared *)
+group        = "path" | "json" | "toml" | "time" | "math" | "sys" | "cli" | "bytes" | "term" ;
 
 ifStmt       = "if" , condition , block , { "else" "if" , condition , block } , [ "else" , block ] ;
 loop         = [ name , ":" ] , ( whileStmt | forStmt ) ;
@@ -70,7 +74,8 @@ args         = expr , { "," , expr } ;
 primary      = number | string | name | "true" | "false" | "null"
              | "[" [ args ] "]" | "{" [ mapEntry , { "," , mapEntry } ] "}"
              | "(" expr ")" | "fn" "(" [ params ] ")" block | arrow | switch
-             | "$(" commandList ")" | "@(" commandList ")" | "status(" commandList ")" ;
+             | "$(" commandList ")" | "@(" commandList ")" | "status(" commandList ")"
+             | "capture(" commandList ")" ;
 arrow        = ( name | "(" [ params ] ")" ) , "=>" , expr ;        (* "{" after "=>" is a map *)
 mapEntry     = ( name | expr ) , ":" , expr ;                       (* bare names are strings *)
 

@@ -89,7 +89,7 @@ Executing a script as a command (./backup.sh, or by name from PATH) is the same:
 .PP
 There are two modes with fixed rules. Expression mode is used inside the parentheses of if, while and for; after = in var, const and assignments and after return; inside ${...}; inside the parentheses of a function call; and inside [...] and {...} literals. Command mode is used everywhere else.
 .PP
-A statement is classified by how it starts: a keyword (var const if while for fn class return yield break continue try import subshell) starts that construct; a declared name followed by = += \-= *= /= ++ or \-\- (or a . or [ right after it) is an assignment; a name immediately followed by ( is a function call; anything else is a command. Assigning to a name that was never declared is an error, never a command.
+A statement is classified by how it starts: a keyword (var const if while for fn class return yield break continue try import subshell, or pub before a declaration) starts that construct; a declared name followed by = += \-= *= /= ++ or \-\- (or a . or [ right after it) is an assignment; a name immediately followed by ( is a function call; anything else is a command. Assigning to a name that was never declared is an error, never a command.
 .PP
 .nf
 .RS 4
@@ -118,7 +118,7 @@ null; true and false.
 64\-bit: 3.14, 1e\-3. Printed as the shortest text that reads back identically, keeping .0 (3.0).
 .TP
 \fBstring\fR
-Bytes, expected to be UTF\-8, immutable. Counted in characters (Unicode code points; each byte of invalid UTF\-8 is one): len, s[i], slices, substr, printf widths and regex match positions. byteLen and byteSlice count bytes.
+Bytes, expected to be UTF\-8, immutable. Counted in characters (Unicode code points; each byte of invalid UTF\-8 is one): len, s[i], slices, substr, printf widths and regex match positions. bytes.len and bytes.slice count bytes.
 .TP
 \fBarray\fR
 [1, 2, 3]. Ordered and growable. Negative indexes count from the end.
@@ -474,11 +474,11 @@ print(isInstance(u, Mount))            # true
 .fi
 .SH MODULES
 .PP
-import "path" as name runs a file once and binds its top\-level const, fn and class declarations under name; var declarations stay private. A path containing a slash is relative to the importing file. A bare name is searched in $XDG_DATA_HOME/dksh/lib (default ~/.local/share/dksh/lib) and /usr/share/dksh/lib.
+import "path" as name runs a file once and binds its pub declarations under name. pub goes before a top\-level const, fn, class or enum; there is no pub var, and everything else is private. The file looked for is path, path.dksh, then path/main.dksh. A path containing a slash is relative to the importing file. A bare name is searched in $XDG_DATA_HOME/dksh/lib (default ~/.local/share/dksh/lib), /usr/local/share/dksh/lib and /usr/share/dksh/lib.
 .PP
 .nf
 .RS 4
-import "lib/disks.dksh" as disks
+import "lib/disks" as disks
 print(disks.version, disks.listDevices())
 .RE
 .fi
@@ -586,7 +586,7 @@ All of standard input as a string.
 .SS Types
 .TP
 \fBtype(v)\fR
-"null", "bool", "int", "float", "string", "array", "map", "fn", "regex", "class", "enum", or the class or enum name.
+"null", "bool", "int", "float", "string", "array", "map", "fn", "regex", "class", "enum", "datetime", "group", "module", or the class or enum name.
 .TP
 \fBint(v), float(v)\fR
 Conversions. int accepts floats (truncating), bools and strings ("42", "0x1f", "1_000"). int(text, base) reads digits in base 2 to 36 without a prefix.
@@ -615,12 +615,21 @@ A new sorted array. cmp(a, b) returns a negative, zero or positive int.
 .TP
 \fBmap(arr, fn), filter(arr, fn)\fR
 New arrays.
+.TP
+\fBinsert(arr, i, v), remove(arr, i), remove(map, key)\fR
+Put in or take out an item; remove returns it.
+.TP
+\fBindexOf(v, x)\fR
+Position of x in an array or string, or null.
+.TP
+\fBchars(s)\fR
+Array of the characters.
 .SS Strings
 .TP
 \fBsubstr(s, start, length)\fR
 length characters from start; a negative start counts from the end.
 .TP
-\fBbyteLen(s), byteSlice(s, start, length)\fR
+\fBbyteLen(s), bytes.slice(s, start, length)\fR
 The length in bytes, and length bytes from start.
 .TP
 \fBsplit(s, sep), join(arr, sep)\fR
@@ -646,59 +655,91 @@ s as one word that sh and dksh read back unchanged.
 Tests.
 .TP
 \fBreadFile(p), writeFile(p, s), appendFile(p, s)\fR
-Whole\-file I/O; failures raise errors.
-.TP
-\fBbaseName(p), dirName(p)\fR
-Path pieces.
+Read, write or append a whole file.
 .TP
 \fBglob(pattern)\fR
-Sorted array of matches (empty if none).
+Sorted array of matching paths, empty if none.
 .TP
-\fBshortPath(p)\fR
-Replace the home directory prefix with ~.
-.SS System, processes and time
+\fBcwd()\fR
+Current directory.
 .TP
-\fBcwd(), hostName(), pid()\fR
-Current directory, host name, process id.
+\fBpath.base(p), path.dir(p), path.short(p)\fR
+Last part, the rest, and the path with the home directory written as ~.
 .TP
-\fBdate(format = "%Y\-%m\-%d %H:%M:%S")\fR
-Local time. Supports %Y %y %C %m %d %e %H %I %k %l %M %S %p %P %A %a %B %b %h %j %u %w %U %W %V %G %Z %z %s %F %T %R %D %c %x %X %n %t %%, and a \- flag (%\-d). TZ and /etc/localtime are honored.
+\fBpath.join(a, b, ...)\fR
+Parts joined with one slash.
+.SS System, processes and control
 .TP
-\fBexit(status = 0), error(message or Error object)\fR
-End the script; raise an error.
+\fBexit(status = 0)\fR
+End the script.
+.TP
+\fBerror(message), error(obj)\fR
+Raise an error.
 .TP
 \fBpipeStatus()\fR
-The status of each step of the last | pipeline.
-.TP
-\fBkill(pid, sig = "TERM")\fR
-Send a signal; a negative pid signals a process group.
-.TP
-\fBsleep(seconds), now(), time(fn)\fR
-Pause (int or float); seconds since the epoch as a float; run fn() and return the seconds it took.
-.TP
-\fBexpandPrompt(template)\fR
-The text PS1 would show for a template (see The prompt).
-.TP
-\fBtrap(sig, fn)\fR
-See ERRORS, Signals and subshells.
+Status of each step of the last pipeline.
 .TP
 \fBstatus(cmd)\fR
-(special form) Run a command and return its exit status.
-.SS JSON
+Run a command and return its exit status.
 .TP
-\fBjsonParse(s)\fR
-Objects become maps (key order kept); integers that fit stay int. Errors report the character position.
+\fBcapture(cmd)\fR
+Run a command and return a map with out, err and status. A failure is not an error.
 .TP
-\fBjsonStringify(v, indent = 0)\fR
-Compact, or pretty\-printed with an indent of 1 to 16. Functions, objects and NaN are errors.
+\fBkill(pid, sig = "TERM"), sleep(seconds), trap(sig, fn)\fR
+Signals and waiting.
+.TP
+\fBsys.hostName(), sys.pid(), sys.user(), sys.scriptDir()\fR
+Host name; process id; map with name, uid, gid, home and groups; directory of the file the call is in (null for \\-c and the prompt).
+.TP
+\fBterm.expandPrompt(template)\fR
+What PS1 would show for a template.
+.SS Math
+.TP
+\fBmath.min(...), math.max(...), math.abs(n)\fR
+Of the arguments, or of one array.
+.TP
+\fBmath.floor(x), math.ceil(x), math.round(x)\fR
+Whole numbers.
+.TP
+\fBmath.random(), math.random(n), math.random(a, b)\fR
+A float below 1, or an int below n, or from a up to b.
+.TP
+\fBmath.hex(n, bits), math.oct, math.bin\fR
+Text with a prefix. With a width in bits, padded and in two\(aqs complement.
+.SS Dates and times
+.TP
+\fBtime.now(), time.at(seconds), time.parse(text)\fR
+A datetime: with an offset, local, a date or a time of day.
+.TP
+\fBtime.format(format = "%Y\-%m\-%d %H:%M:%S", when)\fR
+Text by strftime conversions.
+.TP
+\fBtime.measure(fn)\fR
+Seconds fn() takes.
+.PP
+Fields: year month day hour minute second nanosecond offset weekday unix. Datetimes compare, subtract to seconds, and move by adding or subtracting seconds (a date by whole days only).
+.SS JSON and TOML
+.TP
+\fBjson.parse(s), toml.parse(s)\fR
+Text to values.
+.TP
+\fBjson.stringify(v, indent = 0), toml.stringify(map)\fR
+Values to text.
+.TP
+\fBjson.load(path), toml.load(path)\fR
+Read a file.
+.TP
+\fBjson.save(path, v, indent = 2), toml.save(path, map)\fR
+Write a file by replacing it whole. toml.save keeps the comments of an existing file (not those inside arrays and inline tables) and does not touch it when nothing differs.
 .PP
 .nf
-.RS 4
-var cfg = jsonParse('{"name": "dksh", "port": 8080}')
+var cfg = json.parse('{"name": "dksh", "port": 8080}')
 cfg.port += 1
-print(jsonStringify(cfg))              # {"name":"dksh","port":8081}
-.RE
+print(json.stringify(cfg))              # {"name":"dksh","port":8081}
 .fi
+.SS Script arguments
+.B cli.parse(options, settings)
+reads args. options maps a name to a map with short, default, help, required and type (bool, int, float, string, list, datetime). The result holds each name, debug, and args (what is left). \-h, \-\-help and \-d, \-\-debug are always provided. A mistake on the command line exits with status 2.
 .SH INTERACTIVE USE
 .PP
 Run dksh on a terminal. The line editor, history and completion are built in.
@@ -779,7 +820,7 @@ working directory with the home directory as ~ (trimmed by \fBPROMPT_DIRTRIM\fR)
 time as HH:MM:SS (24 hour), HH:MM:SS (12 hour), HH:MM AM/PM, HH:MM
 .TP
 .B \ed, \eD{format}
-date like "Sat Oct 31"; time with any date() format (empty braces: %H:%M:%S)
+date like "Sat Oct 31"; time with any time.format() format (empty braces: %H:%M:%S)
 .TP
 .B \ej, \e!, \e#
 number of jobs; history number; command number in this session
@@ -813,19 +854,19 @@ env.PS1 = '[\e?] ${env.USER}@\eh $(git branch \-\-show\-current 2>/dev/null) > '
 .RS 4
 fn prompt() {
     var b = $(git branch \-\-show\-current 2>/dev/null)
-    return expandPrompt('\e[\ee[36m\e]\ew\e[\ee[0m\e]') + (b == "" ? "" : " (${b})") + " > "
+    return term.expandPrompt('\e[\ee[36m\e]\ew\e[\ee[0m\e]') + (b == "" ? "" : " (${b})") + " > "
 }
-fn precmd() { printf("\ee]0;%s\ee\e\e", shortPath(cwd())) }
+fn precmd() { printf("\ee]0;%s\ee\e\e", path.short(cwd())) }
 .RE
 .fi
 .PP
 .nf
 .RS 4
 var started = null
-fn preexec(cmd) { started = now() }
+fn preexec(cmd) { started = time.now() }
 fn precmd() {
     if (started != null) {
-        if (now() \- started > 2.0) { printErr(sprintf("took %.1fs", now() \- started)) }
+        if (time.now() \- started > 2.0) { printErr(sprintf("took %.1fs", time.now() \- started)) }
         started = null
     }
 }
@@ -927,7 +968,7 @@ Back up each directory and report failures without stopping:
 var failed = []
 for (d in glob("/home/*")) {
     try {
-        tar \-czf "/mnt/backup/${baseName(d)}.tar.gz" $d
+        tar \-czf "/mnt/backup/${path.base(d)}.tar.gz" $d
     } catch (e) {
         push(failed, d)
     }
@@ -943,7 +984,7 @@ Read JSON from a pipe and print one field:
 .PP
 .nf
 .RS 4
-$ curl \-s https://example.org/api | dksh \-c 'print(jsonParse(readStdin()).version)'
+$ curl \-s https://example.org/api | dksh \-c 'print(json.parse(readStdin()).version)'
 .RE
 .fi
 .PP

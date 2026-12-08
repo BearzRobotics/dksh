@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **Breaking:** many functions moved into groups; using an old name is an error
+  that gives the new one. A startup file that still uses one is skipped.
+
+  | Old | New |
+  |---|---|
+  | `baseName`, `dirName`, `shortPath` | `path.base`, `path.dir`, `path.short` |
+  | `jsonParse`, `jsonStringify` | `json.parse`, `json.stringify` |
+  | `now`, `date`, `time(fn)` | `time.now`, `time.format`, `time.measure` |
+  | `hostName`, `pid` | `sys.hostName`, `sys.pid` |
+  | `byteLen`, `byteSlice` | `bytes.len`, `bytes.slice` |
+  | `readPassword`, `expandPrompt` | `term.readPassword`, `term.expandPrompt` |
+
+- **Breaking:** `time.now()` gives a `datetime`, not a float; `.unix` is the
+  seconds.
+- **Breaking:** a module shows only what it marks `pub`.
+- New: a `datetime` type; `toml` and `json` with `parse`, `stringify`, `load`
+  and `save`; `math`, with `hex`, `oct` and `bin`; `cli.parse`; `capture(cmd)`;
+  `insert`, `remove`, `indexOf`, `chars`; `path.join`; `sys.user`,
+  `sys.scriptDir`.
+- `import "name"` finds `name.dksh` or `name/main.dksh`, also under
+  `/usr/local/share/dksh/lib`.
 - Producers: a function with `yield` returns a lazy sequence, read by `for` or
   the new `collect()`; `map` and `filter` on a sequence stay lazy.
 - **Breaking:** `yield` is now a reserved word.

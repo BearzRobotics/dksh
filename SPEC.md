@@ -25,7 +25,7 @@ fn backup(src, dest = backupRoot) {
         error("not a directory: ${src}")
     }
     mkdir -p $dest
-    tar -czf "${dest}/${baseName(src)}.tar.gz" $src
+    tar -czf "${dest}/${path.base(src)}.tar.gz" $src
 }
 
 var dirs = @(ls -d /etc /home/*)        # command output, one line per element
@@ -141,7 +141,7 @@ from Zig's standard library or from dksh's own code:
 | Terminal control (`tcgetattr`, `tcsetpgrp`, window size) | termios ioctls through `std.posix` |
 | `~user` expansion, `type`, prompt user name | parsing `/etc/passwd` and `/etc/group` directly |
 | Host name | the `uname` system call |
-| Local time (prompt, `date()`) | parsing `/etc/localtime` (TZif) with `std.tz`; `TZ` overrides it |
+| Local time (prompt, `time`) | parsing `/etc/localtime` (TZif) with `std.tz`; `TZ` overrides it |
 | Globbing and `fnmatch` | dksh's own `glob` module |
 | Number formatting | `std.fmt` (see 7.3) |
 
@@ -170,7 +170,7 @@ A statement is classified by how it starts:
 
 | Statement starts with | It is |
 |---|---|
-| a keyword (`var`, `const`, `if`, `while`, `for`, `fn`, `class`, `return`, `break`, `continue`, `try`, `import`) | that construct |
+| a keyword (`var`, `const`, `if`, `while`, `for`, `fn`, `class`, `return`, `break`, `continue`, `try`, `import`), or `pub` before a declaration | that construct |
 | a name declared in scope, followed by `=`, `+=`, `-=`, `*=`, `/=`, `++` or `--` | an assignment |
 | a name immediately followed by `(` with no space | a function call |
 | anything else | a command |
@@ -234,7 +234,7 @@ redirect    = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "2>&1" | "<<<" ) word ;
 Positions and lengths of strings are in characters: Unicode code points, with
 each byte of invalid UTF-8 counting as one and kept as it is. This holds for
 `len`, indexing, slices, `substr`, `printf` widths, regex match offsets, glob
-`?` and `[...]`, and the columns in errors. `byteLen` and `byteSlice` count
+`?` and `[...]`, and the columns in errors. `bytes.len` and `bytes.slice` count
 bytes.
 
 - There is no implicit conversion between types except into strings for
@@ -429,14 +429,17 @@ class UsbMount extends Mount {
 ### 5.10 Modules
 
 ```
-import "lib/disks.dksh" as disks
+import "lib/disks" as disks
 disks.listDevices()
 ```
 
-- `import` runs a file once and binds its top-level `const`, `fn` and
-  `class` declarations under the given name.
+- `import` runs a file once and binds its `pub` declarations under the given
+  name. `pub` marks a top-level `const`, `fn`, `class` or `enum`; nothing else
+  is visible, and a module cannot be changed from outside.
+- `x` is looked for as the file `x`, `x.dksh`, then `x/main.dksh`.
 - Relative paths resolve from the importing file's directory. Bare names
-  search `$XDG_DATA_HOME/dksh/lib` and `/usr/share/dksh/lib`.
+  search `$XDG_DATA_HOME/dksh/lib`, `/usr/local/share/dksh/lib` and
+  `/usr/share/dksh/lib`.
 
 ### 5.11 Operators
 
@@ -561,7 +564,7 @@ anything a script can compute:
 
 ```
 fn prompt() {
-    return "${env.USER}@${hostName()} ${shortPath(cwd())} > "
+    return "${env.USER}@${sys.hostName()} ${path.short(cwd())} > "
 }
 ```
 
@@ -613,21 +616,37 @@ a..b)` counts from `a` up to, not including, `b`.
 
 ### 7.2 Standard library
 
-Functions callable from expressions. Names are `camelCase`, matching the
-rest of the language.
+Functions callable from expressions. Names are `camelCase`. A function belongs
+in the library only if no command can do it, if it works on dksh values, or if
+it is a cheap test or small read used all the time.
+
+Global:
 
 | Area | Functions |
 |---|---|
-| Output | `print(...)`, `printErr(...)`, `printf(format, ...)`, `sprintf(format, ...)` |
-| Regex | `regex(pattern, flags)` and its methods (5.12) |
-| Input | `readLine(prompt = "")`, `readPassword(prompt = "")` |
+| Output and input | `print(...)`, `printErr(...)`, `printf(format, ...)`, `sprintf(format, ...)`, `readLine(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
-| Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)`, `collect(seq)` |
-| Strings | `substr(s, start, length)`, `byteLen(s)`, `byteSlice(s, start, length)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)` |
-| Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `baseName(p)`, `dirName(p)`, `glob(pattern)` |
-| System | `cwd()`, `hostName()`, `pid()`, `shortPath(p)`, `date(format = "%Y-%m-%d %H:%M:%S")`, `exit(status = 0)`, `error(message or Error)`, `status(cmd)`, `pipeStatus()` |
-| Processes and time | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `now()`, `time(fn)`, `trap(sig, fn)` |
-| Input and data | `readLines(path = "-")`, `readStdin()`, `shellQuote(s)`, `jsonParse(s)`, `jsonStringify(v, indent = 0)` |
+| Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `insert(arr, i, v)`, `remove(arr or map, i or key)`, `indexOf(v, x)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)`, `collect(seq)` |
+| Strings | `substr(s, start, length)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12) |
+| Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `glob(pattern)`, `cwd()` |
+| Control | `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `pipeStatus()`, `status(cmd)`, `capture(cmd)` |
+
+Groups. A group is looked up like a built-in name, so a variable of the same
+name hides it (`-n` warns).
+
+| Group | Functions |
+|---|---|
+| `path` | `base`, `dir`, `short`, `join` |
+| `json`, `toml` | `parse`, `stringify`, `load`, `save` |
+| `time` | `now`, `at`, `parse`, `format`, `measure` |
+| `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin` |
+| `sys` | `hostName`, `pid`, `user`, `scriptDir` |
+| `cli` | `parse` |
+| `bytes` | `len`, `slice` |
+| `term` | `term.readPassword`, `term.expandPrompt` |
+
+The `datetime` type is described in `docs/decisions/0002-date-time.md`. TOML is
+read and written with toml-zig.
 
 ### 7.3 Number formatting
 
@@ -810,7 +829,7 @@ Where the implementation made a choice the spec leaves open, or differs:
   dksh string interpolation (`${expr}`, `$name`, `$(cmd)`). Order: `prompt()`,
   then `PS1`, then the default. `PS2` is the continuation prompt, `PROMPT_DIRTRIM`
   trims `\w`, `fn precmd()` runs before each prompt, `fn preexec(cmd)` runs after Enter and before
-  the command (errors reported, command still runs), and `expandPrompt(t)`
+  the command (errors reported, command still runs), and `term.expandPrompt(t)`
   renders a template. A template that fails to evaluate is shown unexpanded after
   one error message.
 - **Login shells.** `-l` (or an argv[0] starting with `-`) reads the profile

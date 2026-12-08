@@ -52,7 +52,7 @@ fn backup(src, dest = backupRoot) {
         error("not a directory: ${src}")
     }
     mkdir -p $dest
-    tar -czf "${dest}/${baseName(src)}.tar.gz" $src
+    tar -czf "${dest}/${path.base(src)}.tar.gz" $src
 }
 
 var dirs = @(ls -d /etc /home/*)        # command output, one line per element
@@ -418,12 +418,12 @@ print(len(s), s[1], s[1..3])    # 5 é él
 print(split("héé", ""))        # ["h", "é", "é"]
 ```
 
-For binary data, or wherever the size in bytes matters, use `byteLen` and
-`byteSlice(s, start, length)`:
+For binary data, or wherever the size in bytes matters, use `bytes.len` and
+`bytes.slice(s, start, length)`:
 
 ```dksh
-print(byteLen("héllo"))                    # 6
-print(byteLen(byteSlice("héllo", 0, 2)))   # 2   (an h and half of the é)
+print(bytes.len("héllo"))                    # 6
+print(bytes.len(bytes.slice("héllo", 0, 2)))   # 2   (an h and half of the é)
 ```
 
 Indexing an all-ASCII string takes the same time anywhere in it. In other
@@ -627,7 +627,7 @@ for (i in 0..3) { printf("%d ", i) }                        # 0 1 2
 print()
 for (var k = 10; k > 0; k -= 4) { printf("%d ", k) }        # 10 6 2
 print()
-for (f in glob("/etc/*.conf")) { print(baseName(f)) }
+for (f in glob("/etc/*.conf")) { print(path.base(f)) }
 for (line in @(ls /etc)) { echo "entry: $line" }
 ```
 
@@ -680,7 +680,7 @@ var size = switch (4096) {
 
 `enum Name { a, b }` lists names. A member is written `Name.a`, compares equal
 only to itself, prints as `Name.a`, and has `.name` (`"a"`). `for (m in Name)`
-visits the members in order. `jsonStringify` writes the name.
+visits the members in order. `json.stringify` writes the name.
 
 ### defer
 
@@ -966,7 +966,7 @@ same process (no fork), so arrays, maps and objects stay intact. `x |> f(a)` is
 it starts with `|>`.
 
 ```dksh
-var ifs = $(ip -j addr) |> jsonParse()          # external JSON tool into values
+var ifs = $(ip -j addr) |> json.parse()          # external JSON tool into values
 var names = ifs
   |> filter(fn(i) { return i.operstate == "UP" })
   |> map(fn(i) { return i.ifname })
@@ -1026,6 +1026,15 @@ print(status(no-such-command-xyz))           # 127   (status() never raises)
 `$( )` and `@( )` hold one command list (pipelines with `|`, `&&`, `||`).
 If the captured command fails, the failure is an error (except inside
 `status()`, an `if`/`while` condition, or the left of `&&`/`||`).
+
+`capture(cmd)` gives all three results at once, as a map with `out`, `err` and
+`status`. Like `status()` it never raises for a failed command, and one
+trailing newline is removed from each stream.
+
+```dksh
+var r = capture(ls /nonexistent)
+if (r.status != 0) { print("ls said: ${r.err}") }
+```
 
 ### Built-in commands
 
@@ -1207,12 +1216,12 @@ the signal arrives (a long-running foreground command finishes first).
 
 ```dksh
 const lock = "/tmp/myscript.lock"
-writeFile(lock, str(pid()))
+writeFile(lock, str(sys.pid()))
 trap("EXIT", fn(sig) { rm -f $lock })              # always remove the lock file
 trap("INT", fn(sig) { print("interrupted"); exit(130) })
 trap("USR1", fn(sig) { print("got", sig) })
 
-kill(pid(), "USR1")                                # got USR1
+kill(sys.pid(), "USR1")                                # got USR1
 trap("USR1")                                       # reset to the default
 ```
 
@@ -1222,12 +1231,12 @@ trap("USR1")                                       # reset to the default
 - `trap(sig)` or `trap(sig, null)` restores the default.
 
 `kill(pid, sig = "TERM")` sends a signal; a negative `pid` signals a process
-group. `sleep(seconds)`, `now()` and `time(fn)` help with timing:
+group. `sleep(seconds)`, `time.now()` and `time.measure(fn)` help with timing:
 
 ```dksh
-var secs = time(fn() { sleep(0.25) })
+var secs = time.measure(fn() { sleep(0.25) })
 print(secs >= 0.25)              # true
-print(now() > 1700000000)        # true   (seconds since the epoch, a float)
+print(time.now().unix > 1700000000)        # true
 ```
 
 ### subshell
@@ -1334,28 +1343,33 @@ print(isInstance(c, Base), isInstance(c, Child), isInstance(Base("x"), Child))
 
 ```dksh
 # lib/disks.dksh
-const version = "1.0"
-var private = "not visible outside"
-fn listDevices() { return ["sda", "sdb"] }
-class Device {
+pub const version = "1.0"
+const limit = 8                       # private
+pub fn listDevices() { return ["sda", "sdb"] }
+pub class Device {
     var name = ""
     fn init(n) { self.name = n }
 }
 ```
 
 ```dksh
-import "lib/disks.dksh" as disks
+import "lib/disks" as disks
 print(disks.version, disks.listDevices())       # 1.0 ["sda", "sdb"]
 var d = disks.Device("sda")
 print(d.name)                                    # sda
 ```
 
-- `import` runs a file **once** and binds its top-level `const`, `fn` and
-  `class` declarations under the given name. `var` declarations stay private.
-- A path containing `/` is relative to the importing file's directory.
-- A bare name (`import "utils.dksh" as u`) is searched in
-  `$XDG_DATA_HOME/dksh/lib` (default `~/.local/share/dksh/lib`) and
-  `/usr/share/dksh/lib`.
+- `import` runs a file **once** and binds its `pub` declarations under the given
+  name. `pub` goes before a top-level `const`, `fn`, `class` or `enum`; there is
+  no `pub var`. Everything else is private to the file, and asking for it is an
+  error.
+- A module cannot be changed from outside.
+- `import "x"` looks for the file `x`, then `x.dksh`, then `x/main.dksh`, so a
+  library can be one file or a folder.
+- A path containing `/` is first relative to the importing file's directory.
+- Otherwise, and for a bare name (`import "utils" as u`), the search is
+  `$XDG_DATA_HOME/dksh/lib` (default `~/.local/share/dksh/lib`),
+  `/usr/local/share/dksh/lib`, then `/usr/share/dksh/lib`.
 
 ---
 
@@ -1494,6 +1508,11 @@ var line = sprintf("%03d-%s", 7, "x")                 # 007-x
 
 ## Standard library reference
 
+Common functions are global. The rest are in groups: `path`, `json`, `toml`,
+`time`, `math`, `sys`, `cli`, `bytes` and `term`. A variable with a group's name
+hides the group; `dksh -n` warns about that. Everything else, such as listing,
+copying and deleting files, is a command.
+
 ### Output and input
 
 | Function | Description |
@@ -1503,7 +1522,7 @@ var line = sprintf("%03d-%s", 7, "x")                 # 007-x
 | `printf(format, ...)` | formatted output |
 | `sprintf(format, ...)` | formatted string |
 | `readLine(prompt = "")` | read a line from standard input (`null` at end of input) |
-| `readPassword(prompt = "")` | like `readLine` with terminal echo off |
+| `term.readPassword(prompt = "")` | like `readLine` with terminal echo off |
 | `readLines(path = "-")` | lines of a file, or of standard input for `"-"` |
 | `readStdin()` | all of standard input as a string |
 
@@ -1517,7 +1536,7 @@ var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh
 
 | Function | Description |
 |---|---|
-| `type(v)` | `"null" "bool" "int" "float" "string" "array" "map" "fn" "regex" "class" "enum"`, or the class or enum name |
+| `type(v)` | `"null" "bool" "int" "float" "string" "array" "map" "fn" "regex" "class" "enum" "datetime" "group" "module"`, or the class or enum name |
 | `int(v)` | from float (truncates), bool, or string (`"42"`, `"0x1f"`, `"1_000"`); else error |
 | `int(text, base)` | digits in base 2 to 36, without a prefix: `int("af", 16)` |
 | `float(v)` | from int or string |
@@ -1532,8 +1551,11 @@ var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh
 | `len(v)` | length of a string (characters), array or map |
 | `push(arr, v)` | append (returns `null`) |
 | `pop(arr)` | remove and return the last element (error if empty) |
+| `insert(arr, i, v)` | put `v` before position `i`; `len(arr)` appends, negative counts from the end |
+| `remove(arr, i)`, `remove(map, key)` | remove and return an item (`null` for a missing key) |
+| `indexOf(v, x)` | position of the first `x` in an array, or of a substring (in characters); `null` if absent |
 | `keys(map)`, `values(map)` | arrays of keys / values, in order |
-| `sort(arr, cmp = null)` | new sorted array; default order for numbers or strings; `cmp(a, b)` returns a negative, zero or positive int |
+| `sort(arr, cmp = null)` | new sorted array; default order for numbers, strings or datetimes; `cmp(a, b)` returns a negative, zero or positive int |
 | `map(arr, fn)` | new array of `fn(x)` for each element; on a sequence, a lazy sequence |
 | `filter(arr, fn)` | elements for which `fn(x)` is `true`; on a sequence, a lazy sequence |
 | `collect(v)` | all items of a sequence as an array (a copy, for an array) |
@@ -1543,7 +1565,8 @@ var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh
 | Function | Description |
 |---|---|
 | `substr(s, start, length)` | `length` characters from `start`; negative `start` counts from the end |
-| `byteLen(s)`, `byteSlice(s, start, length)` | the same, counting bytes |
+| `chars(s)` | array of the characters |
+| `bytes.len(s)`, `bytes.slice(s, start, length)` | like `len` and `substr`, counting bytes |
 | `split(s, sep)` | array of pieces; `sep = ""` splits into characters |
 | `join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
 | `trim(s)` | strip leading and trailing whitespace |
@@ -1566,52 +1589,145 @@ print(replace("a.b.c", ".", "/"), upper("MiXed"), shellQuote("it's a file"))
 | `exists(p)`, `isFile(p)`, `isDir(p)` | tests |
 | `readFile(p)` | whole file as a string (error if unreadable) |
 | `writeFile(p, s)`, `appendFile(p, s)` | write or append |
-| `baseName(p)`, `dirName(p)` | `baseName("/usr/lib/libc.so")` is `libc.so`, `dirName` is `/usr/lib` |
 | `glob(pattern)` | sorted array of matching paths (empty if none; no error) |
-| `shortPath(p)` | replace the home directory prefix with `~` |
+| `cwd()` | current directory |
+| `path.base(p)`, `path.dir(p)` | `path.base("/usr/lib/libc.so")` is `libc.so`, `path.dir` is `/usr/lib` |
+| `path.join(a, b, ...)` | parts joined with one `/`; empty parts are skipped, and a later `/` does not start over |
+| `path.short(p)` | replace the home directory prefix with `~` |
 
-### System
+### System and control
 
 | Function | Description |
 |---|---|
-| `cwd()`, `hostName()`, `pid()` | current directory, host name, process id |
-| `date(format = "%Y-%m-%d %H:%M:%S")` | local time via `strftime` conversions; `TZ` and `/etc/localtime` are honored |
 | `exit(status = 0)` | end the script |
 | `error(message)`, `error(obj)` | raise an error (see Errors) |
 | `pipeStatus()` | status of each step of the last pipeline |
-| `kill(pid, sig = "TERM")`, `sleep(seconds)`, `now()`, `time(fn)`, `trap(sig, fn)` | see Signals above |
-| `expandPrompt(template)` | what `PS1` would show for a template (see The prompt) |
-| `status(cmd)` | (special form) run a command, return its exit status as an int |
-
-`date` accepts `%Y %y %C %m %d %e %H %I %k %l %M %S %p %P %A %a %B %b %h %j
-%u %w %U %W %V %G %Z %z %s %F %T %R %D %c %x %X %n %t %%`, plus `%-d` style
-flags to drop padding.
+| `kill(pid, sig = "TERM")`, `sleep(seconds)`, `trap(sig, fn)` | see Signals above |
+| `term.expandPrompt(template)` | what `PS1` would show for a template (see The prompt) |
+| `status(cmd)`, `capture(cmd)` | (special forms) run a command; see Capturing output and status |
+| `sys.hostName()`, `sys.pid()` | host name, process id of the shell |
+| `sys.user()` | map with `name`, `uid`, `gid`, `home` and `groups` (names) |
+| `sys.scriptDir()` | absolute directory of the file the call is written in; `null` at the prompt and in `-c` |
 
 ```dksh
-print(date("%A, %B %-d %Y"))           # Saturday, October 31 2026
-print(date("%F %R %Z"))                # 2026-10-31 14:05 EDT
+if ("sudo" in sys.user().groups) { print("may use sudo") }
+var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the script
 ```
 
-### JSON
+### Math
 
 | Function | Description |
 |---|---|
-| `jsonParse(s)` | JSON to values: objects become maps (key order kept), integers that fit stay `int`; errors give the character position |
-| `jsonStringify(v, indent = 0)` | values to JSON; `indent` 1-16 pretty-prints; functions, objects and NaN are errors |
+| `math.min(a, b, ...)`, `math.max(...)` | smallest or largest of the arguments, or of one array |
+| `math.abs(n)` | absolute value |
+| `math.floor(x)`, `math.ceil(x)`, `math.round(x)` | an `int`; `round` goes away from zero at a half |
+| `math.random()` | float from 0 up to 1 |
+| `math.random(n)`, `math.random(a, b)` | int from 0 (or `a`) up to, not including, `n` (or `b`) |
+| `math.hex(n, bits?)`, `math.oct`, `math.bin` | text with prefix; with `bits`, padded and two's complement |
 
 ```dksh
-var cfg = jsonParse('{"name": "dksh", "tags": ["shell", "zig"], "port": 8080}')
+print(math.hex(175), math.oct(175), math.bin(175))   # 0xaf 0o257 0b10101111
+print(math.bin(-1, 8), math.hex(-175))               # 0b11111111 -0xaf
+```
+
+### Dates and times
+
+A `datetime` is one of the four kinds TOML has: with an offset
+(`2026-12-07T09:30:00-07:00`), local date and time, local date, or local time.
+
+| Function | Description |
+|---|---|
+| `time.now()` | this moment, with the local offset |
+| `time.at(seconds)` | the moment so many seconds after 1970 |
+| `time.parse(text)` | any of the four forms above |
+| `time.format(format = "%Y-%m-%d %H:%M:%S", when = now)` | text via `strftime` conversions; `when` is a datetime or seconds |
+| `time.measure(fn)` | run `fn()` and return the seconds it took, a float |
+
+Fields: `year month day hour minute second nanosecond offset` (minutes),
+`weekday`, `unix` (seconds). A part the value does not have is `null`.
+Datetimes compare with `< <= > >=`; `a - b` is seconds; `a + n` and `a - n`
+move by seconds (a date only by whole days). `TZ` and `/etc/localtime` are
+honored.
+
+```dksh
+var due = time.parse("2026-12-31")
+print(due.weekday, due - 86400)            # Thursday 2026-12-30
+var start = time.now()
+sleep(0.2)
+print(time.now() - start >= 0.2)           # true
+print(time.format("%A, %B %-d %Y"))        # Monday, December 7 2026
+```
+
+`time.format` accepts `%Y %y %C %m %d %e %H %I %k %l %M %S %p %P %A %a %B %b %h
+%j %u %w %U %W %V %G %Z %z %s %F %T %R %D %c %x %X %n %t %%`, plus `%-d` style
+flags to drop padding.
+
+### JSON and TOML
+
+The two groups work the same way.
+
+| Function | Description |
+|---|---|
+| `json.parse(s)`, `toml.parse(s)` | text to values; errors say where |
+| `json.stringify(v, indent = 0)` | `indent` 1-16 pretty-prints; functions, objects and NaN are errors |
+| `toml.stringify(map)` | a TOML document; a `null` entry is left out |
+| `json.load(path)`, `toml.load(path)` | read a file |
+| `json.save(path, v, indent = 2)`, `toml.save(path, map)` | write a file |
+
+```dksh
+var cfg = json.parse('{"name": "dksh", "tags": ["shell", "zig"], "port": 8080}')
 print(cfg.name, cfg.tags[1], cfg.port + 1)         # dksh zig 8081
 cfg.debug = true
-print(jsonStringify(cfg))
+print(json.stringify(cfg))
 # {"name":"dksh","tags":["shell","zig"],"port":8080,"debug":true}
-print(jsonStringify(cfg, 2))
-# {
-#   "name": "dksh",
-#   ...
-try { jsonParse('{"a": }') } catch (e) { print(e.message) }
+try { json.parse('{"a": }') } catch (e) { print(e.message) }
 # invalid JSON at character 6: unexpected character
 ```
+
+```dksh
+var app = toml.load("app.toml")
+app.server.port = 8080
+toml.save("app.toml", app)          # the file's comments stay
+```
+
+- JSON objects and TOML tables become maps with their key order. TOML dates and
+  times become `datetime` values; in JSON they are written as strings.
+- `save` writes a new file beside the old one and renames it over it, so a
+  failed write leaves the old file whole. Permissions are kept, and a symbolic
+  link stays a link.
+- `toml.save` on an existing file changes only what differs: comments stay, and
+  with no differences the file is not touched. Comments inside arrays and inline
+  tables are lost, and layout is tidied (spacing, number style). A file that is
+  not valid TOML is not overwritten.
+
+### Script arguments: `cli.parse`
+
+```dksh
+var opts = cli.parse({
+    days:    {short: "n", default: 7, help: "age in days"},
+    dryRun:  {default: false, help: "change nothing"},
+    exclude: {short: "x", type: "list", help: "skip a name"},
+}, {about: "Remove old logs."})
+
+if (opts.debug) { printErr("days: ${opts.days}") }
+for (dir in opts.args) { echo $dir }
+```
+
+Run as `clean.dksh -n 30 --dry-run -x a -x b /var/log`.
+
+- Each option may have `short`, `default`, `help`, `required` and `type`
+  (`"bool"`, `"int"`, `"float"`, `"string"`, `"list"`, `"datetime"`). Without
+  `type` it follows the default; without either it is a string.
+- The long name is the key, with `dryRun` written `--dry-run`.
+- `--days 30`, `--days=30`, `-n 30` and `-n30` are the same; flags can be
+  grouped (`-vx`); `--` ends the options.
+- Every script gets `-h`, `--help` and `-d`, `--debug`; `-h` and `-d` cannot be
+  reused. `--debug` only sets `opts.debug`.
+- Other arguments are in `opts.args`.
+- `--help` prints the help and exits 0. A mistake on the command line prints a
+  message and exits 2.
+- Settings: `about`, `name` (default: the script's file name), `args` (default:
+  `args`).
 
 ---
 
@@ -1712,7 +1828,7 @@ unchanged.
 | `\t`, `\T` | time `HH:MM:SS`, 24-hour / 12-hour |
 | `\@`, `\A` | time `HH:MM AM/PM` / `HH:MM` |
 | `\d` | date, like `Sat Oct 31` |
-| `\D{format}` | time with any `date()` format: `\D{%Y-%m-%d %H:%M}` (empty braces: `%H:%M:%S`) |
+| `\D{format}` | time with any `time.format()` format: `\D{%Y-%m-%d %H:%M}` (empty braces: `%H:%M:%S`) |
 | `\j` | number of jobs the shell is managing |
 | `\!` | history number of this command |
 | `\#` | command number of this command in the session |
@@ -1739,22 +1855,22 @@ get a prompt.
 
 **2. A `prompt()` function.** If you define `fn prompt()`, it wins over `PS1`.
 It returns the whole prompt string and may use any code. Escape sequences in
-the returned string take no width. Use `expandPrompt()` inside it to reuse the
+the returned string take no width. Use `term.expandPrompt()` inside it to reuse the
 escapes:
 
 ```dksh
 fn prompt() {
     var branch = $(git branch --show-current 2>/dev/null)
     var tag = branch == "" ? "" : " (${branch})"
-    return expandPrompt('\[\e[36m\]\w\[\e[0m\]') + tag + " > "
+    return term.expandPrompt('\[\e[36m\]\w\[\e[0m\]') + tag + " > "
 }
 ```
 
-`expandPrompt(template)` returns what `PS1` would show for a template, which
+`term.expandPrompt(template)` returns what `PS1` would show for a template, which
 also makes a prompt easy to preview:
 
 ```dksh
-print(expandPrompt('\u@\h:\w\$ '))      # dakota@box:~/src$
+print(term.expandPrompt('\u@\h:\w\$ '))      # dakota@box:~/src$
 ```
 
 **`precmd()`.** If you define `fn precmd()`, it runs before every prompt,
@@ -1763,7 +1879,7 @@ the prompt shows:
 
 ```dksh
 fn precmd() {
-    printf("\e]0;%s\e\\", shortPath(cwd()))       # terminal title (OSC 0, ST-terminated)
+    printf("\e]0;%s\e\\", path.short(cwd()))       # terminal title (OSC 0, ST-terminated)
 }
 ```
 
@@ -1776,10 +1892,10 @@ command still runs. Together with `precmd` it makes timing a command easy:
 
 ```dksh
 var started = null
-fn preexec(cmd) { started = now() }
+fn preexec(cmd) { started = time.now() }
 fn precmd() {
     if (started != null) {
-        var secs = now() - started
+        var secs = time.now() - started
         started = null
         if (secs > 2.0) { printErr(sprintf("took %.1fs", secs)) }
     }
@@ -1820,7 +1936,7 @@ fn up(n = 1) {
     cd $p
 }
 
-fn prompt() { return "${shortPath(cwd())} > " }
+fn prompt() { return "${path.short(cwd())} > " }
 ```
 
 There are no aliases; functions do the same job and take arguments:
@@ -2009,7 +2125,7 @@ stable; they are for debugging the language itself.
 | `a{1,2}.txt` | not supported; build the list: `["a1.txt", "a2.txt"]` |
 | `eval "$s"` | not supported |
 | `source f` | `source f` (runs in the global scope) |
-| `$RANDOM`, `$$`, `$?` | `env`-less: use `pid()`, `status(...)`; no `$RANDOM` |
+| `$RANDOM`, `$$`, `$?` | `env`-less: use `sys.pid()`, `status(...)`, `math.random(n)` |
 
 Not supported (and not planned): POSIX `sh`/bash syntax of any kind,
 here-documents, `eval`, aliases, brace expansion,
@@ -2036,7 +2152,7 @@ const days = len(args) > 1 ? int(args[1]) : 7
 const lock = "/tmp/rotate.lock"
 
 if (exists(lock)) { error("another rotation is running (${lock})") }
-writeFile(lock, str(pid()))
+writeFile(lock, str(sys.pid()))
 trap("EXIT", fn(sig) { rm -f $lock })
 
 class Report {
@@ -2050,8 +2166,8 @@ class Report {
     }
     fn fail(name, why) { push(self.failed, {file: name, reason: why}) }
     fn toJson() {
-        return jsonStringify({compressed: self.done, failed: self.failed,
-                              bytes: self.bytes, finished: date("%F %T")}, 2)
+        return json.stringify({compressed: self.done, failed: self.failed,
+                              bytes: self.bytes, finished: time.format("%F %T")}, 2)
     }
 }
 
@@ -2062,9 +2178,9 @@ for (path in old) {
     var size = int($(stat -c %s $path))
     try {
         gzip -f $path
-        report.add(baseName(path), size)
+        report.add(path.base(path), size)
     } catch (e) {
-        report.fail(baseName(path), e.message)
+        report.fail(path.base(path), e.message)
     }
 }
 
