@@ -91,7 +91,8 @@ b.installArtifact(dksh.artifact("dksh"));
   `--explain` for common mistakes.
 - A debugger (`--debug`) and flowcharts of a script (`--flowchart`).
 - `-x` tracing, `-n` checking, `--tree` to draw the syntax tree.
-- Full screens, widgets and Kitty graphics from scripts (`term`, `ui`).
+- Full screens, widgets and Kitty graphics from scripts (`term`, `ui`),
+  following terminfo, with a text level for plain terminals.
 - Built-in `help` for every function and language feature, `edit` to open your
   editor, and `test` blocks run by `dksh --test`.
 - Scripts whose `#!` line names another interpreter (bash, sh, python) run under it.

@@ -729,7 +729,7 @@ name hides it (`-n` warns).
 | `sys` | `hostName`, `pid`, `user`, `scriptDir` |
 | `cli` | `parse` |
 | `bytes` | `len`, `slice` |
-| `term` | `isTerminal`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
+| `term` | `isTerminal`, `level`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
 | `ui` | `box`, `label`, `text`, `list`, `status`, `progress`, `menu`, `confirm`, `input`, `view` |
 
 The `datetime` type is described in `docs/decisions/0002-date-time.md`, the XML
@@ -750,6 +750,10 @@ keep these promises:
 - Nothing dksh ships needs a graphics feature Ghostty lacks
   (`tests/ghostty.py`).
 - `DKSH_COLORS` can only choose SGR parameters; `NO_COLOR` overrides it.
+- Cursor, screen, color and key sequences follow the terminfo entry for `TERM`,
+  read by dksh itself; without one the xterm sequences are used. `TERM` names a
+  file, never a path, and a broken entry is ignored.
+- `DKSH_TERM_LEVEL` can only lower what dksh does with the terminal.
 
 ### 7.3 Number formatting
 

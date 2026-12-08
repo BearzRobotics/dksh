@@ -910,7 +910,7 @@ toml.save does. An XML element is {tag, attrs, content}; comments and the
 DOCTYPE are dropped and external entities are never read.
 .SS Terminal and widgets
 .PP
-term.isTerminal, size, write, style, moveTo, clear, cursor, screen, readKey,
+term.isTerminal, level, size, write, style, moveTo, clear, cursor, screen, readKey,
 hasGraphics, image, placeImage, deleteImage, deleteImages, placeholder,
 addFrame, animate and composeFrames;
 ui.box, label, text, list, status, progress, menu, confirm, input and view.
@@ -925,6 +925,13 @@ terminal deletes, so no file a script names is removed. Ghostty 1.3.1 lacks
 animation and relative placements, refuses part of a file, and deletes more
 than named by cursor, cell and id range. Under tmux, allow\-passthrough must be
 on. See help term, help ui.
+.PP
+term.level() is "graphics", "screen" or "text". Cursor movement, the alternate
+screen, the number of colors and keys come from the compiled terminfo database
+for TERM; without one the usual xterm sequences are used. At the text level (a
+terminal that cannot place the cursor, such as dumb, or DKSH_TERM_LEVEL=text)
+no screens are drawn and the prompt uses the terminal's own line editing.
+terminfo cannot describe pictures; the terminal is asked about those.
 .SS Script arguments
 .B cli.parse(options, settings)
 reads args. options maps a name to a map with short, default, help, required and type (bool, int, float, string, list, datetime). The result holds each name, debug, and args (what is left). \-h, \-\-help and \-d, \-\-debug are always provided. A mistake on the command line exits with status 2.
@@ -1149,6 +1156,12 @@ Colors and suggestions at the prompt are disabled if NO_COLOR is set or TERM is 
 .TP
 \fBDKSH_COLORS\fR
 Colors to use, like LS_COLORS: name=numbers items separated by colons, such as command=32:stage=35:error=1;31. Names: command, stage, missing, keyword, string, variable, comment, suggestion, error, warning, location, heading, directory, link. Only digits and ; are accepted; an empty value means no color. NO_COLOR turns all of it off.
+.TP
+\fBDKSH_TERM_LEVEL\fR
+screen or text: do no more than that with the terminal.
+.TP
+\fBTERMINFO, TERMINFO_DIRS\fR
+Where to look for terminfo entries, before the system's folders; ~/.terminfo is searched too.
 .TP
 \fBDKSH_GC_STRESS\fR
 For testing: run the garbage collector every N allocations.

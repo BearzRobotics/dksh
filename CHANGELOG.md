@@ -10,6 +10,11 @@
   and what it refuses is an error; `check: false` sends without waiting.
 - Stages after `|>` have their own color at the prompt.
 - **`DKSH_COLORS`** sets the colors of typing, messages and tables.
+- **terminfo:** the cursor, screen, colors and keys follow the entry for
+  `TERM`, with the previous sequences where there is no database. A `dumb`
+  terminal now gets plain line input at the prompt.
+- **`term.level()`** is `"graphics"`, `"screen"` or `"text"`;
+  `DKSH_TERM_LEVEL` lowers it.
 - Documentation checked against the shell and corrected, and `tests/docs.py`
   added to `zig build spec` so that examples and the grammar are tested.
 - **Language server:** `dksh --lsp` gives editors errors with their codes,

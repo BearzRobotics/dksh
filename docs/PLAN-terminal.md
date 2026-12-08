@@ -24,13 +24,27 @@ Choices made:
 
 Not built: GNU screen passthrough.
 
+## terminfo and levels
+
+Added on 2026-12-08. dksh reads compiled terminfo itself, since it has no libc,
+and only the capabilities it uses (`src/terminfo.zig`). Choices made:
+
+- Without an entry for `TERM` the xterm sequences are used, as before.
+- Color settings stay SGR parameters; terminfo says how many colors there are.
+- Keys: the entry's sequences win over the usual ones. Keypad mode is not
+  switched on; both forms of the arrow keys are understood.
+- Delays (`$<..>`) are dropped.
+- A level below `screen` makes `term.screen` and the waiting widgets raise,
+  rather than draw badly; `term.level()` is there to ask first.
+
 ## Not built
 
 Also not built: leaving commands that start with a space out of the history in
 any new way, and a split-layout widget (`help` places two boxes itself).
 
-Tried on Kitty 0.45.0 and Ghostty 1.3.1 under a virtual X server, 2026-12-08.
-Not tried: other terminals, tmux itself, a terminal on another machine.
+Tried on Kitty 0.45.0, Ghostty 1.3.1 and tmux 3.6 inside Kitty under a virtual
+X server, 2026-12-08. Not tried: other terminals, a real Linux console, a
+terminal on another machine.
 
 ## kitty-zig
 

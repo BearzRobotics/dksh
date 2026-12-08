@@ -50,6 +50,7 @@ Second wave of stages.
 ## Outside dksh
 
 - kitty-zig: dksh uses 0.2.0, which covers the whole protocol.
+- terminfo and `term.level()` were added after phase 12 as well.
 - Description files: util-core has them on an unreleased branch; util-unix has
   none yet. dksh reads format version 1.
 

@@ -1909,6 +1909,16 @@ image numbers, placements next to others, pictures placed with text cells
 refuses is an error. Ghostty lacks animation and relative placements; see
 [dksh-terminal](manpages/dksh-terminal.md) for each feature.
 
+`term.level()` says whether to draw at all: `"graphics"`, `"screen"` or
+`"text"` (a pipe, a `dumb` terminal, or `DKSH_TERM_LEVEL=text`). Cursor, colors
+and keys follow the terminfo entry for `TERM`.
+
+```dksh
+if (term.level() == "text") {
+    print("plain output")
+}
+```
+
 Strings given to `ui` and `term.write` cannot control the terminal, so file
 names and other people's text are safe to draw. `print` does not filter them.
 

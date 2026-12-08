@@ -5,6 +5,7 @@ pictures from a dksh script
 
 # SYNOPSIS
 
+    term.level()
     term.screen(fn)
     term.readKey(seconds = null)
     term.hasGraphics()
@@ -20,6 +21,44 @@ the answer is no. `help NAME` describes each function.
 
 Columns and rows are counted from 0 at the top left.
 
+## Levels
+
+`term.level()` says what the terminal can do, so a script can choose:
+
+| Level | Means |
+|---|---|
+| `"graphics"` | pictures and full screens |
+| `"screen"` | full screens: `screen` and `ui` |
+| `"text"` | lines only: no terminal, one that cannot place the cursor (`dumb`), or the user asked for text |
+
+    if (term.level() == "text") {
+        print("1) start  2) stop")
+    } else {
+        var picked = ui.menu(["start", "stop"])
+    }
+
+At `"text"`, `screen` and the widgets that wait raise an error, the drawing
+functions write nothing, and the prompt reads lines with the terminal's own
+line editing: no colors in place, completion, suggestions or history search.
+
+The user lowers the level with `DKSH_TERM_LEVEL=screen` or `text`; it cannot
+raise it.
+
+## terminfo
+
+The cursor, clearing, the alternate screen, the number of colors and the key
+sequences come from the compiled terminfo database (term(5)) for `TERM`, looked
+for in `$TERMINFO`, `~/.terminfo`, `$TERMINFO_DIRS` and the system's folders.
+Without a database, or without an entry for `TERM`, dksh uses the sequences of
+xterm-like terminals, so a rescue system works.
+
+- With 8 or 16 colors, other colors become the nearest of those (grey stays
+  grey); with none,
+  only bold, underline and reverse remain, and there are no suggestions.
+- A terminal without an alternate screen (the Linux console, vt100) is cleared
+  on entering and leaving `screen`.
+- terminfo says nothing about pictures. Those are asked of the terminal.
+
 # FUNCTIONS
 
 ## term
@@ -33,6 +72,7 @@ Columns and rows are counted from 0 at the top left.
 | `moveTo(column, row)`, `clear()`, `cursor(visible)` | position, empty, show or hide |
 | `screen(fn)` | run `fn` on the alternate screen and put the terminal back |
 | `readKey(seconds)` | the next key's name, or `null` when the time is up |
+| `level()` | `"graphics"`, `"screen"` or `"text"` |
 | `hasGraphics()` | the terminal shows pictures |
 | `image(data, settings)` | send a picture, show it, return its id |
 | `placeImage(image, settings)` | show a picture already sent |
@@ -204,8 +244,20 @@ let through only color and style sequences. `print` and `printf` do not filter.
 # ENVIRONMENT
 
 TERM
-: `dumb`, `linux` or empty: no pictures, and the terminal is not asked. `dumb`
-  also turns styles off.
+: Names the terminfo entry. `dumb`, `linux` or empty: no pictures, and the
+  terminal is not asked. `dumb` is text only and has no styles.
+
+TERMINFO, TERMINFO_DIRS
+: Where else to look for terminfo entries.
+
+DKSH_TERM_LEVEL
+: `screen` or `text`: do no more than that.
+
+DKSH_COLORS
+: dksh's own colors; see dksh(1).
+
+TMUX
+: Set by tmux: graphics commands are passed through it.
 
 NO_COLOR
 : When set and not empty, colors are left out; bold, underline and reverse stay.
@@ -232,8 +284,11 @@ A signal the script traps is left to its `trap`.
 - At the interactive prompt Ctrl-Z does not suspend a screen run by the shell
   itself.
 - No pictures under GNU screen.
-- Tried on Kitty 0.45.0 and Ghostty 1.3.1 on a virtual display; not on other
-  terminals, over a network, or inside tmux (only with a stand-in).
+- Tried on Kitty 0.45.0, Ghostty 1.3.1 and tmux 3.6 in Kitty, on a virtual
+  display; not on other terminals or over a network. The Linux console and
+  vt100 were only imitated.
+- Boxes are drawn with Unicode characters whatever terminfo says.
+- Only ANSI color sequences are written; a terminal with other ones gets none.
 - Keys typed while the terminal is being asked about pictures are kept for the
   shell and for `readKey` and `readLine`; a program started next does not see
   them.
