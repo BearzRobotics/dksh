@@ -15,6 +15,7 @@ a program is fed records or text, not both
 rm takes files, which are records with a `path`; this is plain text (try `map(s => ({path: s}))`)
 mv given records needs the destination as `-t DIR`; nothing was run
 cp given records needs the destination as `-t DIR`; nothing was run
+mv given records needs the destination as `-t DIR`; nothing was run
 scp cannot take records: the last file would be taken as the destination
 source failed: 1
 rm status 1

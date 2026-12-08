@@ -122,7 +122,14 @@ fn givesOption(argv: []const []const u8, need: []const u8) bool {
         if (std.mem.eql(u8, a, need)) return true;
         if (need.len == 2 and need[0] == '-') {
             // `-rt DIR`, `-tDIR`
-            if (a.len > 1 and a[0] == '-' and a[1] != '-' and std.mem.indexOfScalar(u8, a[1..], need[1]) != null) return true;
+            if (a.len > 1 and a[0] == '-' and a[1] != '-') {
+                // After an option that takes a value, the rest is its value.
+                const valued: []const u8 = if (std.mem.eql(u8, std.fs.path.basename(argv[0]), "install")) "Smog" else "S";
+                for (a[1..]) |c| {
+                    if (c == need[1]) return true;
+                    if (std.mem.indexOfScalar(u8, valued, c) != null) break;
+                }
+            }
             if (need[1] == 't' and std.mem.startsWith(u8, a, "--target-directory")) return true;
         }
     }

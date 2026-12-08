@@ -56,6 +56,7 @@ bad(["keep"])
 var k = [{path: "keep"}]
 try { $k |> mv other } catch (e) { print(e.message) }
 try { $k |> cp other } catch (e) { print(e.message) }
+try { $k |> mv -S.txt other } catch (e) { print(e.message) }
 try { $k |> scp "host:" } catch (e) { print(e.message) }
 try { false |> rm } catch (e: CommandError) { print("source failed:", e.status) }
 var missing = [{path: "nope"}]
