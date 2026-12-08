@@ -128,12 +128,24 @@ Agreed by the owner, 2026-12-07:
 dksh is a system scripting language: networking, archives, hashing and the like
 are left to programs.
 
-## Environment (proposed, waiting for the owner)
+## Environment
 
-`env` is already a map of strings. Missing:
+Agreed by the owner for phase 3. `env` is already a map of strings. To add:
 
 - removing a variable: `env.NAME = null`;
 - setting one for a single command: `LANG=C sort file` (an error today).
+
+## Shell state as data
+
+Agreed by the owner, 2026-12-07. Only what the shell alone knows; files,
+processes and disks come from commands.
+
+| What | Phase |
+|---|---|
+| status of each step of the last `|` pipeline | 3 |
+| `sys.user`: name, uid, groups, home | 3 |
+| `jobs`, `history`, `type` give records after `\|>`, text otherwise | 4 |
+| history saves time, folder and status (history search needs it too) | 4 |
 
 ## Modules (proposed apart from `pub`)
 
