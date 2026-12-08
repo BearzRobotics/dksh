@@ -59,7 +59,7 @@ try:
     check("Up with a typed prefix searches history by prefix", "echo first-cmd" in out, out)
     run(s, "\x15")
     out = run(s, "\x12second")
-    check("Ctrl-R incremental search", "(reverse-i-search)`second': echo second-cmd" in out, out)
+    check("Ctrl-R searches the history", "history> second\n> echo second-cmd" in out, out)
     run(s, "\r")
 
     out = run(s, "if (true) {\rprint(\"inside\")\r}\r")
@@ -133,7 +133,7 @@ try:
 
     out = run(s, "command umas\t\r")
     check("completes a command name after `command`", "command umask" in out, out)
-    out = run(s, "help path.jo\t\r")
+    out = run(s, "help --text path.jo\t\r")
     check("completes a help name", "path.join (function)" in out, out)
     run(s, "var twice = n =>\r")
     run(s, "n * 2\r")

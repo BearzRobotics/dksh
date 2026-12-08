@@ -8,6 +8,7 @@ const linux = std.os.linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const term = @import("term.zig");
+const widths = @import("width.zig");
 
 // ============================================================ completions
 
@@ -54,6 +55,8 @@ const class_colors = [_][]const u8{ "", "\x1b[32m", "\x1b[31m", "\x1b[33m", "\x1
 // ================================================================= history
 
 var history: std.ArrayList([]const u8) = .empty;
+/// The first entry added by this shell.
+var session_start: usize = 0;
 /// What is known about each line of `history`.
 var meta: std.ArrayList(Meta) = .empty;
 var history_path: ?[]const u8 = null;
@@ -110,6 +113,7 @@ fn keep(command: []const u8, m: Meta) void {
 /// Load the history file; later `addHistory` calls append to it.
 pub fn loadHistory(path: []const u8) void {
     history_path = path;
+    defer session_start = history.items.len;
     const data = sys.readFile(mem.gpa, path) catch return;
     var keys: std.StringHashMapUnmanaged(usize) = .empty;
     var it = std.mem.splitScalar(u8, data, '\n');
@@ -190,8 +194,12 @@ pub fn historyCount() usize {
     return history.items.len;
 }
 
-pub fn printHistory() void {
-    for (history.items, 0..) |l, i| sys.write(1, mem.print("{d: >5}  {s}\n", .{ i + 1, l }));
+/// `history`, or `history WORD...` for the lines that match them.
+pub fn printHistory(query: []const u8) void {
+    for (history.items, 0..) |l, i| {
+        if (match(l, query) != .exact) continue;
+        sys.write(1, mem.print("{d: >5}  {s}\n", .{ i + 1, l }));
+    }
 }
 
 // ================================================================= terminal
@@ -608,79 +616,181 @@ fn resetHistoryNav(st: *State) void {
 
 // ------------------------------------------------------------------ Ctrl-R
 
-/// Incremental search. Returns the key that ended it (to be processed
-/// normally) or null if the search accepted the line with Enter.
+pub const Match = enum { no, loose, exact };
+
+/// How well `line` matches every word of `query`, in any order. A word typed
+/// in lower case matches either case. `exact` is each word as it stands;
+/// `loose` also lets a word's characters be spread out, in order.
+pub fn match(line: []const u8, query: []const u8) Match {
+    var result: Match = .exact;
+    var words = std.mem.tokenizeAny(u8, query, " \t\n");
+    while (words.next()) |word| {
+        var fold = true;
+        for (word) |c| if (std.ascii.isUpper(c)) {
+            fold = false;
+        };
+        const found = if (fold) std.ascii.findIgnoreCase(line, word) != null else std.mem.indexOf(u8, line, word) != null;
+        if (found) continue;
+        var i: usize = 0;
+        for (line) |c| {
+            if (i < word.len and (if (fold) std.ascii.toLower(c) else c) == word[i]) i += 1;
+        }
+        if (i < word.len) return .no;
+        result = .loose;
+    }
+    return result;
+}
+
+const Filter = struct { folder: ?[]const u8 = null, session: bool = false, succeeded: bool = false };
+
+/// History entries to offer: exact matches before loose ones, newest first in
+/// each, and each command once.
+fn search(query: []const u8, filter: Filter) []const usize {
+    var exact: std.ArrayList(usize) = .empty;
+    var loose: std.ArrayList(usize) = .empty;
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    var i = history.items.len;
+    while (i > 0) {
+        i -= 1;
+        const m = meta.items[i];
+        if (filter.session and i < session_start) continue;
+        if (filter.folder) |f| if (m.dir == null or !std.mem.eql(u8, m.dir.?, f)) continue;
+        if (filter.succeeded and (m.status == null or m.status.? != 0)) continue;
+        const kind = match(history.items[i], query);
+        if (kind == .no) continue;
+        const entry = seen.getOrPut(mem.gpa, history.items[i]) catch break;
+        if (entry.found_existing) continue;
+        (if (kind == .exact) &exact else &loose).append(mem.gpa, i) catch break;
+    }
+    exact.appendSlice(mem.gpa, loose.items) catch {};
+    return exact.items;
+}
+
+fn termHeight() usize {
+    var ws: std.posix.winsize = undefined;
+    if (linux.errno(linux.ioctl(1, linux.T.IOCGWINSZ, @intFromPtr(&ws))) == .SUCCESS and ws.row > 0) return ws.row;
+    return 24;
+}
+
+/// Draw the search below the cursor and leave the cursor after the query.
+fn drawSearch(query: []const u8, found: []const usize, selected: usize, filter: Filter, colors: bool) void {
+    const cols = termWidth();
+    const rows = @min(10, termHeight() -| 3);
+    var out: std.ArrayList(u8) = .empty;
+    const put = struct {
+        fn put(o: *std.ArrayList(u8), s: []const u8) void {
+            o.appendSlice(mem.gpa, s) catch {};
+        }
+    }.put;
+    var head: std.ArrayList(u8) = .empty;
+    put(&head, "history> ");
+    put(&head, term.clean(query, false));
+    const cursor_col = @min(widths.of(head.items), cols -| 1);
+    if (filter.folder != null) put(&head, "  [this folder]");
+    if (filter.session) put(&head, "  [this session]");
+    if (filter.succeeded) put(&head, "  [succeeded]");
+    put(&out, "\r\x1b[J");
+    put(&out, head.items[0..term.prefix(head.items, cols -| 1)]);
+    const top = if (selected >= rows) selected + 1 - rows else 0;
+    var lines: usize = 0;
+    for (found[@min(top, found.len)..], top..) |at, i| {
+        if (lines == rows) break;
+        const line = mem.print("{s}{s}", .{ if (i == selected) "> " else "  ", term.clean(history.items[at], false) });
+        put(&out, "\r\n");
+        if (i == selected and colors) put(&out, "\x1b[7m");
+        put(&out, line[0..term.prefix(line, cols -| 1)]);
+        if (i == selected and colors) put(&out, "\x1b[0m");
+        lines += 1;
+    }
+    if (found.len == 0) {
+        put(&out, "\r\n  (nothing matches)");
+        lines += 1;
+    }
+    const hint = "Enter run  Tab edit  ^D folder  ^S session  ^O succeeded  Esc cancel";
+    put(&out, "\r\n");
+    if (colors) put(&out, "\x1b[90m");
+    put(&out, hint[0..term.prefix(hint, cols -| 1)]);
+    if (colors) put(&out, "\x1b[0m");
+    lines += 1;
+    put(&out, mem.print("\x1b[{d}A\r", .{lines}));
+    if (cursor_col > 0) put(&out, mem.print("\x1b[{d}C", .{cursor_col}));
+    sys.write(1, out.items);
+}
+
+/// Search the history in a list under the prompt. Returns the key that ended
+/// it, to be handled as usual, or null to run the chosen line.
 fn reverseSearch(st: *State) ?Key {
     var query: std.ArrayList(u8) = .empty;
-    var found: ?usize = null;
-    var from: usize = history.items.len;
     const saved = mem.dupe(st.buf.items);
+    if (std.mem.indexOfScalar(u8, saved, '\n') == null) query.appendSlice(mem.gpa, saved) catch {};
+    var filter: Filter = .{};
+    var selected: usize = 0;
+    // Start from the top of what is drawn, so the list has one place.
+    if (st.rows_above_cursor > 0) sys.write(1, mem.print("\x1b[{d}A", .{st.rows_above_cursor}));
+    st.rows_above_cursor = 0;
     while (true) {
-        // Draw the search prompt on the current line.
-        const shown = if (found) |f| history.items[f] else "";
-        sys.write(1, mem.print("\r\x1b[J(reverse-i-search)`{s}': {s}", .{ query.items, shown }));
+        const found = search(query.items, filter);
+        selected = @min(selected, found.len -| 1);
+        drawSearch(query.items, found, selected, filter, st.hooks.colors);
+        const chosen: ?[]const u8 = if (found.len > 0) history.items[found[selected]] else null;
         const key = readKey();
         switch (key) {
             .char => |c| {
+                if (c == 0) continue;
                 var b: [4]u8 = undefined;
                 const n = std.unicode.utf8Encode(c, &b) catch continue;
                 query.appendSlice(mem.gpa, b[0..n]) catch {};
-                from = history.items.len;
-                found = searchBack(query.items, &from, true);
+                selected = 0;
             },
             .backspace => {
                 if (query.items.len > 0) query.items.len = prevBoundary(query.items, query.items.len);
-                from = history.items.len;
-                found = searchBack(query.items, &from, true);
+                selected = 0;
             },
+            .up => selected -|= 1,
+            .down => selected += 1,
             .ctrl => |c| switch (c) {
-                'r' => {
-                    if (found) |f| from = f;
-                    if (searchBack(query.items, &from, false)) |nf| found = nf;
-                },
-                'g', 'c' => {
-                    setBuffer(st, saved);
-                    st.rows_above_cursor = 0;
-                    sys.write(1, "\r\x1b[J");
-                    return .{ .char = 0 }; // consumed: redraw only
-                },
+                'r', 'n' => selected += 1,
+                'p' => selected -|= 1,
+                'u' => query.items.len = 0,
+                'd' => filter.folder = if (filter.folder == null) (sys.getcwd(mem.gpa) catch null) else null,
+                's' => filter.session = !filter.session,
+                'o' => filter.succeeded = !filter.succeeded,
+                'g', 'c' => break,
                 else => {
-                    if (found) |f| setBuffer(st, history.items[f]);
-                    st.rows_above_cursor = 0;
+                    setBuffer(st, chosen orelse saved);
                     sys.write(1, "\r\x1b[J");
                     return key;
                 },
             },
+            .tab => {
+                setBuffer(st, chosen orelse saved);
+                sys.write(1, "\r\x1b[J");
+                return .{ .char = 0 };
+            },
             .enter => {
-                if (found) |f| setBuffer(st, history.items[f]);
-                st.rows_above_cursor = 0;
+                if (chosen == null) continue;
+                setBuffer(st, chosen.?);
                 sys.write(1, "\r\x1b[J");
                 return null;
             },
+            // A lone Escape.
+            .alt => |c| {
+                if (c == 27) break;
+                setBuffer(st, chosen orelse saved);
+                sys.write(1, "\r\x1b[J");
+                return key;
+            },
+            .eof => break,
             else => {
-                if (found) |f| setBuffer(st, history.items[f]);
-                st.rows_above_cursor = 0;
+                setBuffer(st, chosen orelse saved);
                 sys.write(1, "\r\x1b[J");
                 return key;
             },
         }
     }
-}
-
-/// Find the newest entry before `*from` containing `q` (or equal to the
-/// start when `inclusive` and the current match should be kept).
-fn searchBack(q: []const u8, from: *usize, restart: bool) ?usize {
-    _ = restart;
-    if (q.len == 0) return null;
-    var i = from.*;
-    while (i > 0) {
-        i -= 1;
-        if (std.mem.indexOf(u8, history.items[i], q) != null) {
-            from.* = i;
-            return i;
-        }
-    }
-    return null;
+    setBuffer(st, saved);
+    sys.write(1, "\r\x1b[J");
+    return .{ .char = 0 };
 }
 
 // -------------------------------------------------------------- completion

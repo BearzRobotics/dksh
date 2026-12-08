@@ -465,7 +465,10 @@ fn shellRecords(ip: *Interp, p: *Proc) Error!bool {
         .history => {
             out.columns = &.{ "index", "command", "time", "dir", "status" };
             const tz = lib.tzOf(ip);
-            for (editor.entries(), 0..) |e, i| add(out, record1(&.{
+            var words: std.ArrayList([]const u8) = .empty;
+            for (cmd.words[1..]) |w| try exec.expandWord(ip, w, p.env, &words);
+            const query = std.mem.join(mem.gpa, " ", words.items) catch "";
+            for (editor.entries(), 0..) |e, i| if (editor.match(e.command, query) == .exact) add(out, record1(&.{
                 .{ "index", .{ .int = @intCast(i + 1) } },
                 .{ "command", text_(e.command) },
                 .{ "time", if (e.time) |t| (if (datetime.fromUnix(t, 0, tz)) |d| .{ .datetime = datetime.create(d) } else .null_) else .null_ },

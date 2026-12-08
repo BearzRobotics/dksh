@@ -1,0 +1,722 @@
+#!/usr/bin/env python3
+"""The terminal features (term, ui, graphics, full-screen help, history search)
+driven through a pty with a small fake terminal.
+
+    python3 tests/interactive/terminal.py ./zig-out/bin/dksh
+"""
+import os, shutil, signal, subprocess, sys, tempfile, time
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from vterm import Terminal, QUERY
+
+DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
+HOME = tempfile.mkdtemp(prefix="dksh-term-")
+ENV = {
+    "PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",
+    "XDG_STATE_HOME": HOME + "/state", "XDG_CONFIG_HOME": HOME + "/config",
+}
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d"
+    "4944415478da63f8cfc0f01f0005050101a52dd3600000000049454e44ae426082")
+open(HOME + "/dot.png", "wb").write(PNG)
+
+passed = failed = 0
+number = 0
+
+
+def check(name, ok, detail=""):
+    global passed, failed
+    if ok:
+        passed += 1
+    else:
+        failed += 1
+        print("FAIL", name)
+        if detail:
+            print("    " + str(detail)[-2000:].replace("\n", "\n    "))
+
+
+def script(text):
+    global number
+    number += 1
+    path = "%s/s%d.dksh" % (HOME, number)
+    open(path, "w").write(text)
+    return path
+
+
+def start(text, env=None, args=(), **kw):
+    e = dict(ENV)
+    e.update(env or {})
+    return Terminal([DKSH, *args, script(text)], env=e, cwd=HOME, **kw)
+
+
+def restored(t):
+    return t.modes() == (True, True) and t.screen.alt is None and t.screen.cursor
+
+
+def state(t):
+    return "modes=%s alt=%s cursor=%s status=%s\n%s\nraw=%r" % (
+        t.modes(), t.screen.alt is not None, t.screen.cursor, t.status, t.screen.text(), t.raw[-600:])
+
+
+# ------------------------------------------------------------- not a terminal
+
+def piped(text, **env):
+    e = dict(ENV)
+    e.update(env)
+    return subprocess.run([DKSH, script(text)], env=e, cwd=HOME, capture_output=True,
+                          stdin=subprocess.DEVNULL, timeout=20, start_new_session=True)
+
+
+p = piped('''
+print(term.isTerminal(), term.hasGraphics(), term.readKey(0))
+term.clear()
+term.moveTo(1, 1)
+term.cursor(false)
+term.deleteImages()
+ui.box({width: 10, height: 3, title: "x"})
+ui.label({text: "x"})
+ui.list({items: ["a"], height: 2})
+ui.status("x")
+ui.progress({value: 0.5})
+var r = ui.text({text: "a\\nb", width: 5, height: 1})
+print(r.lines)
+term.write(term.style("plain", {fg: "red", bold: true}) + "\\n")
+print(term.size().columns)
+''')
+check("piped: nothing but the script's own text is written",
+      p.stdout == b"false false null\n2\nplain\n80\n" and p.stderr == b"", (p.stdout, p.stderr))
+for call in ['term.screen(fn() { })', 'ui.menu(["a"])', 'ui.confirm("?")', 'ui.input("?")', 'ui.view("x")']:
+    p = piped(call)
+    check("piped: %s says it needs a terminal" % call,
+          p.returncode != 0 and b"needs a terminal" in p.stderr and b"\x1b" not in p.stdout, p.stderr)
+p = piped('term.image(readFile("dot.png"))')
+check("piped: term.image refuses", p.returncode != 0 and b"no Kitty graphics" in p.stderr and p.stdout == b"", p.stderr)
+p = piped("help\nhelp cd")
+check("piped: help is text", p.returncode == 0 and b"\x1b" not in p.stdout and b"cd [DIR]" in p.stdout, p.stdout[:300])
+
+# ------------------------------------------------------------------ detection
+
+SHOW = 'print("graphics", term.hasGraphics(), term.hasGraphics())'
+for kind, want in (("yes", "true"), ("no", "false"), ("silent", "false")):
+    t0 = time.time()
+    t = start(SHOW, graphics=kind)
+    code = t.wait()
+    took = time.time() - t0
+    check("detection %s" % kind, code == 0 and "graphics %s %s" % (want, want) in t.screen.text() and restored(t), state(t))
+    check("detection %s asks once" % kind, t.raw.count(QUERY) == 1, t.raw)
+    check("detection %s is bounded" % kind, took < 3, took)
+    check("detection %s echoes no answer" % kind, "OK" not in t.screen.text() and "62;4c" not in t.screen.text(), state(t))
+    t.close()
+
+for name in ("dumb", "linux", ""):
+    t = start(SHOW, env={"TERM": name})
+    t.wait()
+    check("TERM=%r is not asked" % name, QUERY not in t.raw and "graphics false false" in t.screen.text(), state(t))
+    t.close()
+
+t = start(SHOW + '\nvar a = readLine()\nprint("line", a)')
+t.extra_before_answer = b"hello\r"
+t.wait()
+check("a line typed during detection is not lost", "line hello" in t.screen.text(), state(t))
+t.close()
+
+t = start(SHOW + '\nvar k = [term.readKey(2), term.readKey(2), term.readKey(2)]\nprint("keys", join(k, ","))', graphics="silent")
+t.extra_before_answer = b"ab\x1b[A"
+t.wait()
+check("keys typed while a silent terminal is waited for are kept", "keys a,b,up" in t.screen.text(), state(t))
+t.close()
+
+# ----------------------------------------------------------------------- keys
+
+KEYS = '''
+term.screen(fn() {
+    var got = []
+    term.write("ready")
+    while (true) {
+        var k = term.readKey()
+        if (k == "q") { break }
+        push(got, k)
+    }
+    writeFile("keys.txt", join(got, " "))
+})
+'''
+t = start(KEYS)
+t.expect("ready")
+for seq in ["a", "é", "\r", "\t", "\x1b[Z", "\x7f", "\x1b[3~", "\x1b[2~", "\x1b[A", "\x1b[B", "\x1b[C", "\x1b[D",
+            "\x1b[H", "\x1b[F", "\x1b[5~", "\x1b[6~", "\x1bOP", "\x1b[24~", "\x01", "\x1bx", "\x1b[1;5C",
+            "\x1b_Gi=31;OK\x1b\\", "\x1b[?62c", " "]:
+    t.send(seq)
+    t.settle(0.08)
+t.send("\x1b")
+t.settle(0.3)
+t.send("q")
+code = t.wait()
+got = open(HOME + "/keys.txt").read() if os.path.exists(HOME + "/keys.txt") else ""
+want = ("a é enter tab shift-tab backspace delete insert up down right left home end pageup pagedown "
+        "f1 f12 ctrl-a alt-x ctrl-right   escape")
+check("key names, and replies are not keys", code == 0 and got == want, repr(got))
+t.close()
+
+t = start('term.screen(fn() { var k = term.readKey(0.2)\n writeFile("to.txt", str(k)) })')
+t.wait()
+check("readKey times out with null", open(HOME + "/to.txt").read() == "null", state(t))
+t.close()
+
+# ------------------------------------------------- the terminal is put back
+
+t = start('var r = term.screen(fn() { term.write("inside")\n term.readKey()\n return 7 })\nprint("result", r)')
+check("screen is entered", t.expect("inside") and t.screen.alt is not None and not t.screen.cursor
+      and t.modes() == (False, False), state(t))
+t.send("x")
+code = t.wait()
+check("restored after return", code == 0 and restored(t) and "result 7" in t.screen.text(), state(t))
+t.close()
+
+for label, body, code_wanted, text in [
+    ("error", 'error("boom")', 1, "boom"),
+    ("exit", "exit(3)", 3, ""),
+    ("exec", "exec echo replaced", 0, "replaced"),
+    ("failed command", "false", 1, ""),
+]:
+    t = start('term.screen(fn() {\n %s \n})' % body)
+    code = t.wait()
+    check("restored after %s" % label, code == code_wanted and restored(t) and text in t.screen.text(), state(t))
+    t.close()
+
+t = start('''
+try { term.screen(fn() { term.screen(fn() { error("deep") }) }) } catch (e) { print("caught", e.message) }
+term.screen(fn() { term.write("again")
+ term.readKey() })
+print("done")
+''')
+check("restored after a caught error, and usable again", t.expect("again") and t.screen.alt is not None
+      and "caught deep" in "".join("".join(r) for r in t.screen.main), state(t))
+t.send("x")
+t.wait()
+check("restored after nested screens", restored(t) and "done" in t.screen.text(), state(t))
+t.close()
+
+LOOPS = {
+    "waiting for a key": 'term.readKey()',
+    "a busy loop": 'var i = 0\n while (true) { i++ }',
+    "an empty loop": 'while (true) { }',
+    "sleep": 'sleep(30)',
+    "a command": 'sleep 30',
+}
+for label, body in LOOPS.items():
+    t = start('''
+defer print("deferred")
+trap("EXIT", fn(sig) { print("exit-trap") })
+term.screen(fn() { term.write("busy")
+ %s
+ print("not reached") })
+''' % body)
+    t.expect("busy")
+    t.settle(0.3)
+    t.send("\x03")
+    code = t.wait()
+    out = t.screen.text()
+    check("Ctrl-C during %s" % label,
+          code in (130, -2) and restored(t) and "not reached" not in out, state(t))
+    if label != "a command":
+        check("Ctrl-C during %s runs defer and the EXIT trap" % label, "deferred" in out and "exit-trap" in out, state(t))
+    t.close()
+
+for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT, signal.SIGINT, signal.SIGUSR1, signal.SIGALRM):
+    for label, body in (("a key", "term.readKey()"), ("a loop", "while (true) { var x = 1 }")):
+        t = start('term.screen(fn() { term.write("busy")\n %s })' % body)
+        t.expect("busy")
+        t.settle(0.2)
+        os.kill(t.pid, sig)
+        code = t.wait()
+        want = (130, -2) if sig == signal.SIGINT else (-int(sig),)
+        check("restored on %s while on %s" % (sig.name, label), code in want and restored(t), state(t))
+        t.close()
+
+t = start('term.write("busy")\nvar k = term.readKey()\nprint("key", k)')
+t.expect("busy")
+t.settle(0.2)
+os.kill(t.pid, signal.SIGTERM)
+code = t.wait()
+check("restored on SIGTERM during readKey with no screen", code == -15 and restored(t), state(t))
+t.close()
+
+t = start('''
+trap("TERM", fn(sig) { print("trapped")
+ exit(5) })
+term.screen(fn() { term.write("busy")
+ term.readKey() })
+''')
+t.expect("busy")
+t.settle(0.2)
+os.kill(t.pid, signal.SIGTERM)
+code = t.wait()
+check("a script's own TERM trap runs and the screen is left", code == 5 and restored(t) and b"trapped" in t.raw, state(t))
+t.close()
+
+SUSPEND = '''
+term.screen(fn() { term.write("busy")
+ var k = term.readKey()
+ while (k == "resize") { term.clear()
+  term.write("redrawn")
+  k = term.readKey() }
+ writeFile("susp.txt", k) })
+print("end")
+'''
+t = Terminal([DKSH], env=dict(ENV), cwd=HOME)
+t.expect("$")
+t.settle()
+t.send("%s %s\r" % (DKSH, script(SUSPEND)))
+t.expect("busy")
+t.settle(0.3)
+t.send("\x1a")
+t.expect("Stopped")
+t.settle()
+check("Ctrl-Z stops the script with the screen left", t.screen.alt is None and t.screen.cursor and "Stopped" in t.screen.text(), state(t))
+t.send("fg\r")
+check("fg sets the screen up again and asks for a redraw",
+      t.expect("redrawn") and t.screen.alt is not None and t.modes() == (False, False), state(t))
+t.send("z")
+t.expect("end")
+t.settle()
+check("restored after suspend and resume", t.screen.alt is None and t.screen.cursor and "end" in t.screen.text()
+      and open(HOME + "/susp.txt").read() == "z", state(t))
+t.close()
+
+t = start(SUSPEND)
+t.expect("busy")
+t.settle(0.2)
+t.send("\x1a")
+t.settle(0.5)
+t.send("w")
+code = t.wait()
+check("Ctrl-Z with nothing to resume the script does not hang it", code == 0 and restored(t), state(t) + str(code))
+t.close()
+
+t = start('''
+term.screen(fn() {
+    stty echo icanon
+    term.write("ready")
+    writeFile("k.txt", term.readKey(5) orelse "timeout")
+})
+''')
+t.expect("ready")
+t.settle(0.2)
+t.send("y")
+code = t.wait()
+check("keys still arrive one at a time after a command changed the modes", open(HOME + "/k.txt").read() == "y" and restored(t), state(t))
+t.close()
+
+t = start('''
+term.screen(fn() {
+    try { ui.menu(["a"]) } catch (e) { }
+    term.write("outer")
+    term.readKey()
+})
+''')
+t.expect("a")
+t.send("\r")
+check("a widget inside a screen leaves the outer screen up", t.expect("outer") and t.screen.alt is not None, state(t))
+t.send("x")
+t.wait()
+t.close()
+
+t = start('''
+fn gen() {
+    yield 1
+    term.screen(fn() { term.write("in-producer")
+     term.readKey() })
+    yield 2
+}
+trap("EXIT", fn(sig) { print("exit-trap") })
+for (x in gen()) { print("got ${x}") }
+print("not reached")
+''')
+t.expect("in-producer")
+t.settle(0.2)
+t.send("\x03")
+code = t.wait()
+check("Ctrl-C with a screen inside a producer", restored(t) and code == 130 and "exit-trap" in t.screen.text()
+      and "not reached" not in t.screen.text(), state(t))
+t.close()
+
+t = start('''
+fn gen() {
+    term.screen(fn() { term.write("x")
+     error("inside producer") })
+    yield 1
+}
+for (x in gen()) { }
+''')
+code = t.wait()
+check("an error with a screen inside a producer", code == 1 and restored(t) and "inside producer" in t.screen.text(), state(t))
+t.close()
+
+t = start('''
+fn gen() { yield 1
+ yield 2 }
+term.screen(fn() { for (x in gen()) { break } })
+print("after")
+''')
+code = t.wait()
+check("a producer abandoned inside a screen", code == 0 and restored(t) and "after" in t.screen.text(), state(t))
+t.close()
+
+t = start('''
+term.screen(fn() {
+    term.write("busy")
+    breakpoint()
+    var k = term.readKey()
+    writeFile("dbg.txt", k)
+    term.write("back")
+    term.readKey()
+})
+''', args=("--debug",))
+check("the debugger stops before the script", t.expect("(dksh)"), state(t))
+t.send("c\r")
+check("breakpoint() inside a screen stops", t.expect("breakpoint():"), state(t))
+t.settle(0.5)
+check("the debugger prompt is on the normal screen, in line mode",
+      t.screen.alt is None and t.screen.cursor and t.modes() == (True, True), state(t))
+t.send("c\r")
+check("the screen comes back after the debugger", t.expect("back") and t.screen.alt is not None
+      and t.modes() == (False, False) and open(HOME + "/dbg.txt").read() == "resize", state(t))
+t.send("x")
+t.settle()
+if "(dksh)" in t.screen.text():
+    t.send("c\r")
+t.wait()
+check("restored after debugging", restored(t), state(t))
+t.close()
+
+t = start('''
+var name = term.screen(fn() {
+    term.write("name? ")
+    return readLine()
+})
+print("hello", name)
+''')
+t.expect("name?")
+t.send("Ann\r")
+code = t.wait()
+check("readLine inside a screen", code == 0 and "hello Ann" in t.screen.text() and restored(t), state(t))
+t.close()
+
+# ------------------------------------------------------------------ injection
+
+EVIL = r'''
+var evil = "a\e]0;PWNED\u{7}b\e[2Jc\u{9b}d\r\ne"
+term.screen(fn() {
+    ui.box({width: 40, height: 10, title: evil})
+    ui.label({x: 1, y: 1, width: 30, text: evil})
+    ui.list({x: 1, y: 2, width: 30, height: 2, items: [evil, "two"]})
+    ui.text({x: 1, y: 4, width: 30, height: 3, text: evil})
+    ui.status(evil)
+    ui.progress({x: 1, y: 8, width: 30, value: 0.5, label: evil})
+    term.moveTo(0, 12)
+    term.write(evil)
+    term.write(term.style(evil, {bold: true}))
+    term.moveTo(0, 20)
+    term.write("drawn")
+    term.readKey()
+})
+ui.menu([evil], {title: evil})
+ui.confirm(evil)
+ui.input(evil, {value: evil})
+ui.view(evil, {title: evil})
+'''
+t = start(EVIL)
+t.expect("drawn")
+for key in ("x", "\x1b", "n", "\x1b", "q"):
+    t.settle(0.3)
+    t.send(key)
+code = t.wait()
+bad = [s for s in (b"\x1b]0;", b"\x07", b"\x1b[2Jc", b"\xc2\x9b") if s in t.raw]
+check("widgets draw no escape sequence from their strings", code == 0 and not bad and restored(t), (bad, state(t)))
+t.close()
+
+t = start('term.screen(fn() { ui.label({x: 70, width: 10, text: "日本語日本語日本語"})\n ui.label({y: 1, width: 6, text: "abcdefghij"})\n term.write("|")\n term.readKey() })')
+t.expect("abcde…|")
+first = t.screen.text().split("\n")[0]
+check("text is cut to the width, wide characters counted", first.strip() == "日本語日…", repr(first))
+t.send("x")
+t.wait()
+t.close()
+
+# -------------------------------------------------------------------- widgets
+
+t = start('var i = ui.menu(["apple", "banana", "cherry"], {title: "Fruit"})\nprint("chose", i)')
+check("menu is drawn", t.expect("Fruit") and "banana" in t.screen.text(), state(t))
+t.send("\x1b[B\x1b[B\x1b[B\x1b[A\r")
+t.wait()
+check("menu returns the chosen index", "chose 1" in t.screen.text() and restored(t), state(t))
+t.close()
+t = start('print("chose", ui.menu(["a"]))')
+t.expect("a")
+t.send("\x1b")
+t.wait()
+check("Escape leaves a menu with null", "chose null" in t.screen.text(), state(t))
+t.close()
+for send, want in (("y", "true"), ("n", "false"), ("\r", "false"), ("\t\r", "true")):
+    t = start('print("answer", ui.confirm("Delete it?"))')
+    t.expect("Delete it?")
+    t.send(send)
+    t.wait()
+    check("confirm %r" % send, "answer %s" % want in t.screen.text(), state(t))
+    t.close()
+t = start('print("name [${ui.input("Name")}]")')
+t.expect("Name")
+t.send("Zoé x\x7f\x7f\r")
+t.wait()
+check("input edits and returns text", "name [Zoé]" in t.screen.text(), state(t))
+t.close()
+t = start('ui.view(join(map(split(trim($(seq 100)), "\\n"), n => "line ${n}"), "\\n"), {title: "Log"})\nprint("closed")')
+t.expect("line 1")
+t.send("\x1b[F")
+check("view scrolls to the end", t.expect("line 100"), state(t))
+t.send("q")
+t.wait()
+check("view closes", "closed" in t.screen.text() and restored(t), state(t))
+t.close()
+
+for rows, cols in ((1, 1), (2, 5), (3, 12)):
+    t = start('print(ui.menu(["one", "two"], {title: "T"}))\nui.view("some text here")\nui.confirm("sure?")\nui.input("x")\nhelp', rows=rows, cols=cols)
+    for key in ("\r", "q", "n", "\r", "q"):
+        t.settle(0.3)
+        t.send(key)
+    code = t.wait()
+    check("widgets and help survive %dx%d" % (cols, rows), code == 0 and restored(t), state(t))
+    t.close()
+
+# ------------------------------------------------------------------- graphics
+
+t = start('''
+term.screen(fn() {
+    var id = term.image(readFile("dot.png"), {columns: 4, rows: 2})
+    term.placeImage(id, {columns: 2, z: -1, crop: {x: 0, y: 0, width: 1, height: 1}})
+    var raw = term.image("\\u{1}\\u{2}\\u{3}", {format: "rgb", width: 1, height: 1, show: false})
+    writeFile("ids.txt", "${id} ${raw}")
+    term.write("shown")
+    term.readKey()
+})
+''')
+t.expect("shown")
+t.send("x")
+code = t.wait()
+ids = open(HOME + "/ids.txt").read().split()
+pics = [p for p in t.screen.pictures if b"a=q" not in p]
+check("pictures are sent with our own ids", code == 0 and len(ids) == 2 and ids[0] != ids[1]
+      and any(b"a=T" in p and b"f=100" in p and ("i=" + ids[0]).encode() in p and b"c=4" in p for p in pics)
+      and any(b"a=p" in p and b"z=-1" in p for p in pics)
+      and any(b"f=24" in p and b"a=t" in p for p in pics), pics)
+deletes = [p for p in pics if b"a=d" in p]
+check("leaving the screen deletes those pictures and no others",
+      len(deletes) == 2 and all(any(("i=" + i).encode() in p for p in deletes) for i in ids), deletes)
+t.close()
+
+t = start('var id = term.image(readFile("dot.png"))\nterm.deleteImage(id)\nterm.image(readFile("dot.png"))\nterm.deleteImages()')
+code = t.wait()
+check("deleteImage and deleteImages", code == 0 and sum(b"a=d" in p for p in t.screen.pictures) == 2, t.screen.pictures)
+t.close()
+
+for bad, why in (('term.image("hello")', "not PNG"), ('term.image("abc", {format: "rgb", width: 2, height: 2})', "bytes"),
+                 ('term.image("abc", {format: "gif"})', "format"), ('term.image(readFile("dot.png"), {colums: 1})', "unknown setting"),
+                 ('term.image(readFile("dot.png"), {columns: 0})', "start at 1"), ('term.placeImage("x")', "image id"),
+                 ('ui.box({colour: 1})', "unknown setting"), ('term.style("x", {fg: "pink"})', "unknown color")):
+    t = start(bad)
+    code = t.wait()
+    check("%s is refused" % bad, code != 0 and why in t.screen.text() and not any(b"a=T" in p for p in t.screen.pictures), state(t))
+    t.close()
+t = start('term.image(readFile("dot.png"))', graphics="no")
+code = t.wait()
+check("term.image without graphics raises", code != 0 and "no Kitty graphics" in t.screen.text() and not any(b"a=T" in p for p in t.screen.pictures), state(t))
+t.close()
+
+t = start('term.write(term.style("red", {fg: "red", bold: true}))', env={"NO_COLOR": "1"})
+t.wait()
+check("NO_COLOR keeps bold and drops color", b"\x1b[1mred\x1b[0m" in t.raw, t.raw)
+t.close()
+t = start('term.write(term.style("red", {fg: "bright-red", bg: 17}))')
+t.wait()
+check("colors are sent", b"\x1b[91;48;5;17mred\x1b[0m" in t.raw, t.raw)
+t.close()
+
+# ----------------------------------------------------------------------- help
+
+t = start('help\nprint("left")')
+check("help opens full screen with graphics", t.expect("q quit") and t.screen.alt is not None
+      and "Topics" in t.screen.text(), state(t))
+t.send("\x1b[B")
+check("help moves through the topics", t.expect("exit (command)"), state(t))
+t.settle()
+t.resize(30, 100)
+check("help redraws after a resize", t.expect("q quit") and len(t.screen.text().split("\n")) == 30
+      and "exit (command)" in t.screen.text(), state(t))
+t.send("/")
+t.expect("Search")
+t.send("readKey\r")
+check("help searches", t.expect("term.readKey"), state(t))
+t.send("q")
+code = t.wait()
+check("help quits cleanly", code == 0 and restored(t) and "left" in t.screen.text(), state(t))
+t.close()
+
+t = start("help cd")
+check("help NAME opens at that topic", t.expect("cd (command)") and t.screen.alt is not None, state(t))
+t.send("q")
+t.wait()
+t.close()
+
+for label, text, kw in (("--text", "help --text\nhelp --text cd", {}), ("no graphics", "help\nhelp cd", {"graphics": "no"}),
+                        ("silent terminal", "help\nhelp cd", {"graphics": "silent"})):
+    t = start(text, **kw)
+    code = t.wait()
+    check("help is text with %s" % label, code == 0 and b"\x1b[?1049h" not in t.raw and b"cd [DIR]" in t.raw, state(t))
+    if label == "--text":
+        check("help --text asks the terminal nothing", QUERY not in t.raw, t.raw[:200])
+    t.close()
+
+t = start('var topics = 1\nfn help() { print("my own help") }\nhelp')
+t.wait()
+check("a user's help function wins", "my own help" in t.screen.text() and QUERY not in t.raw, state(t))
+t.close()
+t = start('fn map(a, b) { error("mine") }\nfn browse() { }\nhelp')
+check("the browser is not affected by the script's names", t.expect("Topics"), state(t))
+t.send("q")
+code = t.wait()
+check("... and quits", code == 0, state(t))
+t.close()
+
+
+# --------------------------------------------------------- at the prompt
+
+def shell(**kw):
+    s = Terminal([DKSH], env=dict(ENV), cwd=HOME, **kw)
+    s.expect("$")
+    s.settle()
+    return s
+
+
+def run(s, line, want=None):
+    s.send(line + "\r")
+    if want:
+        s.expect(want)
+    s.settle()
+
+
+t = shell()
+run(t, "help", "Topics")
+t.send("q")
+t.settle()
+run(t, "echo back-$((6*7))" if False else 'print("back", 6 * 7)', "back 42")
+check("help at the prompt, then the prompt works", "back 42" in t.screen.text() and t.screen.alt is None, state(t))
+run(t, "help", "Topics")
+t.send("\x03")
+t.settle()
+run(t, 'print("alive", 1 + 1)', "alive 2")
+check("Ctrl-C closes help and keeps the shell", "alive 2" in t.screen.text() and t.screen.alt is None, state(t))
+run(t, 'term.screen(fn() { while (true) { } })')
+t.send("\x03")
+t.settle()
+run(t, 'print("still", 2 + 2)', "still 4")
+check("Ctrl-C stops a screen at the prompt and keeps the shell", "still 4" in t.screen.text() and t.screen.alt is None, state(t))
+run(t, 'term.screen(fn() { sleep 30 })')
+t.send("\x03")
+t.settle()
+run(t, 'print("yet", 3 + 3)', "yet 6")
+check("Ctrl-C on a command inside a screen at the prompt", "yet 6" in t.screen.text() and t.screen.alt is None, state(t))
+run(t, 'term.screen(fn() { term.write("held")\n term.readKey() })')
+t.expect("held")
+os.kill(t.pid, signal.SIGHUP)
+code = t.wait()
+check("SIGHUP at the prompt inside a screen leaves it", code == 129 and restored(t), state(t))
+t.close()
+
+t = shell(graphics="silent")
+t.extra_before_answer = b"print('typed', 'ahead')\r"
+run(t, "help", "typed ahead")
+check("a command typed while help waits for the terminal still runs", "typed ahead" in t.screen.text(), state(t))
+t.close()
+
+# -------------------------------------------------------------- history search
+
+shutil.rmtree(HOME + "/state", ignore_errors=True)
+os.makedirs(HOME + "/other", exist_ok=True)
+t = shell()
+for line in ["echo alpha-one", "echo beta two", "false echo-failed", "cd other", "echo gamma-in-other", "cd ..", "echo beta two"]:
+    run(t, line)
+t.send("exit\r")
+t.wait()
+t.close()
+
+t = shell()
+run(t, "echo session-only")
+t.send("\x12")
+check("Ctrl-R lists the history", t.expect("history>") and "echo alpha-one" in t.screen.text(), state(t))
+t.settle()
+listed = [l[2:] for l in t.screen.text().split("history>")[-1].split("\n")[1:-1]]
+check("each command is listed once, newest first", listed[0] == "echo session-only"
+      and len(listed) == len(set(listed)) and listed.index("echo beta two") < listed.index("echo alpha-one"), state(t))
+t.send("two bet")
+t.settle()
+rows = [l for l in t.screen.text().split("\n") if l.startswith("> ")]
+check("words match in any order", rows and rows[-1] == "> echo beta two", state(t))
+t.send("\x15gmio")
+t.settle()
+check("letters may be spread out", "> echo gamma-in-other" in t.screen.text(), state(t))
+t.send("\x15\x13")
+t.settle()
+below = t.screen.text().split("history>")[-1]
+check("Ctrl-S keeps this session", "[this session]" in below and "session-only" in below and "alpha-one" not in below, state(t))
+t.send("\x13\x0f")
+t.settle()
+below = t.screen.text().split("history>")[-1]
+check("Ctrl-O keeps what succeeded", "[succeeded]" in below and "echo-failed" not in below and "alpha-one" in below, state(t))
+t.send("\x0f\x04")
+t.settle()
+below = t.screen.text().split("history>")[-1]
+check("Ctrl-D keeps this folder", "[this folder]" in below and "gamma-in-other" not in below and "alpha-one" in below, state(t))
+t.send("\x1b")
+t.settle()
+check("Escape closes the list", "history>" not in t.screen.text(), state(t))
+t.send("\x12alpha\r")
+check("Enter runs the chosen line", t.expect("\nalpha-one"), state(t))
+t.settle()
+t.send("\x12gamma\t")
+t.settle()
+check("Tab puts the line there to edit", t.screen.text().rstrip().endswith("echo gamma-in-other") and "history>" not in t.screen.text(), state(t))
+t.send("-more\r")
+check("... and it can be edited", t.expect("\ngamma-in-other-more"), state(t))
+t.settle()
+t.send("typed\x12zzzzqq")
+t.settle()
+check("no match is said", "(nothing matches)" in t.screen.text(), state(t))
+t.send("\x07")
+t.settle()
+check("Ctrl-G gives the line back", t.screen.text().rstrip().endswith("typed"), state(t))
+t.send("\x15")
+t.settle()
+run(t, "history beta two", "echo beta two")
+check("history WORD... filters", "alpha-one" not in t.screen.text().split("history beta two")[-1], state(t))
+run(t, 'var h = $(history alpha |> map(.command))')
+run(t, 'print("found", len(h) > 0, len(filter(h, c => !contains(c, "alpha"))) == 0)')
+check("history WORD before |> filters too", "found true true" in t.screen.text(), state(t))
+t.send("exit\r")
+t.wait()
+t.close()
+
+t = shell(rows=6, cols=20)
+t.send("\x12")
+t.settle()
+t.send("\x12\x12\x12\x12\x12\x12\x12\x12")
+t.settle()
+t.send("\x1b")
+t.settle()
+run(t, 'print("ok")', "ok")
+check("history search in a small terminal", "ok" in t.screen.text(), state(t))
+t.close()
+
+shutil.rmtree(HOME, ignore_errors=True)
+print("%d passed, %d failed" % (passed, failed))
+sys.exit(1 if failed else 0)

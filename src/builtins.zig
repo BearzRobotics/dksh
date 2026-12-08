@@ -141,9 +141,8 @@ fn cmdDisown(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 
 fn cmdHistory(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     _ = ip;
-    _ = argv;
     _ = span;
-    editor.printHistory();
+    editor.printHistory(std.mem.join(mem.gpa, " ", argv[1..]) catch "");
     return 0;
 }
 
