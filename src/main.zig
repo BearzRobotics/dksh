@@ -23,6 +23,7 @@ const usage =
     \\  -i            interactive even if standard input is not a terminal
     \\  -n            parse and resolve only; report errors and warnings, run nothing
     \\  --explain CODE explain an error code, such as E0001
+    \\  --lsp         serve editors (Language Server Protocol) on stdin and stdout
     \\  --test        run the script's `test` blocks (declarations only otherwise)
     \\  --debug       run under the debugger, stopping before the first statement
     \\  -x            trace: print each command, expanded, to stderr as '+ cmd' before it runs
@@ -87,6 +88,8 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             i += 1;
             const code: []const u8 = if (i < argv.len) std.mem.span(argv[i]) else "";
             return help.explain(code);
+        } else if (!options_done and std.mem.eql(u8, a, "--lsp")) {
+            return @import("lsp.zig").run();
         } else if (!options_done and std.mem.eql(u8, a, "--version")) {
             sys.write(1, mem.print("dksh {s}\n", .{version}));
             return 0;
@@ -296,6 +299,7 @@ test {
     _ = @import("glob.zig");
     _ = @import("help.zig");
     _ = @import("hints.zig");
+    _ = @import("lsp.zig");
     _ = @import("parser.zig");
     _ = @import("regex.zig");
     _ = @import("text.zig");

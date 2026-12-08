@@ -47,6 +47,9 @@ Draw the control flow instead of running: one chart for the top level and one fo
 \fB\-\-function\fR=\fIname\fR
 With \-\-flowchart, draw only that function or Class.method.
 .TP
+\fB\-\-lsp\fR
+Serve editors with the Language Server Protocol on standard input and output: the errors and warnings of \-n with their codes, completion, hover and signature help from the text of help, go to definition and document symbols within a file. Nothing in a document is run and imported files are not opened. After a syntax error only that one is reported. There is no formatting. Documents over 512 KiB are not checked.
+.TP
 \fB\-\-test\fR
 Run the script's test blocks: make its functions, classes, enums, imports and variables, skip its other statements, run each test "name" { } and exit 1 if any raised an error or called exit.
 .TP

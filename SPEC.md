@@ -130,6 +130,7 @@ dksh is one binary built from these modules:
 | `dksh --tree ...` | Same, drawn as an ASCII tree. |
 | `dksh --flowchart[=ascii\|svg\|edges] ...` | Draws the control flow of the top level and of each function, method and `test` block, with source line numbers; `--function=NAME` draws one. Nothing is run, and script text is escaped. |
 | `dksh --test script.dksh` | Runs the script's `test` blocks (7.1). |
+| `dksh --lsp` | Language server on standard input and output. It parses and resolves what the editor sends; it runs nothing and opens no files. |
 | `dksh --debug script.dksh` | Runs the script under the debugger (4.1.1). |
 | `dksh -v` / `--version`, `-h` / `--help` | Version and usage. |
 
@@ -808,6 +809,10 @@ build/
 - **Unit tests** for the lexer, parser and value types.
 - **Parser fuzzing** with Zig's built-in fuzzer: the parser must never crash
   or hang, whatever the input.
+- **Language server tests** (`tests/lsp.py`) speak the protocol to the
+  binary, with damaged messages, hostile documents and random edits.
+- Nesting depth and chain length are limited by the parser, so that no input
+  can overflow the stack of a later pass.
 - `dksh -n` is run over every golden test to make sure parse-only mode
   agrees with execution.
 

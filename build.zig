@@ -59,11 +59,15 @@ pub fn build(b: *std.Build) void {
     // Flowcharts: the drawing, the graph and real runs must agree.
     const flow_tests = b.addSystemCommand(&.{"tests/flowchart.py"});
     flow_tests.addArtifactArg(exe);
-    const spec_step = b.step("spec", "Run the golden tests, the help examples, and the hint and flowchart tests");
+    // The language server, as an editor would use it and worse.
+    const lsp_tests = b.addSystemCommand(&.{"tests/lsp.py"});
+    lsp_tests.addArtifactArg(exe);
+    const spec_step = b.step("spec", "Run the golden tests, the help examples, and the hint, flowchart and language server tests");
     spec_step.dependOn(&spec.step);
     spec_step.dependOn(&examples.step);
     spec_step.dependOn(&hint_tests.step);
     spec_step.dependOn(&flow_tests.step);
+    spec_step.dependOn(&lsp_tests.step);
     const cli = b.addSystemCommand(&.{"tests/cli_options.sh"});
     cli.addArtifactArg(exe);
     cli.step.dependOn(b.getInstallStep());

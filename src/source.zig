@@ -28,6 +28,12 @@ pub fn add(name: []const u8, text: []const u8) u16 {
     return @intCast(files.items.len - 1);
 }
 
+/// Replace the text of a file already registered (the language server keeps
+/// one per open document).
+pub fn set(id: u16, text: []const u8) void {
+    files.items[id].text = text;
+}
+
 fn directoryOf(name: []const u8) ?[]const u8 {
     if (std.mem.eql(u8, name, "-c") or std.mem.startsWith(u8, name, "<")) return null;
     if (sys.kindOf(mem.gpa, name) != .file) return null;

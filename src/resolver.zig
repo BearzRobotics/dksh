@@ -426,11 +426,14 @@ const Resolver = struct {
                     } else {
                         r.err(e.span, "undefined variable `{s}`", .{name});
                         var near: hints.Nearest = .{ .name = name };
-                        for (r.scopes.items) |scope| {
-                            var it = scope.visible.keyIterator();
-                            while (it.next()) |k| near.add(k.*);
+                        // Looking at every name costs; the first errors are enough.
+                        if (r.diags.items.len <= 50) {
+                            for (r.scopes.items) |scope| {
+                                var it = scope.visible.keyIterator();
+                                while (it.next()) |k| near.add(k.*);
+                            }
+                            for (builtins.nativeNames()) |n| near.add(n.name);
                         }
-                        for (builtins.nativeNames()) |n| near.add(n.name);
                         r.mark(.undefined_name, if (near.get()) |n| mem.print("there is a similar name: `{s}`", .{n}) else "");
                     }
                 }

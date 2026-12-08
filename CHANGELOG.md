@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Language server:** `dksh --lsp` gives editors errors with their codes,
+  completion, hover and signature help, go to definition and document symbols,
+  without running anything. Setup is in `editors/`.
+- **Microsoft Edit highlighting:** `editors/msedit/` holds a source patch.
+- Fixed: very deeply nested source crashed the shell. It is now an error
+  ("nested too deeply"), as is a statement chaining more than 2000 parts.
 - **Terminal:** `term` can now draw full screens (`term.screen`, restored
   however it ends), read keys, and style text; the new `ui` group has boxes,
   lists, menus, dialogs and a progress bar.

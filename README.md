@@ -88,6 +88,8 @@ b.installArtifact(dksh.artifact("dksh"));
 - Built-in `help` for every function and language feature, `edit` to open your
   editor, and `test` blocks run by `dksh --test`.
 - Scripts whose `#!` line names another interpreter (bash, sh, python) run under it.
+- A built-in language server (`dksh --lsp`) and highlighting for Microsoft Edit;
+  see [editors](editors/README.md).
 
 ## Test
 
@@ -98,6 +100,7 @@ zig build cli                  # command-line option tests
 python3 tests/interactive/run.py    # line editor and job control through a pty
 python3 tests/interactive/terminal.py zig-out/bin/dksh  # term, ui, help screen, history search
 python3 tests/fuzz_parser.py zig-out/bin/dksh 2000   # parser fuzzing
+python3 tests/lsp.py zig-out/bin/dksh --fuzz 500       # language server fuzzing
 DKSH_GC_STRESS=3 tests/run_spec.sh zig-out/bin/dksh   # golden tests with a GC every 3 allocations
 ```
 

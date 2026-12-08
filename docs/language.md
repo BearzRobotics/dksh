@@ -98,6 +98,7 @@ Things to notice:
 | `-e` / `+e` | failed commands stop the script (the default) / do not |
 | `--dump-ast` | parse and resolve, then print the syntax tree (S-expressions with `line:col`) instead of running |
 | `--test` | run the script's `test` blocks (see Testing a script) |
+| `--lsp` | serve editors (see Editors) |
 | `--flowchart[=svg]` | draw the control flow instead of running (see Flowcharts); `--function=NAME` for one function |
 | `--tree` | like `--dump-ast`, but drawn as an ASCII tree (`\|--`, `` `-- ``), with `[line:col]` on statements |
 | `-v`, `--version` | print the version and Unicode data version |
@@ -2595,6 +2596,13 @@ Program
 `--dump-ast` prints the same thing as compact S-expressions. Neither format is
 stable; they are for debugging the language itself.
 
+## Editors
+
+`dksh --lsp` is a language server: errors and warnings as you type, completion,
+hover and signature help, go to definition and document symbols. It never runs
+anything in the file. Setup for Neovim, Helix and VS Code, and highlighting for
+Microsoft Edit, are in [editors/](../editors/README.md).
+
 ---
 
 ## Coming from bash
@@ -2707,6 +2715,8 @@ dksh -x rotate.dksh /var/log/myapp 14
 
 ## Known limits
 
+- Source nested more than 500 levels deep, or a statement chaining more than
+  2000 operators, members, calls, stages or `else if`s, is refused.
 - A standalone `}` word always ends a command (`echo }` needs quotes).
 - Functions used as commands run in-process; inside a pipeline or as a
   background job they run in a forked child, so their variable changes do not

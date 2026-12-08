@@ -16,11 +16,15 @@ From the editor's source tree:
     patch -p1 < dksh-syntax.patch
     cargo build --release -p edit
 
-In a package recipe, copy the patch beside the other patches, add it to the
-list and raise the package release.
+In the `msedit` package recipe, copy the patch beside the other patches, add it
+to the list and raise the package release:
 
-Tested with microsoft/edit at commit `b7f8322` (after 2.0.0), alone and after
-the GNU assembly and batch highlighting patches. The patch only adds files.
+    patches = ["gas-syntax.patch", "batch-syntax.patch", "dksh-syntax.patch"]
+
+Made for and tested with the commit the recipe pins, not the 2.0.0 tag:
+`b7f83220868373945945e2218e852c24cbb4dcf0` of
+<https://github.com/microsoft/edit.git>. It applies there alone and after
+`gas-syntax.patch` and `batch-syntax.patch`. It only adds files.
 
 ## Check while editing the definition
 

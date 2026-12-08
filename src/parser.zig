@@ -45,6 +45,11 @@ pub const Parser = struct {
     pos: usize = 0,
     /// Open `(` `[` `{` in expression mode: newlines are insignificant there.
     nest: u32 = 0,
+    /// How deeply the parser has recursed, and how many operators, members,
+    /// calls and `else if`s this statement has chained. Both bound the depth of
+    /// the tree, which every later pass walks by recursion.
+    deep: u32 = 0,
+    links: u32 = 0,
     scopes: std.ArrayList(std.StringHashMapUnmanaged(void)) = .empty,
     /// The function body being parsed.
     func: struct { active: bool = false, yields: bool = false, value_return: ?usize = null } = .{},
@@ -65,6 +70,19 @@ pub const Parser = struct {
     /// The fields that argument reads.
     item_fields: std.ArrayList([]const u8) = .empty,
     item_paths: std.ArrayList([]const u8) = .empty,
+
+    const max_deep = 500;
+    const max_links = 2000;
+
+    fn enter(p: *Parser) ParseError!void {
+        if (p.deep >= max_deep) return p.fail(p.pos, "nested too deeply", .{});
+        p.deep += 1;
+    }
+
+    fn link(p: *Parser) ParseError!void {
+        if (p.links >= max_links) return p.fail(p.pos, "this statement chains too much; split it up", .{});
+        p.links += 1;
+    }
 
     pub fn init(file: u16) Parser {
         var p: Parser = .{ .src = source.get(file).text, .file = file };
@@ -320,6 +338,17 @@ pub const Parser = struct {
     }
 
     fn parseStmt(p: *Parser) ParseError!Stmt {
+        try p.enter();
+        const links = p.links;
+        p.links = 0;
+        defer {
+            p.deep -= 1;
+            p.links = links;
+        }
+        return p.statement();
+    }
+
+    fn statement(p: *Parser) ParseError!Stmt {
         const start = p.pos;
         if (p.peekIdent()) |id| {
             const after = p.kwFollowedBy(id.len);
@@ -500,6 +529,8 @@ pub const Parser = struct {
 
     /// What follows `$(`: a command list, or a chain.
     fn parseSubstitution(p: *Parser) ParseError!union(enum) { list: *ast.CommandList, chain: *Expr } {
+        try p.enter();
+        defer p.deep -= 1;
         p.skipNewlines();
         const start = p.pos;
         var first: ?*Expr = p.chainVariable();
@@ -719,6 +750,7 @@ pub const Parser = struct {
                 p.skipWs();
                 if (p.peekIdent()) |nx| {
                     if (std.mem.eql(u8, nx, "if")) {
+                        try p.link();
                         const inner = try p.parseIf();
                         const one = mem.gpa.alloc(Stmt, 1) catch oom();
                         one[0] = inner;
@@ -965,6 +997,7 @@ pub const Parser = struct {
         const open = p.pos;
         try p.expect('{');
         var members: std.ArrayList([]const u8) = .empty;
+        var listed: std.StringHashMapUnmanaged(void) = .empty;
         while (true) {
             p.skipTerms();
             if (p.eof()) return p.unclosed(open, "'{'");
@@ -974,9 +1007,7 @@ pub const Parser = struct {
             }
             const at_member = p.pos;
             const m = p.readIdent() orelse return p.fail(p.pos, "expected a member name", .{});
-            for (members.items) |other| {
-                if (std.mem.eql(u8, other, m)) return p.fail(at_member, "`{s}` is listed twice", .{m});
-            }
+            if ((listed.getOrPut(mem.gpa, m) catch oom()).found_existing) return p.fail(at_member, "`{s}` is listed twice", .{m});
             members.append(mem.gpa, m) catch oom();
             p.skipWs();
             switch (p.peekc()) {
@@ -1598,6 +1629,8 @@ pub const Parser = struct {
 
     /// After `$(` or `@(`: a command list, then `)`.
     fn parseSubCommand(p: *Parser) ParseError!*ast.CommandList {
+        try p.enter();
+        defer p.deep -= 1;
         p.skipNewlines();
         const list = try p.parseCommandList(false);
         try p.endSubCommand();
@@ -1778,6 +1811,7 @@ pub const Parser = struct {
                 p.pos = save;
                 break;
             }
+            try p.link();
             // What came before now gives items, so it cannot go to a file.
             try p.needsOutput(lhs);
             p.pos += 2;
@@ -1868,6 +1902,8 @@ pub const Parser = struct {
     }
 
     fn parseTernary(p: *Parser) ParseError!*Expr {
+        try p.enter();
+        defer p.deep -= 1;
         const start = p.pos;
         const c = try p.parsePipeTail(start, try p.parseBinary(0));
         p.skipWs();
@@ -1916,6 +1952,7 @@ pub const Parser = struct {
         while (true) {
             const info = p.peekBinOp() orelse break;
             if (info.prec < min_prec or info.prec == 0) break;
+            try p.link();
             p.pos += info.len;
             p.skipWs();
             if (p.eof()) return p.fail(p.pos, "unexpected end of input after operator", .{});
@@ -1926,6 +1963,8 @@ pub const Parser = struct {
     }
 
     fn parseUnary(p: *Parser) ParseError!*Expr {
+        try p.enter();
+        defer p.deep -= 1;
         p.skipWs();
         const start = p.pos;
         if (p.peekc() == '~') {
@@ -1960,6 +1999,7 @@ pub const Parser = struct {
         var e = try p.parsePrimary();
         while (true) {
             const c = p.peekc();
+            if (c == '(' or c == '[' or c == '.') try p.link();
             if (c == '(' ) {
                 p.pos += 1;
                 p.nest += 1;
@@ -2336,14 +2376,19 @@ pub fn parseBuiltin(text: []const u8) []const Stmt {
 
 pub fn parseSource(name: []const u8, text: []const u8) ParseError!struct { stmts: []const Stmt, file: u16 } {
     const file = source.add(name, text);
+    return .{ .stmts = try parseFile(file), .file = file };
+}
+
+/// Parse a file already registered.
+pub fn parseFile(file: u16) ParseError![]const Stmt {
+    const text = source.get(file).text;
     // A NUL is indistinguishable from end of input inside the scanner.
     if (std.mem.indexOfScalar(u8, text, 0)) |at| {
         diag = .{ .message = "source contains a NUL byte", .span = .{ .file = file, .start = @intCast(at), .end = @intCast(at + 1) } };
         return error.Parse;
     }
     var p = Parser.init(file);
-    const stmts = try p.parseProgram();
-    return .{ .stmts = stmts, .file = file };
+    return p.parseProgram();
 }
 
 // ------------------------------------------------------------------- tests
@@ -2351,6 +2396,23 @@ pub fn parseSource(name: []const u8, text: []const u8) ParseError!struct { stmts
 fn parseOk(text: []const u8) ![]const Stmt {
     const r = try parseSource("<test>", text);
     return r.stmts;
+}
+
+test "parser: depth is limited, so no later pass overflows the stack" {
+    try std.testing.expectError(error.Parse, parseOk("var x = " ++ comptime repeated("(", 5000)));
+    try std.testing.expectError(error.Parse, parseOk("echo " ++ comptime repeated("$(echo ", 5000)));
+    try std.testing.expectError(error.Parse, parseOk("var x = 1" ++ comptime repeated(" + 1", 5000)));
+    _ = try parseOk("var x = 1" ++ comptime repeated(" + 1", 500));
+}
+
+fn repeated(comptime s: []const u8, comptime n: usize) []const u8 {
+    comptime {
+        @setEvalBranchQuota(1_000_000);
+        var out: [s.len * n]u8 = undefined;
+        for (0..n) |i| @memcpy(out[i * s.len ..][0..s.len], s);
+        const done = out;
+        return &done;
+    }
 }
 
 test "parser: classifies statements by how they start (SPEC 5.1)" {
