@@ -335,13 +335,13 @@ fn stmtNode(s: *const ast.Stmt) *Node {
             break :blk k;
         },
         .while_ => |x| blk: {
-            const k = node("while", .{});
+            const k = node("{s}{s}while", .{ x.label orelse "", if (x.label != null) ": " else "" });
             k.add(condNode(x.cond));
             k.add(blockNode("body", x.body));
             break :blk k;
         },
         .for_in => |f| blk: {
-            const k = node("for {s} in", .{f.name});
+            const k = node("{s}{s}for {s} in", .{ f.label orelse "", if (f.label != null) ": " else "", f.name });
             k.add(exprNode(f.iter));
             if (f.to) |t| {
                 const upto = node("up to", .{});
@@ -352,7 +352,7 @@ fn stmtNode(s: *const ast.Stmt) *Node {
             break :blk k;
         },
         .for_c => |f| blk: {
-            const k = node("for (;;)", .{});
+            const k = node("{s}{s}for (;;)", .{ f.label orelse "", if (f.label != null) ": " else "" });
             if (f.init) |i| {
                 const w = node("init", .{});
                 w.add(stmtNode(i));
@@ -397,8 +397,15 @@ fn stmtNode(s: *const ast.Stmt) *Node {
             k.add(exprNode(e));
             break :blk k;
         },
-        .break_ => node("break", .{}),
-        .continue_ => node("continue", .{}),
+        .break_ => |label| node("break{s}{s}", .{ if (label != null) " :" else "", label orelse "" }),
+        .continue_ => |label| node("continue{s}{s}", .{ if (label != null) " :" else "", label orelse "" }),
+        .defer_ => |body| blockNode("defer", body),
+        .unpack => |u| blk: {
+            const k = node("{s} [unpack]", .{if (u.is_const) "const" else "var"});
+            for (u.names) |name| k.add(node("{s}", .{name}));
+            k.add(exprNode(u.init));
+            break :blk k;
+        },
         .try_ => |t| blk: {
             const k = node("try", .{});
             k.add(blockNode("body", t.body));

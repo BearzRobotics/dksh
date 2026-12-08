@@ -170,19 +170,24 @@ pub const Stmt = struct {
 
     pub const Kind = union(enum) {
         var_decl: struct { name: []const u8, is_const: bool, init: *Expr },
+        /// `var [a, b] = list`; `_` skips an item.
+        unpack: struct { names: []const []const u8, is_const: bool, init: *Expr },
         assign: struct { target: *Expr, op: AssignOp, value: ?*Expr },
         if_: struct { cond: Cond, then: []const Stmt, else_: ?[]const Stmt },
-        while_: struct { cond: Cond, body: []const Stmt },
+        while_: struct { cond: Cond, body: []const Stmt, label: ?[]const u8 = null },
         /// `to` is set for `for (i in a..b)`; `iter` is then the start.
-        for_in: struct { name: []const u8, iter: *Expr, to: ?*Expr = null, body: []const Stmt },
-        for_c: struct { init: ?*const Stmt, cond: ?*Expr, step: ?*const Stmt, body: []const Stmt },
+        for_in: struct { name: []const u8, iter: *Expr, to: ?*Expr = null, body: []const Stmt, label: ?[]const u8 = null },
+        for_c: struct { init: ?*const Stmt, cond: ?*Expr, step: ?*const Stmt, body: []const Stmt, label: ?[]const u8 = null },
         fn_decl: *FnDecl,
         class_decl: *ClassDecl,
         enum_decl: *EnumDecl,
         return_: ?*Expr,
         yield_: *Expr,
-        break_,
-        continue_,
+        /// The label of the loop to leave or continue; null is the nearest.
+        break_: ?[]const u8,
+        continue_: ?[]const u8,
+        /// Runs when the enclosing block is left.
+        defer_: []const Stmt,
         try_: struct { body: []const Stmt, name: []const u8, handler: ?[]const Stmt, finally_: ?[]const Stmt },
         subshell: []const Stmt,
         import: struct { path: []const u8, alias: []const u8 },

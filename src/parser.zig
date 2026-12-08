@@ -25,7 +25,7 @@ pub const Diag = struct { message: []const u8, span: Span };
 pub var diag: Diag = .{ .message = "", .span = .{} };
 
 const keywords = [_][]const u8{
-    "var", "const", "if", "while", "for", "fn", "class", "return", "break", "continue", "try", "import", "subshell", "yield", "enum", "switch",
+    "var", "const", "if", "while", "for", "fn", "class", "return", "break", "continue", "try", "import", "subshell", "yield", "enum", "switch", "defer",
 };
 
 fn oom() noreturn {
@@ -46,6 +46,12 @@ pub const Parser = struct {
     /// The function body being parsed.
     func: struct { active: bool = false, yields: bool = false, value_return: ?usize = null } = .{},
     subshells: u32 = 0,
+    /// Loops around this point, up to the function or `defer` boundary.
+    loops: u32 = 0,
+    labels: std.ArrayList([]const u8) = .empty,
+    in_defer: bool = false,
+    /// A label just read, for the loop that follows it.
+    next_label: ?[]const u8 = null,
     /// Inside a switch pattern, where `name =>` is not an arrow function.
     in_pattern: bool = false,
 
@@ -214,6 +220,7 @@ pub const Parser = struct {
     fn endsWithBlock(s: Stmt) bool {
         return switch (s.kind) {
             .if_, .while_, .for_in, .for_c, .fn_decl, .class_decl, .enum_decl, .try_, .block, .subshell => true,
+            .defer_ => |body| body.len == 1 and body[0].kind == .block,
             .expr => |e| e.kind == .switch_,
             else => false,
         };
@@ -290,20 +297,20 @@ pub const Parser = struct {
             }
             if (std.mem.eql(u8, id, "return") and (spaced or after == 0 or after == '\n' or after == ';' or after == '}')) return p.parseReturn();
             if (std.mem.eql(u8, id, "yield") and (spaced or after == 0 or after == '\n' or after == ';' or after == '}' or after == '(')) return p.parseYield();
-            if (std.mem.eql(u8, id, "break") and !isIdentChar(after) and after != '-') {
-                p.pos += id.len;
-                return .{ .span = p.span(start), .kind = .break_ };
-            }
-            if (std.mem.eql(u8, id, "continue") and !isIdentChar(after) and after != '-') {
-                p.pos += id.len;
-                return .{ .span = p.span(start), .kind = .continue_ };
-            }
+            if (std.mem.eql(u8, id, "break") and !isIdentChar(after) and after != '-') return p.parseJump(false);
+            if (std.mem.eql(u8, id, "continue") and !isIdentChar(after) and after != '-') return p.parseJump(true);
+            if (std.mem.eql(u8, id, "defer") and (spaced or after == '{')) return p.parseDefer();
+            if (after == ':' and !isKeyword(id) and p.labelsLoop(id.len)) return p.parseLabelled();
             if (std.mem.eql(u8, id, "try") and (spaced or after == '{' or after == '\n')) return p.parseTry();
             if (std.mem.eql(u8, id, "import") and spaced) return p.parseImport();
             if (std.mem.eql(u8, id, "subshell") and (spaced or after == '{' or after == '\n')) {
                 p.pos += id.len;
                 p.subshells += 1;
                 defer p.subshells -= 1;
+                // A child process cannot jump out to its parent's loops.
+                const labels = p.labels;
+                p.labels = .empty;
+                defer p.labels = labels;
                 const body = try p.parseBlock();
                 return .{ .span = p.span(start), .kind = .{ .subshell = body } };
             }
@@ -349,10 +356,129 @@ pub const Parser = struct {
         return .{ .span = cl.span, .kind = .{ .command = cl } };
     }
 
+    /// Is the text after `name:` a loop?
+    fn labelsLoop(p: *Parser, len: usize) bool {
+        const save = p.pos;
+        defer p.pos = save;
+        p.pos += len + 1;
+        p.skipNewlines();
+        const id = p.peekIdent() orelse return false;
+        const after = p.kwFollowedBy(id.len);
+        return (std.mem.eql(u8, id, "for") or std.mem.eql(u8, id, "while")) and (after == ' ' or after == '\t' or after == '(');
+    }
+
+    fn parseLabelled(p: *Parser) ParseError!Stmt {
+        const start = p.pos;
+        const name = p.readIdent().?;
+        p.pos += 1; // ':'
+        p.skipNewlines();
+        for (p.labels.items) |other| {
+            if (std.mem.eql(u8, other, name)) return p.fail(start, "label `{s}` is already in use around this loop", .{name});
+        }
+        p.labels.append(mem.gpa, name) catch oom();
+        defer _ = p.labels.pop();
+        p.next_label = name;
+        var st = if (std.mem.eql(u8, p.peekIdent().?, "for")) try p.parseFor() else try p.parseWhile();
+        st.span = p.span(start);
+        return st;
+    }
+
+    /// `break`, `continue`, each with an optional `:label`.
+    fn parseJump(p: *Parser, is_continue: bool) ParseError!Stmt {
+        const start = p.pos;
+        const word: []const u8 = if (is_continue) "continue" else "break";
+        p.pos += word.len;
+        var label: ?[]const u8 = null;
+        const end = p.pos;
+        p.skipWs();
+        if (p.peekc() == ':' and isIdentStart(p.at(1))) {
+            p.pos += 1;
+            label = p.readIdent().?;
+        } else p.pos = end;
+        if (label) |name| {
+            var found = false;
+            for (p.labels.items) |l| {
+                if (std.mem.eql(u8, l, name)) found = true;
+            }
+            if (!found) return p.fail(start, "no loop is labelled `{s}` here", .{name});
+        }
+        if (p.in_defer and (label != null or p.loops == 0)) return p.fail(start, "`{s}` cannot leave a `defer`", .{word});
+        const sp = p.span(start);
+        return .{ .span = sp, .kind = if (is_continue) .{ .continue_ = label } else .{ .break_ = label } };
+    }
+
+    fn parseDefer(p: *Parser) ParseError!Stmt {
+        const start = p.pos;
+        p.pos += 5;
+        p.skipWs();
+        if (p.in_defer) return p.fail(start, "`defer` cannot be nested in `defer`", .{});
+        const loops = p.loops;
+        const labels = p.labels;
+        p.loops = 0;
+        p.labels = .empty;
+        p.in_defer = true;
+        defer {
+            p.loops = loops;
+            p.labels = labels;
+            p.in_defer = false;
+        }
+        const body = mem.gpa.alloc(Stmt, 1) catch oom();
+        if (p.peekc() == '{') {
+            const at_block = p.pos;
+            const inner = try p.parseBlock();
+            body[0] = .{ .span = p.span(at_block), .kind = .{ .block = inner } };
+        } else {
+            if (p.eof() or p.peekc() == '\n' or p.peekc() == ';' or p.peekc() == '}') return p.fail(p.pos, "`defer` needs a statement or a block", .{});
+            body[0] = try p.parseStmt();
+            switch (body[0].kind) {
+                .command, .expr, .assign => {},
+                else => return p.fail(start, "put this `defer` body in braces", .{}),
+            }
+        }
+        return .{ .span = p.span(start), .kind = .{ .defer_ = body } };
+    }
+
+    /// A loop body: `break` and `continue` apply inside it.
+    fn parseLoopBody(p: *Parser) ParseError![]const Stmt {
+        p.loops += 1;
+        defer p.loops -= 1;
+        return p.parseBlock();
+    }
+
+    /// `var [a, b] = list`, at the `[`.
+    fn parseUnpack(p: *Parser, start: usize, is_const: bool) ParseError!Stmt {
+        p.pos += 1;
+        p.nest += 1;
+        var names: std.ArrayList([]const u8) = .empty;
+        p.skipWs();
+        while (p.peekc() != ']') {
+            const at_name = p.pos;
+            const name = p.readIdent() orelse return p.fail(p.pos, "expected a variable name", .{});
+            for (names.items) |other| {
+                if (!std.mem.eql(u8, name, "_") and std.mem.eql(u8, other, name)) return p.fail(at_name, "`{s}` is listed twice", .{name});
+            }
+            names.append(mem.gpa, name) catch oom();
+            p.skipWs();
+            if (p.peekc() != ',') break;
+            p.pos += 1;
+            p.skipWs();
+        }
+        p.dec();
+        try p.expect(']');
+        if (names.items.len == 0) return p.fail(start, "expected a variable name", .{});
+        try p.expectEquals();
+        const init_expr = try p.parseExpr();
+        for (names.items) |name| {
+            if (!std.mem.eql(u8, name, "_")) p.declare(name);
+        }
+        return .{ .span = p.span(start), .kind = .{ .unpack = .{ .names = names.items, .is_const = is_const, .init = init_expr } } };
+    }
+
     fn parseVarDecl(p: *Parser, is_const: bool) ParseError!Stmt {
         const start = p.pos;
         p.pos += if (is_const) 5 else 3;
         p.skipWs();
+        if (p.peekc() == '[') return p.parseUnpack(start, is_const);
         const name = p.readIdent() orelse return p.fail(p.pos, "expected a variable name", .{});
         try p.expectEquals();
         const init_expr = try p.parseExpr();
@@ -410,14 +536,18 @@ pub const Parser = struct {
 
     fn parseWhile(p: *Parser) ParseError!Stmt {
         const start = p.pos;
+        const label = p.next_label;
+        p.next_label = null;
         p.pos += 5;
         const cond = try p.parseCond();
-        const body = try p.parseBlock();
-        return .{ .span = p.span(start), .kind = .{ .while_ = .{ .cond = cond, .body = body } } };
+        const body = try p.parseLoopBody();
+        return .{ .span = p.span(start), .kind = .{ .while_ = .{ .cond = cond, .body = body, .label = label } } };
     }
 
     fn parseFor(p: *Parser) ParseError!Stmt {
         const start = p.pos;
+        const label = p.next_label;
+        p.next_label = null;
         p.pos += 3;
         p.skipWs();
         try p.expect('(');
@@ -447,9 +577,9 @@ pub const Parser = struct {
                     p.nest += 1;
                     p.declare(id);
                     p.dec();
-                    const body = try p.parseBlock();
+                    const body = try p.parseLoopBody();
                     p.nest += 1;
-                    return .{ .span = p.span(start), .kind = .{ .for_in = .{ .name = id, .iter = iter, .to = to, .body = body } } };
+                    return .{ .span = p.span(start), .kind = .{ .for_in = .{ .name = id, .iter = iter, .to = to, .body = body, .label = label } } };
                 }
             }
             p.pos = save;
@@ -478,9 +608,9 @@ pub const Parser = struct {
         try p.expect(')');
         p.nest += 1;
         p.dec();
-        const body = try p.parseBlock();
+        const body = try p.parseLoopBody();
         p.nest += 1;
-        return .{ .span = p.span(start), .kind = .{ .for_c = .{ .init = init_stmt, .cond = cond, .step = step, .body = body } } };
+        return .{ .span = p.span(start), .kind = .{ .for_c = .{ .init = init_stmt, .cond = cond, .step = step, .body = body, .label = label } } };
     }
 
     /// A declaration or assignment inside a `for (...)` header.
@@ -544,9 +674,18 @@ pub const Parser = struct {
         const outer_subshells = p.subshells;
         p.func = .{ .active = true };
         p.subshells = 0;
+        const loops = p.loops;
+        const labels = p.labels;
+        const in_defer = p.in_defer;
+        p.loops = 0;
+        p.labels = .empty;
+        p.in_defer = false;
         defer {
             p.func = outer;
             p.subshells = outer_subshells;
+            p.loops = loops;
+            p.labels = labels;
+            p.in_defer = in_defer;
         }
         const body = try p.parseBlock();
         const is_producer = p.func.yields;
@@ -766,6 +905,7 @@ pub const Parser = struct {
 
     fn parseReturn(p: *Parser) ParseError!Stmt {
         const start = p.pos;
+        if (p.in_defer) return p.fail(start, "`return` cannot leave a `defer`", .{});
         p.pos += 6;
         p.skipWs();
         var e: ?*Expr = null;
@@ -781,6 +921,7 @@ pub const Parser = struct {
         const start = p.pos;
         if (!p.func.active) return p.fail(start, "`yield` is only allowed inside a function", .{});
         if (p.subshells > 0) return p.fail(start, "`yield` is not allowed inside `subshell`", .{});
+        if (p.in_defer) return p.fail(start, "`yield` is not allowed inside `defer`", .{});
         p.pos += 5;
         p.skipWs();
         const c = p.peekc();

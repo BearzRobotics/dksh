@@ -48,6 +48,7 @@ const Resolver = struct {
         var s: Scope = .{};
         for (stmts) |st| switch (st.kind) {
             .var_decl => |d| s.all.put(mem.gpa, d.name, {}) catch oom(),
+            .unpack => |u| for (u.names) |name| s.all.put(mem.gpa, name, {}) catch oom(),
             .fn_decl => |f| {
                 s.all.put(mem.gpa, f.name, {}) catch oom();
                 s.visible.put(mem.gpa, f.name, {}) catch oom(); // hoisted
@@ -229,6 +230,13 @@ const Resolver = struct {
             .return_ => |e| if (e) |x| r.expr(x),
             .yield_ => |e| r.expr(e),
             .break_, .continue_ => {},
+            .defer_ => |body| r.block(body),
+            .unpack => |u| {
+                r.expr(u.init);
+                for (u.names) |name| {
+                    if (!std.mem.eql(u8, name, "_")) r.declare(name, s.span);
+                }
+            },
             .try_ => |t| {
                 r.block(t.body);
                 if (t.handler) |h| {

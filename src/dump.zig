@@ -284,6 +284,7 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
             w(o, ")", .{});
         },
         .while_ => |x| {
+            if (x.label) |l| w(o, "{s}: ", .{l});
             w(o, "(while ", .{});
             cond(o, x.cond);
             w(o, "\n", .{});
@@ -292,6 +293,7 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
             w(o, ")", .{});
         },
         .for_in => |f| {
+            if (f.label) |l| w(o, "{s}: ", .{l});
             w(o, "(for {s} in ", .{f.name});
             expr(o, f.iter);
             if (f.to) |t| {
@@ -304,6 +306,7 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
             w(o, ")", .{});
         },
         .for_c => |f| {
+            if (f.label) |l| w(o, "{s}: ", .{l});
             w(o, "(for;;\n", .{});
             if (f.init) |i| stmt(o, i, depth + 1);
             if (f.cond) |c| {
@@ -366,8 +369,21 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
             expr(o, e);
             w(o, ")", .{});
         },
-        .break_ => w(o, "(break)", .{}),
-        .continue_ => w(o, "(continue)", .{}),
+        .break_ => |label| w(o, "(break{s}{s})", .{ if (label != null) " :" else "", label orelse "" }),
+        .continue_ => |label| w(o, "(continue{s}{s})", .{ if (label != null) " :" else "", label orelse "" }),
+        .defer_ => |body| {
+            w(o, "(defer\n", .{});
+            block(o, body, depth + 1);
+            pad(o, depth);
+            w(o, ")", .{});
+        },
+        .unpack => |u| {
+            w(o, "({s} [", .{if (u.is_const) "const" else "var"});
+            for (u.names, 0..) |name, i| w(o, "{s}{s}", .{ if (i > 0) " " else "", name });
+            w(o, "] ", .{});
+            expr(o, u.init);
+            w(o, ")", .{});
+        },
         .try_ => |t| {
             w(o, "(try\n", .{});
             block(o, t.body, depth + 1);

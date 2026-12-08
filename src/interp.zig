@@ -45,6 +45,8 @@ pub const Interp = struct {
     /// `exit` ran; the interactive loop should stop.
     exit_requested: bool = false,
     ret: Value = .null_,
+    /// The label of a `break` or `continue` on its way to its loop.
+    label: ?[]const u8 = null,
     last_status: u8 = 0,
     /// Failed commands raise errors (scripts) or just set the status (prompt).
     errexit: bool = true,
@@ -181,7 +183,64 @@ pub const Interp = struct {
     /// Run statements in the given scope (no new scope is created).
     pub fn execStmts(ip: *Interp, stmts: []const Stmt, env: *Env) Error!void {
         ip.hoist(stmts, env);
-        for (stmts) |*s| try ip.execStmt(s, env);
+        var deferred: std.ArrayList([]const Stmt) = .empty;
+        var outcome: Error!void = {};
+        for (stmts) |*s| {
+            if (s.kind == .defer_) {
+                deferred.append(mem.gpa, s.kind.defer_) catch @panic("out of memory");
+                continue;
+            }
+            ip.execStmt(s, env) catch |e| {
+                outcome = e;
+                break;
+            };
+        }
+        if (deferred.items.len > 0) try ip.runDeferred(deferred.items, env);
+        return outcome;
+    }
+
+    /// Run `defer` bodies, last first. What was on its way out (an error, a
+    /// return value, a status) is kept unless one of them fails.
+    noinline fn runDeferred(ip: *Interp, deferred: []const []const Stmt, env: *Env) Error!void {
+        const saved = ip.saveFlow();
+        var failed: ?Error = null;
+        var i = deferred.len;
+        while (i > 0) {
+            i -= 1;
+            ip.execBlock(deferred[i], env) catch |e| {
+                failed = e;
+            };
+        }
+        if (failed) |e| return e;
+        ip.restoreFlow(saved);
+    }
+
+    pub const Flow = struct { err: ErrInfo, ret: Value, exit_code: u8, label: ?[]const u8, last_status: u8 };
+
+    /// Cleanup code must not disturb what it runs in the middle of.
+    pub fn saveFlow(ip: *const Interp) Flow {
+        return .{ .err = ip.err, .ret = ip.ret, .exit_code = ip.exit_code, .label = ip.label, .last_status = ip.last_status };
+    }
+
+    pub fn restoreFlow(ip: *Interp, f: Flow) void {
+        ip.err = f.err;
+        ip.ret = f.ret;
+        ip.exit_code = f.exit_code;
+        ip.label = f.label;
+        ip.last_status = f.last_status;
+    }
+
+    const Jump = enum { stop, next, pass };
+
+    /// What a loop labelled `label` does with an error leaving its body.
+    fn jump(ip: *Interp, e: Error, label: ?[]const u8) Jump {
+        if (e != error.Break and e != error.Continue) return .pass;
+        if (ip.label) |wanted| {
+            const mine = label orelse return .pass;
+            if (!std.mem.eql(u8, wanted, mine)) return .pass;
+            ip.label = null;
+        }
+        return if (e == error.Break) .stop else .next;
     }
 
     pub fn execBlock(ip: *Interp, stmts: []const Stmt, parent: *Env) Error!void {
@@ -285,8 +344,16 @@ pub const Interp = struct {
                 return error.Return;
             },
             .yield_ => |e| try seq.yield(ip, try ip.eval(e, env), s.span),
-            .break_ => return error.Break,
-            .continue_ => return error.Continue,
+            .break_ => |label| {
+                ip.label = label;
+                return error.Break;
+            },
+            .continue_ => |label| {
+                ip.label = label;
+                return error.Continue;
+            },
+            .defer_ => {}, // collected by execStmts
+            .unpack => |u| try ip.execUnpack(s, u, env),
             .try_ => |t| try ip.execTry(t, env),
             .subshell => |b| try ip.runSubshell(s, b, env),
             .import => |im| try ip.execImport(s, im.path, im.alias, env),
@@ -307,7 +374,7 @@ pub const Interp = struct {
     }
 
     /// `for` over a lazy sequence: every way out of the loop stops it.
-    fn forSequence(ip: *Interp, name: []const u8, q: *seq.Seq, span: Span, body: []const Stmt, env: *Env) Error!void {
+    fn forSequence(ip: *Interp, name: []const u8, label: ?[]const u8, q: *seq.Seq, span: Span, body: []const Stmt, env: *Env) Error!void {
         try seq.begin(ip, q, span);
         while (true) {
             const item = seq.next(ip, q, span) catch |e| {
@@ -316,10 +383,10 @@ pub const Interp = struct {
             };
             const scope = Env.create(env);
             scope.declare(name, item orelse break, false);
-            ip.execStmts(body, scope) catch |e| switch (e) {
-                error.Break => break,
-                error.Continue => continue,
-                else => {
+            ip.execStmts(body, scope) catch |e| switch (ip.jump(e, label)) {
+                .stop => break,
+                .next => continue,
+                .pass => {
                     try seq.close(ip, q, span);
                     return e;
                 },
@@ -445,6 +512,18 @@ pub const Interp = struct {
         if (i < 0) i +|= @intCast(len);
         if (i < 0 or i > len) return ip.raise(span, "slice bound {d} out of range (length {d})", .{ v.int, len });
         return @intCast(i);
+    }
+
+    noinline fn execUnpack(ip: *Interp, s: *const Stmt, u: anytype, env: *Env) Error!void {
+        const v = try ip.eval(u.init, env);
+        if (v != .array) return ip.raise(s.span, "only an array can be unpacked, got {s}", .{v.typeName()});
+        const items = v.array.items.items;
+        if (items.len != u.names.len) return ip.raise(s.span, "cannot unpack {d} item(s) into {d} name(s)", .{ items.len, u.names.len });
+        for (u.names, items) |name, item| {
+            if (std.mem.eql(u8, name, "_")) continue;
+            if (env.vars.contains(name)) return ip.raise(s.span, "`{s}` is already declared in this scope", .{name});
+            ip.declare(env, name, item, u.is_const);
+        }
     }
 
     // -------------------------------------------------------------- enums
@@ -691,10 +770,10 @@ pub const Interp = struct {
 
     noinline fn execWhile(ip: *Interp, w: anytype, env: *Env) Error!void {
         while (try ip.condTrue(w.cond, env)) {
-            ip.execBlock(w.body, env) catch |e| switch (e) {
-                error.Break => break,
-                error.Continue => continue,
-                else => return e,
+            ip.execBlock(w.body, env) catch |e| switch (ip.jump(e, w.label)) {
+                .stop => break,
+                .next => continue,
+                .pass => return e,
             };
         }
     }
@@ -709,23 +788,23 @@ pub const Interp = struct {
             while (n < end.int) : (n += 1) {
                 const scope = Env.create(env);
                 scope.declare(f.name, .{ .int = n }, false);
-                ip.execStmts(f.body, scope) catch |e| switch (e) {
-                    error.Break => break,
-                    error.Continue => continue,
-                    else => return e,
+                ip.execStmts(f.body, scope) catch |e| switch (ip.jump(e, f.label)) {
+                    .stop => break,
+                    .next => continue,
+                    .pass => return e,
                 };
             }
             return;
         }
         switch (it) {
-            .seq => |q| try ip.forSequence(f.name, q, f.iter.span, f.body, env),
+            .seq => |q| try ip.forSequence(f.name, f.label, q, f.iter.span, f.body, env),
             .enum_type => |en| for (en.members) |*m| {
                 const scope = Env.create(env);
                 scope.declare(f.name, .{ .enum_value = m }, false);
-                ip.execStmts(f.body, scope) catch |e| switch (e) {
-                    error.Break => break,
-                    error.Continue => continue,
-                    else => return e,
+                ip.execStmts(f.body, scope) catch |e| switch (ip.jump(e, f.label)) {
+                    .stop => break,
+                    .next => continue,
+                    .pass => return e,
                 };
             },
             .array => |arr| {
@@ -733,10 +812,10 @@ pub const Interp = struct {
                 while (i < arr.items.items.len) : (i += 1) {
                     const scope = Env.create(env);
                     scope.declare(f.name, arr.items.items[i], false);
-                    ip.execStmts(f.body, scope) catch |e| switch (e) {
-                        error.Break => break,
-                        error.Continue => continue,
-                        else => return e,
+                    ip.execStmts(f.body, scope) catch |e| switch (ip.jump(e, f.label)) {
+                        .stop => break,
+                        .next => continue,
+                        .pass => return e,
                     };
                 }
             },
@@ -745,10 +824,10 @@ pub const Interp = struct {
                 for (keys) |k| {
                     const scope = Env.create(env);
                     scope.declare(f.name, .{ .str = k }, false);
-                    ip.execStmts(f.body, scope) catch |e| switch (e) {
-                        error.Break => break,
-                        error.Continue => continue,
-                        else => return e,
+                    ip.execStmts(f.body, scope) catch |e| switch (ip.jump(e, f.label)) {
+                        .stop => break,
+                        .next => continue,
+                        .pass => return e,
                     };
                 }
             },
@@ -766,10 +845,10 @@ pub const Interp = struct {
                 if (!v.bool_) break;
             }
             var brk = false;
-            ip.execBlock(f.body, scope) catch |e| switch (e) {
-                error.Break => brk = true,
-                error.Continue => {},
-                else => return e,
+            ip.execBlock(f.body, scope) catch |e| switch (ip.jump(e, f.label)) {
+                .stop => brk = true,
+                .next => {},
+                .pass => return e,
             };
             if (brk) break;
             if (f.step) |st| try ip.execStmt(st, scope);
@@ -790,13 +869,9 @@ pub const Interp = struct {
             } else pending = e;
         };
         if (t.finally_) |f| {
-            const saved_err = ip.err;
-            const saved_ret = ip.ret;
-            const saved_exit = ip.exit_code;
+            const saved = ip.saveFlow();
             try ip.execBlock(f, env);
-            ip.err = saved_err;
-            ip.ret = saved_ret;
-            ip.exit_code = saved_exit;
+            ip.restoreFlow(saved);
         }
         if (pending) |e| return e;
     }

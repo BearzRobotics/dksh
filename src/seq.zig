@@ -190,16 +190,12 @@ pub fn close(ip: *Interp, s: *Seq, span: Span) Error!void {
         .map, .filter => |l| return close(ip, l.source, span),
         .gen => |g| {
             if (!g.started or g.stack.base == 0) return;
-            const err = ip.err;
-            const ret = ip.ret;
-            const exit_code = ip.exit_code;
+            const saved = ip.saveFlow();
             g.stop = true;
             g.outcome = null;
             try run(ip, g, span);
             if (g.outcome) |e| return e;
-            ip.err = err;
-            ip.ret = ret;
-            ip.exit_code = exit_code;
+            ip.restoreFlow(saved);
         },
     }
 }
