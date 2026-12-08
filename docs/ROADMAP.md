@@ -34,7 +34,7 @@ the help text, `edit` and the terminal work fall is proposed.
 | 11 | Editor support (done) | language server; highlighting file (`.lsh`) for Microsoft Edit | terminal |
 | 12 | Documentation check (done) | every document read against the shell and brought up to date | |
 | 13 | Bug hunt (done) | find and fix | |
-| 14 | Usable release | | |
+| 14 | Usable release (done, 0.5.0) | | |
 
 The owner added phases 11 to 14 on 2026-12-07; phase 14 is a release as well.
 `docs/grammar.ebnf` is the grammar file. It changes with every phase that

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - **Changed: operator order is now Zig's.** `&`, `^`, `|` and `orelse` are one
   level, left to right: `4 | 1 & 3` is 1 (it was 5).
