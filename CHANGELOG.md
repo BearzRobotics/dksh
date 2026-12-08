@@ -5,6 +5,15 @@
 - Value pipe `|>`: `x |> f(a)` calls `f(x, a)` in-process; `|` is unchanged.
 - Relicensed from MIT to GPL-2.0-or-later (0.0.1 was released under MIT).
 - Requires Zig 0.17.1.
+- Regular expressions now come from regex-zig 0.7.0. Changes for scripts:
+  - Now errors: a literal `{` (write `\{`), `a{,2}`, `a**`, a lone `[` inside a
+    class, `[\w-z]`, and very large Unicode repeats.
+  - Changed meaning, with no error: `&&`, `--` and `~~` inside a class combine
+    sets; `\<` and `\>` are word boundaries.
+  - Now accepted: `(?i)` and other inline flags, and `\p{..}` without `u`.
+  - With `u`, POSIX classes such as `[[:digit:]]` are Unicode too, as documented.
+  - Fixed: wrong `\b`, and wrong choices in repeats that can match nothing.
+- `--version` no longer prints a Unicode version.
 
 ## 0.0.1
 

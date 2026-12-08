@@ -3,7 +3,7 @@
 A classic interactive Unix shell (pipelines, redirection, job control, tab
 completion) with a scripting language that reads like C instead of `sh`:
 declared variables, real types, braces, functions with named parameters,
-classes, a built-in linear-time regex engine, and errors that stop the script
+classes, linear-time regular expressions, and errors that stop the script
 instead of being silently ignored.
 
 ```
@@ -28,7 +28,9 @@ machine you cannot recover. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
-Needs Zig 0.17.1. There is no other dependency.
+Needs Zig 0.17.1. The one dependency,
+[regex-zig](https://github.com/BearzRobotics/regex-zig), is fetched by the first
+build and linked statically.
 
 ```
 zig build -Doptimize=ReleaseSafe                 # zig-out/bin/dksh (about 6 MB, static)
@@ -71,7 +73,7 @@ b.installArtifact(dksh.artifact("dksh"));
 - A C-like language: `var`/`const`, real types, `if`/`while`/`for`, functions and
   closures, classes with single inheritance, modules, `try`/`catch`/`finally`,
   `trap`, `subshell`, JSON, `printf`.
-- A built-in linear-time regex engine with Unicode support (no backreferences or lookaround).
+- Linear-time regular expressions with Unicode support (no backreferences or lookaround).
 - A line editor with history, Ctrl-R, completion (including your own
   `complete_<cmd>` functions), history suggestions and syntax colors.
 - Bash-style `PS1`/`PS2` prompts, plus `prompt()`, `precmd()` and `preexec()`.
@@ -136,11 +138,7 @@ Bug reports and reviews are very welcome.
 
 ## License
 
-[GPL-2.0-or-later](LICENSE) © 2026 Dakota Keeler. The Unicode data under `data/ucd/` is covered by its own license, below.
+[GPL-2.0-or-later](LICENSE) © 2026 Dakota Keeler.
 
-## Third-party data
-
-`data/ucd/` holds unmodified files from the Unicode Character Database
-(version in `data/ucd/VERSION`), used at build time to generate the regex
-Unicode tables. They are © Unicode, Inc. and distributed under the
+regex-zig is LGPL-2.0-or-later; its Unicode tables are under the
 [Unicode License](https://www.unicode.org/license.txt).

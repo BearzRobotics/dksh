@@ -3,6 +3,11 @@
     .fingerprint = 0x96f958d66a16c435,
     .version = "0.0.1",
     .minimum_zig_version = "0.17.1",
-    .dependencies = .{},
-    .paths = .{ "build.zig", "build.zig.zon", "build", "src", "data", "docs", "LICENSE", "README.md", "CHANGELOG.md", "SPEC.md" },
+    .dependencies = .{
+        .regex = .{
+            .url = "https://github.com/BearzRobotics/regex-zig/archive/refs/tags/v0.7.0.tar.gz",
+            .hash = "regex-0.7.0-bWvInz-sDQD_XhDzkML-2XcmIgzEnnpu97FxGZJAihi8",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "data", "docs", "LICENSE", "README.md", "CHANGELOG.md", "SPEC.md" },
 }

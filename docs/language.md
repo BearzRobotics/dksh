@@ -1088,8 +1088,8 @@ print(d.name)                                    # sda
 
 ## Regular expressions
 
-dksh has its own regex engine. It is **guaranteed linear time** in the length
-of the input, so a bad pattern can never hang the shell on a big file. The
+dksh uses [regex-zig](https://github.com/BearzRobotics/regex-zig). Each search
+is **guaranteed linear time** in the length of the input, so a bad pattern can never hang the shell on a big file. The
 price: no backreferences and no lookaround (they are rejected when the
 pattern is compiled).
 
@@ -1153,7 +1153,17 @@ An unmatched optional group is `null` in the match map.
 | `u` | Unicode: `\w \d \s \b` follow Unicode, `i` uses Unicode case folding, and `\p{..}` is available |
 
 POSIX classes and escapes are ASCII unless the `u` flag is set. Matching
-always works on whole UTF-8 characters: `.` matches `é` as one character.
+always works on whole UTF-8 characters: `.` matches `é` as one character. A
+byte that is not valid UTF-8 (a file name can hold one) matches as one U+FFFD
+character, so `.` and `[^x]` cover it.
+
+The syntax is that of the Rust `regex` crate. Take care with these:
+
+- Inside a class, `&&`, `--` and `~~` combine sets, and `[` opens a nested
+  class. Write `\&`, `\-`, `\~` or `\[` for the character.
+- `\<` and `\>` are the start and end of a word. Write `<` and `>` alone.
+- A literal `{` is written `\{`.
+- Inline flags such as `(?i)` work too.
 
 ```dksh
 print(regex('^\p{Lu}', "u").test("Ä"), regex('^\p{Lu}', "u").test("ä"))   # true false
@@ -1166,7 +1176,7 @@ print(phone.match("call 555-1234")[2])                                     # 123
 ```
 
 `\p{L}`, `\p{Lu}`, `\p{Nd}` match general categories and `\p{Greek}`,
-`\p{Cyrillic}`, `\p{Han}` scripts (Unicode 16.0). `\P{..}` negates.
+`\p{Cyrillic}`, `\p{Han}` scripts (Unicode 18.0). `\P{..}` negates.
 
 ### Errors
 

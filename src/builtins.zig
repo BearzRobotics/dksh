@@ -986,7 +986,7 @@ fn nJsonStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // ------------------------------------------------------------------- regex
 
 pub fn regexTest(re: *regex.Regex, s: []const u8) bool {
-    return re.search(s, 0) != null;
+    return re.search(regex.subject(s), 0) != null;
 }
 
 fn nRegex(ip: *Interp, args: []const Value, span: Span) Error!Value {
@@ -1013,7 +1013,9 @@ fn matchMap(re: *regex.Regex, s: []const u8, caps: []const ?[2]usize) Value {
 
 fn nextPos(s: []const u8, p: usize) usize {
     if (p >= s.len) return p + 1;
-    const n = std.unicode.utf8ByteSequenceLength(s[p]) catch 1;
+    // An invalid byte is a character of its own (see regex.subject).
+    const n = std.unicode.utf8ByteSequenceLength(s[p]) catch return p + 1;
+    if (p + n > s.len or !std.unicode.utf8ValidateSlice(s[p..][0..n])) return p + 1;
     return p + n;
 }
 
@@ -1025,17 +1027,18 @@ fn rxTest(ip: *Interp, args: []const Value, span: Span) Error!Value {
 fn rxMatch(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[1], span, "argument");
     const re = args[0].regex;
-    const caps = re.search(s, 0) orelse return .null_;
+    const caps = re.search(regex.subject(s), 0) orelse return .null_;
     return matchMap(re, s, caps);
 }
 
 fn rxMatchAll(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[1], span, "argument");
     const re = args[0].regex;
+    const subj = regex.subject(s);
     const out = Value.newArray();
     var pos: usize = 0;
     while (pos <= s.len) {
-        const caps = re.search(s, pos) orelse break;
+        const caps = re.search(subj, pos) orelse break;
         out.items.append(mem.gpa, matchMap(re, s, caps)) catch @panic("out of memory");
         const e = caps[0].?;
         pos = if (e[1] == e[0]) nextPos(s, e[1]) else e[1];
@@ -1091,11 +1094,12 @@ fn rxReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const re = args[0].regex;
     const limit: i64 = if (args.len > 3) try needInt(ip, args[3], span, "count") else 0;
     var out: std.ArrayList(u8) = .empty;
+    const subj = regex.subject(s);
     var pos: usize = 0;
     var last: usize = 0;
     var count: i64 = 0;
     while (pos <= s.len and (limit == 0 or count < limit)) {
-        const caps = re.search(s, pos) orelse break;
+        const caps = re.search(subj, pos) orelse break;
         const e = caps[0].?;
         out.appendSlice(mem.gpa, s[last..e[0]]) catch @panic("out of memory");
         switch (args[2]) {
@@ -1123,12 +1127,13 @@ fn rxSplit(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[1], span, "argument");
     const re = args[0].regex;
     const limit: i64 = if (args.len > 2) try needInt(ip, args[2], span, "limit") else 0;
+    const subj = regex.subject(s);
     const out = Value.newArray();
     var pos: usize = 0;
     var last: usize = 0;
     while (pos <= s.len) {
         if (limit > 0 and out.items.items.len + 1 >= limit) break;
-        const caps = re.search(s, pos) orelse break;
+        const caps = re.search(subj, pos) orelse break;
         const e = caps[0].?;
         if (e[1] == e[0]) {
             // An empty match splits between characters, never at the ends.

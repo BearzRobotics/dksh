@@ -93,7 +93,7 @@ spec first.
 |---|---|---|
 | Language | **Zig**, pure | Same pinned version as dkde. No C code in the repository. |
 | libc | **None** | The binary talks to the kernel through Zig's standard library (see 4.2). |
-| Dependencies | **None** | No readline, no PCRE. The line editor and regex engine are ours. |
+| Dependencies | **regex-zig only** | Pure Zig, linked statically. No readline, no PCRE. The line editor is ours. |
 | Linking | **Static**, always | The same binary runs on dkrescue and on any x86_64 Linux. |
 | Build | `zig build` | Default target `x86_64-linux-none`; `aarch64-linux-none` should build too. |
 
@@ -429,11 +429,10 @@ From highest to lowest precedence:
 
 ### 5.12 Regular expressions
 
-dksh has its own regex engine, written in Zig. It is **guaranteed linear
-time** in the length of the input (a Pike VM over a compiled NFA, the same
-approach as RE2 and Go's `regexp`). A badly written pattern can be slow to
-compile but can never hang the shell on a large file, which matters when
-the shell is what you're using to recover a system.
+dksh uses regex-zig (the Rust `regex` syntax, linear-time engines only).
+Each search is **guaranteed linear time** in the length of the input; a pattern
+too large for that is refused. A byte that is not valid UTF-8 matches as
+U+FFFD.
 
 **Syntax** (single-quoted strings are literal, so backslashes don't need
 doubling):
@@ -456,11 +455,7 @@ With `u`, `\w`, `\d`, `\s` and `\b` follow Unicode, `i` uses Unicode case
 folding, and `\p{…}`/`\P{…}` match general categories (`\p{L}`, `\p{Lu}`)
 and scripts (`\p{Greek}`).
 
-The tables come from the Unicode Character Database. The UCD files are
-vendored under `data/ucd/` with their Unicode version recorded, and a Zig
-generator run by `build.zig` turns them into compact range tables at build
-time. Nothing is downloaded during a build, and updating Unicode is a
-deliberate change to the vendored files.
+The Unicode tables are part of regex-zig.
 
 **Not supported** (see non-goals): backreferences (`\1`) and lookaround
 (`(?=…)`, `(?<=…)`). Patterns that use them are rejected when compiled, with
@@ -627,7 +622,7 @@ src/
   jobs.zig
   builtins/
   editor/
-  regex/            parser, compiler and Pike VM
+  regex.zig         adapter over regex-zig
   sys/              passwd/group parsing, local time, host name (4.2)
   glob.zig
   format.zig        printf and float formatting (7.3)
@@ -639,9 +634,7 @@ tests/
 data/
   dkshrc.dksh       default startup file
   profile.dksh
-  ucd/              vendored Unicode Character Database files (5.12)
 build/
-  gen_unicode.zig   generates regex Unicode tables at build time
 ```
 
 ## 10. Testing
@@ -708,8 +701,8 @@ Each milestone is merged only when all its acceptance criteria pass.
 
 ### S8 — Regular expressions
 - Everything in 5.12.
-- Unicode support with the `u` flag, including `\p{…}`, generated from the
-  vendored UCD.
+- Unicode support with the `u` flag, including `\p{…}`, from regex-zig's
+  tables.
 - **Done when:** the engine passes a test suite adapted from RE2's, rejects
   backreferences and lookaround with a clear error, a pathological pattern
   like `(a*)*b` against 100,000 `a`s finishes in linear time, and

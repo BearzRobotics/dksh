@@ -66,7 +66,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             sys.write(1, usage);
             return 0;
         } else if (!options_done and std.mem.eql(u8, a, "--version")) {
-            sys.write(1, mem.print("dksh {s} (Unicode {s})\n", .{ version, @import("unicode_tables").version }));
+            sys.write(1, mem.print("dksh {s}\n", .{version}));
             return 0;
         } else if (!options_done and std.mem.eql(u8, a, "--dump-ast")) {
             dump_ast = true;
@@ -82,7 +82,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
                 'e' => errexit = on,
                 'i' => force_interactive = on,
                 'v' => {
-                    sys.write(1, mem.print("dksh {s} (Unicode {s})\n", .{ version, @import("unicode_tables").version }));
+                    sys.write(1, mem.print("dksh {s}\n", .{version}));
                     return 0;
                 },
                 'h' => {

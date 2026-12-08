@@ -20,19 +20,8 @@ pub fn build(b: *std.Build) void {
         .omit_frame_pointer = false,
     });
 
-    // Unicode tables for the regex engine are generated from data/ucd at build time.
-    const sys_mod = b.createModule(.{ .root_source_file = b.path("src/sys.zig"), .target = b.graph.host });
-    const gen_mod = b.createModule(.{
-        .root_source_file = b.path("build/gen_unicode.zig"),
-        .target = b.graph.host,
-        .optimize = .ReleaseSafe,
-    });
-    gen_mod.addImport("sys", sys_mod);
-    const gen = b.addExecutable(.{ .name = "gen_unicode", .root_module = gen_mod });
-    const gen_run = b.addRunArtifact(gen);
-    gen_run.addDirectoryArg(b.path("data/ucd"));
-    const tables = gen_run.addOutputFileArg("unicode_tables.zig");
-    mod.addImport("unicode_tables", b.createModule(.{ .root_source_file = tables }));
+    const regex = b.dependency("regex", .{ .target = target, .optimize = optimize });
+    mod.addImport("regex_zig", regex.module("regex"));
 
     const options = b.addOptions();
     options.addOption([]const u8, "version", zon.version);

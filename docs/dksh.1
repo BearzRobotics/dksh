@@ -42,7 +42,7 @@ Parse and resolve, then print the syntax tree as S\-expressions with line:column
 Like \-\-dump\-ast, but drawn as an ASCII tree.
 .TP
 \fB\-v, \-\-version\fR
-Print the version and the Unicode data version.
+Print the version.
 .TP
 \fB\-h, \-\-help\fR
 Print usage.
@@ -485,7 +485,7 @@ case insensitive
 extended: whitespace and # comments in the pattern are ignored
 .TP
 \fBu\fR
-Unicode: \ew \ed \es \eb follow Unicode, i uses Unicode case folding, and \ep{...} / \eP{...} match general categories (\ep{L}, \ep{Lu}) and scripts (\ep{Greek}). The tables come from Unicode 16.0.
+Unicode: \ew \ed \es \eb follow Unicode, i uses Unicode case folding, and \ep{...} / \eP{...} match general categories (\ep{L}, \ep{Lu}) and scripts (\ep{Greek}). The tables come from Unicode 18.0. The syntax is that of the Rust regex crate: inside a class &&, \-\- and ~~ combine sets and [ opens a nested class, \e< and \e> are word boundaries, and a literal { is written \e{. A byte that is not valid UTF\-8 matches as one U+FFFD character.
 .PP
 .nf
 .RS 4
