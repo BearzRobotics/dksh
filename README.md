@@ -34,7 +34,7 @@ Needs Zig 0.17.1. The two dependencies,
 build and linked statically.
 
 ```
-zig build -Doptimize=ReleaseSafe                 # zig-out/bin/dksh (about 6 MB, static)
+zig build -Doptimize=ReleaseSafe                 # zig-out/bin/dksh (about 10 MB, static)
 sudo install -m 755 zig-out/bin/dksh /usr/bin/dksh
 sudo install -m 644 zig-out/share/man/man1/dksh.1 /usr/share/man/man1/dksh.1
 ```
