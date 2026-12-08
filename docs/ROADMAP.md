@@ -60,3 +60,4 @@ Second wave of stages.
 - Under `ulimit -v` below about 256 MB, dksh aborts at startup: the collector
   cannot reserve its heap.
 - `if (test -d x)` is read as an expression and fails to parse.
+- `cmd || break` and `cmd || continue` fail with "command not found", with no hint.
