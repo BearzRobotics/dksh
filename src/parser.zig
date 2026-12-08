@@ -2092,9 +2092,39 @@ fn fuzzOne(_: void, smith: *std.testing.Smith) anyerror!void {
     _ = parseSource("<fuzz>", mem.dupe(buf[0..n])) catch {};
 }
 
+test "parser: enum, switch, labels, defer, unpacking, typed catch" {
+    const stmts = try parseOk(
+        \\enum E { a, b }
+        \\var [x, _] = [E.a, 0]
+        \\switch (x) { .a => 1, .b => { break } }
+        \\outer: while (true) { defer { x = E.b }; break :outer }
+        \\try { } catch (e: CommandError) { } catch (e) { }
+        \\LANG=C sort file
+    );
+    try std.testing.expectEqual(@as(usize, 6), stmts.len);
+    try std.testing.expect(stmts[2].kind.expr.kind == .switch_);
+    try std.testing.expectEqualStrings("outer", stmts[3].kind.while_.label.?);
+    try std.testing.expectEqual(@as(usize, 2), stmts[4].kind.try_.catches.len);
+    try std.testing.expectEqualStrings("LANG", stmts[5].kind.command.first.cmds[0].assigns[0].name);
+}
+
+test "parser: what the new syntax rejects" {
+    for ([_][]const u8{
+        "enum E { }",
+        "switch (1) { 1 => 2 }",
+        "switch (1) { else => 1, 2 => 3 }",
+        "for (;;) { break :nowhere }",
+        "fn f() { defer { return } }",
+        "var [a, a] = x",
+        "try { } catch (e) { } catch (f) { }",
+        "x=5",
+    }) |text| try std.testing.expectError(error.Parse, parseSource("<test>", text));
+}
+
 test "parser: fuzz (never crashes or hangs)" {
     try std.testing.fuzz({}, fuzzOne, .{ .corpus = &.{
         "if (x) {", "echo $(", "\"\"\"abc", "fn f(a, b = ", "class A extends {", "x => ", "(a, b = \"(\") => a", "(a, ...b) =>", "a[1..", "a[..]", "for (i in 0..", "fn f(...", "a | | b", "echo > ", "for (;;) {}",
         "var x = {a: [1, {b: $(echo hi)}]}", "echo \"${", "@(", "try { } catch (", "import \"a\" as",
+        "enum E { a,", "switch (x) { .a, 1..", "switch (x) { else => {", "a: for (;;) { break :", "defer {", "var [a, _", "try {} catch (e: ", "X=\"y Z= ", "x <<= ~1 orelse",
     } });
 }
