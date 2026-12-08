@@ -26,7 +26,7 @@ const usage =
     \\  --lsp         serve editors (Language Server Protocol) on stdin and stdout
     \\  --test        run the script's `test` blocks (declarations only otherwise)
     \\  --debug       run under the debugger, stopping before the first statement
-    \\  -x            trace: print each command, expanded, to stderr as '+ cmd' before it runs
+    \\  -x            trace: write '+ file:line function: cmd' to stderr before each command
     \\  -e / +e       failed commands stop the script (the default) / do not
     \\  --dump-ast    parse and resolve, then print the syntax tree instead of running
     \\  --tree        like --dump-ast, but drawn as an ASCII tree

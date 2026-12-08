@@ -1,6 +1,7 @@
 # Plan: the interpreter
 
-Written 2026-12-07.
+Written 2026-12-07. Both items are done: producers in phase 2 (decision 0001),
+speed in phase 6 (decision 0005).
 
 ## Owner's direction
 

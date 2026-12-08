@@ -36,5 +36,7 @@ strings (checked with no input and a 3 s limit).
 
 ## Not yet
 
+(As of the first half of phase 4. All of these have been built since.)
+
 The other stages, a check for misspelt field names, CSV, and giving records to a
 command as its arguments or JSON input (`json_in_args`).

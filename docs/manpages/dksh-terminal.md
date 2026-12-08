@@ -109,7 +109,7 @@ TERM
   also turns styles off.
 
 NO_COLOR
-: When set, colors are left out; bold, underline and reverse stay.
+: When set and not empty, colors are left out; bold, underline and reverse stay.
 
 COLUMNS, LINES
 : The size reported when there is no terminal.

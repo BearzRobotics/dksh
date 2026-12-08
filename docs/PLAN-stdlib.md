@@ -1,6 +1,9 @@
 # Plan: standard library and modules
 
-Written 2026-12-07. Built in phase 3 of ROADMAP.md, and `ui` in phase 10.
+Written 2026-12-07. Built in phase 3 of ROADMAP.md, `yaml` and `xml` in phase 5,
+`ui` in phase 10. SPEC.md 7.2 lists what exists. CSV became `from("csv")` and
+`to("csv")`, not a group. "Proposed", "today" and "none exist" below are as of
+the writing.
 
 ## Decided by the owner
 

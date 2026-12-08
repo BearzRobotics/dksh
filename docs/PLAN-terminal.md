@@ -4,6 +4,9 @@ Written 2026-12-07. Built in phase 10 (2026-12-08) except where "Not built"
 says otherwise. The functions are described in
 `manpages/dksh-terminal.md`; the sections below are the plan as written.
 
+The language server and the Microsoft Edit highlighting at the end were built in
+phase 11 (no formatting, and Edit needs a source patch: `editors/`).
+
 ## Not built
 
 Graphics is not "full support" yet. kitty-zig at c19a0fa lacks these, and they
@@ -102,8 +105,8 @@ use them on any terminal.
 
 ## 5. `help`
 
-The text half and `edit` (section 6) are done; the TUI is not. The text lives in
-`src/helpdata.zig`, which `--explain` and the language server are to read too.
+Done, with `edit` (section 6). The text lives in `src/helpdata.zig`, which
+`--explain` and the language server read too.
 
     help              TUI if the terminal has graphics, else the topic list
     help NAME         that topic
@@ -184,7 +187,9 @@ for the rules.
 ## kitty-zig
 
 The protocol code is now its own library,
-https://github.com/BearzRobotics/kitty-zig (no release yet). Sections 2 and 3
+https://github.com/BearzRobotics/kitty-zig. dksh pins commit c19a0fa, from
+before its 0.1.0 release of 2026-12-08; moving to the release and offering what
+it adds is still to do. Sections 2 and 3
 use it: `detect` for the support check, `graphics` for images. Its README lists
 what "full support" still lacks; add those there, not in dksh.
 

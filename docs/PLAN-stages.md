@@ -3,6 +3,11 @@
 Written 2026-12-07. The input was a list of suggestions from ChatGPT that the
 owner passed on.
 
+Status, 2026-12-08: the first wave, the formats, discovery through `help` and
+all of the build order are done (phases 3 to 5). The second wave is not built.
+`help stages` and `docs/language.md` describe what exists. In the sketches
+below, `open("x.toml")` was never built: use `toml.load("x.toml")`.
+
 ## Owner's direction, 2026-12-07
 
 - Balance usefulness against hiding real commands.

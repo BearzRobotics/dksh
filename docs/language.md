@@ -35,6 +35,7 @@ something show their output as comments.
 - [Using dksh as your login shell](#using-dksh-as-your-login-shell)
 - [Testing a script](#testing-a-script)
 - [Debugging a script](#debugging-a-script)
+- [Editors](#editors)
 - [Coming from bash](#coming-from-bash)
 - [A complete example](#a-complete-example)
 - [Known limits](#known-limits)
@@ -98,10 +99,12 @@ Things to notice:
 | `-e` / `+e` | failed commands stop the script (the default) / do not |
 | `--dump-ast` | parse and resolve, then print the syntax tree (S-expressions with `line:col`) instead of running |
 | `--test` | run the script's `test` blocks (see Testing a script) |
+| `--debug` | run under the debugger (see Debugging a script) |
+| `--explain CODE` | explain an error code such as `E0001` |
 | `--lsp` | serve editors (see Editors) |
 | `--flowchart[=svg]` | draw the control flow instead of running (see Flowcharts); `--function=NAME` for one function |
 | `--tree` | like `--dump-ast`, but drawn as an ASCII tree (`\|--`, `` `-- ``), with `[line:col]` on statements |
-| `-v`, `--version` | print the version and Unicode data version |
+| `-v`, `--version` | print the version |
 | `-h`, `--help` | print usage |
 | `--` | end of options |
 
@@ -114,9 +117,10 @@ dksh -n deploy.dksh && echo "syntax ok"   # check without running
 dksh -x deploy.dksh 2> trace.log          # record exactly what ran
 ```
 
-**Exit status of dksh itself:** `0` success, `1` a runtime error or failed
-command, `2` a syntax or name error or a bad option, `127` script not found.
-`exit(n)` or `exit n` ends a script with status `n`.
+**Exit status of dksh itself:** `0` success, the status of a command whose
+failure ended the script, `1` any other runtime error, `2` a syntax or name
+error or a bad option, `127` script or command not found. `exit(n)` or `exit n`
+ends a script with status `n`.
 
 ### Shebang
 
@@ -180,10 +184,13 @@ if (a < b) { print("block") } print("no separator needed after }")
 ```
 
 - Statements end at a newline or `;`. A statement that ends in `}` (`if`,
-  `while`, `for`, `fn`, `class`, `try`) needs no separator before the next.
+  `while`, `for`, `fn`, `class`, `enum`, `switch`, `try`) needs no separator
+  before the next.
 - Names are letters, digits and `_`, not starting with a digit.
 - Reserved words: `var const if else while for in fn class extends return
-  break continue try catch finally import as subshell yield true false null`.
+  break continue try catch finally import as subshell yield enum switch defer
+  true false null`. (`pub`, `test` and `orelse` are special only where the
+  grammar expects them.)
 - Source is UTF-8. A NUL byte in a script is an error.
 
 ---
@@ -208,7 +215,8 @@ A statement is classified by how it starts:
 
 | It starts with | It is |
 |---|---|
-| `var const if while for fn class return yield break continue try import subshell` | that construct |
+| `var const if while for fn class enum switch defer return yield break continue try import subshell` | that construct |
+| `pub` before a declaration, a label before a loop, `test "name" {` | that construct |
 | a declared name followed by `=`, `+=`, `-=`, `*=`, `/=`, `++` or `--` (or `.` / `[` right after the name) | an assignment |
 | a name immediately followed by `(` | a function call |
 | anything else | a command |
@@ -492,8 +500,9 @@ print("x" in ["x", "y"], "k" in {k: 1}, "ell" in "hello")  # true true true
 - `=~` matches a string against a regex: `line =~ '^\s*#'`. The right side
   may be a `regex` value or a string (compiled once and cached). `!~` negates.
 - `&  |  ^  ~  <<  >>` work on the bits of ints. `<<` drops bits that leave the
-  top, `>>` keeps the sign, and a shift is by 0 to 63. Their precedence is
-  Zig's: `x & 0xff == 0` means `(x & 0xff) == 0`.
+  top, `>>` keeps the sign, and a shift is by 0 to 63. They bind tighter
+  than comparisons, as in Zig: `x & 0xff == 0` means `(x & 0xff) == 0`. Unlike
+  Zig, `|` binds looser than `&`, `^` and `orelse`.
 - `a orelse b` is `a`, or `b` when `a` is `null`; `b` is only evaluated then.
 - Assignment operators: `=  +=  -=  *=  /=  &=  |=  ^=  <<=  >>=  ++  --`.
 
@@ -1147,7 +1156,10 @@ draw some emoji differently.
 
 A description tells dksh how to get JSON out of a program. It is a file
 `structured/NAME.json` under `$XDG_DATA_HOME` (default `~/.local/share`) or a
-directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`):
+directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`). dksh
+itself installs none: they come with the programs they describe, or you write
+them. Without one for `ls`, for example, `ls |> ...` gives lines of text, and
+the examples above that use `.size` need it.
 
 ```json
 {
@@ -1752,7 +1764,7 @@ var line = sprintf("%03d-%s", 7, "x")                 # 007-x
 ## Standard library reference
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
-`time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
+`yaml`, `xml`, `time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
 hides the group; `dksh -n` warns about that. Everything else, such as listing,
 copying and deleting files, is a command.
 
@@ -1809,6 +1821,7 @@ var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh
 |---|---|
 | `substr(s, start, length)` | `length` characters from `start`; negative `start` counts from the end |
 | `chars(s)` | array of the characters |
+| `width(s)` | columns the string takes on a terminal |
 | `bytes.len(s)`, `bytes.slice(s, start, length)` | like `len` and `substr`, counting bytes |
 | `split(s, sep)` | array of pieces; `sep = ""` splits into characters |
 | `join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
@@ -1845,6 +1858,8 @@ print(replace("a.b.c", ".", "/"), upper("MiXed"), shellQuote("it's a file"))
 | `exit(status = 0)` | end the script |
 | `error(message)`, `error(obj)` | raise an error (see Errors) |
 | `pipeStatus()` | status of each step of the last pipeline |
+| `assert(cond, message = null)` | raise an error unless `cond` is `true` |
+| `breakpoint()` | stop in the debugger here (see Debugging a script) |
 | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `trap(sig, fn)` | see Signals above |
 | `term.expandPrompt(template)` | what `PS1` would show for a template (see The prompt) |
 | `status(cmd)`, `capture(cmd)` | (special forms) run a command; see Capturing output and status |
@@ -2130,7 +2145,7 @@ unchanged.
 | `\!` | history number of this command |
 | `\#` | command number of this command in the session |
 | `\?` | **dksh extension:** exit status of the previous command |
-| `\s`, `\v`, `\V` | `dksh`, version `0.0`, version `0.0.1` |
+| `\s`, `\v`, `\V` | `dksh`, the version as `major.minor`, the full version |
 | `\l` | name of the terminal device |
 | `\n`, `\r`, `\a`, `\e` | newline, carriage return, bell, escape character |
 | `\nnn` | the character with that octal code |
@@ -2245,7 +2260,8 @@ does is written `fn ls(...args) { command ls --color=auto @args }`.
 Every command is appended to `$XDG_STATE_HOME/dksh/history` (default
 `~/.local/state/dksh/history`) as it runs, so sessions share it. The
 `history` command prints it, and `history git push` only the lines holding both
-words.
+words. Each command is saved with its time, folder and exit status, which
+`history |> ...` gives as `time`, `dir` and `status`.
 
 **Ctrl-R** lists matches under the prompt, newest first, each command once.
 Type words in any order; scattered letters (`gco` for `git checkout`) match
@@ -2341,16 +2357,17 @@ ulimit -c 0          # no core files
 
 **The catch: tools that send POSIX shell syntax to `$SHELL -c`.** `ssh host
 'cmd'` hands the string to your login shell. Plain commands, `&&`, `;`, `|`,
-`$(...)`, `2>&1`, `~` and `$HOME` all work in dksh. These do not, because
-they are `sh`-only syntax:
+`$(...)`, `2>&1`, `~`, `$HOME`, `NAME=value cmd` and the `[ ... ]` program all
+work in dksh. These do not, because they are `sh`-only syntax:
 
 | Written by a tool or by habit | In dksh |
 |---|---|
-| `VAR=value cmd` | `env.VAR = "value"` first, or `env VAR=value cmd` |
 | `export VAR=value` | `env.VAR = "value"` |
 | `cmd >&2` | `cmd 2>&1`, or `printErr(...)` |
-| `$((1 + 2))`, `${var:-default}` | expressions: `1 + 2` |
-| `[ -f x ]`, `[[ ... ]]` | `test -f x`, or `isFile("x")` in an expression |
+| `$((1 + 2))` | `${1 + 2}` |
+| `${var:-default}` | `${env.var orelse "default"}` |
+| `[[ ... ]]` | `[ ... ]`, `test`, or an expression such as `isFile("x")` |
+| `if ...; then ...; fi`, `for ...; do ...; done` | dksh's `if` and `for` |
 
 Most tools are fine (Ansible, make, git hooks and cron all use `/bin/sh`
 explicitly). If one breaks, make it call `sh -c '...'` itself, or run the
@@ -2641,7 +2658,7 @@ Microsoft Edit, are in [editors/](../editors/README.md).
 | `a{1,2}.txt` | not supported; build the list: `["a1.txt", "a2.txt"]` |
 | `eval "$s"` | not supported |
 | `source f` | `source f` (runs in the global scope) |
-| `$RANDOM`, `$$`, `$?` | `env`-less: use `sys.pid()`, `status(...)`, `math.random(n)` |
+| `$RANDOM`, `$$`, `$?` | `math.random(n)`, `sys.pid()`, `status(cmd)` |
 
 Not supported (and not planned): POSIX `sh`/bash syntax of any kind,
 here-documents, `eval`, aliases, brace expansion,
@@ -2726,8 +2743,9 @@ dksh -x rotate.dksh /var/log/myapp 14
 - `$( )` and `@( )` hold one command list, not several statements.
 - A trap handler runs between statements; it cannot interrupt a command that
   is already running.
-- `readLines` reads the whole input first; there is no lazy line iterator.
-- There are no aliases and no streaming line iterator; use functions.
+- `readLines` reads the whole input before giving the first line. To read as
+  lines arrive, start a chain with a command (`tail -f log |> ...`).
+- There are no aliases; use functions.
 - The debugger cannot stop in forked parts (`$( )`, `|` steps, `subshell`,
   `&`). Ctrl-C while dksh itself reads input (`readLine`) takes effect after
   the line is read.

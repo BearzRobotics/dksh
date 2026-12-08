@@ -10,7 +10,7 @@ or `chmod +x` it and run it directly (each has a `#!/usr/bin/dksh` line).
 | `collections.dksh` | arrays, maps, `map`/`filter`/`sort`, closures |
 | `classes.dksh` | classes, `extends`, `super`, `isInstance` |
 | `errors.dksh` | `try`/`catch`/`finally`, failed commands as errors |
-| `regex.dksh` | the built-in regex engine: named groups, replace, split, `=~` |
+| `regex.dksh` | regular expressions: named groups, replace, split, `=~` |
 | `pipeline.dksh` | pipes, redirection, `$(...)` and `@(...)` capture, `trap` |
 | `json.dksh` | `json.stringify` / `json.parse` |
 | `files.dksh` | a directory report using `find`, `stat` and a class |

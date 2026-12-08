@@ -107,7 +107,7 @@ Executing a script as a command (./backup.sh, or by name from PATH) is the same:
 .PP
 There are two modes with fixed rules. Expression mode is used inside the parentheses of if, while and for; after = in var, const and assignments and after return; inside ${...}; inside the parentheses of a function call; and inside [...] and {...} literals. Command mode is used everywhere else.
 .PP
-A statement is classified by how it starts: a keyword (var const if while for fn class return yield break continue try import subshell, or pub before a declaration) starts that construct; a declared name followed by = += \-= *= /= ++ or \-\- (or a . or [ right after it) is an assignment; a name immediately followed by ( is a function call; anything else is a command. Assigning to a name that was never declared is an error, never a command.
+A statement is classified by how it starts: a keyword (var const if while for fn class enum switch defer return yield break continue try import subshell, pub before a declaration, a label before a loop, or test "name" {) starts that construct; a declared name followed by = += \-= *= /= ++ or \-\- (or a . or [ right after it) is an assignment; a name immediately followed by ( is a function call; anything else is a command. Assigning to a name that was never declared is an error, never a command.
 .PP
 .nf
 .RS 4
@@ -123,7 +123,7 @@ if (x > 3) { echo big } # '>' is "greater than"
 .PP
 A comment runs from # to the end of the line. Statements end at a newline or ;. A backslash at the end of a line continues it, and newlines are ignored inside (), [] and {}. A statement that ends in } needs no separator before the next one.
 .PP
-Reserved words: var const if else while for in fn class extends return break continue try catch finally import as subshell yield true false null.
+Reserved words: var const if else while for in fn class extends return break continue try catch finally import as subshell yield enum switch defer true false null.
 .SH VALUES
 .TP
 \fBnull, bool\fR
@@ -199,7 +199,7 @@ From highest to lowest precedence:
 \fB() [] .\fR
 call, index, member (left)
 .TP
-\fB! unary\-\fR
+\fB! ~ unary\-\fR
 right
 .TP
 \fB* / %\fR
@@ -207,6 +207,15 @@ left. / on two ints is integer division; division by zero is an error.
 .TP
 \fB+ \-\fR
 left. + also joins strings and arrays.
+.TP
+\fB<< >>\fR
+left. Shift an int by 0 to 63.
+.TP
+\fB& ^ orelse\fR
+left. a orelse b is b only when a is null.
+.TP
+\fB|\fR
+left
 .TP
 \fB< <= > >= in\fR
 left. in tests an array element, a map key or a substring.
@@ -234,10 +243,9 @@ if (line =~ '^\es*#') { print("comment") }
 .RE
 .fi
 .PP
-\fB& | ^ ~ << >>\fR work on the bits of ints (shift count 0 to 63), with the
-precedence of Zig: tighter than comparisons.
-\fIa\fR \fBorelse\fR \fIb\fR is \fIb\fR only when \fIa\fR is null.
-Compound forms: \fB&= |= ^= <<= >>=\fR.
+\fB& | ^ ~ << >>\fR work on the bits of ints and bind tighter than comparisons,
+as in Zig; unlike Zig, | binds looser than & and ^.
+Compound forms: \fB&= |= ^= <<= >>=\fR. There is no %=.
 .SH CONTROL FLOW
 .PP
 if, else if, else, while and for. The condition is either ( expression ) or a command, which is true when it exits with status 0 and whose failure does not stop the script. ! before a command negates its status. break and continue work in all loops.
@@ -728,7 +736,7 @@ See FORMATTED OUTPUT.
 \fBreadLine(prompt = "")\fR
 Read a line from standard input; null at end of input.
 .TP
-\fBreadPassword(prompt = "")\fR
+\fBterm.readPassword(prompt = "")\fR
 Like readLine with terminal echo off.
 .TP
 \fBreadLines(path = "\-")\fR
@@ -785,7 +793,7 @@ Terminal columns the string takes: wide characters two, combining marks none.
 \fBsubstr(s, start, length)\fR
 length characters from start; a negative start counts from the end.
 .TP
-\fBbyteLen(s), bytes.slice(s, start, length)\fR
+\fBbytes.len(s), bytes.slice(s, start, length)\fR
 The length in bytes, and length bytes from start.
 .TP
 \fBsplit(s, sep), join(arr, sep)\fR
@@ -835,6 +843,9 @@ Raise an error.
 \fBpipeStatus()\fR
 Status of each step of the last pipeline.
 .TP
+\fBassert(cond, message = null), breakpoint()\fR
+See TESTING and DEBUGGER.
+.TP
 \fBstatus(cmd)\fR
 Run a command and return its exit status.
 .TP
@@ -845,7 +856,7 @@ Run a command and return a map with out, err and status. A failure is not an err
 Signals and waiting.
 .TP
 \fBsys.hostName(), sys.pid(), sys.user(), sys.scriptDir()\fR
-Host name; process id; map with name, uid, gid, home and groups; directory of the file the call is in (null for \\-c and the prompt).
+Host name; process id; map with name, uid, gid, home and groups; directory of the file the call is in (null for \-c and the prompt).
 .TP
 \fBterm.expandPrompt(template)\fR
 What PS1 would show for a template.
@@ -998,7 +1009,7 @@ number of jobs; history number; command number in this session
 (dksh extension) exit status of the previous command
 .TP
 .B \es, \ev, \eV, \el
-"dksh"; version 0.0; version 0.0.1; terminal device name
+"dksh"; the version as major.minor; the full version; terminal device name
 .TP
 .B \en, \er, \ea, \ee, \ennn, \e\e
 newline, carriage return, bell, escape, the character with octal code nnn, a backslash
@@ -1017,7 +1028,7 @@ env.PS1 = '[\e?] ${env.USER}@\eh $(git branch \-\-show\-current 2>/dev/null) > '
 .RE
 .fi
 .PP
-\fBexpandPrompt(template)\fR returns what PS1 would show for a template; use it inside a prompt function or to preview a prompt. A function named \fBprecmd\fR, if defined, runs before every prompt, like bash's PROMPT_COMMAND. A function named \fBpreexec\fR(cmd), if defined, runs right after Enter and before the command starts, with the exact line typed (a multi\-line command is one string); it does not run for empty lines or for commands run inside scripts or functions, and an error in it is reported without stopping the command. Together they can time commands:
+\fBterm.expandPrompt(template)\fR returns what PS1 would show for a template; use it inside a prompt function or to preview a prompt. A function named \fBprecmd\fR, if defined, runs before every prompt, like bash's PROMPT_COMMAND. A function named \fBpreexec\fR(cmd), if defined, runs right after Enter and before the command starts, with the exact line typed (a multi\-line command is one string); it does not run for empty lines or for commands run inside scripts or functions, and an error in it is reported without stopping the command. Together they can time commands:
 .PP
 .nf
 .RS 4
@@ -1082,14 +1093,14 @@ sudo su \- dkshtest \-c 'echo $PATH'
 .RE
 .fi
 .PP
-Tools that send POSIX shell syntax to $SHELL \-c will fail on the parts that are not dksh syntax: VAR=value cmd, export, >&2, $((...)) and ${var:\-default}. Plain commands, &&, ;, |, $(...), 2>&1, ~ and $HOME work. Scripts starting with #!/usr/bin/bash always run under bash.
+Tools that send POSIX shell syntax to $SHELL \-c will fail on the parts that are not dksh syntax: export, >&2, $((...)), ${var:\-default}, [[ ]], and the if/fi and for/done forms. Plain commands, &&, ;, |, $(...), 2>&1, ~, $HOME, NAME=value cmd and [ ] work. Scripts starting with #!/usr/bin/bash always run under bash.
 .SH EXIT STATUS
 .TP
 \fB0\fR
 Success.
 .TP
 \fB1\fR
-A runtime error or a failed command.
+A runtime error other than a failed command.
 .TP
 \fB2\fR
 A syntax or name error, a bad option, or a non\-dksh script given to \-n.
@@ -1109,7 +1120,7 @@ Interactive startup files.
 \fB$XDG_STATE_HOME/dksh/history\fR
 Command history, shared between sessions (default ~/.local/state/dksh/history).
 .TP
-\fB$XDG_DATA_HOME/dksh/lib, /usr/share/dksh/lib\fR
+\fB$XDG_DATA_HOME/dksh/lib, /usr/local/share/dksh/lib, /usr/share/dksh/lib\fR
 Module search path for bare import names.
 .TP
 \fB$XDG_DATA_HOME/structured, $XDG_DATA_DIRS/structured\fR
@@ -1169,7 +1180,7 @@ $ dksh \-x deploy.dksh 2>&1 | grep ': rsync '
 .fi
 .SH BUGS
 .PP
-This project was written by an AI under human direction and has had little real\-world use; expect bugs, in particular in the garbage collector and the line editor. Wide characters (CJK, emoji) can misalign a wrapped input line. Trap handlers run only between statements. There are no aliases, here\-documents, eval, brace expansion, process substitution or lazy line iterators. Functions used as commands inside pipelines run in a forked child.
+This project was written by an AI under human direction and has had little real\-world use; expect bugs, in particular in the garbage collector and the line editor. Wide characters (CJK, emoji) can misalign a wrapped input line. Trap handlers run only between statements. There are no aliases, here\-documents, eval, brace expansion or process substitution. readLines() reads all of its input before returning; a chain starting with a command reads as lines arrive. Functions used as commands inside pipelines run in a forked child.
 .PP
 Report problems at the project's source repository.
 .SH SEE ALSO

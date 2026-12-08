@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Documentation checked against the shell and corrected, and `tests/docs.py`
+  added to `zig build spec` so that examples and the grammar are tested.
 - **Language server:** `dksh --lsp` gives editors errors with their codes,
   completion, hover and signature help, go to definition and document symbols,
   without running anything. Setup is in `editors/`.

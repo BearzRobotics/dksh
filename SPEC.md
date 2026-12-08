@@ -92,7 +92,7 @@ spec first.
 |---|---|---|
 | Language | **Zig**, pure | Same pinned version as dkde. No C code in the repository. |
 | libc | **None** | The binary talks to the kernel through Zig's standard library (see 4.2). |
-| Dependencies | **regex-zig only** | Pure Zig, linked statically. No readline, no PCRE. The line editor is ours. |
+| Dependencies | **The owner's Zig libraries only** | regex-zig, toml-zig, yaml-zig, xml-zig and kitty-zig: pure Zig, linked statically. No readline, no PCRE. The line editor is ours. |
 | Linking | **Static**, always | The same binary runs on dkrescue and on any x86_64 Linux. |
 | Build | `zig build` | Default target `x86_64-linux-none`; `aarch64-linux-none` should build too. |
 
@@ -102,17 +102,16 @@ dksh is one binary built from these modules:
 
 | Module | Job |
 |---|---|
-| `lexer` | Turns source into tokens. Mode-aware: command mode and expression mode tokenize differently (see 5.1). |
-| `parser` | Recursive descent. Produces an AST where every node carries its source span for error messages. |
+| `parser` | Recursive descent straight from source, with no separate lexer, because command mode and expression mode read text differently (see 5.1). Every node of the tree (`ast`) carries its source span for error messages. |
 | `resolver` | Resolves names to lexical scopes before execution, so typos in variable names are caught early. |
 | `interp` | Tree-walking interpreter for statements and expressions. |
 | `exec` | Runs external commands: `fork`/`exec`, pipes, redirections, process groups. |
 | `jobs` | Job control: process groups, terminal ownership, `SIGCHLD`, stopped jobs. |
-| `value` | Runtime values and their memory management (see 5.3). |
-| `builtins` | Built-in commands and the standard library functions. |
-| `editor` | Interactive line editor on raw termios. |
+| `value`, `gc` | Runtime values and their memory management (see 5.3). |
+| `builtins`, `lib` | Built-in commands and the standard library functions. |
+| `editor`, `repl` | Interactive line editor on raw termios, and the prompt loop. |
 | `complete` | Tab completion. |
-| `config` | Startup files and the history file. |
+| `structured`, `stages`, `table` | `\|>` command sources, stages and tables. |
 
 ### 4.1 Running modes
 
@@ -189,7 +188,7 @@ A statement is classified by how it starts:
 
 | Statement starts with | It is |
 |---|---|
-| a keyword (`var`, `const`, `if`, `while`, `for`, `fn`, `class`, `return`, `break`, `continue`, `try`, `import`), or `pub` before a declaration | that construct |
+| a keyword (`var`, `const`, `if`, `while`, `for`, `fn`, `class`, `enum`, `switch`, `return`, `yield`, `break`, `continue`, `defer`, `try`, `import`, `subshell`), `pub` before a declaration, a label before a loop, or `test "name" {` | that construct |
 | a name declared in scope, followed by `=`, `+=`, `-=`, `*=`, `/=`, `++` or `--` | an assignment |
 | a name immediately followed by `(` with no space | a function call |
 | anything else | a command |
@@ -247,6 +246,7 @@ redirect    = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "2>&1" | "<<<" ) word ;
 | `fn` | `fn(x) { … }` | First-class, closures capture by reference. |
 | `regex` | `regex('^\d+$')` | A compiled regular expression (5.12). |
 | sequence | from a producer | Lazy; read once (5.7). |
+| `datetime` | from `time.now()`, `time.at`, `time.parse` | A moment or a date, with its offset (`docs/decisions/0002-date-time.md`). |
 | enum value | `State.running` | One of the names of an `enum Name { a, b }`. |
 | object | `Point(1, 2)` | An instance of a class (5.9). |
 
@@ -286,7 +286,8 @@ bytes.
 - `'single quotes'` are literal.
 - `"""triple quotes"""` are multi-line and interpolate. The common leading
   indentation is removed.
-- Escapes in double quotes: `\n \t \\ \" \$ \u{…}`.
+- Escapes in double quotes: `\n \t \r \0 \e \\ \" \$ \u{…}`, and a `\` at the
+  end of a line joins it to the next.
 
 **In command mode, the three rules that fix bash:**
 
@@ -333,7 +334,11 @@ fn greet(name, greeting = "Hello") {
 }
 
 var msg = greet("Dakota")                 # called as an expression
-greet Dakota Howdy | tr a-z A-Z           # called as a command
+
+fn shout(name) {
+    print(greet(name))
+}
+shout Dakota | tr a-z A-Z                 # called as a command
 ```
 
 - Parameters can have defaults. Calling with too few or too many arguments
@@ -512,7 +517,8 @@ From highest to lowest precedence:
 - `&&` and `||` short-circuit, and mean the same thing as they do between
   commands: "only if this succeeded" and "only if this failed".
 - `in` tests membership: `"x" in list`, `"key" in map`.
-- `&`, `|`, `^`, `~`, `<<`, `>>` work on ints, with Zig's precedence. A shift
+- `&`, `|`, `^`, `~`, `<<`, `>>` work on ints and bind tighter than comparison,
+  as in Zig. Unlike Zig, `|` binds looser than `&`, `^` and `orelse`. A shift
   count is 0 to 63.
 - `a orelse b` is `a` unless it is `null`; `b` is evaluated only then.
 - `switch` is a statement or a value, with no fall-through. Patterns are values,
@@ -603,7 +609,8 @@ if (env.HOME =~ '^/root') { print("running as root") }
   contain spaces.
 - After `$` or inside `${`: variable names.
 - After `.` on an object or map: field and method names, where known.
-- Per-command completion is post-v1.
+- A function `complete_<command>` supplies the completions for that command's
+  arguments.
 
 ### 6.3 Prompt
 
@@ -706,7 +713,9 @@ Global:
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `insert(arr, i, v)`, `remove(arr or map, i or key)`, `indexOf(v, x)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)`, `collect(seq)` |
 | Strings | `substr(s, start, length)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12), `width(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `glob(pattern)`, `cwd()` |
-| Control | `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `pipeStatus()`, `status(cmd)`, `capture(cmd)` |
+| Control | `assert(cond, message = null)`, `breakpoint()`, `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `pipeStatus()`, `status(cmd)`, `capture(cmd)` |
+
+The classes `Error`, `CommandError` and `FileError` are global too (5.8).
 
 Groups. A group is looked up like a built-in name, so a variable of the same
 name hides it (`-n` warns).
@@ -765,37 +774,20 @@ keep these promises:
 ## 9. Repository layout
 
 ```
-build.zig
-build.zig.zon
-SPEC.md
-docs/
-  grammar.ebnf
-  language.md
-src/
-  main.zig
-  lexer.zig
-  parser.zig
-  resolver.zig
-  interp.zig
-  value.zig
-  exec.zig
-  jobs.zig
-  debug.zig         the debugger (4.1.1)
-  builtins/
-  editor/
-  regex.zig         adapter over regex-zig
-  sys/              passwd/group parsing, local time, host name (4.2)
-  glob.zig
-  format.zig        printf and float formatting (7.3)
-  complete.zig
-  config.zig
+build.zig, build.zig.zon
+README.md, SPEC.md, CHANGELOG.md, LICENSE
+data/               default startup files, installed to share/dksh
+docs/               grammar.ebnf, language.md, dksh.1, ROADMAP.md, plans,
+                    decisions/, manpages/
+editors/            editor support
+examples/           small scripts
+src/                one flat directory of .zig files, and help.dksh
 tests/
   spec/             golden tests: name.dksh with name.out / name.err / name.status
-  interactive/      line editor and job control tests run through a pty
-data/
-  dkshrc.dksh       default startup file
-  profile.dksh
-build/
+  interactive/      line editor, debugger and terminal tests run through a pty
+  *.py, *.sh        help examples, documents, hints, flowcharts, language
+                    server, parser fuzzer, command-line options
+tools/              generator for the character width table
 ```
 
 ## 10. Testing
@@ -807,14 +799,16 @@ build/
   with keystrokes: line editing, completion, Ctrl-C, Ctrl-Z, `fg`, and the
   terminal functions against a small fake terminal.
 - **Unit tests** for the lexer, parser and value types.
-- **Parser fuzzing** with Zig's built-in fuzzer: the parser must never crash
-  or hang, whatever the input.
+- **Parser fuzzing** (`tests/fuzz_parser.py`): the parser must never crash or
+  hang, whatever the input.
+- **Document tests** (`tests/docs.py`): the dksh blocks in the documents are
+  checked and run, and the grammar is tried production by production.
+- `dksh -n` is run over every golden test to make sure parse-only mode
+  agrees with execution.
 - **Language server tests** (`tests/lsp.py`) speak the protocol to the
   binary, with damaged messages, hostile documents and random edits.
 - Nesting depth and chain length are limited by the parser, so that no input
   can overflow the stack of a later pass.
-- `dksh -n` is run over every golden test to make sure parse-only mode
-  agrees with execution.
 
 ## 11. Milestones
 
@@ -949,7 +943,8 @@ None at the moment.
 - Unicode regex classes: the `u` flag ships in S8 (5.12).
 - Login environment: dksh has its own `/etc/dksh/profile.dksh` (6.4).
 - Inheritance: single, with `extends` and `super` (5.9).
-- Regular expressions: built-in linear-time engine (5.12).
+- Regular expressions: linear-time engine (5.12), first built in and since
+  replaced by regex-zig.
 - Float formatting: shortest round-trip (7.3).
 - `printf`: C format strings, minus `%n` (7.3).
 - Implementation: pure Zig, no libc, always static (3, 4.2).

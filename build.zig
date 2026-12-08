@@ -62,12 +62,17 @@ pub fn build(b: *std.Build) void {
     // The language server, as an editor would use it and worse.
     const lsp_tests = b.addSystemCommand(&.{"tests/lsp.py"});
     lsp_tests.addArtifactArg(exe);
-    const spec_step = b.step("spec", "Run the golden tests, the help examples, and the hint, flowchart and language server tests");
+    // Examples in the documents, the grammar, names and links.
+    const doc_tests = b.addSystemCommand(&.{"tests/docs.py"});
+    doc_tests.addArtifactArg(exe);
+    doc_tests.has_side_effects = true; // reads documents the build does not track
+    const spec_step = b.step("spec", "Run the golden tests, the help examples, and the document, hint, flowchart and language server tests");
     spec_step.dependOn(&spec.step);
     spec_step.dependOn(&examples.step);
     spec_step.dependOn(&hint_tests.step);
     spec_step.dependOn(&flow_tests.step);
     spec_step.dependOn(&lsp_tests.step);
+    spec_step.dependOn(&doc_tests.step);
     const cli = b.addSystemCommand(&.{"tests/cli_options.sh"});
     cli.addArtifactArg(exe);
     cli.step.dependOn(b.getInstallStep());

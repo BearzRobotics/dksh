@@ -6,7 +6,11 @@ per row with jumps on rails to the right, which cannot overlap whatever the
 script does (`src/flowchart.zig`; `tests/flowchart.py` follows the drawn lines
 and compares them with the graph and with real runs). For section 2, the codes are listed in
 `src/helpdata.zig`, the hints are made in `src/hints.zig`, and `tests/hints.py`
-applies each suggested replacement and runs it.
+applies each suggested replacement and runs it. `docs/language.md` describes
+what was built; the sections below are the plan as written, so "today" and
+"known bugs" in them mean 2026-12-07 before phase 1, and both bugs are fixed.
+The codes differ from the sketch (an undefined variable is `E0001`).
+Still not done: errors in a `|>` stage naming the stage and the item.
 
 ## What the owner asked for
 

@@ -19,24 +19,26 @@ for (d in @(ls -d /etc /home/*)) { backup(d) }
 ```
 
 It is one static binary written in pure Zig with **no libc and no
-dependencies**, so it keeps working on a rescue system even when `/usr/lib`
+runtime dependencies**, so it keeps working on a rescue system even when `/usr/lib`
 is damaged. Linux only (x86_64 and aarch64).
 
-**Status:** early (0.0.x). All milestones in [SPEC.md](SPEC.md) are implemented, but
+**Status:** early (0.x). All milestones in [SPEC.md](SPEC.md) are implemented, but
 it has had very little real-world use. Do not make it the login shell of a
-machine you cannot recover. See [CHANGELOG.md](CHANGELOG.md).
+machine you cannot recover. See [CHANGELOG.md](CHANGELOG.md) and
+[docs/ROADMAP.md](docs/ROADMAP.md), which lists known problems.
 
 ## Install
 
-Needs Zig 0.17.1. The four dependencies,
+Needs Zig 0.17.1. The five Zig libraries it uses,
 [regex-zig](https://github.com/BearzRobotics/regex-zig),
 [toml-zig](https://github.com/BearzRobotics/toml-zig),
-[yaml-zig](https://github.com/BearzRobotics/yaml-zig) and
-[xml-zig](https://github.com/BearzRobotics/xml-zig), are fetched by the first
-build and linked statically.
+[yaml-zig](https://github.com/BearzRobotics/yaml-zig),
+[xml-zig](https://github.com/BearzRobotics/xml-zig) and
+[kitty-zig](https://github.com/BearzRobotics/kitty-zig), are fetched by the
+first build and linked statically.
 
 ```
-zig build -Doptimize=ReleaseSafe                 # zig-out/bin/dksh (about 10 MB, static)
+zig build -Doptimize=ReleaseSafe                 # zig-out/bin/dksh (about 14 MB, static)
 sudo install -m 755 zig-out/bin/dksh /usr/bin/dksh
 sudo install -m 644 zig-out/share/man/man1/dksh.1 /usr/share/man/man1/dksh.1
 ```
@@ -76,13 +78,18 @@ b.installArtifact(dksh.artifact("dksh"));
 - A C-like language: `var`/`const`, real types, `if`/`while`/`for`, functions and
   closures, classes with single inheritance, modules, `try`/`catch`/`finally`,
   `trap`, `subshell`, JSON, `printf`.
-- Structured pipelines: `ls |> where(.size > 1024) |> sortBy(.name)`, CSV, JSON
-  and TOML, and records handed to commands (`find . -name '*.o' |> rm`).
+- Structured pipelines: `ls |> where(.size > 1024) |> sortBy(.name)`, CSV, JSON,
+  TOML, YAML and XML, and records handed to commands
+  (`find . -name '*.o' |> rm`). A program such
+  as `ls` gives records only when a description file for it is installed
+  (`structured/ls.json`; see the guide); otherwise it gives lines.
 - Linear-time regular expressions with Unicode support (no backreferences or lookaround).
 - A line editor with history, Ctrl-R, completion (including your own
   `complete_<cmd>` functions), history suggestions and syntax colors.
 - Bash-style `PS1`/`PS2` prompts, plus `prompt()`, `precmd()` and `preexec()`.
-- Errors that stop the script and point at the file, line and column.
+- Errors that stop the script and point at the file, line and column, with
+  `--explain` for common mistakes.
+- A debugger (`--debug`) and flowcharts of a script (`--flowchart`).
 - `-x` tracing, `-n` checking, `--tree` to draw the syntax tree.
 - Full screens, widgets and Kitty graphics from scripts (`term`, `ui`).
 - Built-in `help` for every function and language feature, `edit` to open your
@@ -95,9 +102,10 @@ b.installArtifact(dksh.artifact("dksh"));
 
 ```
 zig build test                 # unit tests (parser, regex, glob, time, GC)
-zig build spec                 # golden tests in tests/spec, and the help examples
+zig build spec                 # golden tests, help examples, documents, hints, flowcharts, language server
 zig build cli                  # command-line option tests
-python3 tests/interactive/run.py    # line editor and job control through a pty
+python3 tests/interactive/run.py zig-out/bin/dksh       # line editor and job control through a pty
+python3 tests/interactive/debugger.py zig-out/bin/dksh  # the debugger
 python3 tests/interactive/terminal.py zig-out/bin/dksh  # term, ui, help screen, history search
 python3 tests/fuzz_parser.py zig-out/bin/dksh 2000   # parser fuzzing
 python3 tests/lsp.py zig-out/bin/dksh --fuzz 500       # language server fuzzing

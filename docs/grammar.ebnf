@@ -1,6 +1,9 @@
 (* dksh grammar. Source of truth for syntax (SPEC 8). Matches src/parser.zig.
    Two modes (SPEC 5.1): "expr" rules use expression mode, "command" rules
-   command mode. Comments run from '#' to end of line. *)
+   command mode. Comments run from '#' to end of line.
+   Left undefined, as obvious from their names: EOF newline letter digit digits
+   exponent hex oct bin text bareText user quotedName.
+   tests/docs.py has a case for every production here. *)
 
 program      = { terminator } , { statement , ( terminator | EOF ) , { terminator } } ;
 terminator   = newline | ";" ;
@@ -27,29 +30,29 @@ chainStmt    = chainSource , pipeTail , { ( ">" | ">>" ) , word } ;   (* a progr
 chainSource  = "$" name { "." name } | pipeline ;   (* no "!", "&&", "||", "&"; stdout of the last command not redirected *)
 pipeTail     = "|>" , stage , { "|>" , stage } ;                    (* a line may begin with "|>" *)
 stage        = "command" , pipeline                                  (* a program, given the items *)
-             | program                                              (* only in chainStmt and subst *)
+             | programStage                                         (* only in chainStmt and subst *)
              | stageName , [ "(" , [ stageArgs ] , ")" ] , { postfix }
              | postfix ;                                             (* x |> f(a)  ==  f(x, a) *)
-program      = pipeline ;   (* whose first word is no stage and no declared name, and is followed
+programStage = pipeline ;   (* whose first word is no stage and no declared name, and is followed
                                by a space and more words, by "-" or "+", or by nothing; or starts
                                with "/", "./" or "../".  A lone word is called if it is a function. *)
 stageName    = "where" | "first" | "last" | "skip" | "uniq" | "any" | "all" | "compact"
              | "select" | "reject" | "get" | "columns" | "sortBy" | "groupBy" | "reverse"
              | "map" | "each" | "insert" | "update" | "rename" | "default" | "flatten"
              | "enumerate" | "append" | "prepend" | "merge" | "zip" | "count" | "measure"
-             | "reduce" | "schema" | "tap" | "from" | "to" | "lines" ;
+             | "reduce" | "schema" | "tap" | "from" | "to" | "lines" | "table" | "list" ;
 stageArgs    = stageArg , { "," , stageArg } ;
 stageArg     = expr ;   (* a leading "." name is a field of the current item; an argument using
                            one is a function of the item.  Also in the first call of any "|>" step. *)
 subst        = "$(" , ( commandList | chainSource , pipeTail ) , ")" ;
-group        = "path" | "json" | "toml" | "yaml" | "xml" | "time" | "math" | "sys" | "cli" | "bytes" | "term" ;
+group        = "path" | "json" | "toml" | "yaml" | "xml" | "time" | "math" | "sys" | "cli" | "bytes" | "term" | "ui" ;
 
 ifStmt       = "if" , condition , block , { "else" "if" , condition , block } , [ "else" , block ] ;
 loop         = [ name , ":" ] , ( whileStmt | forStmt ) ;
 whileStmt    = "while" , condition , block ;
 condition    = "(" , expr , ")"  |  commandList ;                (* a "{" word ends the command *)
 forStmt      = "for" , "(" , ( name "in" expr [ ".." expr ]
-                             | [ varDecl | assignment ] ";" [ expr ] ";" [ assignment ] ) , ")" , block ;
+                             | [ varDecl | assignment | expr ] ";" [ expr ] ";" [ assignment | expr ] ) , ")" , block ;
 fnDecl       = "fn" , name , "(" , [ params ] , ")" , block ;
 params       = param , { "," , param } , [ "," , restParam ] | restParam ;
 restParam    = "..." , name ;
@@ -71,13 +74,14 @@ arm          = ( pattern , { "," , pattern } | "else" ) , "=>" , ( block | expr 
 pattern      = "." name | expr [ ".." expr ] ;
 subshellStmt = "subshell" , block ;
 importStmt   = "import" , string , "as" , name ;
-block        = "{" , { statement-or-terminator } , "}" ;
+block        = "{" , { statement | terminator } , "}" ;
 
 (* ---- command mode ---- *)
 commandList  = pipeline , { ( "&&" | "||" ) , pipeline } , [ "&" ] ;
 pipeline     = [ "!" ] , command , { "|" , command } ;      (* "!" negates the status; never raises *)
 command      = { assignWord } , { word | redirect } ;                (* at least one word or redirect *)
-assignWord   = name , "=" , [ word ] ;      (* set for this command; with no command after, an ordinary word *)
+assignWord   = name , "=" , [ word ] ;      (* set for this command only.  A statement that is just
+                                              "name=value" is an assignment to a variable. *)
 redirect     = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "<<<" ) , word | "2>&1" ;
 word         = { wordPart } ;
 wordPart     = bareText | "'" text "'" | '"' , { dqPart } , '"'
@@ -88,7 +92,7 @@ wordPart     = bareText | "'" text "'" | '"' , { dqPart } , '"'
 (* Unquoted * ? [ ] in bareText make the word a glob. *)
 
 (* ---- expression mode ---- *)
-expr         = ternary ;
+expr         = ternary ;                                            (* or exprPipe, see the end *)
 ternary      = binary , [ "?" ternary ":" ternary ] ;
 binary       = unary , { binop , unary } ;                          (* precedence: SPEC 5.11 *)
 binop        = "||" | "&&" | "==" | "!=" | "=~" | "!~" | "<" | "<=" | ">" | ">="
@@ -110,7 +114,10 @@ int          = digit { digit | "_" } | "0x" hex { hex | "_" } | "0o" oct { oct |
 float        = digits "." digits [ exponent ] | digits exponent ;
 string       = '"' { dqPart } '"' | "'" text "'" | '"""' { dqPart | newline } '"""' ;
 dqPart       = text | escape | "$" name | "${" expr "}" | "$(" commandList ")" ;
-escape       = "\n" | "\t" | "\r" | "\0" | "\e" | "\\" | '\"' | "\$" | "\u{" hex+ "}" ;
+escape       = "\n" | "\t" | "\r" | "\0" | "\e" | "\\" | '\"' | "\$" | "\u{" hex+ "}"
+             | "\" newline ;                     (* joins the lines *)
 name         = ( letter | "_" ) , { letter | digit | "_" } ;
 
-(* value pipe, expression level, lowest precedence: expr , pipeTail *)
+(* The value pipe has the lowest precedence of all.  It may follow any
+   expression that is a whole value: an initializer, an argument, and so on. *)
+exprPipe     = expr , pipeTail ;

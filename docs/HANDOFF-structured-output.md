@@ -1,5 +1,11 @@
 # Handoff: structured (JSON) output across dksh, util-core and util-unix
 
+**Historical, 2026-12-08.** The dksh part is long done, differently from step B
+below: see `decisions/0003-structured-pipeline.md` and `docs/language.md`. dksh
+no longer has its own regex engine (it uses regex-zig), and the dksh branches
+named here are merged. The notes on util-core and util-unix were not checked
+again.
+
 Written 2026-11-14 for the next Claude (or human). Read this first, then
 `util-unix/docs/decisions/0007-json-output.md` (the rules) and
 `util-core/docs/decisions/0003-json-output.md` (how each command was done).

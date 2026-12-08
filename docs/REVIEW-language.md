@@ -4,6 +4,12 @@ Written 2026-12-07, for decisions by the owner. It covers what
 `PLAN-structured-pipeline.md` and `PLAN-terminal.md` need from the language.
 "Today" lines were checked on the `value-pipe` build; the rest is proposal.
 
+Status, 2026-12-08: acted on. Section A and the table of defaults are built
+(phases 2 to 5), and section B too, with slices and ranges written `a[0..2]` and
+`for (i in 0..n)` rather than `slice()` and `range()`. At the prompt,
+`command ls` and options about text give plain output. The text below is the
+record of the decisions and is not updated.
+
 ## Owner decision, 2026-12-07: structured output is the default
 
 For programs that support `--json`, dksh uses it by default, to give the kind
