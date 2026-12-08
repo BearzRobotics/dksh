@@ -1,0 +1,5 @@
+error: a producer cannot return a value; use `yield`, or `return` alone to end it
+ --> err_yield_return.dksh:3:5
+  |
+3 |     return 2
+  |     ^

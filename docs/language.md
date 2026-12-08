@@ -179,7 +179,7 @@ if (a < b) { print("block") } print("no separator needed after }")
   `while`, `for`, `fn`, `class`, `try`) needs no separator before the next.
 - Names are letters, digits and `_`, not starting with a digit.
 - Reserved words: `var const if else while for in fn class extends return
-  break continue try catch finally import as subshell true false null`.
+  break continue try catch finally import as subshell yield true false null`.
 - Source is UTF-8. A NUL byte in a script is an error.
 
 ---
@@ -204,7 +204,7 @@ A statement is classified by how it starts:
 
 | It starts with | It is |
 |---|---|
-| `var const if while for fn class return break continue try import subshell` | that construct |
+| `var const if while for fn class return yield break continue try import subshell` | that construct |
 | a declared name followed by `=`, `+=`, `-=`, `*=`, `/=`, `++` or `--` (or `.` / `[` right after the name) | an assignment |
 | a name immediately followed by `(` | a function call |
 | anything else | a command |
@@ -713,6 +713,59 @@ show Dakota | tr a-z A-Z   # SHOW: DAKOTA DFLT   -- its output works in pipeline
   prints, and its exit status is 0 unless it raises an error.
 - Inside a pipeline, or with a background `&`, the function runs in a forked
   child, so changes it makes to variables do not persist.
+
+### Producers: `yield`
+
+A function with `yield` in it is a **producer**. Calling it does not run it: it
+returns a **sequence**, and the body runs only as items are asked for. Each
+`yield` hands over one item and pauses there.
+
+```dksh
+fn numbers() {
+    var i = 0
+    while (true) {
+        yield i
+        i++
+    }
+}
+
+for (n in numbers()) {
+    if (n == 3) { break }        # stops the producer too
+    print(n)                     # 0 1 2
+}
+
+fn upTo(n) { for (i in 0..n) { yield i } }
+
+print(collect(upTo(4)))                                          # [0, 1, 2, 3]
+print(upTo(10) |> filter(x => x % 2 == 0) |> map(x => x * x) |> collect())   # [0, 4, 16, 36, 64]
+```
+
+- A sequence is read with `for` or `collect`. `map` and `filter` on a sequence
+  give another sequence and do no work until it is read.
+- A sequence can be read **once**. Call the producer again for a new one.
+- Arguments are bound at the call; the body runs later, so it sees the values
+  captured variables have then.
+- `return` with no value ends a producer. Returning a value is an error.
+- Leaving the loop early (`break`, `return`, an error, `exit`) stops the
+  producer: its `finally` blocks run, and `catch` does not see the stop. It
+  cannot `yield` while stopping.
+- An error inside a producer reaches the loop that reads it.
+- Methods can be producers (`init` cannot). `yield` is not allowed in
+  `subshell`.
+- A producer gives values, not output, so it cannot be run as a command or put
+  in a `|` pipeline.
+
+```dksh
+fn lines(path) {
+    try {
+        for (line in readLines(path)) { yield trim(line) }
+    } finally {
+        print("done with ${path}")
+    }
+}
+
+for (line in lines("/etc/hostname")) { print(line); break }
+```
 
 ---
 
@@ -1350,8 +1403,9 @@ var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh
 | `pop(arr)` | remove and return the last element (error if empty) |
 | `keys(map)`, `values(map)` | arrays of keys / values, in order |
 | `sort(arr, cmp = null)` | new sorted array; default order for numbers or strings; `cmp(a, b)` returns a negative, zero or positive int |
-| `map(arr, fn)` | new array of `fn(x)` for each element |
-| `filter(arr, fn)` | elements for which `fn(x)` is `true` |
+| `map(arr, fn)` | new array of `fn(x)` for each element; on a sequence, a lazy sequence |
+| `filter(arr, fn)` | elements for which `fn(x)` is `true`; on a sequence, a lazy sequence |
+| `collect(v)` | all items of a sequence as an array (a copy, for an array) |
 
 ### Strings
 

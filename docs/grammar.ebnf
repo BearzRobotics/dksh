@@ -7,7 +7,7 @@ terminator   = newline | ";" ;
 (* A statement that ends in "}" needs no terminator before the next one. *)
 
 statement    = varDecl | assignment | ifStmt | whileStmt | forStmt | fnDecl
-             | classDecl | returnStmt | tryStmt | subshellStmt | importStmt
+             | classDecl | returnStmt | yieldStmt | tryStmt | subshellStmt | importStmt
              | "break" | "continue" | callStmt | commandList ;
 
 varDecl      = ( "var" | "const" ) , name , "=" , expr ;
@@ -27,7 +27,8 @@ restParam    = "..." , name ;
 param        = name , [ "=" , expr ] ;
 classDecl    = "class" , name , [ "extends" , name ] , "{" , { classMember , { terminator } } , "}" ;
 classMember  = "var" , name , "=" , expr | fnDecl ;
-returnStmt   = "return" , [ expr ] ;
+returnStmt   = "return" , [ expr ] ;             (* no expr in a function that yields *)
+yieldStmt    = "yield" , expr ;                  (* only inside a function, not in subshell *)
 tryStmt      = "try" , block , [ "catch" , "(" , name , ")" , block ] , [ "finally" , block ] ;   (* at least one of catch / finally *)
 subshellStmt = "subshell" , block ;
 importStmt   = "import" , string , "as" , name ;

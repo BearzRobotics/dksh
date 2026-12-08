@@ -1,0 +1,49 @@
+0
+1
+2
+[0, 1, 2, 3] sequence <sequence count>
+nothing made yet
+make 0
+make 1
+got 10
+make 2
+make 3
+got 30
+[2, 3] [1, 2]
+cleanup
+cleanup
+101
+cleanup
+consumer failed
+[1, 2, 3, 4]
+0 0
+0 1
+1 0
+1 1
+[0, 1, []] [0, ["a", "b"]]
+[1]
+1
+boom 53 ["bad", "use"]
+this sequence has already been used; call the producer again for a new one
+this sequence has already been used; call the producer again for a new one
+this sequence has already been used; call the producer again for a new one
+stack overflow: calls nested more than 600 deep
+stack overflow: calls nested more than 600 deep
+more than 600 map/filter layers on one sequence
+cannot yield while the producer is being stopped
+len() does not apply to sequence
+first argument must be an array, got a sequence; use collect() first
+cannot convert sequence to JSON
+sequence cannot be used as an argument
+`count` gives values, not output; use `for` or collect()
+`count` gives values, not output; use `for` or collect()
+a trap handler cannot use `yield`
+from-capture
+child 0
+child 1
+piped
+after
+parent 0
+parent 1
+cleanup
+exit trap

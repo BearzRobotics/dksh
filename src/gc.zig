@@ -10,8 +10,8 @@
 //! - One large `mmap` reservation carved into 64 KiB pages.
 //! - Small objects (<= 32 KiB) live in pages of one size class each; larger
 //!   objects take whole page runs.
-//! - Roots are the machine stack, callee-saved registers and the writable
-//!   data segments. Any aligned word that points into a live object keeps it
+//! - Roots are the machine stack, the stack of every unfinished producer
+//!   (coro.zig), callee-saved registers and the writable data segments. Any aligned word that points into a live object keeps it
 //!   alive (interior pointers count).
 //! - Every allocation gets one spare byte, so a one-past-the-end pointer left
 //!   in a register by the optimizer still points inside its object.
@@ -19,6 +19,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const linux = std.os.linux;
+const coro = @import("coro.zig");
 const Alignment = std.mem.Alignment;
 
 const page_shift = 16;
@@ -384,7 +385,9 @@ noinline fn markRoots() void {
     var regs: [16]usize = @splat(0);
     spillRegisters(&regs);
     const sp = @intFromPtr(&regs);
-    if (stack_top > sp) scanRange(sp, stack_top);
+    const top = if (coro.current == &coro.main_stack) stack_top else coro.current.top();
+    if (top > sp) scanRange(sp, top);
+    coro.scanSuspended(stack_top, scanRange);
     scanDataSegments();
     drainMarks();
 }

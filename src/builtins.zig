@@ -11,6 +11,7 @@ const glob = @import("glob.zig");
 const format = @import("format.zig");
 const time = @import("time.zig");
 const value = @import("value.zig");
+const seq = @import("seq.zig");
 const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
 const json = @import("json.zig");
@@ -355,6 +356,7 @@ const natives = [_]value.Native{
     native("sort", 1, 2, nSort),
     native("map", 2, 2, nMap),
     native("filter", 2, 2, nFilter),
+    native("collect", 1, 1, nCollect),
     native("substr", 3, 3, nSubstr),
     native("byteLen", 1, 1, nByteLen),
     native("byteSlice", 3, 3, nByteSlice),
@@ -418,6 +420,7 @@ fn needInt(ip: *Interp, v: Value, span: Span, what: []const u8) Error!i64 {
 }
 
 fn needArray(ip: *Interp, v: Value, span: Span, what: []const u8) Error!*value.Array {
+    if (v == .seq) return ip.raise(span, "{s} must be an array, got a sequence; use collect() first", .{what});
     if (v != .array) return ip.raise(span, "{s} must be an array, got {s}", .{ what, v.typeName() });
     return v.array;
 }
@@ -665,7 +668,26 @@ fn nSort(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .array = out };
 }
 
+fn needCallable(ip: *Interp, f: Value, span: Span) Error!void {
+    switch (f) {
+        .func, .native, .bound, .class => {},
+        else => return ip.raise(span, "{s} is not callable", .{f.typeName()}),
+    }
+}
+
+fn nCollect(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return switch (args[0]) {
+        .seq => |q| seq.collect(ip, q, span),
+        .array => |a| value.arrayOf(a.items.items),
+        else => ip.raise(span, "collect() needs a sequence or an array, got {s}", .{args[0].typeName()}),
+    };
+}
+
 fn nMap(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] == .seq) {
+        try needCallable(ip, args[1], span);
+        return seq.layer(ip, .map, args[0].seq, args[1], span);
+    }
     const a = try needArray(ip, args[0], span, "first argument");
     const out = Value.newArray();
     for (a.items.items) |item| out.items.append(mem.gpa, try ip.callValue(args[1], &.{item}, span)) catch @panic("out of memory");
@@ -673,6 +695,10 @@ fn nMap(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nFilter(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] == .seq) {
+        try needCallable(ip, args[1], span);
+        return seq.layer(ip, .filter, args[0].seq, args[1], span);
+    }
     const a = try needArray(ip, args[0], span, "first argument");
     const out = Value.newArray();
     for (a.items.items) |item| {
@@ -901,6 +927,9 @@ fn nTrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
         return ip.raise(span, "a trap handler must be a function or null, got {s}", .{handler.typeName()});
     }
     // Checked here, so the mistake is reported where it was made.
+    if (handler == .func and handler.func.decl.is_producer) {
+        return ip.raise(span, "a trap handler cannot use `yield`", .{});
+    }
     if (handler == .func) {
         const params = handler.func.decl.params;
         var required: usize = 0;

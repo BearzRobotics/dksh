@@ -314,6 +314,11 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
             }
             w(o, ")", .{});
         },
+        .yield_ => |e| {
+            w(o, "(yield ", .{});
+            expr(o, e);
+            w(o, ")", .{});
+        },
         .break_ => w(o, "(break)", .{}),
         .continue_ => w(o, "(continue)", .{}),
         .try_ => |t| {

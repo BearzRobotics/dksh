@@ -10,7 +10,7 @@ seed = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(1 << 30)
 rnd = random.Random(seed)
 seeds = [open(f, "rb").read() for f in glob.glob(os.path.join(root, "tests/spec/*.dksh"))]
 tokens = [b"{", b"}", b"(", b")", b"[", b"]", b'"', b"'", b'"""', b"$(", b"@(", b"${", b"\\", b"|", b"&", b"&&",
-          b"||", b";", b"\n", b">", b"<", b"<<<", b"2>&1", b"=", b"==", b"=~", b"fn ", b"if ", b"class ", b"var ",
+          b"||", b";", b"\n", b">", b"<", b"<<<", b"2>&1", b"=", b"==", b"=~", b"fn ", b"yield ", b"subshell ", b"fn g() { yield 1 }\n", b"if ", b"class ", b"var ",
           b"for (", b"while ", b"try {", b"catch (e) {", b"import ", b"extends ", b"#", b"\x00", b"\xff", b"\xc3",
           b"0x", b"1e", b"..", b"...", b"=>", b"x => ", b"(a, ...b) => ", b"[1..", b"command ", b"?", b":", b"super.", b"self.", b"status(", b"~", b"*", b"@x", b"$x"]
 

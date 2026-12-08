@@ -22,7 +22,7 @@ the help text, `edit` and the terminal work fall is proposed.
 | # | Phase | Content | Plan |
 |---|---|---|---|
 | 1 | Errors and strings (done, 0.1.0) | color, call stack, expanded command, exit status, trace, two bugs; strings count characters | debugging |
-| 2 | Streaming | lazy sequence, `yield` | interpreter, stages |
+| 2 | Streaming (done) | lazy sequence, `yield` | interpreter, stages |
 | 3 | Language, library, TOML, help, `edit` | `enum`, `switch`, labels, error classes, bit operators, the script conveniences, date type, grouped functions, `pub`, TOML and JSON, `env` removal and per-command settings, `sys.user`, pipeline statuses, one embedded source of help text, `help` as text, `edit` | stdlib, terminal |
 | 4 | Structured pipeline | commands into `|>`, description files, `$( )` records, `.field`, first stages, JSON and CSV, misspelt field check, `jobs`, `history` and `type` as records, history saving time, folder and status | stages |
 | 5 | Tables and formats | tables by default, `width()`, YAML, XML | stages, review |

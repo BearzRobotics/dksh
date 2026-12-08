@@ -25,7 +25,7 @@ pub const Diag = struct { message: []const u8, span: Span };
 pub var diag: Diag = .{ .message = "", .span = .{} };
 
 const keywords = [_][]const u8{
-    "var", "const", "if", "while", "for", "fn", "class", "return", "break", "continue", "try", "import", "subshell",
+    "var", "const", "if", "while", "for", "fn", "class", "return", "break", "continue", "try", "import", "subshell", "yield",
 };
 
 fn oom() noreturn {
@@ -43,6 +43,9 @@ pub const Parser = struct {
     /// Open `(` `[` `{` in expression mode: newlines are insignificant there.
     nest: u32 = 0,
     scopes: std.ArrayList(std.StringHashMapUnmanaged(void)) = .empty,
+    /// The function body being parsed.
+    func: struct { active: bool = false, yields: bool = false, value_return: ?usize = null } = .{},
+    subshells: u32 = 0,
 
     pub fn init(file: u16) Parser {
         var p: Parser = .{ .src = source.get(file).text, .file = file };
@@ -271,6 +274,7 @@ pub const Parser = struct {
             if (std.mem.eql(u8, id, "fn") and spaced) return p.parseFnStmt();
             if (std.mem.eql(u8, id, "class") and spaced) return p.parseClass();
             if (std.mem.eql(u8, id, "return") and (spaced or after == 0 or after == '\n' or after == ';' or after == '}')) return p.parseReturn();
+            if (std.mem.eql(u8, id, "yield") and (spaced or after == 0 or after == '\n' or after == ';' or after == '}' or after == '(')) return p.parseYield();
             if (std.mem.eql(u8, id, "break") and !isIdentChar(after) and after != '-') {
                 p.pos += id.len;
                 return .{ .span = p.span(start), .kind = .break_ };
@@ -283,6 +287,8 @@ pub const Parser = struct {
             if (std.mem.eql(u8, id, "import") and spaced) return p.parseImport();
             if (std.mem.eql(u8, id, "subshell") and (spaced or after == '{' or after == '\n')) {
                 p.pos += id.len;
+                p.subshells += 1;
+                defer p.subshells -= 1;
                 const body = try p.parseBlock();
                 return .{ .span = p.span(start), .kind = .{ .subshell = body } };
             }
@@ -517,9 +523,22 @@ pub const Parser = struct {
         const saved_nest = p.nest;
         p.nest = 0;
         defer p.nest = saved_nest;
+        const outer = p.func;
+        const outer_subshells = p.subshells;
+        p.func = .{ .active = true };
+        p.subshells = 0;
+        defer {
+            p.func = outer;
+            p.subshells = outer_subshells;
+        }
         const body = try p.parseBlock();
+        const is_producer = p.func.yields;
+        if (is_producer) {
+            if (p.func.value_return) |where| return p.fail(where, "a producer cannot return a value; use `yield`, or `return` alone to end it", .{});
+            if (is_method and std.mem.eql(u8, name, "init")) return p.fail(start, "`init` cannot use `yield`", .{});
+        }
         const d = mem.gpa.create(ast.FnDecl) catch oom();
-        d.* = .{ .span = p.span(start), .name = name, .params = params, .body = body };
+        d.* = .{ .span = p.span(start), .name = name, .params = params, .body = body, .is_producer = is_producer };
         return d;
     }
 
@@ -589,8 +608,24 @@ pub const Parser = struct {
         p.skipWs();
         var e: ?*Expr = null;
         const c = p.peekc();
-        if (!(p.eof() or c == '\n' or c == ';' or c == '}')) e = try p.parseExpr();
+        if (!(p.eof() or c == '\n' or c == ';' or c == '}')) {
+            e = try p.parseExpr();
+            if (p.func.value_return == null) p.func.value_return = start;
+        }
         return .{ .span = p.span(start), .kind = .{ .return_ = e } };
+    }
+
+    fn parseYield(p: *Parser) ParseError!Stmt {
+        const start = p.pos;
+        if (!p.func.active) return p.fail(start, "`yield` is only allowed inside a function", .{});
+        if (p.subshells > 0) return p.fail(start, "`yield` is not allowed inside `subshell`", .{});
+        p.pos += 5;
+        p.skipWs();
+        const c = p.peekc();
+        if (p.eof() or c == '\n' or c == ';' or c == '}') return p.fail(p.pos, "`yield` needs a value", .{});
+        const e = try p.parseExpr();
+        p.func.yields = true;
+        return .{ .span = p.span(start), .kind = .{ .yield_ = e } };
     }
 
     fn parseTry(p: *Parser) ParseError!Stmt {

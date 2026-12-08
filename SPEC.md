@@ -191,7 +191,7 @@ program     = { statement terminator } ;
 terminator  = newline | ";" ;
 
 statement   = varDecl | assignment | ifStmt | whileStmt | forStmt
-            | fnDecl | classDecl | returnStmt | tryStmt | importStmt
+            | fnDecl | classDecl | returnStmt | yieldStmt | tryStmt | importStmt
             | "break" | "continue" | callStmt | commandList ;
 
 varDecl     = ( "var" | "const" ) name "=" expr ;
@@ -224,6 +224,7 @@ redirect    = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "2>&1" | "<<<" ) word ;
 | `map` | `{"key": 1, name: 2}` | Insertion-ordered. Bare keys are strings. |
 | `fn` | `fn(x) { … }` | First-class, closures capture by reference. |
 | `regex` | `regex('^\d+$')` | A compiled regular expression (5.12). |
+| sequence | from a producer | Lazy; read once (5.7). |
 | object | `Point(1, 2)` | An instance of a class (5.9). |
 
 Positions and lengths of strings are in characters: Unicode code points, with
@@ -300,6 +301,11 @@ greet Dakota Howdy | tr a-z A-Z           # called as a command
   whatever it prints, and its exit status is 0 unless it raises an error.
   This is what lets functions sit in pipelines.
 - Functions are closures and can be stored in variables, arrays and maps.
+- A function containing `yield` is a **producer**: calling it returns a lazy
+  sequence, read once by `for` or `collect()`; `map` and `filter` on a sequence
+  stay lazy. Leaving the loop early stops the producer and runs its `finally`
+  blocks. It may only `return` without a value, and cannot be run as a command.
+  See `docs/decisions/0001-producers.md`.
 - A last parameter written `...name` collects the remaining arguments into
   an array.
 - An arrow is a short anonymous function that returns one expression:
@@ -595,7 +601,7 @@ rest of the language.
 | Regex | `regex(pattern, flags)` and its methods (5.12) |
 | Input | `readLine(prompt = "")`, `readPassword(prompt = "")` |
 | Types | `type(v)`, `int(v)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
-| Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)` |
+| Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)`, `collect(seq)` |
 | Strings | `substr(s, start, length)`, `byteLen(s)`, `byteSlice(s, start, length)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `baseName(p)`, `dirName(p)`, `glob(pattern)` |
 | System | `cwd()`, `hostName()`, `pid()`, `shortPath(p)`, `date(format = "%Y-%m-%d %H:%M:%S")`, `exit(status = 0)`, `error(message)`, `status(cmd)` |

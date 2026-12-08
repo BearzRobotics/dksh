@@ -345,6 +345,11 @@ fn stmtNode(s: *const ast.Stmt) *Node {
             if (r) |e| k.add(exprNode(e));
             break :blk k;
         },
+        .yield_ => |e| blk: {
+            const k = node("yield", .{});
+            k.add(exprNode(e));
+            break :blk k;
+        },
         .break_ => node("break", .{}),
         .continue_ => node("continue", .{}),
         .try_ => |t| blk: {

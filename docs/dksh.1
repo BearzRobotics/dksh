@@ -89,7 +89,7 @@ Executing a script as a command (./backup.sh, or by name from PATH) is the same:
 .PP
 There are two modes with fixed rules. Expression mode is used inside the parentheses of if, while and for; after = in var, const and assignments and after return; inside ${...}; inside the parentheses of a function call; and inside [...] and {...} literals. Command mode is used everywhere else.
 .PP
-A statement is classified by how it starts: a keyword (var const if while for fn class return break continue try import subshell) starts that construct; a declared name followed by = += \-= *= /= ++ or \-\- (or a . or [ right after it) is an assignment; a name immediately followed by ( is a function call; anything else is a command. Assigning to a name that was never declared is an error, never a command.
+A statement is classified by how it starts: a keyword (var const if while for fn class return yield break continue try import subshell) starts that construct; a declared name followed by = += \-= *= /= ++ or \-\- (or a . or [ right after it) is an assignment; a name immediately followed by ( is a function call; anything else is a command. Assigning to a name that was never declared is an error, never a command.
 .PP
 .nf
 .RS 4
@@ -105,7 +105,7 @@ if (x > 3) { echo big } # '>' is "greater than"
 .PP
 A comment runs from # to the end of the line. Statements end at a newline or ;. A backslash at the end of a line continues it, and newlines are ignored inside (), [] and {}. A statement that ends in } needs no separator before the next one.
 .PP
-Reserved words: var const if else while for in fn class extends return break continue try catch finally import as subshell true false null.
+Reserved words: var const if else while for in fn class extends return break continue try catch finally import as subshell yield true false null.
 .SH VALUES
 .TP
 \fBnull, bool\fR
@@ -234,6 +234,13 @@ x[a..b], x[a..] and x[..b] copy part of an array or string. The end is not inclu
 .SH FUNCTIONS
 .PP
 fn name(params) { ... }. A last parameter written ...name collects the remaining arguments into an array. x => expr and (a, b) => expr are short anonymous functions that return the expression. Parameters may have defaults, which can use earlier parameters. A wrong number of arguments is an error. A function without return returns null. Functions are values, are hoisted within their block, and close over their variables by reference. Calls nested deeper than 600 raise a stack overflow error.
+.SS Producers
+A function containing yield is a producer: calling it returns a sequence, and the body runs only as items are asked for. A sequence is read once, with for or collect(); map and filter on a sequence stay lazy. Leaving the loop early stops the producer and runs its finally blocks. A producer may return only without a value, and cannot be run as a command.
+.PP
+.nf
+fn numbers() { var i = 0; while (true) { yield i; i++ } }
+for (n in numbers()) { if (n == 3) { break }; print(n) }
+.fi
 .PP
 A function can be called as an expression, or as a command: then every argument is a string, its output is whatever it prints, and its status is 0 unless it raises an error. This lets functions sit in pipelines; inside a pipeline or a background job a function runs in a forked child, so its variable changes do not persist.
 .PP

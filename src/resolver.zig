@@ -139,6 +139,7 @@ const Resolver = struct {
             .fn_decl => |d| r.function(d, false),
             .class_decl => |c| r.class(c),
             .return_ => |e| if (e) |x| r.expr(x),
+            .yield_ => |e| r.expr(e),
             .break_, .continue_ => {},
             .try_ => |t| {
                 r.block(t.body);

@@ -6,6 +6,7 @@ const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const regex = @import("regex.zig");
 const Interp = @import("interp.zig").Interp;
+const Seq = @import("seq.zig").Seq;
 
 pub const Error = error{
     /// A dksh error is pending in `Interp.err`.
@@ -121,6 +122,7 @@ pub const Value = union(enum) {
     regex: *regex.Regex,
     object: *Object,
     class: *Class,
+    seq: *Seq,
 
     pub fn newStr(s: []const u8) Value {
         return .{ .str = mem.dupe(s) };
@@ -151,6 +153,7 @@ pub const Value = union(enum) {
             .regex => "regex",
             .object => |o| o.class.name,
             .class => "class",
+            .seq => "sequence",
         };
     }
 };
@@ -216,6 +219,7 @@ pub fn display(buf: *std.ArrayList(u8), v: Value, quote_strings: bool) void {
         .regex => |r| buf.print(mem.gpa, "<regex {s}>", .{r.pattern}) catch {},
         .object => |o| buf.print(mem.gpa, "<{s} object>", .{o.class.name}) catch {},
         .class => |c| buf.print(mem.gpa, "<class {s}>", .{c.name}) catch {},
+        .seq => |q| buf.print(mem.gpa, "<sequence {s}>", .{q.name()}) catch {},
     }
 }
 
@@ -265,6 +269,7 @@ pub fn equal(a: Value, b: Value) bool {
         .regex => |x| return b == .regex and b.regex == x,
         .object => |x| return b == .object and b.object == x,
         .class => |x| return b == .class and b.class == x,
+        .seq => |x| return b == .seq and b.seq == x,
     }
 }
 

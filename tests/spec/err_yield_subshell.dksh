@@ -1,0 +1,3 @@
+fn f() {
+    subshell { yield 1 }
+}

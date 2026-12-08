@@ -1,0 +1,107 @@
+# yield: a function that produces items as they are asked for
+fn count(n) { for (i in 0..n) { yield i } }
+for (x in count(3)) { print(x) }
+print(collect(count(4)), type(count(1)), count(2))
+
+# map and filter stay lazy on a sequence, and are unchanged on arrays
+fn natural() { var i = 0; while (true) { print("make", i); yield i; i++ } }
+var odd = natural() |> filter(n => n % 2 == 1) |> map(n => n * 10)
+print("nothing made yet")
+for (x in odd) {
+    print("got", x)
+    if (x == 30) { break }
+}
+print(map([1, 2], x => x + 1), collect([1, 2]))
+
+# stopping early runs finally; catch does not see it
+fn guarded() {
+    try {
+        try { yield 1; yield 2 } catch (e) { print("not here") }
+    } finally { print("cleanup") }
+    print("not reached when stopped")
+}
+for (x in guarded()) { break }
+fn firstOf() { for (x in guarded()) { return x + 100 } }
+print(firstOf())
+try { for (x in guarded()) { error("consumer failed") } } catch (e) { print(e.message) }
+
+# nested, recursive and method producers
+class Tree {
+    var v = 0
+    var kids = []
+    fn init(v, kids) { self.v = v; self.kids = kids }
+    fn walk() {
+        yield self.v
+        for (k in self.kids) { for (x in k.walk()) { yield x } }
+    }
+}
+print(collect(Tree(1, [Tree(2, [Tree(3, [])]), Tree(4, [])]).walk()))
+for (a in count(2)) { for (b in count(2)) { print(a, b) } }
+
+# arguments are bound when the producer is called
+var n = 2
+fn upTo(limit = n, ...rest) { for (i in 0..limit) { yield i }; yield rest }
+var s = upTo()
+n = 5
+print(collect(s), collect(upTo(1, "a", "b")))
+
+# return alone ends a producer
+fn two() { yield 1; return; yield 2 }
+print(collect(two()))
+
+# errors inside a producer reach the consumer
+fn bad() { yield 1; error("boom") }
+fn use() { for (x in bad()) { print(x) } }
+try { use() } catch (e) { print(e.message, e.line, map(e.stack, f => f.function)) }
+
+# a sequence is used once
+var once = count(2)
+collect(once)
+try { collect(once) } catch (e) { print(e.message) }
+var src = count(2)
+var a = map(src, x => x)
+var b = map(src, x => x)
+collect(a)
+try { collect(b) } catch (e) { print(e.message) }
+var self_ = null
+fn loop() { for (x in self_) { yield x } }
+self_ = loop()
+try { collect(self_) } catch (e) { print(e.message) }
+
+# limits are ordinary errors
+fn deep(n) { for (x in deep(n + 1)) { yield x } }
+try { collect(deep(0)) } catch (e) { print(e.message) }
+fn rec(n) { return rec(n + 1) }
+fn inside() { yield rec(0) }
+try { collect(inside()) } catch (e) { print(e.message) }
+var layers = count(1)
+try { for (i in 0..1000) { layers = map(layers, x => x) } } catch (e) { print(e.message) }
+fn stubborn() { try { yield 1 } finally { yield 2 } }
+try { for (x in stubborn()) { break } } catch (e) { print(e.message) }
+
+# where a sequence does not fit
+try { len(count(1)) } catch (e) { print(e.message) }
+try { join(count(1), ",") } catch (e) { print(e.message) }
+try { jsonStringify(count(1)) } catch (e) { print(e.message) }
+try { echo $once } catch (e) { print(e.message) }
+try { count 3 } catch (e) { print(e.message) }
+try { count | cat } catch (e) { print(e.message) }
+try { trap("INT", fn(sig) { yield 1 }) } catch (e) { print(e.message) }
+
+# producers around forked parts
+fn shells() {
+    yield $(echo from-capture)
+    subshell { for (x in count(2)) { print("child", x) } }
+    echo piped | cat
+    yield "after"
+}
+for (x in shells()) { print(x) }
+for (x in count(2)) {
+    subshell { exit(0) }
+    var inner = $(echo $x)
+    print("parent", inner)
+}
+
+# exit inside a loop still cleans the producer up
+trap("EXIT", fn(sig) { print("exit trap") })
+for (x in guarded()) { exit(3) }

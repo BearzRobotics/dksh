@@ -1,0 +1,5 @@
+error: `yield` is not allowed inside `subshell`
+ --> err_yield_subshell.dksh:2:16
+  |
+2 |     subshell { yield 1 }
+  |                ^

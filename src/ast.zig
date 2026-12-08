@@ -117,6 +117,8 @@ pub const FnDecl = struct {
     name: []const u8,
     params: []const Param,
     body: []const Stmt,
+    /// The body has a `yield`: calling it gives a sequence.
+    is_producer: bool = false,
 };
 
 pub const FieldDecl = struct { name: []const u8, init: *Expr, span: Span };
@@ -151,6 +153,7 @@ pub const Stmt = struct {
         fn_decl: *FnDecl,
         class_decl: *ClassDecl,
         return_: ?*Expr,
+        yield_: *Expr,
         break_,
         continue_,
         try_: struct { body: []const Stmt, name: []const u8, handler: ?[]const Stmt, finally_: ?[]const Stmt },

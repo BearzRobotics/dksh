@@ -65,7 +65,7 @@ const Ctx = struct {
     known: std.StringHashMapUnmanaged(bool) = .empty,
 };
 
-const keyword_list = [_][]const u8{ "var", "const", "if", "else", "while", "for", "fn", "class", "return", "break", "continue", "try", "catch", "finally", "import", "subshell", "extends", "in" };
+const keyword_list = [_][]const u8{ "var", "const", "if", "else", "while", "for", "fn", "class", "return", "break", "continue", "try", "catch", "finally", "import", "subshell", "extends", "in", "yield" };
 
 fn commandExists(ctx: *Ctx, word: []const u8) bool {
     if (ctx.known.get(word)) |v| return v;

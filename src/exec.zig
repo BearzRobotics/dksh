@@ -299,6 +299,10 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
     if (target == .missing) {
         if (searchPath(ip, name)) |p| target = .{ .external = p };
     }
+    if (target == .func and target.func.decl.is_producer) {
+        closeRedirs(redirs.items);
+        return ip.raise(cmd.words[0].span, "`{s}` gives values, not output; use `for` or collect()", .{name});
+    }
     // A command that cannot be found is always an error, except inside status().
     if (target == .missing and ip.status_depth == 0) {
         if (std.mem.indexOfScalar(u8, name, '/') != null and sys.kindOf(mem.gpa, name) != .none) {

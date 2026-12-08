@@ -1,0 +1,5 @@
+error: `yield` is only allowed inside a function
+ --> err_yield_outside.dksh:2:1
+  |
+2 | yield 1
+  | ^

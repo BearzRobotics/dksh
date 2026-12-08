@@ -15,6 +15,7 @@ const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
 const signals = @import("signals.zig");
 const chars = @import("text.zig");
+const seq = @import("seq.zig");
 
 const Value = value.Value;
 const Env = value.Env;
@@ -31,7 +32,7 @@ pub const ErrInfo = struct {
     stack: []const source.Frame = &.{},
 };
 
-const max_depth = 600;
+pub const max_depth = 600;
 
 pub const Interp = struct {
     /// Holds `env` and `args`; parent of every script and module scope.
@@ -52,6 +53,8 @@ pub const Interp = struct {
     /// True in a forked child (never owns the terminal or the job table).
     in_child: bool = false,
     depth: u32 = 0,
+    /// The producer now running, if any.
+    gen: ?*seq.Gen = null,
     /// Active calls and imports, outermost first.
     frames: std.ArrayList(source.Frame) = .empty,
     /// Set in a `$( )` child: remember the failed command's text for the parent.
@@ -291,6 +294,7 @@ pub const Interp = struct {
                     return;
                 }
                 switch (it) {
+                    .seq => |q| try ip.forSequence(f.name, q, f.iter.span, f.body, env),
                     .array => |arr| {
                         var i: usize = 0;
                         while (i < arr.items.items.len) : (i += 1) {
@@ -343,6 +347,7 @@ pub const Interp = struct {
                 ip.ret = if (r) |e| try ip.eval(e, env) else .null_;
                 return error.Return;
             },
+            .yield_ => |e| try seq.yield(ip, try ip.eval(e, env), s.span),
             .break_ => return error.Break,
             .continue_ => return error.Continue,
             .try_ => |t| {
@@ -378,6 +383,28 @@ pub const Interp = struct {
             },
             .block => |b| try ip.execBlock(b, env),
         }
+    }
+
+    /// `for` over a lazy sequence: every way out of the loop stops it.
+    fn forSequence(ip: *Interp, name: []const u8, q: *seq.Seq, span: Span, body: []const Stmt, env: *Env) Error!void {
+        try seq.begin(ip, q, span);
+        while (true) {
+            const item = seq.next(ip, q, span) catch |e| {
+                try seq.close(ip, q, span);
+                return e;
+            };
+            const scope = Env.create(env);
+            scope.declare(name, item orelse break, false);
+            ip.execStmts(body, scope) catch |e| switch (e) {
+                error.Break => break,
+                error.Continue => continue,
+                else => {
+                    try seq.close(ip, q, span);
+                    return e;
+                },
+            };
+        }
+        try seq.close(ip, q, span);
     }
 
     fn errorMap(ip: *Interp) Value {
@@ -853,6 +880,8 @@ pub const Interp = struct {
             if (args.len > params.len) rest.items.appendSlice(mem.gpa, args[params.len..]) catch @panic("out of memory");
             scope.declare(all[all.len - 1].name, .{ .array = rest }, false);
         }
+        // A producer runs later, as its items are asked for.
+        if (f.decl.is_producer) return seq.producer(ip, f, scope, span);
         ip.ret = .null_;
         ip.execStmts(f.decl.body, scope) catch |e| switch (e) {
             error.Return => {

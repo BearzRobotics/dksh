@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Producers: a function with `yield` returns a lazy sequence, read by `for` or
+  the new `collect()`; `map` and `filter` on a sequence stay lazy.
+- **Breaking:** `yield` is now a reserved word.
+
 ## 0.1.0
 
 - **Breaking:** strings are counted in characters, not bytes: `len`, `s[i]`,
