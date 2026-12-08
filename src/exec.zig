@@ -14,6 +14,7 @@ const value = @import("value.zig");
 const builtins = @import("builtins.zig");
 const jobs = @import("jobs.zig");
 const structured = @import("structured.zig");
+const feed = @import("feed.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -640,6 +641,15 @@ pub const Spawned = struct {
     /// Set when the last command was asked for JSON.
     desc: ?structured.Description,
     name: []const u8,
+    /// The last command's output comes to the shell; else it goes where the
+    /// shell's does.
+    capture: bool = true,
+    /// Already waited for.
+    done: bool = false,
+    /// Records were given to the first command.
+    fed_files: bool = false,
+    /// Runs still to come, when records are more than one run takes.
+    runs: []const []const []const u8 = &.{},
 };
 
 /// A bare word before `|>` is a program, whatever else has that name.
@@ -656,13 +666,15 @@ fn hintSource(ip: *Interp, cmd: ast.Command, env: *Env) Error!void {
 
 /// Start `cl` with its output readable by the shell. The last command skips
 /// functions and, when a description file applies, is asked for JSON. `input`
-/// is the first command's standard input, or -1 to leave it alone.
-pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sys.fd_t) Error!Spawned {
+/// is the first command's standard input, or -1 to leave it alone; `files`
+/// are given to the first command (see feed.zig).
+pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sys.fd_t, files: ?[]const []const u8, span: Span, wanted: bool) Error!Spawned {
     const cmds = cl.first.cmds;
+    const fed = input >= 0 or files != null;
     try hintSource(ip, cmds[cmds.len - 1], env);
     const stages = mem.gpa.alloc(Stage, cmds.len) catch @panic("out of memory");
     for (cmds, 0..) |c, i| {
-        stages[i] = try prepare(ip, c, env, true, i + 1 == cmds.len);
+        stages[i] = try prepare(ip, c, env, true, i + 1 == cmds.len or (fed and i == 0));
         if (stages[i].target == .missing) {
             for (stages[0 .. i + 1]) |st| closeRedirs(st.redirs);
             return ip.raiseCommand(c.span, 127, stages[i].argv, "command not found: {s}", .{stages[i].argv[0]});
@@ -671,20 +683,48 @@ pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sy
 
     const last = &stages[stages.len - 1];
     var desc: ?structured.Description = null;
-    if (last.target == .external) {
+    if (last.target == .external and wanted) {
         desc = structured.describe(ip, last.argv[0], last.target.external);
+        if (desc) |d| if (d.json_args == null) {
+            desc = null;
+        };
         if (desc) |d| {
             const at: usize = if (d.at_end) last.argv.len else 1;
-            last.argv = std.mem.concat(mem.gpa, []const u8, &.{ last.argv[0..at], d.json_args, last.argv[at..] }) catch @panic("out of memory");
-            if (ip.trace) traceCommand(ip, last.span, last.sets, last.argv);
+            last.argv = std.mem.concat(mem.gpa, []const u8, &.{ last.argv[0..at], d.json_args.?, last.argv[at..] }) catch @panic("out of memory");
         }
     }
 
+    var in = input;
+    var rest: []const []const []const u8 = &.{};
+    var records: sys.fd_t = -1;
+    defer if (records >= 0) sys.close(records);
+    if (files) |list| {
+        const plan = feed.plan(ip, stages[0].argv, if (stages[0].target == .external) stages[0].target.external else null, list, span) catch |e| {
+            for (stages) |st| closeRedirs(st.redirs);
+            return e;
+        };
+        stages[0].argv = plan.runs[0];
+        rest = plan.runs[1..];
+        records = plan.input;
+        in = plan.input;
+    }
+    var spawned: Spawned = .{ .fd = -1, .pids = &.{}, .stages = stages, .desc = desc, .name = last.argv[0], .runs = rest, .fed_files = files != null, .capture = wanted };
+    try launch(ip, &spawned, in, cl.span);
+    return spawned;
+}
+
+/// Fork the commands of a source.
+fn launch(ip: *Interp, spawned: *Spawned, input: sys.fd_t, span: Span) Error!void {
+    const stages = spawned.stages;
+    // `-x` again, when dksh added to what was written.
+    if (ip.trace and spawned.fed_files) traceCommand(ip, stages[0].span, stages[0].sets, stages[0].argv);
+    if (ip.trace and spawned.desc != null and !(spawned.fed_files and stages.len == 1)) traceCommand(ip, stages[stages.len - 1].span, stages[stages.len - 1].sets, stages[stages.len - 1].argv);
     const pids = mem.gpa.alloc(sys.pid_t, stages.len) catch @panic("out of memory");
     var prev_read: sys.fd_t = -1;
     for (stages, 0..) |st, i| {
-        const fds = sys.pipe() catch return ip.raise(cl.span, "cannot create pipe: {s}", .{sys.errnoText()});
-        const pid = sys.fork() catch return ip.raise(cl.span, "cannot fork: {s}", .{sys.errnoText()});
+        const piped = spawned.capture or i + 1 < stages.len;
+        const fds: [2]sys.fd_t = if (piped) sys.pipe() catch return ip.raise(span, "cannot create pipe: {s}", .{sys.errnoText()}) else .{ -1, -1 };
+        const pid = sys.fork() catch return ip.raise(span, "cannot fork: {s}", .{sys.errnoText()});
         if (pid == 0) {
             // These stay in the shell's process group, so Ctrl-C reaches them
             // while the shell reads. Ctrl-Z stays ignored: the shell could not
@@ -695,19 +735,43 @@ pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sy
             }
             if (i == 0 and input >= 0) sys.dup2(input, 0) catch sys.exit(1);
             if (prev_read >= 0) sys.dup2(prev_read, 0) catch sys.exit(1);
-            sys.dup2(fds[1], 1) catch sys.exit(1);
+            if (piped) sys.dup2(fds[1], 1) catch sys.exit(1);
             if (prev_read >= 0) sys.close(prev_read);
-            sys.close(fds[0]);
-            sys.close(fds[1]);
+            if (piped) {
+                sys.close(fds[0]);
+                sys.close(fds[1]);
+            }
             childMain(ip, st);
         }
         pids[i] = pid;
         if (prev_read >= 0) sys.close(prev_read);
-        sys.close(fds[1]);
+        if (piped) sys.close(fds[1]);
         prev_read = fds[0];
     }
-    for (stages) |st| closeRedirs(st.redirs);
-    return .{ .fd = prev_read, .pids = pids, .stages = stages, .desc = desc, .name = last.argv[0] };
+    // Later runs use the same redirections.
+    if (spawned.runs.len == 0) {
+        for (stages) |st| closeRedirs(st.redirs);
+    }
+    spawned.fd = prev_read;
+    spawned.pids = pids;
+    spawned.done = false;
+}
+
+/// Start the next run, if there is one.
+pub fn nextRun(ip: *Interp, spawned: *Spawned) Error!bool {
+    if (spawned.runs.len == 0) return false;
+    const stages = @constCast(spawned.stages);
+    stages[0].argv = spawned.runs[0];
+    spawned.runs = spawned.runs[1..];
+    try launch(ip, spawned, -1, stages[0].span);
+    return true;
+}
+
+/// No further runs: let go of the redirections kept for them.
+pub fn dropRuns(spawned: *Spawned) void {
+    if (spawned.runs.len == 0) return;
+    spawned.runs = &.{};
+    for (spawned.stages) |st| closeRedirs(st.redirs);
 }
 
 /// The error for a source whose command `failed` ended with `status`.

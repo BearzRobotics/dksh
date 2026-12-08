@@ -23,6 +23,8 @@ pub const Array = struct {
     items: std.ArrayList(Value) = .empty,
     /// Which fields of its records to show, when a command or stage said.
     columns: ?[]const []const u8 = null,
+    /// Which field of its records names a file.
+    path_key: ?[]const u8 = null,
 };
 
 pub const Map = struct {

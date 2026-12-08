@@ -18,6 +18,11 @@ const builtins = @import("builtins.zig");
 const exec = @import("exec.zig");
 const seq = @import("seq.zig");
 const jobs = @import("jobs.zig");
+const stages = @import("stages.zig");
+const feed = @import("feed.zig");
+const editor = @import("editor.zig");
+const datetime = @import("datetime.zig");
+const lib = @import("lib.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -25,13 +30,8 @@ const Env = value.Env;
 const Span = ast.Span;
 const Error = value.Error;
 
-/// Names that mean a stage directly after `|>`.
-pub const stage_names = [_][]const u8{ "where", "first", "select", "sortBy", "map", "from", "to" };
-
-pub fn isStage(name: []const u8) bool {
-    for (stage_names) |s| if (std.mem.eql(u8, s, name)) return true;
-    return false;
-}
+pub const stage_names = stages.names;
+pub const isStage = stages.isStage;
 
 /// The hidden parameter of the function that `.field` makes.
 pub const item_name = "\x00item";
@@ -42,9 +42,16 @@ const record_max = 16 * 1024 * 1024;
 // ------------------------------------------------------------- descriptions
 
 pub const Description = struct {
-    json_args: []const []const u8,
+    /// Null when the program has no JSON output.
+    json_args: ?[]const []const u8,
     at_end: bool,
+    /// Null when it takes no records.
+    json_in_args: ?[]const []const u8,
+    json_in_needs: []const []const u8,
+    path_key: ?[]const u8,
     columns: ?[]const []const u8,
+    /// The output is one record, not a list.
+    one_record: bool,
 };
 
 const Probe = struct { key: []const u8, ok: bool };
@@ -206,11 +213,11 @@ pub fn describe(ip: *Interp, word: []const u8, path: []const u8) ?Description {
             warn(file, "\"identify\" must be a list of strings");
             continue;
         };
-        const args = stringList(m.get("json_args")) orelse {
-            // A command that only takes records has no JSON output.
-            if (m.get("json_args") != null) warn(file, "\"json_args\" must be a list of strings");
-            continue;
-        };
+        const args = stringList(m.get("json_args"));
+        if (args == null and m.get("json_args") != null) warn(file, "\"json_args\" must be a list of strings");
+        const in_args = stringList(m.get("json_in_args"));
+        if (in_args == null and m.get("json_in_args") != null) warn(file, "\"json_in_args\" must be a list of strings");
+        if (args == null and in_args == null) continue;
 
         const key = mem.print("{s}\x00{s}\x00{s}\x00{s}", .{ path, stamp(path), file, stamp(file) });
         var ok: ?bool = null;
@@ -229,10 +236,16 @@ pub fn describe(ip: *Interp, word: []const u8, path: []const u8) ?Description {
         if (!ok.?) continue; // describes another program of this name
 
         const at = m.get("json_args_at") orelse Value.null_;
+        const path_key = m.get("path_key") orelse Value.null_;
+        const shape = m.get("shape") orelse Value.null_;
         return .{
             .json_args = args,
             .at_end = at == .str and std.mem.eql(u8, at.str, "end"),
+            .json_in_args = in_args,
+            .json_in_needs = stringList(m.get("json_in_needs")) orelse &.{},
+            .path_key = if (path_key == .str) path_key.str else null,
             .columns = stringList(m.get("columns")),
+            .one_record = shape == .str and std.mem.eql(u8, shape.str, "map"),
         };
     }
     return null;
@@ -261,11 +274,29 @@ pub const Proc = struct {
     depth: usize = 0,
     in_string: bool = false,
     escaped: bool = false,
+    /// `jobs`, `history` or `type`: records made by the shell itself.
+    ready: ?*value.Array = null,
+    ready_at: usize = 0,
+    /// Nothing was given to the command, so it does not run.
+    nothing: bool = false,
+    /// The output is one record.
+    one_record: bool = false,
+    /// The command writes where the shell does; there are no items.
+    direct: bool = false,
+    /// What the source of the fed records called its files.
+    fed_key: ?[]const u8 = null,
 
     pub fn columns(p: *const Proc) ?[]const []const u8 {
+        if (p.ready) |a| return a.columns;
         const r = p.running orelse return null;
         const d = r.desc orelse return null;
         return d.columns;
+    }
+
+    pub fn pathKey(p: *const Proc) ?[]const u8 {
+        const r = p.running orelse return null;
+        const d = r.desc orelse return null;
+        return d.path_key;
     }
 };
 
@@ -275,34 +306,164 @@ pub fn source_(list: *ast.CommandList, env: *Env, input: ?Value, span: Span) Val
     return seq.fromProc(p);
 }
 
-/// Put the items fed to a program into a file in memory it can read from.
-fn inputFile(ip: *Interp, input: Value, span: Span) Error!sys.fd_t {
-    var text: std.ArrayList(u8) = .empty;
-    if (input == .str) {
-        text.appendSlice(mem.gpa, input.str) catch @panic("out of memory");
-    } else {
-        const items = try itemsOf(ip, input, span, "what is fed to a program");
-        for (items.items.items) |item| {
-            switch (item) {
-                .str, .int, .float, .bool_, .datetime, .enum_value => {},
-                else => return ip.raise(span, "a program is fed lines of text, not {s}; pick one field, as in `map(.name)`", .{item.typeName()}),
-            }
-            text.appendSlice(mem.gpa, value.toDisplayString(item)) catch @panic("out of memory");
-            text.append(mem.gpa, '\n') catch @panic("out of memory");
-        }
+/// The command that ends a statement, `... |> less`: given the items, with
+/// its output left alone.
+pub fn runDirect(ip: *Interp, list: *ast.CommandList, env: *Env, input: Value, span: Span) Error!void {
+    const p = mem.gpa.create(Proc) catch @panic("out of memory");
+    p.* = .{ .list = list, .env = env, .input = input, .span = span, .direct = true };
+    try start(ip, p);
+    if (p.nothing) return;
+    while (true) {
+        finish(ip, p) catch |e| {
+            exec.dropRuns(&p.running.?);
+            return e;
+        };
+        if (!try exec.nextRun(ip, &p.running.?)) return;
     }
+}
+
+/// Put lines of text into a file in memory a program can read from.
+fn textFile(ip: *Interp, text: []const u8, span: Span) Error!sys.fd_t {
     const rc = linux.memfd_create("dksh-input", linux.MFD.CLOEXEC);
     if (linux.errno(rc) != .SUCCESS) return ip.raise(span, "cannot feed the command: {s}", .{@tagName(linux.errno(rc))});
     const fd: sys.fd_t = @intCast(rc);
-    sys.write(fd, text.items);
+    sys.write(fd, text);
     _ = linux.lseek(fd, 0, linux.SEEK.SET);
     return fd;
 }
 
+/// Start the command, feeding it what came before `|>`: records as the files
+/// they name, text as lines of input. With nothing to give, it does not run.
 fn start(ip: *Interp, p: *Proc) Error!void {
-    const in: sys.fd_t = if (p.input) |v| try inputFile(ip, v, p.span) else -1;
-    defer if (in >= 0) sys.close(in);
-    p.running = try exec.spawnSource(ip, p.list, p.env, in);
+    var input = p.input orelse {
+        if (try shellRecords(ip, p)) return;
+        p.running = try exec.spawnSource(ip, p.list, p.env, -1, null, p.span, !p.direct);
+        return;
+    };
+    if (input == .str) {
+        const fd = try textFile(ip, input.str, p.span);
+        defer sys.close(fd);
+        p.running = try exec.spawnSource(ip, p.list, p.env, fd, null, p.span, !p.direct);
+        return;
+    }
+    if (input == .seq) input = try seq.collect(ip, input.seq, p.span);
+    if (stages.isRecord(input)) {
+        const one = Value.newArray();
+        one.items.append(mem.gpa, input) catch @panic("out of memory");
+        input = .{ .array = one };
+    }
+    if (input != .array) return ip.raise(p.span, "a program is fed text or records, not {s}", .{input.typeName()});
+    const items = input.array.items.items;
+    var records: usize = 0;
+    for (items) |item| {
+        if (stages.isRecord(item)) records += 1;
+    }
+    if (records > 0) {
+        if (records != items.len) return ip.raise(p.span, "a program is fed records or text, not both", .{});
+        const files = try feed.paths(ip, items, input.array.path_key orelse "path", p.span);
+        if (files.len == 0) {
+            p.nothing = true;
+            return;
+        }
+        p.running = try exec.spawnSource(ip, p.list, p.env, -1, files, p.span, !p.direct);
+        return;
+    }
+    if (items.len == 0) {
+        p.nothing = true;
+        return;
+    }
+    var text: std.ArrayList(u8) = .empty;
+    for (items) |item| {
+        switch (item) {
+            .str, .int, .float, .bool_, .datetime, .enum_value => {},
+            else => return ip.raise(p.span, "a program is fed text or records, not {s}", .{item.typeName()}),
+        }
+        text.appendSlice(mem.gpa, value.toDisplayString(item)) catch @panic("out of memory");
+        text.append(mem.gpa, '\n') catch @panic("out of memory");
+    }
+    if (p.list.first.cmds[0].words.len > 0) {
+        const w = p.list.first.cmds[0].words[0];
+        if (w.parts.len == 1 and w.parts[0] == .text) try feed.checkText(ip, w.parts[0].text.s, p.span);
+    }
+    const fd = try textFile(ip, text.items, p.span);
+    defer sys.close(fd);
+    p.running = try exec.spawnSource(ip, p.list, p.env, fd, null, p.span, !p.direct);
+}
+
+// ------------------------------------------------------------ shell records
+
+fn record1(pairs: []const struct { []const u8, Value }) Value {
+    const m = Value.newMap();
+    for (pairs) |kv| m.put(kv[0], kv[1]);
+    return .{ .map = m };
+}
+
+fn text_(s: []const u8) Value {
+    return .{ .str = s };
+}
+
+/// `jobs`, `history` and `type NAME` before `|>` are asked of the shell
+/// itself, since only it knows.
+fn shellRecords(ip: *Interp, p: *Proc) Error!bool {
+    if (p.list.first.cmds.len != 1) return false;
+    const cmd = p.list.first.cmds[0];
+    if (cmd.words.len == 0 or cmd.redirs.len != 0 or cmd.words[0].parts.len != 1) return false;
+    const first_part = cmd.words[0].parts[0];
+    if (first_part != .text or first_part.text.quoted) return false;
+    const name = first_part.text.s;
+    const Which = enum { jobs, history, @"type" };
+    const which = std.meta.stringToEnum(Which, name) orelse return false;
+    const out = Value.newArray();
+    const add = struct {
+        fn add(a: *value.Array, v: Value) void {
+            a.items.append(mem.gpa, v) catch @panic("out of memory");
+        }
+    }.add;
+    switch (which) {
+        .jobs => {
+            jobs.reapAndReport();
+            out.columns = &.{ "id", "pid", "state", "command" };
+            for (jobs.list()) |j| add(out, record1(&.{
+                .{ "id", .{ .int = j.id } },
+                .{ "pid", .{ .int = j.pid } },
+                .{ "state", text_(j.state) },
+                .{ "status", if (j.status) |st| .{ .int = st } else .null_ },
+                .{ "command", text_(j.command) },
+            }));
+        },
+        .history => {
+            out.columns = &.{ "index", "command", "time", "dir", "status" };
+            const tz = lib.tzOf(ip);
+            for (editor.entries(), 0..) |e, i| add(out, record1(&.{
+                .{ "index", .{ .int = @intCast(i + 1) } },
+                .{ "command", text_(e.command) },
+                .{ "time", if (e.time) |t| (if (datetime.fromUnix(t, 0, tz)) |d| .{ .datetime = datetime.create(d) } else .null_) else .null_ },
+                .{ "dir", if (e.dir) |d| text_(d) else .null_ },
+                .{ "status", if (e.status) |st| .{ .int = st } else .null_ },
+            }));
+        },
+        .@"type" => {
+            out.columns = &.{ "name", "kind", "path" };
+            var argv: std.ArrayList([]const u8) = .empty;
+            for (cmd.words[1..]) |w| try exec.expandWord(ip, w, p.env, &argv);
+            for (argv.items) |n| {
+                var kind: []const u8 = "";
+                var path: Value = .null_;
+                const own = if (ip.globals.lookup(n)) |v| v.value == .func else false;
+                if (own) {
+                    kind = "function";
+                } else if (builtins.findCommand(n) != null) {
+                    kind = "builtin";
+                } else if (builtins.findExecutable(ip, n)) |found| {
+                    kind = "program";
+                    path = text_(found);
+                } else return ip.raiseCommand(cmd.span, 1, argv.items, "type: {s}: not found", .{n});
+                add(out, record1(&.{ .{ "name", text_(n) }, .{ "kind", text_(kind) }, .{ "path", path } }));
+            }
+        },
+    }
+    p.ready = out;
+    return true;
 }
 
 /// Read more of the program's output.
@@ -464,23 +625,46 @@ fn nextJson(ip: *Interp, p: *Proc) Error!?Value {
 }
 
 pub fn next(ip: *Interp, p: *Proc) Error!?Value {
-    if (p.running == null) try start(ip, p);
-    const item = blk: {
-        if (p.running.?.desc != null) break :blk nextJson(ip, p);
-        break :blk nextLine(ip, p);
-    } catch |e| {
-        stop(p);
-        return e;
-    };
-    if (item == null) try finish(ip, p);
-    return item;
+    if (p.running == null and p.ready == null and !p.nothing) {
+        try start(ip, p);
+        if (p.running) |r| p.one_record = r.desc != null and r.desc.?.one_record;
+    }
+    if (p.ready) |a| {
+        if (p.ready_at >= a.items.items.len) return null;
+        p.ready_at += 1;
+        return a.items.items[p.ready_at - 1];
+    }
+    if (p.nothing) return null;
+    while (true) {
+        const item = blk: {
+            if (p.running.?.desc != null) break :blk nextJson(ip, p);
+            break :blk nextLine(ip, p);
+        } catch |e| {
+            stop(p);
+            return e;
+        };
+        if (item != null) return item;
+        finish(ip, p) catch |e| {
+            // A failed run stops those that have not happened.
+            exec.dropRuns(&p.running.?);
+            return e;
+        };
+        // More files than one run takes: the next one.
+        if (!try exec.nextRun(ip, &p.running.?)) return null;
+        p.buf = .empty;
+        p.pos = 0;
+        p.scan = 0;
+        p.eof = false;
+        p.wrapper = .unknown;
+    }
 }
 
 /// The output has ended: wait, and fail if the command did.
 fn finish(ip: *Interp, p: *Proc) Error!void {
     const r = &p.running.?;
-    if (r.fd < 0) return;
-    sys.close(r.fd);
+    if (r.done) return;
+    r.done = true;
+    if (r.fd >= 0) sys.close(r.fd);
     r.fd = -1;
     const codes = mem.gpa.alloc(u8, r.pids.len) catch @panic("out of memory");
     var status: u8 = 0;
@@ -503,9 +687,11 @@ fn finish(ip: *Interp, p: *Proc) Error!void {
 /// The consumer stopped early: close the pipe and make sure the command ends.
 pub fn stop(p: *Proc) void {
     const r = if (p.running) |*r| r else return;
+    exec.dropRuns(r);
     if (r.fd < 0) return;
     sys.close(r.fd);
     r.fd = -1;
+    r.done = true;
     var status: u8 = 0;
     for (r.pids) |pid| {
         // As `| head` would; then firmer, for one that is not writing.
@@ -517,244 +703,6 @@ pub fn stop(p: *Proc) void {
         _ = linux.kill(pid, .KILL);
         _ = sys.waitpid(pid, 0) catch {};
     }
-}
-
-// ------------------------------------------------------------------- stages
-
-fn isTotal(v: Value) bool {
-    if (v != .map) return false;
-    const t = v.map.get("total") orelse return false;
-    return t == .bool_ and t.bool_;
-}
-
-/// All items of an array or sequence.
-fn itemsOf(ip: *Interp, v: Value, span: Span, what: []const u8) Error!*value.Array {
-    return switch (v) {
-        .array => |a| a,
-        .seq => |q| (try seq.collect(ip, q, span)).array,
-        else => ip.raise(span, "{s} must be a list or a sequence, got {s}", .{ what, v.typeName() }),
-    };
-}
-
-fn needCall(ip: *Interp, f: Value, span: Span) Error!void {
-    switch (f) {
-        .func, .native, .bound, .class => {},
-        else => return ip.raise(span, "expected a function or `.field`, got {s}", .{f.typeName()}),
-    }
-}
-
-/// The name in a `.name` argument, or in a string.
-fn fieldName(ip: *Interp, v: Value, span: Span) Error![]const u8 {
-    if (v == .str) return v.str;
-    if (v == .func) {
-        const d = v.func.decl;
-        if (d.params.len == 1 and std.mem.eql(u8, d.params[0].name, item_name)) {
-            if (d.body[0].kind.return_) |e| {
-                if (e.kind == .member and e.kind.member.obj.kind == .ident and std.mem.eql(u8, e.kind.member.obj.kind.ident, item_name)) return e.kind.member.name;
-            }
-        }
-    }
-    return ip.raise(span, "select takes field names: `.name` or \"name\"", .{});
-}
-
-pub fn pick(ip: *Interp, names: []const []const u8, item: Value, span: Span) Error!Value {
-    if (item != .map and item != .object) return ip.raise(span, "select needs records, got {s}", .{item.typeName()});
-    const out = Value.newMap();
-    for (names) |n| {
-        const v = if (item == .map) item.map.get(n) orelse Value.null_ else item.object.fields.get(n) orelse Value.null_;
-        out.put(n, v);
-    }
-    return .{ .map = out };
-}
-
-fn arrayWith(columns: ?[]const []const u8) *value.Array {
-    const a = Value.newArray();
-    a.columns = columns;
-    return a;
-}
-
-fn push(a: *value.Array, v: Value) void {
-    a.items.append(mem.gpa, v) catch @panic("out of memory");
-}
-
-const Key = struct { item: Value, keys: []const Value };
-
-fn order(ip: *Interp, a: Key, b: Key, span: Span) Error!i64 {
-    for (a.keys, b.keys) |x, y| {
-        // Missing values go last.
-        if (x == .null_ or y == .null_) {
-            if (x == .null_ and y == .null_) continue;
-            return if (x == .null_) 1 else -1;
-        }
-        const c = try builtins.compare(ip, x, y, null, span);
-        if (c != 0) return c;
-    }
-    return 0;
-}
-
-/// A stable merge sort: the comparison can fail.
-fn sortKeys(ip: *Interp, items: []Key, tmp: []Key, span: Span) Error!void {
-    if (items.len < 2) return;
-    const mid = items.len / 2;
-    try sortKeys(ip, items[0..mid], tmp[0..mid], span);
-    try sortKeys(ip, items[mid..], tmp[mid..], span);
-    var i: usize = 0;
-    var j: usize = mid;
-    var k: usize = 0;
-    while (i < mid and j < items.len) : (k += 1) {
-        if ((try order(ip, items[j], items[i], span)) < 0) {
-            tmp[k] = items[j];
-            j += 1;
-        } else {
-            tmp[k] = items[i];
-            i += 1;
-        }
-    }
-    while (i < mid) : (i += 1) {
-        tmp[k] = items[i];
-        k += 1;
-    }
-    while (j < items.len) : (j += 1) {
-        tmp[k] = items[j];
-        k += 1;
-    }
-    @memcpy(items, tmp[0..items.len]);
-}
-
-fn sortBy(ip: *Interp, input: Value, by: []const Value, span: Span) Error!Value {
-    for (by) |f| {
-        if (f != .str) try needCall(ip, f, span);
-    }
-    const in = try itemsOf(ip, input, span, "what sortBy takes");
-    var rows: std.ArrayList(Key) = .empty;
-    var totals: std.ArrayList(Value) = .empty;
-    for (in.items.items) |item| {
-        if (isTotal(item)) {
-            totals.append(mem.gpa, item) catch @panic("out of memory");
-            continue;
-        }
-        const keys = mem.gpa.alloc(Value, by.len) catch @panic("out of memory");
-        for (by, keys) |f, *key| {
-            if (f == .str) {
-                if (item != .map and item != .object) return ip.raise(span, "sortBy(\"{s}\") needs records, got {s}", .{ f.str, item.typeName() });
-                key.* = if (item == .map) item.map.get(f.str) orelse Value.null_ else item.object.fields.get(f.str) orelse Value.null_;
-            } else key.* = try ip.callValue(f, &.{item}, span);
-        }
-        rows.append(mem.gpa, .{ .item = item, .keys = keys }) catch @panic("out of memory");
-    }
-    const tmp = mem.gpa.alloc(Key, rows.items.len) catch @panic("out of memory");
-    try sortKeys(ip, rows.items, tmp, span);
-    const out = arrayWith(in.columns);
-    for (rows.items) |r| push(out, r.item);
-    for (totals.items) |t| push(out, t);
-    return .{ .array = out };
-}
-
-fn parseJson(ip: *Interp, input: Value, span: Span) Error!Value {
-    var text: []const u8 = undefined;
-    if (input == .str) {
-        text = input.str;
-    } else {
-        const lines = try itemsOf(ip, input, span, "what from takes");
-        var all: std.ArrayList(u8) = .empty;
-        for (lines.items.items, 0..) |line, i| {
-            if (line != .str) return ip.raise(span, "from(\"json\") needs text, got {s}", .{line.typeName()});
-            if (i > 0) all.append(mem.gpa, '\n') catch @panic("out of memory");
-            all.appendSlice(mem.gpa, line.str) catch @panic("out of memory");
-        }
-        text = all.items;
-    }
-    var failure: json.Failure = undefined;
-    return json.parse(text, &failure) orelse ip.raise(span, "from(\"json\"): {s} at byte {d}", .{ failure.message, failure.offset });
-}
-
-fn formatName(ip: *Interp, name: []const u8, args: []const Value, span: Span) Error!void {
-    if (args.len != 1 or args[0] != .str) return ip.raise(span, "{s} takes a format, as in {s}(\"json\")", .{ name, name });
-    if (!std.mem.eql(u8, args[0].str, "json")) return ip.raise(span, "{s} knows only \"json\" so far", .{name});
-}
-
-/// `input |> name(args)`.
-pub fn stage(ip: *Interp, name: []const u8, input: Value, args: []const Value, span: Span) Error!Value {
-    if (std.mem.eql(u8, name, "from")) {
-        try formatName(ip, name, args, span);
-        return parseJson(ip, input, span);
-    }
-    if (std.mem.eql(u8, name, "to")) {
-        try formatName(ip, name, args, span);
-        const v = if (input == .seq) try seq.collect(ip, input.seq, span) else input;
-        var out: std.ArrayList(u8) = .empty;
-        if (json.stringify(&out, v, 0, 0)) |bad| return ip.raise(span, "{s} has no JSON form", .{bad});
-        return .{ .str = out.items };
-    }
-    if (std.mem.eql(u8, name, "sortBy")) {
-        if (args.len == 0) return ip.raise(span, "sortBy needs a field, as in sortBy(.name)", .{});
-        return sortBy(ip, input, args, span);
-    }
-    if (std.mem.eql(u8, name, "select")) {
-        if (args.len == 0) return ip.raise(span, "select needs field names, as in select(.name)", .{});
-        const names = mem.gpa.alloc([]const u8, args.len) catch @panic("out of memory");
-        for (args, names) |a, *n| n.* = try fieldName(ip, a, span);
-        switch (input) {
-            .map, .object => return pick(ip, names, input, span),
-            .seq => |q| return seq.select(ip, q, names, span),
-            else => {
-                const in = try itemsOf(ip, input, span, "what select takes");
-                const out = arrayWith(names);
-                for (in.items.items) |item| push(out, try pick(ip, names, item, span));
-                return .{ .array = out };
-            },
-        }
-    }
-    if (std.mem.eql(u8, name, "first")) {
-        if (args.len > 1 or (args.len == 1 and (args[0] != .int or args[0].int < 0))) return ip.raise(span, "first takes nothing, or how many", .{});
-        if (args.len == 0) {
-            if (input == .seq) {
-                const q = input.seq;
-                try seq.begin(ip, q, span);
-                const item = seq.next(ip, q, span) catch |e| {
-                    try seq.close(ip, q, span);
-                    return e;
-                };
-                try seq.close(ip, q, span);
-                return item orelse .null_;
-            }
-            const in = try itemsOf(ip, input, span, "what first takes");
-            return if (in.items.items.len > 0) in.items.items[0] else .null_;
-        }
-        const n: usize = @intCast(args[0].int);
-        if (input == .seq) return seq.first(ip, input.seq, n, span);
-        const in = try itemsOf(ip, input, span, "what first takes");
-        const out = arrayWith(in.columns);
-        for (in.items.items[0..@min(n, in.items.items.len)]) |item| push(out, item);
-        return .{ .array = out };
-    }
-    // where and map take one function.
-    if (args.len != 1) return ip.raise(span, "{s} takes one function", .{name});
-    try needCall(ip, args[0], span);
-    const where = std.mem.eql(u8, name, "where");
-    if (input == .seq) {
-        return seq.layer(ip, if (where) .where else .map, input.seq, args[0], span);
-    }
-    const in = try itemsOf(ip, input, span, if (where) "what where takes" else "what map takes");
-    const out = arrayWith(if (where) in.columns else null);
-    for (in.items.items) |item| {
-        if (where) {
-            if (isTotal(item)) continue;
-            if (try keep(ip, args[0], item, span)) push(out, item);
-        } else push(out, try ip.callValue(args[0], &.{item}, span));
-    }
-    return .{ .array = out };
-}
-
-/// Does `where` keep this item?
-pub fn keep(ip: *Interp, f: Value, item: Value, span: Span) Error!bool {
-    const r = try ip.callValue(f, &.{item}, span);
-    if (r != .bool_) return ip.raise(span, "where needs true or false, got {s}", .{r.typeName()});
-    return r.bool_;
-}
-
-pub fn skipsTotals(item: Value) bool {
-    return isTotal(item);
 }
 
 // ------------------------------------------------------------------ display
@@ -793,7 +741,7 @@ fn record(line: *std.ArrayList(u8), m: *value.Map, columns: ?[]const []const u8)
         }
     }
     if (any) {
-        if (isTotal(.{ .map = m })) line.appendSlice(mem.gpa, "  (total)") catch {};
+        if (stages.isTotal(.{ .map = m })) line.appendSlice(mem.gpa, "  (total)") catch {};
         return;
     }
     var it = m.m.iterator();
@@ -855,6 +803,12 @@ pub fn show(ip: *Interp, v: Value, span: Span) Error!void {
                 line.append(mem.gpa, '\n') catch {};
                 sys.write(1, line.items);
             }
+        } else try showItem(ip, v, null, false, span),
+        .str => |s| if (tty) {
+            var line: std.ArrayList(u8) = .empty;
+            source.printable(&line, s, true);
+            line.append(mem.gpa, '\n') catch {};
+            sys.write(1, line.items);
         } else try showItem(ip, v, null, false, span),
         else => try showItem(ip, v, null, tty, span),
     }

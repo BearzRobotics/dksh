@@ -138,6 +138,9 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
             if (!matches(e, name)) continue;
             found = true;
             show(&o, e);
+            if (e.kind == .stage) {
+                if (builtins.findExecutable(ip, e.name)) |p| put(&o, "\nThere is also a program of this name, {s}. After |> write `command {s}` to run it.\n", .{ p, e.name });
+            }
         }
         if (found) continue;
         const own = if (ip.globals.lookup(name)) |v| v.value == .func else false;

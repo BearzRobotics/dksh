@@ -1,0 +1,44 @@
+var r = [{n: "b", s: 2, t: ["x"]}, {n: "a", s: 5, t: ["y", "z"]}, {n: "a", s: null, t: []}]
+print($($r |> last))
+print($($r |> last(2) |> count), $($r |> skip(1) |> map(.n)), $($r |> skip(9)))
+print($($r |> uniq(.n) |> count), $($r |> uniq |> count))
+print($($r |> any(.s == 5)), $($r |> all(.n == "a")), $($r |> compact(.s) |> count))
+$r |> reject(.t)
+print($($r |> get(.n)), $($r |> columns), $($r |> reverse |> map(.n)))
+$r |> groupBy(.n) |> select(.key, .count)
+$r |> select(.n) |> insert("u", x => upper(x.n)) |> rename("n", "name") |> update("u", .u + "!")
+print($($r |> default("s", 0) |> get(.s)), $($r |> flatten(.t) |> get(.t)))
+print($($r |> map(.n) |> append("z", ["w"]) |> prepend("q")))
+print($($r |> select(.n) |> merge([{k: 1}]) |> first(2)), $($r |> map(.n) |> zip([1, 2])))
+print($($r |> measure(.s)), $($r |> map(.n) |> reduce((a, b) => a + b)))
+$r |> enumerate |> map(.index)
+$r |> schema
+$r |> select(.n) |> tap(x => print("tap", x.n)) |> each(x => print("each", x.n))
+
+# Lazy on a command: it is stopped, not waited for.
+yes |> skip(2) |> uniq |> first(1)
+yes |> any(l => l == "y")
+yes |> enumerate |> map(.index) |> first(2)
+
+# Stages after a function keep working; a function wins over a program.
+var words = ["b", "a"]
+$words |> sort
+fn shout(list) { print("shout", list) }
+$words |> shout
+$words |> later
+fn later(list) { print("later", len(list)) }
+
+# A field no record has is an error; no records at all is not.
+fn attempt(f) { try { f() } catch (e) { print(e.message) } }
+attempt(fn() { $r |> where(.sizee == 1) })
+attempt(fn() { $r |> select(.n, .nme) })
+attempt(fn() { $r |> sortBy(.q) })
+attempt(fn() { $r |> map(.q) })
+attempt(fn() { $r |> get(.q) })
+attempt(fn() { $r |> groupBy(.q) })
+attempt(fn() { $r |> update("q", 1) })
+var none = []
+$none |> where(.q == 1) |> select(.p)
+attempt(fn() { $r |> insert("n", 1) })
+attempt(fn() { $r |> skip("x") })
+attempt(fn() { $r |> zip(1) })

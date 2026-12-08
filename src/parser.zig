@@ -7,8 +7,8 @@ const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const source = @import("source.zig");
-const builtins = @import("builtins.zig");
 const structured = @import("structured.zig");
+const builtins = @import("builtins.zig");
 const Span = ast.Span;
 const Expr = ast.Expr;
 const Stmt = ast.Stmt;
@@ -61,6 +61,8 @@ pub const Parser = struct {
     /// Inside such an argument, and whether it has used a field.
     field_arg: bool = false,
     saw_field: bool = false,
+    /// The fields that argument reads.
+    item_fields: std.ArrayList([]const u8) = .empty,
 
     pub fn init(file: u16) Parser {
         var p: Parser = .{ .src = source.get(file).text, .file = file };
@@ -439,16 +441,34 @@ pub const Parser = struct {
         return p.newExpr(start, .{ .shell_var = .{ .name = name, .fields = fields.items } });
     }
 
+    const redirected_message = "this output goes to `|>`; it cannot also be redirected";
+
+    fn outputRedirect(cmd: anytype) ?usize {
+        for (cmd.redirs) |r| switch (r.kind) {
+            .out, .append, .both => return r.span.start,
+            else => {},
+        };
+        return null;
+    }
+
+    /// Reject `> file` on a command whose output is wanted as items.
+    fn needsOutput(p: *Parser, e: *const Expr) ParseError!void {
+        const src = if (e.kind == .pipe_name) e.kind.pipe_name.source else e;
+        if (src.kind != .source) return;
+        const cmds = src.kind.source.list.first.cmds;
+        if (outputRedirect(cmds[cmds.len - 1])) |at_redirect| return p.fail(at_redirect, redirected_message, .{});
+    }
+
     fn commandSource(p: *Parser, cl: *ast.CommandList, input: ?*Expr) ParseError!*Expr {
         const at_ = cl.span.start;
         if (cl.rest.len > 0 or cl.background or cl.first.negate) {
             return p.fail(at_, "`|>` takes one command or `|` pipeline, without `&&`, `||`, `!` or `&`", .{});
         }
         const last = cl.first.cmds[cl.first.cmds.len - 1];
-        for (last.redirs) |r| switch (r.kind) {
-            .out, .append, .both => return p.fail(r.span.start, "this output goes to `|>`; it cannot also be redirected", .{}),
-            else => {},
-        };
+        // A command that ends a chain may send its output to a file.
+        if (input == null) {
+            if (outputRedirect(last)) |at_redirect| return p.fail(at_redirect, redirected_message, .{});
+        }
         const e = p.newExpr(at_, .{ .source = .{ .list = cl, .input = input } });
         e.span = cl.span;
         return e;
@@ -456,7 +476,7 @@ pub const Parser = struct {
 
     /// The rest of a chain that is a statement, with `> file` after it.
     fn parseShow(p: *Parser, start: usize, first: *Expr) ParseError!Stmt {
-        const e = try p.parsePipeTail(start, first);
+        const e = try p.parseChain(start, first);
         return p.finishShow(start, e);
     }
 
@@ -486,7 +506,8 @@ pub const Parser = struct {
             }
             first = try p.commandSource(list, null);
         }
-        const chain = try p.parsePipeTail(start, first.?);
+        const chain = try p.parseChain(start, first.?);
+        try p.needsOutput(chain);
         try p.endSubCommand();
         return .{ .chain = p.newExpr(start, .{ .collected = chain }) };
     }
@@ -1184,7 +1205,7 @@ pub const Parser = struct {
     fn parseAssignOrCall(p: *Parser) ParseError!Stmt {
         const start = p.pos;
         var target = try p.parsePostfix();
-        target = try p.parsePipeTail(start, target);
+        target = try p.parseChain(start, target);
         p.skipWs();
         const c = p.peekc();
         const c1 = p.at(1);
@@ -1243,7 +1264,7 @@ pub const Parser = struct {
         }
         switch (target.kind) {
             .call => {},
-            .stage, .source => return p.finishShow(start, target),
+            .stage, .source, .pipe_name => return p.finishShow(start, target),
             else => return p.fail(start, "expression statement has no effect", .{}),
         }
         return .{ .span = p.span(start), .kind = .{ .expr = target } };
@@ -1709,6 +1730,38 @@ pub const Parser = struct {
     /// in-process (no fork) and leaves the byte-stream `|` alone. A chain may
     /// continue on the next line when that line starts with `|>`.
     fn parsePipeTail(p: *Parser, start: usize, first: *Expr) ParseError!*Expr {
+        const e = try p.pipeTail(start, first, false);
+        try p.needsOutput(e);
+        return e;
+    }
+
+    /// The `|>` parts of a chain that is a statement or inside `$( )`, where a
+    /// program may follow `|>` as it would be typed.
+    fn parseChain(p: *Parser, start: usize, first: *Expr) ParseError!*Expr {
+        return p.pipeTail(start, first, true);
+    }
+
+    const Ahead = enum { no, words, name };
+
+    /// Is a program written here: `rm`, `rm -f`, `apt-get`, `./tool`?
+    fn programAhead(p: *Parser) Ahead {
+        if (p.startsWith("./") or p.startsWith("../") or p.peekc() == '/') return .words;
+        const id = p.peekIdent() orelse return .no;
+        if (structured.isStage(id) or isKeyword(id) or p.isDeclared(id)) return .no;
+        var i = p.pos + id.len;
+        // A built-in function of that name is meant, not a program.
+        const lone: Ahead = if (builtins.find(id) != null or builtins.findGroup(id) != null or builtins.renamed(id) != null) .no else .name;
+        if (i >= p.src.len) return lone;
+        const next = p.src[i];
+        if (next == '(' or next == '[') return .no;
+        if (next == '.' and i + 1 < p.src.len and isIdentStart(p.src[i + 1])) return .no;
+        const spaced = next == ' ' or next == '\t';
+        while (i < p.src.len and (p.src[i] == ' ' or p.src[i] == '\t' or p.src[i] == '\r')) i += 1;
+        if (i >= p.src.len or std.mem.indexOfScalar(u8, "\n;)}],|>#?:&", p.src[i]) != null) return lone;
+        return if (spaced or next == '-' or next == '+') .words else .no;
+    }
+
+    fn pipeTail(p: *Parser, start: usize, first: *Expr, programs: bool) ParseError!*Expr {
         var lhs = first;
         while (true) {
             const save = p.pos;
@@ -1717,6 +1770,8 @@ pub const Parser = struct {
                 p.pos = save;
                 break;
             }
+            // What came before now gives items, so it cannot go to a file.
+            try p.needsOutput(lhs);
             p.pos += 2;
             p.skipNewlines();
             if (p.eof()) return p.fail(p.pos, "unexpected end of input after `|>`", .{});
@@ -1729,6 +1784,23 @@ pub const Parser = struct {
                     const cl = mem.gpa.create(ast.CommandList) catch oom();
                     cl.* = .{ .span = p.span(cmd_start), .first = first_pipeline, .rest = &.{}, .background = false };
                     lhs = try p.commandSource(cl, lhs);
+                    continue;
+                }
+            }
+            if (programs) {
+                const kind = p.programAhead();
+                if (kind != .no) {
+                    const name = p.peekIdent();
+                    const cmd_start = p.pos;
+                    const first_pipeline = try p.parsePipeline(false);
+                    const cl = mem.gpa.create(ast.CommandList) catch oom();
+                    cl.* = .{ .span = p.span(cmd_start), .first = first_pipeline, .rest = &.{}, .background = false };
+                    const src = try p.commandSource(cl, lhs);
+                    // A lone name may be a function declared further down.
+                    if (kind == .name) {
+                        const e = p.newExpr(start, .{ .pipe_name = .{ .name = name.?, .source = src } });
+                        lhs = e;
+                    } else lhs = src;
                     continue;
                 }
             }
@@ -1762,11 +1834,15 @@ pub const Parser = struct {
         const saved_saw = p.saw_field;
         p.field_arg = true;
         p.saw_field = false;
+        const saved_fields = p.item_fields;
+        p.item_fields = .empty;
         p.pushScope();
         p.declare(structured.item_name);
         const value = try p.parseExpr();
         p.popScope();
         const used = p.saw_field;
+        const fields = p.item_fields.items;
+        p.item_fields = saved_fields;
         p.field_arg = saved_arg;
         p.saw_field = saved_saw;
         if (!used) return value;
@@ -1775,7 +1851,7 @@ pub const Parser = struct {
         const body = mem.gpa.alloc(Stmt, 1) catch oom();
         body[0] = .{ .span = value.span, .kind = .{ .return_ = value } };
         const d = mem.gpa.create(ast.FnDecl) catch oom();
-        d.* = .{ .span = p.span(start), .name = "", .params = params, .body = body };
+        d.* = .{ .span = p.span(start), .name = "", .params = params, .body = body, .item_fields = fields };
         return p.newExpr(start, .{ .fn_ = d });
     }
 
@@ -1984,6 +2060,9 @@ pub const Parser = struct {
             '.' => if (isIdentStart(p.at(1))) {
                 if (!p.field_arg) return p.fail(p.pos, "a leading '.' names a field only in the arguments of a stage after `|>`", .{});
                 p.saw_field = true;
+                var end = p.pos + 2;
+                while (end < p.src.len and isIdentChar(p.src[end])) end += 1;
+                p.item_fields.append(mem.gpa, p.src[p.pos + 1 .. end]) catch oom();
                 // The postfix loop reads the `.name` itself.
                 return p.newExpr(start, .{ .ident = structured.item_name });
             },

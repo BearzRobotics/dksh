@@ -59,6 +59,8 @@ pub const Expr = struct {
         shell_var: struct { name: []const u8, fields: []const []const u8 },
         /// A command as the source of a chain; with `input`, `|> command ...`.
         source: struct { list: *CommandList, input: ?*Expr },
+        /// `input |> name`: a function of that name, else the program.
+        pipe_name: struct { name: []const u8, source: *Expr },
         /// `input |> name(args)` where `name` is a stage.
         stage: struct { input: *Expr, name: []const u8, args: []const *Expr },
         /// `$(... |> ...)`: the chain's result, a sequence read to the end.
@@ -157,6 +159,8 @@ pub const FnDecl = struct {
     body: []const Stmt,
     /// The body has a `yield`: calling it gives a sequence.
     is_producer: bool = false,
+    /// For the function a `.field` argument makes: the fields it reads.
+    item_fields: []const []const u8 = &.{},
 };
 
 pub const FieldDecl = struct { name: []const u8, init: *Expr, span: Span };

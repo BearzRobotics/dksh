@@ -1,0 +1,27 @@
+9
+["dest", "keep", "other"]
+6
+["dest", "keep", "other"]
+5000
+0
+["dest", "keep", "lots", "other"]
+a record has no `path` to say which file it is; nothing was run
+a record has an empty `path`; nothing was run
+a record's `path` is null, not a file name
+a record's `path` and `path_bytes` name different files
+a record's `path_bytes` is not hexadecimal
+the name a� has lost bytes (U+FFFD) and the record has no `path_bytes`
+a program is fed records or text, not both
+rm takes files, which are records with a `path`; this is plain text (try `map(s => ({path: s}))`)
+mv given records needs the destination as `-t DIR`; nothing was run
+cp given records needs the destination as `-t DIR`; nothing was run
+scp cannot take records: the last file would be taken as the destination
+source failed: 1
+rm status 1
+["dest", "keep", "lots", "other"]
+1
+x
+a
+b
+keep
+keep

@@ -395,6 +395,7 @@ const Resolver = struct {
                 if (src.input) |in| r.expr(in);
                 r.commandList(src.list);
             },
+            .pipe_name => |pn| r.expr(pn.source),
             .stage => |st| {
                 r.expr(st.input);
                 for (st.args) |a| r.expr(a);

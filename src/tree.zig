@@ -185,6 +185,11 @@ fn exprNode(e: *const ast.Expr) *Node {
             n.add(listNode(src.list));
             return n;
         },
+        .pipe_name => |pn| {
+            const n = node("|> {s} (function or program)", .{pn.name});
+            n.add(exprNode(pn.source));
+            return n;
+        },
         .stage => |st| {
             const n = node("|> {s}", .{st.name});
             n.add(exprNode(st.input));

@@ -178,6 +178,11 @@ fn expr(o: *Out, e: *const ast.Expr) void {
             commandList(o, src.list);
             w(o, ")", .{});
         },
+        .pipe_name => |pn| {
+            w(o, "(pipe-name {s} ", .{pn.name});
+            expr(o, pn.source);
+            w(o, ")", .{});
+        },
         .stage => |st| {
             w(o, "(stage {s} ", .{st.name});
             expr(o, st.input);

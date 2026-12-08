@@ -17,6 +17,7 @@ const signals = @import("signals.zig");
 const chars = @import("text.zig");
 const seq = @import("seq.zig");
 const structured = @import("structured.zig");
+const stages = @import("stages.zig");
 const coro = @import("coro.zig");
 const datetime = @import("datetime.zig");
 const lib = @import("lib.zig");
@@ -520,6 +521,34 @@ pub const Interp = struct {
     fn execShow(ip: *Interp, e: *Expr, redirs: []const ast.Redirect, env: *Env) Error!void {
         // A command that fails inside the chain sets it again.
         ip.last_status = 0;
+        var command: ?*Expr = null;
+        if (e.kind == .source and e.kind.source.input != null) command = e;
+        if (e.kind == .pipe_name) {
+            // `x |> f` calls a function for what it does, as `f(x)` would.
+            const src = e.kind.pipe_name.source;
+            const callable = if (env.lookup(e.kind.pipe_name.name)) |v| switch (v.value) {
+                .func, .native, .bound, .class => true,
+                else => false,
+            } else false;
+            if (!callable) {
+                command = src;
+            } else {
+                const cmds = src.kind.source.list.first.cmds;
+                const own = cmds[cmds.len - 1].redirs;
+                if (own.len == 0) {
+                    _ = try ip.eval(e, env);
+                    return;
+                }
+                const saved = try exec.redirect(ip, own, env);
+                defer exec.unredirect(saved);
+                _ = try ip.eval(e, env);
+                return;
+            }
+        }
+        if (command) |c| {
+            const input = try ip.eval(c.kind.source.input.?, env);
+            return structured.runDirect(ip, c.kind.source.list, env, input, c.span);
+        }
         if (redirs.len == 0) {
             return structured.show(ip, try ip.eval(e, env), e.span);
         }
@@ -973,6 +1002,20 @@ pub const Interp = struct {
                 const input: ?Value = if (src.input) |in| try ip.eval(in, env) else null;
                 return structured.source_(src.list, env, input, e.span);
             },
+            .pipe_name => |pn| {
+                if (env.lookup(pn.name)) |v| {
+                    switch (v.value) {
+                        .func, .native, .bound, .class => {
+                            const input = try ip.eval(pn.source.kind.source.input.?, env);
+                            const args = mem.gpa.alloc(Value, 1) catch @panic("out of memory");
+                            args[0] = input;
+                            return ip.callValue(v.value, args, e.span);
+                        },
+                        else => {},
+                    }
+                }
+                return ip.eval(pn.source, env);
+            },
             .stage => |st| {
                 const input = try ip.eval(st.input, env);
                 const args = mem.gpa.alloc(Value, st.args.len + 1) catch @panic("out of memory");
@@ -982,7 +1025,7 @@ pub const Interp = struct {
                 if (env.lookup(st.name)) |v| {
                     if (v.value == .func) return ip.callValue(v.value, args, e.span);
                 }
-                return structured.stage(ip, st.name, input, args[1..], e.span);
+                return stages.run(ip, st.name, input, args[1..], e.span);
             },
             .collected => |inner| {
                 const v = try ip.eval(inner, env);

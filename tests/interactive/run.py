@@ -279,6 +279,39 @@ try:
     check("tab completes a stage after |>", "where(" in out, out)
     s.close()
 
+    # history: old files, time, folder, status, two shells, jobs
+    hh = home + "/hist"
+    os.makedirs(hh + "/.state/dksh")
+    hfile = hh + "/.state/dksh/history"
+    open(hfile, "w").write("echo from-old\nif (true) {\\n}\n\x1f+broken\n\x1f=nokey\t1\n")
+    a = start(hh)
+    b = start(hh)
+    run(a, "false\r")
+    run(b, "echo from-b\r")
+    run(a, "cd /\r")
+    run(a, "true\r")
+    out = run(a, "history |> select(.command, .dir, .status) |> to(\"jsonl\")\r")
+    check("old history lines load without details",
+          '{"command":"echo from-old","dir":null,"status":null}' in out, out)
+    check("history keeps status and folder",
+          '{"command":"false","dir":"%s","status":1}' % hh in out and '{"command":"true","dir":"/","status":0}' in out, out)
+    out = run(a, "history |> where(.time != null) |> map(.time.year > 2000) |> uniq\r")
+    check("history keeps the time", "\ntrue\n" in out, out)
+    a.close(); b.close()
+    c = start(hh)
+    out = run(c, "history |> select(.command, .status) |> to(\"jsonl\")\r")
+    check("two shells' history both survive",
+          '{"command":"false","status":1}' in out and '{"command":"echo from-b","status":0}' in out, out)
+    run(c, "sleep 5 &\r")
+    out = run(c, "jobs |> where(.state == \"running\") |> map(.command)\r")
+    check("jobs gives records", "\nsleep 5" in out, out)
+    c.close()
+    os.remove(hfile)
+    d = start(hh)
+    run(d, "echo x\r")
+    d.close()
+    check("a new history file is readable only by its owner", os.stat(hfile).st_mode & 0o77 == 0, oct(os.stat(hfile).st_mode))
+
     # exit builtin and login profile
     s = start(home, 'fn prompt() { return "PS> " }\n')
     out = run(s, "exit 3\r", 0.8)

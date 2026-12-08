@@ -1,0 +1,47 @@
+{n: "a", s: null, t: []}
+2 ["a", "a"] []
+2 3
+true false 2
+{"n":"b","s":2}
+{"n":"a","s":5}
+{"n":"a","s":null}
+["b", "a", "a"] ["n", "s", "t"] ["a", "a", "b"]
+{"key":"b","count":1}
+{"key":"a","count":2}
+{"name":"b","u":"B!"}
+{"name":"a","u":"A!"}
+{"name":"a","u":"A!"}
+[2, 5, 0] ["x", "y", "z"]
+["q", "b", "a", "a", "z", "w"]
+[{n: "b", k: 1}, {n: "a"}] [["b", 1], ["a", 2]]
+{count: 2, sum: 7, min: 2, max: 5, avg: 3.5} baa
+0
+1
+2
+{"field":"n","type":"string"}
+{"field":"s","type":"int|null"}
+{"field":"t","type":"array"}
+tap b
+tap a
+tap a
+each b
+each a
+each a
+y
+true
+0
+1
+a
+b
+shout ["b", "a"]
+later 2
+no record has a field `sizee`; they have: n, s, t
+no record has a field `nme`; they have: n, s, t
+no record has a field `q`; they have: n, s, t
+no record has a field `q`; they have: n, s, t
+no record has a field `q`; they have: n, s, t
+no record has a field `q`; they have: n, s, t
+no record has a field `q`; they have: n, s, t
+insert: the record already has `n`; use update
+skip takes how many
+zip takes a list, got int

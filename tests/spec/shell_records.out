@@ -1,0 +1,7 @@
+{"name":"cd","kind":"builtin","path":null}
+function
+program
+true
+1 type: nope-nope: not found
+{"id":1,"state":"running","command":"sleep 0.3 &"}
+0
