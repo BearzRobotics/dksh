@@ -45,6 +45,15 @@ CASES = [
     ('var s = "a"\nprint(s.upper())', "E0012", "`upper(s, ...)`", 'var s = "a"\nprint(upper(s))'),
     ('var a = [1]\na.push(2)', "E0012", "`push(a, ...)`", 'var a = [1]\npush(a, 2)'),
     ('var a = [1]\nprint(a.length)', "E0012", "`len(a)`", 'var a = [1]\nprint(len(a))'),
+    # jumps and conditions
+    ('if (test -d /) { echo y }', "E0115", "`if test -d / {`", 'if test -d / { echo y }'),
+    ('if ([ -d / ]) { echo y }', "E0115", "`if [ -d / ] {`", 'if [ -d / ] { echo y }'),
+    ('while (grep -q nothing /dev/null) { }', "E0115", "`while grep -q nothing /dev/null {`", 'while grep -q nothing /dev/null { }'),
+    ('for (x in [1]) { false || break }', "E0116", "`if ! false { break }`", 'for (x in [1]) { if ! false { break } }'),
+    ('for (x in [1]) { true && continue }', "E0116", "`if true { continue }`", 'for (x in [1]) { if true { continue } }'),
+    ('fn f() { test -d /nope || return 1 }\nf()', "E0116", "`if ! test -d /nope { return 1 }`", 'fn f() { if ! test -d /nope { return 1 } }\nf()'),
+    ('var a = ["xy"] |> where(.size > 1) |> collect', "E0012", "`x => len(x)`", 'var a = ["xy"] |> where(x => len(x) > 1) |> collect'),
+    ('var date = 5\nif date > 3 { }', "E0117", "`(date > 3)`", 'var date = 5\nif (date > 3) { }'),
     # renamed
     ('print(baseName("/a/b"))', "E0002", "`path.base`", 'print(path.base("/a/b"))'),
     ('print(dirName("/a/b"))', "E0002", "`path.dir`", 'print(path.dir("/a/b"))'),

@@ -1091,6 +1091,58 @@ for label, name, env in (("dumb", "dumb", {}), ("forced text", "xterm-256color",
     t.send("\x04")
     check("%s prompt ends at end of input" % label, t.wait() == 0, state(t))
     t.close()
+# Ctrl-C at a plain prompt drops the line being typed.
+t = prompt_on("dumb", {"PS1": "> "})
+t.send("echo dropped")
+t.settle()
+t.send("\x03")
+t.settle()
+run(t, 'print("sum", 2 + 3)', "sum 5")
+run(t, "if (true) {")
+t.send("\x03")
+t.settle()
+run(t, 'print("sum", 3 + 4)', "sum 7")
+check("dumb prompt: Ctrl-C drops the line and an unfinished block",
+      "sum 5" in t.screen.text() and "sum 7" in t.screen.text() and "not found" not in t.screen.text(), state(t))
+t.close()
+
+# Wide characters take two columns on the input line.
+t = prompt_on("xterm-256color", {"PS1": "> "})
+t.send("echo 日本語")
+t.settle()
+check("wide characters: cursor after them", t.screen.x == 13, (t.screen.x, t.screen.y))
+t.send("\x01" + "\x1b[C" * 6)
+t.settle()
+check("wide characters: moving right passes two columns", t.screen.x == 9, (t.screen.x, t.screen.y))
+t.send("\x05\x7f")
+t.settle()
+check("wide characters: backspace", t.screen.x == 11 and "> echo 日本" in t.screen.text() and "語" not in t.screen.text(), t.screen.text())
+t.close()
+t = prompt_on("xterm-256color", {"PS1": "> "})
+t.resize(24, 20)
+t.settle()
+# 7 columns are used; 6 wide characters fit in the other 13, the rest wrap.
+t.send("echo " + "日" * 8)
+t.settle()
+check("wide characters: one that does not fit goes to the next row", t.screen.x == 4, (t.screen.x, t.screen.y, t.screen.text()))
+t.close()
+
+# A prompt of two lines is drawn over itself, not again below.
+t = prompt_on("xterm-256color", {"PS1": "above\\nbelow> "})
+t.send("echo abc")
+t.settle()
+check("a two-line prompt is redrawn in place", t.screen.text().count("above") == 1 and "below> echo abc" in t.screen.text(), t.screen.text())
+t.close()
+
+# A call's arguments are not colored as commands.
+t = prompt_on("xterm-256color", {"PS1": "> "})
+t.send('print("a", 1)')
+t.settle()
+# Only the finished line: half-typed words are rightly red.
+last = t.raw.rsplit(b"\x1b[J", 1)[-1]
+check("no argument is colored as a missing command", b"\x1b[31m" not in last and b'"a"' in last, last)
+t.close()
+
 t = prompt_on("linux", {"DKSH_COLORS": "command=38;5;226"})
 t.send("echo")
 t.settle()

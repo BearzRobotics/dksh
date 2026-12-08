@@ -9,6 +9,7 @@ const linux = std.os.linux;
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
+const signals = @import("signals.zig");
 const source = @import("source.zig");
 const Interp = @import("interp.zig").Interp;
 const Error = @import("value.zig").Error;
@@ -74,7 +75,10 @@ pub fn initInteractive() void {
     // Loop until we are in the foreground (a shell started from another shell's job).
     shell_pgid = sys.getpid();
     sys.setpgid(0, shell_pgid);
-    for ([_]linux.SIG{ .INT, .QUIT, .TSTP, .TTIN, .TTOU }) |s| setSignal(s, .ign);
+    for ([_]linux.SIG{ .QUIT, .TSTP, .TTIN, .TTOU }) |s| setSignal(s, .ign);
+    // Caught, not ignored: Ctrl-C ends what the shell itself is running.
+    signals.set(.INT, .catch_);
+    sys.interrupt_reads = true;
     var pg = shell_pgid;
     _ = linux.tcsetpgrp(tty_fd, &pg);
     var t: linux.termios = undefined;
@@ -159,6 +163,8 @@ fn waitJob(ip: *Interp, j: *Job, codes: []u8) u8 {
         }
         j.done[i] = true;
         const s = sys.exitStatus(r.status);
+        // Killed by Ctrl-C: the loop or function that ran it ends too.
+        if (shell_pgid != 0 and r.status & 0x7f == @intFromEnum(linux.SIG.INT)) signals.noteInterrupt();
         if (i < codes.len) codes[i] = s;
         if (s != 0 and !(s == 141 and i + 1 < j.pids.len)) status = s;
     }

@@ -10,6 +10,7 @@ const terminfo = @import("terminfo.zig");
 const linux = std.os.linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
+const signals = @import("signals.zig");
 const term = @import("term.zig");
 const widths = @import("width.zig");
 
@@ -416,9 +417,9 @@ const State = struct {
     show_ghost: bool = true,
 };
 
-/// Visible width of `s` (escape sequences take no space).
-fn visibleWidth(s: []const u8) usize {
-    var w: usize = 0;
+/// `s` without escape sequences and readline-style invisible markers.
+fn visibleText(s: []const u8) []const u8 {
+    var out: std.ArrayList(u8) = .empty;
     var i: usize = 0;
     while (i < s.len) {
         const c = s[i];
@@ -427,15 +428,31 @@ fn visibleWidth(s: []const u8) usize {
             while (i < s.len and !(s[i] >= 0x40 and s[i] <= 0x7E)) i += 1;
             i += 1;
         } else if (c == 1 or c == 2) {
-            i += 1; // readline-style invisible markers
-        } else if ((c & 0xC0) == 0x80) {
             i += 1;
         } else {
-            w += 1;
+            out.append(mem.gpa, c) catch {};
             i += 1;
         }
     }
-    return w;
+    return out.items;
+}
+
+/// Terminal columns `s` takes, wide characters counting two.
+fn visibleWidth(s: []const u8) usize {
+    return widths.of(visibleText(s));
+}
+
+/// The end of the character at `i` and of what shares its columns: combining
+/// marks, joined emoji, the second half of a flag.
+fn clusterEnd(s: []const u8, i: usize) usize {
+    var end = nextBoundary(s, i);
+    while (end < s.len and s[end] != '\n') {
+        const next = nextBoundary(s, end);
+        const selector = std.mem.eql(u8, s[end..next], "\u{FE0F}");
+        if (!selector and widths.of(s[i..next]) != widths.of(s[i..end])) break;
+        end = next;
+    }
+    return end;
 }
 
 fn stripMarkers(s: []const u8) []const u8 {
@@ -478,35 +495,71 @@ fn wordRight(s: []const u8, pos: usize) usize {
 
 const Layout = struct { end_row: usize, end_col: usize, cur_row: usize, cur_col: usize };
 
-fn layout(st: *State, width: usize, prompt_w: usize, cont_w: usize) Layout {
-    var row: usize = 0;
-    var col: usize = prompt_w;
-    var cur_row: usize = 0;
-    var cur_col: usize = prompt_w;
+/// Where the next character goes.
+const Cursor = struct {
+    row: usize = 0,
+    col: usize = 0,
+
+    /// Make room for `w` columns: a wide character that does not fit at the
+    /// end of a row goes to the next one.
+    fn fit(c: *Cursor, w: usize, width: usize) void {
+        if (c.col > 0 and c.col + w > width) c.newRow(0);
+    }
+
+    fn advance(c: *Cursor, w: usize, width: usize) bool {
+        c.col += w;
+        if (c.col < width) return false;
+        c.newRow(0);
+        return true;
+    }
+
+    fn newRow(c: *Cursor, col: usize) void {
+        c.row += 1;
+        c.col = col;
+    }
+};
+
+/// Where the text starts: a prompt may have several lines, or wrap.
+fn afterPrompt(prompt: []const u8, width: usize) Cursor {
+    var c: Cursor = .{};
+    var lines = std.mem.splitScalar(u8, visibleText(prompt), '\n');
+    var first = true;
+    while (lines.next()) |line| {
+        if (!first) c.newRow(0);
+        first = false;
+        const w = widths.of(line);
+        c.row += w / width;
+        c.col = w % width;
+    }
+    return c;
+}
+
+fn layout(st: *State, width: usize) Layout {
+    var at = afterPrompt(st.prompt, width);
+    const cont = visibleWidth(st.cont);
+    var cur = at;
     const text = st.buf.items;
     var i: usize = 0;
-    while (i <= text.len) {
-        if (i == st.cursor) {
-            cur_row = row;
-            cur_col = col;
-        }
-        if (i == text.len) break;
-        const c = text[i];
-        if (c == '\n') {
-            row += 1;
-            col = cont_w;
+    while (i < text.len) {
+        if (text[i] == '\n') {
+            if (i == st.cursor) cur = at;
+            at.newRow(cont);
             i += 1;
             continue;
         }
-        const n = nextBoundary(text, i) - i;
-        col += 1;
-        if (col >= width) {
-            row += 1;
-            col = 0;
+        const end = clusterEnd(text, i);
+        const w = widths.of(text[i..end]);
+        at.fit(w, width);
+        if (st.cursor >= i and st.cursor < end) {
+            cur = at;
+            // Between a character and what combines with it.
+            if (st.cursor > i) cur.col += widths.of(text[i..st.cursor]);
         }
-        i += n;
+        _ = at.advance(w, width);
+        i = end;
     }
-    return .{ .end_row = row, .end_col = col, .cur_row = cur_row, .cur_col = cur_col };
+    if (st.cursor >= text.len) cur = at;
+    return .{ .end_row = at.row, .end_col = at.col, .cur_row = cur.row, .cur_col = cur.col };
 }
 
 /// The rest of the newest history entry that starts with the buffer.
@@ -530,9 +583,13 @@ fn refresh(st: *State) void {
     var out: std.ArrayList(u8) = .empty;
     if (st.rows_above_cursor > 0) out.appendSlice(mem.gpa, terminfo.up(st.rows_above_cursor)) catch {};
     out.print(mem.gpa, "\r{s}", .{terminfo.clearToEnd()}) catch {};
-    out.appendSlice(mem.gpa, stripMarkers(st.prompt)) catch {};
+    for (stripMarkers(st.prompt)) |c| {
+        // The terminal is in raw mode: a new line needs the return too.
+        if (c == '\n') out.append(mem.gpa, '\r') catch {};
+        out.append(mem.gpa, c) catch {};
+    }
     const text = st.buf.items;
-    var col: usize = visibleWidth(st.prompt);
+    var at = afterPrompt(st.prompt, width);
     const cont_w = visibleWidth(st.cont);
     var classes: []u8 = &.{};
     if (st.hooks.colors) {
@@ -558,21 +615,21 @@ fn refresh(st: *State) void {
         if (c == '\n') {
             out.appendSlice(mem.gpa, "\r\n") catch {};
             out.appendSlice(mem.gpa, stripMarkers(st.cont)) catch {};
-            col = cont_w;
+            at.newRow(cont_w);
             i += 1;
             continue;
         }
-        const n = nextBoundary(text, i) - i;
-        out.appendSlice(mem.gpa, text[i .. i + n]) catch {};
-        col += 1;
-        if (col >= width) {
-            out.appendSlice(mem.gpa, "\r\n") catch {};
-            col = 0;
-        }
-        i += n;
+        const end = clusterEnd(text, i);
+        const w = widths.of(text[i..end]);
+        const before = at.row;
+        at.fit(w, width);
+        if (at.row != before) out.appendSlice(mem.gpa, "\r\n") catch {};
+        out.appendSlice(mem.gpa, text[i..end]) catch {};
+        if (at.advance(w, width)) out.appendSlice(mem.gpa, "\r\n") catch {};
+        i = end;
     }
     if (cur_class != 0) out.appendSlice(mem.gpa, "\x1b[0m") catch {};
-    const lay = layout(st, width, visibleWidth(st.prompt), cont_w);
+    const lay = layout(st, width);
     // Draw the suggestion only when it fits on the current row.
     st.ghost = suggestion(st);
     if (st.ghost.len > 0) {
@@ -865,7 +922,7 @@ fn commonPrefix(items: []const Item) []const u8 {
 fn showCandidates(st: *State, items: []const Item) void {
     // Move below the edited text, list, then redraw from a fresh line.
     const width = termWidth();
-    const lay = layout(st, width, visibleWidth(st.prompt), visibleWidth(st.cont));
+    const lay = layout(st, width);
     var out: std.ArrayList(u8) = .empty;
     if (lay.end_row > lay.cur_row) out.appendSlice(mem.gpa, terminfo.down(lay.end_row - lay.cur_row)) catch {};
     out.appendSlice(mem.gpa, "\r\n") catch {};
@@ -926,12 +983,15 @@ fn transpose(st: *State) void {
 
 /// Read one (possibly multi-line) command. Null means end of input.
 /// Where the line cannot be edited in place, the terminal's own line editing.
+var cancelled = false;
+
 fn readCooked(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]const u8 {
     sys.write(1, stripMarkers(prompt));
     var text = readPlain() orelse return null;
     while (!hooks.isComplete(hooks.ctx, text)) {
         sys.write(1, stripMarkers(cont_prompt));
         const more = readPlain() orelse break;
+        if (cancelled) return "";
         text = mem.print("{s}\n{s}", .{ text, more });
     }
     return text;
@@ -1069,12 +1129,21 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
     }
 }
 
+/// Null at end of input. After Ctrl-C (the terminal in line mode sends the
+/// signal and drops what was typed) it is an empty line, and `cancelled` is set.
 fn readPlain() ?[]const u8 {
     var line: std.ArrayList(u8) = .empty;
     var b: [1]u8 = undefined;
     var any = false;
+    cancelled = false;
     while (true) {
-        const n = sys.read(0, &b) catch return null;
+        const n = sys.read(0, &b) catch {
+            if (!signals.interruptPending()) return null;
+            signals.clearInterrupt();
+            cancelled = true;
+            sys.write(1, "\n");
+            return "";
+        };
         if (n == 0) break;
         any = true;
         if (b[0] == '\n') return line.items;

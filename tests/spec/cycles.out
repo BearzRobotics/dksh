@@ -1,0 +1,8 @@
+[1, [...]]
+{name: "m", me: {...}}
+true true
+true false
+true true
+cannot convert a value nested too deeply (or one that contains itself) to JSON
+deep too
+[[1, 2], [1, 2]]

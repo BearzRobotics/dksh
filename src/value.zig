@@ -289,8 +289,28 @@ pub fn formatFloat(buf: *std.ArrayList(u8), f: f64) void {
     if (std.mem.indexOfScalar(u8, buf.items[start..], '.') == null) buf.appendSlice(mem.gpa, ".0") catch {};
 }
 
+/// The containers being written, to stop at one that holds itself.
+const Open = struct {
+    /// Deeper than this is shown as `...`.
+    const max = 200;
+    at: [max]usize = undefined,
+    len: usize = 0,
+
+    fn enter(o: *Open, ptr: usize) bool {
+        if (o.len == max or std.mem.indexOfScalar(usize, o.at[0..o.len], ptr) != null) return false;
+        o.at[o.len] = ptr;
+        o.len += 1;
+        return true;
+    }
+};
+
 /// Text form used by interpolation and `str()`.
 pub fn display(buf: *std.ArrayList(u8), v: Value, quote_strings: bool) void {
+    var open: Open = .{};
+    show(buf, v, quote_strings, &open);
+}
+
+fn show(buf: *std.ArrayList(u8), v: Value, quote_strings: bool, open: *Open) void {
     switch (v) {
         .null_ => buf.appendSlice(mem.gpa, "null") catch {},
         .bool_ => |b| buf.appendSlice(mem.gpa, if (b) "true" else "false") catch {},
@@ -304,14 +324,18 @@ pub fn display(buf: *std.ArrayList(u8), v: Value, quote_strings: bool) void {
             } else buf.appendSlice(mem.gpa, s) catch {};
         },
         .array => |a| {
+            if (!open.enter(@intFromPtr(a))) return buf.appendSlice(mem.gpa, "[...]") catch {};
+            defer open.len -= 1;
             buf.append(mem.gpa, '[') catch {};
             for (a.items.items, 0..) |item, i| {
                 if (i > 0) buf.appendSlice(mem.gpa, ", ") catch {};
-                display(buf, item, true);
+                show(buf, item, true, open);
             }
             buf.append(mem.gpa, ']') catch {};
         },
         .map => |m| {
+            if (!open.enter(@intFromPtr(m))) return buf.appendSlice(mem.gpa, "{...}") catch {};
+            defer open.len -= 1;
             buf.append(mem.gpa, '{') catch {};
             var i: usize = 0;
             var it = m.m.iterator();
@@ -319,7 +343,7 @@ pub fn display(buf: *std.ArrayList(u8), v: Value, quote_strings: bool) void {
                 if (i > 0) buf.appendSlice(mem.gpa, ", ") catch {};
                 buf.appendSlice(mem.gpa, e.key_ptr.*) catch {};
                 buf.appendSlice(mem.gpa, ": ") catch {};
-                display(buf, e.value_ptr.*, true);
+                show(buf, e.value_ptr.*, true, open);
             }
             buf.append(mem.gpa, '}') catch {};
         },
@@ -332,9 +356,15 @@ pub fn display(buf: *std.ArrayList(u8), v: Value, quote_strings: bool) void {
             const message = o.fields.get("message") orelse Value.null_;
             if (quote_strings) {
                 buf.print(mem.gpa, "<{s}: ", .{o.class.name}) catch {};
-                display(buf, message, false);
+                if (!open.enter(@intFromPtr(o))) return buf.appendSlice(mem.gpa, "...>") catch {};
+                defer open.len -= 1;
+                show(buf, message, false, open);
                 buf.append(mem.gpa, '>') catch {};
-            } else display(buf, message, false);
+            } else {
+                if (!open.enter(@intFromPtr(o))) return buf.appendSlice(mem.gpa, "...") catch {};
+                defer open.len -= 1;
+                show(buf, message, false, open);
+            }
         } else buf.print(mem.gpa, "<{s} object>", .{o.class.name}) catch {},
         .class => |c| buf.print(mem.gpa, "<class {s}>", .{c.name}) catch {},
         .seq => |q| buf.print(mem.gpa, "<sequence {s}>", .{q.name()}) catch {},
@@ -367,24 +397,7 @@ pub fn equal(a: Value, b: Value) bool {
             else => false,
         },
         .str => |x| return b == .str and std.mem.eql(u8, x, b.str),
-        .array => |x| {
-            if (b != .array) return false;
-            if (x == b.array) return true;
-            if (x.items.items.len != b.array.items.items.len) return false;
-            for (x.items.items, b.array.items.items) |p, q| if (!equal(p, q)) return false;
-            return true;
-        },
-        .map => |x| {
-            if (b != .map) return false;
-            if (x == b.map) return true;
-            if (x.m.count() != b.map.m.count()) return false;
-            var it = x.m.iterator();
-            while (it.next()) |e| {
-                const other = b.map.m.get(e.key_ptr.*) orelse return false;
-                if (!equal(e.value_ptr.*, other)) return false;
-            }
-            return true;
-        },
+        .array, .map => return containersEqual(a, b),
         .func => |x| return b == .func and b.func == x,
         .native => |x| return b == .native and b.native == x,
         .bound => |x| return b == .bound and b.bound == x,
@@ -397,6 +410,55 @@ pub fn equal(a: Value, b: Value) bool {
         .datetime => |x| return b == .datetime and datetime.equal(x.*, b.datetime.*),
         .group => |x| return b == .group and b.group == x,
     }
+}
+
+/// Without recursion: lists and maps may be nested very deeply, or hold
+/// themselves. A pair already being compared is taken as equal.
+fn containersEqual(a: Value, b: Value) bool {
+    var todo: std.ArrayList([2]Value) = .empty;
+    var seen: std.AutoHashMapUnmanaged([2]usize, void) = .empty;
+    var x = a;
+    var y = b;
+    while (true) {
+        switch (x) {
+            .array => |p| {
+                if (y != .array) return false;
+                if (p != y.array) {
+                    if (p.items.items.len != y.array.items.items.len) return false;
+                    for (p.items.items, y.array.items.items) |m, n| {
+                        if (!later(&todo, &seen, m, n)) return false;
+                    }
+                }
+            },
+            .map => |p| {
+                if (y != .map) return false;
+                if (p != y.map) {
+                    if (p.m.count() != y.map.m.count()) return false;
+                    var it = p.m.iterator();
+                    while (it.next()) |e| {
+                        const other = y.map.m.get(e.key_ptr.*) orelse return false;
+                        if (!later(&todo, &seen, e.value_ptr.*, other)) return false;
+                    }
+                }
+            },
+            else => unreachable,
+        }
+        const next = todo.pop() orelse return true;
+        x = next[0];
+        y = next[1];
+    }
+}
+
+/// Compare two items now, or queue them when they are containers.
+fn later(todo: *std.ArrayList([2]Value), seen: *std.AutoHashMapUnmanaged([2]usize, void), a: Value, b: Value) bool {
+    const pair: [2]usize = switch (a) {
+        .array => |p| .{ @intFromPtr(p), if (b == .array) @intFromPtr(b.array) else return false },
+        .map => |p| .{ @intFromPtr(p), if (b == .map) @intFromPtr(b.map) else return false },
+        else => return equal(a, b),
+    };
+    const entry = seen.getOrPut(mem.gpa, pair) catch @panic("out of memory");
+    if (!entry.found_existing) todo.append(mem.gpa, .{ a, b }) catch @panic("out of memory");
+    return true;
 }
 
 test "float display is the shortest round-trip text and keeps .0" {

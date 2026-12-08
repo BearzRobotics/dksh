@@ -189,7 +189,7 @@ A statement is classified by how it starts:
 | Statement starts with | It is |
 |---|---|
 | a keyword (`var`, `const`, `if`, `while`, `for`, `fn`, `class`, `enum`, `switch`, `return`, `yield`, `break`, `continue`, `defer`, `try`, `import`, `subshell`), `pub` before a declaration, a label before a loop, or `test "name" {` | that construct |
-| a name declared in scope, followed by `=`, `+=`, `-=`, `*=`, `/=`, `++` or `--` | an assignment |
+| a name declared in scope, followed by `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`, `++` or `--` | an assignment |
 | a name immediately followed by `(` with no space | a function call |
 | anything else | a command |
 
@@ -197,6 +197,14 @@ Because scoping is lexical (5.4), the parser knows which names are declared,
 so `x = 5` is an assignment when `x` is a variable and the error
 "`x` is not declared; use `var x = 5`" when it isn't. It is never silently
 run as a command named `x`.
+
+`break` and `continue` belong to a loop of the same function; anywhere else
+they are an error found before anything runs. They are statements, so
+`cmd || break` is an error too: write `if ! cmd { break }`.
+
+`|`, `||`, `&&`, `&`, `>`, `>>` and `<` are the shell's in command mode (pipe,
+and/or lists, background, redirections) and operators in expression mode. `|>`
+is the value pipe in both.
 
 ### 5.2 Grammar summary
 
@@ -501,8 +509,7 @@ From highest to lowest precedence:
 | `*`, `/`, `%` | left |
 | `+`, `-` | left |
 | `<<`, `>>` | left |
-| `&`, `^`, `orelse` | left |
-| `\|` | left |
+| `&`, `^`, `\|`, `orelse` | left |
 | `<`, `<=`, `>`, `>=` | left |
 | `==`, `!=`, `=~`, `!~` | left |
 | `&&` | left |
@@ -518,8 +525,8 @@ From highest to lowest precedence:
   commands: "only if this succeeded" and "only if this failed".
 - `in` tests membership: `"x" in list`, `"key" in map`.
 - `&`, `|`, `^`, `~`, `<<`, `>>` work on ints and bind tighter than comparison,
-  as in Zig. Unlike Zig, `|` binds looser than `&`, `^` and `orelse`. A shift
-  count is 0 to 63.
+  as in Zig, where `&`, `^`, `|` and `orelse` are one level: `4 | 1 & 3` is
+  `(4 | 1) & 3`. A shift count is 0 to 63.
 - `a orelse b` is `a` unless it is `null`; `b` is evaluated only then.
 - `switch` is a statement or a value, with no fall-through. Patterns are values,
   number ranges and, for enums, `.name`. An enum switch covers every member or
@@ -647,7 +654,10 @@ locale-independent defaults). dksh installs a default one from
 
 - Every pipeline runs in its own process group. The foreground job owns the
   terminal (`tcsetpgrp`).
-- Ctrl-C interrupts the foreground job, not the shell. Ctrl-Z stops it.
+- Ctrl-C ends the command typed at the prompt, loops and functions included,
+  not the shell. `defer` and `finally` run; `catch` does not take it; `$?` is
+  130. A script's `trap("INT", ...)` takes it instead. Ctrl-Z stops the
+  foreground job.
 - `jobs`, `fg [%n]`, `bg [%n]`, `wait [%n]`, and `disown [%n]`.
 - When a background job finishes, the shell reports it before the next
   prompt.

@@ -78,17 +78,28 @@ pub fn init(top_of_stack: usize) void {
     stack_top = top_of_stack;
 }
 
-fn setup() void {
+/// Reserve address space for the heap. 16 GiB costs nothing until it is used,
+/// but `ulimit -v` may allow far less: then take half of the largest size that
+/// fits, leaving the other half for tables, stacks and everything else.
+fn reserveHeap() void {
     var reserve: usize = 16 << 30;
-    while (reserve >= (256 << 20)) : (reserve /= 2) {
-        if (mmapRaw(reserve)) |p| {
-            // Align the base to a page boundary.
-            const addr = @intFromPtr(p);
-            heap_base = std.mem.alignForward(usize, addr, page_size);
-            heap_pages = (reserve - (heap_base - addr)) / page_size;
-            break;
+    while (reserve >= (8 << 20)) : (reserve /= 2) {
+        var p = mmapRaw(reserve) orelse continue;
+        if (reserve < (16 << 30)) {
+            _ = linux.munmap(p, reserve);
+            reserve /= 2;
+            p = mmapRaw(reserve) orelse return;
         }
+        // Align the base to a page boundary.
+        const addr = @intFromPtr(p);
+        heap_base = std.mem.alignForward(usize, addr, page_size);
+        heap_pages = (reserve - (heap_base - addr)) / page_size;
+        return;
     }
+}
+
+fn setup() void {
+    reserveHeap();
     if (heap_pages == 0) @panic("out of memory: cannot reserve heap");
     kinds = @ptrCast(mmapRaw(heap_pages) orelse @panic("out of memory"));
     classes = @ptrCast(mmapRaw(heap_pages) orelse @panic("out of memory"));

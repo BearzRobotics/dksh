@@ -241,7 +241,7 @@ pub const Parser = struct {
             if (p.peekc() == '}') return p.fail(p.pos, "unmatched '}}'", .{});
             const st = try p.parseStmt();
             list.append(mem.gpa, st) catch oom();
-            if (!endsWithBlock(st)) try p.endStmt();
+            try p.afterStmt(st);
         }
         return list.items;
     }
@@ -254,6 +254,25 @@ pub const Parser = struct {
             .expr => |e| e.kind == .switch_,
             else => false,
         };
+    }
+
+    /// What may come between a statement and the next.
+    fn afterStmt(p: *Parser, st: Stmt) ParseError!void {
+        // `&` ends a command as `;` does.
+        if (st.kind == .command and st.kind.command.background) return;
+        if (!endsWithBlock(st)) {
+            if (st.kind == .expr and st.kind.expr.kind == .call) {
+                p.skipWs();
+                if (p.peekc() == '>') return p.fail(p.pos, "a call cannot be redirected; use writeFile() or appendFile()", .{});
+            }
+            return p.endStmt();
+        }
+        // On the same line these would look like they belong to the block.
+        p.skipWs();
+        for ([_][]const u8{ "&&", "||", ">", "<", "2>", "&", "|" }) |op| {
+            if (!p.startsWith(op) or p.startsWith("|>")) continue;
+            return p.fail(p.pos, "`{s}` cannot follow a block", .{op});
+        }
     }
 
     fn endStmt(p: *Parser) ParseError!void {
@@ -293,7 +312,7 @@ pub const Parser = struct {
             }
             const st = try p.parseStmt();
             list.append(mem.gpa, st) catch oom();
-            if (!endsWithBlock(st)) try p.endStmt();
+            try p.afterStmt(st);
         }
     }
 
@@ -393,8 +412,13 @@ pub const Parser = struct {
                 defer p.subshells -= 1;
                 // A child process cannot jump out to its parent's loops.
                 const labels = p.labels;
+                const loops = p.loops;
                 p.labels = .empty;
-                defer p.labels = labels;
+                p.loops = 0;
+                defer {
+                    p.labels = labels;
+                    p.loops = loops;
+                }
                 const body = try p.parseBlock();
                 return .{ .span = p.span(start), .kind = .{ .subshell = body } };
             }
@@ -414,9 +438,13 @@ pub const Parser = struct {
                 p.pos = save;
                 const c1 = if (q + 1 < p.src.len) p.src[q + 1] else 0;
                 const is_assign = (c == '=' and c1 != '=' and c1 != '~') or
-                    ((c == '+' or c == '-' or c == '*' or c == '/') and (c1 == '=' or (c1 == c and (c == '+' or c == '-')))) or
+                    ((c == '+' or c == '-' or c == '*' or c == '/' or c == '%') and (c1 == '=' or (c1 == c and (c == '+' or c == '-')))) or
                     isBitAssign(p.src[q..]);
                 if (is_assign or ((c == '.' or c == '[') and q == p.pos + id.len)) return p.parseAssignOrCall();
+                // Not a command named like the variable.
+                for ([_][]const u8{ "||=", "&&=", "**=", ":=" }) |op| {
+                    if (std.mem.startsWith(u8, p.src[q..], op)) return p.fail(q, "dksh has no `{s}` operator", .{op});
+                }
             } else if (!isKeyword(id)) {
                 // `x = 5` with x undeclared must not silently become a command.
                 var q = p.pos + id.len;
@@ -424,7 +452,7 @@ pub const Parser = struct {
                 const c = if (q < p.src.len) p.src[q] else 0;
                 const c1 = if (q + 1 < p.src.len) p.src[q + 1] else 0;
                 const is_assign = (c == '=' and c1 != '=' and c1 != '~') or
-                    ((c == '+' or c == '-' or c == '*' or c == '/') and c1 == '=') or
+                    ((c == '+' or c == '-' or c == '*' or c == '/' or c == '%') and c1 == '=') or
                     isBitAssign(p.src[q..]);
                 // `LANG=C sort file`, written without spaces.
                 const prefix = c == '=' and q == p.pos + id.len and q + 1 < p.src.len and
@@ -631,6 +659,14 @@ pub const Parser = struct {
             if (!found) return p.fail(start, "no loop is labelled `{s}` here", .{name});
         }
         if (p.in_defer and (label != null or p.loops == 0)) return p.fail(start, "`{s}` cannot leave a `defer`", .{word});
+        if (p.loops == 0) {
+            const err = if (p.func.active)
+                p.fail(start, "`{s}` is not inside a loop; `return` leaves a function", .{word})
+            else
+                p.fail(start, "`{s}` is not inside a loop", .{word});
+            diag.code = .jump_outside_loop;
+            return err;
+        }
         const sp = p.span(start);
         return .{ .span = sp, .kind = if (is_continue) .{ .continue_ = label } else .{ .break_ = label } };
     }
@@ -722,9 +758,47 @@ pub const Parser = struct {
         if (p.eof() or p.peekc() == '\n') return p.fail(p.pos, "expected an expression after '='", .{});
     }
 
-    fn parseCond(p: *Parser) ParseError!ast.Cond {
+    /// Is a command written in the `( )` of a condition: `(test -d x)`,
+    /// `([ -f x ])`? Two values side by side are never an expression.
+    fn commandInParens(p: *Parser) bool {
+        const save = p.pos;
+        defer p.pos = save;
+        p.pos += 1;
+        while (p.peekc() == ' ' or p.peekc() == '\t') p.pos += 1;
+        if (p.peekc() == '[') {
+            // `[ -f x ]` is the program; `[-n, 1]` is a list.
+            return (p.at(1) == ' ') and p.at(2) == '-' and std.ascii.isAlphabetic(p.at(3)) and p.at(4) == ' ';
+        }
+        const id = p.readIdent() orelse return false;
+        if (isKeyword(id) or p.isDeclared(id) or p.peekc() != ' ') return false;
+        for ([_][]const u8{ "true", "false", "null" }) |k| if (std.mem.eql(u8, id, k)) return false;
+        if (builtins.isGroup(id)) return false;
+        while (p.peekc() == ' ' or p.peekc() == '\t') p.pos += 1;
+        const c = p.peekc();
+        if (c == '-') return std.ascii.isAlphabetic(p.at(1)) or p.at(1) == '-';
+        if (c == '"' or c == '\'' or c == '$' or c == '~') return c != '~';
+        if (c == '.' or c == '/') return p.at(1) != ' ' and p.at(1) != '=';
+        if (!isIdentStart(c)) return false;
+        const next = p.peekIdent().?;
+        return !std.mem.eql(u8, next, "in") and !std.mem.eql(u8, next, "orelse");
+    }
+
+    fn parseCond(p: *Parser, keyword: []const u8) ParseError!ast.Cond {
         p.skipWs();
         if (p.peekc() == '(') {
+            if (p.commandInParens()) {
+                var end = p.pos + 1;
+                var depth: usize = 1;
+                while (end < p.src.len and p.src[end] != '\n') : (end += 1) {
+                    if (p.src[end] == '(') depth += 1;
+                    if (p.src[end] == ')') depth -= 1;
+                    if (depth == 0) break;
+                }
+                const command = std.mem.trim(u8, p.src[p.pos + 1 .. end], " \t\r");
+                const err = p.fail(p.pos, "`{s} ( )` takes an expression; for a command write `{s} {s} {{`", .{ keyword, keyword, command });
+                diag.code = .command_in_condition;
+                return err;
+            }
             p.pos += 1;
             p.nest += 1;
             const e = try p.parseExpr();
@@ -739,7 +813,7 @@ pub const Parser = struct {
     fn parseIf(p: *Parser) ParseError!Stmt {
         const start = p.pos;
         p.pos += 2;
-        const cond = try p.parseCond();
+        const cond = try p.parseCond("if");
         const then = try p.parseBlock();
         var else_: ?[]const Stmt = null;
         const save = p.pos;
@@ -768,7 +842,7 @@ pub const Parser = struct {
         const label = p.next_label;
         p.next_label = null;
         p.pos += 5;
-        const cond = try p.parseCond();
+        const cond = try p.parseCond("while");
         const body = try p.parseLoopBody();
         return .{ .span = p.span(start), .kind = .{ .while_ = .{ .cond = cond, .body = body, .label = label } } };
     }
@@ -1263,6 +1337,9 @@ pub const Parser = struct {
         } else if (c == '/' and c1 == '=') {
             op = .div;
             oplen = 2;
+        } else if (c == '%' and c1 == '=') {
+            op = .mod;
+            oplen = 2;
         } else if (c == '&' and c1 == '=') {
             op = .bit_and;
             oplen = 2;
@@ -1336,6 +1413,27 @@ pub const Parser = struct {
         return c == '}' and (n == ')' or n == ',' or n == ']' or n == '}');
     }
 
+    /// `cmd || break`: a statement where a command has to be.
+    fn noJumpCommand(p: *Parser, start: usize, is_and: bool) ParseError!void {
+        const word = p.peekIdent() orelse return;
+        if (!std.mem.eql(u8, word, "break") and !std.mem.eql(u8, word, "continue") and !std.mem.eql(u8, word, "return")) return;
+        const after = p.at(word.len);
+        if (std.mem.indexOfScalar(u8, " \t\r\n;}):", after) == null and after != 0) return;
+        const before = std.mem.trim(u8, p.src[start .. p.pos], " \t\r\n");
+        const left = std.mem.trim(u8, before[0 .. before.len - 2], " \t\r\n");
+        var end = p.pos;
+        while (end < p.src.len and std.mem.indexOfScalar(u8, "\n;}#", p.src[end]) == null) end += 1;
+        const jump = std.mem.trim(u8, p.src[p.pos..end], " \t\r");
+        // Only a lone command can be negated with `!`.
+        const several = std.mem.indexOf(u8, left, "&&") != null or std.mem.indexOf(u8, left, "||") != null;
+        const err = if (several)
+            p.fail(p.pos, "`{s}` is a statement, not a command; use an `if` around it", .{word})
+        else
+            p.fail(p.pos, "`{s}` is a statement, not a command; write `if {s}{s} {{ {s} }}`", .{ word, if (is_and) "" else "! ", left, jump });
+        diag.code = .jump_as_command;
+        return err;
+    }
+
     /// `stop_brace`: a standalone `{` ends the command (it opens a block).
     fn parseCommandList(p: *Parser, stop_brace: bool) ParseError!*ast.CommandList {
         const start = p.pos;
@@ -1348,6 +1446,7 @@ pub const Parser = struct {
                 const is_and = p.peekc() == '&';
                 p.pos += 2;
                 p.skipNewlines();
+                try p.noJumpCommand(start, is_and);
                 const pl = try p.parsePipeline(stop_brace);
                 rest.append(mem.gpa, .{ .and_ = is_and, .p = pl }) catch oom();
             } else if (p.peekc() == '&' and p.at(1) != '>' and p.at(1) != '&') {
@@ -1377,6 +1476,13 @@ pub const Parser = struct {
             if (p.peekc() == '|' and p.at(1) != '|' and p.at(1) != '>') {
                 p.pos += 1;
                 p.skipNewlines();
+                // `cmd | while read x` from bash.
+                if (p.peekIdent()) |word| {
+                    const blocks = std.mem.eql(u8, word, "while") or std.mem.eql(u8, word, "for") or std.mem.eql(u8, word, "if");
+                    if (blocks and (p.at(word.len) == ' ' or p.at(word.len) == '(')) {
+                        return p.fail(p.pos, "`{s}` cannot be part of a pipeline; to loop over lines write `for (line in @(cmd)) {{ }}`", .{word});
+                    }
+                }
             } else break;
         }
         return .{ .span = p.span(start), .cmds = cmds.items, .negate = negate };
@@ -1925,12 +2031,12 @@ pub const Parser = struct {
         p.skipWs();
         const c = p.peekc();
         const c1 = p.at(1);
-        // Precedence follows Zig: the bit operators and `orelse` bind tighter
-        // than comparisons.
+        // Precedence follows Zig: `&` `^` `|` and `orelse` share one level,
+        // left to right, tighter than comparisons.
         return switch (c) {
             '|' => if (c1 == '|') .{ .op = .or_, .len = 2, .prec = 1 } else if (c1 == '>' or c1 == '=') null else .{ .op = .bit_or, .len = 1, .prec = 5 },
-            '&' => if (c1 == '&') .{ .op = .and_, .len = 2, .prec = 2 } else if (c1 == '=' or c1 == '>') null else .{ .op = .bit_and, .len = 1, .prec = 6 },
-            '^' => if (c1 == '=') null else .{ .op = .bit_xor, .len = 1, .prec = 6 },
+            '&' => if (c1 == '&') .{ .op = .and_, .len = 2, .prec = 2 } else if (c1 == '=' or c1 == '>') null else .{ .op = .bit_and, .len = 1, .prec = 5 },
+            '^' => if (c1 == '=') null else .{ .op = .bit_xor, .len = 1, .prec = 5 },
             '=' => if (c1 == '=') .{ .op = .eq, .len = 2, .prec = 3 } else if (c1 == '~') .{ .op = .match, .len = 2, .prec = 3 } else null,
             '!' => if (c1 == '=') .{ .op = .ne, .len = 2, .prec = 3 } else if (c1 == '~') .{ .op = .nomatch, .len = 2, .prec = 3 } else null,
             '<' => if (c1 == '<') (if (p.at(2) == '=') null else .{ .op = .shl, .len = 2, .prec = 7 }) else if (c1 == '=') .{ .op = .le, .len = 2, .prec = 4 } else .{ .op = .lt, .len = 1, .prec = 4 },
@@ -1939,9 +2045,9 @@ pub const Parser = struct {
             '-' => if (c1 == '=' or c1 == '-') null else .{ .op = .sub, .len = 1, .prec = 8 },
             '*' => if (c1 == '=') null else .{ .op = .mul, .len = 1, .prec = 9 },
             '/' => if (c1 == '=') null else .{ .op = .div, .len = 1, .prec = 9 },
-            '%' => .{ .op = .mod, .len = 1, .prec = 9 },
+            '%' => if (c1 == '=') null else .{ .op = .mod, .len = 1, .prec = 9 },
             'i' => if (c1 == 'n' and !isIdentChar(p.at(2))) .{ .op = .in, .len = 2, .prec = 4 } else null,
-            'o' => if (p.startsWith("orelse") and !isIdentChar(p.at(6))) .{ .op = .orelse_, .len = 6, .prec = 6 } else null,
+            'o' => if (p.startsWith("orelse") and !isIdentChar(p.at(6))) .{ .op = .orelse_, .len = 6, .prec = 5 } else null,
             else => null,
         };
     }
@@ -2239,6 +2345,15 @@ pub const Parser = struct {
         p.skipNewlines();
         if (p.eof()) return p.fail(p.pos, "unexpected end of input after `=>`", .{});
         const body_start = p.pos;
+        // A switch arm in the body cannot jump out to a loop around the arrow.
+        const loops = p.loops;
+        const labels = p.labels;
+        p.loops = 0;
+        p.labels = .empty;
+        defer {
+            p.loops = loops;
+            p.labels = labels;
+        }
         const value = try p.parseExpr();
         const body = mem.gpa.alloc(Stmt, 1) catch oom();
         body[0] = .{ .span = p.span(body_start), .kind = .{ .return_ = value } };
@@ -2494,7 +2609,7 @@ test "parser: enum, switch, labels, defer, unpacking, typed catch" {
     const stmts = try parseOk(
         \\enum E { a, b }
         \\var [x, _] = [E.a, 0]
-        \\switch (x) { .a => 1, .b => { break } }
+        \\switch (x) { .a => 1, .b => { print() } }
         \\outer: while (true) { defer { x = E.b }; break :outer }
         \\try { } catch (e: CommandError) { } catch (e) { }
         \\LANG=C sort file
@@ -2516,7 +2631,23 @@ test "parser: what the new syntax rejects" {
         "var [a, a] = x",
         "try { } catch (e) { } catch (f) { }",
         "x=5",
+        "break",
+        "if (true) { continue }",
+        "for (;;) { fn f() { break } }",
+        "while (true) { subshell { break } }",
+        "while (true) { var f = x => switch (x) { else => { break } } }",
+        "false || break",
+        "if (test -d x) { }",
     }) |text| try std.testing.expectError(error.Parse, parseSource("<test>", text));
+}
+
+test "parser: bit operators and orelse share one level" {
+    // `4 | 1 & 3` is `(4 | 1) & 3`.
+    const stmts = try parseOk("var a = 4 | 1 & 3\nvar b = a orelse 1 ^ 2 | 3");
+    const a = stmts[0].kind.var_decl.init.kind.binary;
+    try std.testing.expect(a.op == .bit_and and a.l.kind.binary.op == .bit_or);
+    const b = stmts[1].kind.var_decl.init.kind.binary;
+    try std.testing.expect(b.op == .bit_or and b.l.kind.binary.op == .bit_xor and b.l.kind.binary.l.kind.binary.op == .orelse_);
 }
 
 test "parser: a test block, and the program `test`" {

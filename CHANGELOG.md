@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Changed: operator order is now Zig's.** `&`, `^`, `|` and `orelse` are one
+  level, left to right: `4 | 1 & 3` is 1 (it was 5).
+- **Changed: `break` and `continue` outside a loop are errors**, found before
+  anything runs, also in a function or `subshell` inside a loop.
+- Added `%=`.
+- `cmd || break`, `if (test -d x)`, and `if n > 3` without parentheses now say
+  what to write instead.
+- Documented command mode, expression mode and each meaning of `|`, `||`,
+  `|>`, `&` and `>`, with `help modes`.
+- Fixed: Ctrl-C at the prompt ended the running program but not the loop around
+  it, and could not stop a loop of the shell's own at all.
+- Fixed: `list[f()] += 1` called `f()` twice.
+- Fixed: dksh aborted at startup under a small `ulimit -v`.
+- Fixed at the prompt: wide characters and two-line prompts misplaced the
+  cursor; arguments such as `("a", 1)` were colored as missing commands.
 - **The whole Kitty graphics protocol** (kitty-zig 0.2.0): transfer by file,
   temporary file and shared memory, image numbers, offsets in a cell, relative
   placements, Unicode placeholders (`term.placeholder`), every way of deleting,

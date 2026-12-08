@@ -1,0 +1,7 @@
+# `exit` in a sourced file ends the script
+var d = $(mktemp -d)
+cd $d
+writeFile("inner.dksh", "echo in-file\nexit(0)\necho not-here\n")
+defer rm -r $d
+source inner.dksh
+echo not-here-either

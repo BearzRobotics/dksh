@@ -1,0 +1,23 @@
+# compound assignment evaluates its target once
+var calls = 0
+fn at() { calls++; return 1 }
+var list = [10, 17, 30]
+list[at()] %= 5
+list[at()] += 1
+print(list, calls)
+var m = {n: 7}
+fn map_of() { calls++; return m }
+map_of().n %= 4
+map_of()["n"] <<= 2
+print(m, calls)
+var x = 17
+x %= 5
+print(x)
+for (i in 0..5) {
+    if (i == 3) { break }
+    if (i == 1) { continue }
+    print(i)
+}
+print(4 | 1 & 3, 6 & 3 | 4, null orelse 1 | 2)
+sleep 0 & echo "& ends a command too"
+wait

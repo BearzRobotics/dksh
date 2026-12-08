@@ -113,7 +113,10 @@ fn cmdSource(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
         errOut("source: {s}: {s}\n", .{ argv[1], sys.errnoText() });
         return 1;
     };
-    return ip.runSource(argv[1], text, ip.globals);
+    const status = ip.runSource(argv[1], text, ip.globals);
+    // `exit` in the file leaves the shell, not only the file.
+    if (ip.interrupting or ip.exit_requested) return error.Exit;
+    return status;
 }
 
 fn cmdJobs(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
@@ -1199,7 +1202,7 @@ fn nTrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const n: u5 = @intCast(@intFromEnum(sig));
     if (handler == .null_) {
         _ = ip.traps.remove(n);
-        signals.set(sig, if (ip.interactive and (sig == .INT or sig == .QUIT or sig == .TSTP)) .ignore else .default);
+        signals.set(sig, if (ip.interactive and sig == .INT) .catch_ else if (ip.interactive and (sig == .QUIT or sig == .TSTP)) .ignore else .default);
     } else {
         ip.traps.put(mem.gpa, n, handler) catch @panic("out of memory");
         ip.trap_spans[n] = span;

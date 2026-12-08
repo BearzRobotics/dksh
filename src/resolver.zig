@@ -144,6 +144,7 @@ const Resolver = struct {
             r.warn(w.span, "`${c}` is not a variable in dksh", .{c});
             r.mark(.positional_parameter, hint);
         };
+        r.comparison(cmd);
         // `echo name` where `name` is a variable of this script.
         if (cmd.words.len != 2) return;
         const first = cmd.words[0];
@@ -155,6 +156,31 @@ const Resolver = struct {
             if (!scope.variables.contains(name)) continue;
             r.warn(second.span, "this prints the word `{s}`, not the variable", .{name});
             r.mark(.echo_variable_name, mem.print("write `echo ${s}`, or `echo \"{s}\"` to mean the word", .{ name, name }));
+            return;
+        }
+    }
+
+    /// `n > 3` without parentheses, where `n` is a variable.
+    fn comparison(r: *Resolver, cmd: ast.Command) void {
+        if (cmd.words.len != 1 or cmd.redirs.len != 1) return;
+        const first = cmd.words[0];
+        if (first.parts.len != 1 or first.parts[0] != .text or first.parts[0].text.quoted) return;
+        const name = first.parts[0].text.s;
+        const redirect = cmd.redirs[0];
+        const sign: []const u8 = switch (redirect.kind) {
+            .out => ">",
+            .in => "<",
+            else => return,
+        };
+        const target = redirect.target orelse return;
+        if (target.parts.len != 1 or target.parts[0] != .text or target.parts[0].text.quoted) return;
+        const t = target.parts[0].text.s;
+        // `>= 3` redirects to a file named `=`.
+        if (t.len == 0 or !(std.ascii.isDigit(t[0]) or t[0] == '=')) return;
+        for (r.scopes.items) |scope| {
+            if (!scope.variables.contains(name)) continue;
+            r.warn(redirect.span, "`{s}` redirects here; it does not compare", .{sign});
+            r.mark(.compare_as_redirect, mem.print("to compare, put it in parentheses: `({s} {s}{s}{s})`", .{ name, sign, if (t[0] == '=') "" else " ", t }));
             return;
         }
     }

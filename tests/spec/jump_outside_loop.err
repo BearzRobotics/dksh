@@ -1,0 +1,6 @@
+error[E0015]: `break` is not inside a loop; `return` leaves a function
+ --> jump_outside_loop.dksh:3:10
+  |
+3 | fn f() { break }
+  |          ^
+more: dksh --explain E0015

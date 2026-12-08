@@ -212,10 +212,10 @@ fn within(ip: *Interp, screen: bool, name: []const u8, span: Span) Error!void {
     return ip.raise(span, "{s} needs a terminal", .{name});
 }
 
-fn finish(ip: *Interp, screen: bool, span: Span) Error!void {
+fn finish(ip: *Interp, screen: bool) Error!void {
     term.end(screen);
     // A Ctrl-C that no statement saw still stops the script.
-    if (term.takeInterrupt()) return ip.interrupted(span);
+    if (term.takeInterrupt()) return ip.interrupted();
 }
 
 pub fn screenOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
@@ -224,7 +224,7 @@ pub fn screenOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
         term.end(true);
         return e;
     };
-    try finish(ip, true, span);
+    try finish(ip, true);
     return result;
 }
 
@@ -251,7 +251,7 @@ pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
             .eof => return str("eof"),
             .interrupt => {
                 _ = term.takeInterrupt();
-                return ip.interrupted(span);
+                return ip.interrupted();
             },
             // Run the script's trap, then carry on waiting.
             .signal => {
@@ -490,14 +490,14 @@ pub fn progress(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 // ----------------------------------------------- widgets that wait for keys
 
-fn waitKey(ip: *Interp, span: Span) Error![]const u8 {
+fn waitKey(ip: *Interp) Error![]const u8 {
     while (true) {
         switch (term.readKey(-1, !ip.in_trap)) {
             .key => |k| return k,
             .eof => return "escape",
             .interrupt => {
                 _ = term.takeInterrupt();
-                return ip.interrupted(span);
+                return ip.interrupted();
             },
             .timeout => {},
             // Run the trap, then carry on.
@@ -555,13 +555,13 @@ pub fn menu(ip: *Interp, args: []const Value, span: Span) Error!Value {
         drawBox(&out, r, title, "");
         drawList(&out, in, items, selected, scroll, "", true);
         emit(&out);
-        const k = try waitKey(ip, span);
+        const k = try waitKey(ip);
         if (is(k, "enter")) break selected;
         if (is(k, "escape") or is(k, "q")) break null;
         if (move(k, selected, items.len, @max(in.h, 1))) |n| selected = n;
     };
     showing = false;
-    try finish(ip, true, span);
+    try finish(ip, true);
     return if (chosen) |i| int(i) else .null_;
 }
 
@@ -585,7 +585,7 @@ pub fn confirm(ip: *Interp, args: []const Value, span: Span) Error!Value {
         drawLine(&out, in.x, row, 7, "  Yes  ", if (yes) terminfo.reverse() else "");
         drawLine(&out, in.x + 8, row, 6, "  No  ", if (yes) "" else terminfo.reverse());
         emit(&out);
-        const k = try waitKey(ip, span);
+        const k = try waitKey(ip);
         if (is(k, "y") or is(k, "Y")) {
             yes = true;
             break;
@@ -598,7 +598,7 @@ pub fn confirm(ip: *Interp, args: []const Value, span: Span) Error!Value {
         if (is(k, "left") or is(k, "right") or is(k, "tab")) yes = !yes;
     }
     showing = false;
-    try finish(ip, true, span);
+    try finish(ip, true);
     return .{ .bool_ = yes };
 }
 
@@ -635,7 +635,7 @@ pub fn input(ip: *Interp, args: []const Value, span: Span) Error!Value {
         drawLine(&out, in.x, in.y, in.w, shown.items[from..], "");
         drawLine(&out, in.x + width.of(shown.items[from..]), in.y, 1, " ", terminfo.reverse());
         emit(&out);
-        const k = try waitKey(ip, span);
+        const k = try waitKey(ip);
         if (is(k, "enter")) break true;
         if (is(k, "escape")) break false;
         if (is(k, "backspace")) {
@@ -650,7 +650,7 @@ pub fn input(ip: *Interp, args: []const Value, span: Span) Error!Value {
         } else if (isCharacter(k)) put(&text, term.clean(k, false));
     };
     showing = false;
-    try finish(ip, true, span);
+    try finish(ip, true);
     return if (done) str(text.items) else .null_;
 }
 
@@ -682,12 +682,12 @@ pub fn view(ip: *Interp, args: []const Value, span: Span) Error!Value {
         drawText(&out, in, lines, scroll, "");
         drawLine(&out, 0, s.rows -| 1, s.columns -| 1, " ↑↓ PgUp PgDn scroll   q close", terminfo.reverse());
         emit(&out);
-        const k = try waitKey(ip, span);
+        const k = try waitKey(ip);
         if (is(k, "q") or is(k, "escape")) break;
         if (move(k, scroll, most + 1, @max(in.h -| 1, 1))) |n| scroll = n;
     }
     showing = false;
-    try finish(ip, true, span);
+    try finish(ip, true);
     return .null_;
 }
 

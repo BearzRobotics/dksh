@@ -281,6 +281,40 @@ try:
     check("tab completes a stage after |>", "where(" in out, out)
     s.close()
 
+    # Ctrl-C ends the whole command typed at the prompt, loops included
+    s = start(home, 'fn prompt() { return "PS> " }\n')
+    for name, line in [
+            ("a loop running programs", "while (true) { sleep 0.2 }"),
+            ("a loop with one long program", "for (i in 0..9) { sleep 30; echo af\"\"ter-$i }"),
+            ("an empty loop", "while (true) {}"),
+            ("an empty for", "for (;;) {}"),
+            ("a loop of builtins", "var n = 0; while (true) { n++ }"),
+            ("a loop that catches errors", "while (true) { try { sleep 30 } catch (e) { print(\"caug\" + \"ht\") } }"),
+            ("a try with finally", "try { sleep 30; echo af\"\"ter-try } finally { sleep 0.1 }"),
+            ("sleep()", "sleep(30); echo af\"\"ter-sleep"),
+            ("a substitution", "var y = $(sleep 30); echo af\"\"ter-sub"),
+            ("readLine()", "var z = readLine(); echo af\"\"ter-read"),
+    ]:
+        run(s, line + "\r", 0.6)
+        s.send("\x03"); s.read(0.8)
+        got = s.text()
+        out = run(s, "echo still-\"here\"\r")
+        check("Ctrl-C ends " + name, "still-here" in out and "after-" not in got and "caught" not in got and "error" not in got, got + out)
+    run(s, "fn f() { defer print(\"clean\" + \"ed\"); sleep 30 }\r")
+    run(s, "f()\r", 0.5)
+    s.send("\x03"); s.read(0.8)
+    check("Ctrl-C runs defer", "cleaned" in s.text(), s.text())
+    run(s, "trap(\"INT\", s => print(\"trap\" + \"ped\"))\r")
+    run(s, "sleep 30; echo after\"\"-trap\r", 0.5)
+    s.send("\x03"); s.read(0.8)
+    got = s.text()
+    check("a trap on INT takes Ctrl-C instead", "trapped" in got and "after-trap" in got, got)
+    out = run(s, "trap(\"INT\", null); while (true) {}\r", 0.5)
+    s.send("\x03"); s.read(0.8)
+    out = run(s, "echo still-\"here\"\r")
+    check("removing the trap restores Ctrl-C", "still-here" in out, out)
+    s.close()
+
     # a described program typed at the prompt shows a table
     th = home + "/tables"
     os.makedirs(th + "/bin")

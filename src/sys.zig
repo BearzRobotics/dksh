@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const linux = std.os.linux;
+const signals = @import("signals.zig");
 
 pub const fd_t = linux.fd_t;
 pub const pid_t = linux.pid_t;
@@ -63,10 +64,16 @@ pub fn write(fd: fd_t, data: []const u8) void {
     }
 }
 
+/// Set by an interactive shell: Ctrl-C ends a read of standard input.
+pub var interrupt_reads = false;
+
 pub fn read(fd: fd_t, buf: []u8) Error!usize {
     while (true) {
         const rc = linux.read(fd, buf.ptr, buf.len);
-        if (linux.errno(rc) == .INTR) continue;
+        if (linux.errno(rc) == .INTR) {
+            if (fd == 0 and interrupt_reads and signals.interruptPending()) return error.SysError;
+            continue;
+        }
         return check(rc);
     }
 }

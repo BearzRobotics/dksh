@@ -182,7 +182,7 @@ GRAMMAR = {
     "constDecl": one("const a = 1"),
     "varDecl": one("var a = 1"),
     "unpack": one("var [a, _] = [1, 2]\nconst [b] = [1]"),
-    "assignment": one("var a = 1\na = 2\na += 1\na -= 1\na *= 2\na /= 2\na &= 1\na |= 1\na ^= 1\na <<= 1\na >>= 1\na++\na--"),
+    "assignment": one("var a = 1\na = 2\na += 1\na -= 1\na *= 2\na /= 2\na %= 2\na &= 1\na |= 1\na ^= 1\na <<= 1\na >>= 1\na++\na--"),
     "lvalue": one("var a = [{b: [1]}]\na[0].b[0] = 2"),
     "callStmt": ["print()", "print(\"a\", 1)", "json.stringify(1)", "fn f() { return fn() {} }\nf()()"],
     "chainStmt": ["var x = [1]\n$x |> count", "ls |> count > /dev/null", "var x = [1]\n$x\n  |> count >> out", "print(\"a\") |> count"],

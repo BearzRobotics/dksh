@@ -18,7 +18,7 @@ pubDecl      = "pub" , ( constDecl | fnDecl | classDecl | enumDecl ) ;   (* top 
 constDecl    = "const" , ( name | "[" , name , { "," , name } , "]" ) , "=" , expr ;
 varDecl      = ( "var" | "const" ) , name , "=" , expr ;
 unpack       = ( "var" | "const" ) , "[" , name , { "," , name } , "]" , "=" , expr ;
-assignment   = lvalue , ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) , expr
+assignment   = lvalue , ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) , expr
              | lvalue , ( "++" | "--" ) ;
 lvalue       = name , { "." name | "[" expr "]" } ;               (* never inside a slice *)
 callStmt     = name , "(" , [ args ] , ")" , { postfix }         (* name( with no space *)
@@ -94,7 +94,7 @@ wordPart     = bareText | "'" text "'" | '"' , { dqPart } , '"'
 (* ---- expression mode ---- *)
 expr         = ternary ;                                            (* or exprPipe, see the end *)
 ternary      = binary , [ "?" ternary ":" ternary ] ;
-binary       = unary , { binop , unary } ;                          (* precedence: SPEC 5.11 *)
+binary       = unary , { binop , unary } ;                          (* precedence: SPEC 5.11; "&" "^" "|" "orelse" are one level *)
 binop        = "||" | "&&" | "==" | "!=" | "=~" | "!~" | "<" | "<=" | ">" | ">="
              | "in" | "|" | "&" | "^" | "orelse" | "<<" | ">>" | "+" | "-" | "*" | "/" | "%" ;
 unary        = ( "!" | "-" | "~" ) , unary | postfix ;

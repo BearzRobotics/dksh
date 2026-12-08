@@ -267,6 +267,14 @@ pub fn missingCommand(argv: []const []const u8, functions: []const []const u8, p
 
 // ------------------------------------------------------------------ members
 
+/// `where(.size > 1)` on items that are not records.
+pub fn itemMethod(name: []const u8) []const u8 {
+    const hint = method("x", name);
+    if (hint.len == 0) return "";
+    if (std.mem.eql(u8, name, "length") or std.mem.eql(u8, name, "size")) return "the items have no fields; write a function of the item: `x => len(x)`";
+    return mem.print("the items have no fields; write a function of the item: `x => {s}(x)`", .{name});
+}
+
 /// `s.upper()`: functions take the value as their first argument.
 pub fn method(object: []const u8, name: []const u8) []const u8 {
     if (std.mem.eql(u8, name, "length") or std.mem.eql(u8, name, "size")) return mem.print("write `len({s})`", .{object});
@@ -305,6 +313,8 @@ test "codes are never reused" {
         .{ "E0109", "bash_builtin" },        .{ "E0110", "backticks" },
         .{ "E0111", "positional_parameter" }, .{ "E0112", "echo_variable_name" },
         .{ "E0113", "case_statement" },      .{ "E0114", "substitution_as_command" },
+        .{ "E0015", "jump_outside_loop" },   .{ "E0115", "command_in_condition" },
+        .{ "E0116", "jump_as_command" },     .{ "E0117", "compare_as_redirect" },
     };
     for (given, 0..) |g, i| {
         for (given[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, g[0], other[0]));

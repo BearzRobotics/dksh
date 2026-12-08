@@ -107,7 +107,7 @@ Executing a script as a command (./backup.sh, or by name from PATH) is the same:
 .PP
 There are two modes with fixed rules. Expression mode is used inside the parentheses of if, while and for; after = in var, const and assignments and after return; inside ${...}; inside the parentheses of a function call; and inside [...] and {...} literals. Command mode is used everywhere else.
 .PP
-A statement is classified by how it starts: a keyword (var const if while for fn class enum switch defer return yield break continue try import subshell, pub before a declaration, a label before a loop, or test "name" {) starts that construct; a declared name followed by = += \-= *= /= ++ or \-\- (or a . or [ right after it) is an assignment; a name immediately followed by ( is a function call; anything else is a command. Assigning to a name that was never declared is an error, never a command.
+A statement is classified by how it starts: a keyword (var const if while for fn class enum switch defer return yield break continue try import subshell, pub before a declaration, a label before a loop, or test "name" {) starts that construct; a declared name followed by = += \-= *= /= %= &= |= ^= <<= >>= ++ or \-\- (or a . or [ right after it) is an assignment; a name immediately followed by ( is a function call; anything else is a command. Assigning to a name that was never declared is an error, never a command.
 .PP
 .nf
 .RS 4
@@ -119,6 +119,39 @@ ls \-l > /dev/null       # '>' is a redirection
 if (x > 3) { echo big } # '>' is "greater than"
 .RE
 .fi
+.PP
+A condition without parentheses is a command (if grep \-q x file { }); with
+parentheses it is an expression (if (n > 3) { }). Inside an expression,
+$(cmd) is a command's output, @(cmd) its lines, status(cmd) its status and
+capture(cmd) all of them.
+.SS The same symbols in the two modes
+.TP
+\fB|\fR
+command: send one command's output to the next. expression: bit or.
+.TP
+\fB||\fR
+command: run the next only if this one failed. expression: either bool is true.
+.TP
+\fB&&\fR
+command: run the next only if this one succeeded. expression: both bools are true.
+.TP
+\fB&\fR
+command: at the end, run in the background. expression: bit and.
+.TP
+\fB> >> <\fR
+command: redirect to or from a file. expression: greater than, shift right, less than.
+.TP
+\fB!\fR
+command: succeed when the command fails. expression: not.
+.TP
+\fB|>\fR
+both: give what is on the left to the stage or function on the right.
+.PP
+Common mistakes: if n > 3 { } runs a command named n and writes a file named 3
+(dksh warns); write if (n > 3) { }. if (test \-d x) { } is an error; write
+if test \-d x { }. var d = a || "vi" is an error; write a orelse "vi".
+cmd || break is an error; write if ! cmd { break }. print (x), with a space,
+runs a command named print.
 .SS Source text
 .PP
 A comment runs from # to the end of the line. Statements end at a newline or ;. A backslash at the end of a line continues it, and newlines are ignored inside (), [] and {}. A statement that ends in } needs no separator before the next one.
@@ -211,11 +244,9 @@ left. + also joins strings and arrays.
 \fB<< >>\fR
 left. Shift an int by 0 to 63.
 .TP
-\fB& ^ orelse\fR
-left. a orelse b is b only when a is null.
-.TP
-\fB|\fR
-left
+\fB& ^ | orelse\fR
+one level, left to right, as in Zig: 4 | 1 & 3 is (4 | 1) & 3, which is 1.
+a orelse b is b only when a is null.
 .TP
 \fB< <= > >= in\fR
 left. in tests an array element, a map key or a substring.
@@ -232,7 +263,7 @@ left, short\-circuit, bools only
 \fB? :\fR
 right
 .PP
-Assignment operators: = += \-= *= /= ++ \-\-.
+Assignment operators: = += \-= *= /= %= &= |= ^= <<= >>= ++ \-\-.
 .PP
 .nf
 .RS 4
@@ -243,9 +274,7 @@ if (line =~ '^\es*#') { print("comment") }
 .RE
 .fi
 .PP
-\fB& | ^ ~ << >>\fR work on the bits of ints and bind tighter than comparisons,
-as in Zig; unlike Zig, | binds looser than & and ^.
-Compound forms: \fB&= |= ^= <<= >>=\fR. There is no %=.
+\fB& | ^ ~ << >>\fR work on the bits of ints and bind tighter than comparisons.
 .SH CONTROL FLOW
 .PP
 if, else if, else, while and for. The condition is either ( expression ) or a command, which is true when it exits with status 0 and whose failure does not stop the script. ! before a command negates its status. break and continue work in all loops.
@@ -1078,7 +1107,7 @@ Read by interactive shells.
 Scripts read none of these. dksh never reads /etc/profile, which is sh syntax. XDG_CONFIG_HOME defaults to ~/.config. There are no aliases; define functions instead (fn ll(dir = ".") { ls \-la $dir }).
 .SH JOB CONTROL
 .PP
-Every pipeline runs in its own process group and the foreground job owns the terminal. Ctrl\-C interrupts the foreground job, not the shell; Ctrl\-Z stops it. jobs lists jobs, fg and bg resume one (the most recent, or %n), wait waits, and disown forgets one. When a background job finishes the shell reports it before the next prompt. In scripts job control is off: Ctrl\-C ends the script, and & just runs in the background.
+Every pipeline runs in its own process group and the foreground job owns the terminal. Ctrl\-C ends the command typed at the prompt, with any loop or function around the running program, not the shell; defer and finally run, catch does not take it, and a trap on INT takes it instead. Ctrl\-Z stops the foreground job. jobs lists jobs, fg and bg resume one (the most recent, or %n), wait waits, and disown forgets one. When a background job finishes the shell reports it before the next prompt. In scripts job control is off: Ctrl\-C ends the script, and & just runs in the background.
 .PP
 .nf
 .RS 4
@@ -1204,7 +1233,7 @@ $ dksh \-x deploy.dksh 2>&1 | grep ': rsync '
 .fi
 .SH BUGS
 .PP
-This project was written by an AI under human direction and has had little real\-world use; expect bugs, in particular in the garbage collector and the line editor. Wide characters (CJK, emoji) can misalign a wrapped input line. Trap handlers run only between statements. There are no aliases, here\-documents, eval, brace expansion or process substitution. readLines() reads all of its input before returning; a chain starting with a command reads as lines arrive. Functions used as commands inside pipelines run in a forked child.
+This project was written by an AI under human direction and has had little real\-world use; expect bugs, in particular in the garbage collector and the line editor. Trap handlers run only between statements. There are no aliases, here\-documents, eval, brace expansion or process substitution. readLines() reads all of its input before returning; a chain starting with a command reads as lines arrive. Functions used as commands inside pipelines run in a forked child.
 .PP
 Report problems at the project's source repository.
 .SH SEE ALSO

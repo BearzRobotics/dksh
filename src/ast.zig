@@ -187,7 +187,7 @@ pub const Cond = union(enum) {
     cmd: *CommandList,
 };
 
-pub const AssignOp = enum { set, add, sub, mul, div, inc, dec, bit_and, bit_or, bit_xor, shl, shr };
+pub const AssignOp = enum { set, add, sub, mul, div, mod, inc, dec, bit_and, bit_or, bit_xor, shl, shr };
 
 pub const Stmt = struct {
     span: Span,

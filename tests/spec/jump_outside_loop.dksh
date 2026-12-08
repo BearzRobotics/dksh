@@ -1,0 +1,4 @@
+# nothing runs: the error is found first
+echo before
+fn f() { break }
+for (i in 0..2) { f() }

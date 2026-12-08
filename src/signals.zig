@@ -17,6 +17,21 @@ pub fn anyPending() bool {
     return @atomicLoad(u32, &pending, .monotonic) != 0;
 }
 
+const int_bit = @as(u32, 1) << @intCast(@intFromEnum(linux.SIG.INT));
+
+pub fn interruptPending() bool {
+    return @atomicLoad(u32, &pending, .monotonic) & int_bit != 0;
+}
+
+/// A Ctrl-C that only the foreground job received: act on it as our own.
+pub fn noteInterrupt() void {
+    _ = @atomicRmw(u32, &pending, .Or, int_bit, .monotonic);
+}
+
+pub fn clearInterrupt() void {
+    _ = @atomicRmw(u32, &pending, .And, ~int_bit, .monotonic);
+}
+
 /// Take and clear the set of pending signals.
 pub fn takePending() u32 {
     return @atomicRmw(u32, &pending, .Xchg, 0, .monotonic);

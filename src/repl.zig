@@ -9,6 +9,7 @@ const structured = @import("structured.zig");
 const editor = @import("editor.zig");
 const complete = @import("complete.zig");
 const jobs = @import("jobs.zig");
+const signals = @import("signals.zig");
 const prompts = @import("prompt.zig");
 const interp_mod = @import("interp.zig");
 const Interp = interp_mod.Interp;
@@ -101,6 +102,9 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
     var cmd_pos = true;
     // Past a `|>` the line holds stages and expressions, not commands.
     var in_chain = false;
+    // For each open `(`, whether it holds an expression: no commands there.
+    var parens: [64]bool = undefined;
+    var depth: usize = 0;
     while (i < text.len) {
         const ch = text[i];
         if (ch == '#' and (i == 0 or std.mem.indexOfScalar(u8, " \t\n;|&(", text[i - 1]) != null)) {
@@ -118,9 +122,29 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
             i += 1;
             continue;
         }
-        if (ch == '\n' or ch == ';' or ch == '|' or ch == '&' or ch == '(' or ch == '{') {
+        if (ch == '(') {
+            // `$(`, `status(` and `capture(` hold a command.
+            const before = text[0..i];
+            const command = std.mem.endsWith(u8, before, "$") or std.mem.endsWith(u8, before, "status") or std.mem.endsWith(u8, before, "capture");
+            if (depth < parens.len) parens[depth] = !command;
+            depth += 1;
             in_chain = false;
-            cmd_pos = true;
+            cmd_pos = command;
+            i += 1;
+            continue;
+        }
+        if (ch == ')' and depth > 0) {
+            depth -= 1;
+            cmd_pos = false;
+            i += 1;
+            continue;
+        }
+        const in_expression = depth > 0 and depth <= parens.len and parens[depth - 1];
+        if (ch == '\n' or ch == ';' or ch == '|' or ch == '&' or ch == '{') {
+            in_chain = false;
+            // `{name: 1}` is a map; a block's brace stands alone.
+            const map = ch == '{' and i + 1 < text.len and text[i + 1] != ' ' and text[i + 1] != '\n';
+            cmd_pos = !map and (ch == '{' or !in_expression);
             i += 1;
             continue;
         }
@@ -156,7 +180,9 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
             if (c == '$' and i + 1 < text.len and (std.ascii.isAlphabetic(text[i + 1]) or text[i + 1] == '_' or text[i + 1] == '{' or text[i + 1] == '(')) classes[i] = C.variable;
         }
         // After `NAME=value` the command is still to come.
-        if (cmd_pos and !complete.isAssignment(text[start..i])) {
+        // A key or an argument of a call is not a command.
+        const listed = i > start and (text[i - 1] == ',' or text[i - 1] == ':');
+        if (cmd_pos and !listed and !complete.isAssignment(text[start..i])) {
             const word = text[start..i];
             var cls: u8 = undefined;
             var is_kw = false;
@@ -247,6 +273,9 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
             }
         }
         const prompt = promptText(ip);
+        // A Ctrl-C from before this line is not about it.
+        signals.clearInterrupt();
+        ip.interrupting = false;
         const cont: []const u8 = if (prompts.template(ip, "PS2")) |t| prompts.render(ip, t) else "... ";
         const line = editor.readLine(prompt, cont, hooks) orelse {
             sys.write(1, "exit\n");
@@ -264,8 +293,16 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
                 };
             }
         }
+        signals.clearInterrupt();
+        ip.interrupting = false;
         const st = ip.runSource("<stdin>", mem.dupe(line), ip.globals);
-        if (st != ip.last_status or true) ip.last_status = st;
+        if (ip.interrupting) {
+            // After the `^C` the terminal echoed.
+            sys.write(2, "\n");
+            ip.interrupting = false;
+            ip.exit_code = 0;
+        }
+        ip.last_status = st;
         editor.finishHistory(st);
         if (ip.exit_code != 0 or ip.exit_requested) return ip.exit_code;
     }

@@ -258,6 +258,7 @@ fn newline(out: *std.ArrayList(u8), indent: usize, level: usize) void {
 /// Append `v` as JSON. Returns the type name of the first value that has no
 /// JSON form (functions, objects, ...), or null on success.
 pub fn stringify(out: *std.ArrayList(u8), v: Value, indent: usize, level: usize) ?[]const u8 {
+    if (level > 200) return "a value nested too deeply (or one that contains itself)";
     switch (v) {
         .null_ => out.appendSlice(mem.gpa, "null") catch {},
         .bool_ => |b| out.appendSlice(mem.gpa, if (b) "true" else "false") catch {},

@@ -197,12 +197,13 @@ pub const entries = [_]Entry{
     .{ .name = "datetime.weekday", .kind = .field, .usage = "d.weekday", .summary = "The name of the day.", .example = "print(time.parse(\"2026-12-31T23:30:05+01:00\").weekday)", .output = "Thursday\n" },
     .{ .name = "datetime.unix", .kind = .field, .usage = "d.unix", .summary = "Seconds since 1970.", .example = "print(time.parse(\"2026-12-31T23:30:05+01:00\").unix)", .output = "1798756205\n" },
     .{ .name = "commands", .kind = .topic, .summary = "Running programs.", .details = "A line starting with a name runs a command: a function of yours, a builtin or a program in PATH. Words are never split again, so a variable with spaces stays one argument. `$(cmd)` captures output, `@(cmd)` captures lines, `@name` spreads an array.\n`NAME=value cmd` sets a variable for one command. A command that fails raises an error unless it is a condition, left of && or ||, after `!`, or in status().", .example = "var f = \"a b\"\necho $f", .output = "a b\n" },
+    .{ .name = "modes", .kind = .topic, .summary = "Command mode, expression mode and | || |> & >.", .details = "Expression mode: inside ( ) of if, while, for and calls, after = and return, inside ${ }, [ ] and { } literals. Everything else is a command.\n  if grep -q x f { }   a command      if (n > 3) { }   values\n  $(cmd) its output    @(cmd) its lines    status(cmd) its status\nIn a command: | pipes bytes, || and && run on failure or success, & runs in the background, > >> < redirect.\nIn an expression: | and & work on bits, || and && on bools, > and < compare, >> shifts.\n|> is the same in both: it gives the left side to a stage or function.\nMistakes: `if n > 3 {` writes a file named 3; `a || \\\"x\\\"` for a default is `a orelse \\\"x\\\"`; `cmd || break` is `if ! cmd { break }`.", .example = "var n = 5\nif (n > 3) { print(6 | 1, 4 | 1 & 3) }\nvar up = $(echo hi | tr a-z A-Z)\nprint(up)", .output = "7 1\nHI\n", .aliases = &.{ "mode", "|", "||", "&&", "&", ">" } },
     .{ .name = "variables", .kind = .topic, .summary = "var and const.", .details = "`var` can change, `const` cannot; both need a value. Scope is the surrounding block. `var [a, b] = list` unpacks; `_` skips an item.", .example = "var [a, _, c] = [1, 2, 3]\nconst d = a + c\nprint(d)", .output = "4\n", .aliases = &.{ "var", "const" } },
     .{ .name = "env", .kind = .topic, .summary = "Environment variables.", .details = "`env` is a map of strings. Assigning exports; assigning null removes. Your own variables are not exported. In a command `$name` looks at variables first, then env.", .example = "env.GREETING = \"hi\"\nsh -c 'echo $GREETING'\nenv.GREETING = null\nprint(env.GREETING)", .output = "hi\nnull\n" },
     .{ .name = "args", .kind = .topic, .summary = "Script arguments.", .details = "`args` is the array of arguments given to the script. For options use cli.parse.", .example = "print(args)", .output = "[]\n" },
     .{ .name = "strings", .kind = .topic, .summary = "Quoting and interpolation.", .details = "Double quotes interpolate $name and ${expression}; single quotes do not; \"\"\" spans lines. Strings are counted in characters.", .example = "var n = 2\nprint(\"n is ${n + 1}\", '$n')", .output = "n is 3 $n\n" },
     .{ .name = "numbers", .kind = .topic, .summary = "Integers and floats.", .details = "64-bit. Literals: 42, 0xaf, 0o257, 0b1010, 1_000, 3.14, 1e-3. Overflow is an error. See help math.", .example = "print(0xaf, 0b1010, 1_000)", .output = "175 10 1000\n" },
-    .{ .name = "operators", .kind = .topic, .summary = "Operators in expressions.", .details = "+ - * / %   == != < <= > >=   && || !   & | ^ ~ << >>   =~ !~ in   ?:   orelse   |>\n`x orelse y` gives y when x is null. `x |> f(a)` calls f(x, a).", .example = "print(null orelse 80, 5 & 3, [1] |> len)", .output = "80 1 1\n", .aliases = &.{ "orelse", "in" } },
+    .{ .name = "operators", .kind = .topic, .summary = "Operators in expressions.", .details = "Tightest first: ! ~ -x, then * / %, + -, << >>, then & ^ | orelse, then < <= > >= in, == != =~ !~, &&, ||, ?:\n& ^ | and orelse are one level, left to right, as in Zig: 4 | 1 & 3 is (4 | 1) & 3.\n`x orelse y` gives y when x is null. `x |> f(a)` calls f(x, a). In a command the same symbols mean other things: see help modes.", .example = "print(null orelse 80, 5 & 3, [1] |> len)", .output = "80 1 1\n", .aliases = &.{ "orelse", "in" } },
     .{ .name = "arrays", .kind = .topic, .summary = "Arrays and maps.", .details = "Arrays grow with push. Maps keep their order; `m.key` and `m[\"key\"]` are the same. A missing key reads as null.", .example = "var m = {a: [1]}\npush(m.a, 2)\nprint(m, m.nope)", .output = "{a: [1, 2]} null\n", .aliases = &.{ "maps" } },
     .{ .name = "slices", .kind = .topic, .summary = "Parts of arrays and strings.", .details = "x[a..b] (end not included), x[a..], x[..b]. Negative bounds count from the end. x[a..][0..n] takes n items.", .example = "var s = \"abcde\"\nprint(s[1..3], s[1..][0..3], s[..-1])", .output = "bc bcd abcd\n" },
     .{ .name = "if", .kind = .topic, .summary = "if and else.", .details = "The condition is a bool expression, or a command without parentheses: `if grep -q x file { }`.", .example = "if (status(false) != 0) { print(\"no\") } else { print(\"yes\") }", .output = "no\n", .aliases = &.{ "else" } },
@@ -285,6 +286,7 @@ pub const Code = enum {
     no_members,
     index_range,
     conversion,
+    jump_outside_loop,
     bash_blocks,
     for_parentheses,
     function_keyword,
@@ -299,6 +301,9 @@ pub const Code = enum {
     echo_variable_name,
     case_statement,
     substitution_as_command,
+    command_in_condition,
+    jump_as_command,
+    compare_as_redirect,
 };
 
 /// What `--explain CODE` prints. The tests run both examples.
@@ -328,6 +333,7 @@ pub const codes = [_]Explain{
     .{ .tag = .no_members, .code = "E0012", .title = "A value that has no fields or methods", .cause = "Strings, numbers and lists have no methods: functions take the value as their first argument.", .bad = "var s = \"hi\"\nprint(s.upper())", .good = "var s = \"hi\"\nprint(upper(s))" },
     .{ .tag = .index_range, .code = "E0013", .title = "An index past the end", .cause = "Positions start at 0, so the last one is len(x) - 1. Negative positions count from the end.", .bad = "var a = [1]\nprint(a[1])", .good = "var a = [1]\nprint(a[0])" },
     .{ .tag = .conversion, .code = "E0014", .title = "Text that is not a number", .cause = "int() and float() take text that is a number and nothing else.", .bad = "print(int(\"12px\"))", .good = "print(int(replace(\"12px\", \"px\", \"\")))" },
+    .{ .tag = .jump_outside_loop, .code = "E0015", .title = "break or continue outside a loop", .cause = "break and continue belong to a for or while loop of the same function. return leaves a function and exit() ends a script.", .bad = "echo one\nbreak", .good = "for (x in [1]) { break }" },
     .{ .tag = .bash_blocks, .code = "E0101", .title = "then, do, fi and done", .cause = "Blocks are written with braces. A condition is a command, or an expression in parentheses.", .bad = "if [ -d /tmp ]; then echo yes; fi", .good = "if [ -d /tmp ] { echo yes }" },
     .{ .tag = .for_parentheses, .code = "E0102", .title = "for without parentheses", .cause = "for loops over a list, a range, a map or a sequence.", .bad = "for x in a b; do echo $x; done", .good = "for (x in [\"a\", \"b\"]) { echo $x }" },
     .{ .tag = .function_keyword, .code = "E0103", .title = "bash or Python function syntax", .cause = "Functions are declared with fn, with their parameters in the parentheses.", .bad = "function greet() { echo hi }\ngreet", .good = "fn greet() { echo hi }\ngreet" },
@@ -342,4 +348,7 @@ pub const codes = [_]Explain{
     .{ .tag = .echo_variable_name, .code = "E0112", .title = "echo name where $name was meant", .cause = "In a command a bare word is just text; $name is the variable. Quote the word to print it as it is.", .bad = "var user = \"ann\"\necho user", .good = "var user = \"ann\"\necho $user", .warning = true },
     .{ .tag = .case_statement, .code = "E0113", .title = "case and esac", .cause = "switch chooses by value.", .bad = "var x = \"a\"\ncase $x in\n  a) echo one ;;\nesac", .good = "var x = \"a\"\nswitch (x) { \"a\" => print(\"one\"), else => print(\"other\") }" },
     .{ .tag = .substitution_as_command, .code = "E0114", .title = "$( ) at the start of a line", .cause = "At the start of a line the output of $( ) is run as a command. Put echo before it to see it, or var to keep it.", .bad = "$(echo no-such-command-here)", .good = "echo $(echo no-such-command-here)" },
+    .{ .tag = .command_in_condition, .code = "E0115", .title = "A command in the ( ) of if or while", .cause = "( ) after if and while holds an expression. A command is written without parentheses.", .bad = "if (test -d /tmp) { echo yes }", .good = "if test -d /tmp { echo yes }" },
+    .{ .tag = .jump_as_command, .code = "E0116", .title = "break, continue or return after && or ||", .cause = "&& and || join commands, and these are statements. Use an if.", .bad = "for (x in [1]) { false || break }", .good = "for (x in [1]) { if ! false { break } }" },
+    .{ .tag = .compare_as_redirect, .code = "E0117", .title = "A comparison without parentheses", .cause = "Without parentheses > and < redirect: `if n > 3` runs a command named n and writes its output to a file named 3.", .bad = "var date = 5\nif date > 3 { }", .good = "var date = 5\nif (date > 3) { }", .warning = true },
 };

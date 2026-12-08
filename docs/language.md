@@ -217,7 +217,7 @@ A statement is classified by how it starts:
 |---|---|
 | `var const if while for fn class enum switch defer return yield break continue try import subshell` | that construct |
 | `pub` before a declaration, a label before a loop, `test "name" {` | that construct |
-| a declared name followed by `=`, `+=`, `-=`, `*=`, `/=`, `++` or `--` (or `.` / `[` right after the name) | an assignment |
+| a declared name followed by `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`, `++` or `--` (or `.` / `[` right after the name) | an assignment |
 | a name immediately followed by `(` | a function call |
 | anything else | a command |
 
@@ -244,6 +244,71 @@ error: `total` is not declared; use `var total = 5`
 
 A function call must have **no space** before the `(`. `print (x)` is a
 command named `print` with the argument `(x)`.
+
+### Moving between the modes
+
+| You are writing | and want | Write |
+|---|---|---|
+| a condition | to test a command | `if grep -q x file { }` (no parentheses) |
+| a condition | to test values | `if (n > 3) { }` (parentheses) |
+| an expression | a command's output | `$(cmd)`, or `@(cmd)` for a list of lines |
+| an expression | a command's exit status | `status(cmd)` |
+| an expression | output, errors and status | `capture(cmd)` |
+| a command | a value as one argument | `$name`, `${n + 1}`, or `@name` for a list |
+
+```dksh
+var n = 5
+if (n > 3) { print("big") }               # big
+if test -d / { print("a directory") }     # a directory
+var upper_case = $(echo hi | tr a-z A-Z)
+print(upper_case)                         # HI
+print(status(test -d /nowhere))           # 1
+echo $n ${n + 1}                          # 5 6
+```
+
+### `|`, `||`, `|>`, `&` and `>`
+
+The same symbol means different things in the two modes. The mode is always
+decided by the rules above, never by what the values turn out to be.
+
+| Symbol | In a command | In an expression |
+|---|---|---|
+| `a \| b` | send the output of `a` to `b` | bit or of two ints |
+| `a \|\| b` | run `b` only if `a` failed | true if either bool is true |
+| `a && b` | run `b` only if `a` succeeded | true if both bools are true |
+| `a &` | run `a` in the background | (`a & b` is bit and) |
+| `a > f` | write the output of `a` to the file `f` | greater than |
+| `a >> f` | append to the file | shift right |
+| `a < f` | read input from the file | less than |
+| `<<` | (`<<<` gives a string as input) | shift left |
+| `&> f`, `2> f` | redirect errors (and output) | not available |
+| `! a` | succeed when `a` fails | not |
+
+`|>` means the same in both: what is on the left goes to the stage or function
+on the right. A command on the left gives its output as items; a value gives
+itself. It is not `|`: `a | b` connects two programs by bytes, `a |> f` hands
+values to `f` inside the shell. See "Value pipe".
+
+```dksh
+print(6 | 1)                              # 7
+print([3, 1, 2] |> len)                   # 3
+var sorted = $(printf 'b\na\n' | sort)
+print(sorted == "a\nb")                   # true
+var count_of = $(printf 'b\na\n' |> count)
+print(count_of)                           # 2
+```
+
+### Common mistakes
+
+| Written | What it does | Meant |
+|---|---|---|
+| `if n > 3 { }` | runs a command named `n`, writing to a file named `3` (dksh warns) | `if (n > 3) { }` |
+| `if (test -d x) { }` | error: `( )` takes an expression | `if test -d x { }` |
+| `var out = ls \| wc -l` | error: `ls` is not a variable | `var out = $(ls \| wc -l)` |
+| `var d = a \|\| "vi"` | error: `\|\|` needs bools | `var d = a orelse "vi"` |
+| `make \|\| break` | error: `break` is not a command | `if ! make { break }` |
+| `print (x)` | runs a command named `print` | `print(x)` |
+| `a \|> f \| sort` | error: a `\|>` chain cannot continue with `\|` | `a \|> f \|> sort` |
 
 ---
 
@@ -475,8 +540,7 @@ From highest to lowest precedence:
 | `*` `/` `%` | left |
 | `+` `-` | left |
 | `<<` `>>` | left |
-| `&` `^` `orelse` | left |
-| `\|` | left |
+| `&` `^` `\|` `orelse` | left |
 | `<` `<=` `>` `>=` `in` | left |
 | `==` `!=` `=~` `!~` | left |
 | `&&` | left |
@@ -500,11 +564,23 @@ print("x" in ["x", "y"], "k" in {k: 1}, "ell" in "hello")  # true true true
 - `=~` matches a string against a regex: `line =~ '^\s*#'`. The right side
   may be a `regex` value or a string (compiled once and cached). `!~` negates.
 - `&  |  ^  ~  <<  >>` work on the bits of ints. `<<` drops bits that leave the
-  top, `>>` keeps the sign, and a shift is by 0 to 63. They bind tighter
-  than comparisons, as in Zig: `x & 0xff == 0` means `(x & 0xff) == 0`. Unlike
-  Zig, `|` binds looser than `&`, `^` and `orelse`.
+  top, `>>` keeps the sign, and a shift is by 0 to 63.
+- The order is Zig's. `&`, `^`, `|` and `orelse` are **one level**, taken left
+  to right, below `+` and the shifts and above comparisons. So
+  `x & 0xff == 0` means `(x & 0xff) == 0`, and `4 | 1 & 3` is `(4 | 1) & 3`,
+  not `4 | (1 & 3)` as in C. Use parentheses when you mix them.
 - `a orelse b` is `a`, or `b` when `a` is `null`; `b` is only evaluated then.
-- Assignment operators: `=  +=  -=  *=  /=  &=  |=  ^=  <<=  >>=  ++  --`.
+- Assignment operators: `=  +=  -=  *=  /=  %=  &=  |=  ^=  <<=  >>=  ++  --`.
+  The list and index in `list[next()] += 1` are worked out once.
+
+```dksh
+print(4 | 1 & 3)                        # 1
+print(4 | (1 & 3))                      # 5
+print(6 & 3 | 4)                        # 6
+print(null orelse 1 | 2)                # 3
+print(1 + 1 << 2)                       # 8
+print(0b110 & 0b010 != 0)               # true
+```
 
 ```dksh
 print(0b1100 & 0b1010, 1 << 4, ~0)      # 8 16 -1
@@ -2316,7 +2392,10 @@ too, after whole words.
 
 - Every pipeline runs in its own process group; the foreground job owns the
   terminal.
-- **Ctrl-C** interrupts the foreground job, not the shell. **Ctrl-Z** stops it.
+- **Ctrl-C** ends the command you typed, not the shell: the program running
+  and any loop or function around it. `defer` and `finally` still run, `catch`
+  does not take it, and the status is 130. A `trap("INT", ...)` takes it
+  instead. **Ctrl-Z** stops the foreground job.
 - `jobs` lists jobs; `fg [%n]` and `bg [%n]` resume one in the foreground or
   background; `wait [%n]` waits; `disown [%n]` forgets one.
 - When a background job finishes, the shell reports it before the next prompt.
@@ -2784,5 +2863,3 @@ dksh -x rotate.dksh /var/log/myapp 14
 - The debugger cannot stop in forked parts (`$( )`, `|` steps, `subshell`,
   `&`). Ctrl-C while dksh itself reads input (`readLine`) takes effect after
   the line is read.
-- Interactive editing counts every character as one column, so wide
-  characters (CJK, emoji) can misalign a wrapped line.

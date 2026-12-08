@@ -95,6 +95,9 @@ pub const Interp = struct {
     exit_code: u8 = 0,
     /// `exit` ran; the interactive loop should stop.
     exit_requested: bool = false,
+    /// Ctrl-C at the prompt is ending the command: everything unwinds as for
+    /// `exit`, past any `catch`, but the shell stays.
+    interrupting: bool = false,
     ret: Value = .null_,
     /// The status of each step of the last `|` pipeline.
     pipe_status: []const u8 = &.{},
@@ -346,14 +349,27 @@ pub const Interp = struct {
     }
 
     pub fn runProgram(ip: *Interp, stmts: []const Stmt, env: *Env) u8 {
+        const status = ip.runToEnd(stmts, env);
+        // Ctrl-C during the last statement, with nothing left to notice it.
+        if (ip.promptInterrupt()) {
+            signals.clearInterrupt();
+            ip.interrupting = true;
+        }
+        return if (ip.interrupting) 130 else status;
+    }
+
+    fn runToEnd(ip: *Interp, stmts: []const Stmt, env: *Env) u8 {
         ip.execStmts(stmts, env) catch |e| switch (e) {
             error.Raise => {
+                // A command that Ctrl-C ended is not an error to report.
+                if (ip.promptInterrupt()) return 130;
                 ip.report();
                 const status = ip.errorStatus();
                 if (ip.debug) |d| d.postMortem(ip);
                 return status;
             },
             error.Exit => {
+                if (ip.interrupting) return 130;
                 // `q` in the debugger leaves the shell at its prompt.
                 if (ip.debug) |d| if (d.aborting) {
                     d.aborting = false;
@@ -400,7 +416,11 @@ pub const Interp = struct {
                 break;
             };
         }
-        if (deferred.items.len > 0) try ip.runDeferred(deferred.items, env);
+        if (deferred.items.len > 0) {
+            // Taken now, so that it does not cut the cleanup short.
+            if (ip.promptInterrupt()) outcome = ip.interrupted();
+            try ip.runDeferred(deferred.items, env);
+        }
         return outcome;
     }
 
@@ -507,15 +527,33 @@ pub const Interp = struct {
     /// Ctrl-C taken while the terminal was set up for keys: a script ends as
     /// it would have, after its `defer`, `finally` and EXIT trap; at the
     /// prompt only the command is abandoned.
-    pub fn interrupted(ip: *Interp, span: Span) Error {
-        if (ip.interactive) return ip.raise(span, "interrupted", .{});
+    pub fn interrupted(ip: *Interp) Error {
+        if (ip.interactive) {
+            signals.clearInterrupt();
+            ip.interrupting = true;
+            ip.last_status = 130;
+        }
         ip.exit_code = 130;
         return error.Exit;
+    }
+
+    /// Ctrl-C while the interactive shell was running something, and no trap
+    /// of the user's wants it.
+    fn promptInterrupt(ip: *Interp) bool {
+        return ip.interactive and !ip.in_child and signals.interruptPending() and
+            !ip.traps.contains(@intFromEnum(std.os.linux.SIG.INT));
+    }
+
+    /// For loops that run no statement which would notice Ctrl-C.
+    fn checkInterrupt(ip: *Interp) Error!void {
+        if (term.takeInterrupt() or ip.promptInterrupt()) return ip.interrupted();
     }
 
     /// Run script functions registered with `trap()` for signals that arrived.
     pub fn runTraps(ip: *Interp) Error!void {
         if (ip.in_trap) return;
+        // Not a trap's to drop.
+        if (ip.promptInterrupt()) return ip.interrupted();
         ip.in_trap = true;
         defer ip.in_trap = false;
         const bits = signals.takePending();
@@ -545,7 +583,7 @@ pub const Interp = struct {
 
     pub fn execStmt(ip: *Interp, s: *const Stmt, env: *Env) Error!void {
         if (signals.anyPending()) {
-            if (term.takeInterrupt()) return ip.interrupted(s.span);
+            try ip.checkInterrupt();
             try ip.runTraps();
         }
         if (ip.debug) |d| try d.before(ip, s, env);
@@ -725,33 +763,75 @@ pub const Interp = struct {
     }
 
     fn execAssign(ip: *Interp, s: *const Stmt, a: anytype, env: *Env) Error!void {
-        const new: Value = blk: {
-            if (a.op == .set) break :blk try ip.eval(a.value.?, env);
-            const old = try ip.eval(a.target, env);
-            const rhs: Value = switch (a.op) {
-                .inc, .dec => .{ .int = 1 },
-                else => try ip.eval(a.value.?, env),
-            };
-            const op: ast.BinOp = switch (a.op) {
-                .add, .inc => .add,
-                .sub, .dec => .sub,
-                .mul => .mul,
-                .div => .div,
-                .bit_and => .bit_and,
-                .bit_or => .bit_or,
-                .bit_xor => .bit_xor,
-                .shl => .shl,
-                .shr => .shr,
-                .set => unreachable,
-            };
-            break :blk try ip.binaryOp(op, old, rhs, s.span);
+        if (a.op == .set) return ip.store(a.target, try ip.eval(a.value.?, env), env);
+        // `f()[g()] += 1` calls each function once.
+        switch (a.target.kind) {
+            .index => |ix| {
+                const obj = try ip.eval(ix.obj, env);
+                const idx = try ip.eval(ix.idx, env);
+                switch (obj) {
+                    .array => |arr| {
+                        const old = arr.items.items[try ip.arrayIndex(arr.items.items.len, idx, ix.idx.span)];
+                        const new = try ip.assignValue(s, a, old, env);
+                        // The right side may have changed the list.
+                        arr.items.items[try ip.arrayIndex(arr.items.items.len, idx, ix.idx.span)] = new;
+                    },
+                    .map => |mp| {
+                        const key = try ip.mapKey(idx, ix.idx.span);
+                        const new = try ip.assignValue(s, a, mp.get(key) orelse .null_, env);
+                        try ip.storeKey(mp, key, new, a.target.span);
+                    },
+                    else => return ip.raise(a.target.span, "cannot index-assign into {s}", .{obj.typeName()}),
+                }
+            },
+            .member => |m| {
+                const obj = try ip.eval(m.obj, env);
+                const old = try ip.getMember(obj, m.name, a.target.span);
+                try ip.storeMember(obj, m.name, try ip.assignValue(s, a, old, env), a.target.span);
+            },
+            else => try ip.store(a.target, try ip.assignValue(s, a, try ip.eval(a.target, env), env), env),
+        }
+    }
+
+    /// What `old op= value`, `old++` or `old--` gives.
+    fn assignValue(ip: *Interp, s: *const Stmt, a: anytype, old: Value, env: *Env) Error!Value {
+        const rhs: Value = switch (a.op) {
+            .inc, .dec => .{ .int = 1 },
+            else => try ip.eval(a.value.?, env),
         };
-        try ip.store(a.target, new, env);
+        const op: ast.BinOp = switch (a.op) {
+            .add, .inc => .add,
+            .sub, .dec => .sub,
+            .mul => .mul,
+            .div => .div,
+            .mod => .mod,
+            .bit_and => .bit_and,
+            .bit_or => .bit_or,
+            .bit_xor => .bit_xor,
+            .shl => .shl,
+            .shr => .shr,
+            .set => unreachable,
+        };
+        return ip.binaryOp(op, old, rhs, s.span);
+    }
+
+    fn storeMember(ip: *Interp, obj: Value, name: []const u8, v: Value, span: Span) Error!void {
+        switch (obj) {
+            .object => |o| {
+                const slot = o.fields.getPtr(name) orelse return ip.raise(span, "{s} has no field `{s}`", .{ o.class.name, name });
+                slot.* = v;
+            },
+            .map => |mp| try ip.storeKey(mp, name, v, span),
+            else => return ip.raise(span, "cannot assign to a field of {s}", .{obj.typeName()}),
+        }
     }
 
     /// Set `map[key]`. In `env`, values are strings and null removes.
     fn storeKey(ip: *Interp, map: *value.Map, key: []const u8, v: Value, span: Span) Error!void {
         if (map == ip.env_map) {
+            // A program would be given something else than was set.
+            if (key.len == 0 or std.mem.indexOfAny(u8, key, "=\x00") != null) return ip.raise(span, "an environment name cannot be empty or contain `=`", .{});
+            if (v == .str and std.mem.indexOfScalar(u8, v.str, 0) != null) return ip.raise(span, "an environment value cannot contain a zero byte", .{});
             if (v == .null_) {
                 _ = map.m.orderedRemove(key);
                 return;
@@ -768,18 +848,7 @@ pub const Interp = struct {
                 if (slot.is_const) return ip.raiseHint(.assign_constant, "declare it with `var` if it has to change", target.span, "cannot assign to constant `{s}`", .{name});
                 slot.value = v;
             },
-            .member => |m| {
-                const obj = try ip.eval(m.obj, env);
-                switch (obj) {
-                    .object => |o| {
-                        const slot = o.fields.getPtr(m.name) orelse
-                            return ip.raise(target.span, "{s} has no field `{s}`", .{ o.class.name, m.name });
-                        slot.* = v;
-                    },
-                    .map => |mp| try ip.storeKey(mp, m.name, v, target.span),
-                    else => return ip.raise(target.span, "cannot assign to a field of {s}", .{obj.typeName()}),
-                }
-            },
+            .member => |m| try ip.storeMember(try ip.eval(m.obj, env), m.name, v, target.span),
             .index => |ix| {
                 const obj = try ip.eval(ix.obj, env);
                 const idx = try ip.eval(ix.idx, env);
@@ -1141,7 +1210,7 @@ pub const Interp = struct {
     noinline fn execWhile(ip: *Interp, w: anytype, env: *Env) Error!void {
         while (try ip.condTrue(w.cond, env)) {
             // A loop with an empty body has no statement to notice it.
-            if (w.body.len == 0 and term.takeInterrupt()) return ip.interrupted(.{});
+            if (w.body.len == 0) try ip.checkInterrupt();
             ip.execBlock(w.body, env) catch |e| switch (ip.jump(e, w.label)) {
                 .stop => break,
                 .next => continue,
@@ -1158,6 +1227,7 @@ pub const Interp = struct {
             if (end != .int) return ip.raise(to_expr.span, "a range needs ints, got {s}", .{end.typeName()});
             var n = it.int;
             while (n < end.int) : (n += 1) {
+                if (f.body.len == 0) try ip.checkInterrupt();
                 const scope = Env.create(env);
                 scope.declare(f.name, .{ .int = n }, false);
                 ip.execStmts(f.body, scope) catch |e| switch (ip.jump(e, f.label)) {
@@ -1211,6 +1281,7 @@ pub const Interp = struct {
         const scope = Env.create(env);
         if (f.init) |init_stmt| try ip.execStmt(init_stmt, scope);
         while (true) {
+            if (f.body.len == 0) try ip.checkInterrupt();
             if (f.cond) |c| {
                 const v = try ip.eval(c, scope);
                 if (v != .bool_) return ip.notBool(c.span, v);
@@ -1264,6 +1335,7 @@ pub const Interp = struct {
             } else pending = e;
         };
         if (t.finally_) |f| {
+            if (ip.promptInterrupt()) pending = ip.interrupted();
             const saved = ip.saveFlow();
             try ip.execBlock(f, env);
             ip.restoreFlow(saved);
@@ -1389,7 +1461,12 @@ pub const Interp = struct {
         }
         return ip.getMember(obj, name, e.span) catch |err| {
             if (err == error.Raise and ip.err.code == .no_members and obj_expr.kind == .ident) {
-                ip.err.hint = hints.method(obj_expr.kind.ident, name);
+                const object = obj_expr.kind.ident;
+                // `.size` after `|>` reads the item, which has no name to quote.
+                ip.err.hint = if (std.mem.eql(u8, object, structured.item_name))
+                    hints.itemMethod(name)
+                else
+                    hints.method(object, name);
             }
             return err;
         };
