@@ -142,12 +142,36 @@ const Target = union(enum) {
     missing,
 };
 
+const Set = struct { name: []const u8, value: []const u8 };
+
 const Stage = struct {
     span: Span,
     argv: []const []const u8,
     target: Target,
     redirs: []const Redir,
+    /// Variables for this command only.
+    sets: []const Set,
 };
+
+/// Put the command's variables into `env`; returns what to give `restoreEnv`.
+fn applySets(ip: *Interp, sets: []const Set) []const ?Value {
+    const old = mem.gpa.alloc(?Value, sets.len) catch @panic("out of memory");
+    for (sets, old) |s, *was| {
+        was.* = ip.env_map.get(s.name);
+        ip.env_map.put(s.name, .{ .str = s.value });
+    }
+    return old;
+}
+
+fn restoreEnv(ip: *Interp, sets: []const Set, old: []const ?Value) void {
+    var i = sets.len;
+    while (i > 0) {
+        i -= 1;
+        if (old[i]) |v| {
+            ip.env_map.put(sets[i].name, v);
+        } else _ = ip.env_map.m.orderedRemove(sets[i].name);
+    }
+}
 
 fn searchPath(ip: *Interp, name: []const u8) ?[:0]const u8 {
     if (std.mem.indexOfScalar(u8, name, '/') != null) {
@@ -166,7 +190,7 @@ fn searchPath(ip: *Interp, name: []const u8) ?[:0]const u8 {
 }
 
 /// `-x`: `+ file:line function: command`, the command as it will run.
-fn traceCommand(ip: *Interp, span: Span, argv: []const []const u8) void {
+fn traceCommand(ip: *Interp, span: Span, sets: []const Set, argv: []const []const u8) void {
     var line: std.ArrayList(u8) = .empty;
     line.appendSlice(mem.gpa, "+ ") catch {};
     source.printable(&line, source.get(span.file).name, false);
@@ -179,6 +203,10 @@ fn traceCommand(ip: *Interp, span: Span, argv: []const []const u8) void {
         }
     }
     line.append(mem.gpa, ':') catch {};
+    for (sets) |s| {
+        line.print(mem.gpa, " {s}=", .{s.name}) catch {};
+        source.quoteArg(&line, s.value);
+    }
     for (argv) |a| {
         line.append(mem.gpa, ' ') catch {};
         source.quoteArg(&line, a);
@@ -201,6 +229,11 @@ fn cut(a: []const u8) []const u8 {
 /// A failed command as it ran, quoted like `-x`, shortened when very long.
 fn commandLine(st: Stage) []const u8 {
     var out: std.ArrayList(u8) = .empty;
+    for (st.sets) |s| {
+        out.print(mem.gpa, "{s}=", .{s.name}) catch {};
+        source.quoteArg(&out, cut(s.value));
+        out.append(mem.gpa, ' ') catch {};
+    }
     for (st.argv, 0..) |a, i| {
         if (out.items.len > line_max) {
             out.print(mem.gpa, " ... ({d} more arguments)", .{st.argv.len - i}) catch {};
@@ -240,6 +273,14 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
     _ = strict; // kept for callers; a missing command no longer depends on it
     var argv: std.ArrayList([]const u8) = .empty;
     for (cmd.words) |w| try expandWord(ip, w, env, &argv);
+
+    const sets = mem.gpa.alloc(Set, cmd.assigns.len) catch @panic("out of memory");
+    for (cmd.assigns, sets) |a, *s| {
+        var one: std.ArrayList([]const u8) = .empty;
+        try expandWord(ip, a.value, env, &one);
+        if (one.items.len != 1) return ip.raise(a.value.span, "{s}= needs exactly one value, got {d}", .{ a.name, one.items.len });
+        s.* = .{ .name = a.name, .value = one.items[0] };
+    }
 
     var redirs: std.ArrayList(Redir) = .empty;
     for (cmd.redirs) |r| {
@@ -297,6 +338,9 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
         if (builtins.findCommand(name)) |b| target = .{ .builtin = b };
     }
     if (target == .missing) {
+        // `PATH=dir command` looks the command up in that PATH.
+        const old = applySets(ip, sets);
+        defer restoreEnv(ip, sets, old);
         if (searchPath(ip, name)) |p| target = .{ .external = p };
     }
     if (target == .func and target.func.decl.is_producer) {
@@ -310,8 +354,8 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
         }
         return ip.raiseCommand(cmd.words[0].span, 127, argv.items, "command not found: {s}", .{name});
     }
-    if (ip.trace) traceCommand(ip, cmd.span, argv.items);
-    return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs.items };
+    if (ip.trace) traceCommand(ip, cmd.span, sets, argv.items);
+    return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs.items, .sets = sets };
 }
 
 // --------------------------------------------------------------- redirection
@@ -404,6 +448,7 @@ fn childMain(ip: *Interp, st: Stage) noreturn {
     ip.in_child = true;
     ip.interactive = false;
     if (!applyRedirs(st.redirs)) sys.exit(1);
+    _ = applySets(ip, st.sets);
     switch (st.target) {
         .external => execExternal(ip, st),
         .missing => sys.exit(127),
@@ -437,6 +482,8 @@ fn runInProcess(ip: *Interp, st: Stage) Error!u8 {
         }
     };
     if (!applyRedirs(st.redirs)) return 1;
+    const old = applySets(ip, st.sets);
+    defer restoreEnv(ip, st.sets, old);
     return runLocal(ip, st);
 }
 
@@ -506,15 +553,22 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span) Error!PipeResult {
 
     var status: u8 = 0;
     var fail_span = stages[stages.len - 1].span;
+    // What each step gave, for pipeStatus().
+    const codes = mem.gpa.alloc(u8, stages.len) catch @panic("out of memory");
+    @memset(codes, 0);
+    defer if (stages.len > 1) {
+        ip.pipe_status = codes;
+    };
     if (ip.interactive) {
         // Foreground job owns the terminal while it runs.
-        const r = jobs.waitForeground(ip, pids, pgid, stages[stages.len - 1].span);
+        const r = jobs.waitForeground(ip, pids, pgid, stages[stages.len - 1].span, codes);
         return .{ .status = r, .span = fail_span, .stage = stages[stages.len - 1] };
     }
     var fail_stage = stages[stages.len - 1];
     for (pids, 0..) |pid, i| {
         const r = sys.waitpid(pid, 0) catch continue;
         const s = sys.exitStatus(r.status);
+        codes[i] = s;
         // An upstream stage killed by SIGPIPE only means the reader finished
         // early (`yes | head`); that is not a failure.
         if (s == 141 and i + 1 < pids.len) continue;

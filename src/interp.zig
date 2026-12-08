@@ -81,6 +81,8 @@ pub const Interp = struct {
     /// `exit` ran; the interactive loop should stop.
     exit_requested: bool = false,
     ret: Value = .null_,
+    /// The status of each step of the last `|` pipeline.
+    pipe_status: []const u8 = &.{},
     /// The label of a `break` or `continue` on its way to its loop.
     label: ?[]const u8 = null,
     last_status: u8 = 0,
@@ -291,11 +293,11 @@ pub const Interp = struct {
         ip.restoreFlow(saved);
     }
 
-    pub const Flow = struct { err: ErrInfo, ret: Value, exit_code: u8, label: ?[]const u8, last_status: u8 };
+    pub const Flow = struct { err: ErrInfo, ret: Value, exit_code: u8, label: ?[]const u8, last_status: u8, pipe_status: []const u8 };
 
     /// Cleanup code must not disturb what it runs in the middle of.
     pub fn saveFlow(ip: *const Interp) Flow {
-        return .{ .err = ip.err, .ret = ip.ret, .exit_code = ip.exit_code, .label = ip.label, .last_status = ip.last_status };
+        return .{ .err = ip.err, .ret = ip.ret, .exit_code = ip.exit_code, .label = ip.label, .last_status = ip.last_status, .pipe_status = ip.pipe_status };
     }
 
     pub fn restoreFlow(ip: *Interp, f: Flow) void {
@@ -304,6 +306,7 @@ pub const Interp = struct {
         ip.exit_code = f.exit_code;
         ip.label = f.label;
         ip.last_status = f.last_status;
+        ip.pipe_status = f.pipe_status;
     }
 
     const Jump = enum { stop, next, pass };
@@ -550,6 +553,18 @@ pub const Interp = struct {
         try ip.store(a.target, new, env);
     }
 
+    /// Set `map[key]`. In `env`, values are strings and null removes.
+    fn storeKey(ip: *Interp, map: *value.Map, key: []const u8, v: Value, span: Span) Error!void {
+        if (map == ip.env_map) {
+            if (v == .null_) {
+                _ = map.m.orderedRemove(key);
+                return;
+            }
+            if (v != .str) return ip.raise(span, "environment values must be strings", .{});
+        }
+        map.put(mem.dupe(key), v);
+    }
+
     fn store(ip: *Interp, target: *Expr, v: Value, env: *Env) Error!void {
         switch (target.kind) {
             .ident => |name| {
@@ -565,12 +580,7 @@ pub const Interp = struct {
                             return ip.raise(target.span, "{s} has no field `{s}`", .{ o.class.name, m.name });
                         slot.* = v;
                     },
-                    .map => |mp| {
-                        if (m.obj.kind == .ident and std.mem.eql(u8, m.obj.kind.ident, "env")) {
-                            if (v != .str) return ip.raise(target.span, "environment values must be strings", .{});
-                        }
-                        mp.put(mem.dupe(m.name), v);
-                    },
+                    .map => |mp| try ip.storeKey(mp, m.name, v, target.span),
                     else => return ip.raise(target.span, "cannot assign to a field of {s}", .{obj.typeName()}),
                 }
             },
@@ -582,7 +592,7 @@ pub const Interp = struct {
                         const i = try ip.arrayIndex(arr.items.items.len, idx, ix.idx.span);
                         arr.items.items[i] = v;
                     },
-                    .map => |mp| mp.put(mem.dupe(try ip.mapKey(idx, ix.idx.span)), v),
+                    .map => |mp| try ip.storeKey(mp, try ip.mapKey(idx, ix.idx.span), v, target.span),
                     else => return ip.raise(target.span, "cannot index-assign into {s}", .{obj.typeName()}),
                 }
             },

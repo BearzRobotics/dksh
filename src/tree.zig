@@ -255,6 +255,11 @@ fn pipeNode(p: ast.Pipeline) *Node {
 fn cmdNode(c: ast.Command) *Node {
     const n = node("command", .{});
     for (c.words) |w| n.add(wordNode(w));
+    for (c.assigns) |a| {
+        const k = node("set {s}", .{a.name});
+        k.add(wordNode(a.value));
+        n.add(k);
+    }
     for (c.redirs) |r| {
         const k = node("redirect {s}", .{@tagName(r.kind)});
         if (r.target) |t| k.add(wordNode(t));

@@ -11,7 +11,7 @@ const Interp = @import("interp.zig").Interp;
 
 const Item = editor.Item;
 
-const keywords = [_][]const u8{ "var", "const", "if", "else", "while", "for", "fn", "class", "return", "break", "continue", "try", "catch", "import", "yield" };
+const keywords = [_][]const u8{ "var", "const", "if", "else", "while", "for", "fn", "class", "return", "break", "continue", "try", "catch", "import", "yield", "enum", "switch", "defer" };
 
 fn lessItem(_: void, a: Item, b: Item) bool {
     return std.mem.lessThan(u8, a.shown, b.shown);
@@ -73,6 +73,15 @@ const WordInfo = struct {
     cmd_start: usize,
 };
 
+pub fn isAssignment(word: []const u8) bool {
+    const eq = std.mem.indexOfScalar(u8, word, '=') orelse return false;
+    if (eq == 0 or std.ascii.isDigit(word[0])) return false;
+    for (word[0..eq]) |c| {
+        if (!std.ascii.isAlphanumeric(c) and c != '_') return false;
+    }
+    return true;
+}
+
 fn findWord(text: []const u8, cursor: usize) WordInfo {
     var quote: u8 = 0;
     var start: usize = 0;
@@ -100,6 +109,11 @@ fn findWord(text: []const u8, cursor: usize) WordInfo {
         const sep = c == ' ' or c == '\t' or c == '\n';
         const op = c == '|' or c == ';' or c == '&' or c == '(' or c == '{' or c == '\n';
         if (sep or op or c == ')' or c == '<' or c == '>') {
+            // `NAME=value` before a command does not make it an argument.
+            if (in_word and words == 1 and isAssignment(text[start..i])) {
+                words = 0;
+                cmd_start = i + 1;
+            }
             in_word = false;
             if (op) {
                 words = 0;

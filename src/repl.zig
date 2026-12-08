@@ -65,7 +65,7 @@ const Ctx = struct {
     known: std.StringHashMapUnmanaged(bool) = .empty,
 };
 
-const keyword_list = [_][]const u8{ "var", "const", "if", "else", "while", "for", "fn", "class", "return", "break", "continue", "try", "catch", "finally", "import", "subshell", "extends", "in", "yield" };
+const keyword_list = [_][]const u8{ "var", "const", "if", "else", "while", "for", "fn", "class", "return", "break", "continue", "try", "catch", "finally", "import", "subshell", "extends", "in", "yield", "enum", "switch", "defer" };
 
 fn commandExists(ctx: *Ctx, word: []const u8) bool {
     if (ctx.known.get(word)) |v| return v;
@@ -133,7 +133,8 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
             if (c == ' ' or c == '\t' or c == '\n' or c == ';' or c == '|' or c == '&' or c == '(' or c == ')' or c == '<' or c == '>') break;
             if (c == '$' and i + 1 < text.len and (std.ascii.isAlphabetic(text[i + 1]) or text[i + 1] == '_' or text[i + 1] == '{' or text[i + 1] == '(')) classes[i] = C.variable;
         }
-        if (cmd_pos) {
+        // After `NAME=value` the command is still to come.
+        if (cmd_pos and !complete.isAssignment(text[start..i])) {
             const word = text[start..i];
             var cls: u8 = undefined;
             var is_kw = false;
@@ -147,8 +148,8 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
                 if (classes[k] == C.plain) classes[k] = cls;
             }
             // After these the next word is still a command position (`if grep ...`, `else if`).
-            cmd_pos = is_kw and !std.mem.eql(u8, word, "var") and !std.mem.eql(u8, word, "const") and !std.mem.eql(u8, word, "fn") and !std.mem.eql(u8, word, "class") and !std.mem.eql(u8, word, "import") and !std.mem.eql(u8, word, "for") and !std.mem.eql(u8, word, "catch") and !std.mem.eql(u8, word, "extends");
-        } else cmd_pos = false;
+            cmd_pos = is_kw and !std.mem.eql(u8, word, "var") and !std.mem.eql(u8, word, "const") and !std.mem.eql(u8, word, "fn") and !std.mem.eql(u8, word, "class") and !std.mem.eql(u8, word, "import") and !std.mem.eql(u8, word, "for") and !std.mem.eql(u8, word, "catch") and !std.mem.eql(u8, word, "extends") and !std.mem.eql(u8, word, "enum");
+        } else if (!cmd_pos) cmd_pos = false;
     }
 }
 

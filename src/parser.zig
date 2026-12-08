@@ -342,7 +342,10 @@ pub const Parser = struct {
                 const is_assign = (c == '=' and c1 != '=' and c1 != '~') or
                     ((c == '+' or c == '-' or c == '*' or c == '/') and c1 == '=') or
                     isBitAssign(p.src[q..]);
-                if (is_assign) {
+                // `LANG=C sort file`, written without spaces.
+                const prefix = c == '=' and q == p.pos + id.len and q + 1 < p.src.len and
+                    std.mem.indexOfScalar(u8, " \t\r\n;", p.src[q + 1]) == null and try p.commandFollowsAssigns();
+                if (is_assign and !prefix) {
                     if (c == '=') {
                         var e = q + 1;
                         while (e < p.src.len and p.src[e] != '\n' and p.src[e] != ';') e += 1;
@@ -1154,9 +1157,55 @@ pub const Parser = struct {
         return .{ .span = p.span(start), .cmds = cmds.items, .negate = negate };
     }
 
+    /// The name when the text here starts `NAME=`.
+    fn assignmentName(p: *Parser) ?[]const u8 {
+        if (!isIdentStart(p.peekc())) return null;
+        var e = p.pos;
+        while (e < p.src.len and isIdentChar(p.src[e])) e += 1;
+        return if (e < p.src.len and p.src[e] == '=') p.src[p.pos..e] else null;
+    }
+
+    fn parseAssignPrefix(p: *Parser, name: []const u8) ParseError!ast.Assign {
+        const start = p.pos;
+        p.pos += name.len + 1;
+        if (isWordEnd(p.peekc())) return .{ .name = name, .value = .{ .span = p.span(start), .parts = &.{} } };
+        const word = try p.parseWord();
+        // The value is one string: never a glob.
+        const parts = mem.gpa.dupe(ast.WordPart, word.parts) catch oom();
+        for (parts) |*part| {
+            if (part.* == .text) part.text.quoted = true;
+        }
+        return .{ .name = name, .value = .{ .span = word.span, .parts = parts } };
+    }
+
+    /// Is this `NAME=value ... command`, not a mistyped assignment?
+    fn commandFollowsAssigns(p: *Parser) ParseError!bool {
+        const save = p.pos;
+        defer p.pos = save;
+        while (p.assignmentName()) |name| {
+            _ = try p.parseAssignPrefix(name);
+            p.skipWs();
+        }
+        const c = p.peekc();
+        return isIdentChar(c) or switch (c) {
+            '/', '.', '~', '$', '"', '\'' => true,
+            else => false,
+        };
+    }
+
     fn parseCommand(p: *Parser, stop_brace: bool) ParseError!ast.Command {
         p.skipWs();
         const start = p.pos;
+        var assigns: std.ArrayList(ast.Assign) = .empty;
+        while (p.assignmentName()) |name| {
+            assigns.append(mem.gpa, try p.parseAssignPrefix(name)) catch oom();
+            p.skipWs();
+        }
+        // With no command after them they are ordinary words.
+        if (assigns.items.len > 0 and (p.atTerminator() or p.standaloneBrace('}') or p.peekc() == '<' or p.peekc() == '>')) {
+            p.pos = start;
+            assigns = .empty;
+        }
         var words: std.ArrayList(ast.Word) = .empty;
         var redirs: std.ArrayList(ast.Redirect) = .empty;
         while (true) {
@@ -1171,7 +1220,7 @@ pub const Parser = struct {
             if (p.eof()) return p.fail(p.pos, "unexpected end of input, expected a command", .{});
             return p.fail(p.pos, "expected a command", .{});
         }
-        return .{ .span = p.span(start), .words = words.items, .redirs = redirs.items };
+        return .{ .span = p.span(start), .words = words.items, .redirs = redirs.items, .assigns = assigns.items };
     }
 
     fn tryRedirect(p: *Parser, out: *std.ArrayList(ast.Redirect)) ParseError!bool {

@@ -323,6 +323,7 @@ const Resolver = struct {
         for (p.cmds) |c| {
             for (c.words) |w| r.word(w);
             for (c.redirs) |rd| if (rd.target) |t| r.word(t);
+            for (c.assigns) |a| r.word(a.value);
         }
     }
 

@@ -109,10 +109,14 @@ pub const Redirect = struct {
     span: Span,
 };
 
+/// `NAME=value` before a command: set for that command only.
+pub const Assign = struct { name: []const u8, value: Word };
+
 pub const Command = struct {
     span: Span,
     words: []const Word,
     redirs: []const Redirect,
+    assigns: []const Assign = &.{},
 };
 
 pub const Pipeline = struct {

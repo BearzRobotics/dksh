@@ -214,6 +214,11 @@ fn pipeline(o: *Out, p: ast.Pipeline) void {
             o.append(mem.gpa, ' ') catch {};
             word(o, wd);
         }
+        for (c.assigns) |a| {
+            w(o, " (set {s} ", .{a.name});
+            word(o, a.value);
+            w(o, ")", .{});
+        }
         for (c.redirs) |r| {
             w(o, " ({s}", .{@tagName(r.kind)});
             if (r.target) |t| {

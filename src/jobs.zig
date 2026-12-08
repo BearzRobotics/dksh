@@ -136,7 +136,8 @@ fn spanText(span: ast.Span) []const u8 {
 }
 
 /// Wait for a job's processes. Returns its status, or 128+sig if it stopped.
-fn waitJob(ip: *Interp, j: *Job) u8 {
+/// `codes`, when long enough, gets the status of each process.
+fn waitJob(ip: *Interp, j: *Job, codes: []u8) u8 {
     _ = ip;
     var status: u8 = 0;
     var stopped_at: ?usize = null;
@@ -153,6 +154,7 @@ fn waitJob(ip: *Interp, j: *Job) u8 {
         }
         j.done[i] = true;
         const s = sys.exitStatus(r.status);
+        if (i < codes.len) codes[i] = s;
         if (s != 0 and !(s == 141 and i + 1 < j.pids.len)) status = s;
     }
     if (stopped_at) |k| {
@@ -174,10 +176,10 @@ fn waitJob(ip: *Interp, j: *Job) u8 {
 }
 
 /// Run a freshly forked foreground pipeline to completion (or until stopped).
-pub fn waitForeground(ip: *Interp, pids: []const sys.pid_t, pgid: sys.pid_t, span: ast.Span) u8 {
+pub fn waitForeground(ip: *Interp, pids: []const sys.pid_t, pgid: sys.pid_t, span: ast.Span, codes: []u8) u8 {
     const j = newJob(pids, pgid, spanText(span), .running);
     giveTerminal(pgid);
-    const st = waitJob(ip, j);
+    const st = waitJob(ip, j, codes);
     giveTerminal(shell_pgid);
     if (j.state == .stopped) {
         saveModes(j);
@@ -281,7 +283,7 @@ pub fn foregroundCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     j.state = .running;
     giveTerminal(j.pgid);
     _ = linux.kill(-j.pgid, .CONT);
-    const st = waitJob(ip, j);
+    const st = waitJob(ip, j, &.{});
     giveTerminal(shell_pgid);
     if (j.state == .stopped) {
         printJob(j, true);
@@ -309,7 +311,7 @@ pub fn disownCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
 pub fn waitCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     if (spec != null) {
         const j = (try parseSpec(ip, spec, span)) orelse return 0;
-        const st = waitJob(ip, j);
+        const st = waitJob(ip, j, &.{});
         if (j.state == .done) remove(j);
         return st;
     }
@@ -320,7 +322,7 @@ pub fn waitCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
             _ = table.orderedRemove(0);
             continue;
         }
-        st = waitJob(ip, j);
+        st = waitJob(ip, j, &.{});
         remove(j);
     }
     return st;

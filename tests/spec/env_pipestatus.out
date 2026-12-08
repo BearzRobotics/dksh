@@ -1,0 +1,32 @@
+one
+unset
+false null
+false
+environment values must be strings
+hello
+false
+a,b c
+var value
+[]
+*
+tilde
+3
+kept
+a
+piped
+in-function
+kept
+command failed with status 2: DK_V=bad sh -c 'exit 2'
+["sh", "-c", "exit 2"]
+kept captured
+1 kept
+127 command not found: ls
+PATH restored
+K=v
+ok
+[0, 0]
+[3, 0]
+[3, 0]
+5 [4, 0, 5]
+[1, 0]
+1 [1, 1]

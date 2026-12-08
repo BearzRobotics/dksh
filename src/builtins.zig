@@ -335,6 +335,7 @@ fn native(comptime name: []const u8, comptime min: u8, comptime max: u8, comptim
 const many: u8 = 255;
 
 const natives = [_]value.Native{
+    native("pipeStatus", 0, 0, nPipeStatus),
     native("print", 0, many, nPrint),
     native("printErr", 0, many, nPrintErr),
     native("printf", 1, many, nPrintf),
@@ -909,6 +910,15 @@ fn nExit(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len > 0) code = @truncate(@as(u64, @bitCast(try needInt(ip, args[0], span, "status"))));
     ip.exit_code = code;
     return error.Exit;
+}
+
+/// The status of each step of the last `|` pipeline.
+fn nPipeStatus(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = args;
+    _ = span;
+    const out = Value.newArray();
+    for (ip.pipe_status) |s| out.items.append(mem.gpa, .{ .int = s }) catch @panic("out of memory");
+    return .{ .array = out };
 }
 
 fn nError(ip: *Interp, args: []const Value, span: Span) Error!Value {
