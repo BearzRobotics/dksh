@@ -128,6 +128,13 @@ Agreed by the owner, 2026-12-07:
 dksh is a system scripting language: networking, archives, hashing and the like
 are left to programs.
 
+## Environment (proposed, waiting for the owner)
+
+`env` is already a map of strings. Missing:
+
+- removing a variable: `env.NAME = null`;
+- setting one for a single command: `LANG=C sort file` (an error today).
+
 ## Modules (proposed apart from `pub`)
 
 - `import "disks"` finds `disks.dksh` or `disks/main.dksh`.
