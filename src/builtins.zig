@@ -389,6 +389,7 @@ const many: u8 = 255;
 
 const natives = [_]value.Native{
     native("assert", 1, 2, nAssert),
+    native("breakpoint", 0, 0, nBreakpoint),
     native("pipeStatus", 0, 0, nPipeStatus),
     native("print", 0, many, nPrint),
     native("printErr", 0, many, nPrintErr),
@@ -576,6 +577,11 @@ pub fn nativeNames() []const value.Native {
 }
 
 // ----------------------------------------------------------------- helpers
+
+fn nBreakpoint(ip: *Interp, _: []const Value, span: Span) Error!Value {
+    try @import("debug.zig").breakpointCall(ip, span);
+    return .null_;
+}
 
 fn nAssert(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args[0] != .bool_) return ip.raise(span, "assert() needs a bool, got {s}", .{args[0].typeName()});

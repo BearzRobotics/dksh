@@ -2312,6 +2312,111 @@ ok   doubles
 
 ## Debugging a script
 
+### The debugger
+
+`dksh --debug script.dksh` stops before the first statement. A call to
+`breakpoint()` in a script stops at that line, with or without `--debug`. The
+commands are the ones gdb and lldb use, so practice carries over.
+
+The line shown at a stop is the one **about to run**.
+
+A worked session. This script should print 20, and prints 16:
+
+```dksh
+# average.dksh
+fn total(numbers) {
+    var sum = 0
+    for (i in 1..len(numbers)) {
+        sum += numbers[i]
+    }
+    return sum
+}
+
+fn average(numbers) {
+    var t = total(numbers)
+    return t / len(numbers)
+}
+
+print(average([10, 20, 30]))
+```
+
+```
+$ dksh --debug average.dksh
+dksh debugger. "help" lists the commands, "q" quits.
+top level at average.dksh:15
+15	print(average([10, 20, 30]))
+(dksh) b total                     break when total() is called
+Breakpoint 1 at average.dksh:3
+(dksh) c                           continue to it
+
+Breakpoint 1, total() at average.dksh:3
+3	    var sum = 0
+(dksh) bt                          how did we get here?
+*#0   total() at average.dksh:3
+ #1   average() at average.dksh:11
+ #2   top level at average.dksh:15
+(dksh) n                           run this line
+4	    for (i in 1..len(numbers)) {
+(dksh) n
+5	        sum += numbers[i]
+(dksh) p i                         the first index should be 0
+1
+(dksh) p numbers[0]                so this 10 is never added
+10
+(dksh) finish                      run the rest of total()
+average() at average.dksh:12
+12	    return t / len(numbers)
+(dksh) p t                         50, not 60
+50
+(dksh) q
+```
+
+| Command | Long form | Does |
+|---|---|---|
+| `s [N]` | `step` | run to the next line, going into calls |
+| `n [N]` | `next` | run to the next line, stepping over calls |
+| `finish` | | run until the current function has returned |
+| `c` | `continue` | run until a breakpoint |
+| `b 12`, `b lib.dksh:3`, `b load`, `b Disk.free` | `break` | set a breakpoint on a line or a function |
+| `d [N]` | `delete`, `breakpoint delete` | delete one breakpoint, or all |
+| `info breakpoints` | `i b`, `breakpoint list` | list them |
+| `bt` | `backtrace`, `where` | the calls that led here; `#0` is the current one |
+| `f N`, `up`, `down` | `frame N`, `frame select N` | choose which call to look at |
+| `p EXPR` | `print` | show a value; `p x = 5` changes a variable |
+| `info locals` | `frame variable` | the variables of the chosen call |
+| `l`, `list 40`, `list load` | `list` | show source; `->` marks the current line |
+| `shell CMD` | | run a command, with the call's variables |
+| `help` | `h` | list the commands |
+| `q` | `quit`, Ctrl-D | end the script at once |
+
+An empty line repeats the last command, so after one `n`, Enter steps on.
+
+- `p` and `shell` see the variables of the frame chosen with `frame`.
+- `q` ends the script as killing it would: no `defer`, `finally` or `trap`
+  runs. At the shell prompt it abandons the command and keeps the shell; the
+  command's `defer` and `finally` do run.
+- Ctrl-C while the script runs stops it where it is. A program it is waiting
+  for is interrupted as usual.
+- Under `--debug`, an error that nothing catches stops the debugger before dksh
+  exits, so `bt`, `frame` and `p` show the variables as they were. `defer` and
+  `finally` have already run by then. `c` or `q` leaves.
+- The debugger reads and writes the terminal, so redirecting the script's input
+  or output does not disturb it. Without a terminal, `--debug` is an error and
+  `breakpoint()` does nothing; so does a `breakpoint()` in a script whose
+  standard input and standard error are both redirected.
+- `$( )`, the steps of a `|` pipeline, `subshell` and `&` run in separate
+  processes. The debugger does not stop in them, and says so when it would
+  have.
+- `--debug` before the script name is the debugger. After it, it is the
+  script's own option (`cli.parse` gives every script `--debug`).
+
+Differences from gdb and lldb: the script is already started at the first
+prompt (there is no `run`), a loop's `for` or `while` line is stopped at once
+and not on every pass, and `n` or `finish` stop at the next line that runs, even
+if that is further up than the caller.
+
+### Other tools
+
 **Syntax and names:** `dksh -n script.dksh` parses and resolves without
 running anything. It catches syntax errors, undefined variables, `super.init`
 omissions and warns about shadowed variables.
@@ -2472,5 +2577,8 @@ dksh -x rotate.dksh /var/log/myapp 14
   is already running.
 - `readLines` reads the whole input first; there is no lazy line iterator.
 - There are no aliases and no streaming line iterator; use functions.
+- The debugger cannot stop in forked parts (`$( )`, `|` steps, `subshell`,
+  `&`). Ctrl-C while dksh itself reads input (`readLine`) takes effect after
+  the line is read.
 - Interactive editing counts every character as one column, so wide
   characters (CJK, emoji) can misalign a wrapped line.

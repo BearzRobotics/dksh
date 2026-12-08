@@ -22,6 +22,7 @@ const usage =
     \\  -i            interactive even if standard input is not a terminal
     \\  -n            parse and resolve only; report errors and warnings, run nothing
     \\  --test        run the script's `test` blocks (declarations only otherwise)
+    \\  --debug       run under the debugger, stopping before the first statement
     \\  -x            trace: print each command, expanded, to stderr as '+ cmd' before it runs
     \\  -e / +e       failed commands stop the script (the default) / do not
     \\  --dump-ast    parse and resolve, then print the syntax tree instead of running
@@ -49,6 +50,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     var dump_ast = false;
     var draw_tree = false;
     var run_tests = false;
+    var debugging = false;
     var trace = false;
     var errexit = true;
     var force_interactive = false;
@@ -74,6 +76,8 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             dump_ast = true;
         } else if (!options_done and std.mem.eql(u8, a, "--test")) {
             run_tests = true;
+        } else if (!options_done and std.mem.eql(u8, a, "--debug")) {
+            debugging = true;
         } else if (!options_done and std.mem.eql(u8, a, "--tree")) {
             draw_tree = true;
         } else if (!options_done and a.len > 1 and (a[0] == '-' or a[0] == '+') and a[1] != '-') {
@@ -121,6 +125,10 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         sys.write(2, "dksh: --test needs a script\n");
         return 2;
     }
+    if (debugging and !checking and script == null and command == null) {
+        sys.write(2, "dksh: --debug needs a script\n");
+        return 2;
+    }
 
     @import("jobs.zig").restoreSigpipe();
     const ip = Interp.init(rest.items, environ);
@@ -132,9 +140,16 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         @import("repl.zig").sourceProfiles(ip);
     }
 
+    // After the profile, which is not what is being debugged.
+    if (debugging and !checking and !@import("debug.zig").begin(ip)) {
+        sys.write(2, "dksh: --debug needs a terminal\n");
+        return 2;
+    }
+
     if (command) |src| {
         const st = if (run_tests and !checking) ip.runTests("-c", src) else runText(ip, "-c", src, check_only, dump_ast, draw_tree);
         ip.runExitTrap();
+        if (debugging and !checking) @import("debug.zig").ended(st);
         return st;
     }
     if (script) |path| {
@@ -142,9 +157,10 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             sys.write(2, mem.print("dksh: cannot read {s}: {s}\n", .{ path, sys.errnoText() }));
             return 127;
         };
-        if (foreignShebang(ip, path, text, rest.items, checking or run_tests)) |st| return st;
+        if (foreignShebang(ip, path, text, rest.items, checking or run_tests or debugging)) |st| return st;
         const st = if (run_tests and !checking) ip.runTests(path, text) else runText(ip, path, text, check_only, dump_ast, draw_tree);
         ip.runExitTrap();
+        if (debugging and !checking) @import("debug.zig").ended(st);
         return st;
     }
     const st = @import("repl.zig").run(ip, login, force_interactive);
@@ -176,7 +192,7 @@ fn foreignShebang(ip: *Interp, path: []const u8, text: []const u8, rest: []const
     if (std.mem.eql(u8, name, "dksh")) return null;
 
     if (only_check) {
-        sys.write(2, mem.print("dksh: {s} is a {s} script, not a dksh script; not checked or tested\n", .{ path, name }));
+        sys.write(2, mem.print("dksh: {s} is a {s} script, not a dksh script; not checked, tested or debugged\n", .{ path, name }));
         return 2;
     }
     var argv: std.ArrayList(?[*:0]const u8) = .empty;
@@ -221,6 +237,7 @@ test {
     _ = @import("gc.zig");
     _ = @import("coro.zig");
     _ = @import("csv.zig");
+    _ = @import("debug.zig");
     _ = @import("datetime.zig");
     _ = @import("seq.zig");
     _ = @import("glob.zig");

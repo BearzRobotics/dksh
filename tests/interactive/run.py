@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Interactive tests (SPEC 10): drive dksh through a pty with keystrokes."""
-import json, os, sys, tempfile, shutil
+import json, os, subprocess, sys, tempfile, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
 
@@ -405,6 +405,9 @@ try:
     s.close()
 finally:
     shutil.rmtree(home, ignore_errors=True)
+
+if subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "debugger.py"), DKSH]).returncode != 0:
+    failures.append("debugger")
 
 print(f"\ninteractive tests: {len(failures)} failed")
 sys.exit(1 if failures else 0)

@@ -44,6 +44,9 @@ Like \-\-dump\-ast, but drawn as an ASCII tree.
 \fB\-\-test\fR
 Run the script's test blocks: make its functions, classes, enums, imports and variables, skip its other statements, run each test "name" { } and exit 1 if any raised an error or called exit.
 .TP
+\fB\-\-debug\fR
+Run the script, or the \-c string, under the debugger. See DEBUGGER.
+.TP
 \fB\-v, \-\-version\fR
 Print the version.
 .TP
@@ -544,6 +547,49 @@ trap("INT", fn(sig) { print("interrupted"); exit(130) })
 subshell { cd /tmp; print(cwd()) }     # the parent stays where it was
 .RE
 .fi
+.SH DEBUGGER
+.B dksh \-\-debug script.dksh
+stops before the first statement, and a call to
+.B breakpoint()
+stops at its line. The commands are those of gdb and lldb. An empty line repeats the last one.
+.TP
+\fBs, step [N]\fR
+Run to the next line, going into calls.
+.TP
+\fBn, next [N]\fR
+Run to the next line, stepping over calls.
+.TP
+\fBfinish\fR
+Run until the current function has returned.
+.TP
+\fBc, continue\fR
+Run until a breakpoint.
+.TP
+\fBb, break LINE | FILE:LINE | NAME | Class.method\fR
+Set a breakpoint.
+.TP
+\fBd, delete [N]\fR; \fBinfo breakpoints\fR
+Delete or list breakpoints.
+.TP
+\fBbt, backtrace\fR; \fBf, frame N\fR; \fBup\fR; \fBdown\fR
+Show the calls that led here, and choose one.
+.TP
+\fBp, print EXPR\fR
+Show a value in the chosen call. An assignment changes the variable.
+.TP
+\fBinfo locals\fR (or \fBframe variable\fR); \fBl, list [LINE | NAME]\fR
+Variables and source.
+.TP
+\fBshell CMD\fR
+Run a command.
+.TP
+\fBh, help\fR
+List the commands.
+.TP
+\fBq, quit\fR
+End the script at once: no defer, finally or trap runs. At the shell prompt, abandon the command only.
+.PP
+Under \-\-debug an uncaught error stops before dksh exits, with its variables still readable. Ctrl\-C stops a running script. The debugger uses the terminal, not the script's input and output; without a terminal \-\-debug is an error and breakpoint() does nothing. $( ), the steps of a | pipeline, subshell and & run in separate processes, where the debugger does not stop.
 .SH CLASSES
 .PP
 Classes are optional. A class has fields (var name = default) and methods (fn). self is the instance inside methods. Calling the class name constructs an instance and runs init with the arguments. Fields not declared in the class cannot be added; reading or assigning an unknown field is an error. Objects compare by identity, and str(obj) calls toString() if defined. Inheritance is single: class Child extends Base; a method with the same name overrides the parent's, super.name(...) calls the parent's, and a child init must call super.init(...) if the parent has one (checked before the script runs). Redeclaring a parent's field is an error. isInstance(obj, Class) is true for the class and its subclasses.

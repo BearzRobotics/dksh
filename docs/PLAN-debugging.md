@@ -1,7 +1,7 @@
 # Plan: errors, tracing, debugging, flowcharts
 
-Written 2026-12-07. Done: section 1 (except naming `|>` stages) and section 3.
-The rest is not implemented.
+Written 2026-12-07. Done: section 1 (except naming `|>` stages), sections 3 and
+4. The rest is not implemented.
 
 ## What the owner asked for
 
@@ -63,8 +63,19 @@ Commands are those gdb and lldb share, so practice carries over:
 | `list`, `info locals`, `q` | source, variables, quit |
 | `shell CMD` | run a command |
 
-Not yet checked: how to stop inside forked parts (`$( )`, `|` stages,
-`subshell`). The first version may not stop there, and must say so.
+Done 2026-12-08 (`src/debug.zig`); `docs/language.md` is the reference.
+
+- The interpreter calls the debugger before each statement when `Interp.debug`
+  is set. It records the scope and place at each call depth, which is what `bt`,
+  `frame` and `p` read.
+- Forked parts (`$( )`, `|` stages, `subshell`, `&`) do not stop, and say so:
+  parent and child would both read the terminal. Debugging them would need one
+  process to own the terminal and talk to the others; not planned.
+- An uncaught error is inspected after unwinding: the scopes are kept, but
+  `defer` and `finally` have run. Stopping before them would mean knowing at
+  the raise whether anything catches the error.
+- Not done: conditional breakpoints, watchpoints, a return value from
+  `finish`, line editing at the `(dksh)` prompt.
 
 ## 5. Flowchart
 

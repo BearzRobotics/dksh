@@ -21,6 +21,7 @@ const stages = @import("stages.zig");
 const coro = @import("coro.zig");
 const datetime = @import("datetime.zig");
 const lib = @import("lib.zig");
+const debug = @import("debug.zig");
 
 const Value = value.Value;
 const Env = value.Env;
@@ -98,6 +99,8 @@ pub const Interp = struct {
     interactive: bool = false,
     /// `-x`: print each command, expanded, before running it.
     trace: bool = false,
+    /// Set by `--debug`, or by a script that calls `breakpoint()`.
+    debug: ?*debug.Debugger = null,
     /// True in a forked child (never owns the terminal or the job table).
     in_child: bool = false,
     depth: u32 = 0,
@@ -200,7 +203,9 @@ pub const Interp = struct {
     }
 
     fn stackNow(ip: *Interp) []const source.Frame {
-        return mem.gpa.dupe(source.Frame, ip.frames.items) catch &.{};
+        const stack = mem.gpa.dupe(source.Frame, ip.frames.items) catch &.{};
+        if (ip.debug) |d| d.failing(stack);
+        return stack;
     }
 
     /// Print the pending error in the SPEC 5.8 format to standard error.
@@ -229,6 +234,7 @@ pub const Interp = struct {
             for (diags) |d| if (d.warning) sys.write(2, source.render("warning", d.message, d.span));
             for (diags) |d| if (!d.warning) return 2;
         }
+        debug.loaded(ip, prog.stmts, prog.file);
         if (ip.interactive and std.mem.eql(u8, name, "<stdin>")) {
             for (prog.stmts) |s| {
                 if (s.kind == .command) s.kind.command.at_prompt = true;
@@ -251,6 +257,7 @@ pub const Interp = struct {
             if (!d.warning) bad = true;
         }
         if (bad) return 2;
+        debug.loaded(ip, prog.stmts, prog.file);
 
         const env = ip.globals;
         ip.hoist(prog.stmts, env);
@@ -297,9 +304,16 @@ pub const Interp = struct {
         ip.execStmts(stmts, env) catch |e| switch (e) {
             error.Raise => {
                 ip.report();
-                return ip.errorStatus();
+                const status = ip.errorStatus();
+                if (ip.debug) |d| d.postMortem(ip);
+                return status;
             },
             error.Exit => {
+                // `q` in the debugger leaves the shell at its prompt.
+                if (ip.debug) |d| if (d.aborting) {
+                    d.aborting = false;
+                    return 1;
+                };
                 ip.exit_requested = true;
                 return ip.exit_code;
             },
@@ -454,6 +468,9 @@ pub const Interp = struct {
         var n: u5 = 1;
         while (true) : (n += 1) {
             if (bits & (@as(u32, 1) << n) != 0) {
+                if (ip.debug) |d| {
+                    if (n == @intFromEnum(std.os.linux.SIG.INT) and !ip.traps.contains(n)) d.interrupt(ip);
+                }
                 if (ip.traps.get(n)) |handler| {
                     const sig: std.os.linux.SIG = @enumFromInt(n);
                     _ = try ip.callValue(handler, &.{.{ .str = signals.nameOf(sig) }}, ip.trap_spans[n]);
@@ -474,6 +491,7 @@ pub const Interp = struct {
 
     pub fn execStmt(ip: *Interp, s: *const Stmt, env: *Env) Error!void {
         if (signals.anyPending()) try ip.runTraps();
+        if (ip.debug) |d| try d.before(ip, s, env);
         switch (s.kind) {
             .var_decl => |d| {
                 const v = try ip.eval(d.init, env);
@@ -894,6 +912,7 @@ pub const Interp = struct {
             bad = true;
         };
         if (bad) return ip.raise(s.span, "module \"{s}\" has errors", .{path});
+        debug.loaded(ip, prog.stmts, prog.file);
         const menv = Env.create(ip.base);
         // Mark as loading to stop import cycles from recursing forever.
         const ns = mem.gpa.create(value.Group) catch @panic("out of memory");

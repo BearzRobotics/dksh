@@ -28,6 +28,12 @@ var o = $(ls $d)' 2>&1 | grep '^error')"
 check "+e continues after failure" "survived" "$("$d" +e -c 'false
 echo survived')"
 "$d" -e -c 'false' >/dev/null 2>&1; check "-e stops on failure (status)" "1" "$?"
+# The debugger needs a terminal; setsid takes it away. (tests/interactive has the rest.)
+"$d" --debug >/dev/null 2>&1; check "--debug needs a script (status)" "2" "$?"
+check "--debug without a terminal" "dksh: --debug needs a terminal" "$(setsid -w "$d" --debug -c 'print(1)' 2>&1 </dev/null)"
+check "breakpoint() without a terminal does nothing" "went on" "$(setsid -w "$d" -c 'breakpoint()
+print("went on")' 2>&1 </dev/null)"
+check "a script's own --debug reaches it" "true" "$("$d" -c 'print(cli.parse({}).debug)' --debug)"
 "$d" -n -c 'x = 1' >/dev/null 2>&1; check "-n reports errors (status)" "2" "$?"
 check "-n runs nothing" "" "$("$d" -n -c 'echo ran')"
 check "--dump-ast prints the tree" '(var x 1)  ; 1:1' "$("$d" --dump-ast -c 'var x = 1')"

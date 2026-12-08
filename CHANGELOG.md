@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A debugger:** `dksh --debug script.dksh` and `breakpoint()`, with the
+  commands of gdb and lldb: breakpoints, stepping, `bt`, `frame`, `p` (also
+  assigning), `list`, `info locals`, `shell`. An uncaught error stops for a
+  look at the variables. `help debugger`.
 - Faster: function calls by about a fifth, method calls by about a third, and
   loops use far less memory. Behaviour is unchanged.
 - **At the prompt, a program with a description file shows a table** (`ls`,

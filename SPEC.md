@@ -129,7 +129,23 @@ dksh is one binary built from these modules:
 | `dksh --dump-ast ...` | Prints the syntax tree instead of running. |
 | `dksh --tree ...` | Same, drawn as an ASCII tree. |
 | `dksh --test script.dksh` | Runs the script's `test` blocks (7.1). |
+| `dksh --debug script.dksh` | Runs the script under the debugger (4.1.1). |
 | `dksh -v` / `--version`, `-h` / `--help` | Version and usage. |
+
+#### 4.1.1 Debugger
+
+`--debug` stops before the first statement; `breakpoint()` stops at its line.
+The commands are those gdb and lldb share: `b s n finish c bt frame p list
+info locals shell help q`, with their long names; an empty line repeats the
+last one.
+
+- Input and output are `/dev/tty`, never the script's streams, and the terminal
+  modes are put back afterwards.
+- Without a terminal, `--debug` exits with status 2 and `breakpoint()` does
+  nothing.
+- A forked child (`$( )`, a `|` step, `subshell`, `&`) never stops; it says so.
+- Under `--debug`, an uncaught error stops for inspection after unwinding.
+- When not debugging, the only cost is one test of a pointer per statement.
 
 ### 4.2 No libc
 
@@ -736,6 +752,7 @@ src/
   value.zig
   exec.zig
   jobs.zig
+  debug.zig         the debugger (4.1.1)
   builtins/
   editor/
   regex.zig         adapter over regex-zig
