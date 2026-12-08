@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The `help` builtin, text only (docs/PLAN-terminal.md section 5).
+//! The `help` builtin (docs/PLAN-terminal.md section 5): a full screen on a
+//! terminal with Kitty graphics, text otherwise or with `--text`.
 
 const std = @import("std");
 const ast = @import("ast.zig");
@@ -11,6 +12,8 @@ const structured = @import("structured.zig");
 const parser = @import("parser.zig");
 const interp = @import("interp.zig");
 const data = @import("helpdata.zig");
+const term = @import("term.zig");
+const resolver = @import("resolver.zig");
 const Interp = interp.Interp;
 
 const Entry = data.Entry;
@@ -158,13 +161,85 @@ pub fn explain(name: []const u8) u8 {
     return 0;
 }
 
+const browser = @embedFile("help.dksh");
+
+fn topic(list: *value.Array, name: []const u8, text: []const u8) void {
+    const m = value.Value.newMap();
+    m.put("name", .{ .str = name });
+    m.put("text", .{ .str = text });
+    list.items.append(mem.gpa, .{ .map = m }) catch @panic("out of memory");
+}
+
+/// Run the embedded browser, opened at `start`.
+fn browse(ip: *Interp, start: []const u8, span: ast.Span) value.Error!u8 {
+    const topics = value.Value.newArray();
+    for (entries) |e| {
+        var o: Out = .empty;
+        show(&o, e);
+        topic(topics, e.name, o.items);
+    }
+    for (data.codes) |c| {
+        var o: Out = .empty;
+        showCode(&o, c);
+        topic(topics, c.code, o.items);
+    }
+    // Our own script: not stepped through, traced, or affected by the
+    // names a user has defined.
+    const debugger = ip.debug;
+    const trace = ip.trace;
+    ip.debug = null;
+    ip.trace = false;
+    defer {
+        ip.debug = debugger;
+        ip.trace = trace;
+    }
+    const program = parser.parseSource("help.dksh", browser) catch return ip.raise(span, "help: the built-in browser does not parse", .{});
+    _ = resolver.resolve(program.stmts);
+    const env = value.Env.create(ip.base);
+    try ip.execStmts(program.stmts, env);
+    const entry = env.lookup("browse").?.value;
+    _ = ip.callValue(entry, &.{ .{ .array = topics }, .{ .str = start } }, span) catch |e| {
+        // Ctrl-C at the prompt closes it without fuss.
+        if (e == error.Raise and std.mem.eql(u8, ip.err.message, "interrupted")) return 130;
+        return e;
+    };
+    return 0;
+}
+
+/// Full screen when one plain name or none was asked for, and the terminal
+/// can show it and speaks Kitty graphics.
+fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
+    var start: []const u8 = "";
+    var names: usize = 0;
+    for (argv[1..]) |a| {
+        if (std.mem.startsWith(u8, a, "-")) return null;
+        names += 1;
+        start = a;
+    }
+    if (names > 1) return null;
+    if (names == 1) {
+        if (codeEntry(start)) |c| {
+            start = c.code;
+        } else {
+            for (entries) |e| {
+                if (!matches(e, start)) continue;
+                start = e.name;
+                break;
+            } else return null;
+        }
+    }
+    const name = ip.env_map.get("TERM") orelse return null;
+    if (name != .str or !term.hasGraphics(name.str, ip.interactive)) return null;
+    return start;
+}
+
 pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8 {
-    _ = span;
+    if (wantsScreen(ip, argv)) |start| return browse(ip, start, span);
     var o: Out = .empty;
     var status: u8 = 0;
     var asked = false;
     for (argv[1..]) |name| {
-        if (std.mem.eql(u8, name, "--text")) continue; // there is only text so far
+        if (std.mem.eql(u8, name, "--text")) continue;
         asked = true;
         if (std.mem.eql(u8, name, "--json")) {
             asJson(&o);

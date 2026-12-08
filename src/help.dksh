@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The full-screen `help`: a list of topics beside the text of one. It is built
+# into the shell and run by help.zig, which passes the topics ({name, text})
+# and the name to start at.
+
+fn matching(topics, query) {
+    if (query == "") { return topics }
+    var q = lower(query)
+    var byName = filter(topics, t => contains(lower(t.name), q))
+    var byText = filter(topics, t => !contains(lower(t.name), q) && contains(lower(t.text), q))
+    for (t in byText) { push(byName, t) }
+    return byName
+}
+
+fn positionOf(topics, name) {
+    for (var i = 0; i < len(topics); i++) {
+        if (topics[i].name == name) { return i }
+    }
+    return null
+}
+
+fn browse(topics, start) {
+    var query = ""
+    var shown = topics
+    var names = map(shown, t => t.name)
+    var at = positionOf(shown, start) orelse 0
+    var listTop = 0
+    var textTop = 0
+    var inText = start != ""
+
+    term.screen(fn() {
+        var redraw = true
+        while (true) {
+            var size = term.size()
+            var side = math.max(16, math.min(30, math.floor(size.columns / 3)))
+            var height = size.rows - 2
+            if (redraw) {
+                term.clear()
+                ui.label({width: size.columns, text: "dksh help", align: "center", reverse: true})
+                ui.box({y: 1, width: side, height: height, title: query == "" ? "Topics" : "Search: ${query}"})
+                ui.box({x: side, y: 1, width: size.columns - side, height: height})
+                redraw = false
+            }
+            var list = ui.list({x: 1, y: 2, width: side - 2, height: height - 2,
+                                items: names, selected: at, scroll: listTop, focused: !inText})
+            listTop = list.scroll
+            var body = len(shown) > 0 ? shown[at].text : "Nothing matches. Press / to search again."
+            var page = ui.text({x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2,
+                                text: body, scroll: textTop})
+            textTop = page.scroll
+            ui.status(inText ? "Up/Down scroll   Tab topics   / search   q quit"
+                             : "Up/Down choose   Enter read   / search   q quit")
+
+            var key = term.readKey()
+            if (key == "resize") {
+                redraw = true
+                continue
+            }
+            if (key == "q" || key == "eof") { break }
+            if (key == "escape") {
+                if (inText) {
+                    inText = false
+                    continue
+                }
+                break
+            }
+            if (key == "tab" || key == "shift-tab") { inText = !inText }
+            if (key == "enter" || key == "right") { inText = true }
+            if (key == "left") { inText = false }
+            if (key == "/") {
+                var asked = ui.input("Search", {value: query})
+                if (asked != null) {
+                    query = asked
+                    shown = matching(topics, query)
+                    names = map(shown, t => t.name)
+                    at = 0
+                    listTop = 0
+                    textTop = 0
+                    inText = false
+                }
+                redraw = true
+                continue
+            }
+
+            var step = 0
+            var far = height - 3
+            if (key == "up" || key == "k") { step = -1 }
+            if (key == "down" || key == "j") { step = 1 }
+            if (key == "pageup") { step = -far }
+            if (key == "pagedown" || key == " ") { step = far }
+            if (key == "home") { step = -1000000 }
+            if (key == "end") { step = 1000000 }
+            if (step == 0) { continue }
+            if (inText) {
+                textTop = math.max(0, textTop + step)
+            } else if (len(shown) > 0) {
+                at = math.max(0, math.min(len(shown) - 1, at + step))
+                textTop = 0
+            }
+        }
+    })
+}
