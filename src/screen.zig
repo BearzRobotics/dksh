@@ -240,7 +240,7 @@ pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const deadline = term.milliseconds() + @max(timeout, 0);
     var left = timeout;
     while (true) {
-        switch (term.readKey(left)) {
+        switch (term.readKey(left, !ip.in_trap)) {
             .key => |k| return str(k),
             .timeout => return .null_,
             .eof => return str("eof"),
@@ -591,7 +591,7 @@ pub fn progress(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn waitKey(ip: *Interp, span: Span) Error![]const u8 {
     while (true) {
-        switch (term.readKey(-1)) {
+        switch (term.readKey(-1, !ip.in_trap)) {
             .key => |k| return k,
             .eof => return "escape",
             .interrupt => {

@@ -81,10 +81,14 @@ pub fn initInteractive() void {
     if (linux.errno(linux.tcgetattr(tty_fd, &t)) == .SUCCESS) shell_modes = t;
 }
 
-/// In a freshly forked child, before exec: join the process group, reset signals.
-pub fn childSetup(pgid: sys.pid_t, interactive: bool) void {
+/// In a freshly forked child, before exec: join the process group, take the
+/// terminal if the job is in the foreground, reset signals.
+pub fn childSetup(pgid: sys.pid_t, interactive: bool, front: bool) void {
     if (!interactive) return;
     sys.setpgid(0, pgid);
+    // The shell does this too, but may not have by the time the program runs.
+    // SIGTTOU is still ignored here, as it must be.
+    if (front) giveTerminal(if (pgid == 0) sys.getpid() else pgid);
     for ([_]linux.SIG{ .INT, .QUIT, .TSTP, .TTIN, .TTOU }) |s| setSignal(s, .dfl);
 }
 

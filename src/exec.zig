@@ -608,7 +608,7 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span) Error!PipeResult {
         }
         const pid = sys.fork() catch return ip.raise(span, "cannot fork: {s}", .{sys.errnoText()});
         if (pid == 0) {
-            jobs.childSetup(pgid, ip.interactive);
+            jobs.childSetup(pgid, ip.interactive, true);
             if (prev_read >= 0) sys.dup2(prev_read, 0) catch sys.exit(1);
             if (fds[1] >= 0) sys.dup2(fds[1], 1) catch sys.exit(1);
             if (prev_read >= 0) sys.close(prev_read);
@@ -876,7 +876,7 @@ fn runBackground(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
     const pid = sys.fork() catch return ip.raise(cl.span, "cannot fork: {s}", .{sys.errnoText()});
     if (pid == 0) {
         ip.in_child = true;
-        jobs.childSetup(0, ip.interactive);
+        jobs.childSetup(0, ip.interactive, false);
         ip.interactive = false; // not the terminal owner; stages stay in this job's group
         // Background jobs must not read the terminal.
         if (sys.open(mem.gpa, "/dev/null", .{ .CLOEXEC = true }, 0)) |fd| {

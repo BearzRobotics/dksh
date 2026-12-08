@@ -14,6 +14,8 @@
   filters for this folder, this session and success. `history WORD...` searches
   from a script. This replaces the one-line incremental search.
 - `sleep()` is no longer cut short when the script is suspended and resumed.
+- Fixed: a program started at the prompt could run for a moment before it was
+  given the terminal, and be stopped or refused if it read it at once.
 
 - **Flowcharts:** `dksh --flowchart script.dksh` draws the control flow of the
   top level and of each function, method and `test` block, with line numbers,

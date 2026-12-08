@@ -698,7 +698,7 @@ fn readInput() Error!Value {
 }
 
 fn nReadPassword(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args.len > 0) sys.write(2, try needStr(ip, args[0], span, "prompt"));
+    const prompt = if (args.len > 0) try needStr(ip, args[0], span, "prompt") else "";
     term.lineModes();
     defer term.keyModes();
     var saved: linux.termios = undefined;
@@ -706,8 +706,11 @@ fn nReadPassword(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (have_tty) {
         var raw = saved;
         raw.lflag.ECHO = false;
+        // Discards what was typed before; the prompt comes after, so an
+        // answer to it is never discarded.
         _ = linux.tcsetattr(0, .FLUSH, &raw);
     }
+    sys.write(2, prompt);
     const v = try readInput();
     if (have_tty) {
         _ = linux.tcsetattr(0, .FLUSH, &saved);
@@ -1222,13 +1225,15 @@ fn nSleep(ip: *Interp, args: []const Value, span: Span) Error!Value {
         else => return ip.raise(span, "sleep() needs a number of seconds, got {s}", .{args[0].typeName()}),
     };
     if (secs < 0 or std.math.isNan(secs)) return ip.raise(span, "sleep() needs a non-negative number", .{});
-    var req: std.os.linux.timespec = .{ .sec = @intFromFloat(@floor(secs)), .nsec = @intFromFloat((secs - @floor(secs)) * 1e9) };
-    var rem: std.os.linux.timespec = undefined;
     // A trapped signal or Ctrl-C ends the sleep early so it is acted on
-    // promptly; being stopped and continued does not.
-    while (std.os.linux.errno(std.os.linux.nanosleep(&req, &rem)) == .INTR) {
-        if (signals.anyPending() or term.wasInterrupted()) break;
-        req = rem;
+    // promptly; being stopped and continued does not. Slept in short pieces,
+    // because a signal that arrives just before a piece does not cut it short.
+    const end = nowSeconds(.MONOTONIC) + secs;
+    while (!signals.anyPending() and !term.wasInterrupted()) {
+        const left = @min(end - nowSeconds(.MONOTONIC), 0.1);
+        if (left <= 0) break;
+        var piece: std.os.linux.timespec = .{ .sec = 0, .nsec = @intFromFloat(left * 1e9) };
+        _ = std.os.linux.nanosleep(&piece, null);
     }
     return .null_;
 }

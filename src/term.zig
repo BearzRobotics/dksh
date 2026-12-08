@@ -46,7 +46,8 @@ fn sessionModes() linux.termios {
     t.lflag.ECHO = false;
     t.lflag.IEXTEN = false;
     t.iflag.IXON = false;
-    t.iflag.ICRNL = false;
+    // ICRNL stays: input is translated as it arrives, so an Enter typed ahead
+    // of `readLine` must already be a newline then.
     t.cc[@intFromEnum(linux.V.MIN)] = 1;
     t.cc[@intFromEnum(linux.V.TIME)] = 0;
     return t;
@@ -346,13 +347,17 @@ pub const Read = union(enum) {
     eof,
 };
 
-/// Read one key inside a session. `timeout_ms` < 0 waits for ever.
-pub fn readKey(timeout_ms: i64) Read {
+/// Read one key inside a session. `timeout_ms` < 0 waits for ever. With
+/// `traps`, a signal the script traps ends the wait.
+pub fn readKey(timeout_ms: i64, traps: bool) Read {
     // A command or a returning job may have changed the modes.
     if (open() and !paused) setModes(sessionModes());
     const deadline = if (timeout_ms >= 0) milliseconds() + timeout_ms else 0;
     while (true) {
         if (wasInterrupted()) return .interrupt;
+        // Looked for on every turn: it may have arrived just before the wait,
+        // which it then did not cut short.
+        if (traps and signals.anyPending()) return .signal;
         const now_size = size();
         if (@atomicRmw(bool, &redraw, .Xchg, false, .monotonic) or now_size.columns != seen_size.columns or now_size.rows != seen_size.rows) {
             seen_size = now_size;
@@ -366,11 +371,7 @@ pub fn readKey(timeout_ms: i64) Read {
                 if (timeout_ms >= 0 and milliseconds() >= deadline) return .timeout;
                 continue;
             },
-            .signal => {
-                if (wasInterrupted()) return .interrupt;
-                if (signals.anyPending()) return .signal;
-                continue;
-            },
+            .signal => continue,
             .eof => return .eof,
         };
         if (decode(b)) |name| return .{ .key = name };

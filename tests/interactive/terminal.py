@@ -22,6 +22,7 @@ PNG = bytes.fromhex(
 open(HOME + "/dot.png", "wb").write(PNG)
 
 passed = failed = 0
+failures = []
 number = 0
 
 
@@ -31,6 +32,7 @@ def check(name, ok, detail=""):
         passed += 1
     else:
         failed += 1
+        failures.append(name)
         print("FAIL", name)
         if detail:
             print("    " + str(detail)[-2000:].replace("\n", "\n    "))
@@ -403,6 +405,46 @@ code = t.wait()
 check("readLine inside a screen", code == 0 and "hello Ann" in t.screen.text() and restored(t), state(t))
 t.close()
 
+# Typed while the screen still reads single keys: Enter must end the line all
+# the same.
+t = start('''
+var name = term.screen(fn() {
+    term.write("name? ")
+    sleep(0.5)
+    return readLine()
+})
+print("hello", name)
+''')
+t.expect("name?")
+t.send("Ann\r")
+code = t.wait()
+check("a line typed ahead of readLine() inside a screen", code == 0 and "hello Ann" in t.screen.text() and restored(t), state(t))
+t.close()
+
+# readPassword discards earlier input, so its prompt must come after that.
+t = start('print("pw", term.screen(fn() { return term.readPassword("word? ") }))')
+t.expect("word?")
+t.send("sesame\r")
+code = t.wait()
+check("an answer to the readPassword prompt inside a screen", code == 0 and "pw sesame" in t.screen.text() and restored(t), state(t))
+t.close()
+
+t = start('''
+term.write("ready")
+sleep(0.5)
+var k = term.readKey(2)
+sleep(0.5)
+var line = readLine()
+print("got", k, line)
+''')
+t.expect("ready")
+t.send("\r")
+t.settle(0.1)
+t.send("Bo\r")
+code = t.wait()
+check("Enter typed before readKey and readLine", code == 0 and "got enter Bo" in t.screen.text(), state(t))
+t.close()
+
 # ------------------------------------------------------------------ injection
 
 EVIL = r'''
@@ -639,6 +681,23 @@ run(t, "help", "typed ahead")
 check("a command typed while help waits for the terminal still runs", "typed ahead" in t.screen.text(), state(t))
 t.close()
 
+# A program started at the prompt is in the foreground from its first moment,
+# even when the shell is slow to say so: strace delays the shell's own calls
+# (without -f the programs it starts run freely).
+if shutil.which("strace") and subprocess.run(["strace", "-o", "/dev/null", "true"], capture_output=True).returncode == 0:
+    probe = script('appendFile("front.txt", "${term.isTerminal()}\\n")')
+    t = Terminal([shutil.which("strace"), "-o", "/dev/null", "-e", "trace=ioctl", "-e", "inject=ioctl:delay_enter=100000", DKSH],
+                 env=dict(ENV), cwd=HOME)
+    t.expect("$", 20)
+    t.settle(1)
+    t.send("for (i in 0..3) { %s %s }\r" % (DKSH, probe))
+    t.settle(3, 40)
+    got = open(HOME + "/front.txt").read().split() if os.path.exists(HOME + "/front.txt") else []
+    check("a program from the prompt starts in the foreground", got == ["true"] * 3, (got, state(t)))
+    t.close()
+else:
+    print("skipped: no usable strace for the foreground check")
+
 # -------------------------------------------------------------- history search
 
 shutil.rmtree(HOME + "/state", ignore_errors=True)
@@ -718,5 +777,7 @@ check("history search in a small terminal", "ok" in t.screen.text(), state(t))
 t.close()
 
 shutil.rmtree(HOME, ignore_errors=True)
+for name in failures:
+    print("failed:", name)
 print("%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)
