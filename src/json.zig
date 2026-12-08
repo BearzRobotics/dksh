@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! JSON for `jsonParse` / `jsonStringify`. Objects become maps, so key order
+//! JSON for `json.parse` / `json.stringify`. Objects become maps, so key order
 //! is preserved; integers that fit become `int`, everything else `float`.
 
 const std = @import("std");
@@ -268,6 +268,7 @@ pub fn stringify(out: *std.ArrayList(u8), v: Value, indent: usize, level: usize)
         },
         .str => |s| quote(out, s),
         .enum_value => |e| quote(out, e.name),
+        .datetime => |d| quote(out, d.text()),
         .array => |a| {
             if (a.items.items.len == 0) {
                 out.appendSlice(mem.gpa, "[]") catch {};

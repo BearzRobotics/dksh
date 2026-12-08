@@ -1,6 +1,6 @@
 'it'\''s a file' plain-1.txt '' 'a b' '$x;rm'
 true
-true true true float
+true true true datetime
 sleep() needs a number of seconds, got string
 sleep() needs a non-negative number
 ["one", "two", "three"]

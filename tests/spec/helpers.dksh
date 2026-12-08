@@ -2,8 +2,8 @@ print(shellQuote("it's a file"), shellQuote("plain-1.txt"), shellQuote(""), shel
 const tricky = "tricky 'name' \$HOME"
 var q = shellQuote(tricky)
 print($(sh -c "printf '%s' ${q}") == tricky)
-var t = time(fn() { sleep(0.05) })
-print(t >= 0.05, t < 1.0, now() > 1.7e9, type(now()))
+var t = time.measure(fn() { sleep(0.05) })
+print(t >= 0.05, t < 1.0, time.now().unix > 1700000000, type(time.now()))
 sleep(0)
 try { sleep("x") } catch (e) { print(e.message) }
 try { sleep(-1) } catch (e) { print(e.message) }

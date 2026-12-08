@@ -1,0 +1,47 @@
+{title: "demo", mask: 255, day: 2026-12-07, server: {port: 80, tls: {enabled: true}}, user: [{name: "ann"}]}
+untouched when nothing changed: true
+# Settings
+title = "demo" # shown in the bar
+day = 2026-12-07
+
+# the server
+[server]
+port = 8080 # change me
+tls = { enabled = true }
+extra = "new"
+
+[[user]]
+# first
+name = "ann"
+
+[[user]]
+name = "bob"
+640 regular file
+777 symbolic link
+a = 1
+
+[t]
+b = [1, [2, { c = 3 }]]
+
+{
+  "a": [
+    1,
+    2
+  ],
+  "when": "2026-12-07"
+}
+{a: [1, 2], when: "2026-12-07"}
+invalid TOML in bad.toml (the file is left as it is) at line 2, column 1: expected value
+broken = [
+too deeply nested for TOML (or a value that contains itself)
+TOML has no null inside a list
+cannot convert fn to TOML
+a TOML document is a map, got int
+cannot write /dev/null: Invalid argument
+FileError nope
+.
+..
+app.toml
+bad.toml
+c.json
+link.toml

@@ -154,6 +154,11 @@ fn expr(o: *Out, e: *const ast.Expr) void {
             }
             w(o, ")", .{});
         },
+        .capture => |c| {
+            w(o, "(capture ", .{});
+            commandList(o, c);
+            w(o, ")", .{});
+        },
         .status => |c| {
             w(o, "(status ", .{});
             commandList(o, c);
@@ -260,6 +265,7 @@ fn block(o: *Out, stmts: []const ast.Stmt, depth: usize) void {
 fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
     pad(o, depth);
     const loc = source.locate(s.span);
+    if (s.is_pub) w(o, "pub ", .{});
     switch (s.kind) {
         .var_decl => |d| {
             w(o, "({s} {s} ", .{ if (d.is_const) "const" else "var", d.name });

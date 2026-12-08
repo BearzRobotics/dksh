@@ -1,0 +1,3 @@
+# Functions that moved into groups say where they went.
+print(baseName("/a/b"))
+print(jsonParse("1"), now())

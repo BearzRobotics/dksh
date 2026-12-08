@@ -1,0 +1,23 @@
+1 9 4 2 3 -3
+0xaf 0o257 0b10101111 0b11111111 -0xaf 0x00000005 0b0 0xffffffffffffffff
+true 5 true
+256 does not fit in 8 bits
+a width is 1 to 64 bits, got 65
+math.min() of nothing
+math.random(): nothing to choose from 0 up to 0
+math.floor() needs a number, got string
+[0, 1, 2, 3, 9, 4]
+9 [0, 1, 2, 3, 4]
+1 null {y: 2}
+slice bound 99 out of range (length 5)
+2 null 1 0 ["h", "é", "!"]
+/a/b/c a/b b /a
+2 b
+true true ["name", "uid", "gid", "home", "groups"]
+spec
+spec
+1
+group path has no `nope`
+cannot assign to a field of group
+`time(fn)` is now `time.measure(fn)`
+a variable named `path` hides the built-in group of that name

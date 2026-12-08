@@ -24,7 +24,7 @@ const Error = value.Error;
 fn argString(ip: *Interp, v: Value, span: Span) Error![]const u8 {
     return switch (v) {
         .str => |s| s,
-        .int, .float, .bool_ => value.toDisplayString(v),
+        .int, .float, .bool_, .datetime => value.toDisplayString(v),
         .array => ip.raise(span, "an array cannot be used as one argument; use @name to splice it", .{}),
         .null_ => ip.raise(span, "null cannot be used as an argument", .{}),
         else => ip.raise(span, "{s} cannot be used as an argument", .{v.typeName()}),
@@ -711,4 +711,45 @@ pub fn capture(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error![]const
     var text: []const u8 = out;
     if (text.len > 0 and text[text.len - 1] == '\n') text = text[0 .. text.len - 1];
     return text;
+}
+
+/// `capture(cmd)`: run `cl` and give its standard output, standard error and
+/// exit status. Like `status()`, a failure is a result and not an error.
+pub fn captureAll(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!Value {
+    // Files in memory rather than pipes: with two pipes, a command filling one
+    // while we read the other would never finish.
+    var fds: [2]sys.fd_t = .{ -1, -1 };
+    defer for (fds) |fd| if (fd >= 0) sys.close(fd);
+    for (&fds) |*fd| {
+        const rc = linux.memfd_create("dksh-capture", linux.MFD.CLOEXEC);
+        if (linux.errno(rc) != .SUCCESS) return ip.raise(cl.span, "cannot capture: {s}", .{@tagName(linux.errno(rc))});
+        fd.* = @intCast(rc);
+    }
+    const pid = sys.fork() catch return ip.raise(cl.span, "cannot fork: {s}", .{sys.errnoText()});
+    if (pid == 0) {
+        ip.in_child = true;
+        ip.interactive = false;
+        ip.status_depth += 1;
+        sys.dup2(fds[0], 1) catch sys.exit(1);
+        sys.dup2(fds[1], 2) catch sys.exit(1);
+        const st = runCommandList(ip, cl, env, false) catch |e| switch (e) {
+            error.Raise => blk: {
+                ip.report();
+                break :blk ip.errorStatus();
+            },
+            error.Exit => ip.exit_code,
+            else => 0,
+        };
+        sys.exit(st);
+    }
+    const r = sys.waitpid(pid, 0) catch return ip.raise(cl.span, "wait failed", .{});
+    const out = Value.newMap();
+    for (fds, [_][]const u8{ "out", "err" }) |fd, name| {
+        _ = linux.lseek(fd, 0, linux.SEEK.SET);
+        var text: []const u8 = sys.readAll(mem.gpa, fd) catch return ip.raise(cl.span, "cannot read what was captured: {s}", .{sys.errnoText()});
+        if (text.len > 0 and text[text.len - 1] == '\n') text = text[0 .. text.len - 1];
+        out.put(name, .{ .str = text });
+    }
+    out.put("status", .{ .int = sys.exitStatus(r.status) });
+    return .{ .map = out };
 }

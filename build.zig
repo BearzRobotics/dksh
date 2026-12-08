@@ -22,6 +22,8 @@ pub fn build(b: *std.Build) void {
 
     const regex = b.dependency("regex", .{ .target = target, .optimize = optimize });
     mod.addImport("regex_zig", regex.module("regex"));
+    const toml = b.dependency("toml", .{ .target = target, .optimize = optimize });
+    mod.addImport("toml_zig", toml.module("toml"));
 
     const options = b.addOptions();
     options.addOption([]const u8, "version", zon.version);

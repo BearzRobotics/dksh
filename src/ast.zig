@@ -52,6 +52,8 @@ pub const Expr = struct {
         cmd_sub: struct { list: *CommandList, lines: bool },
         /// `status(cmd)`.
         status: *CommandList,
+        /// `capture(cmd)`.
+        capture: *CommandList,
         switch_: *Switch,
     };
 };
@@ -174,6 +176,8 @@ pub const AssignOp = enum { set, add, sub, mul, div, inc, dec, bit_and, bit_or, 
 pub const Stmt = struct {
     span: Span,
     kind: Kind,
+    /// A top-level declaration that importers can see.
+    is_pub: bool = false,
 
     pub const Kind = union(enum) {
         var_decl: struct { name: []const u8, is_const: bool, init: *Expr },

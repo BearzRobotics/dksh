@@ -1,0 +1,26 @@
+{days: 7, dryRun: false, verbose: false, out: null, exclude: [], since: null, debug: false, args: []}
+{days: 3, dryRun: true, verbose: false, out: null, exclude: [], since: null, debug: false, args: ["a", "b"]}
+{days: 5, dryRun: false, verbose: true, out: "x", exclude: ["a", "b"], since: null, debug: true, args: ["-v", "--help"]}
+{days: 9, dryRun: false, verbose: false, out: null, exclude: [], since: 2026-01-01, debug: true, args: ["-5", "-"]}
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+cli.parse: -d is already used for --debug
+cli.parse: `debug` is already provided
+cli.parse: unknown setting `nope` for option `x`
+subshell exited with status 2
+Usage: tool [options] [args...]
+
+Remove old files.
+
+Options:
+  -n, --days NUMBER    age in days (default: 7)
+      --dry-run        change nothing
+  -v, --verbose
+  -o, --out VALUE      where to write
+  -x, --exclude VALUE  skip a name (may be repeated)
+      --since DATE
+  -h, --help           show this help and exit
+  -d, --debug          turn on debug output

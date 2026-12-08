@@ -7,6 +7,7 @@ const mem = @import("mem.zig");
 const regex = @import("regex.zig");
 const Interp = @import("interp.zig").Interp;
 const Seq = @import("seq.zig").Seq;
+const datetime = @import("datetime.zig");
 
 pub const Error = error{
     /// A dksh error is pending in `Interp.err`.
@@ -119,6 +120,16 @@ pub const Enum = struct {
 
 pub const EnumValue = struct { owner: *const Enum, name: []const u8 };
 
+/// A built-in group of functions such as `path`, or an imported module. Its
+/// members cannot be changed.
+pub const Group = struct {
+    name: []const u8,
+    module: bool = false,
+    members: std.StringArrayHashMapUnmanaged(Value) = .empty,
+    /// The names a module declares without `pub`.
+    private: std.StringHashMapUnmanaged(void) = .empty,
+};
+
 pub const Object = struct {
     class: *Class,
     fields: std.StringArrayHashMapUnmanaged(Value) = .empty,
@@ -144,6 +155,8 @@ pub const Value = union(enum) {
     seq: *Seq,
     enum_type: *const Enum,
     enum_value: *const EnumValue,
+    datetime: *const datetime.DateTime,
+    group: *Group,
 
     pub fn newStr(s: []const u8) Value {
         return .{ .str = mem.dupe(s) };
@@ -177,6 +190,8 @@ pub const Value = union(enum) {
             .seq => "sequence",
             .enum_type => "enum",
             .enum_value => |e| e.owner.name,
+            .datetime => "datetime",
+            .group => |g| if (g.module) "module" else "group",
         };
     }
 };
@@ -253,6 +268,8 @@ pub fn display(buf: *std.ArrayList(u8), v: Value, quote_strings: bool) void {
         .seq => |q| buf.print(mem.gpa, "<sequence {s}>", .{q.name()}) catch {},
         .enum_type => |e| buf.print(mem.gpa, "<enum {s}>", .{e.name}) catch {},
         .enum_value => |e| buf.print(mem.gpa, "{s}.{s}", .{ e.owner.name, e.name }) catch {},
+        .datetime => |d| d.format(buf),
+        .group => |g| buf.print(mem.gpa, "<{s} {s}>", .{ if (g.module) "module" else "group", g.name }) catch {},
     }
 }
 
@@ -305,6 +322,8 @@ pub fn equal(a: Value, b: Value) bool {
         .seq => |x| return b == .seq and b.seq == x,
         .enum_type => |x| return b == .enum_type and b.enum_type == x,
         .enum_value => |x| return b == .enum_value and b.enum_value == x,
+        .datetime => |x| return b == .datetime and datetime.equal(x.*, b.datetime.*),
+        .group => |x| return b == .group and b.group == x,
     }
 }
 

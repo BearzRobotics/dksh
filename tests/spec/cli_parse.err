@@ -1,0 +1,12 @@
+tool: unknown option --bogus
+Try 'tool --help' for more information.
+tool: -n needs a value
+Try 'tool --help' for more information.
+tool: --days needs a whole number, got 'abc'
+Try 'tool --help' for more information.
+tool: --verbose takes no value
+Try 'tool --help' for more information.
+tool: unknown option -q
+Try 'tool --help' for more information.
+tool: --file is required
+Try 'tool --help' for more information.

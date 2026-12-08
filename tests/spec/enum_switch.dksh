@@ -14,7 +14,7 @@ var msg = switch (State.failed) {
     .stopped => "down"
     .failed => "broken"
 }
-print(msg, jsonStringify([s]))
+print(msg, json.stringify([s]))
 for (m in State) { print(m) }
 for (n in [0, 5, 9, 10, 42]) {
     print(switch (n) { 0 => "zero", 1..10 => "small", 10, 11 => "ten", else => "big" })

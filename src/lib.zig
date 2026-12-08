@@ -1,0 +1,621 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Standard library functions of phase 3: `math`, `path.join`, `sys`, `time`,
+//! the list functions and `cli`. The groups are put together in builtins.zig.
+
+const std = @import("std");
+const linux = std.os.linux;
+const ast = @import("ast.zig");
+const mem = @import("mem.zig");
+const sys = @import("sys.zig");
+const source = @import("source.zig");
+const chars = @import("text.zig");
+const value = @import("value.zig");
+const datetime = @import("datetime.zig");
+const builtins = @import("builtins.zig");
+const Interp = @import("interp.zig").Interp;
+
+const Value = value.Value;
+const Span = ast.Span;
+const Error = value.Error;
+const DateTime = datetime.DateTime;
+
+fn needStr(ip: *Interp, v: Value, span: Span, what: []const u8) Error![]const u8 {
+    if (v != .str) return ip.raise(span, "{s} must be a string, got {s}", .{ what, v.typeName() });
+    return v.str;
+}
+
+fn needInt(ip: *Interp, v: Value, span: Span, what: []const u8) Error!i64 {
+    if (v != .int) return ip.raise(span, "{s} must be an int, got {s}", .{ what, v.typeName() });
+    return v.int;
+}
+
+fn append(a: *value.Array, v: Value) void {
+    a.items.append(mem.gpa, v) catch @panic("out of memory");
+}
+
+fn str(s: []const u8) Value {
+    return .{ .str = s };
+}
+
+pub fn tzOf(ip: *Interp) ?[]const u8 {
+    const t = ip.env_map.get("TZ") orelse return null;
+    return if (t == .str) t.str else null;
+}
+
+// ----------------------------------------------------------- lists, strings
+
+pub fn insert(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .array) return ip.raise(span, "insert() needs an array, got {s}", .{args[0].typeName()});
+    const a = args[0].array;
+    // The same bounds as a slice: the end is a valid place to insert.
+    const at = try ip.sliceBound(a.items.items.len, args[1], span);
+    a.items.insert(mem.gpa, at, args[2]) catch @panic("out of memory");
+    return .null_;
+}
+
+pub fn remove(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    switch (args[0]) {
+        .array => |a| {
+            const at = try ip.arrayIndex(a.items.items.len, args[1], span);
+            return a.items.orderedRemove(at);
+        },
+        .map => |m| {
+            const key = try needStr(ip, args[1], span, "key");
+            const old = m.get(key) orelse return .null_;
+            _ = m.m.orderedRemove(key);
+            return old;
+        },
+        else => return ip.raise(span, "remove() needs an array or a map, got {s}", .{args[0].typeName()}),
+    }
+}
+
+/// The position of the first match, in characters for a string; null if none.
+pub fn indexOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    switch (args[0]) {
+        .str => |s| {
+            const needle = try needStr(ip, args[1], span, "text to find");
+            // A match must start on a character boundary.
+            var at: usize = 0;
+            var n: i64 = 0;
+            while (at <= s.len) : (n += 1) {
+                if (std.mem.startsWith(u8, s[at..], needle)) return .{ .int = n };
+                if (at == s.len) break;
+                at += chars.charLen(s, at);
+            }
+            return .null_;
+        },
+        .array => |a| {
+            for (a.items.items, 0..) |item, i| {
+                if (value.equal(item, args[1])) return .{ .int = @intCast(i) };
+            }
+            return .null_;
+        },
+        else => return ip.raise(span, "indexOf() needs a string or an array, got {s}", .{args[0].typeName()}),
+    }
+}
+
+pub fn charsOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "argument");
+    const out = Value.newArray();
+    var at: usize = 0;
+    while (at < s.len) {
+        const end = at + chars.charLen(s, at);
+        append(out, str(s[at..end]));
+        at = end;
+    }
+    return .{ .array = out };
+}
+
+// -------------------------------------------------------------------- path
+
+pub fn pathJoin(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    var out: std.ArrayList(u8) = .empty;
+    for (args) |a| {
+        var part = try needStr(ip, a, span, "path part");
+        if (part.len == 0) continue;
+        if (out.items.len > 0) {
+            while (part.len > 0 and part[0] == '/') part = part[1..];
+            if (out.items[out.items.len - 1] != '/') out.append(mem.gpa, '/') catch @panic("out of memory");
+        }
+        out.appendSlice(mem.gpa, part) catch @panic("out of memory");
+    }
+    return str(out.items);
+}
+
+// -------------------------------------------------------------------- math
+
+fn bestOf(ip: *Interp, args: []const Value, span: Span, name: []const u8, want: i64) Error!Value {
+    var items = args;
+    if (args.len == 1 and args[0] == .array) items = args[0].array.items.items;
+    if (items.len == 0) return ip.raise(span, "math.{s}() of nothing", .{name});
+    var best = items[0];
+    // A single item is still checked to be something that has an order.
+    _ = try builtins.compare(ip, best, best, null, span);
+    for (items[1..]) |x| {
+        const c = try builtins.compare(ip, x, best, null, span);
+        if (c != 0 and (c < 0) == (want < 0)) best = x;
+    }
+    return best;
+}
+
+pub fn min(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return bestOf(ip, args, span, "min", -1);
+}
+
+pub fn max(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return bestOf(ip, args, span, "max", 1);
+}
+
+pub fn abs(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return switch (args[0]) {
+        .int => |i| if (i == std.math.minInt(i64)) ip.raise(span, "integer overflow", .{}) else .{ .int = if (i < 0) -i else i },
+        .float => |f| .{ .float = @abs(f) },
+        else => ip.raise(span, "math.abs() needs a number, got {s}", .{args[0].typeName()}),
+    };
+}
+
+fn toWhole(ip: *Interp, v: Value, span: Span, comptime how: enum { floor, ceil, round }) Error!Value {
+    switch (v) {
+        .int => return v,
+        .float => |f| {
+            const r = switch (how) {
+                .floor => @floor(f),
+                .ceil => @ceil(f),
+                .round => @round(f),
+            };
+            if (!std.math.isFinite(r) or r >= 9.2233720368547758e18 or r < -9.2233720368547758e18) return ip.raise(span, "cannot make an int of {d}", .{f});
+            return .{ .int = @intFromFloat(r) };
+        },
+        else => return ip.raise(span, "math.{s}() needs a number, got {s}", .{ @tagName(how), v.typeName() }),
+    }
+}
+
+pub fn floor(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return toWhole(ip, args[0], span, .floor);
+}
+
+pub fn ceil(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return toWhole(ip, args[0], span, .ceil);
+}
+
+pub fn round(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return toWhole(ip, args[0], span, .round);
+}
+
+fn randomBits(ip: *Interp, span: Span) Error!u64 {
+    var buf: [8]u8 = undefined;
+    while (true) {
+        const rc = linux.getrandom(&buf, buf.len, 0);
+        if (linux.errno(rc) == .INTR) continue;
+        if (linux.errno(rc) != .SUCCESS or rc != buf.len) return ip.raise(span, "cannot get random numbers", .{});
+        return std.mem.readInt(u64, &buf, .little);
+    }
+}
+
+/// random() is a float in [0, 1); random(n) an int in [0, n); random(a, b) in [a, b).
+pub fn random(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args.len == 0) {
+        const bits = try randomBits(ip, span) >> 11;
+        return .{ .float = @as(f64, @floatFromInt(bits)) / 9007199254740992.0 };
+    }
+    const low = if (args.len == 2) try needInt(ip, args[0], span, "low") else 0;
+    const high = try needInt(ip, args[args.len - 1], span, "high");
+    if (high <= low) return ip.raise(span, "math.random(): nothing to choose from {d} up to {d}", .{ low, high });
+    const n: u64 = @bitCast(high -% low);
+    // Reject the top of the range, which would favor small results.
+    const limit = std.math.maxInt(u64) - (std.math.maxInt(u64) % n);
+    var r = try randomBits(ip, span);
+    while (r >= limit) r = try randomBits(ip, span);
+    return .{ .int = low +% @as(i64, @bitCast(r % n)) };
+}
+
+/// `0x..`, `0o..`, `0b..`. With a width in bits the digits are padded and a
+/// negative number is shown in two's complement.
+fn inBase(ip: *Interp, args: []const Value, span: Span, comptime base: u8) Error!Value {
+    const n = try needInt(ip, args[0], span, "number");
+    const per_digit: u64 = switch (base) {
+        16 => 4,
+        8 => 3,
+        else => 1,
+    };
+    var magnitude: u64 = @abs(n);
+    var minus = n < 0;
+    var width: u64 = 0;
+    if (args.len > 1) {
+        const bits = try needInt(ip, args[1], span, "width");
+        if (bits < 1 or bits > 64) return ip.raise(span, "a width is 1 to 64 bits, got {d}", .{bits});
+        const b: u7 = @intCast(bits);
+        const limit: i128 = @as(i128, 1) << b;
+        if (n >= limit or n < -(limit >> 1)) return ip.raise(span, "{d} does not fit in {d} bits", .{ n, bits });
+        magnitude = @intCast(@mod(@as(i128, n), limit));
+        minus = false;
+        width = (@as(u64, b) + per_digit - 1) / per_digit;
+    }
+    var digits: [64]u8 = undefined;
+    var i: usize = digits.len;
+    while (true) {
+        i -= 1;
+        digits[i] = "0123456789abcdef"[@intCast(magnitude % base)];
+        magnitude /= base;
+        if (magnitude == 0) break;
+    }
+    var out: std.ArrayList(u8) = .empty;
+    if (minus) out.append(mem.gpa, '-') catch @panic("out of memory");
+    out.appendSlice(mem.gpa, switch (base) {
+        16 => "0x",
+        8 => "0o",
+        else => "0b",
+    }) catch @panic("out of memory");
+    if (width > digits.len - i) out.appendNTimes(mem.gpa, '0', @intCast(width - (digits.len - i))) catch @panic("out of memory");
+    out.appendSlice(mem.gpa, digits[i..]) catch @panic("out of memory");
+    return str(out.items);
+}
+
+pub fn hex(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return inBase(ip, args, span, 16);
+}
+
+pub fn oct(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return inBase(ip, args, span, 8);
+}
+
+pub fn bin(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return inBase(ip, args, span, 2);
+}
+
+// --------------------------------------------------------------------- sys
+
+pub fn user(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = args;
+    const uid = sys.getuid();
+    const gid = linux.getgid();
+    const name = sys.userNameOf(uid);
+    const m = Value.newMap();
+    m.put("name", if (name) |n| str(n) else .null_);
+    m.put("uid", .{ .int = uid });
+    m.put("gid", .{ .int = gid });
+    const home: ?[]const u8 = if (name) |n| sys.homeOf(n) else null;
+    m.put("home", if (home) |h| str(h) else .null_);
+
+    var ids: [1024]linux.gid_t = undefined;
+    const rc = linux.getgroups(ids.len, &ids);
+    if (linux.errno(rc) != .SUCCESS) return ip.raise(span, "cannot read the group list", .{});
+    const groups = Value.newArray();
+    var seen_own = false;
+    for (ids[0..rc]) |g| {
+        if (g == gid) seen_own = true;
+        append(groups, str(sys.groupNameOf(g) orelse mem.print("{d}", .{g})));
+    }
+    if (!seen_own) append(groups, str(sys.groupNameOf(gid) orelse mem.print("{d}", .{gid})));
+    m.put("groups", .{ .array = groups });
+    return .{ .map = m };
+}
+
+/// The directory of the file this call is written in; null at the prompt and
+/// in `-c`.
+pub fn scriptDir(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = ip;
+    _ = args;
+    return if (source.get(span.file).dir) |d| str(d) else .null_;
+}
+
+// -------------------------------------------------------------------- time
+
+fn dated(ip: *Interp, d: ?DateTime, span: Span) Error!Value {
+    const ok = d orelse return ip.raise(span, "the time is outside the years 0 to 9999", .{});
+    return .{ .datetime = datetime.create(ok) };
+}
+
+/// A moment given as a datetime or as seconds since 1970.
+fn momentOf(ip: *Interp, v: Value, span: Span) Error!DateTime {
+    switch (v) {
+        .datetime => |d| return d.*,
+        .int => |i| return datetime.fromUnix(i, 0, tzOf(ip)) orelse ip.raise(span, "the time is outside the years 0 to 9999", .{}),
+        .float => |f| {
+            if (!std.math.isFinite(f) or @abs(f) > 1e12) return ip.raise(span, "the time is outside the years 0 to 9999", .{});
+            const whole = @floor(f);
+            const nanos: u32 = @intFromFloat(@min(999_999_999, (f - whole) * 1e9));
+            return datetime.fromUnix(@intFromFloat(whole), nanos, tzOf(ip)) orelse ip.raise(span, "the time is outside the years 0 to 9999", .{});
+        },
+        else => return ip.raise(span, "expected a datetime or seconds since 1970, got {s}", .{v.typeName()}),
+    }
+}
+
+pub fn timeNow(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = args;
+    _ = span;
+    return .{ .datetime = datetime.create(datetime.now(tzOf(ip))) };
+}
+
+pub fn timeAt(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return dated(ip, try momentOf(ip, args[0], span), span);
+}
+
+pub fn timeParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "text");
+    const d = datetime.parse(s) orelse return ip.raise(span, "not a date or time: \"{s}\"", .{s});
+    return .{ .datetime = datetime.create(d) };
+}
+
+pub fn timeFormat(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const fmt = if (args.len > 0) try needStr(ip, args[0], span, "format") else "%Y-%m-%d %H:%M:%S";
+    const d = if (args.len > 1) try momentOf(ip, args[1], span) else datetime.now(tzOf(ip));
+    return str(datetime.strftime(fmt, d, tzOf(ip)));
+}
+
+// --------------------------------------------------------------------- cli
+
+const OptionKind = enum { flag, int, float, string, list, date };
+
+const Option = struct {
+    key: []const u8,
+    long: []const u8,
+    short: ?u8 = null,
+    kind: OptionKind,
+    default: Value,
+    help: []const u8 = "",
+    required: bool = false,
+    given: bool = false,
+};
+
+/// `dryRun` is written `--dry-run`.
+fn longName(key: []const u8) []const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    for (key, 0..) |c, i| {
+        if (std.ascii.isUpper(c)) {
+            if (i > 0) out.append(mem.gpa, '-') catch @panic("out of memory");
+            out.append(mem.gpa, std.ascii.toLower(c)) catch @panic("out of memory");
+        } else out.append(mem.gpa, if (c == '_') '-' else c) catch @panic("out of memory");
+    }
+    return out.items;
+}
+
+/// Turn the script's description of its options into `Option`s.
+fn options(ip: *Interp, spec: *value.Map, span: Span) Error![]Option {
+    var list: std.ArrayList(Option) = .empty;
+    var it = spec.m.iterator();
+    while (it.next()) |e| {
+        const key = e.key_ptr.*;
+        for ([_][]const u8{ "help", "debug", "args" }) |taken| {
+            if (std.mem.eql(u8, key, taken)) return ip.raise(span, "cli.parse: `{s}` is already provided", .{taken});
+        }
+        if (e.value_ptr.* != .map) return ip.raise(span, "cli.parse: option `{s}` must be a map such as {{default: 1}}", .{key});
+        const m = e.value_ptr.map;
+        var o: Option = .{ .key = key, .long = longName(key), .kind = .string, .default = .null_ };
+        var kind: ?OptionKind = null;
+        var fields = m.m.iterator();
+        while (fields.next()) |f| {
+            const name = f.key_ptr.*;
+            const v = f.value_ptr.*;
+            if (std.mem.eql(u8, name, "short")) {
+                const s = try needStr(ip, v, span, "short");
+                if (s.len != 1 or s[0] == '-' or s[0] <= ' ' or s[0] >= 127) return ip.raise(span, "cli.parse: a short option is one character, got \"{s}\"", .{s});
+                if (s[0] == 'h' or s[0] == 'd') return ip.raise(span, "cli.parse: -{s} is already used for {s}", .{ s, if (s[0] == 'h') "--help" else "--debug" });
+                o.short = s[0];
+            } else if (std.mem.eql(u8, name, "default")) {
+                o.default = v;
+            } else if (std.mem.eql(u8, name, "help")) {
+                o.help = try needStr(ip, v, span, "help");
+            } else if (std.mem.eql(u8, name, "required")) {
+                if (v != .bool_) return ip.raise(span, "cli.parse: `required` must be a bool", .{});
+                o.required = v.bool_;
+            } else if (std.mem.eql(u8, name, "type")) {
+                const t = try needStr(ip, v, span, "type");
+                const names = [_][]const u8{ "bool", "int", "float", "string", "list", "datetime" };
+                for (names, 0..) |n, i| {
+                    if (std.mem.eql(u8, t, n)) kind = @enumFromInt(i);
+                }
+                if (kind == null) return ip.raise(span, "cli.parse: unknown type \"{s}\" (bool, int, float, string, list or datetime)", .{t});
+            } else return ip.raise(span, "cli.parse: unknown setting `{s}` for option `{s}`", .{ name, key });
+        }
+        o.kind = kind orelse switch (o.default) {
+            .bool_ => .flag,
+            .int => .int,
+            .float => .float,
+            .array => .list,
+            .datetime => .date,
+            .null_, .str => .string,
+            else => return ip.raise(span, "cli.parse: option `{s}` cannot have a {s} default", .{ key, o.default.typeName() }),
+        };
+        if (o.kind == .flag and o.default == .null_) o.default = .{ .bool_ = false };
+        for (list.items) |other| {
+            if (o.short != null and other.short == o.short) return ip.raise(span, "cli.parse: -{c} is used twice", .{o.short.?});
+            if (std.mem.eql(u8, other.long, o.long)) return ip.raise(span, "cli.parse: --{s} is used twice", .{o.long});
+        }
+        if (std.mem.eql(u8, o.long, "help") or std.mem.eql(u8, o.long, "debug")) return ip.raise(span, "cli.parse: --{s} is already provided", .{o.long});
+        list.append(mem.gpa, o) catch @panic("out of memory");
+    }
+    return list.items;
+}
+
+fn usageText(opts: []const Option, name: []const u8, about: []const u8) []const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    out.print(mem.gpa, "Usage: {s} [options] [args...]\n", .{name}) catch {};
+    if (about.len > 0) out.print(mem.gpa, "\n{s}\n", .{about}) catch {};
+    out.appendSlice(mem.gpa, "\nOptions:\n") catch {};
+    const Row = struct { left: []const u8, right: []const u8 };
+    var rows: std.ArrayList(Row) = .empty;
+    for (opts) |o| {
+        const short = if (o.short) |s| mem.print("-{c}, ", .{s}) else "    ";
+        const arg: []const u8 = switch (o.kind) {
+            .flag => "",
+            .int, .float => " NUMBER",
+            .date => " DATE",
+            .string, .list => " VALUE",
+        };
+        var right: std.ArrayList(u8) = .empty;
+        right.appendSlice(mem.gpa, o.help) catch {};
+        if (o.required) {
+            right.appendSlice(mem.gpa, " (required)") catch {};
+        } else if (o.kind != .flag and o.default != .null_ and !(o.default == .array and o.default.array.items.items.len == 0)) {
+            right.print(mem.gpa, " (default: {s})", .{value.toDisplayString(o.default)}) catch {};
+        }
+        if (o.kind == .list) right.appendSlice(mem.gpa, " (may be repeated)") catch {};
+        rows.append(mem.gpa, .{ .left = mem.print("{s}--{s}{s}", .{ short, o.long, arg }), .right = std.mem.trimStart(u8, right.items, " ") }) catch {};
+    }
+    rows.append(mem.gpa, .{ .left = "-h, --help", .right = "show this help and exit" }) catch {};
+    rows.append(mem.gpa, .{ .left = "-d, --debug", .right = "turn on debug output" }) catch {};
+    var width: usize = 0;
+    for (rows.items) |r| width = @max(width, r.left.len);
+    for (rows.items) |r| {
+        out.print(mem.gpa, "  {s}", .{r.left}) catch {};
+        if (r.right.len > 0) {
+            out.appendNTimes(mem.gpa, ' ', width - r.left.len + 2) catch {};
+            out.appendSlice(mem.gpa, r.right) catch {};
+        }
+        out.append(mem.gpa, '\n') catch {};
+    }
+    return out.items;
+}
+
+/// A mistake by whoever ran the script: say so and exit with status 2.
+fn usageError(ip: *Interp, name: []const u8, message: []const u8) Error {
+    var shown: std.ArrayList(u8) = .empty;
+    source.printable(&shown, message, false);
+    sys.write(2, mem.print("{s}: {s}\nTry '{s} --help' for more information.\n", .{ name, shown.items, name }));
+    ip.exit_code = 2;
+    return error.Exit;
+}
+
+fn store(ip: *Interp, out: *value.Map, o: *Option, text: []const u8, name: []const u8) Error!void {
+    const v: Value = switch (o.kind) {
+        .flag => unreachable,
+        .string => str(text),
+        .int => .{ .int = std.fmt.parseInt(i64, text, 0) catch return usageError(ip, name, mem.print("--{s} needs a whole number, got '{s}'", .{ o.long, text })) },
+        .float => .{ .float = std.fmt.parseFloat(f64, text) catch return usageError(ip, name, mem.print("--{s} needs a number, got '{s}'", .{ o.long, text })) },
+        .date => .{ .datetime = datetime.create(datetime.parse(text) orelse return usageError(ip, name, mem.print("--{s} needs a date or time, got '{s}'", .{ o.long, text }))) },
+        .list => {
+            // The first value given replaces the default list.
+            if (!o.given) out.put(o.key, .{ .array = Value.newArray() });
+            append(out.get(o.key).?.array, str(text));
+            o.given = true;
+            return;
+        },
+    };
+    o.given = true;
+    out.put(o.key, v);
+}
+
+/// cli.parse(options, settings = {}): read the script's arguments.
+pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .map) return ip.raise(span, "cli.parse needs a map of options, got {s}", .{args[0].typeName()});
+    var name: []const u8 = std.fs.path.basename(source.get(span.file).name);
+    var about: []const u8 = "";
+    var argv: []const Value = if (ip.base.lookup("args")) |a| a.value.array.items.items else &.{};
+    if (args.len > 1) {
+        if (args[1] != .map) return ip.raise(span, "cli.parse settings must be a map", .{});
+        var it = args[1].map.m.iterator();
+        while (it.next()) |e| {
+            if (std.mem.eql(u8, e.key_ptr.*, "name")) {
+                name = try needStr(ip, e.value_ptr.*, span, "name");
+            } else if (std.mem.eql(u8, e.key_ptr.*, "about")) {
+                about = try needStr(ip, e.value_ptr.*, span, "about");
+            } else if (std.mem.eql(u8, e.key_ptr.*, "args")) {
+                if (e.value_ptr.* != .array) return ip.raise(span, "cli.parse: `args` must be an array", .{});
+                argv = e.value_ptr.array.items.items;
+            } else return ip.raise(span, "cli.parse: unknown setting `{s}`", .{e.key_ptr.*});
+        }
+    }
+    const opts = try options(ip, args[0].map, span);
+
+    const out = Value.newMap();
+    for (opts) |o| {
+        // A list is copied, so appending to it never changes the description.
+        out.put(o.key, if (o.kind == .list) value.arrayOf(if (o.default == .array) o.default.array.items.items else &.{}) else o.default);
+    }
+    out.put("debug", .{ .bool_ = false });
+    const rest = Value.newArray();
+
+    var i: usize = 0;
+    var only_args = false;
+    while (i < argv.len) : (i += 1) {
+        const a = try needStr(ip, argv[i], span, "an argument");
+        if (only_args or a.len < 2 or a[0] != '-') {
+            append(rest, str(a));
+            continue;
+        }
+        if (std.mem.eql(u8, a, "--")) {
+            only_args = true;
+            continue;
+        }
+        if (a[1] == '-') {
+            const eq = std.mem.indexOfScalar(u8, a, '=');
+            const long = a[2 .. eq orelse a.len];
+            const given: ?[]const u8 = if (eq) |k| a[k + 1 ..] else null;
+            if (std.mem.eql(u8, long, "help") and given == null) {
+                sys.write(1, usageText(opts, name, about));
+                ip.exit_code = 0;
+                return error.Exit;
+            }
+            if (std.mem.eql(u8, long, "debug") and given == null) {
+                out.put("debug", .{ .bool_ = true });
+                continue;
+            }
+            const o = for (opts) |*o| {
+                if (std.mem.eql(u8, o.long, long)) break o;
+            } else return usageError(ip, name, mem.print("unknown option --{s}", .{long}));
+            if (o.kind == .flag) {
+                const on = if (given) |g| blk: {
+                    if (std.mem.eql(u8, g, "true")) break :blk true;
+                    if (std.mem.eql(u8, g, "false")) break :blk false;
+                    return usageError(ip, name, mem.print("--{s} takes no value", .{long}));
+                } else true;
+                out.put(o.key, .{ .bool_ = on });
+                o.given = true;
+                continue;
+            }
+            if (given) |g| {
+                try store(ip, out, o, g, name);
+            } else {
+                if (i + 1 >= argv.len) return usageError(ip, name, mem.print("--{s} needs a value", .{long}));
+                i += 1;
+                try store(ip, out, o, try needStr(ip, argv[i], span, "an argument"), name);
+            }
+            continue;
+        }
+        // `-5` is a number to the script unless -5 is one of its options.
+        if (std.ascii.isDigit(a[1])) {
+            const known = for (opts) |o| {
+                if (o.short == a[1]) break true;
+            } else false;
+            if (!known) {
+                append(rest, str(a));
+                continue;
+            }
+        }
+        var k: usize = 1;
+        while (k < a.len) : (k += 1) {
+            const c = a[k];
+            if (c == 'h') {
+                sys.write(1, usageText(opts, name, about));
+                ip.exit_code = 0;
+                return error.Exit;
+            }
+            if (c == 'd') {
+                out.put("debug", .{ .bool_ = true });
+                continue;
+            }
+            const o = for (opts) |*o| {
+                if (o.short == c) break o;
+            } else return usageError(ip, name, mem.print("unknown option -{s}", .{a[k..][0..chars.charLen(a, k)]}));
+            if (o.kind == .flag) {
+                out.put(o.key, .{ .bool_ = true });
+                o.given = true;
+                continue;
+            }
+            if (k + 1 < a.len) {
+                try store(ip, out, o, a[k + 1 ..], name);
+            } else {
+                if (i + 1 >= argv.len) return usageError(ip, name, mem.print("-{c} needs a value", .{c}));
+                i += 1;
+                try store(ip, out, o, try needStr(ip, argv[i], span, "an argument"), name);
+            }
+            break;
+        }
+    }
+    for (opts) |o| {
+        if (o.required and !o.given) return usageError(ip, name, mem.print("--{s} is required", .{o.long}));
+    }
+    out.put("args", .{ .array = rest });
+    return .{ .map = out };
+}

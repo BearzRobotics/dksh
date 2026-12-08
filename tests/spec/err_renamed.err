@@ -1,0 +1,15 @@
+error: `baseName` is now `path.base`
+ --> err_renamed.dksh:2:7
+  |
+2 | print(baseName("/a/b"))
+  |       ^^^^^^^^
+error: `jsonParse` is now `json.parse`
+ --> err_renamed.dksh:3:7
+  |
+3 | print(jsonParse("1"), now())
+  |       ^^^^^^^^^
+error: `now` is now `time.now`
+ --> err_renamed.dksh:3:23
+  |
+3 | print(jsonParse("1"), now())
+  |                       ^^^

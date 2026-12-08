@@ -146,8 +146,16 @@ fn addVariables(ip: *Interp, c: *Collector, prefix: []const u8, append: []const 
 }
 
 fn addMembers(ip: *Interp, c: *Collector, name: []const u8, prefix: []const u8) bool {
-    const slot = ip.globals.lookup(name) orelse return false;
-    switch (slot.value) {
+    const found: value.Value = if (ip.globals.lookup(name)) |slot| slot.value else .{ .group = builtins.findGroup(name) orelse return false };
+    switch (found) {
+        .group => |g| {
+            var it = g.members.iterator();
+            while (it.next()) |e| c.addName(prefix, e.key_ptr.*, switch (e.value_ptr.*) {
+                .native, .func, .class => "(",
+                else => "",
+            });
+            return true;
+        },
         .map => |m| {
             for (m.m.keys()) |k| c.addName(prefix, k, "");
             return true;
@@ -175,6 +183,7 @@ fn addCommands(ip: *Interp, c: *Collector, prefix: []const u8) void {
     for (keywords) |k| c.addName(prefix, k, " ");
     for (builtins.commandNames()) |cmd| c.addName(prefix, cmd.name, " ");
     for (builtins.nativeNames()) |n| c.addName(prefix, n.name, "(");
+    for (builtins.groupNames()) |g| c.addName(prefix, g.name, ".");
     var it = ip.globals.vars.iterator();
     while (it.next()) |e| {
         if (e.value_ptr.value == .func) c.addName(prefix, e.key_ptr.*, " ");

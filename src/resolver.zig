@@ -69,6 +69,7 @@ const Resolver = struct {
     }
 
     fn declare(r: *Resolver, name: []const u8, span: Span) void {
+        if (warn_shadow and builtins.isGroup(name)) r.warn(span, "`{s}` hides the built-in group of that name", .{name});
         if (warn_shadow and r.scopes.items.len > 1) {
             var i = r.scopes.items.len - 1;
             while (i > 0) {
@@ -94,7 +95,7 @@ const Resolver = struct {
     }
 
     fn known(r: *Resolver, name: []const u8) bool {
-        if (builtins.find(name) != null) return true;
+        if (builtins.find(name) != null or builtins.isGroup(name)) return true;
         var i = r.scopes.items.len;
         while (i > 0) {
             i -= 1;
@@ -347,7 +348,9 @@ const Resolver = struct {
                 if (std.mem.eql(u8, name, "super") or std.mem.eql(u8, name, "self")) {
                     if (!r.in_method) r.err(e.span, "`{s}` is only valid inside a method", .{name});
                 } else if (!r.known(name)) {
-                    r.err(e.span, "undefined variable `{s}`", .{name});
+                    if (builtins.renamed(name)) |new| {
+                        r.err(e.span, "`{s}` is now `{s}`", .{ name, new });
+                    } else r.err(e.span, "undefined variable `{s}`", .{name});
                 }
             },
             .array => |items| for (items) |i| r.expr(i),
@@ -381,7 +384,7 @@ const Resolver = struct {
             .member => |m| r.expr(m.obj),
             .fn_ => |d| r.function(d, false),
             .cmd_sub => |c| r.commandList(c.list),
-            .status => |cl| r.commandList(cl),
+            .status, .capture => |cl| r.commandList(cl),
             .switch_ => |sw| {
                 r.expr(sw.subject);
                 for (sw.arms) |arm| {

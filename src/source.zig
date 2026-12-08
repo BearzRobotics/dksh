@@ -8,7 +8,12 @@ const sys = @import("sys.zig");
 const value = @import("value.zig");
 const chars = @import("text.zig");
 
-pub const File = struct { name: []const u8, text: []const u8 };
+pub const File = struct {
+    name: []const u8,
+    text: []const u8,
+    /// The absolute directory of a real file, fixed when it was loaded.
+    dir: ?[]const u8 = null,
+};
 
 var files: std.ArrayList(File) = .empty;
 
@@ -19,8 +24,17 @@ pub var builtin_text: []const u8 = "";
 
 /// Register a file and return its id for use in `Span.file`.
 pub fn add(name: []const u8, text: []const u8) u16 {
-    files.append(mem.gpa, .{ .name = name, .text = text }) catch @panic("out of memory");
+    files.append(mem.gpa, .{ .name = name, .text = text, .dir = directoryOf(name) }) catch @panic("out of memory");
     return @intCast(files.items.len - 1);
+}
+
+fn directoryOf(name: []const u8) ?[]const u8 {
+    if (std.mem.eql(u8, name, "-c") or std.mem.startsWith(u8, name, "<")) return null;
+    if (sys.kindOf(mem.gpa, name) != .file) return null;
+    const dir = std.fs.path.dirname(name) orelse "";
+    if (std.fs.path.isAbsolute(name)) return mem.dupe(dir);
+    const cwd = sys.getcwd(mem.gpa) catch return null;
+    return std.fs.path.resolvePosix(mem.gpa, &.{ cwd, dir }) catch null;
 }
 
 pub fn get(id: u16) File {

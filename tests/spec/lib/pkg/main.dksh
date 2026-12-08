@@ -1,0 +1,6 @@
+import "./part.dksh" as part
+pub const hello = part.hello
+pub enum Kind { ssd, hdd }
+const secret = 1
+pub fn helperResult() { return helper() }
+fn helper() { return "from a private function" }

@@ -168,6 +168,11 @@ fn exprNode(e: *const ast.Expr) *Node {
             n.add(listNode(c.list));
             return n;
         },
+        .capture => |c| {
+            const n = node("capture( )", .{});
+            n.add(listNode(c));
+            return n;
+        },
         .status => |c| {
             const n = node("status( )", .{});
             n.add(listNode(c));
@@ -319,6 +324,13 @@ fn fnNode(d: *const ast.FnDecl, label: []const u8) *Node {
 }
 
 fn stmtNode(s: *const ast.Stmt) *Node {
+    if (!s.is_pub) return plainStmtNode(s);
+    const k = node("pub", .{});
+    k.add(plainStmtNode(s));
+    return k;
+}
+
+fn plainStmtNode(s: *const ast.Stmt) *Node {
     const loc = source.locate(s.span);
     const n: *Node = switch (s.kind) {
         .var_decl => |d| blk: {

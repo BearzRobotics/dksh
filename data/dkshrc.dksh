@@ -4,5 +4,5 @@
 # The prompt is whatever this function returns (SPEC 6.3).
 fn prompt() {
     const sign = env.USER == "root" ? "#" : ">"
-    return "${env.USER}@${hostName()} ${shortPath(cwd())} ${sign} "
+    return "${env.USER}@${sys.hostName()} ${path.short(cwd())} ${sign} "
 }

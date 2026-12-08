@@ -38,6 +38,9 @@ pub fn errnoText() []const u8 {
         .PIPE => "Broken pipe",
         .MFILE => "Too many open files",
         .NOTEMPTY => "Directory not empty",
+        .LOOP => "Too many levels of symbolic links",
+        .ROFS => "Read-only file system",
+        .NOSPC => "No space left on device",
         else => "System error",
     };
 }
@@ -276,4 +279,77 @@ pub fn userNameOf(uid: u32) ?[]const u8 {
 
 fn mem_gpa() std.mem.Allocator {
     return @import("mem.zig").gpa;
+}
+
+/// Replace the contents of `path` so that it holds either the old data or the
+/// new, never part: write a file beside it and rename that over it. A symbolic
+/// link keeps pointing at the same file, and an existing file keeps its mode
+/// and, when allowed, its owner.
+pub fn writeAtomic(gpa: std.mem.Allocator, path: []const u8, data: []const u8) !void {
+    // Follow links, so the rename replaces the file and not the link.
+    var target: []const u8 = path;
+    var hops: u8 = 0;
+    while (true) : (hops += 1) {
+        const z = try dupeZ(gpa, target);
+        var buf: [4096]u8 = undefined;
+        const rc = linux.readlink(z.ptr, &buf, buf.len);
+        if (linux.errno(rc) != .SUCCESS) break;
+        if (hops == 40 or rc == buf.len) {
+            last_errno = .LOOP;
+            return error.SysError;
+        }
+        const link = try gpa.dupe(u8, buf[0..rc]);
+        target = if (link.len > 0 and link[0] == '/') link else if (std.fs.path.dirname(target)) |dir| try std.fs.path.join(gpa, &.{ dir, link }) else link;
+    }
+
+    var sx: linux.Statx = undefined;
+    const tz = try dupeZ(gpa, target);
+    const exists = linux.errno(linux.statx(linux.AT.FDCWD, tz.ptr, 0, .{ .TYPE = true, .MODE = true, .UID = true, .GID = true }, &sx)) == .SUCCESS;
+    if (exists and sx.mode & linux.S.IFMT != linux.S.IFREG) {
+        last_errno = if (sx.mode & linux.S.IFMT == linux.S.IFDIR) .ISDIR else .INVAL;
+        return error.SysError;
+    }
+
+    var random: [6]u8 = undefined;
+    _ = try check(linux.getrandom(&random, random.len, 0));
+    for (&random) |*c| c.* = "abcdefghijklmnopqrstuvwxyz012345"[c.* % 32];
+    const temp = try std.fmt.allocPrint(gpa, "{s}.dksh-{s}", .{ target, &random });
+    const temp_z = try dupeZ(gpa, temp);
+    // A new file gets the usual mode under the umask; a replacement starts
+    // private and takes the old mode below.
+    const fd = try open(gpa, temp, .{ .ACCMODE = .WRONLY, .CREAT = true, .EXCL = true, .CLOEXEC = true }, if (exists) 0o600 else 0o666);
+    var open_fd = true;
+    errdefer {
+        if (open_fd) close(fd);
+        _ = linux.unlink(temp_z.ptr);
+    }
+    var rest = data;
+    while (rest.len > 0) {
+        const rc = linux.write(fd, rest.ptr, rest.len);
+        if (linux.errno(rc) == .INTR) continue;
+        const n = try check(rc);
+        rest = rest[n..];
+    }
+    if (exists) {
+        _ = linux.fchown(fd, sx.uid, sx.gid); // fails for others' files unless root
+        _ = try check(linux.fchmod(fd, sx.mode & 0o7777));
+    }
+    _ = try check(linux.fsync(fd));
+    open_fd = false;
+    close(fd);
+    _ = try check(linux.rename(temp_z.ptr, tz.ptr));
+}
+
+/// Group name for `gid`, from /etc/group.
+pub fn groupNameOf(gid: u32) ?[]const u8 {
+    const data = readFile(mem_gpa(), "/etc/group") catch return null;
+    var lines = std.mem.splitScalar(u8, data, '\n');
+    while (lines.next()) |line| {
+        var f = std.mem.splitScalar(u8, line, ':');
+        const n = f.next() orelse continue;
+        _ = f.next();
+        const id = f.next() orelse continue;
+        if ((std.fmt.parseInt(u32, id, 10) catch continue) == gid) return n;
+    }
+    return null;
 }

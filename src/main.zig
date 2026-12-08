@@ -210,6 +210,7 @@ fn runText(ip: *Interp, name: []const u8, text: []const u8, check_only: bool, du
 test {
     _ = @import("gc.zig");
     _ = @import("coro.zig");
+    _ = @import("datetime.zig");
     _ = @import("seq.zig");
     _ = @import("glob.zig");
     _ = @import("parser.zig");

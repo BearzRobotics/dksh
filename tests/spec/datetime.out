@@ -1,0 +1,17 @@
+2026-12-07T09:30:00-07:00 datetime
+2026 12 7 9 30 0 -420 Monday 1796661000
+2026-12-07T10:30:00-07:00 2026-12-06T09:30:00-07:00 1800.0
+true true true
+2026/12/07 09:30 -0700 1970-01-01 00:00:00 UTC 1970-01-01T00:00:00Z 1970-01-01T00:00:01.5Z
+2026-02-28 2026-03-01 null 09:15:00 null null
+[2025-01-01, 2026-01-01] 2027-01-01
+on 2026-02-28
+2026-02-28
+{"when":"2026-02-28"}
+not a date or time: "2026-13-01"
+a date moves by whole days (multiples of 86400 seconds)
+a time of day has no date to move
+cannot compare a time of day with a date
+a datetime has no `nope`
+cannot subtract a datetime from a number
+the time is outside the years 0 to 9999

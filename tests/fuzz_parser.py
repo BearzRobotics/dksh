@@ -12,7 +12,7 @@ seeds = [open(f, "rb").read() for f in glob.glob(os.path.join(root, "tests/spec/
 tokens = [b"{", b"}", b"(", b")", b"[", b"]", b'"', b"'", b'"""', b"$(", b"@(", b"${", b"\\", b"|", b"&", b"&&",
           b"||", b";", b"\n", b">", b"<", b"<<<", b"2>&1", b"=", b"==", b"=~", b"fn ", b"yield ", b"subshell ", b"fn g() { yield 1 }\n", b"if ", b"class ", b"var ",
           b"for (", b"while ", b"try {", b"catch (e) {", b"import ", b"extends ", b"#", b"\x00", b"\xff", b"\xc3",
-          b"0x", b"1e", b"..", b"...", b"=>", b"x => ", b"(a, ...b) => ", b"[1..", b"command ", b"enum E { a, b }\n", b"switch (", b".a => ", b"else => ", b"defer ", b"lbl: for (", b"break :lbl", b"var [a, b] = ", b"catch (e: Error) {", b"NAME=", b"orelse ", b"<<=", b"^", b"command ", b"?", b":", b"super.", b"self.", b"status(", b"~", b"*", b"@x", b"$x"]
+          b"0x", b"1e", b"..", b"...", b"=>", b"x => ", b"(a, ...b) => ", b"[1..", b"command ", b"enum E { a, b }\n", b"switch (", b".a => ", b"else => ", b"defer ", b"lbl: for (", b"break :lbl", b"var [a, b] = ", b"catch (e: Error) {", b"NAME=", b"orelse ", b"<<=", b"^", b"command ", b"?", b":", b"super.", b"self.", b"status(", b"capture(", b"pub ", b"pub fn ", b"json.", b"time.x = ", b"~", b"*", b"@x", b"$x"]
 
 def mutate(data):
     d = bytearray(data)

@@ -1,1 +1,1 @@
-fn half(x) { return x / 0 }
+pub fn half(x) { return x / 0 }

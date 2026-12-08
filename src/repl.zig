@@ -67,13 +67,20 @@ const Ctx = struct {
 
 const keyword_list = [_][]const u8{ "var", "const", "if", "else", "while", "for", "fn", "class", "return", "break", "continue", "try", "catch", "finally", "import", "subshell", "extends", "in", "yield", "enum", "switch", "defer" };
 
+/// A call such as `json.load` in command position.
+fn groupMember(word: []const u8) bool {
+    const dot = std.mem.indexOfScalar(u8, word, '.') orelse return false;
+    const group = @import("builtins.zig").findGroup(word[0..dot]) orelse return false;
+    return group.members.contains(word[dot + 1 ..]);
+}
+
 fn commandExists(ctx: *Ctx, word: []const u8) bool {
     if (ctx.known.get(word)) |v| return v;
     const ip = ctx.ip;
     var ok = false;
     if (ip.globals.lookup(word) != null) {
         ok = true;
-    } else if (@import("builtins.zig").findCommand(word) != null or @import("builtins.zig").find(word) != null) {
+    } else if (@import("builtins.zig").findCommand(word) != null or @import("builtins.zig").find(word) != null or groupMember(word)) {
         ok = true;
     } else if (std.mem.indexOfScalar(u8, word, '/') != null) {
         ok = sys.kindOf(mem.gpa, word) != .none;

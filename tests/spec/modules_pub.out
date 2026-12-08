@@ -1,0 +1,5 @@
+hi from a folder library Kind.hdd from a private function module <module pkg>
+`secret` is not `pub` in module pkg
+`helper` is not `pub` in module pkg
+module pkg has no `nope`
+cannot assign to a field of module

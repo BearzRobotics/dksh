@@ -12,7 +12,7 @@ or `chmod +x` it and run it directly (each has a `#!/usr/bin/dksh` line).
 | `errors.dksh` | `try`/`catch`/`finally`, failed commands as errors |
 | `regex.dksh` | the built-in regex engine: named groups, replace, split, `=~` |
 | `pipeline.dksh` | pipes, redirection, `$(...)` and `@(...)` capture, `trap` |
-| `json.dksh` | `jsonStringify` / `jsonParse` |
+| `json.dksh` | `json.stringify` / `json.parse` |
 | `files.dksh` | a directory report using `find`, `stat` and a class |
 | `trap_cleanup.dksh` | `trap("EXIT", ...)` cleanup that runs even on failure (exits 1 by design) |
 

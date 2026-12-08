@@ -82,7 +82,7 @@ try { for (x in stubborn()) { break } } catch (e) { print(e.message) }
 # where a sequence does not fit
 try { len(count(1)) } catch (e) { print(e.message) }
 try { join(count(1), ",") } catch (e) { print(e.message) }
-try { jsonStringify(count(1)) } catch (e) { print(e.message) }
+try { json.stringify(count(1)) } catch (e) { print(e.message) }
 try { echo $once } catch (e) { print(e.message) }
 try { count 3 } catch (e) { print(e.message) }
 try { count | cat } catch (e) { print(e.message) }

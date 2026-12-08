@@ -7,6 +7,7 @@ const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const source = @import("source.zig");
+const builtins = @import("builtins.zig");
 const Span = ast.Span;
 const Expr = ast.Expr;
 const Stmt = ast.Stmt;
@@ -279,11 +280,51 @@ pub const Parser = struct {
         return false;
     }
 
+    /// The word after `pub`, if it declares something. Otherwise `pub` is the
+    /// name of a command.
+    fn pubWord(p: *Parser) ?[]const u8 {
+        const save = p.pos;
+        defer p.pos = save;
+        p.pos += 3;
+        p.skipWs();
+        const word = p.peekIdent() orelse return null;
+        const next = p.at(word.len);
+        if (next != ' ' and next != '\t') return null;
+        for ([_][]const u8{ "fn", "const", "var", "class", "enum" }) |k| {
+            if (std.mem.eql(u8, word, k)) return k;
+        }
+        return null;
+    }
+
+    /// `group.name(` for a built-in group such as `json`: a call, not a
+    /// command. `group.name = ` is read as an assignment, to be refused.
+    fn groupCall(p: *Parser, id: []const u8) bool {
+        if (!builtins.isGroup(id) or p.at(id.len) != '.') return false;
+        var q = p.pos + id.len + 1;
+        const first = q;
+        while (q < p.src.len and isIdentChar(p.src[q])) q += 1;
+        if (q == first or q >= p.src.len) return false;
+        if (p.src[q] == '(') return true;
+        while (q < p.src.len and (p.src[q] == ' ' or p.src[q] == '\t')) q += 1;
+        return q + 1 < p.src.len and p.src[q] == '=' and p.src[q + 1] != '=';
+    }
+
     fn parseStmt(p: *Parser) ParseError!Stmt {
         const start = p.pos;
         if (p.peekIdent()) |id| {
             const after = p.kwFollowedBy(id.len);
             const spaced = after == ' ' or after == '\t';
+            if (std.mem.eql(u8, id, "pub") and spaced) {
+                if (p.pubWord()) |word| {
+                    if (p.scopes.items.len != 1) return p.fail(start, "`pub` is only for declarations at the top level of a file", .{});
+                    if (std.mem.eql(u8, word, "var")) return p.fail(start, "a `pub` value must be `const`", .{});
+                    p.pos += 3;
+                    p.skipWs();
+                    var st = try p.parseStmt();
+                    st.is_pub = true;
+                    return st;
+                }
+            }
             if (std.mem.eql(u8, id, "var") and spaced) return p.parseVarDecl(false);
             if (std.mem.eql(u8, id, "const") and spaced) return p.parseVarDecl(true);
             if (std.mem.eql(u8, id, "if") and (spaced or after == '(')) return p.parseIf();
@@ -318,6 +359,7 @@ pub const Parser = struct {
 
             // A name immediately followed by '(' is a function call.
             if (after == '(') return p.parseExprStmt();
+            if (!p.isDeclared(id) and p.groupCall(id)) return p.parseAssignOrCall();
 
             const declared = p.isDeclared(id) or std.mem.eql(u8, id, "self") or std.mem.eql(u8, id, "super");
             if (declared) {
@@ -1785,6 +1827,11 @@ pub const Parser = struct {
                 const d = try p.parseFnRest(start, "", false);
                 return p.newExpr(start, .{ .fn_ = d });
             }
+            if (std.mem.eql(u8, id, "capture") and p.peekc() == '(') {
+                p.pos += 1;
+                const list = try p.parseSubCommand();
+                return p.newExpr(start, .{ .capture = list });
+            }
             if (std.mem.eql(u8, id, "status") and p.peekc() == '(') {
                 p.pos += 1;
                 const list = try p.parseSubCommand();
@@ -2126,5 +2173,6 @@ test "parser: fuzz (never crashes or hangs)" {
         "if (x) {", "echo $(", "\"\"\"abc", "fn f(a, b = ", "class A extends {", "x => ", "(a, b = \"(\") => a", "(a, ...b) =>", "a[1..", "a[..]", "for (i in 0..", "fn f(...", "a | | b", "echo > ", "for (;;) {}",
         "var x = {a: [1, {b: $(echo hi)}]}", "echo \"${", "@(", "try { } catch (", "import \"a\" as",
         "enum E { a,", "switch (x) { .a, 1..", "switch (x) { else => {", "a: for (;;) { break :", "defer {", "var [a, _", "try {} catch (e: ", "X=\"y Z= ", "x <<= ~1 orelse",
+        "pub fn f(", "pub const [a", "capture(a | b", "json.parse(", "math.x = ",
     } });
 }

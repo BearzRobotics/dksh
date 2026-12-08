@@ -9,12 +9,13 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const glob = @import("glob.zig");
 const format = @import("format.zig");
-const time = @import("time.zig");
 const value = @import("value.zig");
 const seq = @import("seq.zig");
 const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
-const json = @import("json.zig");
+const lib = @import("lib.zig");
+const formats = @import("formats.zig");
+const datetime = @import("datetime.zig");
 const signals = @import("signals.zig");
 const prompts = @import("prompt.zig");
 const editor = @import("editor.zig");
@@ -342,7 +343,6 @@ const natives = [_]value.Native{
     native("sprintf", 1, many, nSprintf),
     native("regex", 1, 2, nRegex),
     native("readLine", 0, 1, nReadLine),
-    native("readPassword", 0, 1, nReadPassword),
     native("type", 1, 1, nType),
     native("int", 1, 2, nInt),
     native("float", 1, 1, nFloat),
@@ -359,8 +359,6 @@ const natives = [_]value.Native{
     native("filter", 2, 2, nFilter),
     native("collect", 1, 1, nCollect),
     native("substr", 3, 3, nSubstr),
-    native("byteLen", 1, 1, nByteLen),
-    native("byteSlice", 3, 3, nByteSlice),
     native("split", 2, 2, nSplit),
     native("join", 2, 2, nJoin),
     native("trim", 1, 1, nTrim),
@@ -376,28 +374,124 @@ const natives = [_]value.Native{
     native("readFile", 1, 1, nReadFile),
     native("writeFile", 2, 2, nWriteFile),
     native("appendFile", 2, 2, nAppendFile),
-    native("baseName", 1, 1, nBaseName),
-    native("dirName", 1, 1, nDirName),
     native("glob", 1, 1, nGlob),
     native("cwd", 0, 0, nCwd),
-    native("hostName", 0, 0, nHostName),
-    native("pid", 0, 0, nPid),
-    native("shortPath", 1, 1, nShortPath),
-    native("date", 0, 1, nDate),
     native("exit", 0, 1, nExit),
     native("error", 1, 1, nError),
     native("trap", 1, 2, nTrap),
-    native("expandPrompt", 1, 1, nExpandPrompt),
     native("kill", 1, 2, nKill),
     native("sleep", 1, 1, nSleep),
-    native("now", 0, 0, nNow),
-    native("time", 1, 1, nTime),
     native("readLines", 0, 1, nReadLines),
     native("readStdin", 0, 0, nReadStdin),
     native("shellQuote", 1, 1, nShellQuote),
-    native("jsonParse", 1, 1, nJsonParse),
-    native("jsonStringify", 1, 2, nJsonStringify),
+    native("insert", 3, 3, lib.insert),
+    native("remove", 2, 2, lib.remove),
+    native("indexOf", 2, 2, lib.indexOf),
+    native("chars", 1, 1, lib.charsOf),
 };
+
+// ------------------------------------------------------------------ groups
+
+const GroupDef = struct { name: []const u8, members: []const value.Native };
+
+const group_defs = [_]GroupDef{
+    .{ .name = "path", .members = &.{
+        native("path.base", 1, 1, nBaseName),
+        native("path.dir", 1, 1, nDirName),
+        native("path.short", 1, 1, nShortPath),
+        native("path.join", 1, many, lib.pathJoin),
+    } },
+    .{ .name = "json", .members = &.{
+        native("json.parse", 1, 1, formats.jsonParse),
+        native("json.stringify", 1, 2, formats.jsonStringify),
+        native("json.load", 1, 1, formats.jsonLoad),
+        native("json.save", 2, 3, formats.jsonSave),
+    } },
+    .{ .name = "toml", .members = &.{
+        native("toml.parse", 1, 1, formats.tomlParse),
+        native("toml.stringify", 1, 1, formats.tomlStringify),
+        native("toml.load", 1, 1, formats.tomlLoad),
+        native("toml.save", 2, 2, formats.tomlSave),
+    } },
+    .{ .name = "time", .members = &.{
+        native("time.now", 0, 0, lib.timeNow),
+        native("time.at", 1, 1, lib.timeAt),
+        native("time.parse", 1, 1, lib.timeParse),
+        native("time.format", 0, 2, lib.timeFormat),
+        native("time.measure", 1, 1, nTime),
+    } },
+    .{ .name = "sys", .members = &.{
+        native("sys.hostName", 0, 0, nHostName),
+        native("sys.pid", 0, 0, nPid),
+        native("sys.user", 0, 0, lib.user),
+        native("sys.scriptDir", 0, 0, lib.scriptDir),
+    } },
+    .{ .name = "bytes", .members = &.{
+        native("bytes.len", 1, 1, nByteLen),
+        native("bytes.slice", 3, 3, nByteSlice),
+    } },
+    .{ .name = "term", .members = &.{
+        native("term.readPassword", 0, 1, nReadPassword),
+        native("term.expandPrompt", 1, 1, nExpandPrompt),
+    } },
+    .{ .name = "math", .members = &.{
+        native("math.min", 1, many, lib.min),
+        native("math.max", 1, many, lib.max),
+        native("math.abs", 1, 1, lib.abs),
+        native("math.floor", 1, 1, lib.floor),
+        native("math.ceil", 1, 1, lib.ceil),
+        native("math.round", 1, 1, lib.round),
+        native("math.random", 0, 2, lib.random),
+        native("math.hex", 1, 2, lib.hex),
+        native("math.oct", 1, 2, lib.oct),
+        native("math.bin", 1, 2, lib.bin),
+    } },
+    .{ .name = "cli", .members = &.{
+        native("cli.parse", 1, 2, lib.cliParse),
+    } },
+};
+
+var groups: [group_defs.len]?*value.Group = @splat(null);
+
+pub fn isGroup(name: []const u8) bool {
+    for (group_defs) |g| if (std.mem.eql(u8, g.name, name)) return true;
+    return false;
+}
+
+pub fn groupNames() []const GroupDef {
+    return &group_defs;
+}
+
+/// The built-in group called `name`, made on first use.
+pub fn findGroup(name: []const u8) ?*value.Group {
+    for (&group_defs, &groups) |*def, *slot| {
+        if (!std.mem.eql(u8, def.name, name)) continue;
+        if (slot.*) |g| return g;
+        const g = mem.gpa.create(value.Group) catch @panic("out of memory");
+        g.* = .{ .name = def.name };
+        for (def.members) |*n| {
+            g.members.put(mem.gpa, n.name[def.name.len + 1 ..], .{ .native = n }) catch @panic("out of memory");
+        }
+        slot.* = g;
+        return g;
+    }
+    return null;
+}
+
+/// Where a function that used to be global went.
+pub fn renamed(name: []const u8) ?[]const u8 {
+    const moves = [_][2][]const u8{
+        .{ "baseName", "path.base" },          .{ "dirName", "path.dir" },
+        .{ "shortPath", "path.short" },        .{ "jsonParse", "json.parse" },
+        .{ "jsonStringify", "json.stringify" }, .{ "now", "time.now" },
+        .{ "date", "time.format" },            .{ "hostName", "sys.hostName" },
+        .{ "pid", "sys.pid" },                 .{ "byteLen", "bytes.len" },
+        .{ "byteSlice", "bytes.slice" },       .{ "readPassword", "term.readPassword" },
+        .{ "expandPrompt", "term.expandPrompt" },
+    };
+    for (moves) |m| if (std.mem.eql(u8, m[0], name)) return m[1];
+    return null;
+}
 
 pub fn find(name: []const u8) ?*const value.Native {
     for (&natives) |*n| if (std.mem.eql(u8, n.name, name)) return n;
@@ -616,13 +710,22 @@ fn nValues(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .array = out };
 }
 
-fn compare(ip: *Interp, a: Value, b: Value, cmp: ?Value, span: Span) Error!i64 {
+pub fn compare(ip: *Interp, a: Value, b: Value, cmp: ?Value, span: Span) Error!i64 {
     if (cmp) |f| {
         const r = try ip.callValue(f, &.{ a, b }, span);
         return switch (r) {
             .int => |i| i,
             .float => |x| if (x < 0) -1 else if (x > 0) @as(i64, 1) else 0,
             else => ip.raise(span, "sort comparison must return an int, got {s}", .{r.typeName()}),
+        };
+    }
+    if (a == .datetime and b == .datetime) {
+        const o = datetime.order(a.datetime.*, b.datetime.*, lib.tzOf(ip)) orelse
+            return ip.raise(span, "cannot compare a time of day with a date", .{});
+        return switch (o) {
+            .lt => -1,
+            .eq => 0,
+            .gt => 1,
         };
     }
     if (a == .str and b == .str) {
@@ -898,13 +1001,6 @@ fn nShortPath(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .str = p };
 }
 
-fn nDate(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const fmt = if (args.len > 0) try needStr(ip, args[0], span, "format") else "%Y-%m-%d %H:%M:%S";
-    const ts = sys.unixTime();
-    const tz: ?[]const u8 = if (ip.env_map.get("TZ")) |t| (if (t == .str) t.str else null) else null;
-    return .{ .str = time.strftime(fmt, time.localCivil(ts, tz), ts) };
-}
-
 fn nExit(ip: *Interp, args: []const Value, span: Span) Error!Value {
     var code: u8 = 0;
     if (args.len > 0) code = @truncate(@as(u64, @bitCast(try needInt(ip, args[0], span, "status"))));
@@ -1015,14 +1111,7 @@ fn nowSeconds(clock: std.os.linux.clockid_t) f64 {
     return @as(f64, @floatFromInt(ts.sec)) + @as(f64, @floatFromInt(ts.nsec)) / 1e9;
 }
 
-fn nNow(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    _ = ip;
-    _ = args;
-    _ = span;
-    return .{ .float = nowSeconds(.REALTIME) };
-}
-
-/// time(fn): run fn() and return how many seconds it took.
+/// time.measure(fn): run fn() and return how many seconds it took.
 fn nTime(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const start = nowSeconds(.MONOTONIC);
     _ = try ip.callValue(args[0], &.{}, span);
@@ -1060,7 +1149,7 @@ fn nReadStdin(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .str = sys.readAll(mem.gpa, 0) catch return ip.raise(span, "cannot read standard input: {s}", .{sys.errnoText()}) };
 }
 
-// -------------------------------------------------------- quoting and JSON
+// ----------------------------------------------------------------- quoting
 
 /// shellQuote(s): s as one word that sh and dksh both read back unchanged.
 pub fn shellQuoteText(s: []const u8) []const u8 {
@@ -1080,26 +1169,6 @@ pub fn shellQuoteText(s: []const u8) []const u8 {
 
 fn nShellQuote(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .str = shellQuoteText(try needStr(ip, args[0], span, "argument")) };
-}
-
-fn nJsonParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const text = try needStr(ip, args[0], span, "argument");
-    var failure: json.Failure = undefined;
-    return json.parse(text, &failure) orelse ip.raise(span, "invalid JSON at character {d}: {s}", .{ chars.scan(text[0..@min(failure.offset, text.len)]), failure.message });
-}
-
-/// jsonStringify(v, indent = 0): compact when indent is 0, else pretty-printed.
-fn nJsonStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const indent: usize = if (args.len > 1) blk: {
-        const n = try needInt(ip, args[1], span, "indent");
-        if (n < 0 or n > 16) return ip.raise(span, "indent must be between 0 and 16", .{});
-        break :blk @intCast(n);
-    } else 0;
-    var out: std.ArrayList(u8) = .empty;
-    if (json.stringify(&out, args[0], indent, 0)) |bad| {
-        return ip.raise(span, "cannot convert {s} to JSON", .{bad});
-    }
-    return .{ .str = out.items };
 }
 
 // ------------------------------------------------------------------- regex

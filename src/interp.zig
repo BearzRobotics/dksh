@@ -17,6 +17,8 @@ const signals = @import("signals.zig");
 const chars = @import("text.zig");
 const seq = @import("seq.zig");
 const coro = @import("coro.zig");
+const datetime = @import("datetime.zig");
+const lib = @import("lib.zig");
 
 const Value = value.Value;
 const Env = value.Env;
@@ -609,7 +611,7 @@ pub const Interp = struct {
         };
     }
 
-    fn arrayIndex(ip: *Interp, len: usize, idx: Value, span: Span) Error!usize {
+    pub fn arrayIndex(ip: *Interp, len: usize, idx: Value, span: Span) Error!usize {
         if (idx != .int) return ip.raise(span, "index must be an int, got {s}", .{idx.typeName()});
         var i = idx.int;
         if (i < 0) i += @intCast(len);
@@ -776,38 +778,63 @@ pub const Interp = struct {
         if (bad) return ip.raise(s.span, "module \"{s}\" has errors", .{path});
         const menv = Env.create(ip.base);
         // Mark as loading to stop import cycles from recursing forever.
-        const ns = Value.newMap();
-        ip.modules.put(mem.gpa, resolved, .{ .map = ns }) catch @panic("out of memory");
+        const ns = mem.gpa.create(value.Group) catch @panic("out of memory");
+        ns.* = .{ .name = alias, .module = true };
+        ip.modules.put(mem.gpa, resolved, .{ .group = ns }) catch @panic("out of memory");
         {
             ip.frames.append(mem.gpa, .{ .name = resolved, .call = s.span, .module = true }) catch @panic("out of memory");
             defer _ = ip.frames.pop();
             try ip.execStmts(prog.stmts, menv);
         }
-        var it = menv.vars.iterator();
-        while (it.next()) |e| {
-            if (e.value_ptr.is_const) ns.put(e.key_ptr.*, e.value_ptr.value);
-        }
-        ip.declare(env, alias, .{ .map = ns }, true);
+        // Only `pub` declarations can be seen from outside.
+        for (prog.stmts) |st| switch (st.kind) {
+            .var_decl => |d| export_(ns, menv, d.name, st.is_pub),
+            .unpack => |u| for (u.names) |n| export_(ns, menv, n, st.is_pub),
+            .fn_decl => |d| export_(ns, menv, d.name, st.is_pub),
+            .class_decl => |d| export_(ns, menv, d.name, st.is_pub),
+            .enum_decl => |d| export_(ns, menv, d.name, st.is_pub),
+            else => {},
+        };
+        ip.declare(env, alias, .{ .group = ns }, true);
+    }
+
+    fn export_(ns: *value.Group, menv: *Env, name: []const u8, is_pub: bool) void {
+        const slot = menv.vars.get(name) orelse return;
+        if (is_pub) {
+            ns.members.put(mem.gpa, name, slot.value) catch @panic("out of memory");
+        } else ns.private.put(mem.gpa, name, {}) catch @panic("out of memory");
+    }
+
+    /// `path` itself, then `path.dksh`, then `path/main.dksh`.
+    fn moduleAt(path: []const u8) ?[]const u8 {
+        if (sys.kindOf(mem.gpa, path) == .file) return path;
+        const with_suffix = mem.print("{s}.dksh", .{path});
+        if (sys.kindOf(mem.gpa, with_suffix) == .file) return with_suffix;
+        const entry = mem.print("{s}/main.dksh", .{path});
+        if (sys.kindOf(mem.gpa, entry) == .file) return entry;
+        return null;
     }
 
     fn findModule(ip: *Interp, path: []const u8, span: Span) ?[]const u8 {
-        const relative = std.mem.startsWith(u8, path, "./") or std.mem.startsWith(u8, path, "../") or std.mem.indexOfScalar(u8, path, '/') != null;
-        if (std.fs.path.isAbsolute(path)) return if (sys.kindOf(mem.gpa, path) == .file) path else null;
-        if (relative) {
+        if (path.len == 0) return null;
+        if (std.fs.path.isAbsolute(path)) return moduleAt(path);
+        if (std.mem.indexOfScalar(u8, path, '/') != null) {
             // Drop leading "./" so file names in errors stay readable.
             var rest = path;
             while (std.mem.startsWith(u8, rest, "./")) rest = std.mem.trimStart(u8, rest[2..], "/");
-            const dir = std.fs.path.dirname(source.get(span.file).name) orelse ".";
-            const joined = if (std.mem.eql(u8, dir, ".")) rest else std.fs.path.join(mem.gpa, &.{ dir, rest }) catch return null;
-            if (sys.kindOf(mem.gpa, joined) == .file) return joined;
+            // The importing file's own directory, even after a `cd`.
+            const from = source.get(span.file);
+            const dir = std.fs.path.dirname(from.name) orelse ".";
+            const near = if (std.mem.eql(u8, dir, ".")) rest else std.fs.path.join(mem.gpa, &.{ dir, rest }) catch return null;
+            if (moduleAt(near)) |found| return found;
         }
-        // Bare names search $XDG_DATA_HOME/dksh/lib, then /usr/share/dksh/lib.
+        // Then the library directories: the user's, then the system's.
         const data_home: []const u8 = if (ip.env_map.get("XDG_DATA_HOME")) |d| (if (d == .str and d.str.len > 0) d.str else "") else "";
         const home: []const u8 = if (ip.env_map.get("HOME")) |d| (if (d == .str) d.str else "") else "";
         const user_lib = if (data_home.len > 0) mem.print("{s}/dksh/lib", .{data_home}) else mem.print("{s}/.local/share/dksh/lib", .{home});
-        for ([_][]const u8{ user_lib, "/usr/share/dksh/lib" }) |dir| {
+        for ([_][]const u8{ user_lib, "/usr/local/share/dksh/lib", "/usr/share/dksh/lib" }) |dir| {
             const cand = std.fs.path.join(mem.gpa, &.{ dir, path }) catch continue;
-            if (sys.kindOf(mem.gpa, cand) == .file) return cand;
+            if (moduleAt(cand)) |found| return found;
         }
         return null;
     }
@@ -817,6 +844,8 @@ pub const Interp = struct {
     pub fn lookupName(ip: *Interp, name: []const u8, env: *Env, span: Span) Error!Value {
         if (env.lookup(name)) |v| return v.value;
         if (builtins.find(name)) |n| return .{ .native = n };
+        if (builtins.findGroup(name)) |g| return .{ .group = g };
+        if (builtins.renamed(name)) |new| return ip.raise(span, "`{s}` is now `{s}`", .{ name, new });
         return ip.raise(span, "undefined variable `{s}`", .{name});
     }
 
@@ -864,6 +893,7 @@ pub const Interp = struct {
                 if (!c.lines) return .{ .str = out };
                 return linesOf(out);
             },
+            .capture => |cl| return exec.captureAll(ip, cl, env),
             .status => |cl| {
                 ip.status_depth += 1;
                 defer ip.status_depth -= 1;
@@ -1111,6 +1141,12 @@ pub const Interp = struct {
             return .{ .func = bound };
         }
         const obj = try ip.eval(obj_expr, env);
+        // A variable called `path` hides the group; say so rather than
+        // "string has no members".
+        if (obj_expr.kind == .ident and builtins.isGroup(obj_expr.kind.ident)) switch (obj) {
+            .group, .map, .object, .enum_type, .regex, .datetime => {},
+            else => return ip.raise(e.span, "a variable named `{s}` hides the built-in group of that name", .{obj_expr.kind.ident}),
+        };
         return ip.getMember(obj, name, e.span);
     }
 
@@ -1125,6 +1161,12 @@ pub const Interp = struct {
                 return ip.raise(span, "an enum value has only `name`, not `{s}`", .{name});
             },
             .map => |m| return m.get(name) orelse .null_,
+            .group => |g| {
+                if (g.members.get(name)) |v| return v;
+                if (g.private.contains(name)) return ip.raise(span, "`{s}` is not `pub` in module {s}", .{ name, g.name });
+                return ip.raise(span, "{s} {s} has no `{s}`", .{ if (g.module) "module" else "group", g.name, name });
+            },
+            .datetime => |d| return ip.dateField(d.*, name, span),
             .object => |o| {
                 if (o.fields.get(name)) |v| return v;
                 if (o.class.findMethod(name)) |m| {
@@ -1145,6 +1187,48 @@ pub const Interp = struct {
             },
             else => return ip.raise(span, "{s} has no members", .{obj.typeName()}),
         }
+    }
+
+    fn dateField(ip: *Interp, d: datetime.DateTime, name: []const u8, span: Span) Error!Value {
+        const Field = enum { year, month, day, hour, minute, second, nanosecond, offset, weekday, unix };
+        const field = std.meta.stringToEnum(Field, name) orelse return ip.raise(span, "a datetime has no `{s}`", .{name});
+        // A part the value does not have is null.
+        return switch (field) {
+            .year => if (d.hasDate()) .{ .int = d.year } else .null_,
+            .month => if (d.hasDate()) .{ .int = d.month } else .null_,
+            .day => if (d.hasDate()) .{ .int = d.day } else .null_,
+            .weekday => if (d.hasDate()) .{ .str = d.weekday() } else .null_,
+            .hour => if (d.hasTime()) .{ .int = d.hour } else .null_,
+            .minute => if (d.hasTime()) .{ .int = d.minute } else .null_,
+            .second => if (d.hasTime()) .{ .int = d.second } else .null_,
+            .nanosecond => if (d.hasTime()) .{ .int = d.nanosecond } else .null_,
+            .offset => if (d.kind == .zoned) .{ .int = d.offset } else .null_,
+            .unix => if (d.unix(lib.tzOf(ip))) |u| .{ .int = u } else .null_,
+        };
+    }
+
+    /// `+` and `-` with a datetime.
+    fn dateArithmetic(ip: *Interp, op: ast.BinOp, l: Value, r: Value, span: Span) Error!Value {
+        if (op == .sub and l == .datetime and r == .datetime) {
+            return .{ .float = datetime.difference(l.datetime.*, r.datetime.*, lib.tzOf(ip)) orelse
+                return ip.raise(span, "cannot compare a time of day with a date", .{}) };
+        }
+        const date, const other = if (l == .datetime) .{ l.datetime, r } else .{ r.datetime, l };
+        var seconds: f64 = switch (other) {
+            .int => |i| @floatFromInt(i),
+            .float => |f| f,
+            else => return ip.raise(span, "a datetime moves by a number of seconds, got {s}", .{other.typeName()}),
+        };
+        if (op == .sub) {
+            if (l != .datetime) return ip.raise(span, "cannot subtract a datetime from a number", .{});
+            seconds = -seconds;
+        }
+        const moved = datetime.move(date.*, seconds) catch |e| return ip.raise(span, "{s}", .{switch (e) {
+            error.NoDate => "a time of day has no date to move",
+            error.NotWholeDays => "a date moves by whole days (multiples of 86400 seconds)",
+            error.OutOfRange => "the time is outside the years 0 to 9999",
+        }});
+        return .{ .datetime = datetime.create(moved) };
     }
 
     fn evalCall(ip: *Interp, e: *const Expr, callee_e: *Expr, arg_es: []const *Expr, env: *Env) Error!Value {
@@ -1173,6 +1257,10 @@ pub const Interp = struct {
                 return b.native.call(ip, full, span);
             },
             .class => |c| return ip.instantiate(c, args, span),
+            .group => |g| {
+                if (std.mem.eql(u8, g.name, "time")) return ip.raise(span, "`time(fn)` is now `time.measure(fn)`", .{});
+                return ip.raise(span, "{s} is a {s}, not a function", .{ g.name, f.typeName() });
+            },
             else => return ip.raise(span, "{s} is not callable", .{f.typeName()}),
         }
     }
@@ -1280,6 +1368,16 @@ pub const Interp = struct {
                 }
             },
             .lt, .le, .gt, .ge => {
+                if (l == .datetime and r == .datetime) {
+                    const ord = datetime.order(l.datetime.*, r.datetime.*, lib.tzOf(ip)) orelse
+                        return ip.raise(span, "cannot compare a time of day with a date", .{});
+                    return .{ .bool_ = switch (op) {
+                        .lt => ord == .lt,
+                        .le => ord != .gt,
+                        .gt => ord == .gt,
+                        else => ord != .lt,
+                    } };
+                }
                 if (l == .str and r == .str) {
                     const ord = std.mem.order(u8, l.str, r.str);
                     return .{ .bool_ = switch (op) {
@@ -1340,6 +1438,7 @@ pub const Interp = struct {
             else => {},
         }
         // Arithmetic.
+        if ((op == .add or op == .sub) and (l == .datetime or r == .datetime)) return ip.dateArithmetic(op, l, r, span);
         if (l == .int and r == .int) {
             const a = l.int;
             const b = r.int;
