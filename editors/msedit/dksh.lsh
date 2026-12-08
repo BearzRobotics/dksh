@@ -1,0 +1,149 @@
+// Highlighting for the dksh shell language (https://github.com/BearzRobotics/dksh).
+// SPDX-License-Identifier: MIT
+//
+// dksh has a command mode and an expression mode. This is a line lexer, so it
+// only approximates that: a word where a command can start (the start of a
+// line, or after `|`, `&&`, `;`, `{`, `$(`) is shown as a command unless an
+// assignment, a call or a label follows it.
+
+#[display_name = "dksh"]
+#[path = "**/*.dksh"]
+pub fn dksh() {
+    if /\s+/ {}
+    yield other;
+    dksh_command_word();
+
+    until /$/ {
+        yield other;
+
+        if /#.*/ {
+            yield comment;
+        } else if /"""/ {
+            loop {
+                yield string;
+                if /\\.?/ {}
+                else if /\$(?:\{[^}]*\}|\([^)]*\)|[A-Za-z_]\w*)/ {
+                    yield variable;
+                }
+                else if /"""/ { yield string; break; }
+                yield string;
+                await input;
+            }
+        } else if /"/ {
+            loop {
+                yield string;
+                if /\\.?/ {}
+                else if /\$(?:\{[^}]*\}|\([^)]*\)|[A-Za-z_]\w*)/ {
+                    yield variable;
+                }
+                else if /"/ { yield string; break; }
+                yield string;
+                await input;
+            }
+        } else if /'/ {
+            loop {
+                if /'/ { yield string; break; }
+                yield string;
+                await input;
+            }
+        } else if /\|>/ {
+            yield keyword.other;
+            if /\s+/ {}
+            yield other;
+            dksh_command_word();
+        } else if /(?:\|\||&&|\||;|\{)\s*/ {
+            yield other;
+            dksh_command_word();
+        } else if /[$@]\(\s*/ {
+            yield other;
+            dksh_command_word();
+        } else if /(status|capture)\(\s*/ {
+            yield $1 as method;
+            yield other;
+            dksh_command_word();
+        } else if /\$\{[^}]*\}/ {
+            yield variable;
+        } else if /[$@][A-Za-z_][\w.]*/ {
+            yield variable;
+        } else if /(?:break|catch|continue|defer|else|finally|for|if|in|orelse|return|switch|try|while|yield)\>/ {
+            yield keyword.control;
+        } else if /fn\>/ {
+            yield keyword.other;
+            if /\s+([A-Za-z_]\w*)/ {
+                yield $1 as method;
+            }
+        } else if /(?:class|enum|extends)\>/ {
+            yield keyword.other;
+            if /\s+([A-Za-z_]\w*)/ {
+                yield $1 as storage.type;
+            }
+        } else if /(?:as|const|import|pub|subshell|var)\>/ {
+            yield keyword.other;
+        } else if /(?:true|false|null|self|super)\>/ {
+            yield constant.language;
+        } else if /(?:0x[\da-fA-F_]+|0b[01_]+|0o[0-7_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)\>/ {
+            if /\w+/ {
+                // Not a number after all, such as 3rd.
+            } else {
+                yield constant.numeric;
+            }
+        } else if /([A-Za-z_]\w*)\(/ {
+            yield $1 as method;
+        } else if /[A-Za-z0-9_]+#+/ {
+            // A '#' inside a word does not start a comment.
+        } else if /\w+/ {
+            // Gobble word characters to stay on word boundaries.
+        }
+
+        yield other;
+    }
+}
+
+// The word at a place where a command may start.
+fn dksh_command_word() {
+    if /defer\>/ {
+        yield keyword.control;
+        if /\s+([a-z][\w-]*) / {
+            yield $1 as method;
+        }
+    } else if /(?:break|catch|continue|else|finally|for|if|return|switch|try|while|yield)\>/ {
+        yield keyword.control;
+    } else if /fn\>/ {
+        yield keyword.other;
+        if /\s+([A-Za-z_]\w*)/ {
+            yield $1 as method;
+        }
+    } else if /enum\>/ {
+        yield keyword.other;
+        if /\s+([A-Za-z_]\w*)/ {
+            yield $1 as storage.type;
+        }
+        // Members on the same line are not commands.
+        if /\s*\{[^}]*\}/ {
+            yield other;
+        }
+    } else if /class\>/ {
+        yield keyword.other;
+        if /\s+([A-Za-z_]\w*)/ {
+            yield $1 as storage.type;
+        }
+    } else if /(?:const|import|pub|subshell|var)\>/ {
+        yield keyword.other;
+    } else if /test\s+"/ {
+        yield keyword.other;
+        loop {
+            if /"/ { yield string; break; }
+            yield string;
+            await input;
+        }
+    } else if /(?:true|false|null|self|super)\>/ {
+        yield constant.language;
+    } else if /[A-Za-z_][\w.]*(?:\s*(?:[-+*\/&|^]|<<|>>)?=|\s*(?:\+\+|--)|\[|:)/ {
+        // An assignment, an index, a label or a map key.
+        yield other;
+    } else if /([A-Za-z_][\w.]*)\(/ {
+        yield $1 as method;
+    } else if /(?:\.\.?\/|[A-Za-z_\/~])[\w.\/+-]*/ {
+        yield method;
+    }
+}
