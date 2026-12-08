@@ -1,0 +1,15 @@
+mine: wrapped
+/dev/null
+/dev/null
+/dev/null
+mine: hi
+plain
+PIPED
+captured
+echo
+cd
+/usr/bin/tr
+1
+127
+cd is a builtin
+/

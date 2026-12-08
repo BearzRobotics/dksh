@@ -1,0 +1,5 @@
+error: slice bound 3 out of range (length 2)
+ --> err_slice_range.dksh:2:12
+  |
+2 | print(a[1..3])
+  |            ^

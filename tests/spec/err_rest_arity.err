@@ -1,0 +1,5 @@
+error: f expects at least 1 argument(s), got 0
+ --> err_rest_arity.dksh:2:1
+  |
+2 | f()
+  | ^^^

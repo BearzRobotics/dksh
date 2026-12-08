@@ -1,0 +1,5 @@
+error: cannot assign into a slice: it is a copy
+ --> err_slice_assign.dksh:2:1
+  |
+2 | a[0..1][0] = 9
+  | ^

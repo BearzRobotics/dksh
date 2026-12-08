@@ -3,6 +3,12 @@
 ## Unreleased
 
 - Value pipe `|>`: `x |> f(a)` calls `f(x, a)` in-process; `|` is unchanged.
+- Rest parameters: `fn f(a, ...rest)`.
+- Arrow functions: `x => x * 2`, `(a, b) => a + b`.
+- Slices `x[a..b]`, `x[a..]`, `x[..b]` on arrays and strings, `for (i in a..b)`,
+  and `substr(s, start, length)`.
+- `command NAME` runs a built-in or program past a function of that name;
+  `command -v` and `-V`.
 - Relicensed from MIT to GPL-2.0-or-later (0.0.1 and 0.0.2 were released under MIT).
 - Requires Zig 0.17.1.
 - Regular expressions now come from regex-zig 0.8.0. Changes for scripts:

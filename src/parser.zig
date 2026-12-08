@@ -404,6 +404,12 @@ pub const Parser = struct {
                     p.pos += 2;
                     const iter = try p.parseExpr();
                     p.skipWs();
+                    var to: ?*Expr = null;
+                    if (p.startsWith("..")) {
+                        p.pos += 2;
+                        to = try p.parseExpr();
+                        p.skipWs();
+                    }
                     p.dec();
                     try p.expect(')');
                     p.nest += 1;
@@ -411,7 +417,7 @@ pub const Parser = struct {
                     p.dec();
                     const body = try p.parseBlock();
                     p.nest += 1;
-                    return .{ .span = p.span(start), .kind = .{ .for_in = .{ .name = id, .iter = iter, .body = body } } };
+                    return .{ .span = p.span(start), .kind = .{ .for_in = .{ .name = id, .iter = iter, .to = to, .body = body } } };
                 }
             }
             p.pos = save;
@@ -462,14 +468,22 @@ pub const Parser = struct {
         p.skipWs();
         while (p.peekc() != ')') {
             p.skipWs();
+            const rest = p.startsWith("...");
+            if (rest) p.pos += 3;
             const name = p.readIdent() orelse return p.fail(p.pos, "expected a parameter name", .{});
             p.skipWs();
             var def: ?*Expr = null;
             if (p.peekc() == '=') {
+                if (rest) return p.fail(p.pos, "`...{s}` cannot have a default", .{name});
                 p.pos += 1;
                 def = try p.parseExpr();
             }
-            list.append(mem.gpa, .{ .name = name, .default = def }) catch oom();
+            list.append(mem.gpa, .{ .name = name, .default = def, .rest = rest }) catch oom();
+            if (rest) {
+                p.skipWs();
+                if (p.peekc() == ',') return p.fail(p.pos, "`...{s}` must be the last parameter", .{name});
+                break;
+            }
             p.skipWs();
             if (p.peekc() == ',') {
                 p.pos += 1;
@@ -669,6 +683,7 @@ pub const Parser = struct {
             oplen = 2;
         }
         if (op) |o| {
+            if (insideSlice(target)) return p.fail(start, "cannot assign into a slice: it is a copy", .{});
             switch (target.kind) {
                 .ident, .member, .index => {},
                 else => return p.fail(start, "invalid assignment target", .{}),
@@ -686,6 +701,15 @@ pub const Parser = struct {
             else => return p.fail(start, "expression statement has no effect", .{}),
         }
         return .{ .span = p.span(start), .kind = .{ .expr = target } };
+    }
+
+    fn insideSlice(e: *const Expr) bool {
+        return switch (e.kind) {
+            .slice => true,
+            .index => |i| insideSlice(i.obj),
+            .member => |m| insideSlice(m.obj),
+            else => false,
+        };
     }
 
     // ------------------------------------------------------------ commands
@@ -1212,10 +1236,24 @@ pub const Parser = struct {
             } else if (c == '[') {
                 p.pos += 1;
                 p.nest += 1;
-                const idx = try p.parseExpr();
-                p.dec();
-                try p.expect(']');
-                e = p.newExpr(start, .{ .index = .{ .obj = e, .idx = idx } });
+                p.skipWs();
+                var lo: ?*Expr = null;
+                if (!p.startsWith("..")) lo = try p.parseExpr();
+                p.skipWs();
+                if (p.startsWith("..")) {
+                    p.pos += 2;
+                    p.skipWs();
+                    var hi: ?*Expr = null;
+                    if (p.peekc() != ']') hi = try p.parseExpr();
+                    if (lo == null and hi == null) return p.fail(p.pos, "a slice needs a start or an end", .{});
+                    p.dec();
+                    try p.expect(']');
+                    e = p.newExpr(start, .{ .slice = .{ .obj = e, .lo = lo, .hi = hi } });
+                } else {
+                    p.dec();
+                    try p.expect(']');
+                    e = p.newExpr(start, .{ .index = .{ .obj = e, .idx = lo.? } });
+                }
             } else if (c == '.' and isIdentStart(p.at(1))) {
                 p.pos += 1;
                 const name = p.readIdent().?;
@@ -1250,6 +1288,15 @@ pub const Parser = struct {
                 return p.newExpr(start, .{ .str = parts });
             },
             '(' => {
+                if (p.atArrowParams()) {
+                    p.pushScope();
+                    defer p.popScope();
+                    const params = try p.parseParams();
+                    for (params) |prm| p.declare(prm.name);
+                    p.skipWs();
+                    p.pos += 2; // `=>`
+                    return p.parseArrowBody(start, params);
+                }
                 p.pos += 1;
                 p.nest += 1;
                 const e = try p.parseExpr();
@@ -1313,9 +1360,77 @@ pub const Parser = struct {
                 p.pos = start;
                 return p.fail(start, "unexpected keyword `{s}` in expression", .{id});
             }
+            const after_id = p.pos;
+            p.skipWs();
+            if (p.startsWith("=>")) {
+                p.pos += 2;
+                p.pushScope();
+                defer p.popScope();
+                p.declare(id);
+                const params = mem.gpa.alloc(ast.Param, 1) catch oom();
+                params[0] = .{ .name = id, .default = null };
+                return p.parseArrowBody(start, params);
+            }
+            p.pos = after_id;
             return p.newExpr(start, .{ .ident = id });
         }
         return p.fail(p.pos, "unexpected '{c}', expected an expression", .{c});
+    }
+
+    /// At a `(`: does it open the parameter list of an arrow function? True
+    /// when the matching `)` is followed by `=>`. The first tokens are checked
+    /// before scanning, so ordinary parentheses cost nothing.
+    fn atArrowParams(p: *Parser) bool {
+        const save = p.pos;
+        defer p.pos = save;
+        p.pos += 1;
+        p.skipNewlines();
+        if (!p.startsWith("...") and p.peekc() != ')') {
+            if (p.readIdent() == null) return false;
+            p.skipNewlines();
+            switch (p.peekc()) {
+                ',', ')', '=' => {},
+                else => return false,
+            }
+        }
+        var depth: u32 = 1;
+        while (p.pos < p.src.len) : (p.pos += 1) {
+            switch (p.src[p.pos]) {
+                '(', '[', '{' => depth += 1,
+                ')', ']', '}' => {
+                    depth -= 1;
+                    if (depth == 0) break;
+                },
+                '"', '\'' => |q| {
+                    p.pos += 1;
+                    while (p.pos < p.src.len and p.src[p.pos] != q) : (p.pos += 1) {
+                        if (q == '"' and p.src[p.pos] == '\\') p.pos += 1;
+                    }
+                    if (p.pos >= p.src.len) return false;
+                },
+                '#' => while (p.pos + 1 < p.src.len and p.src[p.pos + 1] != '\n') {
+                    p.pos += 1;
+                },
+                else => {},
+            }
+        }
+        if (p.pos >= p.src.len) return false;
+        p.pos += 1;
+        p.skipWs();
+        return p.startsWith("=>");
+    }
+
+    /// The expression after `=>`; the function returns its value.
+    fn parseArrowBody(p: *Parser, start: usize, params: []const ast.Param) ParseError!*Expr {
+        p.skipNewlines();
+        if (p.eof()) return p.fail(p.pos, "unexpected end of input after `=>`", .{});
+        const body_start = p.pos;
+        const value = try p.parseExpr();
+        const body = mem.gpa.alloc(Stmt, 1) catch oom();
+        body[0] = .{ .span = p.span(body_start), .kind = .{ .return_ = value } };
+        const d = mem.gpa.create(ast.FnDecl) catch oom();
+        d.* = .{ .span = p.span(start), .name = "", .params = params, .body = body };
+        return p.newExpr(start, .{ .fn_ = d });
     }
 
     fn parseMapLiteral(p: *Parser) ParseError!*Expr {
@@ -1471,6 +1586,16 @@ test "parser: undeclared assignment is an error, not a command" {
     try std.testing.expect(std.mem.indexOf(u8, diag.message, "var x = 5") != null);
 }
 
+test "parser: arrows, slices, ranges and rest parameters" {
+    const stmts = try parseOk("var f = (a, ...b) => b[1..]\nfor (i in 0..3) { }\nvar g = (1 + 2)");
+    const f = stmts[0].kind.var_decl.init.kind.fn_;
+    try std.testing.expect(f.params.len == 2 and f.params[1].rest);
+    try std.testing.expect(f.body[0].kind.return_.?.kind == .slice);
+    try std.testing.expect(stmts[1].kind.for_in.to != null);
+    try std.testing.expect(stmts[2].kind.var_decl.init.kind == .binary);
+    try std.testing.expectError(error.Parse, parseOk("var a = [1]\nvar b = a[..]"));
+}
+
 test "parser: operator precedence" {
     const stmts = try parseOk("var r = 1 + 2 * 3 == 7 && true");
     const e = stmts[0].kind.var_decl.init;
@@ -1521,7 +1646,7 @@ fn fuzzOne(_: void, smith: *std.testing.Smith) anyerror!void {
 
 test "parser: fuzz (never crashes or hangs)" {
     try std.testing.fuzz({}, fuzzOne, .{ .corpus = &.{
-        "if (x) {", "echo $(", "\"\"\"abc", "fn f(a, b = ", "class A extends {", "a | | b", "echo > ", "for (;;) {}",
+        "if (x) {", "echo $(", "\"\"\"abc", "fn f(a, b = ", "class A extends {", "x => ", "(a, b = \"(\") => a", "(a, ...b) =>", "a[1..", "a[..]", "for (i in 0..", "fn f(...", "a | | b", "echo > ", "for (;;) {}",
         "var x = {a: [1, {b: $(echo hi)}]}", "echo \"${", "@(", "try { } catch (", "import \"a\" as",
     } });
 }

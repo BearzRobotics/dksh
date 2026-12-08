@@ -251,6 +251,22 @@ pub const Interp = struct {
             },
             .for_in => |f| {
                 const it = try ip.eval(f.iter, env);
+                if (f.to) |to_expr| {
+                    const end = try ip.eval(to_expr, env);
+                    if (it != .int) return ip.raise(f.iter.span, "a range needs ints, got {s}", .{it.typeName()});
+                    if (end != .int) return ip.raise(to_expr.span, "a range needs ints, got {s}", .{end.typeName()});
+                    var n = it.int;
+                    while (n < end.int) : (n += 1) {
+                        const scope = Env.create(env);
+                        scope.declare(f.name, .{ .int = n }, false);
+                        ip.execStmts(f.body, scope) catch |e| switch (e) {
+                            error.Break => break,
+                            error.Continue => continue,
+                            else => return e,
+                        };
+                    }
+                    return;
+                }
                 switch (it) {
                     .array => |arr| {
                         var i: usize = 0;
@@ -426,6 +442,15 @@ pub const Interp = struct {
         var i = idx.int;
         if (i < 0) i += @intCast(len);
         if (i < 0 or i >= len) return ip.raise(span, "index {d} out of range (length {d})", .{ idx.int, len });
+        return @intCast(i);
+    }
+
+    /// A slice bound: 0 to `len` inclusive; negative counts from the end.
+    pub fn sliceBound(ip: *Interp, len: usize, v: Value, span: Span) Error!usize {
+        if (v != .int) return ip.raise(span, "slice bounds must be ints, got {s}", .{v.typeName()});
+        var i = v.int;
+        if (i < 0) i +|= @intCast(len);
+        if (i < 0 or i > len) return ip.raise(span, "slice bound {d} out of range (length {d})", .{ v.int, len });
         return @intCast(i);
     }
 
@@ -625,6 +650,24 @@ pub const Interp = struct {
                     else => return ip.raise(e.span, "cannot index {s}", .{obj.typeName()}),
                 }
             },
+            .slice => |sl| {
+                const obj = try ip.eval(sl.obj, env);
+                const len = switch (obj) {
+                    .array => |arr| arr.items.items.len,
+                    .str => |s| s.len,
+                    else => return ip.raise(e.span, "cannot slice {s}", .{obj.typeName()}),
+                };
+                const lo = if (sl.lo) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else 0;
+                const hi = if (sl.hi) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else len;
+                if (lo > hi) return ip.raise(e.span, "slice start {d} is after its end {d}", .{ lo, hi });
+                if (obj == .str) return .{ .str = obj.str[lo..hi] };
+                // The list may have shrunk while the bounds were evaluated.
+                const items = obj.array.items.items;
+                if (hi > items.len) return ip.raise(e.span, "slice end {d} out of range (length {d})", .{ hi, items.len });
+                const out = Value.newArray();
+                out.items.appendSlice(mem.gpa, items[lo..hi]) catch @panic("out of memory");
+                return .{ .array = out };
+            },
             .member => |m| return ip.evalMember(e, m.obj, m.name, env),
             .fn_ => |d| {
                 const f = mem.gpa.create(value.Func) catch @panic("out of memory");
@@ -730,14 +773,17 @@ pub const Interp = struct {
     }
 
     pub fn callFunc(ip: *Interp, f: *value.Func, self_obj: ?*value.Object, args: []const Value, span: Span) Error!Value {
-        const params = f.decl.params;
+        const all = f.decl.params;
+        const has_rest = all.len > 0 and all[all.len - 1].rest;
+        const params = if (has_rest) all[0 .. all.len - 1] else all;
         var required: usize = 0;
         for (params) |p| {
             if (p.default == null) required += 1;
         }
-        if (args.len < required or args.len > params.len) {
+        if (args.len < required or (!has_rest and args.len > params.len)) {
             const name = if (f.decl.name.len > 0) f.decl.name else "function";
-            return ip.raise(span, "{s} expects {s} argument(s), got {d}", .{ name, if (required == params.len) mem.print("{d}", .{required}) else mem.print("{d} to {d}", .{ required, params.len }), args.len });
+            const wanted = if (has_rest) mem.print("at least {d}", .{required}) else if (required == params.len) mem.print("{d}", .{required}) else mem.print("{d} to {d}", .{ required, params.len });
+            return ip.raise(span, "{s} expects {s} argument(s), got {d}", .{ name, wanted, args.len });
         }
         if (ip.depth >= max_depth) return ip.raise(span, "stack overflow: calls nested more than {d} deep", .{max_depth});
         ip.depth += 1;
@@ -750,6 +796,11 @@ pub const Interp = struct {
         for (params, 0..) |p, i| {
             const v: Value = if (i < args.len) args[i] else try ip.eval(p.default.?, scope);
             scope.declare(p.name, v, false);
+        }
+        if (has_rest) {
+            const rest = Value.newArray();
+            if (args.len > params.len) rest.items.appendSlice(mem.gpa, args[params.len..]) catch @panic("out of memory");
+            scope.declare(all[all.len - 1].name, .{ .array = rest }, false);
         }
         ip.ret = .null_;
         ip.execStmts(f.decl.body, scope) catch |e| switch (e) {

@@ -13,16 +13,17 @@ statement    = varDecl | assignment | ifStmt | whileStmt | forStmt | fnDecl
 varDecl      = ( "var" | "const" ) , name , "=" , expr ;
 assignment   = lvalue , ( "=" | "+=" | "-=" | "*=" | "/=" ) , expr
              | lvalue , ( "++" | "--" ) ;
-lvalue       = name , { "." name | "[" expr "]" } ;
+lvalue       = name , { "." name | "[" expr "]" } ;               (* never inside a slice *)
 callStmt     = name , "(" , [ args ] , ")" , { postfix } ;       (* name( with no space *)
 
 ifStmt       = "if" , condition , block , { "else" "if" , condition , block } , [ "else" , block ] ;
 whileStmt    = "while" , condition , block ;
 condition    = "(" , expr , ")"  |  commandList ;                (* a "{" word ends the command *)
-forStmt      = "for" , "(" , ( name "in" expr
+forStmt      = "for" , "(" , ( name "in" expr [ ".." expr ]
                              | [ varDecl | assignment ] ";" [ expr ] ";" [ assignment ] ) , ")" , block ;
 fnDecl       = "fn" , name , "(" , [ params ] , ")" , block ;
-params       = param , { "," , param } ;
+params       = param , { "," , param } , [ "," , restParam ] | restParam ;
+restParam    = "..." , name ;
 param        = name , [ "=" , expr ] ;
 classDecl    = "class" , name , [ "extends" , name ] , "{" , { classMember , { terminator } } , "}" ;
 classMember  = "var" , name , "=" , expr | fnDecl ;
@@ -52,12 +53,14 @@ binary       = unary , { binop , unary } ;                          (* precedenc
 binop        = "||" | "&&" | "==" | "!=" | "=~" | "!~" | "<" | "<=" | ">" | ">="
              | "in" | "+" | "-" | "*" | "/" | "%" ;
 unary        = ( "!" | "-" ) , unary | postfix ;
-postfix      = primary , { "(" [ args ] ")" | "[" expr "]" | "." name } ;
+postfix      = primary , { "(" [ args ] ")" | "[" expr "]" | "[" slice "]" | "." name } ;
+slice        = expr ".." [ expr ] | ".." expr ;
 args         = expr , { "," , expr } ;
 primary      = number | string | name | "true" | "false" | "null"
              | "[" [ args ] "]" | "{" [ mapEntry , { "," , mapEntry } ] "}"
-             | "(" expr ")" | "fn" "(" [ params ] ")" block
+             | "(" expr ")" | "fn" "(" [ params ] ")" block | arrow
              | "$(" commandList ")" | "@(" commandList ")" | "status(" commandList ")" ;
+arrow        = ( name | "(" [ params ] ")" ) , "=>" , expr ;        (* "{" after "=>" is a map *)
 mapEntry     = ( name | expr ) , ":" , expr ;                       (* bare names are strings *)
 
 number       = int | float ;

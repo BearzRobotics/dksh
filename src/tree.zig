@@ -125,6 +125,21 @@ fn exprNode(e: *const ast.Expr) *Node {
             n.add(exprNode(i.idx));
             return n;
         },
+        .slice => |sl| {
+            const n = node("slice", .{});
+            n.add(exprNode(sl.obj));
+            if (sl.lo) |x| {
+                const k = node("from", .{});
+                k.add(exprNode(x));
+                n.add(k);
+            }
+            if (sl.hi) |x| {
+                const k = node("to", .{});
+                k.add(exprNode(x));
+                n.add(k);
+            }
+            return n;
+        },
         .member => |m| {
             const n = node(".{s}", .{m.name});
             n.add(exprNode(m.obj));
@@ -242,7 +257,7 @@ fn fnNode(d: *const ast.FnDecl, label: []const u8) *Node {
     if (d.params.len > 0) {
         const ps = node("params", .{});
         for (d.params) |p| {
-            const k = node("{s}", .{p.name});
+            const k = node("{s}{s}", .{ if (p.rest) "..." else "", p.name });
             if (p.default) |def| {
                 const dn = node("default", .{});
                 dn.add(exprNode(def));
@@ -286,6 +301,11 @@ fn stmtNode(s: *const ast.Stmt) *Node {
         .for_in => |f| blk: {
             const k = node("for {s} in", .{f.name});
             k.add(exprNode(f.iter));
+            if (f.to) |t| {
+                const upto = node("up to", .{});
+                upto.add(exprNode(t));
+                k.add(upto);
+            }
             k.add(blockNode("body", f.body));
             break :blk k;
         },

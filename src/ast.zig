@@ -44,6 +44,8 @@ pub const Expr = struct {
         ternary: struct { c: *Expr, a: *Expr, b: *Expr },
         call: struct { callee: *Expr, args: []const *Expr },
         index: struct { obj: *Expr, idx: *Expr },
+        /// `obj[lo..hi]`, `obj[lo..]` or `obj[..hi]`: a copy of that part.
+        slice: struct { obj: *Expr, lo: ?*Expr, hi: ?*Expr },
         member: struct { obj: *Expr, name: []const u8 },
         fn_: *FnDecl,
         /// `$(cmd)` (lines=false) or `@(cmd)` (lines=true).
@@ -107,7 +109,8 @@ pub const CommandList = struct {
 
 // ----------------------------------------------------------------- statements
 
-pub const Param = struct { name: []const u8, default: ?*Expr };
+/// `rest` is `...name`, always last: an array of the remaining arguments.
+pub const Param = struct { name: []const u8, default: ?*Expr, rest: bool = false };
 
 pub const FnDecl = struct {
     span: Span,
@@ -142,7 +145,8 @@ pub const Stmt = struct {
         assign: struct { target: *Expr, op: AssignOp, value: ?*Expr },
         if_: struct { cond: Cond, then: []const Stmt, else_: ?[]const Stmt },
         while_: struct { cond: Cond, body: []const Stmt },
-        for_in: struct { name: []const u8, iter: *Expr, body: []const Stmt },
+        /// `to` is set for `for (i in a..b)`; `iter` is then the start.
+        for_in: struct { name: []const u8, iter: *Expr, to: ?*Expr = null, body: []const Stmt },
         for_c: struct { init: ?*const Stmt, cond: ?*Expr, step: ?*const Stmt, body: []const Stmt },
         fn_decl: *FnDecl,
         class_decl: *ClassDecl,

@@ -285,6 +285,11 @@ pub fn complete(ip: *Interp, text: []const u8, cursor: usize) ?editor.Completion
     }
 
     const word = if (info.quote == 0) unescapeWord(raw) else raw;
+    // `command NAME`: the second word is a command name too.
+    if (!info.command_position) {
+        const before = std.mem.trim(u8, text[info.cmd_start..info.start], " \t\n\"'");
+        if (std.mem.eql(u8, before, "command")) info.command_position = true;
+    }
     if (!info.command_position) {
         if (userCompletion(ip, &c, text, info, word)) {
             std.mem.sort(Item, c.items.items, {}, lessItem);

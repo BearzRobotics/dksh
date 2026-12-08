@@ -198,10 +198,10 @@ varDecl     = ( "var" | "const" ) name "=" expr ;
 ifStmt      = "if" condition block { "else" "if" condition block } [ "else" block ] ;
 whileStmt   = "while" condition block ;
 condition   = "(" expr ")" | commandList ;       (* expression or command status *)
-forStmt     = "for" "(" ( name "in" expr
+forStmt     = "for" "(" ( name "in" expr [ ".." expr ]
                         | [ varDecl ] ";" [ expr ] ";" [ expr ] ) ")" block ;
 fnDecl      = "fn" name "(" [ params ] ")" block ;
-params      = param { "," param } ;
+params      = param { "," param } [ "," "..." name ] | "..." name ;
 param       = name [ "=" expr ] ;
 tryStmt     = "try" block "catch" "(" name ")" block ;
 
@@ -294,6 +294,12 @@ greet Dakota Howdy | tr a-z A-Z           # called as a command
   whatever it prints, and its exit status is 0 unless it raises an error.
   This is what lets functions sit in pipelines.
 - Functions are closures and can be stored in variables, arrays and maps.
+- A last parameter written `...name` collects the remaining arguments into
+  an array.
+- An arrow is a short anonymous function that returns one expression:
+  `x => x * 2`, `(a, b) => a + b`.
+- `command NAME ...` runs the built-in or program NAME, skipping functions, so
+  a function can wrap a command of the same name.
 
 ### 5.8 Errors
 
@@ -408,7 +414,7 @@ From highest to lowest precedence:
 
 | Operators | Associativity |
 |---|---|
-| `()` call, `[]` index, `.` member | left |
+| `()` call, `[]` index and slice, `.` member | left |
 | `!`, unary `-` | right |
 | `*`, `/`, `%` | left |
 | `+`, `-` | left |
@@ -556,7 +562,13 @@ locale-independent defaults). dksh installs a default one from
 These run inside the shell process, because they change its state:
 
 `cd`, `exit`, `source`, `jobs`, `fg`, `bg`, `wait`, `disown`, `exec`,
-`history`, `type` (shows whether a name is a function, builtin or file).
+`history`, `type` (shows whether a name is a function, builtin or file),
+`command` (`command NAME ...` skips functions; `-v` and `-V` say what NAME is).
+
+A slice `x[a..b]`, `x[a..]` or `x[..b]` copies part of an array or string. The
+end is not included, negative bounds count from the end, and a bound outside
+the value is an error. `x[a..][0..n]` takes `n` items from `a`. `for (i in
+a..b)` counts from `a` up to, not including, `b`.
 
 ### 7.2 Standard library
 
@@ -570,7 +582,7 @@ rest of the language.
 | Input | `readLine(prompt = "")`, `readPassword(prompt = "")` |
 | Types | `type(v)`, `int(v)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)` |
-| Strings | `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)` |
+| Strings | `substr(s, start, length)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `baseName(p)`, `dirName(p)`, `glob(pattern)` |
 | System | `cwd()`, `hostName()`, `pid()`, `shortPath(p)`, `date(format = "%Y-%m-%d %H:%M:%S")`, `exit(status = 0)`, `error(message)`, `status(cmd)` |
 | Processes and time | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `now()`, `time(fn)`, `trap(sig, fn)` |

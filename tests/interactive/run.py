@@ -129,6 +129,12 @@ try:
     open(home + "/.config/dksh/dkshrc.dksh", "w").write('fn prompt() { return "PS> " }\n')
     s = start(home)
 
+    out = run(s, "command umas\t\r")
+    check("completes a command name after `command`", "command umask" in out, out)
+    run(s, "var twice = n =>\r")
+    run(s, "n * 2\r")
+    check("an arrow continues on the next line", "14" in run(s, "print(twice(7))\r"))
+
     # Autosuggestion, highlighting, per-command completion
     run(s, "echo suggestion-source-line\r")
     out = run(s, "echo sugg")

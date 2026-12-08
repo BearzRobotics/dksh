@@ -1,0 +1,2 @@
+var s = "abc"
+print(substr(s, 1, 3))

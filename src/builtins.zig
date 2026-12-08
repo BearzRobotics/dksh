@@ -40,6 +40,7 @@ const commands = [_]Command{
     .{ .name = "exec", .run = cmdExec },
     .{ .name = "history", .run = cmdHistory },
     .{ .name = "type", .run = cmdType },
+    .{ .name = "command", .run = cmdCommand },
     .{ .name = "umask", .run = cmdUmask },
     .{ .name = "ulimit", .run = cmdUlimit },
 };
@@ -298,6 +299,31 @@ fn cmdType(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     return status;
 }
 
+/// `command -v NAME` and `-V NAME`. Running a command (`command NAME ...`) is
+/// handled when the command is resolved (exec.zig), so it never gets here.
+fn cmdCommand(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    if (argv.len < 2) return 0;
+    const verbose = std.mem.eql(u8, argv[1], "-V");
+    if (!verbose and !std.mem.eql(u8, argv[1], "-v")) {
+        return ip.raise(span, "command: unknown option {s} (use -v, -V or --)", .{argv[1]});
+    }
+    var status: u8 = 0;
+    for (argv[2..]) |name| {
+        const is_func = if (ip.globals.lookup(name)) |v| v.value == .func else false;
+        if (is_func) {
+            sys.write(1, if (verbose) mem.print("{s} is a function\n", .{name}) else mem.print("{s}\n", .{name}));
+        } else if (findCommand(name) != null) {
+            sys.write(1, if (verbose) mem.print("{s} is a builtin\n", .{name}) else mem.print("{s}\n", .{name}));
+        } else if (findExecutable(ip, name)) |path| {
+            sys.write(1, if (verbose) mem.print("{s} is {s}\n", .{ name, path }) else mem.print("{s}\n", .{path}));
+        } else {
+            if (verbose) errOut("command: {s}: not found\n", .{name});
+            status = 1;
+        }
+    }
+    return status;
+}
+
 // ========================================================= standard library
 
 fn native(comptime name: []const u8, comptime min: u8, comptime max: u8, comptime f: value.NativeFn) value.Native {
@@ -328,6 +354,7 @@ const natives = [_]value.Native{
     native("sort", 1, 2, nSort),
     native("map", 2, 2, nMap),
     native("filter", 2, 2, nFilter),
+    native("substr", 3, 3, nSubstr),
     native("split", 2, 2, nSplit),
     native("join", 2, 2, nJoin),
     native("trim", 1, 1, nTrim),
@@ -654,6 +681,16 @@ fn nFilter(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 // ----------------------------------------------------------------- strings
+
+/// `substr(s, start, length)`: the same as `s[start..][0..length]`.
+fn nSubstr(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "first argument");
+    const start = try ip.sliceBound(s.len, args[1], span);
+    if (args[2] != .int) return ip.raise(span, "substr() length must be an int, got {s}", .{args[2].typeName()});
+    const n = args[2].int;
+    if (n < 0 or n > s.len - start) return ip.raise(span, "substr() length {d} out of range ({d} left after the start)", .{ n, s.len - start });
+    return .{ .str = s[start..][0..@intCast(n)] };
+}
 
 fn nSplit(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[0], span, "first argument");

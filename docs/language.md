@@ -400,6 +400,25 @@ get characters:
 print(split("héé", ""))        # ["h", "é", "é"]
 ```
 
+### Slices
+
+A slice copies part of a string or an array. The end is not included.
+
+```dksh
+var s = "abcde"
+print(s[1..3])                  # bc
+print(s[2..])                   # cde
+print(s[..2])                   # ab
+print(s[..-1])                  # abcd      (negative counts from the end)
+print(s[1..][0..3])             # bcd       (start 1, length 3)
+print(substr(s, 1, 3))          # bcd       (the same, as a function)
+print([10, 20, 30, 40][1..3])   # [20, 30]
+```
+
+A bound outside the value, or a start after the end, is an error. A slice is a
+new value, so assigning into one (`a[0..2][0] = 1`) is rejected. String slices
+count bytes, as indexing does.
+
 ---
 
 ## Operators
@@ -561,11 +580,17 @@ for (item in ["a", "b", "c"]) { printf("%s ", item) }       # a b c
 print()
 for (var i = 0; i < 3; i++) { printf("%d ", i) }            # 0 1 2
 print()
+for (i in 0..3) { printf("%d ", i) }                        # 0 1 2
+print()
 for (var k = 10; k > 0; k -= 4) { printf("%d ", k) }        # 10 6 2
 print()
 for (f in glob("/etc/*.conf")) { print(baseName(f)) }
 for (line in @(ls /etc)) { echo "entry: $line" }
 ```
+
+`for (i in a..b)` counts from `a` up to, not including, `b`. Both must be ints;
+if `b` is not above `a` the loop does not run. A range exists only here and in
+slices: it is not a value.
 
 `break` and `continue` work in all loops.
 
@@ -594,6 +619,29 @@ fn later() { return hoisted() }
 fn hoisted() { return "ok" }
 print(later())                      # ok
 ```
+
+### Any number of arguments
+
+A last parameter written `...name` collects the remaining arguments into an
+array, which may be empty.
+
+```dksh
+fn tag(name, ...rest) { return "${name}: ${join(rest, " ")}" }
+print(tag("a", "b", "c"))           # a: b c
+```
+
+### Arrow functions
+
+An arrow is a short anonymous function that returns one expression.
+
+```dksh
+print(map([1, 2, 3], x => x * x))                   # [1, 4, 9]
+print(filter([1, 2, 3, 4], x => x % 2 == 0))        # [2, 4]
+print(sort([2, 3, 1], (a, b) => b - a))             # [3, 2, 1]
+```
+
+The body is always an expression, so `x => {name: x}` returns a map. For
+statements, write `fn(x) { ... }`.
 
 ### Closures
 
@@ -819,6 +867,7 @@ If the captured command fails, the failure is an error (except inside
 | `exec cmd args...` | replace the shell with `cmd` |
 | `history` | print the command history |
 | `type name...` | say whether a name is a function, builtin or file |
+| `command name args...` | run the built-in or program, skipping functions; `command -v name` prints what would run (status 1 if nothing), `-V` describes it |
 | `umask [mode]` | show or set the file creation mask (octal) |
 | `ulimit [-HS] [-a] [-cdflmnstuv] [n\|unlimited]` | show or set resource limits (units as in bash; no flag sets both soft and hard) |
 
@@ -832,6 +881,12 @@ umask 027
 
 Resolution order for the first word: user function, then built-in command,
 then an executable found in `PATH` (or the path given if it contains `/`).
+`command` skips the first step, so a function can wrap a command of its own
+name:
+
+```dksh
+fn ls(...args) { command ls --color=auto @args }
+```
 
 ---
 
@@ -1267,6 +1322,7 @@ var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh
 
 | Function | Description |
 |---|---|
+| `substr(s, start, length)` | `length` bytes from `start`; negative `start` counts from the end |
 | `split(s, sep)` | array of pieces; `sep = ""` splits into characters |
 | `join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
 | `trim(s)` | strip leading and trailing whitespace |
@@ -1546,7 +1602,8 @@ fn prompt() { return "${shortPath(cwd())} > " }
 ```
 
 There are no aliases; functions do the same job and take arguments:
-`ll /etc`, `mkcd a/b/c`, `up 2`.
+`ll /etc`, `mkcd a/b/c`, `up 2`. What an alias such as `ls='ls --color=auto'`
+does is written `fn ls(...args) { command ls --color=auto @args }`.
 
 ### History
 
@@ -1717,7 +1774,7 @@ stable; they are for debugging the language itself.
 | `f() { echo $1; }` | `fn f(a) { print(a) }` |
 | `trap 'rm $f' EXIT` | `trap("EXIT", fn(s) { rm -f $f })` |
 | `(cd /tmp; ls)` | `subshell { cd /tmp; ls }` |
-| `alias ll='ls -l'` | `fn ll(dir = ".") { ls -l $dir }` |
+| `alias ll='ls -l'` | `fn ll(...args) { ls -l @args }` |
 | `cat <<EOF ... EOF` | `cat <<< "..."` with a multi-line string |
 | `echo foo >&2` | `printErr("foo")` |
 | `a{1,2}.txt` | not supported; build the list: `["a1.txt", "a2.txt"]` |

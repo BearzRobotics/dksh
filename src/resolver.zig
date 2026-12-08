@@ -122,6 +122,7 @@ const Resolver = struct {
             },
             .for_in => |f| {
                 r.expr(f.iter);
+                if (f.to) |t| r.expr(t);
                 r.push(&.{});
                 r.declare(f.name, s.span);
                 r.block(f.body);
@@ -272,6 +273,11 @@ const Resolver = struct {
             .index => |i| {
                 r.expr(i.obj);
                 r.expr(i.idx);
+            },
+            .slice => |sl| {
+                r.expr(sl.obj);
+                if (sl.lo) |x| r.expr(x);
+                if (sl.hi) |x| r.expr(x);
             },
             .member => |m| r.expr(m.obj),
             .fn_ => |d| r.function(d, false),

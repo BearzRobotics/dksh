@@ -1,0 +1,17 @@
+fn ls(...args) { echo "wrapped"; command ls @args }
+ls /dev/null
+command ls /dev/null
+command -- ls /dev/null
+fn echo(...args) { command echo "mine:" @args }
+echo hi
+command echo plain
+command echo piped | tr a-z A-Z
+var out = $(command echo captured)
+command echo $out
+command -v echo cd tr
+print(status(command -v nosuchprogram))
+print(status(command nosuchprogram))
+command -V cd
+command cd /
+command pwd
+command

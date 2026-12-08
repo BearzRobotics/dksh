@@ -121,5 +121,6 @@ the program behind a function or stage of the same name.
 2. The lazy sequence type (streaming).
 3. Commands as sources of `|>`, description files, `$( )` records.
 4. The `.field` form and the first wave of stages.
-5. Table output by default at the prompt. Options
-are passed as a map; there are no named arguments.
+5. Table output by default at the prompt.
+
+Step 1 is implemented (branch `language-step1`).

@@ -106,6 +106,15 @@ fn expr(o: *Out, e: *const ast.Expr) void {
             expr(o, i.idx);
             w(o, ")", .{});
         },
+        .slice => |sl| {
+            w(o, "(slice ", .{});
+            expr(o, sl.obj);
+            o.append(mem.gpa, ' ') catch {};
+            if (sl.lo) |x| expr(o, x);
+            w(o, "..", .{});
+            if (sl.hi) |x| expr(o, x);
+            w(o, ")", .{});
+        },
         .member => |m| {
             w(o, "(. ", .{});
             expr(o, m.obj);
@@ -243,6 +252,10 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
         .for_in => |f| {
             w(o, "(for {s} in ", .{f.name});
             expr(o, f.iter);
+            if (f.to) |t| {
+                w(o, " .. ", .{});
+                expr(o, t);
+            }
             w(o, "\n", .{});
             block(o, f.body, depth + 1);
             pad(o, depth);
@@ -265,7 +278,7 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
             w(o, "(fn {s}(", .{d.name});
             for (d.params, 0..) |p, i| {
                 if (i > 0) w(o, ", ", .{});
-                w(o, "{s}", .{p.name});
+                w(o, "{s}{s}", .{ if (p.rest) "..." else "", p.name });
                 if (p.default) |def| {
                     w(o, "=", .{});
                     expr(o, def);

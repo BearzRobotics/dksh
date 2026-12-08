@@ -189,6 +189,11 @@ fn traceCommand(argv: []const []const u8) void {
     sys.write(2, line.items);
 }
 
+fn isFunction(env: *Env, name: []const u8) bool {
+    const v = env.lookup(name) orelse return false;
+    return v.value == .func;
+}
+
 fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
     _ = strict; // kept for callers; a missing command no longer depends on it
     var argv: std.ArrayList([]const u8) = .empty;
@@ -224,12 +229,27 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
     }
 
     if (argv.items.len == 0) return ip.raise(cmd.span, "empty command", .{});
-    const name = argv.items[0];
+    // `command NAME ...` runs the builtin or program, skipping functions. A
+    // user function called `command` still wins, as any function does.
+    var args: []const []const u8 = argv.items;
+    var skip_funcs = false;
+    while (args.len > 1 and std.mem.eql(u8, args[0], "command") and !isFunction(env, "command")) {
+        if (std.mem.eql(u8, args[1], "--")) {
+            if (args.len == 2) break;
+            args = args[2..];
+        } else if (args[1].len > 0 and args[1][0] == '-') {
+            break; // `command -v` and friends: the builtin handles them
+        } else args = args[1..];
+        skip_funcs = true;
+    }
+    const name = args[0];
     if (name.len == 0) return ip.raise(cmd.words[0].span, "empty command name", .{});
 
     var target: Target = .missing;
-    if (env.lookup(name)) |v| {
-        if (v.value == .func) target = .{ .func = v.value.func };
+    if (!skip_funcs) {
+        if (env.lookup(name)) |v| {
+            if (v.value == .func) target = .{ .func = v.value.func };
+        }
     }
     if (target == .missing) {
         if (builtins.findCommand(name)) |b| target = .{ .builtin = b };
@@ -245,7 +265,7 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
         return ip.raiseStatus(cmd.words[0].span, 127, "command not found: {s}", .{name});
     }
     if (ip.trace) traceCommand(argv.items);
-    return .{ .span = cmd.span, .argv = argv.items, .target = target, .redirs = redirs.items };
+    return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs.items };
 }
 
 // --------------------------------------------------------------- redirection
