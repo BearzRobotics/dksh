@@ -729,7 +729,7 @@ name hides it (`-n` warns).
 | `sys` | `hostName`, `pid`, `user`, `scriptDir` |
 | `cli` | `parse` |
 | `bytes` | `len`, `slice` |
-| `term` | `isTerminal`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `readPassword`, `expandPrompt` |
+| `term` | `isTerminal`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
 | `ui` | `box`, `label`, `text`, `list`, `status`, `progress`, `menu`, `confirm`, `input`, `view` |
 
 The `datetime` type is described in `docs/decisions/0002-date-time.md`, the XML
@@ -744,6 +744,12 @@ keep these promises:
 - Without a terminal nothing is written to one.
 - Strings drawn by widgets cannot send escape sequences.
 - `term.hasGraphics` waits at most a second and keeps keys typed meanwhile.
+- A graphics command the terminal refuses is an error (unless `check: false`).
+- dksh never has the terminal delete a file a script named: the temporary
+  files and shared memory objects it deletes are made by dksh.
+- Nothing dksh ships needs a graphics feature Ghostty lacks
+  (`tests/ghostty.py`).
+- `DKSH_COLORS` can only choose SGR parameters; `NO_COLOR` overrides it.
 
 ### 7.3 Number formatting
 

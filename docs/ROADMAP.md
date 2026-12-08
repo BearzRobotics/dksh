@@ -30,7 +30,7 @@ the help text, `edit` and the terminal work fall is proposed.
 | 7 | Debugger (done) | `--debug`, `breakpoint()`, gdb/lldb commands | debugging |
 | 8 | Hints (done, 0.3.0) | `help:` lines, `--explain` | debugging |
 | 9 | Flowchart (done) | ASCII and SVG | debugging |
-| 10 | Terminal (done, 0.4.0; the rest of the graphics protocol waits on kitty-zig) | `term`, detection, widgets, help TUI, graphics, history search | terminal |
+| 10 | Terminal (done, 0.4.0; the whole graphics protocol added after phase 12) | `term`, detection, widgets, help TUI, graphics, history search | terminal |
 | 11 | Editor support (done) | language server; highlighting file (`.lsh`) for Microsoft Edit | terminal |
 | 12 | Documentation check (done) | every document read against the shell and brought up to date | |
 | 13 | Bug hunt | find and fix | |
@@ -49,8 +49,7 @@ Second wave of stages.
 
 ## Outside dksh
 
-- kitty-zig: released 0.1.0 with the full protocol on 2026-12-08, after dksh's
-  phase 10. dksh still pins an earlier commit (c19a0fa); moving to it is open.
+- kitty-zig: dksh uses 0.2.0, which covers the whole protocol.
 - Description files: util-core has them on an unreleased branch; util-unix has
   none yet. dksh reads format version 1.
 

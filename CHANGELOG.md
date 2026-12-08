@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **The whole Kitty graphics protocol** (kitty-zig 0.2.0): transfer by file,
+  temporary file and shared memory, image numbers, offsets in a cell, relative
+  placements, Unicode placeholders (`term.placeholder`), every way of deleting,
+  animation (`term.addFrame`, `term.animate`, `term.composeFrames`) and tmux
+  passthrough. `term.image` and the others now wait for the terminal's answer,
+  and what it refuses is an error; `check: false` sends without waiting.
+- Stages after `|>` have their own color at the prompt.
+- **`DKSH_COLORS`** sets the colors of typing, messages and tables.
 - Documentation checked against the shell and corrected, and `tests/docs.py`
   added to `zig build spec` so that examples and the grammar are tested.
 - **Language server:** `dksh --lsp` gives editors errors with their codes,

@@ -35,8 +35,11 @@ Columns and rows are counted from 0 at the top left.
 | `readKey(seconds)` | the next key's name, or `null` when the time is up |
 | `hasGraphics()` | the terminal shows pictures |
 | `image(data, settings)` | send a picture, show it, return its id |
-| `placeImage(id, settings)` | show a picture already sent |
-| `deleteImage(id)`, `deleteImages()` | remove one, or all of this shell's |
+| `placeImage(image, settings)` | show a picture already sent |
+| `deleteImage(image)`, `deleteImages(what)` | remove one, all of this shell's, or those named |
+| `placeholder(id, settings)` | print the cells that show a virtual placement |
+| `addFrame(image, data, settings)` | add an animation frame |
+| `animate(image, settings)`, `composeFrames(image, from, to, settings)` | play an animation; draw one frame onto another |
 | `readPassword(prompt)`, `expandPrompt(template)` | see dksh(1) |
 
 Style settings: `fg`, `bg` (`black`, `red`, `green`, `yellow`, `blue`,
@@ -62,12 +65,107 @@ already open, and clears it.
 
 ## Pictures
 
-`image` takes the bytes of a PNG file. For pixels give `format: "rgb"` or
-`"rgba"` with `width` and `height`; `zlib: true` says they are compressed
-already. Other settings: `columns`, `rows`, `keepCursor`, `show`, `id`.
-`placeImage` takes `columns`, `rows`, `z`, `keepCursor`, `placement` and
-`crop: {x, y, width, height}`. Pictures sent inside `screen` are removed when
-it ends.
+The functions cover the Kitty graphics protocol. A picture is named by the id
+`image` returns, or by `{number: n}` (the newest picture sent with that image
+number). `image` takes the bytes of a PNG file; for pixels give
+`format: "rgb"` or `"rgba"` with `width` and `height`. `zlib: true` says the
+data is compressed already; a compressed PNG also needs `uncompressedSize`.
+Pictures sent inside `screen` are removed when it ends.
+
+Unless `check: false` is given, a function waits for the terminal's answer, and
+what the terminal refuses is an error such as
+`term.placeImage: the terminal refused: ENOENT:...`. Not every terminal answers
+every mistake, and one that lacks a feature may answer that all is well.
+
+### Showing
+
+Settings of `image` and `placeImage`:
+
+| Setting | Meaning |
+|---|---|
+| `columns`, `rows` | size in cells |
+| `crop: {x, y, width, height}` | the part of the picture to show, in pixels |
+| `cellX`, `cellY` | pixels into the first cell |
+| `z` | below 0 is behind text |
+| `keepCursor` | leave the cursor where it was |
+| `placement` | a number for this placement; using it again moves it |
+| `virtual` | show it through placeholder cells instead |
+| `relative: {image, placement, columns, rows}` | next to another placement, that many cells away |
+| `show: false` | `image` only: send, do not show |
+| `id`, `number` | `image` only: choose the id, or give an image number and let the terminal choose |
+
+A virtual placement is shown by `placeholder(id, {columns, rows})`, which prints
+ordinary text cells (at the cursor, or from `x`, `y`). The picture then scrolls
+and moves with the text, also under tmux. `columns` and `rows` must match.
+
+### Sending
+
+`medium` says how the data reaches the terminal:
+
+| Medium | `data` is | Notes |
+|---|---|---|
+| `"direct"` (default) | the bytes | works over a network |
+| `"file"` | a path | the terminal reads the file; `start` and `length` take part of it |
+| `"tempFile"` | the bytes | dksh writes a new file in `/tmp`; the terminal reads and deletes it |
+| `"sharedMemory"` | the bytes | the same through `/dev/shm` |
+
+The last three need the terminal to be on the same machine as the script.
+
+For the two media the terminal deletes, dksh makes the file itself: a new name
+with random digits, readable by the user only. A script cannot give a path
+there, so no file of the script's is ever deleted. With `"file"` the terminal
+only reads, but it reads whatever file the path names, with the user's rights.
+
+### Deleting
+
+`deleteImages()` removes the pictures this shell sent. With a map it removes
+what is named, which may include pictures other programs sent:
+
+| Map | Removes |
+|---|---|
+| `{all: true}` | everything on the screen |
+| `{image: id}`, `{image: id, placement: n}` | a picture, or one placement |
+| `{cursor: true}` | what covers the cursor |
+| `{cell: [column, row]}`, with `z` | what covers that cell (at that depth) |
+| `{column: n}`, `{row: n}`, `{z: n}` | what is in that column, row or depth |
+| `{idRange: [first, last]}` | pictures with those ids |
+| `{frames: id}`, `{frames: id, frame: n}` | an animation frame |
+
+`keep: true` takes pictures off the screen but keeps their data, so
+`placeImage` can show them again. Kitty removes one animation frame per call:
+frame `n`, or the first.
+
+### Animation
+
+The picture itself is frame 1. `addFrame` takes the same data settings as
+`image`, plus `x`, `y`, `base` (a frame to draw on), `edit` (a frame to change),
+`gap` (milliseconds), `replace` and `background` (`0xRRGGBBAA`). `animate` takes
+`state` (`"run"`, `"stop"`, `"loading"`), `current`, `frame` with `gap`, and
+`loops` (1 is for ever, n is n - 1 times).
+
+### Ghostty
+
+Seen with Ghostty 1.3.1 (and Kitty 0.45.0, which did all of the above):
+
+| Feature | Ghostty |
+|---|---|
+| support query, all four media, image numbers, placeholders | works |
+| `start` and `length` with `medium: "file"` | refused with an error |
+| `relative` | ignored: the picture is shown at the cursor |
+| `addFrame`, `animate`, `composeFrames` | ignored, without an error |
+| deleting by `cursor`, `cell`, `idRange` | removes more than named |
+| `cellX`, `cellY` with `columns`, `rows` | moves the picture; Kitty also shrinks it |
+
+What dksh itself ships (`help`, the widgets, the examples) uses only what both
+do; `tests/ghostty.py` checks that. A script of yours that uses the rest should
+have something else to show, since it cannot ask whether a feature is there.
+
+### tmux
+
+Under tmux (`TMUX` set) the commands are wrapped to reach the terminal outside,
+which needs `set -g allow-passthrough on`. tmux does not know where such a
+picture is, so use `virtual` and `placeholder` there. GNU screen is not
+supported.
 
 # EXAMPLES
 
@@ -96,7 +194,8 @@ it ends.
 Without a terminal nothing is written to it: `moveTo`, `clear`, `cursor` and the
 widgets that only draw do nothing, `write` and `style` give plain text,
 `readKey` returns `null`, `hasGraphics` returns `false`, and `screen`, the
-waiting widgets and `image` raise an error.
+waiting widgets and the picture functions raise an error (`deleteImages()` does
+nothing).
 
 Strings given to widgets, `write` and `style` cannot control the terminal:
 control characters and invalid UTF-8 show as U+FFFD, and `write` and `style`
@@ -132,11 +231,9 @@ A signal the script traps is left to its `trap`.
   the terminal. `reset(1)` does.
 - At the interactive prompt Ctrl-Z does not suspend a screen run by the shell
   itself.
-- No pictures under tmux or screen.
-- Not in dksh yet: file and temporary-file transfer, shared memory, image
-  numbers, offsets inside a cell, relative placements, Unicode placeholders,
-  animation, the other delete forms, and the terminal's replies as errors (a
-  picture the terminal rejects fails silently).
+- No pictures under GNU screen.
+- Tried on Kitty 0.45.0 and Ghostty 1.3.1 on a virtual display; not on other
+  terminals, over a network, or inside tmux (only with a stand-in).
 - Keys typed while the terminal is being asked about pictures are kept for the
   shell and for `readKey` and `readLine`; a program started next does not see
   them.

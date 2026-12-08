@@ -1903,6 +1903,12 @@ if (term.hasGraphics()) {
 }
 ```
 
+The rest of the protocol is there too: transfer by file or shared memory,
+image numbers, placements next to others, pictures placed with text cells
+(`term.placeholder`), every way of deleting, and animation. What the terminal
+refuses is an error. Ghostty lacks animation and relative placements; see
+[dksh-terminal](manpages/dksh-terminal.md) for each feature.
+
 Strings given to `ui` and `term.write` cannot control the terminal, so file
 names and other people's text are safe to draw. `print` does not filter them.
 
@@ -2108,9 +2114,28 @@ fn complete_deploy(words, word) {
 
 A grey **suggestion** from your history follows the cursor; Right, End or
 Ctrl-E accepts it. Syntax colors: command words are green when they resolve
-to a function, builtin or executable and red when they do not; keywords are
-blue, quoted text yellow, `$variables` cyan, comments grey. Set `NO_COLOR`
-(or use `TERM=dumb`) to turn both off.
+to a function, builtin or executable and red when they do not; stages after
+`|>` are magenta; keywords are blue, quoted text yellow, `$variables` cyan,
+comments grey. Set `NO_COLOR` (or use `TERM=dumb`) to turn both off.
+
+`DKSH_COLORS` changes the colors, the way `LS_COLORS` does for `ls`:
+
+```dksh
+env.DKSH_COLORS = "command=32:stage=35:missing=31:keyword=34:string=33"
+```
+
+| Name | Colors | Usually |
+|---|---|---|
+| `command`, `missing` | a command word that resolves, or does not | `32`, `31` |
+| `stage` | a stage after `|>` | `35` |
+| `keyword`, `string`, `variable`, `comment` | as named | `34`, `33`, `36`, `90` |
+| `suggestion` | the history suggestion | `90` |
+| `error`, `warning`, `location` | messages | `1;31`, `1;33`, `1;34` |
+| `heading`, `directory`, `link` | tables | `1`, `1;34`, `36` |
+
+A value is the numbers of an SGR sequence, such as `1;31` or `38;5;208`; an
+empty value means no color. Anything else is ignored, so the variable cannot
+send the terminal other sequences. `NO_COLOR` turns all of it off.
 
 ### The prompt
 

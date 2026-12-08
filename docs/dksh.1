@@ -911,12 +911,20 @@ DOCTYPE are dropped and external entities are never read.
 .SS Terminal and widgets
 .PP
 term.isTerminal, size, write, style, moveTo, clear, cursor, screen, readKey,
-hasGraphics, image, placeImage, deleteImage and deleteImages;
+hasGraphics, image, placeImage, deleteImage, deleteImages, placeholder,
+addFrame, animate and composeFrames;
 ui.box, label, text, list, status, progress, menu, confirm, input and view.
 term.screen(fn) runs fn on the alternate screen and restores the terminal
 however fn ends, including Ctrl\-C, signals and suspension. Strings drawn by
 widgets cannot send escape sequences. Pictures use the Kitty graphics protocol;
-test term.hasGraphics() first. See help term, help ui.
+test term.hasGraphics() first. The functions cover the whole protocol: the
+media direct, file, tempFile and sharedMemory, image numbers, relative and
+virtual placements, every way of deleting, and animation. What the terminal
+refuses is an error. For tempFile and sharedMemory dksh makes the file the
+terminal deletes, so no file a script names is removed. Ghostty 1.3.1 lacks
+animation and relative placements, refuses part of a file, and deletes more
+than named by cursor, cell and id range. Under tmux, allow\-passthrough must be
+on. See help term, help ui.
 .SS Script arguments
 .B cli.parse(options, settings)
 reads args. options maps a name to a map with short, default, help, required and type (bool, int, float, string, list, datetime). The result holds each name, debug, and args (what is left). \-h, \-\-help and \-d, \-\-debug are always provided. A mistake on the command line exits with status 2.
@@ -977,7 +985,7 @@ fn complete_deploy(words, word) {
 .fi
 .SS Suggestions and colors
 .PP
-A grey suggestion from history follows the cursor. Command words are green when they resolve to a function, builtin or executable and red when they do not; keywords are blue, quoted text yellow, $variables cyan and comments grey. Both are off when NO_COLOR is set or TERM is dumb.
+A grey suggestion from history follows the cursor. Command words are green when they resolve to a function, builtin or executable and red when they do not; stages after |> are magenta; keywords are blue, quoted text yellow, $variables cyan and comments grey. Both are off when NO_COLOR is set or TERM is dumb. DKSH_COLORS changes the colors.
 .SS The prompt
 .PP
 There are two ways to set the prompt, and they can be mixed. If a function named \fBprompt\fR is defined it wins; otherwise \fBPS1\fR is used; otherwise the default is user@host dir > (# instead of > for root).
@@ -1138,6 +1146,9 @@ The prompt templates and the number of directories \ew keeps; see The prompt.
 .TP
 \fBNO_COLOR, TERM\fR
 Colors and suggestions at the prompt are disabled if NO_COLOR is set or TERM is dumb. Colors in error messages are disabled if NO_COLOR is set and not empty, if TERM is dumb, or if standard error is not a terminal.
+.TP
+\fBDKSH_COLORS\fR
+Colors to use, like LS_COLORS: name=numbers items separated by colons, such as command=32:stage=35:error=1;31. Names: command, stage, missing, keyword, string, variable, comment, suggestion, error, warning, location, heading, directory, link. Only digits and ; are accepted; an empty value means no color. NO_COLOR turns all of it off.
 .TP
 \fBDKSH_GC_STRESS\fR
 For testing: run the garbage collector every N allocations.
