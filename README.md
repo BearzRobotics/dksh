@@ -140,5 +140,7 @@ Bug reports and reviews are very welcome.
 
 [GPL-2.0-or-later](LICENSE) © 2026 Dakota Keeler.
 
-regex-zig is LGPL-2.0-or-later; its Unicode tables are under the
-[Unicode License](https://www.unicode.org/license.txt).
+**dksh uses [regex-zig](https://github.com/BearzRobotics/regex-zig)**,
+Copyright (c) 2026 Dakota James Owen Keeler, linked statically under
+`LGPL-2.1-or-later WITH Simple-Library-Usage-exception`. Its Unicode tables are
+under the [Unicode License](https://www.unicode.org/license.txt).
