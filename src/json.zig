@@ -267,6 +267,7 @@ pub fn stringify(out: *std.ArrayList(u8), v: Value, indent: usize, level: usize)
             value.formatFloat(out, f);
         },
         .str => |s| quote(out, s),
+        .enum_value => |e| quote(out, e.name),
         .array => |a| {
             if (a.items.items.len == 0) {
                 out.appendSlice(mem.gpa, "[]") catch {};

@@ -126,6 +126,34 @@ fn expr(o: *Out, e: *const ast.Expr) void {
             commandList(o, c.list);
             w(o, ")", .{});
         },
+        .switch_ => |sw| {
+            w(o, "(switch ", .{});
+            expr(o, sw.subject);
+            for (sw.arms) |arm| {
+                w(o, " (arm", .{});
+                for (arm.patterns) |pat| switch (pat.kind) {
+                    .dot => |name| w(o, " .{s}", .{name}),
+                    .value => |x| {
+                        w(o, " ", .{});
+                        expr(o, x);
+                    },
+                    .range => |range| {
+                        w(o, " ", .{});
+                        expr(o, range.lo);
+                        w(o, "..", .{});
+                        expr(o, range.hi);
+                    },
+                };
+                armDump(o, arm.body);
+                w(o, ")", .{});
+            }
+            if (sw.else_) |body| {
+                w(o, " (else", .{});
+                armDump(o, body);
+                w(o, ")", .{});
+            }
+            w(o, ")", .{});
+        },
         .status => |c| {
             w(o, "(status ", .{});
             commandList(o, c);
@@ -197,6 +225,20 @@ fn pipeline(o: *Out, p: ast.Pipeline) void {
         w(o, ")", .{});
     }
     w(o, ")", .{});
+}
+
+fn armDump(o: *Out, body: ast.ArmBody) void {
+    switch (body) {
+        .expr => |e| {
+            w(o, " ", .{});
+            expr(o, e);
+        },
+        .block => |b| {
+            w(o, " {{\n", .{});
+            block(o, b, 1);
+            w(o, "}}", .{});
+        },
+    }
 }
 
 fn cond(o: *Out, c: ast.Cond) void {
@@ -304,6 +346,11 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
                 w(o, "(method {s}/{d})\n", .{ m.name, m.params.len });
             }
             pad(o, depth);
+            w(o, ")", .{});
+        },
+        .enum_decl => |d| {
+            w(o, "(enum {s}", .{d.name});
+            for (d.members) |m| w(o, " {s}", .{m});
             w(o, ")", .{});
         },
         .return_ => |r| {

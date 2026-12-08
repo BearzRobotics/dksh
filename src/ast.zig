@@ -52,7 +52,31 @@ pub const Expr = struct {
         cmd_sub: struct { list: *CommandList, lines: bool },
         /// `status(cmd)`.
         status: *CommandList,
+        switch_: *Switch,
     };
+};
+
+/// One thing a `switch` arm matches.
+pub const Pattern = struct {
+    span: Span,
+    kind: union(enum) {
+        /// `.name`: a member of the enum being switched on.
+        dot: []const u8,
+        value: *Expr,
+        /// `lo..hi`, end not included.
+        range: struct { lo: *Expr, hi: *Expr },
+    },
+};
+
+pub const ArmBody = union(enum) { expr: *Expr, block: []const Stmt };
+
+pub const Arm = struct { span: Span, patterns: []const Pattern, body: ArmBody };
+
+pub const Switch = struct {
+    span: Span,
+    subject: *Expr,
+    arms: []const Arm,
+    else_: ?ArmBody,
 };
 
 // ------------------------------------------------------------------- commands
@@ -131,6 +155,8 @@ pub const ClassDecl = struct {
     methods: []const *FnDecl,
 };
 
+pub const EnumDecl = struct { span: Span, name: []const u8, members: []const []const u8 };
+
 pub const Cond = union(enum) {
     expr: *Expr,
     cmd: *CommandList,
@@ -152,6 +178,7 @@ pub const Stmt = struct {
         for_c: struct { init: ?*const Stmt, cond: ?*Expr, step: ?*const Stmt, body: []const Stmt },
         fn_decl: *FnDecl,
         class_decl: *ClassDecl,
+        enum_decl: *EnumDecl,
         return_: ?*Expr,
         yield_: *Expr,
         break_,

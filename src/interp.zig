@@ -16,6 +16,7 @@ const jobs = @import("jobs.zig");
 const signals = @import("signals.zig");
 const chars = @import("text.zig");
 const seq = @import("seq.zig");
+const coro = @import("coro.zig");
 
 const Value = value.Value;
 const Env = value.Env;
@@ -53,6 +54,8 @@ pub const Interp = struct {
     /// True in a forked child (never owns the terminal or the job table).
     in_child: bool = false,
     depth: u32 = 0,
+    /// Calls stop when the native stack reaches down to this address.
+    stack_floor: usize = 0,
     /// The producer now running, if any.
     gen: ?*seq.Gen = null,
     /// Active calls and imports, outermost first.
@@ -89,6 +92,11 @@ pub const Interp = struct {
         base.declare("args", .{ .array = arr }, true);
         ip.* = .{ .base = base, .globals = Env.create(base), .env_map = env_map };
         source.env_map = env_map;
+        // The main stack may grow to its limit below where it is now.
+        var limit: usize = 8 << 20;
+        var r: std.os.linux.rlimit = undefined;
+        if (std.os.linux.errno(std.os.linux.getrlimit(.STACK, &r)) == .SUCCESS) limit = @intCast(@min(r.cur, 256 << 20));
+        ip.stack_floor = @frameAddress() -| (limit -| @min(coro.stack_margin, limit / 4));
         return ip;
     }
 
@@ -266,83 +274,12 @@ pub const Interp = struct {
                     try ip.execBlock(els, env);
                 }
             },
-            .while_ => |w| {
-                while (try ip.condTrue(w.cond, env)) {
-                    ip.execBlock(w.body, env) catch |e| switch (e) {
-                        error.Break => break,
-                        error.Continue => continue,
-                        else => return e,
-                    };
-                }
-            },
-            .for_in => |f| {
-                const it = try ip.eval(f.iter, env);
-                if (f.to) |to_expr| {
-                    const end = try ip.eval(to_expr, env);
-                    if (it != .int) return ip.raise(f.iter.span, "a range needs ints, got {s}", .{it.typeName()});
-                    if (end != .int) return ip.raise(to_expr.span, "a range needs ints, got {s}", .{end.typeName()});
-                    var n = it.int;
-                    while (n < end.int) : (n += 1) {
-                        const scope = Env.create(env);
-                        scope.declare(f.name, .{ .int = n }, false);
-                        ip.execStmts(f.body, scope) catch |e| switch (e) {
-                            error.Break => break,
-                            error.Continue => continue,
-                            else => return e,
-                        };
-                    }
-                    return;
-                }
-                switch (it) {
-                    .seq => |q| try ip.forSequence(f.name, q, f.iter.span, f.body, env),
-                    .array => |arr| {
-                        var i: usize = 0;
-                        while (i < arr.items.items.len) : (i += 1) {
-                            const scope = Env.create(env);
-                            scope.declare(f.name, arr.items.items[i], false);
-                            ip.execStmts(f.body, scope) catch |e| switch (e) {
-                                error.Break => break,
-                                error.Continue => continue,
-                                else => return e,
-                            };
-                        }
-                    },
-                    .map => |m| {
-                        const keys = mem.gpa.dupe([]const u8, m.m.keys()) catch @panic("out of memory");
-                        for (keys) |k| {
-                            const scope = Env.create(env);
-                            scope.declare(f.name, .{ .str = k }, false);
-                            ip.execStmts(f.body, scope) catch |e| switch (e) {
-                                error.Break => break,
-                                error.Continue => continue,
-                                else => return e,
-                            };
-                        }
-                    },
-                    else => return ip.raise(f.iter.span, "cannot iterate over {s}", .{it.typeName()}),
-                }
-            },
-            .for_c => |f| {
-                const scope = Env.create(env);
-                if (f.init) |init_stmt| try ip.execStmt(init_stmt, scope);
-                while (true) {
-                    if (f.cond) |c| {
-                        const v = try ip.eval(c, scope);
-                        if (v != .bool_) return ip.raise(c.span, "condition must be a bool, got {s}", .{v.typeName()});
-                        if (!v.bool_) break;
-                    }
-                    var brk = false;
-                    ip.execBlock(f.body, scope) catch |e| switch (e) {
-                        error.Break => brk = true,
-                        error.Continue => {},
-                        else => return e,
-                    };
-                    if (brk) break;
-                    if (f.step) |st| try ip.execStmt(st, scope);
-                }
-            },
+            .while_ => |w| try ip.execWhile(w, env),
+            .for_in => |f| try ip.execForIn(f, env),
+            .for_c => |f| try ip.execForC(f, env),
             .fn_decl => {}, // hoisted
             .class_decl => |c| try ip.declareClass(c, env),
+            .enum_decl => |d| ip.declareEnum(d, env),
             .return_ => |r| {
                 ip.ret = if (r) |e| try ip.eval(e, env) else .null_;
                 return error.Return;
@@ -350,33 +287,17 @@ pub const Interp = struct {
             .yield_ => |e| try seq.yield(ip, try ip.eval(e, env), s.span),
             .break_ => return error.Break,
             .continue_ => return error.Continue,
-            .try_ => |t| {
-                // Whatever escapes the body or the handler is re-raised once
-                // `finally` has run; an error inside `finally` replaces it.
-                var pending: ?Error = null;
-                ip.execBlock(t.body, env) catch |e| {
-                    if (e == error.Raise and t.handler != null) {
-                        const scope = Env.create(env);
-                        scope.declare(t.name, ip.errorMap(), false);
-                        ip.execStmts(t.handler.?, scope) catch |e2| {
-                            pending = e2;
-                        };
-                    } else pending = e;
-                };
-                if (t.finally_) |f| {
-                    const saved_err = ip.err;
-                    const saved_ret = ip.ret;
-                    const saved_exit = ip.exit_code;
-                    try ip.execBlock(f, env);
-                    ip.err = saved_err;
-                    ip.ret = saved_ret;
-                    ip.exit_code = saved_exit;
-                }
-                if (pending) |e| return e;
-            },
+            .try_ => |t| try ip.execTry(t, env),
             .subshell => |b| try ip.runSubshell(s, b, env),
             .import => |im| try ip.execImport(s, im.path, im.alias, env),
-            .expr => |e| _ = try ip.eval(e, env),
+            .expr => |e| if (e.kind == .switch_) {
+                switch (try ip.selectArm(e.kind.switch_, env)) {
+                    .expr => |x| _ = try ip.eval(x, env),
+                    .block => |b| try ip.execBlock(b, env),
+                }
+            } else {
+                _ = try ip.eval(e, env);
+            },
             .command => |cl| {
                 const st = try exec.runCommandList(ip, cl, env, true);
                 ip.last_status = st;
@@ -526,6 +447,63 @@ pub const Interp = struct {
         return @intCast(i);
     }
 
+    // -------------------------------------------------------------- enums
+
+    fn declareEnum(ip: *Interp, d: *const ast.EnumDecl, env: *Env) void {
+        const en = mem.gpa.create(value.Enum) catch @panic("out of memory");
+        const members = mem.gpa.alloc(value.EnumValue, d.members.len) catch @panic("out of memory");
+        for (d.members, members) |name, *m| m.* = .{ .owner = en, .name = name };
+        en.* = .{ .name = d.name, .members = members };
+        ip.declare(env, d.name, .{ .enum_type = en }, true);
+    }
+
+    /// Does `pat` match the subject of a switch?
+    fn matches(ip: *Interp, pat: ast.Pattern, subject: Value, env: *Env) Error!bool {
+        switch (pat.kind) {
+            .dot => |name| {
+                if (subject != .enum_value) return ip.raise(pat.span, "`.{s}` matches an enum value, but this switch is on {s}", .{ name, subject.typeName() });
+                const owner = subject.enum_value.owner;
+                const m = owner.find(name) orelse return ip.raise(pat.span, "{s} has no member `{s}`", .{ owner.name, name });
+                return subject.enum_value == m;
+            },
+            .value => |x| return value.equal(subject, try ip.eval(x, env)),
+            .range => |r| {
+                const lo = try ip.eval(r.lo, env);
+                const hi = try ip.eval(r.hi, env);
+                if (subject != .int and subject != .float) return ip.raise(pat.span, "a range matches a number, but this switch is on {s}", .{subject.typeName()});
+                if ((try ip.binaryOp(.ge, subject, lo, pat.span)).bool_ == false) return false;
+                return (try ip.binaryOp(.lt, subject, hi, pat.span)).bool_;
+            },
+        }
+    }
+
+    /// Without `else`, an enum switch must name every member.
+    fn checkCovered(ip: *Interp, sw: *const ast.Switch, owner: *const value.Enum, env: *Env) Error!void {
+        next: for (owner.members) |*m| {
+            for (sw.arms) |arm| for (arm.patterns) |pat| switch (pat.kind) {
+                .dot => |name| if (std.mem.eql(u8, name, m.name)) continue :next,
+                .value => |x| {
+                    const v = try ip.eval(x, env);
+                    if (v == .enum_value and v.enum_value == m) continue :next;
+                },
+                .range => {},
+            };
+            return ip.raise(sw.span, "this switch on {s} does not handle `.{s}`", .{ owner.name, m.name });
+        }
+    }
+
+    /// The arm of `sw` for the subject, or null for none.
+    fn selectArm(ip: *Interp, sw: *const ast.Switch, env: *Env) Error!ast.ArmBody {
+        const subject = try ip.eval(sw.subject, env);
+        if (sw.else_ == null and subject == .enum_value) try ip.checkCovered(sw, subject.enum_value.owner, env);
+        for (sw.arms) |arm| {
+            for (arm.patterns) |pat| {
+                if (try ip.matches(pat, subject, env)) return arm.body;
+            }
+        }
+        return sw.else_ orelse ip.raise(sw.span, "no switch arm matches {s}", .{value.toDisplayString(subject)});
+    }
+
     // ------------------------------------------------------------ classes
 
     fn declareClass(ip: *Interp, c: *ast.ClassDecl, env: *Env) Error!void {
@@ -673,86 +651,17 @@ pub const Interp = struct {
                 for (items) |it| arr.items.append(mem.gpa, try ip.eval(it, env)) catch @panic("out of memory");
                 return .{ .array = arr };
             },
-            .map => |entries| {
-                const m = Value.newMap();
-                for (entries) |en| {
-                    const k = try ip.eval(en.key, env);
-                    if (k != .str) return ip.raise(en.key.span, "map keys must be strings, got {s}", .{k.typeName()});
-                    m.put(k.str, try ip.eval(en.value, env));
-                }
-                return .{ .map = m };
-            },
-            .unary => |u| {
-                const v = try ip.eval(u.e, env);
-                switch (u.op) {
-                    .bit_not => {
-                        if (v != .int) return ip.raise(e.span, "`~` needs an int, got {s}", .{v.typeName()});
-                        return .{ .int = ~v.int };
-                    },
-                    .not => {
-                        if (v != .bool_) return ip.raise(e.span, "`!` needs a bool, got {s}", .{v.typeName()});
-                        return .{ .bool_ = !v.bool_ };
-                    },
-                    .neg => return switch (v) {
-                        .int => |i| .{ .int = std.math.negate(i) catch return ip.raise(e.span, "integer overflow", .{}) },
-                        .float => |f| .{ .float = -f },
-                        else => ip.raise(e.span, "cannot negate {s}", .{v.typeName()}),
-                    },
-                }
-            },
-            .binary => |b| {
-                if (b.op == .and_ or b.op == .or_) {
-                    const l = try ip.eval(b.l, env);
-                    if (l != .bool_) return ip.raise(b.l.span, "`{s}` needs bools, got {s}", .{ if (b.op == .and_) "&&" else "||", l.typeName() });
-                    if (b.op == .and_ and !l.bool_) return .{ .bool_ = false };
-                    if (b.op == .or_ and l.bool_) return .{ .bool_ = true };
-                    const r = try ip.eval(b.r, env);
-                    if (r != .bool_) return ip.raise(b.r.span, "`{s}` needs bools, got {s}", .{ if (b.op == .and_) "&&" else "||", r.typeName() });
-                    return r;
-                }
-                const l = try ip.eval(b.l, env);
-                // The fallback is only evaluated when it is needed.
-                if (b.op == .orelse_) return if (l == .null_) ip.eval(b.r, env) else l;
-                const r = try ip.eval(b.r, env);
-                return ip.binaryOp(b.op, l, r, e.span);
-            },
+            .map => |entries| return ip.evalMap(entries, env),
+            .unary => |u| return ip.evalUnary(e, u, env),
+            .binary => |b| return ip.evalBinary(e, b, env),
             .ternary => |t| {
                 const c = try ip.eval(t.c, env);
                 if (c != .bool_) return ip.raise(t.c.span, "condition must be a bool, got {s}", .{c.typeName()});
                 return ip.eval(if (c.bool_) t.a else t.b, env);
             },
             .call => |c| return ip.evalCall(e, c.callee, c.args, env),
-            .index => |ix| {
-                const obj = try ip.eval(ix.obj, env);
-                const idx = try ip.eval(ix.idx, env);
-                switch (obj) {
-                    .array => |arr| return arr.items.items[try ip.arrayIndex(arr.items.items.len, idx, ix.idx.span)],
-                    .str => |s| {
-                        const i = chars.offset(s, try ip.arrayIndex(chars.count(s), idx, ix.idx.span));
-                        return .{ .str = s[i..][0..chars.charLen(s, i)] };
-                    },
-                    .map => |m| return m.get(try ip.mapKey(idx, ix.idx.span)) orelse .null_,
-                    else => return ip.raise(e.span, "cannot index {s}", .{obj.typeName()}),
-                }
-            },
-            .slice => |sl| {
-                const obj = try ip.eval(sl.obj, env);
-                const len = switch (obj) {
-                    .array => |arr| arr.items.items.len,
-                    .str => |s| chars.count(s),
-                    else => return ip.raise(e.span, "cannot slice {s}", .{obj.typeName()}),
-                };
-                const lo = if (sl.lo) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else 0;
-                const hi = if (sl.hi) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else len;
-                if (lo > hi) return ip.raise(e.span, "slice start {d} is after its end {d}", .{ lo, hi });
-                if (obj == .str) return .{ .str = obj.str[chars.offset(obj.str, lo)..chars.offset(obj.str, hi)] };
-                // The list may have shrunk while the bounds were evaluated.
-                const items = obj.array.items.items;
-                if (hi > items.len) return ip.raise(e.span, "slice end {d} out of range (length {d})", .{ hi, items.len });
-                const out = Value.newArray();
-                out.items.appendSlice(mem.gpa, items[lo..hi]) catch @panic("out of memory");
-                return .{ .array = out };
-            },
+            .index => |ix| return ip.evalIndex(e, ix, env),
+            .slice => |sl| return ip.evalSlice(e, sl, env),
             .member => |m| return ip.evalMember(e, m.obj, m.name, env),
             .fn_ => |d| {
                 const f = mem.gpa.create(value.Func) catch @panic("out of memory");
@@ -769,7 +678,206 @@ pub const Interp = struct {
                 defer ip.status_depth -= 1;
                 return .{ .int = try exec.runCommandList(ip, cl, env, false) };
             },
+            .switch_ => |sw| switch (try ip.selectArm(sw, env)) {
+                .expr => |x| return ip.eval(x, env),
+                .block => |b| {
+                    // It may `return`, `break` or fail, but has no value.
+                    try ip.execBlock(b, env);
+                    return ip.raise(sw.span, "this switch arm gives no value", .{});
+                },
+            },
         }
+    }
+
+    noinline fn execWhile(ip: *Interp, w: anytype, env: *Env) Error!void {
+        while (try ip.condTrue(w.cond, env)) {
+            ip.execBlock(w.body, env) catch |e| switch (e) {
+                error.Break => break,
+                error.Continue => continue,
+                else => return e,
+            };
+        }
+    }
+
+    noinline fn execForIn(ip: *Interp, f: anytype, env: *Env) Error!void {
+        const it = try ip.eval(f.iter, env);
+        if (f.to) |to_expr| {
+            const end = try ip.eval(to_expr, env);
+            if (it != .int) return ip.raise(f.iter.span, "a range needs ints, got {s}", .{it.typeName()});
+            if (end != .int) return ip.raise(to_expr.span, "a range needs ints, got {s}", .{end.typeName()});
+            var n = it.int;
+            while (n < end.int) : (n += 1) {
+                const scope = Env.create(env);
+                scope.declare(f.name, .{ .int = n }, false);
+                ip.execStmts(f.body, scope) catch |e| switch (e) {
+                    error.Break => break,
+                    error.Continue => continue,
+                    else => return e,
+                };
+            }
+            return;
+        }
+        switch (it) {
+            .seq => |q| try ip.forSequence(f.name, q, f.iter.span, f.body, env),
+            .enum_type => |en| for (en.members) |*m| {
+                const scope = Env.create(env);
+                scope.declare(f.name, .{ .enum_value = m }, false);
+                ip.execStmts(f.body, scope) catch |e| switch (e) {
+                    error.Break => break,
+                    error.Continue => continue,
+                    else => return e,
+                };
+            },
+            .array => |arr| {
+                var i: usize = 0;
+                while (i < arr.items.items.len) : (i += 1) {
+                    const scope = Env.create(env);
+                    scope.declare(f.name, arr.items.items[i], false);
+                    ip.execStmts(f.body, scope) catch |e| switch (e) {
+                        error.Break => break,
+                        error.Continue => continue,
+                        else => return e,
+                    };
+                }
+            },
+            .map => |m| {
+                const keys = mem.gpa.dupe([]const u8, m.m.keys()) catch @panic("out of memory");
+                for (keys) |k| {
+                    const scope = Env.create(env);
+                    scope.declare(f.name, .{ .str = k }, false);
+                    ip.execStmts(f.body, scope) catch |e| switch (e) {
+                        error.Break => break,
+                        error.Continue => continue,
+                        else => return e,
+                    };
+                }
+            },
+            else => return ip.raise(f.iter.span, "cannot iterate over {s}", .{it.typeName()}),
+        }
+    }
+
+    noinline fn execForC(ip: *Interp, f: anytype, env: *Env) Error!void {
+        const scope = Env.create(env);
+        if (f.init) |init_stmt| try ip.execStmt(init_stmt, scope);
+        while (true) {
+            if (f.cond) |c| {
+                const v = try ip.eval(c, scope);
+                if (v != .bool_) return ip.raise(c.span, "condition must be a bool, got {s}", .{v.typeName()});
+                if (!v.bool_) break;
+            }
+            var brk = false;
+            ip.execBlock(f.body, scope) catch |e| switch (e) {
+                error.Break => brk = true,
+                error.Continue => {},
+                else => return e,
+            };
+            if (brk) break;
+            if (f.step) |st| try ip.execStmt(st, scope);
+        }
+    }
+
+    noinline fn execTry(ip: *Interp, t: anytype, env: *Env) Error!void {
+        // Whatever escapes the body or the handler is re-raised once
+        // `finally` has run; an error inside `finally` replaces it.
+        var pending: ?Error = null;
+        ip.execBlock(t.body, env) catch |e| {
+            if (e == error.Raise and t.handler != null) {
+                const scope = Env.create(env);
+                scope.declare(t.name, ip.errorMap(), false);
+                ip.execStmts(t.handler.?, scope) catch |e2| {
+                    pending = e2;
+                };
+            } else pending = e;
+        };
+        if (t.finally_) |f| {
+            const saved_err = ip.err;
+            const saved_ret = ip.ret;
+            const saved_exit = ip.exit_code;
+            try ip.execBlock(f, env);
+            ip.err = saved_err;
+            ip.ret = saved_ret;
+            ip.exit_code = saved_exit;
+        }
+        if (pending) |e| return e;
+    }
+
+    noinline fn evalMap(ip: *Interp, entries: []const ast.MapEntry, env: *Env) Error!Value {
+        const m = Value.newMap();
+        for (entries) |en| {
+            const k = try ip.eval(en.key, env);
+            if (k != .str) return ip.raise(en.key.span, "map keys must be strings, got {s}", .{k.typeName()});
+            m.put(k.str, try ip.eval(en.value, env));
+        }
+        return .{ .map = m };
+    }
+
+    noinline fn evalUnary(ip: *Interp, e: *const Expr, u: anytype, env: *Env) Error!Value {
+        const v = try ip.eval(u.e, env);
+        switch (u.op) {
+            .bit_not => {
+                if (v != .int) return ip.raise(e.span, "`~` needs an int, got {s}", .{v.typeName()});
+                return .{ .int = ~v.int };
+            },
+            .not => {
+                if (v != .bool_) return ip.raise(e.span, "`!` needs a bool, got {s}", .{v.typeName()});
+                return .{ .bool_ = !v.bool_ };
+            },
+            .neg => return switch (v) {
+                .int => |i| .{ .int = std.math.negate(i) catch return ip.raise(e.span, "integer overflow", .{}) },
+                .float => |f| .{ .float = -f },
+                else => ip.raise(e.span, "cannot negate {s}", .{v.typeName()}),
+            },
+        }
+    }
+
+    noinline fn evalBinary(ip: *Interp, e: *const Expr, b: anytype, env: *Env) Error!Value {
+        if (b.op == .and_ or b.op == .or_) {
+            const l = try ip.eval(b.l, env);
+            if (l != .bool_) return ip.raise(b.l.span, "`{s}` needs bools, got {s}", .{ if (b.op == .and_) "&&" else "||", l.typeName() });
+            if (b.op == .and_ and !l.bool_) return .{ .bool_ = false };
+            if (b.op == .or_ and l.bool_) return .{ .bool_ = true };
+            const r = try ip.eval(b.r, env);
+            if (r != .bool_) return ip.raise(b.r.span, "`{s}` needs bools, got {s}", .{ if (b.op == .and_) "&&" else "||", r.typeName() });
+            return r;
+        }
+        const l = try ip.eval(b.l, env);
+        // The fallback is only evaluated when it is needed.
+        if (b.op == .orelse_) return if (l == .null_) ip.eval(b.r, env) else l;
+        const r = try ip.eval(b.r, env);
+        return ip.binaryOp(b.op, l, r, e.span);
+    }
+
+    noinline fn evalIndex(ip: *Interp, e: *const Expr, ix: anytype, env: *Env) Error!Value {
+        const obj = try ip.eval(ix.obj, env);
+        const idx = try ip.eval(ix.idx, env);
+        switch (obj) {
+            .array => |arr| return arr.items.items[try ip.arrayIndex(arr.items.items.len, idx, ix.idx.span)],
+            .str => |s| {
+                const i = chars.offset(s, try ip.arrayIndex(chars.count(s), idx, ix.idx.span));
+                return .{ .str = s[i..][0..chars.charLen(s, i)] };
+            },
+            .map => |m| return m.get(try ip.mapKey(idx, ix.idx.span)) orelse .null_,
+            else => return ip.raise(e.span, "cannot index {s}", .{obj.typeName()}),
+        }
+    }
+
+    noinline fn evalSlice(ip: *Interp, e: *const Expr, sl: anytype, env: *Env) Error!Value {
+        const obj = try ip.eval(sl.obj, env);
+        const len = switch (obj) {
+            .array => |arr| arr.items.items.len,
+            .str => |s| chars.count(s),
+            else => return ip.raise(e.span, "cannot slice {s}", .{obj.typeName()}),
+        };
+        const lo = if (sl.lo) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else 0;
+        const hi = if (sl.hi) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else len;
+        if (lo > hi) return ip.raise(e.span, "slice start {d} is after its end {d}", .{ lo, hi });
+        if (obj == .str) return .{ .str = obj.str[chars.offset(obj.str, lo)..chars.offset(obj.str, hi)] };
+        // The list may have shrunk while the bounds were evaluated.
+        const items = obj.array.items.items;
+        if (hi > items.len) return ip.raise(e.span, "slice end {d} out of range (length {d})", .{ hi, items.len });
+        const out = Value.newArray();
+        out.items.appendSlice(mem.gpa, items[lo..hi]) catch @panic("out of memory");
+        return .{ .array = out };
     }
 
     pub fn linesOf(out: []const u8) Value {
@@ -798,6 +906,14 @@ pub const Interp = struct {
 
     pub fn getMember(ip: *Interp, obj: Value, name: []const u8, span: Span) Error!Value {
         switch (obj) {
+            .enum_type => |en| {
+                const m = en.find(name) orelse return ip.raise(span, "{s} has no member `{s}`", .{ en.name, name });
+                return .{ .enum_value = m };
+            },
+            .enum_value => |m| {
+                if (std.mem.eql(u8, name, "name")) return .{ .str = m.name };
+                return ip.raise(span, "an enum value has only `name`, not `{s}`", .{name});
+            },
             .map => |m| return m.get(name) orelse .null_,
             .object => |o| {
                 if (o.fields.get(name)) |v| return v;
@@ -873,6 +989,7 @@ pub const Interp = struct {
             return ip.raise(at, "{s} expects {s} argument(s), got {d}", .{ name, wanted, args.len });
         }
         if (ip.depth >= max_depth) return ip.raise(at, "stack overflow: calls nested more than {d} deep", .{max_depth});
+        if (@frameAddress() < ip.stack_floor) return ip.raise(at, "stack overflow: out of stack space after {d} nested calls", .{ip.depth});
         ip.depth += 1;
         defer ip.depth -= 1;
         ip.frames.append(mem.gpa, .{ .name = f.decl.name, .owner = if (f.owner) |o| o.name else "", .call = span }) catch @panic("out of memory");

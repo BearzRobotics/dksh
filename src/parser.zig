@@ -25,7 +25,7 @@ pub const Diag = struct { message: []const u8, span: Span };
 pub var diag: Diag = .{ .message = "", .span = .{} };
 
 const keywords = [_][]const u8{
-    "var", "const", "if", "while", "for", "fn", "class", "return", "break", "continue", "try", "import", "subshell", "yield",
+    "var", "const", "if", "while", "for", "fn", "class", "return", "break", "continue", "try", "import", "subshell", "yield", "enum", "switch",
 };
 
 fn oom() noreturn {
@@ -46,6 +46,8 @@ pub const Parser = struct {
     /// The function body being parsed.
     func: struct { active: bool = false, yields: bool = false, value_return: ?usize = null } = .{},
     subshells: u32 = 0,
+    /// Inside a switch pattern, where `name =>` is not an arrow function.
+    in_pattern: bool = false,
 
     pub fn init(file: u16) Parser {
         var p: Parser = .{ .src = source.get(file).text, .file = file };
@@ -211,7 +213,8 @@ pub const Parser = struct {
     /// Statements that end in `}` need no separator before the next one.
     fn endsWithBlock(s: Stmt) bool {
         return switch (s.kind) {
-            .if_, .while_, .for_in, .for_c, .fn_decl, .class_decl, .try_, .block, .subshell => true,
+            .if_, .while_, .for_in, .for_c, .fn_decl, .class_decl, .enum_decl, .try_, .block, .subshell => true,
+            .expr => |e| e.kind == .switch_,
             else => false,
         };
     }
@@ -280,6 +283,11 @@ pub const Parser = struct {
             if (std.mem.eql(u8, id, "for") and (spaced or after == '(')) return p.parseFor();
             if (std.mem.eql(u8, id, "fn") and spaced) return p.parseFnStmt();
             if (std.mem.eql(u8, id, "class") and spaced) return p.parseClass();
+            if (std.mem.eql(u8, id, "enum") and spaced) return p.parseEnum();
+            if (std.mem.eql(u8, id, "switch") and (spaced or after == '(')) {
+                const e = try p.parseSwitch();
+                return .{ .span = e.span, .kind = .{ .expr = e } };
+            }
             if (std.mem.eql(u8, id, "return") and (spaced or after == 0 or after == '\n' or after == ';' or after == '}')) return p.parseReturn();
             if (std.mem.eql(u8, id, "yield") and (spaced or after == 0 or after == '\n' or after == ';' or after == '}' or after == '(')) return p.parseYield();
             if (std.mem.eql(u8, id, "break") and !isIdentChar(after) and after != '-') {
@@ -609,6 +617,151 @@ pub const Parser = struct {
         const d = mem.gpa.create(ast.ClassDecl) catch oom();
         d.* = .{ .span = p.span(start), .name = name, .parent = parent, .fields = fields.items, .methods = methods.items };
         return .{ .span = p.span(start), .kind = .{ .class_decl = d } };
+    }
+
+    fn parseEnum(p: *Parser) ParseError!Stmt {
+        const start = p.pos;
+        p.pos += 4;
+        p.skipWs();
+        const name = p.readIdent() orelse return p.fail(p.pos, "expected an enum name", .{});
+        p.declare(name);
+        p.skipNewlines();
+        const open = p.pos;
+        try p.expect('{');
+        var members: std.ArrayList([]const u8) = .empty;
+        while (true) {
+            p.skipTerms();
+            if (p.eof()) return p.unclosed(open, "'{'");
+            if (p.peekc() == '}') {
+                p.pos += 1;
+                break;
+            }
+            const at_member = p.pos;
+            const m = p.readIdent() orelse return p.fail(p.pos, "expected a member name", .{});
+            for (members.items) |other| {
+                if (std.mem.eql(u8, other, m)) return p.fail(at_member, "`{s}` is listed twice", .{m});
+            }
+            members.append(mem.gpa, m) catch oom();
+            p.skipWs();
+            switch (p.peekc()) {
+                ',' => p.pos += 1,
+                '\n', ';', '}' => {},
+                else => if (!p.eof()) return p.fail(p.pos, "expected ',' or '}}' after an enum member", .{}),
+            }
+        }
+        if (members.items.len == 0) return p.fail(start, "an enum needs at least one member", .{});
+        const d = mem.gpa.create(ast.EnumDecl) catch oom();
+        d.* = .{ .span = p.span(start), .name = name, .members = members.items };
+        return .{ .span = p.span(start), .kind = .{ .enum_decl = d } };
+    }
+
+    /// `switch (x) { pattern, pattern => body, else => body }`, at `switch`.
+    fn parseSwitch(p: *Parser) ParseError!*Expr {
+        const start = p.pos;
+        p.pos += 6;
+        p.skipWs();
+        try p.expect('(');
+        p.nest += 1;
+        const subject = try p.parseExpr();
+        p.skipWs();
+        p.dec();
+        try p.expect(')');
+        p.skipNewlines();
+        const open = p.pos;
+        try p.expect('{');
+        // Newlines separate arms, even when the switch is inside parentheses.
+        const saved_nest = p.nest;
+        p.nest = 0;
+        defer p.nest = saved_nest;
+
+        var arms: std.ArrayList(ast.Arm) = .empty;
+        var else_: ?ast.ArmBody = null;
+        while (true) {
+            p.skipTerms();
+            if (p.eof()) return p.unclosed(open, "'{'");
+            if (p.peekc() == '}') {
+                p.pos += 1;
+                break;
+            }
+            const arm_start = p.pos;
+            if (else_ != null) return p.fail(arm_start, "`else` must be the last arm", .{});
+            var is_else = false;
+            if (p.peekIdent()) |id| {
+                if (std.mem.eql(u8, id, "else")) {
+                    p.pos += 4;
+                    is_else = true;
+                }
+            }
+            var patterns: std.ArrayList(ast.Pattern) = .empty;
+            if (!is_else) {
+                while (true) {
+                    patterns.append(mem.gpa, try p.parsePattern()) catch oom();
+                    p.skipWs();
+                    if (p.peekc() != ',') break;
+                    p.pos += 1;
+                    p.skipNewlines();
+                    if (p.startsWith("=>")) break;
+                }
+            }
+            p.skipWs();
+            if (!p.startsWith("=>")) {
+                if (p.eof()) return p.unclosed(open, "'{'");
+                return p.fail(p.pos, "expected `=>` after the switch pattern", .{});
+            }
+            p.pos += 2;
+            p.skipNewlines();
+            if (p.eof()) return p.fail(p.pos, "unexpected end of input after `=>`", .{});
+            const body: ast.ArmBody = if (p.peekc() == '{')
+                .{ .block = try p.parseBlock() }
+            else
+                .{ .expr = try p.parseExpr() };
+            if (is_else) {
+                else_ = body;
+            } else arms.append(mem.gpa, .{ .span = p.span(arm_start), .patterns = patterns.items, .body = body }) catch oom();
+            p.skipWs();
+            switch (p.peekc()) {
+                ',' => p.pos += 1,
+                '\n', ';', '}' => {},
+                // A block arm ends itself.
+                else => if (!p.eof() and body != .block) return p.fail(p.pos, "expected ',' or a new line after a switch arm", .{}),
+            }
+        }
+        if (arms.items.len == 0 and else_ == null) return p.fail(start, "a switch needs at least one arm", .{});
+        if (else_ == null) {
+            // Only an enum's members can be listed completely.
+            for (arms.items) |arm| for (arm.patterns) |pat| {
+                const literal = switch (pat.kind) {
+                    .dot => false,
+                    .value => |v| v.kind != .member,
+                    .range => true,
+                };
+                if (literal) return p.fail(start, "this switch needs an `else` arm", .{});
+            };
+        }
+        const sw = mem.gpa.create(ast.Switch) catch oom();
+        sw.* = .{ .span = p.span(start), .subject = subject, .arms = arms.items, .else_ = else_ };
+        return p.newExpr(start, .{ .switch_ = sw });
+    }
+
+    fn parsePattern(p: *Parser) ParseError!ast.Pattern {
+        p.skipWs();
+        const start = p.pos;
+        if (p.peekc() == '.' and isIdentStart(p.at(1))) {
+            p.pos += 1;
+            const name = p.readIdent().?;
+            return .{ .span = p.span(start), .kind = .{ .dot = name } };
+        }
+        const was = p.in_pattern;
+        p.in_pattern = true;
+        defer p.in_pattern = was;
+        const lo = try p.parseBinary(0);
+        p.skipWs();
+        if (p.startsWith("..")) {
+            p.pos += 2;
+            const hi = try p.parseBinary(0);
+            return .{ .span = p.span(start), .kind = .{ .range = .{ .lo = lo, .hi = hi } } };
+        }
+        return .{ .span = p.span(start), .kind = .{ .value = lo } };
     }
 
     fn parseReturn(p: *Parser) ParseError!Stmt {
@@ -1365,7 +1518,7 @@ pub const Parser = struct {
                 return p.newExpr(start, .{ .str = parts });
             },
             '(' => {
-                if (p.atArrowParams()) {
+                if (!p.in_pattern and p.atArrowParams()) {
                     p.pushScope();
                     defer p.popScope();
                     const params = try p.parseParams();
@@ -1433,13 +1586,17 @@ pub const Parser = struct {
                 const list = try p.parseSubCommand();
                 return p.newExpr(start, .{ .status = list });
             }
+            if (std.mem.eql(u8, id, "switch") and (p.peekc() == '(' or p.peekc() == ' ')) {
+                p.pos = start;
+                return p.parseSwitch();
+            }
             if (isKeyword(id)) {
                 p.pos = start;
                 return p.fail(start, "unexpected keyword `{s}` in expression", .{id});
             }
             const after_id = p.pos;
             p.skipWs();
-            if (p.startsWith("=>")) {
+            if (!p.in_pattern and p.startsWith("=>")) {
                 p.pos += 2;
                 p.pushScope();
                 defer p.popScope();

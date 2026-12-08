@@ -66,6 +66,13 @@ fn opSymbol(op: ast.BinOp) []const u8 {
     };
 }
 
+fn armNode(body: ast.ArmBody) *Node {
+    return switch (body) {
+        .expr => |e| exprNode(e),
+        .block => |b| blockNode("block", b),
+    };
+}
+
 fn exprNode(e: *const ast.Expr) *Node {
     switch (e.kind) {
         .null_ => return node("null", .{}),
@@ -164,6 +171,31 @@ fn exprNode(e: *const ast.Expr) *Node {
         .status => |c| {
             const n = node("status( )", .{});
             n.add(listNode(c));
+            return n;
+        },
+        .switch_ => |sw| {
+            const n = node("switch", .{});
+            n.add(exprNode(sw.subject));
+            for (sw.arms) |arm| {
+                const a = node("arm", .{});
+                for (arm.patterns) |pat| switch (pat.kind) {
+                    .dot => |name| a.add(node(".{s}", .{name})),
+                    .value => |x| a.add(exprNode(x)),
+                    .range => |range| {
+                        const r = node("range", .{});
+                        r.add(exprNode(range.lo));
+                        r.add(exprNode(range.hi));
+                        a.add(r);
+                    },
+                };
+                a.add(armNode(arm.body));
+                n.add(a);
+            }
+            if (sw.else_) |body| {
+                const a = node("else", .{});
+                a.add(armNode(body));
+                n.add(a);
+            }
             return n;
         },
     }
@@ -348,6 +380,11 @@ fn stmtNode(s: *const ast.Stmt) *Node {
                 k.add(fk);
             }
             for (c.methods) |m| k.add(fnNode(m, mem.print("method {s}", .{m.name})));
+            break :blk k;
+        },
+        .enum_decl => |d| blk: {
+            const k = node("enum {s}", .{d.name});
+            for (d.members) |m| k.add(node("{s}", .{m}));
             break :blk k;
         },
         .return_ => |r| blk: {

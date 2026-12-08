@@ -16,7 +16,16 @@ pub const Diag = struct { message: []const u8, span: Span, warning: bool = false
 /// Set by `dksh -n` to also report shadowed variables.
 pub var warn_shadow = false;
 
+const Binding = union(enum) {
+    /// The name is an enum with these members.
+    enum_type: *const ast.EnumDecl,
+    /// The name holds a member of that enum.
+    enum_value: *const ast.EnumDecl,
+};
+
 const Scope = struct {
+    /// What is known about a name, for checking switches.
+    types: std.StringHashMapUnmanaged(Binding) = .empty,
     /// Names whose declaration has been passed.
     visible: std.StringHashMapUnmanaged(void) = .empty,
     /// Every name declared directly in this block (for forward use inside fns).
@@ -28,6 +37,8 @@ const Resolver = struct {
     diags: std.ArrayList(Diag) = .empty,
     fn_depth: u32 = 0,
     in_method: bool = false,
+    /// Names assigned anywhere, found by a first pass: their type is not known.
+    assigned: *std.StringHashMapUnmanaged(void),
 
     fn oom() noreturn {
         @panic("out of memory");
@@ -42,6 +53,10 @@ const Resolver = struct {
                 s.visible.put(mem.gpa, f.name, {}) catch oom(); // hoisted
             },
             .class_decl => |c| s.all.put(mem.gpa, c.name, {}) catch oom(),
+            .enum_decl => |d| {
+                s.all.put(mem.gpa, d.name, {}) catch oom();
+                s.types.put(mem.gpa, d.name, .{ .enum_type = d }) catch oom();
+            },
             .import => |im| s.all.put(mem.gpa, im.alias, {}) catch oom(),
             else => {},
         };
@@ -64,6 +79,7 @@ const Resolver = struct {
             }
         }
         const top = &r.scopes.items[r.scopes.items.len - 1];
+        _ = top.types.remove(name);
         top.visible.put(mem.gpa, name, {}) catch oom();
         top.all.put(mem.gpa, name, {}) catch oom();
     }
@@ -88,6 +104,68 @@ const Resolver = struct {
         return false;
     }
 
+    fn binding(r: *Resolver, name: []const u8) ?Binding {
+        var i = r.scopes.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (r.scopes.items[i].types.get(name)) |b| return b;
+            if (r.scopes.items[i].visible.contains(name)) return null;
+        }
+        return null;
+    }
+
+    /// The enum that `e` names a member of, when that can be told.
+    fn enumOfMember(r: *Resolver, e: *const Expr) ?*const ast.EnumDecl {
+        if (e.kind != .member or e.kind.member.obj.kind != .ident) return null;
+        const b = r.binding(e.kind.member.obj.kind.ident) orelse return null;
+        return if (b == .enum_type) b.enum_type else null;
+    }
+
+    fn has(d: *const ast.EnumDecl, name: []const u8) bool {
+        for (d.members) |m| {
+            if (std.mem.eql(u8, m, name)) return true;
+        }
+        return false;
+    }
+
+    /// Check the arms against the enum, when the types are known here.
+    fn checkSwitch(r: *Resolver, sw: *const ast.Switch) void {
+        var known_enum: ?*const ast.EnumDecl = r.enumOfMember(sw.subject);
+        if (sw.subject.kind == .ident) {
+            if (r.binding(sw.subject.kind.ident)) |b| {
+                if (b == .enum_value) known_enum = b.enum_value;
+            }
+        }
+        for (sw.arms) |arm| for (arm.patterns) |pat| {
+            if (pat.kind != .value) continue;
+            if (r.enumOfMember(pat.kind.value)) |d| {
+                const name = pat.kind.value.kind.member.name;
+                if (!has(d, name)) r.err(pat.span, "{s} has no member `{s}`", .{ d.name, name });
+                if (known_enum == null) known_enum = d;
+            }
+        };
+        const d = known_enum orelse return;
+        for (sw.arms) |arm| for (arm.patterns) |pat| {
+            if (pat.kind == .dot and !has(d, pat.kind.dot)) r.err(pat.span, "{s} has no member `{s}`", .{ d.name, pat.kind.dot });
+        };
+        if (sw.else_ != null) return;
+        next: for (d.members) |m| {
+            for (sw.arms) |arm| for (arm.patterns) |pat| switch (pat.kind) {
+                .dot => |name| if (std.mem.eql(u8, name, m)) continue :next,
+                .value => |x| if (x.kind == .member and std.mem.eql(u8, x.kind.member.name, m)) continue :next,
+                .range => {},
+            };
+            r.err(sw.span, "this switch on {s} does not handle `.{s}`", .{ d.name, m });
+        }
+    }
+
+    fn armBody(r: *Resolver, body: ast.ArmBody) void {
+        switch (body) {
+            .expr => |e| r.expr(e),
+            .block => |b| r.block(b),
+        }
+    }
+
     fn block(r: *Resolver, stmts: []const Stmt) void {
         r.push(stmts);
         defer r.pop();
@@ -106,8 +184,14 @@ const Resolver = struct {
             .var_decl => |d| {
                 r.expr(d.init);
                 r.declare(d.name, s.span);
+                if (r.enumOfMember(d.init)) |en| {
+                    if (d.is_const or !r.assigned.contains(d.name)) {
+                        r.scopes.items[r.scopes.items.len - 1].types.put(mem.gpa, d.name, .{ .enum_value = en }) catch oom();
+                    }
+                }
             },
             .assign => |a| {
+                if (a.target.kind == .ident) r.assigned.put(mem.gpa, a.target.kind.ident, {}) catch oom();
                 r.expr(a.target);
                 if (a.value) |v| r.expr(v);
             },
@@ -138,6 +222,10 @@ const Resolver = struct {
             },
             .fn_decl => |d| r.function(d, false),
             .class_decl => |c| r.class(c),
+            .enum_decl => |d| {
+                r.declare(d.name, s.span);
+                r.scopes.items[r.scopes.items.len - 1].types.put(mem.gpa, d.name, .{ .enum_type = d }) catch oom();
+            },
             .return_ => |e| if (e) |x| r.expr(x),
             .yield_ => |e| r.expr(e),
             .break_, .continue_ => {},
@@ -284,13 +372,36 @@ const Resolver = struct {
             .fn_ => |d| r.function(d, false),
             .cmd_sub => |c| r.commandList(c.list),
             .status => |cl| r.commandList(cl),
+            .switch_ => |sw| {
+                r.expr(sw.subject);
+                for (sw.arms) |arm| {
+                    for (arm.patterns) |pat| switch (pat.kind) {
+                        .dot => {},
+                        .value => |x| r.expr(x),
+                        .range => |range| {
+                            r.expr(range.lo);
+                            r.expr(range.hi);
+                        },
+                    };
+                    r.armBody(arm.body);
+                }
+                if (sw.else_) |body| r.armBody(body);
+                r.checkSwitch(sw);
+            },
         }
     }
 };
 
 /// Check a parsed program. Returns errors and warnings (empty when clean).
 pub fn resolve(stmts: []const Stmt) []const Diag {
-    var r: Resolver = .{};
+    // The first pass only finds which names are assigned.
+    var assigned: std.StringHashMapUnmanaged(void) = .empty;
+    _ = pass(stmts, &assigned);
+    return pass(stmts, &assigned);
+}
+
+fn pass(stmts: []const Stmt, assigned: *std.StringHashMapUnmanaged(void)) []const Diag {
+    var r: Resolver = .{ .assigned = assigned };
     // The implicit globals every program starts with.
     var base: Scope = .{};
     base.visible.put(mem.gpa, "env", {}) catch @panic("out of memory");

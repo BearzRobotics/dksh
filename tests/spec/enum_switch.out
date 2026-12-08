@@ -1,0 +1,18 @@
+State.running running State true false
+up
+broken ["running"]
+State.running
+State.stopped
+State.failed
+zero
+small
+small
+ten
+big
+2 limit
+r g
+2 two
+this switch on State does not handle `.failed`
+block
+this switch arm gives no value
+`.x` matches an enum value, but this switch is on int

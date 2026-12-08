@@ -1,0 +1,8 @@
+# Runaway recursion is an error, never a crash, however deep each call is.
+fn plain(n) { return plain(n + 1) }
+fn nested(n) { if (n >= 0) { for (x in [1]) { try { var v = [nested(n + 1)] } finally { } } } return 0 }
+fn inside() { yield nested(0) }
+for (f in [() => plain(0), () => nested(0), () => collect(inside())]) {
+    try { f() } catch (e) { print(startsWith(e.message, "stack overflow")) }
+}
+print("done")

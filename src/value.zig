@@ -103,6 +103,20 @@ pub const Class = struct {
     }
 };
 
+pub const Enum = struct {
+    name: []const u8,
+    members: []const EnumValue,
+
+    pub fn find(self: *const Enum, name: []const u8) ?*const EnumValue {
+        for (self.members) |*m| {
+            if (std.mem.eql(u8, m.name, name)) return m;
+        }
+        return null;
+    }
+};
+
+pub const EnumValue = struct { owner: *const Enum, name: []const u8 };
+
 pub const Object = struct {
     class: *Class,
     fields: std.StringArrayHashMapUnmanaged(Value) = .empty,
@@ -123,6 +137,8 @@ pub const Value = union(enum) {
     object: *Object,
     class: *Class,
     seq: *Seq,
+    enum_type: *const Enum,
+    enum_value: *const EnumValue,
 
     pub fn newStr(s: []const u8) Value {
         return .{ .str = mem.dupe(s) };
@@ -154,6 +170,8 @@ pub const Value = union(enum) {
             .object => |o| o.class.name,
             .class => "class",
             .seq => "sequence",
+            .enum_type => "enum",
+            .enum_value => |e| e.owner.name,
         };
     }
 };
@@ -220,6 +238,8 @@ pub fn display(buf: *std.ArrayList(u8), v: Value, quote_strings: bool) void {
         .object => |o| buf.print(mem.gpa, "<{s} object>", .{o.class.name}) catch {},
         .class => |c| buf.print(mem.gpa, "<class {s}>", .{c.name}) catch {},
         .seq => |q| buf.print(mem.gpa, "<sequence {s}>", .{q.name()}) catch {},
+        .enum_type => |e| buf.print(mem.gpa, "<enum {s}>", .{e.name}) catch {},
+        .enum_value => |e| buf.print(mem.gpa, "{s}.{s}", .{ e.owner.name, e.name }) catch {},
     }
 }
 
@@ -270,6 +290,8 @@ pub fn equal(a: Value, b: Value) bool {
         .object => |x| return b == .object and b.object == x,
         .class => |x| return b == .class and b.class == x,
         .seq => |x| return b == .seq and b.seq == x,
+        .enum_type => |x| return b == .enum_type and b.enum_type == x,
+        .enum_value => |x| return b == .enum_value and b.enum_value == x,
     }
 }
 

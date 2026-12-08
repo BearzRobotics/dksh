@@ -13,6 +13,8 @@ const linux = std.os.linux;
 const stack_size: usize = 8 << 20;
 const guard_size: usize = 64 << 10;
 const map_size = guard_size + stack_size;
+/// Room kept below the last function call, for what runs inside it.
+pub const stack_margin: usize = 512 << 10;
 
 pub const Coro = struct {
     /// Saved stack pointer while this one is not running.
@@ -26,6 +28,11 @@ pub const Coro = struct {
     entry: *const fn (*anyopaque) void = undefined,
     arg: *anyopaque = undefined,
     finished: bool = false,
+
+    /// Lowest address calls on this stack should reach.
+    pub fn floor(c: *const Coro) usize {
+        return c.base + guard_size + stack_margin;
+    }
 
     pub fn top(c: *const Coro) usize {
         return c.base + map_size;

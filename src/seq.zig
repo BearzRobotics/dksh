@@ -152,7 +152,10 @@ fn run(ip: *Interp, g: *Gen, span: Span) Error!void {
     ip.frames.append(mem.gpa, .{ .name = g.func.decl.name, .owner = if (g.func.owner) |o| o.name else "", .call = g.call }) catch @panic("out of memory");
     const outer = ip.gen;
     ip.gen = g;
+    const floor = ip.stack_floor;
+    ip.stack_floor = g.stack.floor();
     coro.enter(&g.stack);
+    ip.stack_floor = floor;
     ip.gen = outer;
     _ = ip.frames.pop();
     ip.depth -= 1;
