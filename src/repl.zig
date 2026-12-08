@@ -264,6 +264,7 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         }
         const st = ip.runSource("<stdin>", mem.dupe(line), ip.globals);
         if (st != ip.last_status or true) ip.last_status = st;
+        editor.finishHistory(st);
         if (ip.exit_code != 0 or ip.exit_requested) return ip.exit_code;
     }
 }

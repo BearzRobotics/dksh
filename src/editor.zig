@@ -53,13 +53,35 @@ const class_colors = [_][]const u8{ "", "\x1b[32m", "\x1b[31m", "\x1b[33m", "\x1
 // ================================================================= history
 
 var history: std.ArrayList([]const u8) = .empty;
+/// What is known about each line of `history`.
+var meta: std.ArrayList(Meta) = .empty;
 var history_path: ?[]const u8 = null;
+/// The entry whose command is running, waiting for its status.
+var current: ?usize = null;
+
+const Meta = struct { key: []const u8 = "", time: ?i64 = null, dir: ?[]const u8 = null, status: ?u8 = null };
+
+pub const Entry = struct { command: []const u8, time: ?i64, dir: ?[]const u8, status: ?u8 };
+
+pub fn entries() []const Entry {
+    const out = mem.gpa.alloc(Entry, history.items.len) catch @panic("out of memory");
+    for (history.items, meta.items, out) |line, m, *o| o.* = .{ .command = line, .time = m.time, .dir = m.dir, .status = m.status };
+    return out;
+}
+
+// The history file holds one line per event. A line starting with this byte
+// carries more than the command; any other line is a command from an older
+// dksh. `+` adds a command (key, time, folder, command, between tabs) and `=`
+// gives the status it ended with (key, status). Each is appended with one
+// write, so shells sharing the file do not mix their lines.
+const mark = '\x1f';
 
 fn escapeLine(line: []const u8) []const u8 {
     var out: std.ArrayList(u8) = .empty;
     for (line) |c| switch (c) {
         '\\' => out.appendSlice(mem.gpa, "\\\\") catch {},
         '\n' => out.appendSlice(mem.gpa, "\\n") catch {},
+        '\t' => out.appendSlice(mem.gpa, "\\t") catch {},
         else => out.append(mem.gpa, c) catch {},
     };
     return out.items;
@@ -71,35 +93,85 @@ fn unescapeLine(line: []const u8) []const u8 {
     while (i < line.len) : (i += 1) {
         if (line[i] == '\\' and i + 1 < line.len) {
             i += 1;
-            out.append(mem.gpa, if (line[i] == 'n') '\n' else line[i]) catch {};
+            out.append(mem.gpa, if (line[i] == 'n') '\n' else if (line[i] == 't') '\t' else line[i]) catch {};
         } else out.append(mem.gpa, line[i]) catch {};
     }
     return out.items;
+}
+
+fn keep(command: []const u8, m: Meta) void {
+    history.append(mem.gpa, command) catch return;
+    meta.append(mem.gpa, m) catch {
+        _ = history.pop();
+    };
 }
 
 /// Load the history file; later `addHistory` calls append to it.
 pub fn loadHistory(path: []const u8) void {
     history_path = path;
     const data = sys.readFile(mem.gpa, path) catch return;
+    var keys: std.StringHashMapUnmanaged(usize) = .empty;
     var it = std.mem.splitScalar(u8, data, '\n');
     while (it.next()) |l| {
         if (l.len == 0) continue;
-        history.append(mem.gpa, unescapeLine(l)) catch {};
+        if (l[0] != mark) {
+            keep(unescapeLine(l), .{});
+            continue;
+        }
+        // A damaged line is left out.
+        if (l.len < 3) continue;
+        var f = std.mem.splitScalar(u8, l[2..], '\t');
+        const key = f.first();
+        if (l[1] == '+') {
+            const time = std.fmt.parseInt(i64, f.next() orelse continue, 10) catch continue;
+            const dir = unescapeLine(f.next() orelse continue);
+            const command = unescapeLine(f.next() orelse continue);
+            keys.put(mem.gpa, key, history.items.len) catch {};
+            keep(command, .{ .key = key, .time = time, .dir = if (dir.len > 0) dir else null });
+        } else if (l[1] == '=') {
+            const at = keys.get(key) orelse continue;
+            meta.items[at].status = std.fmt.parseInt(u8, f.next() orelse continue, 10) catch continue;
+        }
     }
 }
 
+fn append(line: []const u8) void {
+    const p = history_path orelse return;
+    if (std.fs.path.dirname(p)) |d| makePath(d);
+    // What was typed, and where, is the user's alone.
+    const fd = sys.open(mem.gpa, p, .{ .ACCMODE = .WRONLY, .CREAT = true, .APPEND = true, .CLOEXEC = true }, 0o600) catch return;
+    defer sys.close(fd);
+    sys.write(fd, line);
+}
+
 /// Record a command line, appending to the history file straight away so
-/// other sessions see it.
+/// other sessions see it. `finishHistory` adds how it ended.
 pub fn addHistory(line: []const u8) void {
+    current = null;
     const trimmed = std.mem.trim(u8, line, " \t\n");
     if (trimmed.len == 0) return;
-    if (history.items.len > 0 and std.mem.eql(u8, history.items[history.items.len - 1], trimmed)) return;
-    const copy = mem.dupe(trimmed);
-    history.append(mem.gpa, copy) catch return;
-    if (history_path) |p| {
-        if (std.fs.path.dirname(p)) |d| makePath(d);
-        sys.writeFile(mem.gpa, p, mem.print("{s}\n", .{escapeLine(copy)}), true) catch {};
+    // The same command again: only its status is new.
+    if (history.items.len > 0 and std.mem.eql(u8, history.items[history.items.len - 1], trimmed)) {
+        current = history.items.len - 1;
+        return;
     }
+    const copy = mem.dupe(trimmed);
+    var now: linux.timespec = undefined;
+    _ = linux.clock_gettime(.REALTIME, &now);
+    const key = mem.print("{d}.{d}.{d}", .{ now.sec, now.nsec, linux.getpid() });
+    const dir: []const u8 = sys.getcwd(mem.gpa) catch "";
+    keep(copy, .{ .key = key, .time = now.sec, .dir = if (dir.len > 0) dir else null });
+    current = history.items.len - 1;
+    append(mem.print("{c}+{s}\t{d}\t{s}\t{s}\n", .{ mark, key, now.sec, escapeLine(dir), escapeLine(copy) }));
+}
+
+/// The command last added has ended with `status`.
+pub fn finishHistory(status: u8) void {
+    const at = current orelse return;
+    current = null;
+    meta.items[at].status = status;
+    // A command from an older dksh has no key to attach it to.
+    if (meta.items[at].key.len > 0) append(mem.print("{c}={s}\t{d}\n", .{ mark, meta.items[at].key, status }));
 }
 
 fn makePath(path: []const u8) void {

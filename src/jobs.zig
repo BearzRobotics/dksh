@@ -219,6 +219,25 @@ pub fn count() usize {
     return table.items.len;
 }
 
+pub const Listed = struct { id: u32, pid: sys.pid_t, state: []const u8, status: ?u8, command: []const u8 };
+
+/// The job table, for `jobs |>`.
+pub fn list() []const Listed {
+    const out = mem.gpa.alloc(Listed, table.items.len) catch @panic("out of memory");
+    for (table.items, out) |j, *o| o.* = .{
+        .id = j.id,
+        .pid = j.pids[0],
+        .state = switch (j.state) {
+            .running => "running",
+            .stopped => "stopped",
+            .done => "done",
+        },
+        .status = if (j.state == .done) j.status else null,
+        .command = j.cmd,
+    };
+    return out;
+}
+
 pub fn printJobs() void {
     for (table.items) |j| {
         const cur: u8 = if (table.items[table.items.len - 1] == j) '+' else '-';
