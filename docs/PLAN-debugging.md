@@ -1,0 +1,92 @@
+# Plan: errors, tracing, debugging, flowcharts
+
+Written 2026-12-07. Nothing here is implemented yet.
+
+## What the owner asked for
+
+- A call stack in errors, the expanded command, a better trace, and a way to
+  stop and look around. The owner is learning gdb and lldb.
+- An option that draws a flowchart of a program, ASCII or SVG, as a debugging
+  aid.
+- As in Rust: a short suggested fix for common errors, and a way to read a
+  fuller explanation.
+
+Everything below is a proposal for how to do that.
+
+## 1. Errors
+
+- Colored by default (owner, 2026-12-07); plain when `NO_COLOR` is set and not
+  empty. Proposed as well: plain when stderr is not a terminal or `TERM=dumb`,
+  so logs and pipes get no escape codes.
+- Call stack, always shown; the middle is cut when it is very deep. Scripts get
+  it as `e.stack`.
+- A failed command is shown expanded (`ls /nope`, not `ls $dir`), and an
+  uncaught failure exits with the command's status (today: 1).
+- Errors in a `|>` stage name the stage and the item.
+- Known bugs: imported files show as `././lib.dksh`; a trap handler with the
+  wrong parameters is reported at line 1.
+
+## 2. Hints and explanations
+
+    error[E0012]: undefined variable `cont`
+     --> a.dksh:3:7
+      |
+    3 | print(cont)
+      |       ^^^^
+    help: there is a variable with a similar name: `count`
+    more: dksh --explain E0012
+
+- `help:` only when the fix is likely to be right.
+- Codes are stable and never reused. Not every error needs one.
+- `dksh --explain CODE` and `help CODE` give the cause, a failing example and
+  the fixed one. A test runs both examples.
+- The text is embedded, with the same source as `help` (PLAN-terminal.md).
+
+## 3. Trace
+
+    + nest.dksh:3 backup: ls /nope
+
+## 4. Debugger
+
+`dksh --debug script.dksh` stops before the first statement; `breakpoint()` in a
+script stops there. Without a terminal, `breakpoint()` does nothing.
+
+Commands are those gdb and lldb share, so practice carries over:
+
+| Command | Does |
+|---|---|
+| `b FILE:LINE`, `b NAME` | set a breakpoint |
+| `s`, `n`, `finish`, `c` | step in, step over, step out, continue |
+| `bt`, `frame N` | stack, choose a frame |
+| `p EXPR` | print; assignment changes the variable |
+| `list`, `info locals`, `q` | source, variables, quit |
+| `shell CMD` | run a command |
+
+Not yet checked: how to stop inside forked parts (`$( )`, `|` stages,
+`subshell`). The first version may not stop there, and must say so.
+
+## 5. Flowchart
+
+    dksh --flowchart script.dksh              ASCII on stdout
+    dksh --flowchart=svg script.dksh > x.svg
+
+One chart for the top level and one per function. Nothing is run. dksh lays out
+both itself, with no outside program.
+
+    fn deploy(dir)
+          |
+    < exists(dir)? >--- no ---> [ error("missing") ]
+          | yes
+    [ cp -r $dir /srv ]
+          |
+       (return)
+
+## Order (agreed by the owner, 2026-12-07)
+
+After step 1 of PLAN-stages.md:
+
+1. Call stack, expanded command, exit status, trace, the two bugs.
+2. Then streaming and the stages, which report errors through it.
+3. Debugger.
+4. Hints and `--explain`, growing as errors are met.
+5. Flowchart.
