@@ -1,6 +1,39 @@
 # Plan: terminal graphics, TUI widgets, `help` and `edit`
 
-Written 2026-12-07. Nothing here is implemented yet.
+Written 2026-12-07. Built in phase 10 (2026-12-08) except where "Not built"
+says otherwise. The functions are described in
+`manpages/dksh-terminal.md`; the sections below are the plan as written.
+
+## Not built
+
+Graphics is not "full support" yet. kitty-zig at c19a0fa lacks these, and they
+are to be added there, not in dksh:
+
+- file and temporary-file transfer;
+- image numbers;
+- pixel offsets inside a cell;
+- delete forms other than one image and all;
+- relative placements;
+- Unicode placeholders;
+- animation: frames, composition, control.
+
+The library has these and dksh does not offer them yet:
+
+- shared memory (the caller must make the object);
+- the terminal's replies as errors: pictures are sent quietly, so one the
+  terminal rejects fails silently, and reading replies needs a reader that
+  keeps them apart from keys;
+- tmux passthrough, so there are no pictures under tmux.
+
+`term.image` and `term.placeImage` take a map of settings, so each of these can
+be added as a setting without changing callers.
+
+Also not built: leaving commands that start with a space out of the history in
+any new way, and a split-layout widget (`help` places two boxes itself).
+
+Never tried on a real terminal: all of it was tested through a pseudo-terminal
+with a fake that answers or ignores the queries. That a picture appears, where
+it appears, and how kitty and other terminals behave must still be checked.
 
 ## What the owner asked for
 

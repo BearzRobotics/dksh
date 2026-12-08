@@ -1,7 +1,6 @@
 # Plan: standard library and modules
 
-Written 2026-12-07. To be built in phase 3 of ROADMAP.md. Built, except
-`ui` (phase 10).
+Written 2026-12-07. Built in phase 3 of ROADMAP.md, and `ui` in phase 10.
 
 ## Decided by the owner
 

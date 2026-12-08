@@ -1256,7 +1256,7 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 | `umask [mode]` | show or set the file creation mask (octal) |
 | `ulimit [-HS] [-a] [-cdflmnstuv] [n\|unlimited]` | show or set resource limits (units as in bash; no flag sets both soft and hard) |
 | `edit [file...]` | open files in `$VISUAL`, else `$EDITOR`, else Microsoft Edit (`msedit` or `edit`) |
-| `help [name...]` | documentation for builtins, functions and the language; `help` lists it, `help path` shows a group |
+| `help [name]` | documentation; a full screen on terminals with Kitty graphics, `--text` for plain text |
 
 ```dksh
 cd /tmp
@@ -1751,7 +1751,7 @@ var line = sprintf("%03d-%s", 7, "x")                 # 007-x
 ## Standard library reference
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
-`time`, `math`, `sys`, `cli`, `bytes` and `term`. A variable with a group's name
+`time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
 hides the group; `dksh -n` warns about that. Everything else, such as listing,
 copying and deleting files, is a command.
 
@@ -1855,6 +1855,40 @@ print(replace("a.b.c", ".", "/"), upper("MiXed"), shellQuote("it's a file"))
 if ("sudo" in sys.user().groups) { print("may use sudo") }
 var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the script
 ```
+
+### Terminal screens
+
+`term` writes to the terminal and reads keys; `ui` draws widgets, which work on
+any terminal. `help term`, `help ui` and
+[dksh-terminal](manpages/dksh-terminal.md) describe every function.
+
+```dksh
+if (term.isTerminal()) {
+    var i = ui.menu(["start", "stop"], {title: "Service"})   # index, or null
+    term.screen(fn() {
+        ui.box({width: 30, height: 5, title: "Choice"})
+        ui.label({x: 2, y: 2, width: 26, text: "you chose ${i}"})
+        term.readKey()
+    })
+}
+```
+
+`term.screen` puts the terminal back however the function ends: return, error,
+`exit`, Ctrl-C, a signal, or Ctrl-Z (and sets it up again afterwards).
+
+Pictures use the Kitty graphics protocol. Ask first, and give your own text
+where there are none:
+
+```dksh
+if (term.hasGraphics()) {
+    term.image(readFile("logo.png"), {rows: 8})
+} else {
+    print("MyProgram")
+}
+```
+
+Strings given to `ui` and `term.write` cannot control the terminal, so file
+names and other people's text are safe to draw. `print` does not filter them.
 
 ### Math
 
@@ -2016,7 +2050,7 @@ are built in; there is no readline dependency.
 | Ctrl-L | clear the screen |
 | Ctrl-C | cancel the current line |
 | Up / Down, Ctrl-P / Ctrl-N | previous / next history entry; with text already typed, only entries that **start with it** |
-| Ctrl-R | incremental history search (Ctrl-R again for older matches, Enter to run, Ctrl-G to cancel) |
+| Ctrl-R | search the history (see History) |
 | Tab | complete (press twice to list candidates) |
 | Enter | run the line; if a brace, quote or parenthesis is unclosed, continue on the next line |
 
@@ -2209,7 +2243,22 @@ does is written `fn ls(...args) { command ls --color=auto @args }`.
 
 Every command is appended to `$XDG_STATE_HOME/dksh/history` (default
 `~/.local/state/dksh/history`) as it runs, so sessions share it. The
-`history` command prints it.
+`history` command prints it, and `history git push` only the lines holding both
+words.
+
+**Ctrl-R** lists matches under the prompt, newest first, each command once.
+Type words in any order; scattered letters (`gco` for `git checkout`) match
+too, after whole words.
+
+| Key | Action |
+|---|---|
+| Up / Down, Ctrl-R | choose |
+| Enter | run the line |
+| Tab | put it on the prompt to edit |
+| Ctrl-D | only commands run in this folder |
+| Ctrl-S | only this session's |
+| Ctrl-O | only those that succeeded |
+| Esc, Ctrl-G, Ctrl-C | cancel |
 
 ### Job control
 

@@ -84,6 +84,7 @@ b.installArtifact(dksh.artifact("dksh"));
 - Bash-style `PS1`/`PS2` prompts, plus `prompt()`, `precmd()` and `preexec()`.
 - Errors that stop the script and point at the file, line and column.
 - `-x` tracing, `-n` checking, `--tree` to draw the syntax tree.
+- Full screens, widgets and Kitty graphics from scripts (`term`, `ui`).
 - Built-in `help` for every function and language feature, `edit` to open your
   editor, and `test` blocks run by `dksh --test`.
 - Scripts whose `#!` line names another interpreter (bash, sh, python) run under it.
@@ -95,6 +96,7 @@ zig build test                 # unit tests (parser, regex, glob, time, GC)
 zig build spec                 # golden tests in tests/spec, and the help examples
 zig build cli                  # command-line option tests
 python3 tests/interactive/run.py    # line editor and job control through a pty
+python3 tests/interactive/terminal.py zig-out/bin/dksh  # term, ui, help screen, history search
 python3 tests/fuzz_parser.py zig-out/bin/dksh 2000   # parser fuzzing
 DKSH_GC_STRESS=3 tests/run_spec.sh zig-out/bin/dksh   # golden tests with a GC every 3 allocations
 ```
@@ -161,6 +163,10 @@ Copyright (c) 2026 Dakota James Owen Keeler, linked statically under
 `LGPL-2.1-or-later WITH Simple-Library-Usage-exception`.
 
 **dksh uses [xml-zig](https://github.com/BearzRobotics/xml-zig)**,
+Copyright (c) 2026 Dakota James Owen Keeler, linked statically under
+`LGPL-2.1-or-later WITH Simple-Library-Usage-exception`.
+
+**dksh uses [kitty-zig](https://github.com/BearzRobotics/kitty-zig)**,
 Copyright (c) 2026 Dakota James Owen Keeler, linked statically under
 `LGPL-2.1-or-later WITH Simple-Library-Usage-exception`.
 

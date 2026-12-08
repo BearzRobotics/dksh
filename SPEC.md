@@ -588,7 +588,11 @@ if (env.HOME =~ '^/root') { print("running as root") }
   the next line.
 - History stored in `$XDG_STATE_HOME/dksh/history`, shared between sessions
   by appending each command as it's run.
-- Ctrl-R incremental history search.
+- Ctrl-R lists the matching history under the prompt, newest first and each
+  command once. Every word typed must match, in any order; whole words rank
+  before scattered letters, and a lower-case word matches either case. Enter
+  runs the line, Tab puts it there to edit, Escape or Ctrl-G cancels. Ctrl-D,
+  Ctrl-S and Ctrl-O keep only this folder, this session, or what succeeded.
 - Up/Down with a partly typed line search history by prefix.
 
 ### 6.2 Completion
@@ -664,8 +668,13 @@ expansion), else Microsoft Edit found as `msedit` or `edit` on `PATH`; a link to
 `run-mailcap` is skipped. It runs as an ordinary program, so job control,
 redirection and the exit status are the editor's.
 
-`help [--text] [NAME...]` prints the documentation embedded in the binary:
-every builtin, function, method and language topic, each with an example.
+`history [WORD...]` prints the history, or the lines holding every word.
+
+`help [--text] [NAME...]` shows the documentation embedded in the binary:
+every builtin, function, method and language topic, each with an example. On a
+terminal with Kitty graphics, `help` and `help NAME` open a full screen with the
+topics beside the text (`src/help.dksh`). Otherwise, and with `--text` or when
+output is not a terminal, they print it.
 `help` lists them, `help GROUP` a group, and `help --json` gives one JSON object
 per entry. For a program it points to `man`. Tests fail when something callable
 has no entry or an example does not print what its entry says.
@@ -710,11 +719,21 @@ name hides it (`-n` warns).
 | `sys` | `hostName`, `pid`, `user`, `scriptDir` |
 | `cli` | `parse` |
 | `bytes` | `len`, `slice` |
-| `term` | `term.readPassword`, `term.expandPrompt` |
+| `term` | `isTerminal`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `readPassword`, `expandPrompt` |
+| `ui` | `box`, `label`, `text`, `list`, `status`, `progress`, `menu`, `confirm`, `input`, `view` |
 
 The `datetime` type is described in `docs/decisions/0002-date-time.md`, the XML
 mapping in `docs/decisions/0004-xml.md`. TOML, YAML and XML are read and written
 with toml-zig, yaml-zig and xml-zig.
+
+The terminal functions are described in `docs/manpages/dksh-terminal.md`. They
+keep these promises:
+
+- `term.screen` restores the terminal however its function ends, including
+  Ctrl-C, the signals that would end the process, and suspension.
+- Without a terminal nothing is written to one.
+- Strings drawn by widgets cannot send escape sequences.
+- `term.hasGraphics` waits at most a second and keeps keys typed meanwhile.
 
 ### 7.3 Number formatting
 
@@ -784,7 +803,8 @@ build/
   stdout, stderr and exit status checked byte for byte. Every language
   feature and every error message has at least one.
 - **Interactive tests** run the shell under a pseudo-terminal and drive it
-  with keystrokes: line editing, completion, Ctrl-C, Ctrl-Z, `fg`.
+  with keystrokes: line editing, completion, Ctrl-C, Ctrl-Z, `fg`, and the
+  terminal functions against a small fake terminal.
 - **Unit tests** for the lexer, parser and value types.
 - **Parser fuzzing** with Zig's built-in fuzzer: the parser must never crash
   or hang, whatever the input.

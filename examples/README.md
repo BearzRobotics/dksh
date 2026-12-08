@@ -14,6 +14,7 @@ or `chmod +x` it and run it directly (each has a `#!/usr/bin/dksh` line).
 | `pipeline.dksh` | pipes, redirection, `$(...)` and `@(...)` capture, `trap` |
 | `json.dksh` | `json.stringify` / `json.parse` |
 | `files.dksh` | a directory report using `find`, `stat` and a class |
+| `screen.dksh` | a full-screen menu with `term` and `ui`, and a picture where the terminal shows them |
 | `trap_cleanup.dksh` | `trap("EXIT", ...)` cleanup that runs even on failure (exits 1 by design) |
 
 See [docs/language.md](../docs/language.md) for the full reference.
