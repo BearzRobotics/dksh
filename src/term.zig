@@ -503,15 +503,30 @@ var graphics_known: ?bool = null;
 /// How long a terminal that answers nothing is waited for.
 const answer_ms = 1000;
 
+/// Under tmux every graphics command is wrapped, so that it reaches the
+/// terminal outside (which needs tmux's `allow-passthrough`).
+var mux: kitty.passthrough.Mode = .none;
+
+pub fn passthrough() kitty.passthrough.Mode {
+    return mux;
+}
+
 /// Does the terminal speak the Kitty graphics protocol? Asked once.
-pub fn hasGraphics(term_name: []const u8, interactive: bool) bool {
+pub fn hasGraphics(term_name: []const u8, tmux: bool, interactive: bool) bool {
     if (!hasScreen()) return false;
     // These cannot, and some show the question on the screen.
     if (term_name.len == 0 or std.mem.eql(u8, term_name, "dumb") or std.mem.eql(u8, term_name, "linux")) return false;
+    mux = if (tmux) .tmux else .none;
     if (graphics_known) |known| return known;
     if (!begin(false, interactive)) return false;
     defer end(false);
-    sys.write(tty_out, kitty.detect.request);
+    // tmux keeps the outer terminal's attributes answer to itself, and would
+    // give its own before the terminal's: under it, only the graphics answer
+    // is waited for.
+    var out: std.Io.Writer.Allocating = .init(mem.gpa);
+    kitty.passthrough.write(&out.writer, mux, kitty.graphics.query_request) catch return false;
+    if (mux == .none) out.writer.writeAll("\x1b[c") catch return false;
+    sys.write(tty_out, out.written());
     var got: std.ArrayList(u8) = .empty;
     const deadline = milliseconds() + answer_ms;
     var result: kitty.detect.Result = .incomplete;
@@ -521,7 +536,11 @@ pub fn hasGraphics(term_name: []const u8, interactive: bool) bool {
         switch (readRaw(@intCast(left))) {
             .byte => |b| {
                 got.append(mem.gpa, b) catch break;
-                result = kitty.detect.check(got.items);
+                if (mux == .none) {
+                    result = kitty.detect.check(got.items);
+                } else if (b == '\\' and replied(got.items, 31)) {
+                    result = .supported;
+                }
             },
             .signal => {},
             .none, .eof => break,
@@ -530,6 +549,87 @@ pub fn hasGraphics(term_name: []const u8, interactive: bool) bool {
     keepTyped(got.items);
     graphics_known = result == .supported;
     return graphics_known.?;
+}
+
+/// What the terminal said about one command.
+pub const Answer = struct {
+    ok: bool = true,
+    /// False when it said nothing about the command.
+    said: bool = false,
+    /// The id it chose, for a command that named an image number.
+    id: ?u32 = null,
+    message: []const u8 = "",
+};
+
+/// How long a terminal may take over a command, such as reading a large file.
+const command_ms = 5000;
+
+/// Has the terminal answered about this image id?
+fn replied(got: []const u8, id: u32) bool {
+    var scanner = kitty.reply.Scanner.init(got);
+    while (scanner.next()) |item| switch (item) {
+        .apc => |body| if (kitty.graphics.parseReply(body)) |r| {
+            if (r.id == id) return true;
+        },
+        else => {},
+    };
+    return false;
+}
+
+/// Send `commands` and wait for the terminal's word on the image `about`.
+///
+/// Not every command is answered when it succeeds, so a query follows: the
+/// terminal answers in order, and the query's answer ends the wait.
+pub fn exchange(commands: []const u8, about: kitty.graphics.Image, interactive: bool) ?Answer {
+    if (!begin(false, interactive)) return null;
+    defer end(false);
+    const sentinel = newImageId();
+    var ask: std.Io.Writer.Allocating = .init(mem.gpa);
+    kitty.graphics.writeImage(&ask.writer, "\x00\x00\x00", .{
+        .format = .rgb,
+        .action = .query,
+        .width = 1,
+        .height = 1,
+        .id = sentinel,
+        .quiet = false,
+        .passthrough = mux,
+    }) catch return null;
+    sys.write(tty_out, commands);
+    sys.write(tty_out, ask.written());
+    var got: std.ArrayList(u8) = .empty;
+    const deadline = milliseconds() + command_ms;
+    while (got.items.len < 4096) {
+        const left = deadline - milliseconds();
+        if (left <= 0 or wasInterrupted()) break;
+        switch (readRaw(@intCast(left))) {
+            .byte => |b| {
+                got.append(mem.gpa, b) catch break;
+                if (b == '\\' and replied(got.items, sentinel)) break;
+            },
+            .signal => {},
+            .none, .eof => break,
+        }
+    }
+    keepTyped(got.items);
+    var answer: Answer = .{};
+    var scanner = kitty.reply.Scanner.init(got.items);
+    while (scanner.next()) |item| switch (item) {
+        .apc => |body| if (kitty.graphics.parseReply(body)) |r| {
+            const ours = switch (about) {
+                .id => |v| r.id == v,
+                .number => |v| r.number == v,
+            };
+            if (!ours) continue;
+            answer.said = true;
+            answer.id = r.id;
+            if (!r.ok) {
+                answer.ok = false;
+                answer.message = mem.dupe(r.message);
+            }
+        },
+        else => {},
+    };
+    return answer;
 }
 
 /// Of the bytes read while asking, keep those that are not the answers.
@@ -555,44 +655,27 @@ var images: std.ArrayList(u32) = .empty;
 var image_mark: usize = 0;
 var next_image: u32 = 0;
 
-fn newImageId() u32 {
-    if (next_image == 0) next_image = (@as(u32, @intCast(linux.getpid())) & 0x3fffff) << 8 | 1;
-    defer next_image +%= 1;
+/// Ids stay within 24 bits, which a placeholder cell holds in its color.
+pub fn newImageId() u32 {
+    if (next_image == 0) next_image = (@as(u32, @intCast(linux.getpid())) & 0xffff) << 8 | 1;
+    defer next_image = (next_image +% 1) & 0xffffff;
     return next_image;
 }
 
-pub const ImageError = error{ BadImage, OutOfMemory, WriteFailed };
-
-/// Send picture data, and show it unless `t.action` says otherwise.
-pub fn sendImage(data: []const u8, options: kitty.graphics.Transmit) ImageError!u32 {
-    var t = options;
-    t.id = t.id orelse newImageId();
-    var out: std.Io.Writer.Allocating = .init(mem.gpa);
-    kitty.graphics.writeImage(&out.writer, data, t) catch |e| switch (e) {
-        error.InvalidTransmit => return error.BadImage,
-        else => return error.WriteFailed,
-    };
-    sys.write(1, out.written());
-    if (std.mem.indexOfScalar(u32, images.items, t.id.?) == null) try images.append(mem.gpa, t.id.?);
-    return t.id.?;
+/// A picture of ours, to be deleted with the rest.
+pub fn remember(id: u32) void {
+    if (std.mem.indexOfScalar(u32, images.items, id) == null) images.append(mem.gpa, id) catch {};
 }
 
-pub fn placeImage(id: u32, placement: kitty.graphics.Placement) ImageError!void {
-    var out: std.Io.Writer.Allocating = .init(mem.gpa);
-    kitty.graphics.writePlace(&out.writer, id, placement, .none) catch return error.WriteFailed;
-    sys.write(1, out.written());
+pub fn forget(id: u32) void {
+    if (std.mem.indexOfScalar(u32, images.items, id)) |i| _ = images.orderedRemove(i);
 }
 
 fn deleteSequence(fd: i32, id: u32) void {
-    var buf: [64]u8 = undefined;
+    var buf: [128]u8 = undefined;
     var w = std.Io.Writer.fixed(&buf);
-    kitty.graphics.writeDeleteImage(&w, id, true, .none) catch return;
+    kitty.graphics.writeDeleteImage(&w, id, true, mux) catch return;
     sys.write(fd, w.buffered());
-}
-
-pub fn deleteImage(id: u32) void {
-    deleteSequence(1, id);
-    if (std.mem.indexOfScalar(u32, images.items, id)) |i| _ = images.orderedRemove(i);
 }
 
 pub fn deleteImages() void {

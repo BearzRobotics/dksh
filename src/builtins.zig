@@ -19,6 +19,7 @@ const help = @import("help.zig");
 const datetime = @import("datetime.zig");
 const signals = @import("signals.zig");
 const term = @import("term.zig");
+const graphics = @import("graphics.zig");
 const screen = @import("screen.zig");
 const prompts = @import("prompt.zig");
 const editor = @import("editor.zig");
@@ -511,11 +512,15 @@ const group_defs = [_]GroupDef{
         native("term.cursor", 1, 1, screen.cursor),
         native("term.screen", 1, 1, screen.screenOf),
         native("term.readKey", 0, 1, screen.readKey),
-        native("term.hasGraphics", 0, 0, screen.hasGraphics),
-        native("term.image", 1, 2, screen.image),
-        native("term.placeImage", 1, 2, screen.placeImage),
-        native("term.deleteImage", 1, 1, screen.deleteImage),
-        native("term.deleteImages", 0, 0, screen.deleteImages),
+        native("term.hasGraphics", 0, 0, graphics.hasGraphics),
+        native("term.image", 1, 2, graphics.image),
+        native("term.placeImage", 1, 2, graphics.placeImage),
+        native("term.deleteImage", 1, 1, graphics.deleteImage),
+        native("term.deleteImages", 0, 1, graphics.deleteImages),
+        native("term.placeholder", 2, 2, graphics.placeholder),
+        native("term.addFrame", 2, 3, graphics.addFrame),
+        native("term.animate", 2, 2, graphics.animate),
+        native("term.composeFrames", 3, 4, graphics.composeFrames),
     } },
     .{ .name = "ui", .members = &.{
         native("ui.box", 1, 1, screen.box),

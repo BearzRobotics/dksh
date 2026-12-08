@@ -2,9 +2,15 @@
 ignores) the Kitty graphics question, and records the modes asked of it."""
 import fcntl, os, pty, re, select, signal, struct, termios, time, unicodedata
 
-QUERY = b"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[c"
+QUERY = b"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\"
+ATTRIBUTES = b"\x1b[c"
 SEQUENCE = re.compile(
+    rb"\x1bPtmux;(?:\x1b\x1b|[^\x1b])*\x1b\\|"
     rb"\x1b\[([?0-9;]*)([@-~])|\x1b[_P\]](.*?)(?:\x1b\\|\x07)|\x1b[78=>]|\x1b\([B0]", re.S)
+
+
+COMMAND = re.compile(rb"\x1b_G([^;\x1b]*)(?:;[^\x1b]*)?\x1b\\")
+TMUX = re.compile(rb"\x1bPtmux;((?:\x1b\x1b|[^\x1b])*)\x1b\\")
 
 
 class Screen:
@@ -95,6 +101,11 @@ class Terminal:
         self.pending = b""
         self.status = None
         self.extra_before_answer = b""
+        self.plain = b""
+        self.seen = 0
+        self.owed = b""
+        self.refuse = None
+        self.pending_command = None
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             if cwd:
@@ -118,15 +129,43 @@ class Terminal:
     def send(self, data):
         os.write(self.fd, data.encode() if isinstance(data, str) else data)
 
+    def graphics_answers(self):
+        """Answer graphics commands that did not ask for silence, when the
+        query that follows them arrives. `refuse` is the message given instead
+        of OK."""
+        for m in COMMAND.finditer(self.plain, self.seen):
+            self.seen = m.end()
+            keys = dict(k.split(b"=", 1) for k in m.group(1).split(b",") if b"=" in k)
+            if keys.get(b"a") == b"q":
+                if keys.get(b"i") != b"31":  # the one that ends a wait
+                    self.send(self.owed + b"\x1b_Gi=" + keys[b"i"] + b";OK\x1b\\")
+                    self.owed = b""
+                continue
+            if b"i" in keys or b"I" in keys:
+                self.pending_command = keys
+            first = self.pending_command
+            if keys.get(b"m") == b"1" or keys.get(b"q") == b"2" or keys.get(b"a") == b"d" or first is None:
+                continue
+            self.pending_command = None
+            if b"I" in first:
+                head = b"i=%d,I=%s" % (900 + int(first[b"I"]), first[b"I"])
+            else:
+                head = b"i=" + first[b"i"]
+            self.owed += b"\x1b_G" + head + b";" + (self.refuse or b"OK") + b"\x1b\\"
+
     def feed(self, data):
         self.raw += data
-        while self.raw.count(QUERY) > self.answered:
+        self.plain = TMUX.sub(lambda m: m.group(1).replace(b"\x1b\x1b", b"\x1b"), self.raw)
+        while self.plain.count(QUERY) > self.answered:
             self.answered += 1
-            answer = b"" if self.graphics == "silent" else b"\x1b[?62;4c"
+            with_attributes = self.plain[self.plain.rindex(QUERY) + len(QUERY):].startswith(ATTRIBUTES)
+            answer = b"" if self.graphics == "silent" or not with_attributes else b"\x1b[?62;4c"
             if self.graphics == "yes":
                 answer = b"\x1b_Gi=31;OK\x1b\\" + answer
             if self.extra_before_answer or answer:
                 self.send(self.extra_before_answer + answer)
+        if self.graphics == "yes":
+            self.graphics_answers()
         data = self.pending + data
         self.pending = b""
         i = 0

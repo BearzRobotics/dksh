@@ -4,6 +4,7 @@ driven through a pty with a small fake terminal.
 
     python3 tests/interactive/terminal.py ./zig-out/bin/dksh
 """
+import base64
 import os, shutil, signal, subprocess, sys, tempfile, time
 
 sys.dont_write_bytecode = True
@@ -574,6 +575,149 @@ t = start('term.image(readFile("dot.png"))', graphics="no")
 code = t.wait()
 check("term.image without graphics raises", code != 0 and "no Kitty graphics" in t.screen.text() and not any(b"a=T" in p for p in t.screen.pictures), state(t))
 t.close()
+
+
+def commands(t):
+    return [p for p in t.screen.pictures if b"a=q" not in p]
+
+
+def keys(p):
+    return dict(k.split(b"=", 1) for k in p[1:].split(b";")[0].split(b",") if b"=" in k)
+
+
+def payload(p):
+    return base64.b64decode(p.split(b";", 1)[1])
+
+
+# Media. What the terminal takes away is made by dksh; a script's file stays.
+t = start('''
+var a = term.image("${sys.scriptDir()}/dot.png", {medium: "file", start: 0, length: 10})
+var b = term.image("dot.png", {medium: "file"})
+var c = term.image(readFile("dot.png"), {medium: "tempFile"})
+var d = term.image(readFile("dot.png"), {medium: "sharedMemory"})
+print("sent")
+''')
+code = t.wait()
+media = [p for p in commands(t) if b"t=" in p]
+kinds = {keys(p)[b"t"]: payload(p) for p in media}
+check("file transfer names the file, absolute, with its slice", code == 0 and len(media) == 4
+      and payload(media[0]) == (HOME + "/dot.png").encode() and payload(media[1]) == (HOME + "/dot.png").encode()
+      and keys(media[0]).get(b"S") == b"10", media or state(t))
+temp = kinds.get(b"t", b"").decode()
+shm = kinds.get(b"s", b"").decode()
+check("a temporary file is dksh's own, in /tmp, with the marker",
+      temp.startswith("/tmp/tty-graphics-protocol-dksh-"), kinds)
+check("shared memory is dksh's own object", shm.startswith("/tty-graphics-protocol-dksh-"), kinds)
+check("what the terminal did not take is removed, and the script's file stays",
+      temp and shm and not os.path.exists(temp) and not os.path.exists("/dev/shm" + shm)
+      and os.path.exists(HOME + "/dot.png"), (temp, shm))
+t.close()
+
+# Everything else a placement can say, and image numbers.
+t = start('''
+var base = term.image(readFile("dot.png"), {placement: 7, cellX: 2, cellY: 3})
+var chosen = term.image(readFile("dot.png"), {number: 5, show: false})
+term.placeImage({number: 5}, {placement: 2, relative: {image: base, placement: 7, columns: -1, rows: 2}})
+term.placeImage(base, {virtual: true, columns: 3, rows: 2})
+term.placeholder(base, {columns: 3, rows: 2})
+term.deleteImage({number: 5})
+print("")
+print("chosen", chosen)
+''')
+code = t.wait()
+pics = commands(t)
+check("an image number gives the id the terminal chose", code == 0 and "chosen 905" in t.screen.text(), state(t))
+check("offsets, relative and virtual placements are sent",
+      any(keys(p).get(b"X") == b"2" and keys(p).get(b"Y") == b"3" and keys(p).get(b"p") == b"7" for p in pics)
+      and any(keys(p).get(b"I") == b"5" and keys(p).get(b"H") == b"-1" and keys(p).get(b"V") == b"2" and keys(p).get(b"Q") == b"7" for p in pics)
+      and any(keys(p).get(b"U") == b"1" for p in pics), pics)
+check("placeholder cells are printed", t.raw.count("\U0010EEEE".encode()) == 6, t.raw)
+t.close()
+
+# Every way of deleting.
+t = start('''
+var id = term.image(readFile("dot.png"))
+term.deleteImages({all: true, keep: true})
+term.deleteImages({image: id, placement: 3})
+term.deleteImages({image: {number: 4}})
+term.deleteImages({cursor: true})
+term.deleteImages({frames: id})
+term.deleteImages({frames: id, frame: 2})
+term.deleteImages({cell: [0, 1]})
+term.deleteImages({cell: [2, 3], z: -4})
+term.deleteImages({idRange: [5, 9]})
+term.deleteImages({column: 0})
+term.deleteImages({row: 6})
+term.deleteImages({z: 8})
+''')
+code = t.wait()
+got = [keys(p) for p in commands(t) if b"a=d" in p]
+check("every delete form", code == 0 and [g.get(b"d") for g in got]
+      == [b"a", b"I", b"N", b"C", b"F", b"F", b"P", b"Q", b"R", b"X", b"Y", b"Z"]
+      and got[5].get(b"r") == b"2" and got[6].get(b"x") == b"1" and got[6].get(b"y") == b"2" and got[9].get(b"x") == b"1" and got[10].get(b"y") == b"7",
+      got or state(t))
+t.close()
+
+# Animation.
+t = start('''
+var id = term.image("abc", {format: "rgb", width: 1, height: 1})
+term.addFrame(id, "def", {format: "rgb", width: 1, height: 1, gap: 100, base: 1, background: 255})
+term.animate(id, {state: "run", loops: 1, current: 1, frame: 2, gap: 50})
+term.composeFrames(id, 1, 2, {width: 1, height: 1, replace: true})
+print("animated")
+''')
+code = t.wait()
+pics = commands(t)
+check("frames, control and composition", code == 0 and "animated" in t.screen.text()
+      and any(b"a=f" in p and b"z=100" in p for p in pics) and any(b"a=a" in p and b"s=3" in p for p in pics)
+      and any(b"a=c" in p and b"C=1" in p for p in pics), pics or state(t))
+t.close()
+
+# What the terminal refuses is an error a script can catch.
+t = start('''
+try {
+    term.image(readFile("dot.png"))
+} catch (e) {
+    print("caught", e.message)
+}
+term.image(readFile("dot.png"), {check: false})
+print("unchecked")
+term.placeImage(1)
+''')
+t.refuse = b"ENOENT:no such image\x07"
+t.refuse = b"ENOENT:no such image"
+code = t.wait()
+check("a refusal is a dksh error", code != 0 and "caught term.image: the terminal refused: ENOENT:no such image" in t.screen.text()
+      and "unchecked" in t.screen.text() and "term.placeImage: the terminal refused" in t.screen.text(), state(t))
+t.close()
+
+# Keys typed while an answer is awaited are not lost.
+t = start('var id = term.image(readFile("dot.png"))\nprint("keys", term.readKey(3), term.readKey(3))', graphics="yes")
+t.extra_before_answer = b"ab"
+code = t.wait()
+check("typing during a question is kept", code == 0 and "keys a b" in t.screen.text(), state(t))
+t.close()
+
+# Under tmux the commands are wrapped, and the answers still arrive.
+t = start('term.image(readFile("dot.png"))\nprint("ok", term.hasGraphics())', env={"TMUX": "/x,1,0", "TERM": "tmux-256color"})
+code = t.wait()
+check("tmux passthrough", code == 0 and "ok true" in t.screen.text() and t.raw.count(b"\x1bPtmux;") >= 3
+      and b"\x1b_Ga=T" not in t.raw.replace(b"\x1b\x1b", b""), state(t))
+t.close()
+
+for bad, why in (('term.image("/x", {medium: "temp"})', "medium is"),
+                 ('term.image(readFile("dot.png"), {start: 1})', "are for medium"),
+                 ('term.image("nowhere", {medium: "file"})', "no file"),
+                 ('term.image(readFile("dot.png"), {id: 1, number: 2})', "not both"),
+                 ('term.image(readFile("dot.png"), {relative: {image: 1}})', "relative needs"),
+                 ('term.deleteImages({all: true, row: 1})', "name one thing"),
+                 ('term.deleteImages({placement: 1, row: 1})', "goes with"),
+                 ('term.placeholder(1, {columns: 9999, rows: 1})', "from 1 to"),
+                 ('term.animate(1, {state: "go"})', "state is")):
+    t = start(bad)
+    code = t.wait()
+    check("%s is refused" % bad, code != 0 and why in t.screen.text() and not commands(t), state(t))
+    t.close()
 
 t = start('term.write(term.style("red", {fg: "red", bold: true}))', env={"NO_COLOR": "1"})
 t.wait()

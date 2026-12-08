@@ -229,7 +229,7 @@ fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
         }
     }
     const name = ip.env_map.get("TERM") orelse return null;
-    if (name != .str or !term.hasGraphics(name.str, ip.interactive)) return null;
+    if (name != .str or !term.hasGraphics(name.str, ip.env_map.get("TMUX") != null, ip.interactive)) return null;
     return start;
 }
 

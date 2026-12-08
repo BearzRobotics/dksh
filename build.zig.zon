@@ -21,8 +21,8 @@
             .hash = "xml-0.4.0-qj7RMzAMBQBdqhncP7Z9SuUhwnyyNuhzbGKl0TqEhScG",
         },
         .kitty = .{
-            .url = "https://github.com/BearzRobotics/kitty-zig/archive/c19a0fa.tar.gz",
-            .hash = "kitty-0.1.0-zf14Izf6AACLSrCLyznl9_cvH6qiEP0qEPVWqhYN9Jm9",
+            .url = "https://github.com/BearzRobotics/kitty-zig/archive/refs/tags/v0.2.0.tar.gz",
+            .hash = "kitty-0.2.0-zf14I8qgAQB8C8SAbgqRhnAntTC8eZ7pTB60s3W9rnKo",
         },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "data", "docs", "LICENSE", "README.md", "CHANGELOG.md", "SPEC.md" },

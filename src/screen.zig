@@ -28,7 +28,7 @@ fn int(n: anytype) Value {
     return .{ .int = @intCast(n) };
 }
 
-fn envText(ip: *Interp, name: []const u8) []const u8 {
+pub fn envText(ip: *Interp, name: []const u8) []const u8 {
     const v = ip.env_map.get(name) orelse return "";
     return if (v == .str) v.str else "";
 }
@@ -37,13 +37,13 @@ fn envText(ip: *Interp, name: []const u8) []const u8 {
 
 /// The map of settings a function was given. A key it does not know is an
 /// error, so a misspelt one does not pass unnoticed.
-const Options = struct {
+pub const Options = struct {
     ip: *Interp,
     span: Span,
     name: []const u8,
     map: ?*value.Map,
 
-    fn of(ip: *Interp, name: []const u8, v: ?Value, known: []const []const u8, span: Span) Error!Options {
+    pub fn of(ip: *Interp, name: []const u8, v: ?Value, known: []const []const u8, span: Span) Error!Options {
         const given = v orelse Value.null_;
         if (given == .null_) return .{ .ip = ip, .span = span, .name = name, .map = null };
         if (given != .map) return ip.raise(span, "{s}: the settings must be a map, got {s}", .{ name, given.typeName() });
@@ -55,38 +55,38 @@ const Options = struct {
         return .{ .ip = ip, .span = span, .name = name, .map = given.map };
     }
 
-    fn get(o: Options, key: []const u8) ?Value {
+    pub fn get(o: Options, key: []const u8) ?Value {
         const m = o.map orelse return null;
         const v = m.get(key) orelse return null;
         return if (v == .null_) null else v;
     }
 
-    fn number(o: Options, key: []const u8, default: i64) Error!i64 {
+    pub fn number(o: Options, key: []const u8, default: i64) Error!i64 {
         const v = o.get(key) orelse return default;
         if (v != .int) return o.ip.raise(o.span, "{s}: `{s}` must be an int, got {s}", .{ o.name, key, v.typeName() });
         return v.int;
     }
 
     /// A count of cells or pixels: not negative, and not absurd.
-    fn count(o: Options, key: []const u8, default: usize) Error!usize {
+    pub fn count(o: Options, key: []const u8, default: usize) Error!usize {
         const n = try o.number(key, @intCast(default));
         return @intCast(std.math.clamp(n, 0, 100_000));
     }
 
-    fn maybe(o: Options, key: []const u8) Error!?u32 {
+    pub fn maybe(o: Options, key: []const u8) Error!?u32 {
         if (o.get(key) == null) return null;
         const n = try o.number(key, 0);
         if (n < 0 or n > std.math.maxInt(u32)) return o.ip.raise(o.span, "{s}: `{s}` is out of range", .{ o.name, key });
         return @intCast(n);
     }
 
-    fn flag(o: Options, key: []const u8, default: bool) Error!bool {
+    pub fn flag(o: Options, key: []const u8, default: bool) Error!bool {
         const v = o.get(key) orelse return default;
         if (v != .bool_) return o.ip.raise(o.span, "{s}: `{s}` must be a bool, got {s}", .{ o.name, key, v.typeName() });
         return v.bool_;
     }
 
-    fn text(o: Options, key: []const u8, default: []const u8) Error![]const u8 {
+    pub fn text(o: Options, key: []const u8, default: []const u8) Error![]const u8 {
         const v = o.get(key) orelse return default;
         return value.toDisplayString(v);
     }
@@ -255,110 +255,6 @@ pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
             },
         }
     }
-}
-
-pub fn hasGraphics(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    _ = args;
-    _ = span;
-    return .{ .bool_ = term.hasGraphics(envText(ip, "TERM"), ip.interactive) };
-}
-
-// =============================================================== graphics
-
-fn needGraphics(ip: *Interp, name: []const u8, span: Span) Error!void {
-    if (!term.hasGraphics(envText(ip, "TERM"), ip.interactive)) {
-        return ip.raise(span, "{s}: this terminal has no Kitty graphics; test term.hasGraphics() first", .{name});
-    }
-}
-
-fn imageId(ip: *Interp, v: Value, span: Span) Error!u32 {
-    if (v != .int or v.int <= 0 or v.int > std.math.maxInt(u32)) return ip.raise(span, "an image id is the number term.image gave", .{});
-    return @intCast(v.int);
-}
-
-pub fn image(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const name = "term.image";
-    const o = try Options.of(ip, name, if (args.len > 1) args[1] else null, &.{ "format", "width", "height", "columns", "rows", "id", "keepCursor", "zlib", "show" }, span);
-    if (args[0] != .str) return ip.raise(span, "{s} needs the picture's data (readFile), got {s}", .{ name, args[0].typeName() });
-    const data = args[0].str;
-    const format_name = try o.text("format", "png");
-    const format: @FieldType(@import("kitty_zig").graphics.Transmit, "format") = if (std.mem.eql(u8, format_name, "png"))
-        .png
-    else if (std.mem.eql(u8, format_name, "rgb"))
-        .rgb
-    else if (std.mem.eql(u8, format_name, "rgba"))
-        .rgba
-    else
-        return ip.raise(span, "{s}: format is \"png\", \"rgb\" or \"rgba\"", .{name});
-    const zlib = try o.flag("zlib", false);
-    const w = (try o.maybe("width")) orelse 0;
-    const h = (try o.maybe("height")) orelse 0;
-    if (format == .png) {
-        if (!std.mem.startsWith(u8, data, "\x89PNG\r\n\x1a\n")) return ip.raise(span, "{s}: this is not PNG data; for pixels give format, width and height", .{name});
-        if (zlib) return ip.raise(span, "{s}: PNG data is already compressed", .{name});
-    } else {
-        if (w == 0 or h == 0) return ip.raise(span, "{s}: pixel data needs width and height", .{name});
-        const per: u64 = if (format == .rgb) 3 else 4;
-        if (!zlib and @as(u64, w) * h * per != data.len) return ip.raise(span, "{s}: {d} by {d} {s} is {d} bytes, got {d}", .{ name, w, h, format_name, @as(u64, w) * h * per, data.len });
-    }
-    const columns = try o.maybe("columns");
-    const rows = try o.maybe("rows");
-    if ((columns orelse 1) == 0 or (rows orelse 1) == 0) return ip.raise(span, "{s}: columns and rows start at 1", .{name});
-    const id = if (o.get("id")) |v| try imageId(ip, v, span) else null;
-    try needGraphics(ip, name, span);
-    const sent = term.sendImage(data, .{
-        .format = format,
-        .width = w,
-        .height = h,
-        .columns = columns,
-        .rows = rows,
-        .id = id,
-        .zlib = zlib,
-        .keep_cursor = try o.flag("keepCursor", false),
-        .action = if (try o.flag("show", true)) .transmit_display else .transmit,
-    }) catch return ip.raise(span, "{s}: cannot send this picture", .{name});
-    return int(sent);
-}
-
-pub fn placeImage(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const name = "term.placeImage";
-    const o = try Options.of(ip, name, if (args.len > 1) args[1] else null, &.{ "columns", "rows", "z", "keepCursor", "placement", "crop" }, span);
-    const id = try imageId(ip, args[0], span);
-    var p: @import("kitty_zig").graphics.Placement = .{
-        .columns = try o.maybe("columns"),
-        .rows = try o.maybe("rows"),
-        .placement_id = try o.maybe("placement"),
-        .keep_cursor = try o.flag("keepCursor", false),
-    };
-    if (o.get("z") != null) p.z = @intCast(std.math.clamp(try o.number("z", 0), std.math.minInt(i32), std.math.maxInt(i32)));
-    if (o.get("crop")) |c| {
-        const crop = try Options.of(ip, name, c, &.{ "x", "y", "width", "height" }, span);
-        p.crop = .{
-            .x = (try crop.maybe("x")) orelse 0,
-            .y = (try crop.maybe("y")) orelse 0,
-            .width = (try crop.maybe("width")) orelse 0,
-            .height = (try crop.maybe("height")) orelse 0,
-        };
-    }
-    try needGraphics(ip, name, span);
-    term.placeImage(id, p) catch return ip.raise(span, "{s}: cannot write to the terminal", .{name});
-    return .null_;
-}
-
-pub fn deleteImage(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const id = try imageId(ip, args[0], span);
-    try needGraphics(ip, "term.deleteImage", span);
-    term.deleteImage(id);
-    return .null_;
-}
-
-/// Every picture this shell has put up; those of other programs stay.
-pub fn deleteImages(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    _ = args;
-    _ = span;
-    _ = ip;
-    if (sys.isatty(1)) term.deleteImages();
-    return .null_;
 }
 
 // ===================================================================== ui
