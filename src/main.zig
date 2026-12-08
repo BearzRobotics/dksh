@@ -36,6 +36,14 @@ const usage =
     \\
 ;
 
+/// A crash must not leave the terminal in a script's full screen.
+pub const panic = std.debug.FullPanic(onPanic);
+
+fn onPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
+    @import("term.zig").restoreNow();
+    std.debug.defaultPanic(msg, first_trace_addr);
+}
+
 pub fn main(init: std.process.Init.Minimal) u8 {
     @import("gc.zig").init(@frameAddress());
     const argv = init.args.vector;
@@ -277,6 +285,8 @@ fn runText(ip: *Interp, name: []const u8, text: []const u8, look: Look) u8 {
 
 // Unit tests are collected only from files referenced here.
 test {
+    _ = @import("term.zig");
+    _ = @import("screen.zig");
     _ = @import("gc.zig");
     _ = @import("coro.zig");
     _ = @import("csv.zig");

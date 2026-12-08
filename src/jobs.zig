@@ -59,6 +59,7 @@ pub fn resetSignals() void {
 /// The terminal went away: hang up every job, then leave. Only async-signal-safe
 /// calls (kill, exit_group) are used.
 fn onHangup(_: linux.SIG) callconv(.c) void {
+    @import("term.zig").restoreNow();
     for (table.items) |j| {
         _ = linux.kill(-j.pgid, .HUP);
         _ = linux.kill(-j.pgid, .CONT); // a stopped job must wake up to see the HUP

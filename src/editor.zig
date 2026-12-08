@@ -7,6 +7,7 @@ const std = @import("std");
 const linux = std.os.linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
+const term = @import("term.zig");
 
 // ============================================================ completions
 
@@ -247,6 +248,8 @@ const Key = union(enum) {
 };
 
 fn readByte(timeout_ms: i32) ?u8 {
+    // Typed while the terminal was being asked something.
+    if (term.takeTyped()) |b| return b;
     if (timeout_ms >= 0) {
         var fds = [_]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
         const rc = linux.poll(&fds, 1, timeout_ms);
@@ -290,7 +293,7 @@ fn readEscape() Key {
         var n: usize = 0;
         while (true) {
             const c = readByte(60) orelse return .{ .alt = '[' };
-            if ((c >= '0' and c <= '9') or c == ';') {
+            if ((c >= '0' and c <= '9') or c == ';' or c == '?') {
                 if (n < params.len) {
                     params[n] = c;
                     n += 1;
@@ -298,6 +301,8 @@ fn readEscape() Key {
                 continue;
             }
             const p = params[0..n];
+            // A late answer from the terminal is not a key.
+            if (p.len > 0 and p[0] == '?') return .{ .char = 0 };
             switch (c) {
                 'A' => return .up,
                 'B' => return .down,
@@ -326,6 +331,16 @@ fn readEscape() Key {
             'D' => .left,
             else => .{ .alt = 0 },
         };
+    }
+    if (b == '_') {
+        // A late graphics answer: ESC _ G ... ESC \.
+        const first = readByte(60) orelse return .{ .alt = '_' };
+        var last = first;
+        while (readByte(60)) |c| {
+            if (last == 27 and c == '\\') break;
+            last = c;
+        }
+        return .{ .char = 0 };
     }
     if (b == 127 or b == 8) return .{ .alt = 127 };
     return .{ .alt = b };

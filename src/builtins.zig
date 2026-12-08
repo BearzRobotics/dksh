@@ -18,6 +18,8 @@ const formats = @import("formats.zig");
 const help = @import("help.zig");
 const datetime = @import("datetime.zig");
 const signals = @import("signals.zig");
+const term = @import("term.zig");
+const screen = @import("screen.zig");
 const prompts = @import("prompt.zig");
 const editor = @import("editor.zig");
 const Interp = @import("interp.zig").Interp;
@@ -152,6 +154,7 @@ fn cmdExec(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     for (argv[1..], 0..) |a, i| args[i] = (sys.dupeZ(mem.gpa, a) catch @panic("out of memory")).ptr;
     args[argv.len - 1] = null;
     const envp = envBlock(ip);
+    term.restoreNow();
     const e = sys.execve(path, @ptrCast(args.ptr), envp);
     errOut("exec: {s}: {s}\n", .{ argv[1], @tagName(e) });
     return 126;
@@ -500,6 +503,32 @@ const group_defs = [_]GroupDef{
     .{ .name = "term", .members = &.{
         native("term.readPassword", 0, 1, nReadPassword),
         native("term.expandPrompt", 1, 1, nExpandPrompt),
+        native("term.isTerminal", 0, 0, screen.isTerminal),
+        native("term.size", 0, 0, screen.size),
+        native("term.write", 1, 2, screen.write),
+        native("term.style", 2, 2, screen.style),
+        native("term.moveTo", 2, 2, screen.moveTo),
+        native("term.clear", 0, 0, screen.clear),
+        native("term.cursor", 1, 1, screen.cursor),
+        native("term.screen", 1, 1, screen.screenOf),
+        native("term.readKey", 0, 1, screen.readKey),
+        native("term.hasGraphics", 0, 0, screen.hasGraphics),
+        native("term.image", 1, 2, screen.image),
+        native("term.placeImage", 1, 2, screen.placeImage),
+        native("term.deleteImage", 1, 1, screen.deleteImage),
+        native("term.deleteImages", 0, 0, screen.deleteImages),
+    } },
+    .{ .name = "ui", .members = &.{
+        native("ui.box", 1, 1, screen.box),
+        native("ui.label", 1, 1, screen.label),
+        native("ui.text", 1, 1, screen.textView),
+        native("ui.list", 1, 1, screen.list),
+        native("ui.status", 1, 2, screen.status),
+        native("ui.progress", 1, 1, screen.progress),
+        native("ui.menu", 1, 2, screen.menu),
+        native("ui.confirm", 1, 1, screen.confirm),
+        native("ui.input", 1, 2, screen.input),
+        native("ui.view", 1, 2, screen.view),
     } },
     .{ .name = "math", .members = &.{
         native("math.min", 1, many, lib.min),
@@ -647,12 +676,20 @@ fn nSprintf(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nReadLine(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len > 0) sys.write(1, try needStr(ip, args[0], span, "prompt"));
+    term.lineModes();
+    defer term.keyModes();
+    return readInput();
+}
+
+fn readInput() Error!Value {
     var line: std.ArrayList(u8) = .empty;
     var b: [1]u8 = undefined;
     var got_any = false;
     while (true) {
-        const n = sys.read(0, &b) catch break;
-        if (n == 0) break;
+        if (term.takeTyped()) |t| {
+            b[0] = t;
+            if (t == '\r') b[0] = '\n';
+        } else if ((sys.read(0, &b) catch break) == 0) break;
         got_any = true;
         if (b[0] == '\n') return .{ .str = line.items };
         line.append(mem.gpa, b[0]) catch @panic("out of memory");
@@ -663,6 +700,8 @@ fn nReadLine(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nReadPassword(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len > 0) sys.write(2, try needStr(ip, args[0], span, "prompt"));
+    term.lineModes();
+    defer term.keyModes();
     var saved: linux.termios = undefined;
     const have_tty = linux.errno(linux.tcgetattr(0, &saved)) == .SUCCESS;
     if (have_tty) {
@@ -670,7 +709,7 @@ fn nReadPassword(ip: *Interp, args: []const Value, span: Span) Error!Value {
         raw.lflag.ECHO = false;
         _ = linux.tcsetattr(0, .FLUSH, &raw);
     }
-    const v = try nReadLine(ip, &.{}, span);
+    const v = try readInput();
     if (have_tty) {
         _ = linux.tcsetattr(0, .FLUSH, &saved);
         sys.write(2, "\n");
@@ -1186,8 +1225,12 @@ fn nSleep(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (secs < 0 or std.math.isNan(secs)) return ip.raise(span, "sleep() needs a non-negative number", .{});
     var req: std.os.linux.timespec = .{ .sec = @intFromFloat(@floor(secs)), .nsec = @intFromFloat((secs - @floor(secs)) * 1e9) };
     var rem: std.os.linux.timespec = undefined;
-    // A trapped signal ends the sleep early so its handler runs promptly.
-    _ = std.os.linux.nanosleep(&req, &rem);
+    // A trapped signal or Ctrl-C ends the sleep early so it is acted on
+    // promptly; being stopped and continued does not.
+    while (std.os.linux.errno(std.os.linux.nanosleep(&req, &rem)) == .INTR) {
+        if (signals.anyPending() or term.wasInterrupted()) break;
+        req = rem;
+    }
     return .null_;
 }
 

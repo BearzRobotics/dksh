@@ -16,6 +16,7 @@ const sys = @import("sys.zig");
 const source = @import("source.zig");
 const parser = @import("parser.zig");
 const signals = @import("signals.zig");
+const tui = @import("term.zig");
 const value = @import("value.zig");
 const interp = @import("interp.zig");
 
@@ -886,6 +887,8 @@ const Terminal = struct {
 
     fn take(t: *Terminal) bool {
         t.fd = openTerminal() orelse return false;
+        // A script's full screen steps aside while stopped.
+        tui.pause();
         var m: linux.termios = undefined;
         if (linux.errno(linux.tcgetattr(t.fd, &m)) == .SUCCESS) {
             t.modes = m;
@@ -920,6 +923,7 @@ const Terminal = struct {
         if (t.modes) |m| _ = linux.tcsetattr(t.fd, .DRAIN, &m);
         sys.close(t.fd);
         t.fd = -1;
+        tui.unpause();
     }
 };
 

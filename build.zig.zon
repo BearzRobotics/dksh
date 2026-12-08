@@ -20,6 +20,10 @@
             .url = "https://github.com/BearzRobotics/xml-zig/releases/download/v0.4.0/xml-0.4.0.tar.gz",
             .hash = "xml-0.4.0-qj7RMzAMBQBdqhncP7Z9SuUhwnyyNuhzbGKl0TqEhScG",
         },
+        .kitty = .{
+            .url = "https://github.com/BearzRobotics/kitty-zig/archive/c19a0fa.tar.gz",
+            .hash = "kitty-0.1.0-zf14Izf6AACLSrCLyznl9_cvH6qiEP0qEPVWqhYN9Jm9",
+        },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "data", "docs", "LICENSE", "README.md", "CHANGELOG.md", "SPEC.md" },
 }

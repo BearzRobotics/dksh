@@ -16,6 +16,7 @@ const builtins = @import("builtins.zig");
 const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
 const signals = @import("signals.zig");
+const term = @import("term.zig");
 const chars = @import("text.zig");
 const seq = @import("seq.zig");
 const structured = @import("structured.zig");
@@ -503,8 +504,17 @@ pub const Interp = struct {
         if (st != 0 and ip.errexit) return ip.raiseCommand(s.span, st, &.{}, "subshell exited with status {d}", .{st});
     }
 
+    /// Ctrl-C taken while the terminal was set up for keys: a script ends as
+    /// it would have, after its `defer`, `finally` and EXIT trap; at the
+    /// prompt only the command is abandoned.
+    pub fn interrupted(ip: *Interp, span: Span) Error {
+        if (ip.interactive) return ip.raise(span, "interrupted", .{});
+        ip.exit_code = 130;
+        return error.Exit;
+    }
+
     /// Run script functions registered with `trap()` for signals that arrived.
-    fn runTraps(ip: *Interp) Error!void {
+    pub fn runTraps(ip: *Interp) Error!void {
         if (ip.in_trap) return;
         ip.in_trap = true;
         defer ip.in_trap = false;
@@ -534,7 +544,10 @@ pub const Interp = struct {
     }
 
     pub fn execStmt(ip: *Interp, s: *const Stmt, env: *Env) Error!void {
-        if (signals.anyPending()) try ip.runTraps();
+        if (signals.anyPending()) {
+            if (term.takeInterrupt()) return ip.interrupted(s.span);
+            try ip.runTraps();
+        }
         if (ip.debug) |d| try d.before(ip, s, env);
         switch (s.kind) {
             .var_decl => |d| {
@@ -1127,6 +1140,8 @@ pub const Interp = struct {
 
     noinline fn execWhile(ip: *Interp, w: anytype, env: *Env) Error!void {
         while (try ip.condTrue(w.cond, env)) {
+            // A loop with an empty body has no statement to notice it.
+            if (w.body.len == 0 and term.takeInterrupt()) return ip.interrupted(.{});
             ip.execBlock(w.body, env) catch |e| switch (ip.jump(e, w.label)) {
                 .stop => break,
                 .next => continue,

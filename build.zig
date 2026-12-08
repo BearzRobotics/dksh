@@ -28,6 +28,8 @@ pub fn build(b: *std.Build) void {
     mod.addImport("yaml_zig", yaml.module("yaml"));
     const xml = b.dependency("xml", .{ .target = target, .optimize = optimize });
     mod.addImport("xml_zig", xml.module("xml"));
+    const kitty = b.dependency("kitty", .{ .target = target, .optimize = optimize });
+    mod.addImport("kitty_zig", kitty.module("kitty"));
 
     const options = b.addOptions();
     options.addOption([]const u8, "version", zon.version);
