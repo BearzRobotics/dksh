@@ -585,12 +585,12 @@ pub fn findGroup(name: []const u8) ?*value.Group {
 /// Where a function that used to be global went.
 pub fn renamed(name: []const u8) ?[]const u8 {
     const moves = [_][2][]const u8{
-        .{ "baseName", "path.base" },          .{ "dirName", "path.dir" },
-        .{ "shortPath", "path.short" },        .{ "jsonParse", "json.parse" },
-        .{ "jsonStringify", "json.stringify" }, .{ "now", "time.now" },
-        .{ "date", "time.format" },            .{ "hostName", "sys.hostName" },
-        .{ "pid", "sys.pid" },                 .{ "byteLen", "bytes.len" },
-        .{ "byteSlice", "bytes.slice" },       .{ "readPassword", "term.readPassword" },
+        .{ "baseName", "path.base" },             .{ "dirName", "path.dir" },
+        .{ "shortPath", "path.short" },           .{ "jsonParse", "json.parse" },
+        .{ "jsonStringify", "json.stringify" },   .{ "now", "time.now" },
+        .{ "date", "time.format" },               .{ "hostName", "sys.hostName" },
+        .{ "pid", "sys.pid" },                    .{ "byteLen", "bytes.len" },
+        .{ "byteSlice", "bytes.slice" },          .{ "readPassword", "term.readPassword" },
         .{ "expandPrompt", "term.expandPrompt" },
     };
     for (moves) |m| if (std.mem.eql(u8, m[0], name)) return m[1];
@@ -903,8 +903,14 @@ fn mergeSort(ip: *Interp, items: []Value, tmp: []Value, cmp: ?Value, span: Span)
             i += 1;
         }
     }
-    while (i < mid) : ({ i += 1; k += 1; }) tmp[k] = items[i];
-    while (j < items.len) : ({ j += 1; k += 1; }) tmp[k] = items[j];
+    while (i < mid) : ({
+        i += 1;
+        k += 1;
+    }) tmp[k] = items[i];
+    while (j < items.len) : ({
+        j += 1;
+        k += 1;
+    }) tmp[k] = items[j];
     @memcpy(items, tmp[0..items.len]);
 }
 
@@ -1163,7 +1169,7 @@ fn sigArg(ip: *Interp, v: Value, span: Span) Error!std.os.linux.SIG {
     return switch (v) {
         .int => |i| blk: {
             if (i <= 0 or i >= 32) return ip.raise(span, "signal number out of range: {d}", .{i});
-            break :blk @enumFromInt(@as(u32, @intCast(i)));
+            break :blk @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         },
         .str => |s| signals.parse(s) orelse ip.raise(span, "unknown signal: {s}", .{s}),
         else => ip.raise(span, "a signal is a name or a number, got {s}", .{v.typeName()}),
@@ -1199,7 +1205,7 @@ fn nTrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
     }
     const sig = signals.parse(name) orelse return ip.raise(span, "unknown signal: {s}", .{name});
     if (sig == .KILL or sig == .STOP) return ip.raise(span, "{s} cannot be trapped", .{name});
-    const n: u5 = @intCast(@intFromEnum(sig));
+    const n: u5 = @intCast(@backingInt(sig));
     if (handler == .null_) {
         _ = ip.traps.remove(n);
         signals.set(sig, if (ip.interactive and sig == .INT) .catch_ else if (ip.interactive and (sig == .QUIT or sig == .TSTP)) .ignore else .default);

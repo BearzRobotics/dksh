@@ -28,8 +28,8 @@ const max_small: usize = 32768;
 const bits_words = page_size / 16 / 64; // one bit per 16-byte slot
 
 const class_sizes = [_]u32{
-    16,   32,   48,   64,   80,   96,   112,  128,   160,   192,   224,   256,   320,   384,
-    448,  512,  640,  768,  896,  1024, 1280, 1536,  1792,  2048,  2560,  3072,  4096,  5120,
+    16,   32,   48,    64,    80,    96,    112,  128,  160,  192,  224,  256,  320,  384,
+    448,  512,  640,   768,   896,   1024,  1280, 1536, 1792, 2048, 2560, 3072, 4096, 5120,
     6144, 8192, 10240, 12288, 16384, 32768,
 };
 
@@ -370,23 +370,53 @@ fn scanDataSegments() void {
 inline fn spillRegisters(regs: *[16]usize) void {
     switch (builtin.cpu.arch) {
         .x86_64 => {
-            regs[0] = asm volatile ("" : [r] "={rbx}" (-> usize));
-            regs[2] = asm volatile ("" : [r] "={r12}" (-> usize));
-            regs[3] = asm volatile ("" : [r] "={r13}" (-> usize));
-            regs[4] = asm volatile ("" : [r] "={r14}" (-> usize));
-            regs[5] = asm volatile ("" : [r] "={r15}" (-> usize));
+            regs[0] = asm volatile (""
+                : [r] "={rbx}" (-> usize),
+            );
+            regs[2] = asm volatile (""
+                : [r] "={r12}" (-> usize),
+            );
+            regs[3] = asm volatile (""
+                : [r] "={r13}" (-> usize),
+            );
+            regs[4] = asm volatile (""
+                : [r] "={r14}" (-> usize),
+            );
+            regs[5] = asm volatile (""
+                : [r] "={r15}" (-> usize),
+            );
         },
         .aarch64 => {
-            regs[0] = asm volatile ("" : [r] "={x19}" (-> usize));
-            regs[1] = asm volatile ("" : [r] "={x20}" (-> usize));
-            regs[2] = asm volatile ("" : [r] "={x21}" (-> usize));
-            regs[3] = asm volatile ("" : [r] "={x22}" (-> usize));
-            regs[4] = asm volatile ("" : [r] "={x23}" (-> usize));
-            regs[5] = asm volatile ("" : [r] "={x24}" (-> usize));
-            regs[6] = asm volatile ("" : [r] "={x25}" (-> usize));
-            regs[7] = asm volatile ("" : [r] "={x26}" (-> usize));
-            regs[8] = asm volatile ("" : [r] "={x27}" (-> usize));
-            regs[9] = asm volatile ("" : [r] "={x28}" (-> usize));
+            regs[0] = asm volatile (""
+                : [r] "={x19}" (-> usize),
+            );
+            regs[1] = asm volatile (""
+                : [r] "={x20}" (-> usize),
+            );
+            regs[2] = asm volatile (""
+                : [r] "={x21}" (-> usize),
+            );
+            regs[3] = asm volatile (""
+                : [r] "={x22}" (-> usize),
+            );
+            regs[4] = asm volatile (""
+                : [r] "={x23}" (-> usize),
+            );
+            regs[5] = asm volatile (""
+                : [r] "={x24}" (-> usize),
+            );
+            regs[6] = asm volatile (""
+                : [r] "={x25}" (-> usize),
+            );
+            regs[7] = asm volatile (""
+                : [r] "={x26}" (-> usize),
+            );
+            regs[8] = asm volatile (""
+                : [r] "={x27}" (-> usize),
+            );
+            regs[9] = asm volatile (""
+                : [r] "={x28}" (-> usize),
+            );
         },
         else => @compileError("gc: unsupported architecture"),
     }

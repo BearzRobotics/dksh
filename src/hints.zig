@@ -299,22 +299,22 @@ test "codes are never reused" {
     // Every code ever given out, with what it means. A code that is dropped
     // stays here; a new one takes a new number.
     const given = [_][2][]const u8{
-        .{ "E0001", "undefined_name" },      .{ "E0002", "renamed_function" },
-        .{ "E0003", "assign_undeclared" },   .{ "E0004", "command_not_found" },
-        .{ "E0005", "already_declared" },    .{ "E0006", "assign_constant" },
-        .{ "E0007", "argument_count" },      .{ "E0008", "operand_types" },
-        .{ "E0009", "condition_not_bool" },  .{ "E0010", "array_argument" },
-        .{ "E0011", "missing_field" },       .{ "E0012", "no_members" },
-        .{ "E0013", "index_range" },         .{ "E0014", "conversion" },
-        .{ "E0101", "bash_blocks" },         .{ "E0102", "for_parentheses" },
-        .{ "E0103", "function_keyword" },    .{ "E0104", "assign_in_condition" },
-        .{ "E0105", "arithmetic" },          .{ "E0106", "default_value" },
-        .{ "E0107", "here_document" },       .{ "E0108", "stderr_redirect" },
-        .{ "E0109", "bash_builtin" },        .{ "E0110", "backticks" },
+        .{ "E0001", "undefined_name" },       .{ "E0002", "renamed_function" },
+        .{ "E0003", "assign_undeclared" },    .{ "E0004", "command_not_found" },
+        .{ "E0005", "already_declared" },     .{ "E0006", "assign_constant" },
+        .{ "E0007", "argument_count" },       .{ "E0008", "operand_types" },
+        .{ "E0009", "condition_not_bool" },   .{ "E0010", "array_argument" },
+        .{ "E0011", "missing_field" },        .{ "E0012", "no_members" },
+        .{ "E0013", "index_range" },          .{ "E0014", "conversion" },
+        .{ "E0101", "bash_blocks" },          .{ "E0102", "for_parentheses" },
+        .{ "E0103", "function_keyword" },     .{ "E0104", "assign_in_condition" },
+        .{ "E0105", "arithmetic" },           .{ "E0106", "default_value" },
+        .{ "E0107", "here_document" },        .{ "E0108", "stderr_redirect" },
+        .{ "E0109", "bash_builtin" },         .{ "E0110", "backticks" },
         .{ "E0111", "positional_parameter" }, .{ "E0112", "echo_variable_name" },
-        .{ "E0113", "case_statement" },      .{ "E0114", "substitution_as_command" },
-        .{ "E0015", "jump_outside_loop" },   .{ "E0115", "command_in_condition" },
-        .{ "E0116", "jump_as_command" },     .{ "E0117", "compare_as_redirect" },
+        .{ "E0113", "case_statement" },       .{ "E0114", "substitution_as_command" },
+        .{ "E0015", "jump_outside_loop" },    .{ "E0115", "command_in_condition" },
+        .{ "E0116", "jump_as_command" },      .{ "E0117", "compare_as_redirect" },
     };
     for (given, 0..) |g, i| {
         for (given[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, g[0], other[0]));

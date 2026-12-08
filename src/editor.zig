@@ -230,8 +230,8 @@ fn enterRaw() bool {
     t.iflag.INLCR = false;
     t.iflag.ISTRIP = false;
     t.iflag.BRKINT = false;
-    t.cc[@intFromEnum(linux.V.MIN)] = 1;
-    t.cc[@intFromEnum(linux.V.TIME)] = 0;
+    t.cc[@backingInt(linux.V.MIN)] = 1;
+    t.cc[@backingInt(linux.V.TIME)] = 0;
     _ = linux.tcsetattr(0, .DRAIN, &t);
     return true;
 }

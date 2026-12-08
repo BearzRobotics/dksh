@@ -541,7 +541,7 @@ pub const Interp = struct {
     /// of the user's wants it.
     fn promptInterrupt(ip: *Interp) bool {
         return ip.interactive and !ip.in_child and signals.interruptPending() and
-            !ip.traps.contains(@intFromEnum(std.os.linux.SIG.INT));
+            !ip.traps.contains(@backingInt(std.os.linux.SIG.INT));
     }
 
     /// For loops that run no statement which would notice Ctrl-C.
@@ -561,10 +561,10 @@ pub const Interp = struct {
         while (true) : (n += 1) {
             if (bits & (@as(u32, 1) << n) != 0) {
                 if (ip.debug) |d| {
-                    if (n == @intFromEnum(std.os.linux.SIG.INT) and !ip.traps.contains(n)) d.interrupt(ip);
+                    if (n == @backingInt(std.os.linux.SIG.INT) and !ip.traps.contains(n)) d.interrupt(ip);
                 }
                 if (ip.traps.get(n)) |handler| {
-                    const sig: std.os.linux.SIG = @enumFromInt(n);
+                    const sig: std.os.linux.SIG = @fromBackingInt(@intCast(n));
                     _ = try ip.callValue(handler, &.{.{ .str = signals.nameOf(sig) }}, ip.trap_spans[n]);
                 }
             }

@@ -1419,7 +1419,7 @@ pub const Parser = struct {
         if (!std.mem.eql(u8, word, "break") and !std.mem.eql(u8, word, "continue") and !std.mem.eql(u8, word, "return")) return;
         const after = p.at(word.len);
         if (std.mem.indexOfScalar(u8, " \t\r\n;}):", after) == null and after != 0) return;
-        const before = std.mem.trim(u8, p.src[start .. p.pos], " \t\r\n");
+        const before = std.mem.trim(u8, p.src[start..p.pos], " \t\r\n");
         const left = std.mem.trim(u8, before[0 .. before.len - 2], " \t\r\n");
         var end = p.pos;
         while (end < p.src.len and std.mem.indexOfScalar(u8, "\n;}#", p.src[end]) == null) end += 1;
@@ -2106,7 +2106,7 @@ pub const Parser = struct {
         while (true) {
             const c = p.peekc();
             if (c == '(' or c == '[' or c == '.') try p.link();
-            if (c == '(' ) {
+            if (c == '(') {
                 p.pos += 1;
                 p.nest += 1;
                 var args: std.ArrayList(*Expr) = .empty;
@@ -2434,7 +2434,7 @@ pub const Parser = struct {
             const nl = std.mem.lastIndexOfScalar(u8, s, '\n');
             const tail = if (nl) |k| s[k + 1 ..] else s;
             if (nl != null and std.mem.trim(u8, tail, " \t").len == 0) {
-                parts_mut[parts_mut.len - 1] = .{ .lit = s[0 .. nl.? ] };
+                parts_mut[parts_mut.len - 1] = .{ .lit = s[0..nl.?] };
             }
         }
         parts_list = parts_mut;
@@ -2658,10 +2658,8 @@ test "parser: a test block, and the program `test`" {
 
 test "parser: fuzz (never crashes or hangs)" {
     try std.testing.fuzz({}, fuzzOne, .{ .corpus = &.{
-        "if (x) {", "echo $(", "\"\"\"abc", "fn f(a, b = ", "class A extends {", "x => ", "(a, b = \"(\") => a", "(a, ...b) =>", "a[1..", "a[..]", "for (i in 0..", "fn f(...", "a | | b", "echo > ", "for (;;) {}",
-        "var x = {a: [1, {b: $(echo hi)}]}", "echo \"${", "@(", "try { } catch (", "import \"a\" as",
-        "enum E { a,", "switch (x) { .a, 1..", "switch (x) { else => {", "a: for (;;) { break :", "defer {", "var [a, _", "try {} catch (e: ", "X=\"y Z= ", "x <<= ~1 orelse",
-        "pub fn f(", "pub const [a", "capture(a | b", "json.parse(", "math.x = ",
-        "test \"n\" {", "test \"n", "test '",
+        "if (x) {",                          "echo $(",       "\"\"\"abc",   "fn f(a, b = ",    "class A extends {", "x => ",       "(a, b = \"(\") => a",  "(a, ...b) =>",           "a[1..",                 "a[..]",   "for (i in 0..", "fn f(...",          "a | | b",   "echo > ",         "for (;;) {}",
+        "var x = {a: [1, {b: $(echo hi)}]}", "echo \"${",     "@(",          "try { } catch (", "import \"a\" as",   "enum E { a,", "switch (x) { .a, 1..", "switch (x) { else => {", "a: for (;;) { break :", "defer {", "var [a, _",     "try {} catch (e: ", "X=\"y Z= ", "x <<= ~1 orelse", "pub fn f(",
+        "pub const [a",                      "capture(a | b", "json.parse(", "math.x = ",       "test \"n\" {",      "test \"n",    "test '",
     } });
 }

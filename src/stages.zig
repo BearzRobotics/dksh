@@ -21,11 +21,11 @@ const Span = ast.Span;
 const Error = value.Error;
 
 pub const names = [_][]const u8{
-    "where",   "first",   "last",   "skip",    "uniq",      "any",    "all",     "compact",
-    "select",  "reject",  "get",    "columns", "sortBy",    "groupBy", "reverse", "map",
-    "each",    "insert",  "update", "rename",  "default",   "flatten", "enumerate",
-    "append",  "prepend", "merge",  "zip",     "count",     "measure", "reduce",  "schema",
-    "tap",     "from",    "to",     "lines",   "table",     "list",
+    "where",   "first",  "last",   "skip",    "uniq",    "any",     "all",       "compact",
+    "select",  "reject", "get",    "columns", "sortBy",  "groupBy", "reverse",   "map",
+    "each",    "insert", "update", "rename",  "default", "flatten", "enumerate", "append",
+    "prepend", "merge",  "zip",    "count",   "measure", "reduce",  "schema",    "tap",
+    "from",    "to",     "lines",  "table",   "list",
 };
 
 pub fn isStage(name: []const u8) bool {

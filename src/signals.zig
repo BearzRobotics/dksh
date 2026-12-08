@@ -10,14 +10,14 @@ const linux = std.os.linux;
 pub var pending: u32 = 0;
 
 fn handler(sig: linux.SIG) callconv(.c) void {
-    _ = @atomicRmw(u32, &pending, .Or, @as(u32, 1) << @intCast(@intFromEnum(sig)), .monotonic);
+    _ = @atomicRmw(u32, &pending, .Or, @as(u32, 1) << @intCast(@backingInt(sig)), .monotonic);
 }
 
 pub fn anyPending() bool {
     return @atomicLoad(u32, &pending, .monotonic) != 0;
 }
 
-const int_bit = @as(u32, 1) << @intCast(@intFromEnum(linux.SIG.INT));
+const int_bit = @as(u32, 1) << @intCast(@backingInt(linux.SIG.INT));
 
 pub fn interruptPending() bool {
     return @atomicLoad(u32, &pending, .monotonic) & int_bit != 0;
@@ -61,7 +61,7 @@ pub fn parse(text: []const u8) ?linux.SIG {
     for (names) |n| if (std.mem.eql(u8, n.name, t)) return n.sig;
     const num = std.fmt.parseInt(u8, t, 10) catch return null;
     if (num == 0 or num >= 32) return null;
-    return @enumFromInt(num);
+    return @fromBackingInt(@intCast(num));
 }
 
 pub fn nameOf(sig: linux.SIG) []const u8 {

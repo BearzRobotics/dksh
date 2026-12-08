@@ -442,7 +442,7 @@ fn shellRecords(ip: *Interp, p: *Proc) Error!bool {
     const first_part = cmd.words[0].parts[0];
     if (first_part != .text or first_part.text.quoted) return false;
     const name = first_part.text.s;
-    const Which = enum { jobs, history, @"type" };
+    const Which = enum { jobs, history, type };
     const which = std.meta.stringToEnum(Which, name) orelse return false;
     const out = Value.newArray();
     const add = struct {
@@ -476,7 +476,7 @@ fn shellRecords(ip: *Interp, p: *Proc) Error!bool {
                 .{ "status", if (e.status) |st| .{ .int = st } else .null_ },
             }));
         },
-        .@"type" => {
+        .type => {
             out.columns = &.{ "name", "kind", "path" };
             var argv: std.ArrayList([]const u8) = .empty;
             for (cmd.words[1..]) |w| try exec.expandWord(ip, w, p.env, &argv);
@@ -891,10 +891,10 @@ const TableOptions = struct {
 /// and `table_drop_options`.
 fn builtinOptions(name: []const u8) TableOptions {
     for ([_][]const u8{ "ls", "dir", "vdir" }) |n| if (std.mem.eql(u8, name, n)) return .{ .keep = &.{
-        "-a",               "-A",        "-d",          "-h",      "-l",      "-r",
-        "-R",               "-S",        "-t",          "-U",      "-v",      "-X",
-        "--all",            "--sort=",   "--time=",     "--reverse",
-        "--almost-all",     "--directory", "--recursive", "--human-readable",
+        "-a",          "-A",               "-d",      "-h",        "-l",           "-r",
+        "-R",          "-S",               "-t",      "-U",        "-v",           "-X",
+        "--all",       "--sort=",          "--time=", "--reverse", "--almost-all", "--directory",
+        "--recursive", "--human-readable",
     } };
     if (std.mem.eql(u8, name, "du")) return .{
         .keep = &.{ "-a", "-c", "-d=", "-s", "-x", "-L", "-P", "--all", "--total", "--summarize", "--one-file-system", "--max-depth=", "--dereference" },

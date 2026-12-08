@@ -50,8 +50,8 @@ fn sessionModes() linux.termios {
     t.iflag.IXON = false;
     // ICRNL stays: input is translated as it arrives, so an Enter typed ahead
     // of `readLine` must already be a newline then.
-    t.cc[@intFromEnum(linux.V.MIN)] = 1;
-    t.cc[@intFromEnum(linux.V.TIME)] = 0;
+    t.cc[@backingInt(linux.V.MIN)] = 1;
+    t.cc[@backingInt(linux.V.TIME)] = 0;
     return t;
 }
 
@@ -81,7 +81,7 @@ fn onSignal(sig: linux.SIG) callconv(.c) void {
     switch (sig) {
         .INT => {
             @atomicStore(bool, &interrupted, true, .monotonic);
-            _ = @atomicRmw(u32, &signals.pending, .Or, @as(u32, 1) << @intCast(@intFromEnum(sig)), .monotonic);
+            _ = @atomicRmw(u32, &signals.pending, .Or, @as(u32, 1) << @intCast(@backingInt(sig)), .monotonic);
         },
         .TSTP => {
             if (!paused) putBack();

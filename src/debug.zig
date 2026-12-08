@@ -195,7 +195,7 @@ pub const Debugger = struct {
     /// it; say why nothing stopped.
     fn childPasses(d: *Debugger, ip: *Interp, place: Place, hit: bool) void {
         // Ctrl-C must end the child, as it would without a debugger.
-        if (d.full and !ip.traps.contains(@intCast(@intFromEnum(linux.SIG.INT)))) signals.set(.INT, .default);
+        if (d.full and !ip.traps.contains(@intCast(@backingInt(linux.SIG.INT)))) signals.set(.INT, .default);
         if (d.child_noted or !(hit or d.mode == .step)) return;
         d.child_noted = true;
         tell(mem.print("dksh: not stopping at {s}:{d}: it runs in a separate process ($( ), a `|` step, subshell or &)\n", .{ source.get(place.file).name, place.line }));

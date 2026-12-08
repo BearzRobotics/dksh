@@ -177,7 +177,7 @@ fn waitProcesses(ip: *Interp, j: *Job, codes: []u8, breakable: bool) u8 {
         j.done[i] = true;
         const s = sys.exitStatus(r.status);
         // Killed by Ctrl-C: the loop or function that ran it ends too.
-        if (shell_pgid != 0 and r.status & 0x7f == @intFromEnum(linux.SIG.INT)) signals.noteInterrupt();
+        if (shell_pgid != 0 and r.status & 0x7f == @backingInt(linux.SIG.INT)) signals.noteInterrupt();
         if (i < codes.len) codes[i] = s;
         if (s != 0 and !(s == 141 and i + 1 < j.pids.len)) status = s;
     }

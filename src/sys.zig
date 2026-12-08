@@ -152,8 +152,8 @@ pub fn waitpid(pid: pid_t, flags: u32) Error!WaitResult {
 /// Decode a wait status into a shell exit status (128+sig for signals).
 pub fn exitStatus(status: u32) u8 {
     if (linux.W.IFEXITED(status)) return linux.W.EXITSTATUS(status);
-    if (linux.W.IFSIGNALED(status)) return 128 +% @as(u8, @intCast(@intFromEnum(linux.W.TERMSIG(status))));
-    if (linux.W.IFSTOPPED(status)) return 128 +% @as(u8, @intCast(@intFromEnum(linux.W.STOPSIG(status))));
+    if (linux.W.IFSIGNALED(status)) return 128 +% @as(u8, @intCast(@backingInt(linux.W.TERMSIG(status))));
+    if (linux.W.IFSTOPPED(status)) return 128 +% @as(u8, @intCast(@backingInt(linux.W.STOPSIG(status))));
     return 1;
 }
 

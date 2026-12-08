@@ -410,7 +410,7 @@ fn options(ip: *Interp, spec: *value.Map, span: Span) Error![]Option {
                 const t = try needStr(ip, v, span, "type");
                 const names = [_][]const u8{ "bool", "int", "float", "string", "list", "datetime" };
                 for (names, 0..) |n, i| {
-                    if (std.mem.eql(u8, t, n)) kind = @enumFromInt(i);
+                    if (std.mem.eql(u8, t, n)) kind = @fromBackingInt(@intCast(i));
                 }
                 if (kind == null) return ip.raise(span, "cli.parse: unknown type \"{s}\" (bool, int, float, string, list or datetime)", .{t});
             } else return ip.raise(span, "cli.parse: unknown setting `{s}` for option `{s}`", .{ name, key });
