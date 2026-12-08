@@ -33,6 +33,7 @@ something show their output as comments.
 - [Standard library reference](#standard-library-reference)
 - [Interactive use](#interactive-use)
 - [Using dksh as your login shell](#using-dksh-as-your-login-shell)
+- [Testing a script](#testing-a-script)
 - [Debugging a script](#debugging-a-script)
 - [Coming from bash](#coming-from-bash)
 - [A complete example](#a-complete-example)
@@ -96,6 +97,7 @@ Things to notice:
 | `-x` | trace: print each command to stderr as `+ file:line function: cmd arg ...` after expansion, before it runs; arguments are quoted so word boundaries are visible |
 | `-e` / `+e` | failed commands stop the script (the default) / do not |
 | `--dump-ast` | parse and resolve, then print the syntax tree (S-expressions with `line:col`) instead of running |
+| `--test` | run the script's `test` blocks (see Testing a script) |
 | `--tree` | like `--dump-ast`, but drawn as an ASCII tree (`\|--`, `` `-- ``), with `[line:col]` on statements |
 | `-v`, `--version` | print the version and Unicode data version |
 | `-h`, `--help` | print usage |
@@ -1050,6 +1052,8 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 | `command name args...` | run the built-in or program, skipping functions; `command -v name` prints what would run (status 1 if nothing), `-V` describes it |
 | `umask [mode]` | show or set the file creation mask (octal) |
 | `ulimit [-HS] [-a] [-cdflmnstuv] [n\|unlimited]` | show or set resource limits (units as in bash; no flag sets both soft and hard) |
+| `edit [file...]` | open files in `$VISUAL`, else `$EDITOR`, else Microsoft Edit (`msedit` or `edit`) |
+| `help [name...]` | documentation for builtins, functions and the language; `help` lists it, `help path` shows a group |
 
 ```dksh
 cd /tmp
@@ -2045,6 +2049,42 @@ explicitly). If one breaks, make it call `sh -c '...'` itself, or run the
 command as `ssh host sh -c '...'` / `ssh host bash -c '...'`. Executable
 scripts with a `#!/usr/bin/bash` line always run under bash, whatever your
 login shell is (see Shebang).
+
+---
+
+## Testing a script
+
+`test` blocks sit beside the code they test and are skipped when the script runs
+normally:
+
+```dksh
+fn double(n) { return n * 2 }
+
+test "doubles" {
+    assert(double(2) == 4)
+    assert(double(0) == 0, "zero stays zero")
+}
+
+echo "this runs only without --test"
+```
+
+```
+$ dksh --test script.dksh
+ok   doubles
+1 passed, 0 failed
+```
+
+- `--test` makes the file's functions, classes, enums, imports and variables,
+  **skips its other statements**, then runs each block in order. A variable's
+  value is still computed, commands in it included.
+- A test fails when it raises an error (a failed `assert`, a failed command) or
+  calls `exit`. The exit status is 1 if any test failed.
+- Tests share the file's variables.
+- `assert(cond, message = null)` works anywhere, not only in tests.
+- The block is recognised only as `test "name" {` on one line at the top level,
+  with no `$` in the name. `test -d dir` and `test "$a" = b` are the program
+  `test`, as always.
+- Tests in imported files are not run.
 
 ---
 

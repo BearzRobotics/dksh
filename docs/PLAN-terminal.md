@@ -69,6 +69,9 @@ use them on any terminal.
 
 ## 5. `help`
 
+The text half and `edit` (section 6) are done; the TUI is not. The text lives in
+`src/helpdata.zig`, which `--explain` and the language server are to read too.
+
     help              TUI if the terminal has graphics, else the topic list
     help NAME         that topic
     help --text       text always

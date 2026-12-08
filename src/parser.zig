@@ -25,7 +25,7 @@ pub const Diag = struct { message: []const u8, span: Span };
 /// Set whenever a ParseError is returned.
 pub var diag: Diag = .{ .message = "", .span = .{} };
 
-const keywords = [_][]const u8{
+pub const keywords = [_][]const u8{
     "var", "const", "if", "while", "for", "fn", "class", "return", "break", "continue", "try", "import", "subshell", "yield", "enum", "switch", "defer",
 };
 
@@ -221,7 +221,7 @@ pub const Parser = struct {
     /// Statements that end in `}` need no separator before the next one.
     fn endsWithBlock(s: Stmt) bool {
         return switch (s.kind) {
-            .if_, .while_, .for_in, .for_c, .fn_decl, .class_decl, .enum_decl, .try_, .block, .subshell => true,
+            .if_, .while_, .for_in, .for_c, .fn_decl, .class_decl, .enum_decl, .try_, .block, .subshell, .test_ => true,
             .defer_ => |body| body.len == 1 and body[0].kind == .block,
             .expr => |e| e.kind == .switch_,
             else => false,
@@ -345,6 +345,9 @@ pub const Parser = struct {
             if (after == ':' and !isKeyword(id) and p.labelsLoop(id.len)) return p.parseLabelled();
             if (std.mem.eql(u8, id, "try") and (spaced or after == '{' or after == '\n')) return p.parseTry();
             if (std.mem.eql(u8, id, "import") and spaced) return p.parseImport();
+            if (std.mem.eql(u8, id, "test") and spaced) {
+                if (p.testName()) |found| return p.parseTest(found);
+            }
             if (std.mem.eql(u8, id, "subshell") and (spaced or after == '{' or after == '\n')) {
                 p.pos += id.len;
                 p.subshells += 1;
@@ -400,6 +403,41 @@ pub const Parser = struct {
         }
         const cl = try p.parseCommandList(false);
         return .{ .span = cl.span, .kind = .{ .command = cl } };
+    }
+
+    const TestName = struct { name: []const u8, brace: usize };
+
+    /// `test "name" {` on one line, with a quoted name free of `$`. Anything
+    /// else starting with `test` is the program of that name.
+    fn testName(p: *Parser) ?TestName {
+        var q = p.pos + 4;
+        while (q < p.src.len and (p.src[q] == ' ' or p.src[q] == '\t')) q += 1;
+        if (q >= p.src.len) return null;
+        const quote = p.src[q];
+        if (quote != '"' and quote != '\'') return null;
+        q += 1;
+        const first = q;
+        while (q < p.src.len and p.src[q] != quote) : (q += 1) {
+            if (p.src[q] == '\n' or p.src[q] == '\\') return null;
+            if (quote == '"' and p.src[q] == '$') return null;
+        }
+        if (q >= p.src.len) return null;
+        const name = p.src[first..q];
+        q += 1;
+        const after = q;
+        while (q < p.src.len and (p.src[q] == ' ' or p.src[q] == '\t')) q += 1;
+        if (q == after or q >= p.src.len or p.src[q] != '{') return null;
+        // `test "x" {}` and `test "x" {a}` are words for the program.
+        if (q + 1 < p.src.len and std.mem.indexOfScalar(u8, " \t\r\n#", p.src[q + 1]) == null) return null;
+        return .{ .name = name, .brace = q };
+    }
+
+    fn parseTest(p: *Parser, found: TestName) ParseError!Stmt {
+        const start = p.pos;
+        if (p.scopes.items.len != 1) return p.fail(start, "a `test` block is only allowed at the top level of a file", .{});
+        p.pos = found.brace;
+        const body = try p.parseBlock();
+        return .{ .span = p.span(start), .kind = .{ .test_ = .{ .name = found.name, .body = body } } };
     }
 
     /// Is the text after `name:` a loop?
@@ -2168,11 +2206,18 @@ test "parser: what the new syntax rejects" {
     }) |text| try std.testing.expectError(error.Parse, parseSource("<test>", text));
 }
 
+test "parser: a test block, and the program `test`" {
+    const stmts = try parseOk("test \"n\" { assert(true) }\ntest -d /tmp\ntest \"a\" = \"a\"\ntest \"$x\" {\ntest 'a' {}\n");
+    try std.testing.expect(stmts[0].kind == .test_);
+    for (stmts[1..]) |s| try std.testing.expect(s.kind == .command);
+}
+
 test "parser: fuzz (never crashes or hangs)" {
     try std.testing.fuzz({}, fuzzOne, .{ .corpus = &.{
         "if (x) {", "echo $(", "\"\"\"abc", "fn f(a, b = ", "class A extends {", "x => ", "(a, b = \"(\") => a", "(a, ...b) =>", "a[1..", "a[..]", "for (i in 0..", "fn f(...", "a | | b", "echo > ", "for (;;) {}",
         "var x = {a: [1, {b: $(echo hi)}]}", "echo \"${", "@(", "try { } catch (", "import \"a\" as",
         "enum E { a,", "switch (x) { .a, 1..", "switch (x) { else => {", "a: for (;;) { break :", "defer {", "var [a, _", "try {} catch (e: ", "X=\"y Z= ", "x <<= ~1 orelse",
         "pub fn f(", "pub const [a", "capture(a | b", "json.parse(", "math.x = ",
+        "test \"n\" {", "test \"n", "test '",
     } });
 }

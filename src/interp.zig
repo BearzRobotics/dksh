@@ -70,6 +70,9 @@ const prelude =
 
 pub const max_depth = 600;
 
+/// The fields of a datetime.
+pub const DateField = enum { year, month, day, hour, minute, second, nanosecond, offset, weekday, unix };
+
 pub const Interp = struct {
     /// Holds `env` and `args`; parent of every script and module scope.
     base: *Env,
@@ -225,6 +228,62 @@ pub const Interp = struct {
             for (diags) |d| if (!d.warning) return 2;
         }
         return ip.runProgram(prog.stmts, env);
+    }
+
+    /// `dksh --test`: make the file's declarations, then run its `test` blocks.
+    /// Other top-level statements are skipped, so testing a script does not
+    /// run the script. Returns 0 when every test passed.
+    pub fn runTests(ip: *Interp, name: []const u8, text: []const u8) u8 {
+        const prog = parser.parseSource(name, text) catch |e| {
+            reportParse(e);
+            return 2;
+        };
+        var bad = false;
+        for (resolver.resolve(prog.stmts)) |d| {
+            sys.write(2, source.render(if (d.warning) "warning" else "error", d.message, d.span));
+            if (!d.warning) bad = true;
+        }
+        if (bad) return 2;
+
+        const env = ip.globals;
+        ip.hoist(prog.stmts, env);
+        for (prog.stmts) |*s| {
+            switch (s.kind) {
+                .var_decl, .unpack, .class_decl, .enum_decl, .import => {},
+                else => continue,
+            }
+            ip.execStmt(s, env) catch |e| switch (e) {
+                error.Raise => {
+                    ip.report();
+                    return ip.errorStatus();
+                },
+                error.Exit => return ip.exit_code,
+                error.Break, error.Continue, error.Return => {},
+            };
+        }
+
+        var passed: usize = 0;
+        var failed: usize = 0;
+        for (prog.stmts) |s| {
+            if (s.kind != .test_) continue;
+            const t = s.kind.test_;
+            var ok = true;
+            ip.execStmts(t.body, Env.create(env)) catch |e| switch (e) {
+                error.Raise => {
+                    ok = false;
+                    ip.report();
+                },
+                error.Exit => {
+                    ok = false;
+                    sys.write(2, source.render("error", mem.print("the test called exit({d})", .{ip.exit_code}), s.span));
+                },
+                error.Break, error.Continue, error.Return => {},
+            };
+            if (ok) passed += 1 else failed += 1;
+            sys.write(1, mem.print("{s} {s}\n", .{ if (ok) "ok  " else "FAIL", t.name }));
+        }
+        sys.write(1, mem.print("{d} passed, {d} failed\n", .{ passed, failed }));
+        return if (failed == 0) 0 else 1;
     }
 
     pub fn runProgram(ip: *Interp, stmts: []const Stmt, env: *Env) u8 {
@@ -437,6 +496,7 @@ pub const Interp = struct {
             .unpack => |u| try ip.execUnpack(s, u, env),
             .try_ => |t| try ip.execTry(t, env),
             .subshell => |b| try ip.runSubshell(s, b, env),
+            .test_ => {}, // only `dksh --test` runs these
             .import => |im| try ip.execImport(s, im.path, im.alias, env),
             .expr => |e| if (e.kind == .switch_) {
                 switch (try ip.selectArm(e.kind.switch_, env)) {
@@ -1190,8 +1250,7 @@ pub const Interp = struct {
     }
 
     fn dateField(ip: *Interp, d: datetime.DateTime, name: []const u8, span: Span) Error!Value {
-        const Field = enum { year, month, day, hour, minute, second, nanosecond, offset, weekday, unix };
-        const field = std.meta.stringToEnum(Field, name) orelse return ip.raise(span, "a datetime has no `{s}`", .{name});
+        const field = std.meta.stringToEnum(DateField, name) orelse return ip.raise(span, "a datetime has no `{s}`", .{name});
         // A part the value does not have is null.
         return switch (field) {
             .year => if (d.hasDate()) .{ .int = d.year } else .null_,

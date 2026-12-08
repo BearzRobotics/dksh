@@ -131,6 +131,8 @@ try:
 
     out = run(s, "command umas\t\r")
     check("completes a command name after `command`", "command umask" in out, out)
+    out = run(s, "help path.jo\t\r")
+    check("completes a help name", "path.join (function)" in out, out)
     run(s, "var twice = n =>\r")
     run(s, "n * 2\r")
     check("an arrow continues on the next line", "14" in run(s, "print(twice(7))\r"))

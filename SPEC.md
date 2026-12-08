@@ -128,6 +128,7 @@ dksh is one binary built from these modules:
 | `dksh -e` / `+e` | Failed commands stop the script (default) / do not. |
 | `dksh --dump-ast ...` | Prints the syntax tree instead of running. |
 | `dksh --tree ...` | Same, drawn as an ASCII tree. |
+| `dksh --test script.dksh` | Runs the script's `test` blocks (7.1). |
 | `dksh -v` / `--version`, `-h` / `--help` | Version and usage. |
 
 ### 4.2 No libc
@@ -607,7 +608,25 @@ These run inside the shell process, because they change its state:
 
 `cd`, `exit`, `source`, `jobs`, `fg`, `bg`, `wait`, `disown`, `exec`,
 `history`, `type` (shows whether a name is a function, builtin or file),
-`command` (`command NAME ...` skips functions; `-v` and `-V` say what NAME is).
+`command` (`command NAME ...` skips functions; `-v` and `-V` say what NAME is),
+`umask`, `ulimit`, `edit` and `help`.
+
+`edit [FILE...]` runs `$VISUAL`, else `$EDITOR` (split on spaces, no other
+expansion), else Microsoft Edit found as `msedit` or `edit` on `PATH`; a link to
+`run-mailcap` is skipped. It runs as an ordinary program, so job control,
+redirection and the exit status are the editor's.
+
+`help [--text] [NAME...]` prints the documentation embedded in the binary:
+every builtin, function, method and language topic, each with an example.
+`help` lists them, `help GROUP` a group, and `help --json` gives one JSON object
+per entry. For a program it points to `man`. Tests fail when something callable
+has no entry or an example does not print what its entry says.
+
+`test "name" { }` at the top level of a file is skipped in a normal run.
+`dksh --test file` makes the file's functions, classes, enums, imports and
+variables, skips its other statements, runs the blocks in order and exits 1 if
+any raised or called `exit`. `assert(cond, message)` raises when `cond` is
+false. `test` followed by anything else remains the program `test`.
 
 A slice `x[a..b]`, `x[a..]` or `x[..b]` copies part of an array or string. The
 end is not included, negative bounds count from the end, and a bound outside

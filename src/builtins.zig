@@ -15,6 +15,7 @@ const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
 const lib = @import("lib.zig");
 const formats = @import("formats.zig");
+const help = @import("help.zig");
 const datetime = @import("datetime.zig");
 const signals = @import("signals.zig");
 const prompts = @import("prompt.zig");
@@ -46,6 +47,8 @@ const commands = [_]Command{
     .{ .name = "command", .run = cmdCommand },
     .{ .name = "umask", .run = cmdUmask },
     .{ .name = "ulimit", .run = cmdUlimit },
+    .{ .name = "edit", .run = cmdEdit },
+    .{ .name = "help", .run = help.run },
 };
 
 pub fn findCommand(name: []const u8) ?CommandFn {
@@ -302,6 +305,55 @@ fn cmdType(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     return status;
 }
 
+/// Never called: exec.zig turns `edit` into the editor's own command, so that
+/// it runs as any program does (job control, redirection, exit status).
+fn cmdEdit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    _ = argv;
+    return ip.raise(span, "edit: cannot run the editor here", .{});
+}
+
+/// The command `edit` stands for: `$VISUAL`, then `$EDITOR` (split on spaces),
+/// then Microsoft Edit as `msedit` or `edit`. Null: there is no editor.
+pub fn editorCommand(ip: *Interp) ?[]const []const u8 {
+    var words: std.ArrayList([]const u8) = .empty;
+    for ([_][]const u8{ "VISUAL", "EDITOR" }) |key| {
+        const v = ip.env_map.get(key) orelse continue;
+        if (v != .str) continue;
+        var it = std.mem.tokenizeAny(u8, v.str, " \t");
+        while (it.next()) |w| words.append(mem.gpa, w) catch @panic("out of memory");
+        if (words.items.len > 0) return words.items;
+    }
+    const pv = ip.env_map.get("PATH");
+    const path = if (pv) |p| (if (p == .str) p.str else "/usr/bin:/bin") else "/usr/bin:/bin";
+    for ([_][]const u8{ "msedit", "edit" }) |name| {
+        var dirs = std.mem.splitScalar(u8, path, ':');
+        while (dirs.next()) |dir| {
+            const full = std.fs.path.join(mem.gpa, &.{ if (dir.len == 0) "." else dir, name }) catch continue;
+            // Debian's /usr/bin/edit is run-mailcap, not an editor of its own.
+            if (!sys.isExecutable(mem.gpa, full) or isMailcap(full)) continue;
+            words.append(mem.gpa, full) catch @panic("out of memory");
+            return words.items;
+        }
+    }
+    return null;
+}
+
+/// Does `path`, following symbolic links, end at `run-mailcap`?
+fn isMailcap(path: []const u8) bool {
+    var current = path;
+    var hops: usize = 0;
+    while (hops < 16) : (hops += 1) {
+        if (std.mem.eql(u8, std.fs.path.basename(current), "run-mailcap")) return true;
+        var buf: [4096]u8 = undefined;
+        const z = sys.dupeZ(mem.gpa, current) catch return false;
+        const rc = linux.readlink(z.ptr, &buf, buf.len);
+        if (linux.errno(rc) != .SUCCESS) return false;
+        const target = mem.dupe(buf[0..rc]);
+        current = if (std.fs.path.isAbsolute(target)) target else std.fs.path.join(mem.gpa, &.{ std.fs.path.dirname(current) orelse ".", target }) catch return false;
+    }
+    return false;
+}
+
 /// `command -v NAME` and `-V NAME`. Running a command (`command NAME ...`) is
 /// handled when the command is resolved (exec.zig), so it never gets here.
 fn cmdCommand(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
@@ -336,6 +388,7 @@ fn native(comptime name: []const u8, comptime min: u8, comptime max: u8, comptim
 const many: u8 = 255;
 
 const natives = [_]value.Native{
+    native("assert", 1, 2, nAssert),
     native("pipeStatus", 0, 0, nPipeStatus),
     native("print", 0, many, nPrint),
     native("printErr", 0, many, nPrintErr),
@@ -503,6 +556,13 @@ pub fn nativeNames() []const value.Native {
 }
 
 // ----------------------------------------------------------------- helpers
+
+fn nAssert(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .bool_) return ip.raise(span, "assert() needs a bool, got {s}", .{args[0].typeName()});
+    if (args[0].bool_) return .null_;
+    if (args.len < 2 or args[1] == .null_) return ip.raise(span, "assertion failed", .{});
+    return ip.raise(span, "assertion failed: {s}", .{value.toDisplayString(args[1])});
+}
 
 fn needStr(ip: *Interp, v: Value, span: Span, what: []const u8) Error![]const u8 {
     if (v != .str) return ip.raise(span, "{s} must be a string, got {s}", .{ what, v.typeName() });
@@ -1345,6 +1405,10 @@ const regex_methods = [_]value.Native{
     native("replace", 3, 4, rxReplace),
     native("split", 2, 3, rxSplit),
 };
+
+pub fn regexMethodNames() []const value.Native {
+    return &regex_methods;
+}
 
 pub fn findRegexMethod(name: []const u8) ?*const value.Native {
     for (&regex_methods) |*n| if (std.mem.eql(u8, n.name, name)) return n;

@@ -5,6 +5,7 @@ const std = @import("std");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const builtins = @import("builtins.zig");
+const help = @import("help.zig");
 const editor = @import("editor.zig");
 const value = @import("value.zig");
 const Interp = @import("interp.zig").Interp;
@@ -288,6 +289,17 @@ pub fn complete(ip: *Interp, text: []const u8, cursor: usize) ?editor.Completion
             addVariables(ip, &c, frag, close);
             std.mem.sort(Item, c.items.items, {}, lessItem);
             return .{ .start = info.start + name_start, .end = cursor, .items = c.items.items };
+        }
+    }
+
+    // `help NAME`: the names that have an entry, `path.join` as one word.
+    if (!info.command_position) {
+        var words = std.mem.tokenizeAny(u8, text[info.cmd_start..info.start], " \t\n");
+        const own = if (ip.globals.lookup("help")) |v| v.value == .func else false;
+        if (!own and std.mem.eql(u8, words.next() orelse "", "help")) {
+            for (help.entries) |e| c.addName(raw, e.name, " ");
+            std.mem.sort(Item, c.items.items, {}, lessItem);
+            return .{ .start = info.start, .end = cursor, .items = c.items.items };
         }
     }
 

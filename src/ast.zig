@@ -201,6 +201,8 @@ pub const Stmt = struct {
         defer_: []const Stmt,
         try_: struct { body: []const Stmt, catches: []const Catch, finally_: ?[]const Stmt },
         subshell: []const Stmt,
+        /// `test "name" { }`: run only by `dksh --test`.
+        test_: struct { name: []const u8, body: []const Stmt },
         import: struct { path: []const u8, alias: []const u8 },
         expr: *Expr,
         command: *CommandList,

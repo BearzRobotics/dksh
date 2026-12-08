@@ -62,5 +62,34 @@ check "-l -n does not execute the profile" "" "$(printf 'echo PROFILE-RAN\n' > "
 check "ulimit sets and shows a soft limit" "256" "$("$d" -c 'ulimit -Sn 256
 ulimit -Sn')"
 "$d" -c 'ulimit -z' >/dev/null 2>&1; check "ulimit rejects unknown options (status)" "1" "$?"
+# --test runs the test blocks and the declarations, not the script.
+cat > "$tmp/t.dksh" <<'DKSH'
+fn two() { return 2 }
+echo SCRIPT-RAN
+test "passes" { assert(two() == 2) }
+test "fails" { assert(two() == 3, "two is two") }
+DKSH
+out="$("$d" --test "$tmp/t.dksh" 2>/dev/null)"; st=$?
+check "--test reports each test and the counts" "$(printf 'ok   passes\nFAIL fails\n1 passed, 1 failed')" "$out"
+check "--test fails when a test fails" "1" "$st"
+check "--test says where" "1" "$("$d" --test "$tmp/t.dksh" 2>&1 >/dev/null | grep -c 't.dksh:4:')"
+"$d" --test -c 'test "ok" { }' >/dev/null; check "--test succeeds when all pass" "0" "$?"
+"$d" --test >/dev/null 2>&1; check "--test needs a script (status)" "2" "$?"
+check "a normal run skips test blocks" "SCRIPT-RAN" "$("$d" "$tmp/t.dksh")"
+
+# edit: $VISUAL, then $EDITOR, then Microsoft Edit, never run-mailcap.
+echo hello > "$tmp/f"
+check "edit uses VISUAL first" "v $tmp/f" "$(VISUAL='echo v' EDITOR=false "$d" -c "edit $tmp/f")"
+check "edit uses EDITOR" "hello" "$(VISUAL= EDITOR=cat "$d" -c "edit $tmp/f")"
+mkdir -p "$tmp/a" "$tmp/b"
+printf '#!/bin/sh\necho mailcap\n' > "$tmp/a/run-mailcap"; ln -s run-mailcap "$tmp/a/edit"
+printf '#!/bin/sh\necho edit "$@"\n' > "$tmp/b/edit"; chmod +x "$tmp/a/run-mailcap" "$tmp/b/edit"
+check "edit skips run-mailcap" "edit x" "$(VISUAL= EDITOR= PATH="$tmp/a:$tmp/b" "$d" -c 'edit x')"
+printf '#!/bin/sh\necho msedit "$@"\n' > "$tmp/b/msedit"; chmod +x "$tmp/b/msedit"
+check "edit prefers msedit" "msedit x" "$(VISUAL= EDITOR= PATH="$tmp/a:$tmp/b" "$d" -c 'edit x')"
+VISUAL= EDITOR= PATH="$tmp/a" "$d" -c 'edit x' >/dev/null 2>&1; check "edit without an editor (status)" "127" "$?"
+
+check "help is plain text through a pipe" "path.base (function)" "$("$d" -c 'help --text path.base' | head -1)"
+check "help points to man for a program" "See its manual: man ls" "$("$d" -c 'help ls' | tail -1)"
 rm -rf "$tmp"
 exit $fail

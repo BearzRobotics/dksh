@@ -416,6 +416,12 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
             pad(o, depth);
             w(o, ")", .{});
         },
+        .test_ => |t| {
+            w(o, "(test \"{s}\"\n", .{t.name});
+            block(o, t.body, depth + 1);
+            pad(o, depth);
+            w(o, ")", .{});
+        },
         .subshell => |b| {
             w(o, "(subshell\n", .{});
             block(o, b, depth + 1);

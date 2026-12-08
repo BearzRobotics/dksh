@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `help`: documentation of every builtin, function and language topic, in the
+  shell. `help --json` for tools.
+- `edit [FILE...]` opens `$VISUAL`, `$EDITOR` or Microsoft Edit.
+- `test "name" { }` blocks, run by `dksh --test`, and `assert()`.
 - **Breaking:** many functions moved into groups; using an old name is an error
   that gives the new one. A startup file that still uses one is skipped.
 

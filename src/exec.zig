@@ -325,7 +325,7 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
         } else args = args[1..];
         skip_funcs = true;
     }
-    const name = args[0];
+    var name = args[0];
     if (name.len == 0) return ip.raise(cmd.words[0].span, "empty command name", .{});
 
     var target: Target = .missing;
@@ -337,7 +337,23 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
     if (target == .missing) {
         if (builtins.findCommand(name)) |b| target = .{ .builtin = b };
     }
-    if (target == .missing) {
+    // `edit` runs the editor as an ordinary program.
+    if (target == .builtin and std.mem.eql(u8, name, "edit")) {
+        const old = applySets(ip, sets);
+        defer restoreEnv(ip, sets, old);
+        target = .missing;
+        if (builtins.editorCommand(ip)) |editor| {
+            const full = std.mem.concat(mem.gpa, []const u8, &.{ editor, args[1..] }) catch @panic("out of memory");
+            args = full;
+            name = full[0];
+        } else if (ip.status_depth == 0) {
+            closeRedirs(redirs.items);
+            return ip.raiseCommand(cmd.words[0].span, 127, argv.items, "edit: no editor; set VISUAL or EDITOR, or install Microsoft Edit", .{});
+        } else name = "";
+        if (name.len > 0) {
+            if (searchPath(ip, name)) |p| target = .{ .external = p };
+        }
+    } else if (target == .missing) {
         // `PATH=dir command` looks the command up in that PATH.
         const old = applySets(ip, sets);
         defer restoreEnv(ip, sets, old);

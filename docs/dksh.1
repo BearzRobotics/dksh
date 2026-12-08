@@ -41,6 +41,9 @@ Parse and resolve, then print the syntax tree as S\-expressions with line:column
 \fB\-\-tree\fR
 Like \-\-dump\-ast, but drawn as an ASCII tree.
 .TP
+\fB\-\-test\fR
+Run the script's test blocks: make its functions, classes, enums, imports and variables, skip its other statements, run each test "name" { } and exit 1 if any raised an error or called exit.
+.TP
 \fB\-v, \-\-version\fR
 Print the version.
 .TP
@@ -402,6 +405,15 @@ Show or set the file creation mask (octal).
 .TP
 \fBulimit [\-HS] [\-a] [\-cdflmnstuv] [n|unlimited]\fR
 Show or set resource limits. Units are as in bash (blocks for \-c and \-f, kilobytes for \-d \-l \-m \-s \-v). With neither \-H nor \-S both the soft and hard limit are set.
+.TP
+\fBedit [file...]\fR
+Open files in $VISUAL, else $EDITOR (split on spaces), else Microsoft Edit, found as msedit or edit. A link to run\-mailcap is not used.
+.TP
+\fBhelp [name...]\fR
+Print the documentation of builtins, functions, methods and language topics. Without a name, list them. help \-\-json prints every entry as JSON lines.
+.SH TESTING
+.PP
+test "name" { ... } at the top level of a file runs only under \fBdksh \-\-test\fR. assert(cond, message) raises an error when cond is false, anywhere. test followed by anything else is the program test(1).
 .SH ERRORS
 .PP
 In a script a command that exits non\-zero raises an error, which stops the script unless it is caught. The exceptions are a command used as the condition of if or while, on the left of && or ||, negated with !, or inside status(...). At the interactive prompt, errors are reported and the prompt returns; the shell never exits because a command failed. Every error shows the file, line, column and the source line, then the calls that led there, innermost first. A failed command is shown as it ran, after expansion, so variable values (secrets included) appear in the message. Errors and warnings are colored on a terminal, unless NO_COLOR is set and not empty or TERM is dumb. Control characters are shown as escapes.

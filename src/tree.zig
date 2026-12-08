@@ -439,6 +439,7 @@ fn plainStmtNode(s: *const ast.Stmt) *Node {
             break :blk k;
         },
         .subshell => |b| blockNode("subshell", b),
+        .test_ => |t| blockNode(mem.print("test {s}", .{quoted(t.name)}), t.body),
         .import => |im| node("import {s} as {s}", .{ quoted(im.path), im.alias }),
         .expr => |e| exprNode(e),
         .command => |cl| listNode(cl),

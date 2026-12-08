@@ -8,7 +8,7 @@ terminator   = newline | ";" ;
 
 statement    = pubDecl | varDecl | unpack | assignment | ifStmt | loop | fnDecl
              | classDecl | enumDecl | switch | returnStmt | yieldStmt | tryStmt
-             | deferStmt | subshellStmt | importStmt
+             | deferStmt | subshellStmt | importStmt | testBlock
              | ( "break" | "continue" ) , [ ":" , name ] | callStmt | commandList ;
 
 pubDecl      = "pub" , ( constDecl | fnDecl | classDecl | enumDecl ) ;   (* top level of a file only *)
@@ -35,6 +35,10 @@ param        = name , [ "=" , expr ] ;
 classDecl    = "class" , name , [ "extends" , name ] , "{" , { classMember , { terminator } } , "}" ;
 classMember  = "var" , name , "=" , expr | fnDecl ;
 returnStmt   = "return" , [ expr ] ;             (* no expr in a function that yields *)
+(* Top level only. "test", the name and "{" are on one line, the name is quoted
+   with no "$" or "\", and whitespace or a newline follows the "{". Anything
+   else beginning with "test" is a commandList (the program test). *)
+testBlock    = "test" , quotedName , block ;
 yieldStmt    = "yield" , expr ;                  (* only inside a function, not in subshell *)
 tryStmt      = "try" , block , { catch } , [ "finally" , block ] ;   (* at least one of catch / finally *)
 catch        = "catch" , "(" , name , [ ":" , postfix ] , ")" , block ;   (* without a type: the last one *)

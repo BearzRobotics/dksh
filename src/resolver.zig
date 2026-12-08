@@ -250,6 +250,7 @@ const Resolver = struct {
                 if (t.finally_) |f| r.block(f);
             },
             .subshell => |b| r.block(b),
+            .test_ => |t| r.block(t.body),
             .import => |im| r.declare(im.alias, s.span),
             .expr => |e| r.expr(e),
             .command => |cl| r.commandList(cl),

@@ -1,0 +1,6 @@
+program: dir
+program: equal
+assertion failed
+assertion failed: no 6
+assert() needs a bool, got int
+end
