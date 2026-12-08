@@ -5,8 +5,17 @@
 - A command or `|` pipeline can start a `|>` chain: `ls |> where(.size > 1024)`.
   Programs with a description file give records, others lines. `$( )` around a
   chain gives its value, and `.field` names a field of the current item.
-- First stages: `where`, `first`, `select`, `sortBy`, `map`, `from("json")`,
-  `to("json")`; `|> command prog` runs a program.
+- Stages: `where first last skip uniq any all compact select reject get columns
+  sortBy groupBy reverse map each insert update rename default flatten enumerate
+  append prepend merge zip count measure reduce schema tap lines`, and `from`
+  and `to` for JSON, JSON lines, CSV, TSV and TOML. Naming a field that no
+  record has is an error.
+- A program can follow `|>`: `find . -name '*.o' |> rm`. Records are given to
+  it as the files they name, all checked first; other items as lines.
+- `jobs`, `history` and `type` give records before `|>`.
+- History saves each command's time, folder and exit status. Old history files
+  load; an older dksh reading a new file shows the extra data as junk. A new
+  history file is readable only by its owner.
 - `help`: documentation of every builtin, function and language topic, in the
   shell. `help --json` for tools.
 - `edit [FILE...]` opens `$VISUAL`, `$EDITOR` or Microsoft Edit.

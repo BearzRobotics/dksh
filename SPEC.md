@@ -291,9 +291,17 @@ bytes.
 - A command or `|` pipeline followed by `|>` is the source of a value chain: its
   output arrives item by item, as records when a description file applies and
   as lines otherwise. There a bare word is a command and a variable is `$name`.
-  `$( )` around a chain evaluates to its value. Stages (`where`, `first`,
-  `select`, `sortBy`, `map`, `from`, `to`) follow `|>`, with `.field` for a
-  field of the current item. See `docs/decisions/0003-structured-pipeline.md`.
+  `$( )` around a chain evaluates to its value. Stages (`docs/PLAN-stages.md`;
+  `table` and `list` are not built yet) follow `|>`, with `.field` for a field
+  of the current item. A field that no record has is an error. See
+  `docs/decisions/0003-structured-pipeline.md`.
+- A program may follow `|>`. Records are given to it as the files they name:
+  through the description's `json_in_args` when it has them, else as arguments
+  after `--`, in several runs when long. All records are checked before
+  anything runs, `"total": true` rows are left out, and `cp`, `mv`, `ln` and
+  `install` need `-t`. Other items arrive as lines on standard input. With no
+  items the program is not run. At the end of a statement its output is left
+  alone; elsewhere it becomes items.
 
 ### 5.7 Functions
 
@@ -616,6 +624,12 @@ These run inside the shell process, because they change its state:
 `history`, `type` (shows whether a name is a function, builtin or file),
 `command` (`command NAME ...` skips functions; `-v` and `-V` say what NAME is),
 `umask`, `ulimit`, `edit` and `help`.
+
+Before `|>`, `jobs`, `history` and `type` give records: `id`, `pid`, `state`,
+`status`, `command`; `index`, `command`, `time`, `dir`, `status`; and `name`,
+`kind`, `path`. The history file keeps each command's time, folder and exit
+status; lines written by an older dksh load without them. Each line is appended
+with one write, and a new file is readable only by its owner.
 
 `edit [FILE...]` runs `$VISUAL`, else `$EDITOR` (split on spaces, no other
 expansion), else Microsoft Edit found as `msedit` or `edit` on `PATH`; a link to

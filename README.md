@@ -74,6 +74,8 @@ b.installArtifact(dksh.artifact("dksh"));
 - A C-like language: `var`/`const`, real types, `if`/`while`/`for`, functions and
   closures, classes with single inheritance, modules, `try`/`catch`/`finally`,
   `trap`, `subshell`, JSON, `printf`.
+- Structured pipelines: `ls |> where(.size > 1024) |> sortBy(.name)`, CSV, JSON
+  and TOML, and records handed to commands (`find . -name '*.o' |> rm`).
 - Linear-time regular expressions with Unicode support (no backreferences or lookaround).
 - A line editor with history, Ctrl-R, completion (including your own
   `complete_<cmd>` functions), history suggestions and syntax colors.

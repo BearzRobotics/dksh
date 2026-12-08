@@ -991,7 +991,7 @@ $big |> map(.name) |> command wc -l             # a variable starts with $
   written `$name`. `ls |> ...` runs the program `ls` even if you have a
   function `ls`; `ls() |> ...` starts from the function's result.
 - `$( )` containing stages gives the value itself (a list for records), not a
-  string. Without stages `$( )` is unchanged.
+  string. Without stages or a program after `|>`, `$( )` is unchanged.
 - Items are read as they arrive. When a stage has had enough, the command is
   stopped.
 - If the command fails, or writes something that is not the JSON it promised,
@@ -1000,32 +1000,105 @@ $big |> map(.name) |> command wc -l             # a variable starts with $
 #### Stages
 
 These names are stages directly after `|>`. A function of your own with the
-same name wins.
+same name wins. `help NAME` shows each with an example.
 
 | Stage | Result |
 |---|---|
-| `where(cond)` | the items for which it is true; rows marked `"total": true` are dropped |
+| `where(cond)` | the items for which it is true |
 | `first(n)`, `first` | the first `n` items; without `n`, the first item or `null` |
-| `select(.a, .b)` | records with only those fields |
-| `sortBy(.a, ...)` | sorted by fields or by a function; missing values and totals last |
-| `map(f)` | `f` of each item |
-| `from("json")` | the text read as JSON |
-| `to("json")` | the value as JSON text |
+| `last(n)`, `last` | the same from the end |
+| `skip(n)` | all but the first `n` |
+| `uniq`, `uniq(.a)` | the first of each equal item; no sorting needed |
+| `any(cond)`, `all(cond)` | `true` or `false` |
+| `compact`, `compact(.a)` | without nulls, or records where `.a` is null |
+| `select(.a, .b)`, `reject(.a)` | only, or all but, those fields |
+| `get(.a)`, `get("a.b")` | the value of a field |
+| `columns`, `schema` | the field names; the names with their types |
+| `insert("n", v)`, `update("n", v)` | add or change a field; `v` may be a function of the record |
+| `rename("a", "b")`, `default("a", v)` | rename a field; fill in a missing or null one |
+| `sortBy(.a, ...)` | sorted by fields or by a function; missing values last |
+| `groupBy(.a)` | records `{key, count, items}` |
+| `reverse` | last first |
+| `map(f)`, `each(f)` | `f` of each item; call `f` for each and give nothing |
+| `tap(f)` | call `f` and pass the item on |
+| `flatten`, `flatten(.a)` | spread out inner lists |
+| `enumerate` | records `{index, item}` |
+| `append(x)`, `prepend(x)` | more items, from values or lists |
+| `merge(r)`, `zip(list)` | add a record's fields; pairs |
+| `count`, `measure(.a)` | how many; `{count, sum, min, max, avg}` |
+| `reduce(f, start)` | one value from all |
+| `from(fmt)`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"` or `"toml"` |
+| `lines` | a string split into lines |
+
+`table` and `list` are not built yet.
+
+Rows marked `"total": true` (as `wc` and `du` may give) are left out by
+`where`, `count`, `measure`, `groupBy` and when records are given to a command,
+and `sortBy` keeps them last.
 
 In their arguments `.name` means that field of the current item:
 `where(.size > 1024)` is `where(f => f.size > 1024)`. Use an arrow function
-when you need the whole item.
+when you need the whole item. Naming a field that none of the records has is an
+error, so a misspelling is not taken for an empty result.
 
-`|> command prog args` runs a program (one that shares a stage's name, such as
-`command sort`) with the items on its standard input, one line each. Records
-must be turned into text first, for example with `map(.name)` or `to("json")`.
+CSV and TSV take field names from the first line and every value is text. CSV
+is quoted as in RFC 4180. TSV has no quoting, so a value with a tab or a line
+break cannot be written.
+
+#### Giving items to a program
+
+A program may follow `|>`, written as you would type it:
+
+```text
+find . -name '*.o' |> rm
+ls |> where(.size == 0) |> rm
+find . -name '*.jpg' |> cp -t ~/backup
+$names |> less
+```
+
+A lone name that is a function (yours or a built-in) is called instead; write
+`|> command sort` for a program that shares its name with a function or stage.
+
+**Records** are given as the files they name: the field the source's
+description names (`path_key`), else `path`, using `path_bytes` for a name that
+is not UTF-8. If the program's description has `json_in_args`, they are sent to
+it as JSON. Otherwise they become arguments after `--`, so a name starting with
+`-` is not an option, in several runs when there are many; a failed run stops
+the rest.
+
+Because the program may destroy things:
+
+- every record is checked before anything runs; one with no usable name, or one
+  mixed with plain text, is an error;
+- if the command before them fails, nothing is run;
+- `cp`, `mv`, `ln` and `install` need `-t DIR`, or the last file would be taken
+  as the destination; `rsync` and `scp` are refused;
+- `rm`, `touch` and the like are refused plain text. Say what it is:
+  `map(s => ({path: s}))`.
+
+**Other items** arrive as lines on standard input.
+
+With no items at all the program is not run. At the end of a statement it writes
+to the terminal itself, so pagers and editors work and `> file` applies to it.
+Before another `|>`, or inside `$( )`, its output becomes items.
+
+#### Shell state
+
+`jobs`, `history` and `type name...` give records before `|>`:
+
+```text
+history |> where(.status != 0) |> last(5) |> select(.command, .dir)
+jobs |> where(.state == "stopped")
+type ls cd |> select(.name, .kind)
+```
 
 #### What is printed
 
 A chain used as a statement writes its result. To a terminal, each record is
 one line of `key: value` pairs; elsewhere, one JSON object per line. Text is
 written as it is, except that on a terminal control characters are shown
-escaped. `>` and `>>` may end the chain.
+escaped. `>` and `>>` may end the chain. (A program at the end of a chain writes for
+itself, as above.)
 
 #### Description files
 
@@ -1049,6 +1122,10 @@ directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`):
 | `command` | the program's name, as in the file name |
 | `identify` | text that `NAME --help` must contain, so that another program of the same name is not given options it does not know |
 | `json_args` | the arguments that turn JSON on |
+| `json_in_args` | the arguments that make it take records on standard input |
+| `json_in_needs` | options that must then be given, such as `-t` for `cp` |
+| `path_key` | the field of its records that names the file (default `path`) |
+| `shape` | `"map"` when its whole output is one record |
 | `json_args_at` | `"end"` to add them after your arguments instead of before |
 | `columns` | which fields to show, and in what order, on a terminal |
 
@@ -1128,7 +1205,7 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 | `source file` | run a file in the current global scope |
 | `jobs` `fg [%n]` `bg [%n]` `wait [%n]` `disown [%n]` | job control (see Interactive use) |
 | `exec cmd args...` | replace the shell with `cmd` |
-| `history` | print the command history |
+| `history` | print the command history (records before `\|>`, with time, folder and status) |
 | `type name...` | say whether a name is a function, builtin or file |
 | `command name args...` | run the built-in or program, skipping functions; `command -v name` prints what would run (status 1 if nothing), `-V` describes it |
 | `umask [mode]` | show or set the file creation mask (octal) |

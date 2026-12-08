@@ -24,8 +24,8 @@ the help text, `edit` and the terminal work fall is proposed.
 | 1 | Errors and strings (done, 0.1.0) | color, call stack, expanded command, exit status, trace, two bugs; strings count characters | debugging |
 | 2 | Streaming (done) | lazy sequence, `yield` | interpreter, stages |
 | 3 | Language, library, TOML, help, `edit` (done) | `enum`, `switch`, labels, error classes, bit operators, the script conveniences, date type, grouped functions, `pub`, TOML and JSON, `env` removal and per-command settings, `sys.user`, pipeline statuses, one embedded source of help text, `help` as text, `edit` | stdlib, terminal |
-| 4 | Structured pipeline | commands into `|>`, description files, `$( )` records, `.field`, first stages, JSON and CSV, misspelt field check, `jobs`, `history` and `type` as records, history saving time, folder and status | stages |
-| 5 | Tables and formats | tables by default, `width()`, YAML, XML | stages, review |
+| 4 | Structured pipeline (done) | commands into `|>`, description files, `$( )` records, `.field`, first stages, JSON and CSV, misspelt field check, `jobs`, `history` and `type` as records, history saving time, folder and status | stages |
+| 5 | Tables and formats | tables by default, the `table` and `list` stages, `width()`, YAML, XML | stages, review |
 | 6 | Speed | numbered variable slots | interpreter |
 | 7 | Debugger | `--debug`, `breakpoint()`, gdb/lldb commands | debugging |
 | 8 | Hints | `help:` lines, `--explain` | debugging |
@@ -52,7 +52,7 @@ Second wave of stages.
 - kitty-zig: the util-terminal session was asked to complete the protocol.
   Needed by phase 10.
 - Description files: util-core has them on an unreleased branch; util-unix has
-  none yet. Phase 4 can be built against format version 1.
+  none yet. dksh reads format version 1.
 
 ## Known problems for phase 13
 

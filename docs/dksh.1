@@ -374,10 +374,26 @@ ls /etc |> where(.size > 4096) |> sortBy(.size) |> select(.name, .size)
 var big = $(ls \-l |> where(.size > 1024))
 .fi
 .PP
-The stages are where(cond), first(n) or first, select(.a, .b), sortBy(.a),
-map(f), from("json") and to("json"). In their arguments .name is a field of
-the current item. A function of your own with a stage's name wins.
-|> command prog runs a program with the items as lines on its input.
+The stages are where, first, last, skip, uniq, any, all, compact, select,
+reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update,
+rename, default, flatten, enumerate, append, prepend, merge, zip, count,
+measure, reduce, schema, tap, from, to and lines;
+.B help NAME
+describes each. from and to know json, jsonl, csv, tsv and toml. In their
+arguments .name is a field of the current item, and a field that no record has
+is an error. A function of your own with a stage's name wins.
+.PP
+A program may follow |>, as in
+.BR "find . \-name '*.o' |> rm" .
+Records are given to it as the files they name (path_key, else path), through
+its description's json_in_args or as arguments after \-\-. Every record is
+checked before anything runs. cp, mv, ln and install need \-t DIR. Other items
+arrive as lines on standard input. With no items it is not run. At the end of a
+statement its output is left alone; elsewhere it becomes items. A lone name
+that is a function is called instead; |> command NAME runs the program.
+.PP
+Before |>, jobs, history and type give records. history has index, command,
+time, dir and status.
 .PP
 A chain used as a statement writes its result: on a terminal one line per
 record, with control characters escaped; elsewhere one JSON object per line.
@@ -401,6 +417,9 @@ version is 1. command is the program's name. identify lists text that
 NAME \-\-help must contain before the options are used; the check runs once per
 session and again if the program or the file changes. json_args are added
 after the program name, or after all arguments with "json_args_at": "end".
+json_in_args make it take records on standard input, with the options listed in
+json_in_needs. path_key names the field that says which file a record is about.
+"shape": "map" means the output is one record.
 columns, optional, orders the fields shown. Other keys are ignored. The program
 must write one JSON object per line or one array.
 .SS Capturing output and status
@@ -435,7 +454,8 @@ Job control; see JOB CONTROL.
 Replace the shell with cmd.
 .TP
 \fBhistory\fR
-Print the command history.
+Print the command history. Each command is saved with its time, folder and exit
+status.
 .TP
 \fBtype name...\fR
 Say whether each name is a function, a builtin or a file.

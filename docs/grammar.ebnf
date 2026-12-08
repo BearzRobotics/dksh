@@ -23,13 +23,21 @@ callStmt     = name , "(" , [ args ] , ")" , { postfix }         (* name( with n
 (* A "|>" chain as a statement: its result is written out. At the start of a
    line a variable is "$name"; a bare word is a command. A call such as "f()"
    starts one too, as callStmt followed by "|>". *)
-chainStmt    = chainSource , pipeTail , { ( ">" | ">>" ) , word } ;
+chainStmt    = chainSource , pipeTail , { ( ">" | ">>" ) , word } ;   (* a program ending the chain has its own redirections *)
 chainSource  = "$" name { "." name } | pipeline ;   (* no "!", "&&", "||", "&"; stdout of the last command not redirected *)
 pipeTail     = "|>" , stage , { "|>" , stage } ;                    (* a line may begin with "|>" *)
-stage        = "command" , pipeline                                  (* a program, fed the items as lines *)
+stage        = "command" , pipeline                                  (* a program, given the items *)
+             | program                                              (* only in chainStmt and subst *)
              | stageName , [ "(" , [ stageArgs ] , ")" ] , { postfix }
              | postfix ;                                             (* x |> f(a)  ==  f(x, a) *)
-stageName    = "where" | "first" | "select" | "sortBy" | "map" | "from" | "to" ;
+program      = pipeline ;   (* whose first word is no stage and no declared name, and is followed
+                               by a space and more words, by "-" or "+", or by nothing; or starts
+                               with "/", "./" or "../".  A lone word is called if it is a function. *)
+stageName    = "where" | "first" | "last" | "skip" | "uniq" | "any" | "all" | "compact"
+             | "select" | "reject" | "get" | "columns" | "sortBy" | "groupBy" | "reverse"
+             | "map" | "each" | "insert" | "update" | "rename" | "default" | "flatten"
+             | "enumerate" | "append" | "prepend" | "merge" | "zip" | "count" | "measure"
+             | "reduce" | "schema" | "tap" | "from" | "to" | "lines" ;
 stageArgs    = stageArg , { "," , stageArg } ;
 stageArg     = expr ;   (* a leading "." name is a field of the current item; an argument using
                            one is a function of the item.  Also in the first call of any "|>" step. *)
