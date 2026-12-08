@@ -261,6 +261,13 @@ pub const Parser = struct {
         return p.at(len);
     }
 
+    fn isBitAssign(s: []const u8) bool {
+        for ([_][]const u8{ "&=", "|=", "^=", "<<=", ">>=" }) |op| {
+            if (std.mem.startsWith(u8, s, op)) return true;
+        }
+        return false;
+    }
+
     fn parseStmt(p: *Parser) ParseError!Stmt {
         const start = p.pos;
         if (p.peekIdent()) |id| {
@@ -307,7 +314,8 @@ pub const Parser = struct {
                 p.pos = save;
                 const c1 = if (q + 1 < p.src.len) p.src[q + 1] else 0;
                 const is_assign = (c == '=' and c1 != '=' and c1 != '~') or
-                    ((c == '+' or c == '-' or c == '*' or c == '/') and (c1 == '=' or (c1 == c and (c == '+' or c == '-'))));
+                    ((c == '+' or c == '-' or c == '*' or c == '/') and (c1 == '=' or (c1 == c and (c == '+' or c == '-')))) or
+                    isBitAssign(p.src[q..]);
                 if (is_assign or ((c == '.' or c == '[') and q == p.pos + id.len)) return p.parseAssignOrCall();
             } else if (!isKeyword(id)) {
                 // `x = 5` with x undeclared must not silently become a command.
@@ -316,7 +324,8 @@ pub const Parser = struct {
                 const c = if (q < p.src.len) p.src[q] else 0;
                 const c1 = if (q + 1 < p.src.len) p.src[q + 1] else 0;
                 const is_assign = (c == '=' and c1 != '=' and c1 != '~') or
-                    ((c == '+' or c == '-' or c == '*' or c == '/') and c1 == '=');
+                    ((c == '+' or c == '-' or c == '*' or c == '/') and c1 == '=') or
+                    isBitAssign(p.src[q..]);
                 if (is_assign) {
                     if (c == '=') {
                         var e = q + 1;
@@ -719,6 +728,21 @@ pub const Parser = struct {
         } else if (c == '/' and c1 == '=') {
             op = .div;
             oplen = 2;
+        } else if (c == '&' and c1 == '=') {
+            op = .bit_and;
+            oplen = 2;
+        } else if (c == '|' and c1 == '=') {
+            op = .bit_or;
+            oplen = 2;
+        } else if (c == '^' and c1 == '=') {
+            op = .bit_xor;
+            oplen = 2;
+        } else if (c == '<' and c1 == '<' and p.at(2) == '=') {
+            op = .shl;
+            oplen = 3;
+        } else if (c == '>' and c1 == '>' and p.at(2) == '=') {
+            op = .shr;
+            oplen = 3;
         } else if (c == '+' and c1 == '+') {
             op = .inc;
             oplen = 2;
@@ -1201,19 +1225,23 @@ pub const Parser = struct {
         p.skipWs();
         const c = p.peekc();
         const c1 = p.at(1);
+        // Precedence follows Zig: the bit operators and `orelse` bind tighter
+        // than comparisons.
         return switch (c) {
-            '|' => if (c1 == '|') .{ .op = .or_, .len = 2, .prec = 1 } else null,
-            '&' => if (c1 == '&') .{ .op = .and_, .len = 2, .prec = 2 } else null,
+            '|' => if (c1 == '|') .{ .op = .or_, .len = 2, .prec = 1 } else if (c1 == '>' or c1 == '=') null else .{ .op = .bit_or, .len = 1, .prec = 5 },
+            '&' => if (c1 == '&') .{ .op = .and_, .len = 2, .prec = 2 } else if (c1 == '=' or c1 == '>') null else .{ .op = .bit_and, .len = 1, .prec = 6 },
+            '^' => if (c1 == '=') null else .{ .op = .bit_xor, .len = 1, .prec = 6 },
             '=' => if (c1 == '=') .{ .op = .eq, .len = 2, .prec = 3 } else if (c1 == '~') .{ .op = .match, .len = 2, .prec = 3 } else null,
             '!' => if (c1 == '=') .{ .op = .ne, .len = 2, .prec = 3 } else if (c1 == '~') .{ .op = .nomatch, .len = 2, .prec = 3 } else null,
-            '<' => if (c1 == '=') .{ .op = .le, .len = 2, .prec = 4 } else .{ .op = .lt, .len = 1, .prec = 4 },
-            '>' => if (c1 == '=') .{ .op = .ge, .len = 2, .prec = 4 } else .{ .op = .gt, .len = 1, .prec = 4 },
-            '+' => if (c1 == '=' or c1 == '+') null else .{ .op = .add, .len = 1, .prec = 5 },
-            '-' => if (c1 == '=' or c1 == '-') null else .{ .op = .sub, .len = 1, .prec = 5 },
-            '*' => if (c1 == '=') null else .{ .op = .mul, .len = 1, .prec = 6 },
-            '/' => if (c1 == '=') null else .{ .op = .div, .len = 1, .prec = 6 },
-            '%' => .{ .op = .mod, .len = 1, .prec = 6 },
+            '<' => if (c1 == '<') (if (p.at(2) == '=') null else .{ .op = .shl, .len = 2, .prec = 7 }) else if (c1 == '=') .{ .op = .le, .len = 2, .prec = 4 } else .{ .op = .lt, .len = 1, .prec = 4 },
+            '>' => if (c1 == '>') (if (p.at(2) == '=') null else .{ .op = .shr, .len = 2, .prec = 7 }) else if (c1 == '=') .{ .op = .ge, .len = 2, .prec = 4 } else .{ .op = .gt, .len = 1, .prec = 4 },
+            '+' => if (c1 == '=' or c1 == '+') null else .{ .op = .add, .len = 1, .prec = 8 },
+            '-' => if (c1 == '=' or c1 == '-') null else .{ .op = .sub, .len = 1, .prec = 8 },
+            '*' => if (c1 == '=') null else .{ .op = .mul, .len = 1, .prec = 9 },
+            '/' => if (c1 == '=') null else .{ .op = .div, .len = 1, .prec = 9 },
+            '%' => .{ .op = .mod, .len = 1, .prec = 9 },
             'i' => if (c1 == 'n' and !isIdentChar(p.at(2))) .{ .op = .in, .len = 2, .prec = 4 } else null,
+            'o' => if (p.startsWith("orelse") and !isIdentChar(p.at(6))) .{ .op = .orelse_, .len = 6, .prec = 6 } else null,
             else => null,
         };
     }
@@ -1236,6 +1264,11 @@ pub const Parser = struct {
     fn parseUnary(p: *Parser) ParseError!*Expr {
         p.skipWs();
         const start = p.pos;
+        if (p.peekc() == '~') {
+            p.pos += 1;
+            const e = try p.parseUnary();
+            return p.newExpr(start, .{ .unary = .{ .op = .bit_not, .e = e } });
+        }
         if (p.peekc() == '!' and p.at(1) != '=') {
             p.pos += 1;
             const e = try p.parseUnary();

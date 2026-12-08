@@ -57,6 +57,12 @@ fn opSymbol(op: ast.BinOp) []const u8 {
         .in => "in",
         .and_ => "&&",
         .or_ => "||",
+        .bit_and => "&",
+        .bit_or => "|",
+        .bit_xor => "^",
+        .shl => "<<",
+        .shr => ">>",
+        .orelse_ => "orelse",
     };
 }
 
@@ -96,7 +102,11 @@ fn exprNode(e: *const ast.Expr) *Node {
             return n;
         },
         .unary => |u| {
-            const n = node("{s}", .{if (u.op == .not) "!" else "neg"});
+            const n = node("{s}", .{switch (u.op) {
+                .not => "!",
+                .neg => "neg",
+                .bit_not => "~",
+            }});
             n.add(exprNode(u.e));
             return n;
         },

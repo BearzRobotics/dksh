@@ -16,8 +16,8 @@ pub const Span = struct {
 
 // ---------------------------------------------------------------- expressions
 
-pub const BinOp = enum { add, sub, mul, div, mod, lt, le, gt, ge, eq, ne, match, nomatch, in, and_, or_ };
-pub const UnOp = enum { not, neg };
+pub const BinOp = enum { add, sub, mul, div, mod, lt, le, gt, ge, eq, ne, match, nomatch, in, and_, or_, bit_and, bit_or, bit_xor, shl, shr, orelse_ };
+pub const UnOp = enum { not, neg, bit_not };
 
 pub const StrPart = union(enum) {
     lit: []const u8,
@@ -136,7 +136,7 @@ pub const Cond = union(enum) {
     cmd: *CommandList,
 };
 
-pub const AssignOp = enum { set, add, sub, mul, div, inc, dec };
+pub const AssignOp = enum { set, add, sub, mul, div, inc, dec, bit_and, bit_or, bit_xor, shl, shr };
 
 pub const Stmt = struct {
     span: Span,

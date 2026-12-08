@@ -343,7 +343,7 @@ const natives = [_]value.Native{
     native("readLine", 0, 1, nReadLine),
     native("readPassword", 0, 1, nReadPassword),
     native("type", 1, 1, nType),
-    native("int", 1, 1, nInt),
+    native("int", 1, 2, nInt),
     native("float", 1, 1, nFloat),
     native("str", 1, 1, nStr),
     native("bool", 1, 1, nBool),
@@ -506,6 +506,16 @@ fn nType(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nInt(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args.len == 2) {
+        // int(s, base): digits only, with no `0x`-style prefix.
+        const s = try needStr(ip, args[0], span, "text");
+        const base = try needInt(ip, args[1], span, "base");
+        if (base < 2 or base > 36) return ip.raise(span, "base {d} is not between 2 and 36", .{base});
+        const t = std.mem.trim(u8, s, " \t\n");
+        const clean = std.mem.replaceOwned(u8, mem.gpa, t, "_", "") catch @panic("out of memory");
+        const v = std.fmt.parseInt(i64, clean, @intCast(base)) catch return ip.raise(span, "cannot convert \"{s}\" to int in base {d}", .{ s, base });
+        return .{ .int = v };
+    }
     switch (args[0]) {
         .int => return args[0],
         .float => |f| {

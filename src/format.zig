@@ -63,12 +63,14 @@ fn fmtInt(out: *std.ArrayList(u8), spec: Spec, v: i64, conv: u8) void {
             digits = switch (conv) {
                 'u' => std.fmt.bufPrint(&digits_buf, "{d}", .{u}) catch "",
                 'o' => std.fmt.bufPrint(&digits_buf, "{o}", .{u}) catch "",
+                'b' => std.fmt.bufPrint(&digits_buf, "{b}", .{u}) catch "",
                 'x' => std.fmt.bufPrint(&digits_buf, "{x}", .{u}) catch "",
                 else => std.fmt.bufPrint(&digits_buf, "{X}", .{u}) catch "",
             };
             if (spec.alt and u != 0) {
                 if (conv == 'x') prefix = "0x";
                 if (conv == 'X') prefix = "0X";
+                if (conv == 'b') prefix = "0b";
             }
         },
     }
@@ -250,7 +252,7 @@ pub fn sprintf(ip: *Interp, fmt: []const u8, args: []const Value, span: ast.Span
         argi += 1;
 
         switch (conv) {
-            'd', 'i', 'u', 'o', 'x', 'X' => {
+            'd', 'i', 'u', 'o', 'x', 'X', 'b' => {
                 if (arg != .int) return ip.raise(span, "printf: '%{c}' needs an int, got {s}", .{ conv, arg.typeName() });
                 fmtInt(&out, spec, arg.int, conv);
             },

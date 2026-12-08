@@ -448,6 +448,11 @@ pub const Interp = struct {
                 .sub, .dec => .sub,
                 .mul => .mul,
                 .div => .div,
+                .bit_and => .bit_and,
+                .bit_or => .bit_or,
+                .bit_xor => .bit_xor,
+                .shl => .shl,
+                .shr => .shr,
                 .set => unreachable,
             };
             break :blk try ip.binaryOp(op, old, rhs, s.span);
@@ -680,6 +685,10 @@ pub const Interp = struct {
             .unary => |u| {
                 const v = try ip.eval(u.e, env);
                 switch (u.op) {
+                    .bit_not => {
+                        if (v != .int) return ip.raise(e.span, "`~` needs an int, got {s}", .{v.typeName()});
+                        return .{ .int = ~v.int };
+                    },
                     .not => {
                         if (v != .bool_) return ip.raise(e.span, "`!` needs a bool, got {s}", .{v.typeName()});
                         return .{ .bool_ = !v.bool_ };
@@ -702,6 +711,8 @@ pub const Interp = struct {
                     return r;
                 }
                 const l = try ip.eval(b.l, env);
+                // The fallback is only evaluated when it is needed.
+                if (b.op == .orelse_) return if (l == .null_) ip.eval(b.r, env) else l;
                 const r = try ip.eval(b.r, env);
                 return ip.binaryOp(b.op, l, r, e.span);
             },
@@ -977,6 +988,27 @@ pub const Interp = struct {
                     a.items.appendSlice(mem.gpa, r.array.items.items) catch @panic("out of memory");
                     return .{ .array = a };
                 }
+            },
+            .bit_and, .bit_or, .bit_xor, .shl, .shr => {
+                const sym = switch (op) {
+                    .bit_and => "&",
+                    .bit_or => "|",
+                    .bit_xor => "^",
+                    .shl => "<<",
+                    else => ">>",
+                };
+                if (l != .int or r != .int) return ip.raise(span, "`{s}` needs ints, got {s} and {s}", .{ sym, l.typeName(), r.typeName() });
+                const a = l.int;
+                const b = r.int;
+                if ((op == .shl or op == .shr) and (b < 0 or b > 63)) return ip.raise(span, "shift count {d} is not between 0 and 63", .{b});
+                // As in Zig, `<<` drops the bits shifted out and `>>` keeps the sign.
+                return .{ .int = switch (op) {
+                    .bit_and => a & b,
+                    .bit_or => a | b,
+                    .bit_xor => a ^ b,
+                    .shl => a << @intCast(b),
+                    else => a >> @intCast(b),
+                } };
             },
             else => {},
         }
