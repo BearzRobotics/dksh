@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! dksh entry point and run modes (SPEC 4.1).
 
 const std = @import("std");

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! `dksh --dump-ast`: print the syntax tree as indented S-expressions.
 //! Meant for debugging the language itself, not as a stable format.
 

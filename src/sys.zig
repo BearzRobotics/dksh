@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Thin, libc-free wrappers over Linux system calls (SPEC 4.2).
 //!
 //! Everything returns Zig errors or plain values so the rest of dksh never

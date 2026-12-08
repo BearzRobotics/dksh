@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Name resolution before execution (SPEC 4): typos in variable names are
 //! caught early, and `super.init` rules for classes are checked.
 

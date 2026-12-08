@@ -28,7 +28,7 @@ machine you cannot recover. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
-Needs Zig 0.17.0. There is no other dependency.
+Needs Zig 0.17.1. There is no other dependency.
 
 ```
 zig build -Doptimize=ReleaseSafe                 # zig-out/bin/dksh (about 6 MB, static)
@@ -128,15 +128,15 @@ What that means for you:
   were checked by eye, so the tests show the shell is consistent, not that
   every behavior is right.
 - **Copyright in AI-generated code is unsettled** in many jurisdictions. The
-  project is released under the MIT License (see [LICENSE](LICENSE)) by the
-  repository owner, but nobody can promise how much of it is copyrightable.
-  The license's "as is" warranty disclaimer applies in full.
+  project is released under the GNU General Public License, version 2 or
+  later (see [LICENSE](LICENSE)), by the repository owner, but nobody can promise how much of it is copyrightable.
+  The license's warranty disclaimer applies in full.
 
 Bug reports and reviews are very welcome.
 
 ## License
 
-[MIT](LICENSE) © 2026 Dakota Keeler. The Unicode data under `data/ucd/` is covered by its own license, below.
+[GPL-2.0-or-later](LICENSE) © 2026 Dakota Keeler. The Unicode data under `data/ucd/` is covered by its own license, below.
 
 ## Third-party data
 

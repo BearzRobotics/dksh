@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Signal traps for scripts (`trap("INT", fn)`). The handler only records
 //! that a signal arrived; the interpreter runs the script's function between
 //! statements, where it is safe to run arbitrary code.

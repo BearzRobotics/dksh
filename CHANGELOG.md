@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Value pipe `|>`: `x |> f(a)` calls `f(x, a)` in-process; `|` is unchanged.
+- Relicensed from MIT to GPL-2.0-or-later (0.0.1 was released under MIT).
+- Requires Zig 0.17.1.
 
 ## 0.0.1
 

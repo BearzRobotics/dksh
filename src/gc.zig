@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Garbage-collected allocator.
 //!
 //! SPEC 5.3 describes reference counting. dksh uses a conservative

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Linear-time regular expression engine (SPEC 5.12): a Pike VM over a
 //! compiled NFA, the same approach as RE2 and Go's `regexp`. A pattern can be
 //! slow to compile but can never make matching super-linear, and

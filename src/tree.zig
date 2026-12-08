@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! `dksh --tree`: draw the syntax tree as ASCII art.
 //!
 //!   Program

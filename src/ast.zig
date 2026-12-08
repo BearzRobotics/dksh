@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Syntax tree. Every node carries a `Span` so errors can point at source.
 
 const std = @import("std");

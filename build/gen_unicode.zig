@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Turns the vendored Unicode Character Database files into compact range
 //! tables for the regex engine (SPEC 5.12). Nothing is downloaded: updating
 //! Unicode means replacing the files under `data/ucd/`.
