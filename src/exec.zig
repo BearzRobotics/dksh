@@ -546,8 +546,8 @@ const PipeResult = struct {
     stage: ?Stage = null,
 };
 
-fn runPipeline(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool) Error!PipeResult {
-    var res = try runPipelineRaw(ip, pl, env, strict);
+fn runPipeline(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_prompt: bool) Error!PipeResult {
+    var res = try runPipelineRaw(ip, pl, env, strict, at_prompt and !pl.negate);
     if (pl.negate) {
         res.status = if (res.status == 0) 1 else 0;
         res.exempt = true; // `! cmd` is a test, not a failure
@@ -555,7 +555,15 @@ fn runPipeline(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool) Error!Pip
     return res;
 }
 
-fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool) Error!PipeResult {
+/// Whether `cmd`, typed at the prompt and writing to the terminal, is a plain
+/// bare name. `command ls` and `/bin/ls` ask for the program's own text.
+fn plainName(cmd: ast.Command, st: Stage) bool {
+    if (cmd.words.len == 0 or cmd.words[0].parts.len != 1 or st.redirs.len != 0) return false;
+    const part = cmd.words[0].parts[0];
+    return part == .text and !part.text.quoted and std.mem.eql(u8, part.text.s, st.argv[0]);
+}
+
+fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_prompt: bool) Error!PipeResult {
     const stages = mem.gpa.alloc(Stage, pl.cmds.len) catch @panic("out of memory");
     for (pl.cmds, 0..) |c, i| stages[i] = try prepare(ip, c, env, strict, false);
 
@@ -567,7 +575,11 @@ fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool) Error!
                 return .{ .status = 127, .span = st.span, .stage = st };
             },
             .func, .builtin => return .{ .status = try runInProcess(ip, st), .span = st.span, .stage = st },
-            .external => {},
+            .external => |path| if (at_prompt and ip.interactive and !ip.in_child and ip.status_depth == 0 and
+                sys.isatty(0) and sys.isatty(1) and plainName(pl.cmds[0], st))
+            {
+                if (structured.promptDescription(ip, st.argv, path)) |d| return runShown(ip, stages, d, pl.span);
+            },
         }
     }
     return runForked(ip, stages, pl.span);
@@ -646,6 +658,8 @@ pub const Spawned = struct {
     capture: bool = true,
     /// Already waited for.
     done: bool = false,
+    /// Which command gave the status.
+    failed: usize = 0,
     /// Records were given to the first command.
     fed_files: bool = false,
     /// Runs still to come, when records are more than one run takes.
@@ -711,6 +725,18 @@ pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sy
     var spawned: Spawned = .{ .fd = -1, .pids = &.{}, .stages = stages, .desc = desc, .name = last.argv[0], .runs = rest, .fed_files = files != null, .capture = wanted };
     try launch(ip, &spawned, in, cl.span);
     return spawned;
+}
+
+/// A command typed at the prompt whose output is to be shown as a table. It
+/// is already prepared, so nothing in its words is expanded twice.
+fn runShown(ip: *Interp, stages: []Stage, shown: structured.Shown, span: Span) Error!PipeResult {
+    const st = &stages[0];
+    const written = st.*;
+    st.argv = shown.argv;
+    var spawned: Spawned = .{ .fd = -1, .pids = &.{}, .stages = stages, .desc = shown.desc, .name = st.argv[0] };
+    try launch(ip, &spawned, -1, span);
+    const status = try structured.showPrompt(ip, spawned, written.span);
+    return .{ .status = status, .span = written.span, .stage = written };
 }
 
 /// Fork the commands of a source.
@@ -784,13 +810,13 @@ pub fn raiseSource(ip: *Interp, spawned: Spawned, failed: usize, status: u8) Err
 /// command raises (when `ip.errexit`), and an unknown command is an error.
 pub fn runCommandList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool) Error!u8 {
     if (cl.background) return runBackground(ip, cl, env);
-    var res = try runPipeline(ip, cl.first, env, strict and cl.rest.len == 0);
+    var res = try runPipeline(ip, cl.first, env, strict and cl.rest.len == 0, cl.at_prompt and cl.rest.len == 0);
     var status = res.status;
     var last_ran: usize = 0;
     for (cl.rest, 0..) |ch, i| {
         const run = if (ch.and_) status == 0 else status != 0;
         if (!run) continue;
-        res = try runPipeline(ip, ch.p, env, strict and i + 1 == cl.rest.len);
+        res = try runPipeline(ip, ch.p, env, strict and i + 1 == cl.rest.len, false);
         status = res.status;
         last_ran = i + 1;
     }

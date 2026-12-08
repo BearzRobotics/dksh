@@ -145,6 +145,8 @@ pub const CommandList = struct {
     first: Pipeline,
     rest: []const Chain,
     background: bool,
+    /// A whole statement of a line typed at the prompt.
+    at_prompt: bool = false,
 };
 
 // ----------------------------------------------------------------- statements

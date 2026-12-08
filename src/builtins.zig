@@ -441,6 +441,7 @@ const natives = [_]value.Native{
     native("remove", 2, 2, lib.remove),
     native("indexOf", 2, 2, lib.indexOf),
     native("chars", 1, 1, lib.charsOf),
+    native("width", 1, 1, lib.widthOf),
 };
 
 // ------------------------------------------------------------------ groups

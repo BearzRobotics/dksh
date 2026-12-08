@@ -1,0 +1,28 @@
+name          size  note
+a.txt            6  -
+日本語       12000  wide
+esc\x1b[31m      1  {"k":[1,2]}
+-------------------------------
+total        12007  -
+name          size
+a.txt            6
+日本語       12000
+esc\x1b[31m      1
+------------------
+total        12007
+name: a.txt
+size: 6
+note: -
+
+name: 日本語
+size: 12000
+note: wide
+name: x
+tags: [1,2]
+name  tags
+x     [1,2]
+[]
+2
+3 4 1 1 2 2
+table needs records, got int
+no record has a field `nmae` (did you mean `name`?); they have: name, size, note

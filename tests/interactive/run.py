@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Interactive tests (SPEC 10): drive dksh through a pty with keystrokes."""
-import os, sys, tempfile, shutil
+import json, os, sys, tempfile, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
 
@@ -13,11 +13,13 @@ def check(name, cond, detail=""):
     if not cond:
         failures.append(name)
 
-def start(home, rc=None):
+def start(home, rc=None, cols=100):
     os.makedirs(home + "/.config/dksh", exist_ok=True)
     open(home + "/.config/dksh/dkshrc.dksh", "w").write(rc or 'fn prompt() { return "PS> " }\n')
     s = Session([DKSH], cwd=home, env={"HOME": home, "XDG_CONFIG_HOME": home + "/.config",
-                "XDG_STATE_HOME": home + "/.state", "TERM": "xterm", "USER": "tester"})
+                "XDG_STATE_HOME": home + "/.state", "XDG_DATA_HOME": home + "/.local/share",
+                "XDG_DATA_DIRS": home + "/nodata", "NO_COLOR": "", "DKSH_TABLES": "",
+                "TERM": "xterm", "USER": "tester"}, cols=cols)
     s.read(0.5); s.clear()
     return s
 
@@ -257,7 +259,7 @@ try:
     s = start(home, 'fn prompt() { return "PS> " }\nenv.PATH = env.HOME + "/bin:" + env.PATH\n')
     run(s, "env.XDG_DATA_HOME = null\r")
     out = run(s, "dkt-rows |> where(.n > 0)\r")
-    check("records are shown readably", "name: a\\x1b]0;x  n: 1\n" in out and "name_bytes" not in out, out)
+    check("records are shown as a table", "name       n\na\\x1b]0;x  1\n" in out and "name_bytes" not in out, out)
     check("a record cannot send escapes to the terminal", b"\x1b]0;" not in s.buf, s.buf)
     out = run(s, "dkt-stuck |> map(l => \"got\" + \" it\")\r")
     s.clear(); s.send("\x03"); s.read(1.0)
@@ -278,6 +280,81 @@ try:
     out = run(s, "dkt-rows |> wh\t")
     check("tab completes a stage after |>", "where(" in out, out)
     s.close()
+
+    # a described program typed at the prompt shows a table
+    th = home + "/tables"
+    os.makedirs(th + "/bin")
+    os.makedirs(th + "/.local/share/structured")
+    def program(name, body, **description):
+        with open(th + "/bin/" + name, "w") as f:
+            f.write('#!/bin/sh\n[ "$1" = --help ] && exec echo --json\necho "$*" >> "$HOME/ran-' + name + '"\n' + body)
+        os.chmod(th + "/bin/" + name, 0o755)
+        d = {"version": 1, "command": name, "identify": ["--json"], "json_args": ["--json"],
+             "columns": ["name", "size", "type"], "types": {"size": "bytes"}, "path_key": "path"}
+        d.update(description)
+        with open(th + "/.local/share/structured/" + name + ".json", "w") as f:
+            json.dump(d, f)
+    rows = ('case "$*" in *--json*) cat <<\'E\'\n[{"name":"d","size":4096,"type":"directory"},'
+            '{"name":"f","size":3,"type":"file"},{"name":"total","size":4099,"total":true}]\nE\n;;\n'
+            '*) echo PLAIN-TEXT ;;\nesac\n')
+    program("dkt-ls", rows, table_options=["-a"])
+    program("dkt-wide", 'echo \'[{"name":"nnnnnnnnnn","a":"aaaaaaaaaa","b":"bbbbbbbbbb","c":"cccccccccc"}]\'\n',
+            columns=["name", "a", "b", "c"])
+    program("dkt-text", "echo not json at all\nexit 3\n")
+    program("dkt-slow", 'echo \'{"name":"early","size":1}\'\nexec sleep 30\n')
+    program("dkt-map", 'echo \'{"HOME":"/h","TERM":"x"}\'\n', shape="map")
+    rc = 'fn prompt() { return "PS> " }\nenv.PATH = env.HOME + "/bin:" + env.PATH\n'
+    def ran(name):
+        try:
+            return open(th + "/ran-" + name).read().splitlines()
+        except OSError:
+            return []
+    t = start(th, rc)
+    out = run(t, "dkt-ls\r")
+    check("a described program shows a table",
+          "name   size  type\nd      4.0K  directory\nf         3  file\n" in out, out)
+    check("a total row stands apart", "---\ntotal  4.0K  -\n" in out, out)
+    check("a table uses color", b"\x1b[1;34md" in t.buf, t.buf)
+    out = run(t, "dkt-ls -a\r")
+    check("an allowed option keeps the table", "name   size  type" in out and ran("dkt-ls")[-1] == "--json -a", (out, ran("dkt-ls")))
+    before = len(ran("dkt-ls"))
+    out = run(t, "dkt-ls -z\r")
+    check("another option gives the program's text, run once",
+          "\nPLAIN-TEXT\n" in out and ran("dkt-ls")[before:] == ["-z"], (out, ran("dkt-ls")))
+    for line, what in [("command dkt-ls\r", "command"), ("dkt-ls | cat\r", "a pipe"), (th + "/bin/dkt-ls\r", "a path"),
+                       ("print($(dkt-ls))\r", "$()"), ("dkt-ls > out; cat out\r", "a redirection"),
+                       ("if (true) { dkt-ls }\r", "a block"), ("dkt-ls && true\r", "&&")]:
+        out = run(t, line)
+        check(what + " keeps the program's text", "PLAIN-TEXT" in out and "name   size" not in out, out)
+    open(th + "/s.dksh", "w").write("dkt-ls\n")
+    out = run(t, DKSH + " s.dksh\r")
+    check("a script keeps the program's text", "PLAIN-TEXT" in out, out)
+    out = run(t, "dkt-text\r")
+    check("output that is not JSON passes through, run once", "\nnot json at all\n" in out and len(ran("dkt-text")) == 1, (out, ran("dkt-text")))
+    out = run(t, 'history |> where(.command == "dkt-text") |> map(.status)\r')
+    check("the exit status of a table is the program's", "\n3\n" in out, out)
+    out = run(t, "dkt-map\r")
+    check("a map shape is listed", "HOME: /h\nTERM: x\n" in out, out)
+    out = run(t, "dkt-slow\r", 1.0)
+    check("a slow source shows what it has", "early" in out, out)
+    t.send("\x03"); t.read(1.0)
+    check("Ctrl-C ends a table", "still-ok" in run(t, "echo still-\"ok\"\r"))
+    run(t, 'env.NO_COLOR = "1"\r')
+    run(t, "dkt-ls\r")
+    check("NO_COLOR leaves tables plain", b"\x1b[1;34m" not in t.buf and b"\x1b[1mname" not in t.buf, t.buf)
+    run(t, 'env.DKSH_TABLES = "off"\r')
+    out = run(t, "dkt-ls\r")
+    check("DKSH_TABLES=off turns tables off", "PLAIN-TEXT" in out, out)
+    t.close()
+    t = start(th, rc, cols=36)
+    out = run(t, "dkt-wide\r")
+    check("a narrow terminal leaves out columns and says so",
+          "name        a           b\n" in out and "not shown: c" in out, out)
+    t.close()
+    t = start(th, rc, cols=20)
+    out = run(t, "dkt-wide\r")
+    check("a very narrow terminal lists fields", "name: nnnnnnnnnn\na:    aaaaaaaaaa\n" in out, out)
+    t.close()
 
     # history: old files, time, folder, status, two shells, jobs
     hh = home + "/hist"

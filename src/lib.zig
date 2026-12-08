@@ -9,6 +9,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const source = @import("source.zig");
 const chars = @import("text.zig");
+const columns_of = @import("width.zig");
 const value = @import("value.zig");
 const datetime = @import("datetime.zig");
 const builtins = @import("builtins.zig");
@@ -104,6 +105,12 @@ pub fn charsOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
         at = end;
     }
     return .{ .array = out };
+}
+
+/// width(s): the terminal columns the text takes.
+pub fn widthOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "argument");
+    return .{ .int = @intCast(columns_of.of(s)) };
 }
 
 // -------------------------------------------------------------------- path

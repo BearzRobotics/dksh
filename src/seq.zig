@@ -123,6 +123,20 @@ pub fn pathKeyOf(s: *const Seq) ?[]const u8 {
     };
 }
 
+/// What the source said some fields hold. A stage that keeps a field's name
+/// keeps its unit.
+pub fn unitsOf(s: *const Seq) ?[]const value.FieldUnit {
+    return switch (s.kind) {
+        .gen, .map => null,
+        .proc => |p| p.units(),
+        .list => |l| l.items.units,
+        .op => |o| unitsOf(o.source),
+        .filter, .where => |l| unitsOf(l.source),
+        .select => |l| unitsOf(l.source),
+        .first => |l| unitsOf(l.source),
+    };
+}
+
 /// A command whose output is one record rather than a list of them.
 pub fn isOneRecord(s: *const Seq) bool {
     return s.kind == .proc and s.kind.proc.one_record;
@@ -355,6 +369,7 @@ pub fn collect(ip: *Interp, s: *Seq, span: Span) Error!Value {
     }
     out.columns = columnsOf(s);
     out.path_key = pathKeyOf(s);
+    out.units = unitsOf(s);
     try close(ip, s, span);
     return .{ .array = out };
 }

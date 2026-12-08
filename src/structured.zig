@@ -23,6 +23,7 @@ const feed = @import("feed.zig");
 const editor = @import("editor.zig");
 const datetime = @import("datetime.zig");
 const lib = @import("lib.zig");
+const table = @import("table.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -50,6 +51,9 @@ pub const Description = struct {
     json_in_needs: []const []const u8,
     path_key: ?[]const u8,
     columns: ?[]const []const u8,
+    units: ?[]const value.FieldUnit,
+    /// Options that still give records (`table_options`), when it says.
+    table_options: ?[]const []const u8,
     /// The output is one record, not a list.
     one_record: bool,
 };
@@ -92,6 +96,20 @@ fn stringList(v: ?Value) ?[]const []const u8 {
         o.* = item.str;
     }
     return out;
+}
+
+/// `types`: field name to unit. Units not known here are left alone.
+fn unitList(v: ?Value) ?[]const value.FieldUnit {
+    const m = v orelse return null;
+    if (m != .map) return null;
+    var out: std.ArrayList(value.FieldUnit) = .empty;
+    var it = m.map.m.iterator();
+    while (it.next()) |e| {
+        if (e.value_ptr.* != .str) continue;
+        const unit = std.meta.stringToEnum(value.Unit, e.value_ptr.str) orelse continue;
+        out.append(mem.gpa, .{ .name = e.key_ptr.*, .unit = unit }) catch @panic("out of memory");
+    }
+    return out.items;
 }
 
 /// Seconds and nanoseconds of the last change, as text for a cache key.
@@ -245,6 +263,8 @@ pub fn describe(ip: *Interp, word: []const u8, path: []const u8) ?Description {
             .json_in_needs = stringList(m.get("json_in_needs")) orelse &.{},
             .path_key = if (path_key == .str) path_key.str else null,
             .columns = stringList(m.get("columns")),
+            .units = unitList(m.get("types")),
+            .table_options = stringList(m.get("table_options")),
             .one_record = shape == .str and std.mem.eql(u8, shape.str, "map"),
         };
     }
@@ -291,6 +311,13 @@ pub const Proc = struct {
         const r = p.running orelse return null;
         const d = r.desc orelse return null;
         return d.columns;
+    }
+
+    pub fn units(p: *const Proc) ?[]const value.FieldUnit {
+        if (p.ready) |a| return a.units;
+        const r = p.running orelse return null;
+        const d = r.desc orelse return null;
+        return d.units;
     }
 
     pub fn pathKey(p: *const Proc) ?[]const u8 {
@@ -478,6 +505,10 @@ fn fill(ip: *Interp, p: *Proc) Error!void {
     if (p.buf.items.len - p.pos > record_max) {
         return ip.raise(p.span, "{s} wrote more than {d} MiB without ending a record", .{ programName(p), record_max >> 20 });
     }
+    if (waiting_table) |t| {
+        var fds = [_]linux.pollfd{.{ .fd = p.running.?.fd, .events = linux.POLL.IN, .revents = 0 }};
+        if (linux.poll(&fds, 1, 200) == 0) t.flush();
+    }
     var chunk: [16 * 1024]u8 = undefined;
     const n = sys.read(p.running.?.fd, &chunk) catch return ip.raise(p.span, "cannot read from {s}: {s}", .{ programName(p), sys.errnoText() });
     if (n == 0) {
@@ -659,16 +690,16 @@ pub fn next(ip: *Interp, p: *Proc) Error!?Value {
     }
 }
 
-/// The output has ended: wait, and fail if the command did.
-fn finish(ip: *Interp, p: *Proc) Error!void {
+/// Wait for the commands of a source whose output has ended.
+fn wait(ip: *Interp, p: *Proc) u8 {
     const r = &p.running.?;
-    if (r.done) return;
+    if (r.done) return ip.last_status;
     r.done = true;
     if (r.fd >= 0) sys.close(r.fd);
     r.fd = -1;
     const codes = mem.gpa.alloc(u8, r.pids.len) catch @panic("out of memory");
     var status: u8 = 0;
-    var failed: usize = r.pids.len - 1;
+    r.failed = r.pids.len - 1;
     for (r.pids, 0..) |pid, i| {
         codes[i] = 0;
         const w = sys.waitpid(pid, 0) catch continue;
@@ -676,12 +707,19 @@ fn finish(ip: *Interp, p: *Proc) Error!void {
         if (codes[i] == 141 and i + 1 < r.pids.len) continue;
         if (codes[i] != 0) {
             status = codes[i];
-            failed = i;
+            r.failed = i;
         }
     }
     if (r.pids.len > 1) ip.pipe_status = codes;
     ip.last_status = status;
-    if (status != 0 and ip.errexit) return exec.raiseSource(ip, r.*, failed, status);
+    return status;
+}
+
+/// The output has ended: wait, and fail if the command did.
+fn finish(ip: *Interp, p: *Proc) Error!void {
+    if (p.running.?.done) return;
+    const status = wait(ip, p);
+    if (status != 0 and ip.errexit) return exec.raiseSource(ip, p.running.?, p.running.?.failed, status);
 }
 
 /// The consumer stopped early: close the pipe and make sure the command ends.
@@ -707,7 +745,10 @@ pub fn stop(p: *Proc) void {
 
 // ------------------------------------------------------------------ display
 
-/// One value inside a record, safe for a terminal.
+/// The table being filled, shown early when its source is slow.
+var waiting_table: ?*table.Table = null;
+
+/// One value, safe for a terminal.
 fn cell(line: *std.ArrayList(u8), v: Value) void {
     switch (v) {
         .null_ => line.append(mem.gpa, '-') catch {},
@@ -724,52 +765,59 @@ fn cell(line: *std.ArrayList(u8), v: Value) void {
     }
 }
 
-fn hidden(key: []const u8) bool {
-    return std.mem.endsWith(u8, key, "_bytes");
-}
-
-fn record(line: *std.ArrayList(u8), m: *value.Map, columns: ?[]const []const u8) void {
-    var any = false;
-    if (columns) |names| {
-        for (names) |n| {
-            const v = m.get(n) orelse continue;
-            if (any) line.appendSlice(mem.gpa, "  ") catch {};
-            source.printable(line, n, false);
-            line.appendSlice(mem.gpa, ": ") catch {};
-            cell(line, v);
-            any = true;
-        }
-    }
-    if (any) {
-        if (stages.isTotal(.{ .map = m })) line.appendSlice(mem.gpa, "  (total)") catch {};
-        return;
-    }
-    var it = m.m.iterator();
-    while (it.next()) |e| {
-        if (hidden(e.key_ptr.*)) continue;
-        if (any) line.appendSlice(mem.gpa, "  ") catch {};
-        source.printable(line, e.key_ptr.*, false);
-        line.appendSlice(mem.gpa, ": ") catch {};
-        cell(line, e.value_ptr.*);
-        any = true;
-    }
-}
-
-/// One item of a list. To a terminal it is made readable and safe; anywhere
-/// else records are JSON lines and text is passed on unchanged.
-fn showItem(ip: *Interp, v: Value, columns: ?[]const []const u8, tty: bool, span: Span) Error!void {
+/// One item of a list that is not a record. To a terminal it is made safe;
+/// anywhere else records are JSON lines and text is passed on unchanged.
+fn showItem(ip: *Interp, v: Value, tty: bool, span: Span) Error!void {
     var line: std.ArrayList(u8) = .empty;
     if (tty) {
-        switch (v) {
-            .map => |m| record(&line, m, columns),
-            else => cell(&line, v),
-        }
+        cell(&line, v);
     } else switch (v) {
         .map, .array, .null_ => if (json.stringify(&line, v, 0, 0)) |bad| return ip.raise(span, "cannot write {s}", .{bad}),
         else => line.appendSlice(mem.gpa, value.toDisplayString(v)) catch {},
     }
     line.append(mem.gpa, '\n') catch {};
     sys.write(1, line.items);
+}
+
+/// How to draw on standard output as it is now.
+pub fn terminalStyle(ip: *Interp, columns: ?[]const []const u8, units: ?[]const value.FieldUnit) table.Options {
+    return .{
+        .columns = columns,
+        .units = units,
+        .width = table.terminalWidth(envText(ip, "COLUMNS")),
+        .color = envText(ip, "NO_COLOR").len == 0 and !std.mem.eql(u8, envText(ip, "TERM"), "dumb"),
+        .tz = lib.tzOf(ip),
+    };
+}
+
+/// Items shown on a terminal: records as a table, anything else a line each.
+const Screen = struct {
+    t: ?table.Table = null,
+
+    fn item(sc: *Screen, ip: *Interp, v: Value, columns: ?[]const []const u8, units: ?[]const value.FieldUnit, span: Span) Error!void {
+        if (!stages.isRecord(v)) {
+            sc.end();
+            return showItem(ip, v, true, span);
+        }
+        if (sc.t == null) {
+            sc.t = .{ .opts = terminalStyle(ip, columns, units) };
+            waiting_table = &sc.t.?;
+        }
+        sc.t.?.add(v);
+    }
+
+    fn end(sc: *Screen) void {
+        waiting_table = null;
+        if (sc.t) |*t| t.finish();
+        sc.t = null;
+    }
+};
+
+fn showRecord(ip: *Interp, v: Value, units: ?[]const value.FieldUnit) void {
+    var t: table.Table = .{ .opts = terminalStyle(ip, null, units) };
+    t.opts.listing = true;
+    t.add(v);
+    t.finish();
 }
 
 /// The result of a chain written as a statement.
@@ -779,39 +827,203 @@ pub fn show(ip: *Interp, v: Value, span: Span) Error!void {
         .null_ => {},
         .seq => |q| {
             try seq.begin(ip, q, span);
+            var screen: Screen = .{};
+            defer screen.end();
             while (true) {
-                const item = seq.next(ip, q, span) catch |e| {
+                const next_item = seq.next(ip, q, span) catch |e| {
+                    screen.end();
                     try seq.close(ip, q, span);
                     return e;
                 };
-                showItem(ip, item orelse break, seq.columnsOf(q), tty, span) catch |e| {
+                const it = next_item orelse break;
+                const shown = if (!tty)
+                    showItem(ip, it, false, span)
+                else if (seq.isOneRecord(q) and stages.isRecord(it))
+                    showRecord(ip, it, seq.unitsOf(q))
+                else
+                    screen.item(ip, it, seq.columnsOf(q), seq.unitsOf(q), span);
+                shown catch |e| {
+                    screen.end();
                     try seq.close(ip, q, span);
                     return e;
                 };
             }
+            screen.end();
             try seq.close(ip, q, span);
         },
-        .array => |a| for (a.items.items) |item| try showItem(ip, item, a.columns, tty, span),
-        .map => |m| if (tty) {
-            var it = m.m.iterator();
-            while (it.next()) |e| {
-                if (hidden(e.key_ptr.*)) continue;
-                var line: std.ArrayList(u8) = .empty;
-                source.printable(&line, e.key_ptr.*, false);
-                line.appendSlice(mem.gpa, ": ") catch {};
-                cell(&line, e.value_ptr.*);
-                line.append(mem.gpa, '\n') catch {};
-                sys.write(1, line.items);
+        .array => |a| {
+            var screen: Screen = .{};
+            defer screen.end();
+            for (a.items.items) |it| {
+                if (tty) try screen.item(ip, it, a.columns, a.units, span) else try showItem(ip, it, false, span);
             }
-        } else try showItem(ip, v, null, false, span),
+        },
+        .map, .object => if (tty) showRecord(ip, v, null) else try showItem(ip, v, false, span),
         .str => |s| if (tty) {
             var line: std.ArrayList(u8) = .empty;
             source.printable(&line, s, true);
             line.append(mem.gpa, '\n') catch {};
             sys.write(1, line.items);
-        } else try showItem(ip, v, null, false, span),
-        else => try showItem(ip, v, null, tty, span),
+        } else try showItem(ip, v, false, span),
+        else => try showItem(ip, v, tty, span),
     }
+}
+
+// ----------------------------------------------------- tables at the prompt
+
+/// Options of the listing programs that still give records. A description can
+/// say instead with `table_options`. "--name=" and "-x=" take a value. A
+/// leading "!" marks one that asks for what a table does anyway: it is left
+/// out, since the program refuses it together with JSON.
+fn builtinOptions(name: []const u8) []const []const u8 {
+    for ([_][]const u8{ "ls", "dir", "vdir" }) |n| if (std.mem.eql(u8, name, n)) return &.{
+        "-a",               "-A",        "-d",          "-h",      "-l",      "-r",
+        "-R",               "-S",        "-t",          "-U",      "-v",      "-X",
+        "--all",            "--sort=",   "--time=",     "--reverse",
+        "--almost-all",     "--directory", "--recursive", "--human-readable",
+    };
+    if (std.mem.eql(u8, name, "du")) return &.{ "!-h", "!--human-readable", "-a", "-c", "-d=", "-s", "-x", "-L", "-P", "--all", "--total", "--summarize", "--one-file-system", "--max-depth=", "--dereference" };
+    if (std.mem.eql(u8, name, "df")) return &.{ "!-h", "!--human-readable", "!-T", "!--print-type", "-a", "-l", "-t=", "-x=", "--all", "--local", "--total", "--type=", "--exclude-type=" };
+    return &.{};
+}
+
+/// The arguments to run with, when they leave a program's output something to
+/// make a table of; null when the person wants the program's own text, which
+/// any option not known here means. Decided before running: a program is
+/// never run a second time.
+fn tableArguments(name: []const u8, d: Description, args: []const []const u8) ?[]const []const u8 {
+    const allowed = d.table_options orelse builtinOptions(name);
+    var out: std.ArrayList([]const u8) = .empty;
+    var operands: usize = 0;
+    var options_done = false;
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        const a = args[i];
+        if (!options_done and std.mem.eql(u8, a, "--")) {
+            options_done = true;
+        } else if (!options_done and a.len > 2 and a[0] == '-' and a[1] == '-') {
+            var drop = false;
+            for (allowed) |entry| {
+                const marked = entry.len > 0 and entry[0] == '!';
+                const o = if (marked) entry[1..] else entry;
+                if (std.mem.eql(u8, a, o) or (std.mem.endsWith(u8, o, "=") and std.mem.startsWith(u8, a, o))) {
+                    drop = marked;
+                    break;
+                }
+            } else return null;
+            if (drop) continue;
+        } else if (!options_done and a.len > 1 and a[0] == '-') {
+            var kept: std.ArrayList(u8) = .empty;
+            kept.append(mem.gpa, '-') catch @panic("out of memory");
+            var value_next = false;
+            var at: usize = 1;
+            letters: while (at < a.len) : (at += 1) {
+                for (allowed) |entry| {
+                    const marked = entry.len > 0 and entry[0] == '!';
+                    const o = if (marked) entry[1..] else entry;
+                    if (o.len < 2 or o[0] != '-' or o[1] != a[at]) continue;
+                    if (o.len == 2) {
+                        if (!marked) kept.append(mem.gpa, a[at]) catch @panic("out of memory");
+                        continue :letters;
+                    }
+                    if (o.len == 3 and o[2] == '=') {
+                        // The rest, or the next word, is its value.
+                        kept.appendSlice(mem.gpa, a[at..]) catch @panic("out of memory");
+                        value_next = at + 1 == a.len;
+                        break :letters;
+                    }
+                }
+                return null;
+            }
+            if (kept.items.len > 1) out.append(mem.gpa, kept.items) catch @panic("out of memory");
+            if (value_next and i + 1 < args.len) {
+                i += 1;
+                out.append(mem.gpa, args[i]) catch @panic("out of memory");
+            }
+            continue;
+        } else {
+            // `+FORMAT` and standard input are about text; other operands
+            // are files only for programs that name files.
+            if (a.len == 0 or a[0] == '+' or std.mem.eql(u8, a, "-")) return null;
+            if (d.path_key == null and !std.mem.eql(u8, name, "df")) return null;
+            operands += 1;
+        }
+        out.append(mem.gpa, a) catch @panic("out of memory");
+    }
+    // These read the keyboard when given no file.
+    const reads_input = std.mem.eql(u8, name, "wc") or std.mem.eql(u8, name, "cksum") or std.mem.endsWith(u8, name, "sum");
+    if (operands == 0 and reads_input) return null;
+    return out.items;
+}
+
+/// For a command typed at the prompt whose result should be a table: its
+/// description, and the command line to ask for JSON with. `DKSH_TABLES=off`
+/// turns this off.
+pub const Shown = struct { desc: Description, argv: []const []const u8 };
+
+pub fn promptDescription(ip: *Interp, argv: []const []const u8, path: []const u8) ?Shown {
+    const setting = envText(ip, "DKSH_TABLES");
+    for ([_][]const u8{ "off", "0", "no", "false" }) |no| if (std.mem.eql(u8, setting, no)) return null;
+    const name = argv[0];
+    if (std.mem.indexOfScalar(u8, name, '/') != null) return null;
+    const d = describe(ip, name, path) orelse return null;
+    const json_args = d.json_args orelse return null;
+    if (d.columns == null and !d.one_record) return null;
+    var args = tableArguments(name, d, argv[1..]) orelse return null;
+    args = std.mem.concat(mem.gpa, []const u8, &.{
+        if (d.at_end) args else &.{},
+        json_args,
+        if (d.at_end) &.{} else args,
+    }) catch @panic("out of memory");
+    return .{ .desc = d, .argv = std.mem.concat(mem.gpa, []const u8, &.{ argv[0..1], args }) catch @panic("out of memory") };
+}
+
+test "which command lines become tables" {
+    const t = std.testing;
+    const d: Description = .{ .json_args = &.{"--json"}, .at_end = false, .json_in_args = null, .json_in_needs = &.{}, .path_key = "path", .columns = null, .units = null, .table_options = null, .one_record = false };
+    try t.expect(tableArguments("ls", d, &.{ "-la", "x" }) != null);
+    try t.expect(tableArguments("ls", d, &.{"-1"}) == null);
+    try t.expect(tableArguments("ls", d, &.{"--color=auto"}) == null);
+    try t.expect(tableArguments("ls", d, &.{ "--", "-1" }) != null);
+    const du = tableArguments("du", d, &.{ "-sh", "-d", "1", "x" }).?;
+    try t.expectEqual(@as(usize, 4), du.len);
+    try t.expectEqualStrings("-s", du[0]);
+    try t.expect(tableArguments("du", d, &.{"-sk"}) == null);
+    try t.expect(tableArguments("wc", d, &.{}) == null);
+    try t.expect(tableArguments("wc", d, &.{ "-l", "x" }) == null);
+}
+
+/// Show a described program's output as a table, and give its status.
+pub fn showPrompt(ip: *Interp, spawned: exec.Spawned, span: Span) Error!u8 {
+    var p: Proc = .{ .list = undefined, .env = undefined, .input = null, .span = span, .running = spawned };
+    const d = spawned.desc.?;
+    p.one_record = d.one_record;
+    var screen: Screen = .{};
+    defer screen.end();
+    errdefer stop(&p);
+
+    // A program that answers in text after all is passed through as it is.
+    var at: usize = 0;
+    while (true) {
+        while (at < p.buf.items.len and std.ascii.isWhitespace(p.buf.items[at])) at += 1;
+        if (at < p.buf.items.len or p.eof) break;
+        try fill(ip, &p);
+    }
+    if (at < p.buf.items.len and p.buf.items[at] != '{' and p.buf.items[at] != '[') {
+        sys.write(1, p.buf.items);
+        var chunk: [16 * 1024]u8 = undefined;
+        while (!p.eof) {
+            const n = sys.read(p.running.?.fd, &chunk) catch break;
+            if (n == 0) break;
+            sys.write(1, chunk[0..n]);
+        }
+    } else while (try nextJson(ip, &p)) |item| {
+        if (p.one_record and stages.isRecord(item)) {
+            showRecord(ip, item, d.units);
+        } else try screen.item(ip, item, d.columns, d.units, span);
+    }
+    screen.end();
+    return wait(ip, &p);
 }
 
 test "the end of a value is found across reads" {

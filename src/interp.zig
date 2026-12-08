@@ -229,6 +229,11 @@ pub const Interp = struct {
             for (diags) |d| if (d.warning) sys.write(2, source.render("warning", d.message, d.span));
             for (diags) |d| if (!d.warning) return 2;
         }
+        if (ip.interactive and std.mem.eql(u8, name, "<stdin>")) {
+            for (prog.stmts) |s| {
+                if (s.kind == .command) s.kind.command.at_prompt = true;
+            }
+        }
         return ip.runProgram(prog.stmts, env);
     }
 

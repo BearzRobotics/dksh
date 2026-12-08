@@ -25,7 +25,13 @@ pub const Array = struct {
     columns: ?[]const []const u8 = null,
     /// Which field of its records names a file.
     path_key: ?[]const u8 = null,
+    /// What some fields hold, so a table can show them.
+    units: ?[]const FieldUnit = null,
 };
+
+/// From a description file's `types`.
+pub const Unit = enum { bytes, epoch_seconds, percent };
+pub const FieldUnit = struct { name: []const u8, unit: Unit };
 
 pub const Map = struct {
     m: std.StringArrayHashMapUnmanaged(Value) = .empty,

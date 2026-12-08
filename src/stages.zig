@@ -12,6 +12,8 @@ const csv = @import("csv.zig");
 const formats = @import("formats.zig");
 const seq = @import("seq.zig");
 const structured = @import("structured.zig");
+const table = @import("table.zig");
+const sys = @import("sys.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -23,7 +25,7 @@ pub const names = [_][]const u8{
     "select",  "reject",  "get",    "columns", "sortBy",    "groupBy", "reverse", "map",
     "each",    "insert",  "update", "rename",  "default",   "flatten", "enumerate",
     "append",  "prepend", "merge",  "zip",     "count",     "measure", "reduce",  "schema",
-    "tap",     "from",    "to",     "lines",
+    "tap",     "from",    "to",     "lines",   "table",     "list",
 };
 
 pub fn isStage(name: []const u8) bool {
@@ -45,6 +47,7 @@ fn listLike(like: ?*const value.Array) *value.Array {
     if (like) |l| {
         a.columns = l.columns;
         a.path_key = l.path_key;
+        a.units = l.units;
     }
     return a;
 }
@@ -930,13 +933,52 @@ fn coversAll(columns: []const []const u8, list: []const Value) bool {
     return true;
 }
 
+// ------------------------------------------------------------------- display
+
+/// `table` and `list`: the records drawn as text, without color. The width is
+/// the terminal's when there is one.
+fn draw(ip: *Interp, input: Value, args: []const Value, listing: bool, span: Span) Error!Value {
+    const name: []const u8 = if (listing) "list" else "table";
+    var wanted: ?[]const []const u8 = null;
+    if (args.len > 0) wanted = try fieldNames(ip, name, args, span);
+    const one = [_]Value{input};
+    var items: []const Value = &one;
+    var columns: ?[]const []const u8 = null;
+    var units: ?[]const value.FieldUnit = null;
+    if (!isRecord(input)) {
+        const all = try itemsOf(ip, input, span, name);
+        items = all.items.items;
+        columns = all.columns;
+        units = all.units;
+    }
+    for (items) |item| {
+        if (!isRecord(item)) return ip.raise(span, "{s} needs records, got {s}", .{ name, item.typeName() });
+    }
+    const check = if (wanted) |w| Check.create(w, span) else null;
+    for (items) |item| see(check, item);
+    try done(ip, check);
+
+    var out: std.ArrayList(u8) = .empty;
+    var t: table.Table = .{ .opts = structured.terminalStyle(ip, wanted orelse columns, units) };
+    if (!sys.isatty(1)) t.opts.width = null;
+    t.opts.color = false;
+    t.opts.listing = listing;
+    t.opts.all_fields = listing and wanted == null;
+    t.opts.to = &out;
+    for (items) |item| t.add(item);
+    t.finish();
+    return .{ .str = std.mem.trimEnd(u8, out.items, "\n") };
+}
+
 // --------------------------------------------------------------------- stage
 
 /// `input |> name(args)`.
 pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, span: Span) Error!Value {
-    const Name = enum { where, first, last, skip, uniq, any, all, compact, select, reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update, rename, default, flatten, enumerate, append, prepend, merge, zip, count, measure, reduce, schema, tap, from, to, lines };
+    const Name = enum { where, first, last, skip, uniq, any, all, compact, select, reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update, rename, default, flatten, enumerate, append, prepend, merge, zip, count, measure, reduce, schema, tap, from, to, lines, table, list };
     switch (std.meta.stringToEnum(Name, name).?) {
         .from => return from(ip, input, args, span),
+        .table => return draw(ip, input, args, false, span),
+        .list => return draw(ip, input, args, true, span),
         .to => return to(ip, input, args, span),
         .sortBy => return sortBy(ip, input, args, span),
         .groupBy => return groupBy(ip, input, args, span),
