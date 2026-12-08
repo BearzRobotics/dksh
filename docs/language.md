@@ -1027,10 +1027,10 @@ same name wins. `help NAME` shows each with an example.
 | `merge(r)`, `zip(list)` | add a record's fields; pairs |
 | `count`, `measure(.a)` | how many; `{count, sum, min, max, avg}` |
 | `reduce(f, start)` | one value from all |
-| `from(fmt)`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"` or `"toml"` |
+| `from(fmt)`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"toml"`, `"yaml"` or `"xml"` |
 | `lines` | a string split into lines |
-
-`table` and `list` are not built yet.
+| `table`, `table("a", "b")` | the records drawn as a table, as a string |
+| `list`, `list("a")` | each record one field a line, as a string |
 
 Rows marked `"total": true` (as `wc` and `du` may give) are left out by
 `where`, `count`, `measure`, `groupBy` and when records are given to a command,
@@ -1097,11 +1097,49 @@ type ls cd |> select(.name, .kind)
 
 #### What is printed
 
-A chain used as a statement writes its result. To a terminal, each record is
-one line of `key: value` pairs; elsewhere, one JSON object per line. Text is
-written as it is, except that on a terminal control characters are shown
-escaped. `>` and `>>` may end the chain. (A program at the end of a chain writes for
+A chain used as a statement writes its result. To a terminal, records are drawn
+as a table (a single record one field a line); elsewhere, one JSON object per
+line. Text is written as it is, except that on a terminal control characters are
+shown escaped. `>` and `>>` may end the chain. (A program at the end of a chain writes for
 itself, as above.)
+
+#### Tables
+
+At the prompt, a described program shows a table when you type just the
+command and its output is the terminal:
+
+```text
+$ ls
+name       type       size  mtime
+notes.txt  file       4.9K  2026-12-08 06:42
+src        directory   160  2026-12-07 21:03
+```
+
+You get the program's own output instead:
+
+- in scripts, pipes, redirections, `$( )`, `@( )`, blocks, `&&`, `||` and `&`;
+- with `command ls`, or a path such as `/bin/ls`;
+- with an option that is not known to make sense for a table (`ls -1`,
+  `ls --color`, `find . -name x`). This is decided before the program runs; it
+  is never run twice;
+- after `env.DKSH_TABLES = "off"` (put it in `dkshrc.dksh`).
+
+`ls`, `du` and `df` keep the table with their usual options (`ls -la`,
+`du -sh`, `df -h`). Other programs keep it only without options, unless their
+description lists `table_options`. A program shown as a table cannot be
+stopped with Ctrl-Z.
+
+In a table, sizes are in K, M, G (powers of 1024) and times are local; the
+values given to `|>` are the plain numbers. A missing value is `-`, control
+characters are escaped, `"total": true` rows come last under a line, and
+`..._bytes` fields are not shown. When the terminal is too narrow the rightmost
+columns are left out, or each record is listed one field a line;
+`ls |> list` shows everything. Column widths come from the first 200 records,
+or those that arrive in the first fraction of a second from a slow source.
+`NO_COLOR` turns color off.
+
+`width(s)` says how many columns a string takes on a terminal. Some terminals
+draw some emoji differently.
 
 #### Description files
 
@@ -1130,7 +1168,9 @@ directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`):
 | `path_key` | the field of its records that names the file (default `path`) |
 | `shape` | `"map"` when its whole output is one record |
 | `json_args_at` | `"end"` to add them after your arguments instead of before |
-| `columns` | which fields to show, and in what order, on a terminal |
+| `columns` | which fields to show, and in what order, on a terminal; needed for a table at the prompt, unless `shape` is `"map"` |
+| `types` | fields that are `"bytes"`, `"epoch_seconds"` or `"percent"`, for display |
+| `table_options` | options that still give a table at the prompt: `"-a"`; `"-x="` or `"--name="` when it takes a value; `"!-h"` for one to leave out |
 
 Other keys are ignored. The program must write one JSON object per line or one
 array. Relative directories are skipped, so a file in the current directory is
@@ -1827,9 +1867,9 @@ print(time.format("%A, %B %-d %Y"))        # Monday, December 7 2026
 %j %u %w %U %W %V %G %Z %z %s %F %T %R %D %c %x %X %n %t %%`, plus `%-d` style
 flags to drop padding.
 
-### JSON and TOML
+### JSON, TOML, YAML and XML
 
-The two groups work the same way.
+The four groups work the same way.
 
 | Function | Description |
 |---|---|
@@ -1864,6 +1904,26 @@ toml.save("app.toml", app)          # the file's comments stay
   with no differences the file is not touched. Comments inside arrays and inline
   tables are lost, and layout is tidied (spacing, number style). A file that is
   not valid TOML is not overwritten.
+
+**YAML** (`yaml.parse`, `stringify`, `load`, `save`) holds one document. Keys
+become strings, aliases become copies (with a limit, so a small file cannot
+expand without end), and numbers too large for dksh stay strings. `yaml.save`
+keeps comments like `toml.save`; if it cannot write what you asked without
+changing something else, it raises a `FileError` and leaves the file.
+
+**XML** is not records, so an element is a map:
+
+```dksh
+var doc = xml.parse('<hosts><host name="a">up</host></hosts>')
+print(doc.tag, doc.content[0].attrs.name, doc.content[0].content[0])   # hosts a up
+print(xml.stringify({tag: "note", attrs: {id: 1}, content: ["a < b"]}))
+# <note id="1">a &lt; b</note>
+```
+
+`content` holds elements and strings. Comments, the DOCTYPE and space between
+elements are dropped, so `xml.save` replaces a file without them. External
+entities are never read; nesting is limited to 128 levels and a document to
+16 MiB.
 
 ### Script arguments: `cli.parse`
 

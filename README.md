@@ -28,9 +28,11 @@ machine you cannot recover. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
-Needs Zig 0.17.1. The two dependencies,
-[regex-zig](https://github.com/BearzRobotics/regex-zig) and
-[toml-zig](https://github.com/BearzRobotics/toml-zig), are fetched by the first
+Needs Zig 0.17.1. The four dependencies,
+[regex-zig](https://github.com/BearzRobotics/regex-zig),
+[toml-zig](https://github.com/BearzRobotics/toml-zig),
+[yaml-zig](https://github.com/BearzRobotics/yaml-zig) and
+[xml-zig](https://github.com/BearzRobotics/xml-zig), are fetched by the first
 build and linked statically.
 
 ```
@@ -153,3 +155,15 @@ under the [Unicode License](https://www.unicode.org/license.txt).
 **dksh uses [toml-zig](https://github.com/BearzRobotics/toml-zig)**,
 Copyright (c) 2026 Dakota James Owen Keeler, linked statically under
 `LGPL-2.1-or-later WITH Simple-Library-Usage-exception`.
+
+**dksh uses [yaml-zig](https://github.com/BearzRobotics/yaml-zig)**,
+Copyright (c) 2026 Dakota James Owen Keeler, linked statically under
+`LGPL-2.1-or-later WITH Simple-Library-Usage-exception`.
+
+**dksh uses [xml-zig](https://github.com/BearzRobotics/xml-zig)**,
+Copyright (c) 2026 Dakota James Owen Keeler, linked statically under
+`LGPL-2.1-or-later WITH Simple-Library-Usage-exception`.
+
+The character width table (`src/width_table.zig`) is derived from the Unicode
+Character Database, under the
+[Unicode License](https://www.unicode.org/license.txt).

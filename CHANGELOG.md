@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **At the prompt, a program with a description file shows a table** (`ls`,
+  `df -h`, `du -sh`...). Scripts, pipes, redirections, `command ls` and options
+  about text give the program's own output. `env.DKSH_TABLES = "off"` turns it
+  off.
+- A `|>` chain ending on a terminal draws records as a table.
+- Stages `table` and `list`, and `width(s)`, the terminal columns a string takes.
+- `yaml` and `xml` groups, and `from`/`to` for both. `yaml.save` keeps comments.
+- Description files may list `table_options`.
+
 ## 0.2.0
 
 - A command or `|` pipeline can start a `|>` chain: `ls |> where(.size > 1024)`.

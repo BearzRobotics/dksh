@@ -377,9 +377,9 @@ var big = $(ls \-l |> where(.size > 1024))
 The stages are where, first, last, skip, uniq, any, all, compact, select,
 reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update,
 rename, default, flatten, enumerate, append, prepend, merge, zip, count,
-measure, reduce, schema, tap, from, to and lines;
+measure, reduce, schema, tap, from, to, lines, table and list;
 .B help NAME
-describes each. from and to know json, jsonl, csv, tsv and toml. In their
+describes each. from and to know json, jsonl, csv, tsv, toml, yaml and xml. In their
 arguments .name is a field of the current item, and a field that no record has
 is an error. A function of your own with a stage's name wins.
 .PP
@@ -395,10 +395,24 @@ that is a function is called instead; |> command NAME runs the program.
 Before |>, jobs, history and type give records. history has index, command,
 time, dir and status.
 .PP
-A chain used as a statement writes its result: on a terminal one line per
-record, with control characters escaped; elsewhere one JSON object per line.
+A chain used as a statement writes its result: on a terminal as a table, with
+control characters escaped; elsewhere one JSON object per line.
 > and >> may end it. A failing command, or output that is not the promised
 JSON, is an error. When a stage has had enough, the command is stopped.
+.SS Tables
+.PP
+At the prompt, a described program typed by itself shows a table when standard
+output is a terminal. Scripts, pipes, redirections, $( ), blocks, lists,
+.BR "command NAME" ,
+paths and options not known to suit a table give the program's own output; the
+program is never run twice. ls, du and df keep the table with their usual
+options; others only without options, unless the description lists
+table_options. Setting
+.B DKSH_TABLES
+to off turns this off, and
+.B NO_COLOR
+turns color off. A narrow terminal loses the rightmost columns or shows one
+field a line.
 .SS Description files
 .PP
 A description file says how to get JSON from a program. For a program NAME it
@@ -420,7 +434,10 @@ after the program name, or after all arguments with "json_args_at": "end".
 json_in_args make it take records on standard input, with the options listed in
 json_in_needs. path_key names the field that says which file a record is about.
 "shape": "map" means the output is one record.
-columns, optional, orders the fields shown. Other keys are ignored. The program
+columns orders the fields shown. types marks fields as bytes, epoch_seconds or
+percent. table_options lists the options that still give a table at the prompt
+("\-a", "\-x=" and "\-\-name=" when they take a value, "!\-h" for one to be
+left out). Other keys are ignored. The program
 must write one JSON object per line or one array.
 .SS Capturing output and status
 .PP
@@ -701,6 +718,9 @@ Position of x in an array or string, or null.
 Array of the characters.
 .SS Strings
 .TP
+\fBwidth(s)\fR
+Terminal columns the string takes: wide characters two, combining marks none.
+.TP
 \fBsubstr(s, start, length)\fR
 length characters from start; a negative start counts from the end.
 .TP
@@ -793,7 +813,7 @@ Text by strftime conversions.
 Seconds fn() takes.
 .PP
 Fields: year month day hour minute second nanosecond offset weekday unix. Datetimes compare, subtract to seconds, and move by adding or subtracting seconds (a date by whole days only).
-.SS JSON and TOML
+.SS JSON, TOML, YAML and XML
 .TP
 \fBjson.parse(s), toml.parse(s)\fR
 Text to values.
@@ -812,6 +832,10 @@ var cfg = json.parse('{"name": "dksh", "port": 8080}')
 cfg.port += 1
 print(json.stringify(cfg))              # {"name":"dksh","port":8081}
 .fi
+.PP
+yaml and xml have the same four functions. yaml.save keeps comments, as
+toml.save does. An XML element is {tag, attrs, content}; comments and the
+DOCTYPE are dropped and external entities are never read.
 .SS Script arguments
 .B cli.parse(options, settings)
 reads args. options maps a name to a map with short, default, help, required and type (bool, int, float, string, list, datetime). The result holds each name, debug, and args (what is left). \-h, \-\-help and \-d, \-\-debug are always provided. A mistake on the command line exits with status 2.

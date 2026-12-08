@@ -291,8 +291,8 @@ bytes.
 - A command or `|` pipeline followed by `|>` is the source of a value chain: its
   output arrives item by item, as records when a description file applies and
   as lines otherwise. There a bare word is a command and a variable is `$name`.
-  `$( )` around a chain evaluates to its value. Stages (`docs/PLAN-stages.md`;
-  `table` and `list` are not built yet) follow `|>`, with `.field` for a field
+  `$( )` around a chain evaluates to its value. Stages
+  (`docs/PLAN-stages.md`) follow `|>`, with `.field` for a field
   of the current item. A field that no record has is an error. See
   `docs/decisions/0003-structured-pipeline.md`.
 - A program may follow `|>`. Records are given to it as the files they name:
@@ -302,6 +302,10 @@ bytes.
   `install` need `-t`. Other items arrive as lines on standard input. With no
   items the program is not run. At the end of a statement its output is left
   alone; elsewhere it becomes items.
+- At the prompt, a described program that is a whole statement shows a table
+  when standard input and output are terminals. Everything else, an option not
+  known to suit a table included, gives the program's own output, decided before
+  it runs. `DKSH_TABLES=off` turns this off.
 
 ### 5.7 Functions
 
@@ -666,7 +670,7 @@ Global:
 | Output and input | `print(...)`, `printErr(...)`, `printf(format, ...)`, `sprintf(format, ...)`, `readLine(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `insert(arr, i, v)`, `remove(arr or map, i or key)`, `indexOf(v, x)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)`, `collect(seq)` |
-| Strings | `substr(s, start, length)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12) |
+| Strings | `substr(s, start, length)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12), `width(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `glob(pattern)`, `cwd()` |
 | Control | `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `pipeStatus()`, `status(cmd)`, `capture(cmd)` |
 
@@ -676,7 +680,7 @@ name hides it (`-n` warns).
 | Group | Functions |
 |---|---|
 | `path` | `base`, `dir`, `short`, `join` |
-| `json`, `toml` | `parse`, `stringify`, `load`, `save` |
+| `json`, `toml`, `yaml`, `xml` | `parse`, `stringify`, `load`, `save` |
 | `time` | `now`, `at`, `parse`, `format`, `measure` |
 | `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin` |
 | `sys` | `hostName`, `pid`, `user`, `scriptDir` |
@@ -684,8 +688,9 @@ name hides it (`-n` warns).
 | `bytes` | `len`, `slice` |
 | `term` | `term.readPassword`, `term.expandPrompt` |
 
-The `datetime` type is described in `docs/decisions/0002-date-time.md`. TOML is
-read and written with toml-zig.
+The `datetime` type is described in `docs/decisions/0002-date-time.md`, the XML
+mapping in `docs/decisions/0004-xml.md`. TOML, YAML and XML are read and written
+with toml-zig, yaml-zig and xml-zig.
 
 ### 7.3 Number formatting
 

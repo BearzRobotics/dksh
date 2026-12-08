@@ -1,8 +1,7 @@
 # Plan: standard library and modules
 
 Written 2026-12-07. To be built in phase 3 of ROADMAP.md. Built, except
-`width` (phase 5), `ui` (phase 10), `from`/`to` (phase 4), `assert` and
-`--test`.
+`ui` (phase 10).
 
 ## Decided by the owner
 
