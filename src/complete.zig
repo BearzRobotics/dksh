@@ -5,6 +5,7 @@ const std = @import("std");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const builtins = @import("builtins.zig");
+const structured = @import("structured.zig");
 const help = @import("help.zig");
 const editor = @import("editor.zig");
 const value = @import("value.zig");
@@ -320,6 +321,20 @@ pub fn complete(ip: *Interp, text: []const u8, cursor: usize) ?editor.Completion
     }
 
     const word = if (info.quote == 0) unescapeWord(raw) else raw;
+    // After `|>` come stages and functions, or `command` for a program.
+    if (info.command_position and std.mem.endsWith(u8, std.mem.trimEnd(u8, text[0..info.start], " \t\n"), "|>")) {
+        for (structured.stage_names) |n| c.addName(word, n, "(");
+        c.addName(word, "command", " ");
+        for (builtins.nativeNames()) |n| {
+            if (!structured.isStage(n.name)) c.addName(word, n.name, "(");
+        }
+        var it = ip.globals.vars.iterator();
+        while (it.next()) |e| {
+            if (e.value_ptr.value == .func) c.addName(word, e.key_ptr.*, "(");
+        }
+        std.mem.sort(Item, c.items.items, {}, lessItem);
+        return .{ .start = info.start, .end = cursor, .items = c.items.items };
+    }
     // `command NAME`: the second word is a command name too.
     if (!info.command_position) {
         const before = std.mem.trim(u8, text[info.cmd_start..info.start], " \t\n\"'");

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Same name as a described program, without the option.
+[ "$1" = "--help" ] && { echo "no such option"; exit 0; }
+echo "text $*"

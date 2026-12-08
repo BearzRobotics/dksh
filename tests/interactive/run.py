@@ -245,6 +245,40 @@ try:
     check("the shell and producers still work afterwards", "[1, 2]" in out, out)
     s.close()
 
+    # the structured pipeline at the prompt
+    os.makedirs(home + "/bin", exist_ok=True)
+    open(home + "/bin/dkt-stuck", "w").write("#!/bin/sh\necho '{\"name\":\"a\\u001b]0;x\",\"n\":1}'\nexec sleep 30\n")
+    open(home + "/bin/dkt-rows", "w").write("#!/bin/sh\n[ \"$1\" = --help ] && exec echo --json\necho '[{\"name\":\"a\\u001b]0;x\",\"n\":1,\"name_bytes\":\"eA==\"}]'\n")
+    os.chmod(home + "/bin/dkt-stuck", 0o755)
+    os.chmod(home + "/bin/dkt-rows", 0o755)
+    os.makedirs(home + "/.local/share/structured", exist_ok=True)
+    open(home + "/.local/share/structured/dkt-rows.json", "w").write(
+        '{"version":1,"command":"dkt-rows","identify":["--json"],"json_args":["--json"]}')
+    s = start(home, 'fn prompt() { return "PS> " }\nenv.PATH = env.HOME + "/bin:" + env.PATH\n')
+    run(s, "env.XDG_DATA_HOME = null\r")
+    out = run(s, "dkt-rows |> where(.n > 0)\r")
+    check("records are shown readably", "name: a\\x1b]0;x  n: 1\n" in out and "name_bytes" not in out, out)
+    check("a record cannot send escapes to the terminal", b"\x1b]0;" not in s.buf, s.buf)
+    out = run(s, "dkt-stuck |> map(l => \"got\" + \" it\")\r")
+    s.clear(); s.send("\x03"); s.read(1.0)
+    check("Ctrl-C ends a waiting chain", "PS> " in s.text(), s.text())
+    left = []
+    for d in os.listdir("/proc"):
+        try:
+            stat = open(f"/proc/{d}/stat").read()
+        except OSError:
+            continue
+        if int(stat.rsplit(")", 1)[1].split()[1]) == s.pid:
+            left.append(stat)
+    check("no process is left behind", not left, left)
+    out = run(s, "yes |> where(l => false)\r", 0.5)
+    s.clear(); s.send("\x03"); s.read(1.0)
+    out = run(s, "echo still-\"here\"\r")
+    check("Ctrl-C ends a busy chain", "still-here" in out, out)
+    out = run(s, "dkt-rows |> wh\t")
+    check("tab completes a stage after |>", "where(" in out, out)
+    s.close()
+
     # exit builtin and login profile
     s = start(home, 'fn prompt() { return "PS> " }\n')
     out = run(s, "exit 3\r", 0.8)

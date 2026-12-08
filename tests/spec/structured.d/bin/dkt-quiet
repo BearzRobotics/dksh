@@ -1,0 +1,5 @@
+#!/bin/sh
+# Writes two lines, then neither writes nor ends by itself.
+echo one
+echo two
+exec sleep 30

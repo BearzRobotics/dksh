@@ -1,0 +1,23 @@
+1
+command: 3 command failed with status 3: dkt-fail --json
+1
+dkt-bad did not give JSON (unexpected character): {"a": \x1b[31m}]
+1
+dkt-cut did not give JSON (the array was cut off)
+command: 3 command failed with status 3: dkt-fail --json
+command: 127 command not found: nosuchprogram
+command: 1 command failed with status 1: false
+[1, 0]
+where needs true or false, got int
+select takes field names: `.name` or "name"
+a program is fed lines of text, not map; pick one field, as in `map(.name)`
+to knows only "json" so far
+from("json"): invalid literal at byte 0
+command: 127 command not found: n; for the variable write $n
+command: 127 command not found: mine; for your function's result write mine()
+0
+1
+cleaned up
+enough
+-- last, uncaught
+1

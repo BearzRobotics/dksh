@@ -9,9 +9,11 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const glob = @import("glob.zig");
 const source = @import("source.zig");
+const signals = @import("signals.zig");
 const value = @import("value.zig");
 const builtins = @import("builtins.zig");
 const jobs = @import("jobs.zig");
+const structured = @import("structured.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -269,19 +271,8 @@ fn isFunction(env: *Env, name: []const u8) bool {
     return v.value == .func;
 }
 
-fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
-    _ = strict; // kept for callers; a missing command no longer depends on it
-    var argv: std.ArrayList([]const u8) = .empty;
-    for (cmd.words) |w| try expandWord(ip, w, env, &argv);
-
-    const sets = mem.gpa.alloc(Set, cmd.assigns.len) catch @panic("out of memory");
-    for (cmd.assigns, sets) |a, *s| {
-        var one: std.ArrayList([]const u8) = .empty;
-        try expandWord(ip, a.value, env, &one);
-        if (one.items.len != 1) return ip.raise(a.value.span, "{s}= needs exactly one value, got {d}", .{ a.name, one.items.len });
-        s.* = .{ .name = a.name, .value = one.items[0] };
-    }
-
+/// Expand and open the files of a command's redirections.
+fn openRedirs(ip: *Interp, cmd: ast.Command, env: *Env) Error![]const Redir {
     var redirs: std.ArrayList(Redir) = .empty;
     for (cmd.redirs) |r| {
         var arg: []const u8 = "";
@@ -310,12 +301,29 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
         }
         redirs.append(mem.gpa, .{ .kind = r.kind, .arg = arg, .span = r.span, .fd = fd }) catch @panic("out of memory");
     }
+    return redirs.items;
+}
+
+fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: bool) Error!Stage {
+    _ = strict; // kept for callers; a missing command no longer depends on it
+    var argv: std.ArrayList([]const u8) = .empty;
+    for (cmd.words) |w| try expandWord(ip, w, env, &argv);
+
+    const sets = mem.gpa.alloc(Set, cmd.assigns.len) catch @panic("out of memory");
+    for (cmd.assigns, sets) |a, *s| {
+        var one: std.ArrayList([]const u8) = .empty;
+        try expandWord(ip, a.value, env, &one);
+        if (one.items.len != 1) return ip.raise(a.value.span, "{s}= needs exactly one value, got {d}", .{ a.name, one.items.len });
+        s.* = .{ .name = a.name, .value = one.items[0] };
+    }
+
+    const redirs = try openRedirs(ip, cmd, env);
 
     if (argv.items.len == 0) return ip.raise(cmd.span, "empty command", .{});
     // `command NAME ...` runs the builtin or program, skipping functions. A
     // user function called `command` still wins, as any function does.
     var args: []const []const u8 = argv.items;
-    var skip_funcs = false;
+    var skip_funcs = force_skip;
     while (args.len > 1 and std.mem.eql(u8, args[0], "command") and !isFunction(env, "command")) {
         if (std.mem.eql(u8, args[1], "--")) {
             if (args.len == 2) break;
@@ -347,7 +355,7 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
             args = full;
             name = full[0];
         } else if (ip.status_depth == 0) {
-            closeRedirs(redirs.items);
+            closeRedirs(redirs);
             return ip.raiseCommand(cmd.words[0].span, 127, argv.items, "edit: no editor; set VISUAL or EDITOR, or install Microsoft Edit", .{});
         } else name = "";
         if (name.len > 0) {
@@ -360,7 +368,7 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
         if (searchPath(ip, name)) |p| target = .{ .external = p };
     }
     if (target == .func and target.func.decl.is_producer) {
-        closeRedirs(redirs.items);
+        closeRedirs(redirs);
         return ip.raise(cmd.words[0].span, "`{s}` gives values, not output; use `for` or collect()", .{name});
     }
     // A command that cannot be found is always an error, except inside status().
@@ -371,10 +379,36 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool) Error!Stage {
         return ip.raiseCommand(cmd.words[0].span, 127, argv.items, "command not found: {s}", .{name});
     }
     if (ip.trace) traceCommand(ip, cmd.span, sets, argv.items);
-    return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs.items, .sets = sets };
+    return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs, .sets = sets };
 }
 
 // --------------------------------------------------------------- redirection
+
+/// Redirect the shell's own output while a chain writes its result.
+pub fn redirect(ip: *Interp, redirs: []const ast.Redirect, env: *Env) Error![3]sys.fd_t {
+    const cmd: ast.Command = .{ .span = redirs[0].span, .words = &.{}, .redirs = redirs };
+    const opened = try openRedirs(ip, cmd, env);
+    defer closeRedirs(opened);
+    var saved: [3]sys.fd_t = .{ -1, -1, -1 };
+    for (0..3) |i| {
+        const rc = linux.fcntl(@intCast(i), linux.F.DUPFD_CLOEXEC, 10);
+        if (linux.errno(rc) == .SUCCESS) saved[i] = @intCast(rc);
+    }
+    if (!applyRedirs(opened)) {
+        unredirect(saved);
+        return ip.raise(redirs[0].span, "cannot redirect", .{});
+    }
+    return saved;
+}
+
+pub fn unredirect(saved: [3]sys.fd_t) void {
+    for (saved, 0..) |s, i| {
+        if (s >= 0) {
+            sys.dup2(s, @intCast(i)) catch {};
+            sys.close(s);
+        }
+    }
+}
 
 fn closeRedirs(redirs: []const Redir) void {
     for (redirs) |r| if (r.fd >= 0) sys.close(r.fd);
@@ -427,7 +461,7 @@ fn runLocal(ip: *Interp, st: Stage) Error!u8 {
     }
 }
 
-fn buildEnvp(ip: *Interp) [*:null]const ?[*:0]const u8 {
+pub fn buildEnvp(ip: *Interp) [*:null]const ?[*:0]const u8 {
     const m = ip.env_map.m;
     const arr = mem.gpa.alloc(?[*:0]const u8, m.count() + 1) catch @panic("out of memory");
     var i: usize = 0;
@@ -522,7 +556,7 @@ fn runPipeline(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool) Error!Pip
 
 fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool) Error!PipeResult {
     const stages = mem.gpa.alloc(Stage, pl.cmds.len) catch @panic("out of memory");
-    for (pl.cmds, 0..) |c, i| stages[i] = try prepare(ip, c, env, strict);
+    for (pl.cmds, 0..) |c, i| stages[i] = try prepare(ip, c, env, strict, false);
 
     if (stages.len == 1) {
         const st = stages[0];
@@ -595,6 +629,91 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span) Error!PipeResult {
         }
     }
     return .{ .status = status, .span = fail_span, .stage = fail_stage };
+}
+
+/// A command running as the source of a `|>` chain.
+pub const Spawned = struct {
+    /// Its standard output; -1 once it has been waited for.
+    fd: sys.fd_t,
+    pids: []sys.pid_t,
+    stages: []const Stage,
+    /// Set when the last command was asked for JSON.
+    desc: ?structured.Description,
+    name: []const u8,
+};
+
+/// A bare word before `|>` is a program, whatever else has that name.
+fn hintSource(ip: *Interp, cmd: ast.Command, env: *Env) Error!void {
+    if (cmd.words.len == 0 or cmd.words[0].parts.len != 1) return;
+    const part = cmd.words[0].parts[0];
+    if (part != .text or part.text.quoted) return;
+    const name = part.text.s;
+    const v = env.lookup(name) orelse return;
+    if (builtins.findCommand(name) != null or searchPath(ip, name) != null) return;
+    if (v.value == .func) return ip.raiseCommand(cmd.words[0].span, 127, &.{name}, "command not found: {s}; for your function's result write {s}()", .{ name, name });
+    if (v.value != .native) return ip.raiseCommand(cmd.words[0].span, 127, &.{name}, "command not found: {s}; for the variable write ${s}", .{ name, name });
+}
+
+/// Start `cl` with its output readable by the shell. The last command skips
+/// functions and, when a description file applies, is asked for JSON. `input`
+/// is the first command's standard input, or -1 to leave it alone.
+pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sys.fd_t) Error!Spawned {
+    const cmds = cl.first.cmds;
+    try hintSource(ip, cmds[cmds.len - 1], env);
+    const stages = mem.gpa.alloc(Stage, cmds.len) catch @panic("out of memory");
+    for (cmds, 0..) |c, i| {
+        stages[i] = try prepare(ip, c, env, true, i + 1 == cmds.len);
+        if (stages[i].target == .missing) {
+            for (stages[0 .. i + 1]) |st| closeRedirs(st.redirs);
+            return ip.raiseCommand(c.span, 127, stages[i].argv, "command not found: {s}", .{stages[i].argv[0]});
+        }
+    }
+
+    const last = &stages[stages.len - 1];
+    var desc: ?structured.Description = null;
+    if (last.target == .external) {
+        desc = structured.describe(ip, last.argv[0], last.target.external);
+        if (desc) |d| {
+            const at: usize = if (d.at_end) last.argv.len else 1;
+            last.argv = std.mem.concat(mem.gpa, []const u8, &.{ last.argv[0..at], d.json_args, last.argv[at..] }) catch @panic("out of memory");
+            if (ip.trace) traceCommand(ip, last.span, last.sets, last.argv);
+        }
+    }
+
+    const pids = mem.gpa.alloc(sys.pid_t, stages.len) catch @panic("out of memory");
+    var prev_read: sys.fd_t = -1;
+    for (stages, 0..) |st, i| {
+        const fds = sys.pipe() catch return ip.raise(cl.span, "cannot create pipe: {s}", .{sys.errnoText()});
+        const pid = sys.fork() catch return ip.raise(cl.span, "cannot fork: {s}", .{sys.errnoText()});
+        if (pid == 0) {
+            // These stay in the shell's process group, so Ctrl-C reaches them
+            // while the shell reads. Ctrl-Z stays ignored: the shell could not
+            // be resumed.
+            if (ip.interactive) {
+                jobs.resetSignals();
+                signals.set(.TSTP, .ignore);
+            }
+            if (i == 0 and input >= 0) sys.dup2(input, 0) catch sys.exit(1);
+            if (prev_read >= 0) sys.dup2(prev_read, 0) catch sys.exit(1);
+            sys.dup2(fds[1], 1) catch sys.exit(1);
+            if (prev_read >= 0) sys.close(prev_read);
+            sys.close(fds[0]);
+            sys.close(fds[1]);
+            childMain(ip, st);
+        }
+        pids[i] = pid;
+        if (prev_read >= 0) sys.close(prev_read);
+        sys.close(fds[1]);
+        prev_read = fds[0];
+    }
+    for (stages) |st| closeRedirs(st.redirs);
+    return .{ .fd = prev_read, .pids = pids, .stages = stages, .desc = desc, .name = last.argv[0] };
+}
+
+/// The error for a source whose command `failed` ended with `status`.
+pub fn raiseSource(ip: *Interp, spawned: Spawned, failed: usize, status: u8) Error {
+    const st = spawned.stages[failed];
+    return ip.raiseCommand(st.span, status, st.argv, "command failed with status {d}: {s}", .{ status, commandLine(st) });
 }
 
 /// Run a command list. `strict` marks a normal statement: a failing last

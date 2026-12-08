@@ -962,18 +962,99 @@ sleep 10 &                       # run in the background
 
 ### Value pipe `|>`
 
-`|` connects processes with bytes. `|>` passes a *value* to a function, in the
-same process (no fork), so arrays, maps and objects stay intact. `x |> f(a)` is
-`f(x, a)`, and `x |> f` is `f(x)`. A chain may continue on the next line when
-it starts with `|>`.
+`|` connects processes with bytes. `|>` passes a *value* along, in the shell,
+so arrays, maps and objects stay intact. `x |> f(a)` is `f(x, a)`, and `x |> f`
+is `f(x)`. A chain may continue on the next line when it starts with `|>`.
 
 ```dksh
-var ifs = $(ip -j addr) |> json.parse()          # external JSON tool into values
+var ifs = json.parse($(ip -j addr))             # external JSON tool into values
 var names = ifs
   |> filter(fn(i) { return i.operstate == "UP" })
   |> map(fn(i) { return i.ifname })
 print(names)
 ```
+
+#### A command as the source
+
+A command, or a `|` pipeline, before `|>` hands over its output item by item.
+The items are records (maps) when a [description file](#description-files) says
+how to ask the program for JSON, and lines of text otherwise.
+
+```text
+ls /etc |> where(.size > 4096) |> sortBy(.size) |> select(.name, .size)
+journalctl -f |> where(line => "error" in line)
+var big = $(ls -l |> where(.size > 1024))       # the result as a value
+$big |> map(.name) |> command wc -l             # a variable starts with $
+```
+
+- At the start of a line a bare word is always a command and a variable is
+  written `$name`. `ls |> ...` runs the program `ls` even if you have a
+  function `ls`; `ls() |> ...` starts from the function's result.
+- `$( )` containing stages gives the value itself (a list for records), not a
+  string. Without stages `$( )` is unchanged.
+- Items are read as they arrive. When a stage has had enough, the command is
+  stopped.
+- If the command fails, or writes something that is not the JSON it promised,
+  the chain raises an error, just as a failed command does.
+
+#### Stages
+
+These names are stages directly after `|>`. A function of your own with the
+same name wins.
+
+| Stage | Result |
+|---|---|
+| `where(cond)` | the items for which it is true; rows marked `"total": true` are dropped |
+| `first(n)`, `first` | the first `n` items; without `n`, the first item or `null` |
+| `select(.a, .b)` | records with only those fields |
+| `sortBy(.a, ...)` | sorted by fields or by a function; missing values and totals last |
+| `map(f)` | `f` of each item |
+| `from("json")` | the text read as JSON |
+| `to("json")` | the value as JSON text |
+
+In their arguments `.name` means that field of the current item:
+`where(.size > 1024)` is `where(f => f.size > 1024)`. Use an arrow function
+when you need the whole item.
+
+`|> command prog args` runs a program (one that shares a stage's name, such as
+`command sort`) with the items on its standard input, one line each. Records
+must be turned into text first, for example with `map(.name)` or `to("json")`.
+
+#### What is printed
+
+A chain used as a statement writes its result. To a terminal, each record is
+one line of `key: value` pairs; elsewhere, one JSON object per line. Text is
+written as it is, except that on a terminal control characters are shown
+escaped. `>` and `>>` may end the chain.
+
+#### Description files
+
+A description tells dksh how to get JSON out of a program. It is a file
+`structured/NAME.json` under `$XDG_DATA_HOME` (default `~/.local/share`) or a
+directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`):
+
+```json
+{
+  "version": 1,
+  "command": "ip",
+  "identify": ["-json"],
+  "json_args": ["-json"],
+  "columns": ["ifname", "operstate", "mtu"]
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `version` | must be `1` |
+| `command` | the program's name, as in the file name |
+| `identify` | text that `NAME --help` must contain, so that another program of the same name is not given options it does not know |
+| `json_args` | the arguments that turn JSON on |
+| `json_args_at` | `"end"` to add them after your arguments instead of before |
+| `columns` | which fields to show, and in what order, on a terminal |
+
+Other keys are ignored. The program must write one JSON object per line or one
+array. Relative directories are skipped, so a file in the current directory is
+never used. util-core installs descriptions for its commands.
 
 ### Redirection
 

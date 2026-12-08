@@ -254,6 +254,10 @@ const Resolver = struct {
             .import => |im| r.declare(im.alias, s.span),
             .expr => |e| r.expr(e),
             .command => |cl| r.commandList(cl),
+            .show => |sh| {
+                r.expr(sh.e);
+                for (sh.redirs) |rd| if (rd.target) |t| r.word(t);
+            },
             .block => |b| r.block(b),
         }
     }
@@ -386,6 +390,16 @@ const Resolver = struct {
             .fn_ => |d| r.function(d, false),
             .cmd_sub => |c| r.commandList(c.list),
             .status, .capture => |cl| r.commandList(cl),
+            .shell_var => {},
+            .source => |src| {
+                if (src.input) |in| r.expr(in);
+                r.commandList(src.list);
+            },
+            .stage => |st| {
+                r.expr(st.input);
+                for (st.args) |a| r.expr(a);
+            },
+            .collected => |inner| r.expr(inner),
             .switch_ => |sw| {
                 r.expr(sw.subject);
                 for (sw.arms) |arm| {

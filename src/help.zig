@@ -7,6 +7,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const value = @import("value.zig");
 const builtins = @import("builtins.zig");
+const structured = @import("structured.zig");
 const parser = @import("parser.zig");
 const interp = @import("interp.zig");
 const data = @import("helpdata.zig");
@@ -39,6 +40,7 @@ fn kindName(k: data.Kind) []const u8 {
         .form => "special form",
         .group => "group",
         .method => "method",
+        .stage => "stage",
         .field => "field",
         .topic => "topic",
     };
@@ -83,6 +85,7 @@ fn overview(o: *Out) void {
     section(o, "Commands", .command, false);
     section(o, "Functions", .function, false);
     section(o, "Special forms", .form, false);
+    section(o, "Stages, after |>", .stage, false);
     section(o, "Groups (help NAME lists the members)", .group, false);
     section(o, "Language", .topic, false);
 }
@@ -178,6 +181,7 @@ test "everything callable has an entry" {
     inline for (@typeInfo(interp.DateField).@"enum".field_names) |f| try expectEntry("datetime." ++ f, .field);
     for ([_][]const u8{ "Error", "CommandError", "FileError" }) |n| try expectEntry(n, .function);
     for ([_][]const u8{ "status", "capture" }) |n| try expectEntry(n, .form);
+    for (structured.stage_names) |n| try expectEntry(n, .stage);
     for (parser.keywords) |k| {
         var found = false;
         for (entries) |e| found = found or matches(e, k);
@@ -204,6 +208,7 @@ test "every entry names something real and has an example" {
                 break :blk false;
             },
             .group => builtins.isGroup(e.name),
+            .stage => structured.isStage(e.name),
             else => true,
         };
         if (!real) {

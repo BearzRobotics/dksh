@@ -8,6 +8,7 @@ const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const source = @import("source.zig");
 const builtins = @import("builtins.zig");
+const structured = @import("structured.zig");
 const Span = ast.Span;
 const Expr = ast.Expr;
 const Stmt = ast.Stmt;
@@ -55,6 +56,11 @@ pub const Parser = struct {
     next_label: ?[]const u8 = null,
     /// Inside a switch pattern, where `name =>` is not an arrow function.
     in_pattern: bool = false,
+    /// The call being parsed follows `|>`: its arguments may use `.field`.
+    stage_call: bool = false,
+    /// Inside such an argument, and whether it has used a field.
+    field_arg: bool = false,
+    saw_field: bool = false,
 
     pub fn init(file: u16) Parser {
         var p: Parser = .{ .src = source.get(file).text, .file = file };
@@ -401,8 +407,88 @@ pub const Parser = struct {
                 }
             }
         }
+        if (p.chainVariable()) |first| return p.parseShow(start, first);
         const cl = try p.parseCommandList(false);
+        if (p.atValuePipe()) return p.parseShow(start, try p.commandSource(cl, null));
         return .{ .span = cl.span, .kind = .{ .command = cl } };
+    }
+
+    /// Is `|>` next, here or at the start of a following line?
+    fn atValuePipe(p: *Parser) bool {
+        const save = p.pos;
+        defer p.pos = save;
+        p.skipNewlines();
+        return p.startsWith("|>");
+    }
+
+    /// `$name` or `$name.field` directly followed by `|>`.
+    fn chainVariable(p: *Parser) ?*Expr {
+        const start = p.pos;
+        if (p.peekc() != '$' or !isIdentStart(p.at(1))) return null;
+        p.pos += 1;
+        const name = p.readIdent().?;
+        var fields: std.ArrayList([]const u8) = .empty;
+        while (p.peekc() == '.' and isIdentStart(p.at(1))) {
+            p.pos += 1;
+            fields.append(mem.gpa, p.readIdent().?) catch oom();
+        }
+        if (!p.atValuePipe()) {
+            p.pos = start;
+            return null;
+        }
+        return p.newExpr(start, .{ .shell_var = .{ .name = name, .fields = fields.items } });
+    }
+
+    fn commandSource(p: *Parser, cl: *ast.CommandList, input: ?*Expr) ParseError!*Expr {
+        const at_ = cl.span.start;
+        if (cl.rest.len > 0 or cl.background or cl.first.negate) {
+            return p.fail(at_, "`|>` takes one command or `|` pipeline, without `&&`, `||`, `!` or `&`", .{});
+        }
+        const last = cl.first.cmds[cl.first.cmds.len - 1];
+        for (last.redirs) |r| switch (r.kind) {
+            .out, .append, .both => return p.fail(r.span.start, "this output goes to `|>`; it cannot also be redirected", .{}),
+            else => {},
+        };
+        const e = p.newExpr(at_, .{ .source = .{ .list = cl, .input = input } });
+        e.span = cl.span;
+        return e;
+    }
+
+    /// The rest of a chain that is a statement, with `> file` after it.
+    fn parseShow(p: *Parser, start: usize, first: *Expr) ParseError!Stmt {
+        const e = try p.parsePipeTail(start, first);
+        return p.finishShow(start, e);
+    }
+
+    fn finishShow(p: *Parser, start: usize, e: *Expr) ParseError!Stmt {
+        var redirs: std.ArrayList(ast.Redirect) = .empty;
+        while (true) {
+            p.skipWs();
+            if (p.peekc() != '>') break;
+            _ = try p.tryRedirect(&redirs);
+        }
+        if (p.peekc() == '|' and p.at(1) != '|') return p.fail(p.pos, "a `|>` chain cannot continue with `|`", .{});
+        if (p.startsWith("&&") or p.startsWith("||") or p.peekc() == '&') return p.fail(p.pos, "`&&`, `||` and `&` cannot follow a `|>` chain", .{});
+        return .{ .span = p.span(start), .kind = .{ .show = .{ .e = e, .redirs = redirs.items } } };
+    }
+
+    /// What follows `$(`: a command list, or a chain.
+    fn parseSubstitution(p: *Parser) ParseError!union(enum) { list: *ast.CommandList, chain: *Expr } {
+        p.skipNewlines();
+        const start = p.pos;
+        var first: ?*Expr = p.chainVariable();
+        if (first == null) {
+            const list = try p.parseCommandList(false);
+            if (!p.atValuePipe()) {
+                // Never parse it twice: nested `$($(...))` would double each level.
+                try p.endSubCommand();
+                return .{ .list = list };
+            }
+            first = try p.commandSource(list, null);
+        }
+        const chain = try p.parsePipeTail(start, first.?);
+        try p.endSubCommand();
+        return .{ .chain = p.newExpr(start, .{ .collected = chain }) };
     }
 
     const TestName = struct { name: []const u8, brace: usize };
@@ -1157,6 +1243,7 @@ pub const Parser = struct {
         }
         switch (target.kind) {
             .call => {},
+            .stage, .source => return p.finishShow(start, target),
             else => return p.fail(start, "expression statement has no effect", .{}),
         }
         return .{ .span = p.span(start), .kind = .{ .expr = target } };
@@ -1229,7 +1316,7 @@ pub const Parser = struct {
         while (true) {
             cmds.append(mem.gpa, try p.parseCommand(stop_brace)) catch oom();
             p.skipWs();
-            if (p.peekc() == '|' and p.at(1) != '|') {
+            if (p.peekc() == '|' and p.at(1) != '|' and p.at(1) != '>') {
                 p.pos += 1;
                 p.skipNewlines();
             } else break;
@@ -1412,8 +1499,10 @@ pub const Parser = struct {
                     if (n == '(') {
                         Flush.run(&lit, &parts);
                         p.pos += 2;
-                        const list = try p.parseSubCommand();
-                        parts.append(mem.gpa, .{ .cmd_sub = .{ .list = list, .lines = false } }) catch oom();
+                        switch (try p.parseSubstitution()) {
+                            .chain => |e| parts.append(mem.gpa, .{ .expr = e }) catch oom(),
+                            .list => |list| parts.append(mem.gpa, .{ .cmd_sub = .{ .list = list, .lines = false } }) catch oom(),
+                        }
                     } else if (n == '{') {
                         Flush.run(&lit, &parts);
                         p.pos += 2;
@@ -1482,13 +1571,17 @@ pub const Parser = struct {
     fn parseSubCommand(p: *Parser) ParseError!*ast.CommandList {
         p.skipNewlines();
         const list = try p.parseCommandList(false);
+        try p.endSubCommand();
+        return list;
+    }
+
+    fn endSubCommand(p: *Parser) ParseError!void {
         p.skipNewlines();
         if (p.peekc() != ')') {
             if (p.eof()) return p.fail(p.pos, "unterminated `$(`: expected ')'", .{});
             return p.fail(p.pos, "expected ')' to end the command substitution", .{});
         }
         p.pos += 1;
-        return list;
     }
 
     /// After `${`: an expression, then `}`.
@@ -1627,17 +1720,63 @@ pub const Parser = struct {
             p.pos += 2;
             p.skipNewlines();
             if (p.eof()) return p.fail(p.pos, "unexpected end of input after `|>`", .{});
+            // `|> command prog args` runs a program, fed with the items.
+            if (p.peekIdent()) |id| {
+                const after = p.kwFollowedBy(id.len);
+                if (std.mem.eql(u8, id, "command") and (after == ' ' or after == '\t')) {
+                    const cmd_start = p.pos;
+                    const first_pipeline = try p.parsePipeline(false);
+                    const cl = mem.gpa.create(ast.CommandList) catch oom();
+                    cl.* = .{ .span = p.span(cmd_start), .first = first_pipeline, .rest = &.{}, .background = false };
+                    lhs = try p.commandSource(cl, lhs);
+                    continue;
+                }
+            }
+            const saved = p.stage_call;
+            p.stage_call = true;
             const rhs = try p.parsePostfix();
-            var args: std.ArrayList(*Expr) = .empty;
-            args.append(mem.gpa, lhs) catch oom();
+            p.stage_call = saved;
             var callee = rhs;
+            var rest: []const *Expr = &.{};
             if (rhs.kind == .call) {
                 callee = rhs.kind.call.callee;
-                args.appendSlice(mem.gpa, rhs.kind.call.args) catch oom();
+                rest = rhs.kind.call.args;
             }
+            if (callee.kind == .ident and structured.isStage(callee.kind.ident)) {
+                lhs = p.newExpr(start, .{ .stage = .{ .input = lhs, .name = callee.kind.ident, .args = rest } });
+                continue;
+            }
+            var args: std.ArrayList(*Expr) = .empty;
+            args.append(mem.gpa, lhs) catch oom();
+            args.appendSlice(mem.gpa, rest) catch oom();
             lhs = p.newExpr(start, .{ .call = .{ .callee = callee, .args = args.items } });
         }
         return lhs;
+    }
+
+    /// An argument of a call after `|>`. One that uses `.field` becomes a
+    /// function of the item.
+    fn parseStageArg(p: *Parser) ParseError!*Expr {
+        const start = p.pos;
+        const saved_arg = p.field_arg;
+        const saved_saw = p.saw_field;
+        p.field_arg = true;
+        p.saw_field = false;
+        p.pushScope();
+        p.declare(structured.item_name);
+        const value = try p.parseExpr();
+        p.popScope();
+        const used = p.saw_field;
+        p.field_arg = saved_arg;
+        p.saw_field = saved_saw;
+        if (!used) return value;
+        const params = mem.gpa.alloc(ast.Param, 1) catch oom();
+        params[0] = .{ .name = structured.item_name, .default = null };
+        const body = mem.gpa.alloc(Stmt, 1) catch oom();
+        body[0] = .{ .span = value.span, .kind = .{ .return_ = value } };
+        const d = mem.gpa.create(ast.FnDecl) catch oom();
+        d.* = .{ .span = p.span(start), .name = "", .params = params, .body = body };
+        return p.newExpr(start, .{ .fn_ = d });
     }
 
     fn parseTernary(p: *Parser) ParseError!*Expr {
@@ -1727,6 +1866,9 @@ pub const Parser = struct {
     fn parsePostfix(p: *Parser) ParseError!*Expr {
         p.skipWs();
         const start = p.pos;
+        // Only the first call of this expression is the one after `|>`.
+        var stage_call = p.stage_call;
+        p.stage_call = false;
         var e = try p.parsePrimary();
         while (true) {
             const c = p.peekc();
@@ -1737,7 +1879,7 @@ pub const Parser = struct {
                 p.skipWs();
                 while (p.peekc() != ')') {
                     if (p.eof()) return p.fail(p.pos, "unexpected end of input in argument list", .{});
-                    args.append(mem.gpa, try p.parseExpr()) catch oom();
+                    args.append(mem.gpa, if (stage_call) try p.parseStageArg() else try p.parseExpr()) catch oom();
                     p.skipWs();
                     if (p.peekc() == ',') {
                         p.pos += 1;
@@ -1746,6 +1888,7 @@ pub const Parser = struct {
                 }
                 p.dec();
                 try p.expect(')');
+                stage_call = false;
                 e = p.newExpr(start, .{ .call = .{ .callee = e, .args = args.items } });
             } else if (c == '[') {
                 p.pos += 1;
@@ -1838,11 +1981,19 @@ pub const Parser = struct {
                 return p.newExpr(start, .{ .array = items.items });
             },
             '{' => return p.parseMapLiteral(),
+            '.' => if (isIdentStart(p.at(1))) {
+                if (!p.field_arg) return p.fail(p.pos, "a leading '.' names a field only in the arguments of a stage after `|>`", .{});
+                p.saw_field = true;
+                // The postfix loop reads the `.name` itself.
+                return p.newExpr(start, .{ .ident = structured.item_name });
+            },
             '$' => {
                 if (p.at(1) == '(') {
                     p.pos += 2;
-                    const list = try p.parseSubCommand();
-                    return p.newExpr(start, .{ .cmd_sub = .{ .list = list, .lines = false } });
+                    switch (try p.parseSubstitution()) {
+                        .chain => |e| return e,
+                        .list => |list| return p.newExpr(start, .{ .cmd_sub = .{ .list = list, .lines = false } }),
+                    }
                 }
                 return p.fail(p.pos, "unexpected '$' in expression", .{});
             },

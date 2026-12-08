@@ -288,6 +288,12 @@ bytes.
 - `@(command)` evaluates to an array of its output lines.
 - In expression mode, `status(command)` runs a command and evaluates to its
   exit status as an `int` without raising an error.
+- A command or `|` pipeline followed by `|>` is the source of a value chain: its
+  output arrives item by item, as records when a description file applies and
+  as lines otherwise. There a bare word is a command and a variable is `$name`.
+  `$( )` around a chain evaluates to its value. Stages (`where`, `first`,
+  `select`, `sortBy`, `map`, `from`, `to`) follow `|>`, with `.field` for a
+  field of the current item. See `docs/decisions/0003-structured-pipeline.md`.
 
 ### 5.7 Functions
 

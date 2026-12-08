@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$1" = "--help" ] && { echo "--json"; exit 0; }
+i=0
+while :; do echo "{\"n\":$i}"; i=$((i + 1)); done

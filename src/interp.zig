@@ -16,6 +16,7 @@ const jobs = @import("jobs.zig");
 const signals = @import("signals.zig");
 const chars = @import("text.zig");
 const seq = @import("seq.zig");
+const structured = @import("structured.zig");
 const coro = @import("coro.zig");
 const datetime = @import("datetime.zig");
 const lib = @import("lib.zig");
@@ -506,12 +507,25 @@ pub const Interp = struct {
             } else {
                 _ = try ip.eval(e, env);
             },
+            .show => |sh| try ip.execShow(sh.e, sh.redirs, env),
             .command => |cl| {
                 const st = try exec.runCommandList(ip, cl, env, true);
                 ip.last_status = st;
             },
             .block => |b| try ip.execBlock(b, env),
         }
+    }
+
+    /// A chain as a statement: write its result, to a file with `>`.
+    fn execShow(ip: *Interp, e: *Expr, redirs: []const ast.Redirect, env: *Env) Error!void {
+        // A command that fails inside the chain sets it again.
+        ip.last_status = 0;
+        if (redirs.len == 0) {
+            return structured.show(ip, try ip.eval(e, env), e.span);
+        }
+        const saved = try exec.redirect(ip, redirs, env);
+        defer exec.unredirect(saved);
+        return structured.show(ip, try ip.eval(e, env), e.span);
     }
 
     /// `for` over a lazy sequence: every way out of the loop stops it.
@@ -954,6 +968,26 @@ pub const Interp = struct {
                 return linesOf(out);
             },
             .capture => |cl| return exec.captureAll(ip, cl, env),
+            .shell_var => |v| return ip.shellVar(v.name, v.fields, e.span, env),
+            .source => |src| {
+                const input: ?Value = if (src.input) |in| try ip.eval(in, env) else null;
+                return structured.source_(src.list, env, input, e.span);
+            },
+            .stage => |st| {
+                const input = try ip.eval(st.input, env);
+                const args = mem.gpa.alloc(Value, st.args.len + 1) catch @panic("out of memory");
+                args[0] = input;
+                for (st.args, args[1..]) |a, *out| out.* = try ip.eval(a, env);
+                // A function of the script's own with this name wins.
+                if (env.lookup(st.name)) |v| {
+                    if (v.value == .func) return ip.callValue(v.value, args, e.span);
+                }
+                return structured.stage(ip, st.name, input, args[1..], e.span);
+            },
+            .collected => |inner| {
+                const v = try ip.eval(inner, env);
+                return if (v == .seq) seq.collect(ip, v.seq, e.span) else v;
+            },
             .status => |cl| {
                 ip.status_depth += 1;
                 defer ip.status_depth -= 1;
@@ -1288,6 +1322,14 @@ pub const Interp = struct {
             error.OutOfRange => "the time is outside the years 0 to 9999",
         }});
         return .{ .datetime = datetime.create(moved) };
+    }
+
+    /// `$name` as a command word reads it: a variable, else the environment.
+    fn shellVar(ip: *Interp, name: []const u8, fields: []const []const u8, span: Span, env: *Env) Error!Value {
+        var v: Value = if (env.lookup(name)) |slot| slot.value else ip.env_map.get(name) orelse
+            return ip.raise(span, "`${s}` is not set", .{name});
+        for (fields) |f| v = try ip.getMember(v, f, span);
+        return v;
     }
 
     fn evalCall(ip: *Interp, e: *const Expr, callee_e: *Expr, arg_es: []const *Expr, env: *Env) Error!Value {

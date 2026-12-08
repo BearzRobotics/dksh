@@ -1,0 +1,33 @@
+# What goes wrong in a `|>` chain.
+const here = cwd() + "/structured.d"
+env.PATH = here + "/bin:" + env.PATH
+env.XDG_DATA_HOME = here + "/data"
+
+fn attempt(f) {
+    try { f() } catch (e: CommandError) { print("command:", e.status, e.message) } catch (e) { print(e.message) }
+}
+
+attempt(fn() { dkt-fail |> map(.a) })
+attempt(fn() { dkt-bad |> map(.a) })
+attempt(fn() { dkt-cut |> map(.a) })
+attempt(fn() { var x = $(dkt-fail |> map(.a)) })
+attempt(fn() { nosuchprogram |> first })
+attempt(fn() { false | cat |> first(5) })
+print(pipeStatus())
+attempt(fn() { dkt-recs |> where(.size) })
+attempt(fn() { dkt-recs |> select(x => x) })
+attempt(fn() { dkt-recs |> command cat })
+attempt(fn() { dkt-recs |> to("yaml") })
+attempt(fn() { printf 'no' |> from("json") })
+var n = 3
+attempt(fn() { n |> first })
+fn mine() { return 1 }
+attempt(fn() { mine |> first })
+# A function stops where it is when the chain does.
+fn guard() {
+    defer print("cleaned up")
+    dkt-forever |> map(.n) |> map(v => v > 1 ? error("enough") : v)
+}
+attempt(guard)
+echo "-- last, uncaught"
+dkt-fail |> map(.a)

@@ -1,0 +1,49 @@
+-- stages
+{"name":"a\u001b[31m","size":10}
+{"name":"b.txt","size":2000}
+["a\u001b[31m","b.txt","c","total"]
+-- substitution
+1 b.txt
+b.txt
+{"size":2000}
+file 2000
+-- one array, option at the end
+1 ]}
+2 "x"
+-- stops early
+0
+1
+2
+5
+one
+two
+one
+-- no description: lines
+<x>
+<>
+<y>
+a!
+b!
+b.txt
+[{"a":1},{"a":2}]
+text x
+-- plain commands are unchanged
+plain output 
+plain output -l
+plain output 
+-- functions
+2
+4
+.
+zz
+-- nested substitution
+deep
+b.txt
+-- redirection
+{"name":"b.txt"}
+{"size":2000}
+-- the program is checked once, and never from the current directory
+{"name":"b.txt"}
+{"name":"b.txt"}
+1
+plain output 

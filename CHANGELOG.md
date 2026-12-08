@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A command or `|` pipeline can start a `|>` chain: `ls |> where(.size > 1024)`.
+  Programs with a description file give records, others lines. `$( )` around a
+  chain gives its value, and `.field` names a field of the current item.
+- First stages: `where`, `first`, `select`, `sortBy`, `map`, `from("json")`,
+  `to("json")`; `|> command prog` runs a program.
 - `help`: documentation of every builtin, function and language topic, in the
   shell. `help --json` for tools.
 - `edit [FILE...]` opens `$VISUAL`, `$EDITOR` or Microsoft Edit.

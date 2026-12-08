@@ -5,6 +5,7 @@ const std = @import("std");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const parser = @import("parser.zig");
+const structured = @import("structured.zig");
 const editor = @import("editor.zig");
 const complete = @import("complete.zig");
 const jobs = @import("jobs.zig");
@@ -98,13 +99,27 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
     const C = editor.Class;
     var i: usize = 0;
     var cmd_pos = true;
+    // Past a `|>` the line holds stages and expressions, not commands.
+    var in_chain = false;
     while (i < text.len) {
         const ch = text[i];
         if (ch == '#' and (i == 0 or std.mem.indexOfScalar(u8, " \t\n;|&(", text[i - 1]) != null)) {
             while (i < text.len and text[i] != '\n') : (i += 1) classes[i] = C.comment;
             continue;
         }
+        if (ch == '|' and i + 1 < text.len and text[i + 1] == '>') {
+            in_chain = true;
+            cmd_pos = true;
+            i += 2;
+            continue;
+        }
+        if (in_chain and (ch == '(' or ch == '|' or ch == '&' or ch == '{')) {
+            cmd_pos = false;
+            i += 1;
+            continue;
+        }
         if (ch == '\n' or ch == ';' or ch == '|' or ch == '&' or ch == '(' or ch == '{') {
+            in_chain = false;
             cmd_pos = true;
             i += 1;
             continue;
@@ -148,14 +163,16 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
             for (keyword_list) |k| {
                 if (std.mem.eql(u8, k, word)) is_kw = true;
             }
+            const runs_program = in_chain and std.mem.eql(u8, word, "command");
             if (is_kw) {
                 cls = C.keyword;
-            } else cls = if (commandExists(ctx, word)) C.command_ok else C.command_bad;
+            } else cls = if (commandExists(ctx, word) or (in_chain and (structured.isStage(word) or runs_program))) C.command_ok else C.command_bad;
             for (start..i) |k| {
                 if (classes[k] == C.plain) classes[k] = cls;
             }
             // After these the next word is still a command position (`if grep ...`, `else if`).
-            cmd_pos = is_kw and !std.mem.eql(u8, word, "var") and !std.mem.eql(u8, word, "const") and !std.mem.eql(u8, word, "fn") and !std.mem.eql(u8, word, "class") and !std.mem.eql(u8, word, "import") and !std.mem.eql(u8, word, "for") and !std.mem.eql(u8, word, "catch") and !std.mem.eql(u8, word, "extends") and !std.mem.eql(u8, word, "enum");
+            if (runs_program) in_chain = false;
+            cmd_pos = runs_program or is_kw and !std.mem.eql(u8, word, "var") and !std.mem.eql(u8, word, "const") and !std.mem.eql(u8, word, "fn") and !std.mem.eql(u8, word, "class") and !std.mem.eql(u8, word, "import") and !std.mem.eql(u8, word, "for") and !std.mem.eql(u8, word, "catch") and !std.mem.eql(u8, word, "extends") and !std.mem.eql(u8, word, "enum");
         } else if (!cmd_pos) cmd_pos = false;
     }
 }

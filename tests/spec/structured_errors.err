@@ -1,0 +1,5 @@
+error: command failed with status 3: dkt-fail --json
+  --> structured_errors.dksh:33:1
+   |
+33 | dkt-fail |> map(.a)
+   | ^^^^^^^^^

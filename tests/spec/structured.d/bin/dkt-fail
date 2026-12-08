@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$1" = "--help" ] && { echo "--json"; exit 0; }
+echo '{"a":1}'
+exit 3

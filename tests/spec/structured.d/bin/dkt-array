@@ -1,0 +1,6 @@
+#!/bin/sh
+# One array, with the JSON option after the operands.
+[ "$1" = "--help" ] && { echo "-json"; exit 0; }
+for last; do :; done
+[ "$last" = "-json" ] || { echo "no -json at the end: $*"; exit 1; }
+printf '[{"n":1,"s":"]}"},\n {"n":2,"s":"\\"x\\""}]\n'

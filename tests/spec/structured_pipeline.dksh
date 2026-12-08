@@ -1,0 +1,67 @@
+# A command as the source of `|>`, with description files.
+const here = cwd() + "/structured.d"
+env.PATH = here + "/bin:" + env.PATH
+env.XDG_DATA_HOME = here + "/data"
+
+echo "-- stages"
+dkt-recs |> where(.type == "file") |> sortBy(.size) |> select(.name, .size)
+dkt-recs |> sortBy("size") |> map(.name) |> to("json")
+
+echo "-- substitution"
+var big = $(dkt-recs |> where(.size != null && .size > 100))
+print(len(big), big[0].name)
+$big |> map(.name)
+const holder = {rows: big}
+$holder.rows |> first |> select("size")
+print($(dkt-recs |> first).type, $($big |> map(.size) |> first))
+
+echo "-- one array, option at the end"
+dkt-array x |> map(r => "${r.n} ${r.s}")
+
+echo "-- stops early"
+dkt-forever |> map(.n) |> first(3)
+print($(dkt-forever |> where(.n > 4) |> first).n)
+dkt-quiet |> first(2)
+for (x in $(dkt-quiet |> first(1))) { print(x) }
+
+echo "-- no description: lines"
+printf 'x\n\ny' |> map(s => "<" + s + ">")
+printf 'b\na\n' | cat |> command sort |> map(s => s + "!")
+$big |> map(.name) |> command cat
+echo '[{"a":2},{"a":1}]' |> from("json") |> sortBy(.a) |> to("json")
+dkt-old x |> first
+
+echo "-- plain commands are unchanged"
+dkt-recs
+print($(dkt-recs -l))
+dkt-recs | head -n 1
+
+echo "-- functions"
+fn ls() { return [1, 2] }
+ls() |> map(x => x * 2)
+print($(ls -d . |> first))
+fn double(items) { return map(items, x => x + x) }
+printf 'z\n' |> double |> map(s => s)
+
+echo "-- nested substitution"
+echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo deep))))))))))))))))))))))))))))))
+print($(echo $(dkt-recs |> map(.name) |> command cat |> first) |> first))
+
+echo "-- redirection"
+dkt-recs |> first(1) |> select(.name) > structured.d/out.tmp
+dkt-recs |> first(1) |> select(.size) >> structured.d/out.tmp
+cat structured.d/out.tmp
+rm structured.d/out.tmp
+
+echo "-- the program is checked once, and never from the current directory"
+env.DKT_PROBES = here + "/probes.tmp"
+writeFile(env.DKT_PROBES, "")
+touch $here/data/structured/dkt-recs.json   # a changed file is checked again
+dkt-recs |> first |> select(.name)
+dkt-recs |> first |> select(.name)
+print(len(readLines(env.DKT_PROBES)))
+rm $env.DKT_PROBES
+env.XDG_DATA_HOME = "structured.d/cwd"
+env.XDG_DATA_DIRS = ".:structured.d/cwd:"
+cd structured.d/cwd
+dkt-recs |> first

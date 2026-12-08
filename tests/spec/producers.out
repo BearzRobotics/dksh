@@ -29,7 +29,7 @@ this sequence has already been used; call the producer again for a new one
 this sequence has already been used; call the producer again for a new one
 stack overflow: calls nested more than 600 deep
 stack overflow: calls nested more than 600 deep
-more than 600 map/filter layers on one sequence
+more than 600 stages on one sequence
 cannot yield while the producer is being stopped
 len() does not apply to sequence
 first argument must be an array, got a sequence; use collect() first

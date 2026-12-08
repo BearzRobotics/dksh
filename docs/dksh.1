@@ -360,6 +360,49 @@ cmd > /nonexistent/file     # one error pointing at the file
 .fi
 .PP
 There are no here\-documents; use a multi\-line string with <<<.
+.SS Value pipe
+.PP
+x |> f(a) is f(x, a). A command or | pipeline before |> hands over its output
+item by item: records when a description file applies (see
+.BR "Description files" ),
+lines of text otherwise. At the start of a line a bare word is a command and a
+variable is written $name; write f() for a function's result. $( ) around a
+chain gives its value.
+.PP
+.nf
+ls /etc |> where(.size > 4096) |> sortBy(.size) |> select(.name, .size)
+var big = $(ls \-l |> where(.size > 1024))
+.fi
+.PP
+The stages are where(cond), first(n) or first, select(.a, .b), sortBy(.a),
+map(f), from("json") and to("json"). In their arguments .name is a field of
+the current item. A function of your own with a stage's name wins.
+|> command prog runs a program with the items as lines on its input.
+.PP
+A chain used as a statement writes its result: on a terminal one line per
+record, with control characters escaped; elsewhere one JSON object per line.
+> and >> may end it. A failing command, or output that is not the promised
+JSON, is an error. When a stage has had enough, the command is stopped.
+.SS Description files
+.PP
+A description file says how to get JSON from a program. For a program NAME it
+is structured/NAME.json under $XDG_DATA_HOME (default ~/.local/share) or one
+of $XDG_DATA_DIRS (default /usr/local/share:/usr/share). Only absolute
+directories are used. To add one, write for example
+~/.local/share/structured/ip.json:
+.PP
+.nf
+{"version": 1, "command": "ip",
+ "identify": ["\-json"], "json_args": ["\-json"],
+ "columns": ["ifname", "operstate", "mtu"]}
+.fi
+.PP
+version is 1. command is the program's name. identify lists text that
+NAME \-\-help must contain before the options are used; the check runs once per
+session and again if the program or the file changes. json_args are added
+after the program name, or after all arguments with "json_args_at": "end".
+columns, optional, orders the fields shown. Other keys are ignored. The program
+must write one JSON object per line or one array.
 .SS Capturing output and status
 .PP
 .nf
@@ -954,12 +997,15 @@ Command history, shared between sessions (default ~/.local/state/dksh/history).
 .TP
 \fB$XDG_DATA_HOME/dksh/lib, /usr/share/dksh/lib\fR
 Module search path for bare import names.
+.TP
+\fB$XDG_DATA_HOME/structured, $XDG_DATA_DIRS/structured\fR
+Description files for the value pipe.
 .SH ENVIRONMENT
 .TP
 \fBHOME, PATH, PWD, OLDPWD, USER, TZ\fR
 Used as usual. They live in the env map.
 .TP
-\fBXDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME\fR
+\fBXDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS\fR
 Locations of the files above.
 .TP
 \fBPS1, PS2, PROMPT_DIRTRIM\fR

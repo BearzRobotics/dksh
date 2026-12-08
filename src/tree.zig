@@ -178,6 +178,24 @@ fn exprNode(e: *const ast.Expr) *Node {
             n.add(listNode(c));
             return n;
         },
+        .shell_var => |v| return node("${s}", .{v.name}),
+        .source => |src| {
+            const n = node("command source", .{});
+            if (src.input) |in| n.add(exprNode(in));
+            n.add(listNode(src.list));
+            return n;
+        },
+        .stage => |st| {
+            const n = node("|> {s}", .{st.name});
+            n.add(exprNode(st.input));
+            for (st.args) |a| n.add(exprNode(a));
+            return n;
+        },
+        .collected => |inner| {
+            const n = node("$( ) chain", .{});
+            n.add(exprNode(inner));
+            return n;
+        },
         .switch_ => |sw| {
             const n = node("switch", .{});
             n.add(exprNode(sw.subject));
@@ -443,6 +461,11 @@ fn plainStmtNode(s: *const ast.Stmt) *Node {
         .import => |im| node("import {s} as {s}", .{ quoted(im.path), im.alias }),
         .expr => |e| exprNode(e),
         .command => |cl| listNode(cl),
+        .show => |sh| blk: {
+            const n = node("show", .{});
+            n.add(exprNode(sh.e));
+            break :blk n;
+        },
         .block => |b| blockNode("block", b),
     };
     // Tag the statement with where it starts.

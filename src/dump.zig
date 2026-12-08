@@ -164,6 +164,34 @@ fn expr(o: *Out, e: *const ast.Expr) void {
             commandList(o, c);
             w(o, ")", .{});
         },
+        .shell_var => |v| {
+            w(o, "(shell-var {s}", .{v.name});
+            for (v.fields) |f| w(o, ".{s}", .{f});
+            w(o, ")", .{});
+        },
+        .source => |src| {
+            w(o, "(source ", .{});
+            if (src.input) |in| {
+                expr(o, in);
+                w(o, " ", .{});
+            }
+            commandList(o, src.list);
+            w(o, ")", .{});
+        },
+        .stage => |st| {
+            w(o, "(stage {s} ", .{st.name});
+            expr(o, st.input);
+            for (st.args) |a| {
+                w(o, " ", .{});
+                expr(o, a);
+            }
+            w(o, ")", .{});
+        },
+        .collected => |inner| {
+            w(o, "(collected ", .{});
+            expr(o, inner);
+            w(o, ")", .{});
+        },
     }
 }
 
@@ -431,6 +459,19 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
         .import => |im| w(o, "(import \"{s}\" as {s})", .{ im.path, im.alias }),
         .expr => |e| expr(o, e),
         .command => |cl| commandList(o, cl),
+        .show => |sh| {
+            w(o, "(show ", .{});
+            expr(o, sh.e);
+            for (sh.redirs) |rd| {
+                w(o, " ({s}", .{@tagName(rd.kind)});
+                if (rd.target) |t| {
+                    w(o, " ", .{});
+                    word(o, t);
+                }
+                w(o, ")", .{});
+            }
+            w(o, ")", .{});
+        },
         .block => |b| {
             w(o, "(block\n", .{});
             block(o, b, depth + 1);

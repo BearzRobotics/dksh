@@ -9,7 +9,7 @@ terminator   = newline | ";" ;
 statement    = pubDecl | varDecl | unpack | assignment | ifStmt | loop | fnDecl
              | classDecl | enumDecl | switch | returnStmt | yieldStmt | tryStmt
              | deferStmt | subshellStmt | importStmt | testBlock
-             | ( "break" | "continue" ) , [ ":" , name ] | callStmt | commandList ;
+             | ( "break" | "continue" ) , [ ":" , name ] | callStmt | chainStmt | commandList ;
 
 pubDecl      = "pub" , ( constDecl | fnDecl | classDecl | enumDecl ) ;   (* top level of a file only *)
 constDecl    = "const" , ( name | "[" , name , { "," , name } , "]" ) , "=" , expr ;
@@ -20,6 +20,20 @@ assignment   = lvalue , ( "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" |
 lvalue       = name , { "." name | "[" expr "]" } ;               (* never inside a slice *)
 callStmt     = name , "(" , [ args ] , ")" , { postfix }         (* name( with no space *)
              | group , "." , name , "(" , [ args ] , ")" , { postfix } ;   (* unless the name is declared *)
+(* A "|>" chain as a statement: its result is written out. At the start of a
+   line a variable is "$name"; a bare word is a command. A call such as "f()"
+   starts one too, as callStmt followed by "|>". *)
+chainStmt    = chainSource , pipeTail , { ( ">" | ">>" ) , word } ;
+chainSource  = "$" name { "." name } | pipeline ;   (* no "!", "&&", "||", "&"; stdout of the last command not redirected *)
+pipeTail     = "|>" , stage , { "|>" , stage } ;                    (* a line may begin with "|>" *)
+stage        = "command" , pipeline                                  (* a program, fed the items as lines *)
+             | stageName , [ "(" , [ stageArgs ] , ")" ] , { postfix }
+             | postfix ;                                             (* x |> f(a)  ==  f(x, a) *)
+stageName    = "where" | "first" | "select" | "sortBy" | "map" | "from" | "to" ;
+stageArgs    = stageArg , { "," , stageArg } ;
+stageArg     = expr ;   (* a leading "." name is a field of the current item; an argument using
+                           one is a function of the item.  Also in the first call of any "|>" step. *)
+subst        = "$(" , ( commandList | chainSource , pipeTail ) , ")" ;
 group        = "path" | "json" | "toml" | "time" | "math" | "sys" | "cli" | "bytes" | "term" ;
 
 ifStmt       = "if" , condition , block , { "else" "if" , condition , block } , [ "else" , block ] ;
@@ -59,7 +73,7 @@ assignWord   = name , "=" , [ word ] ;      (* set for this command; with no com
 redirect     = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "<<<" ) , word | "2>&1" ;
 word         = { wordPart } ;
 wordPart     = bareText | "'" text "'" | '"' , { dqPart } , '"'
-             | "$" name { "." name } | "${" expr "}" | "$(" commandList ")"
+             | "$" name { "." name } | "${" expr "}" | subst
              | "@(" commandList ")"     (* whole word: one argument per output line *)
              | "@" name { "." name }    (* whole word: splice an array *)
              | "~" [ user ] ;           (* at the start of a word *)
@@ -78,7 +92,7 @@ args         = expr , { "," , expr } ;
 primary      = number | string | name | "true" | "false" | "null"
              | "[" [ args ] "]" | "{" [ mapEntry , { "," , mapEntry } ] "}"
              | "(" expr ")" | "fn" "(" [ params ] ")" block | arrow | switch
-             | "$(" commandList ")" | "@(" commandList ")" | "status(" commandList ")"
+             | subst | "@(" commandList ")" | "status(" commandList ")"
              | "capture(" commandList ")" ;
 arrow        = ( name | "(" [ params ] ")" ) , "=>" , expr ;        (* "{" after "=>" is a map *)
 mapEntry     = ( name | expr ) , ":" , expr ;                       (* bare names are strings *)
@@ -91,4 +105,4 @@ dqPart       = text | escape | "$" name | "${" expr "}" | "$(" commandList ")" ;
 escape       = "\n" | "\t" | "\r" | "\0" | "\e" | "\\" | '\"' | "\$" | "\u{" hex+ "}" ;
 name         = ( letter | "_" ) , { letter | digit | "_" } ;
 
-(* value pipe, expression level, lowest precedence: expr "|>" call-or-name  ==  call with expr as first argument *)
+(* value pipe, expression level, lowest precedence: expr , pipeTail *)

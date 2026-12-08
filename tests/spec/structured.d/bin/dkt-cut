@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "$1" = "--help" ] && { echo "--json"; exit 0; }
+printf '[{"a":1}'

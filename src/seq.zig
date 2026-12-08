@@ -10,6 +10,7 @@ const mem = @import("mem.zig");
 const coro = @import("coro.zig");
 const value = @import("value.zig");
 const interp = @import("interp.zig");
+const structured = @import("structured.zig");
 
 const Value = value.Value;
 const Interp = interp.Interp;
@@ -44,8 +45,14 @@ pub const Layer = struct {
 pub const Seq = struct {
     kind: union(enum) {
         gen: *Gen,
+        /// A command's output.
+        proc: *structured.Proc,
         map: Layer,
         filter: Layer,
+        /// As filter, leaving out `"total": true` rows.
+        where: Layer,
+        select: struct { source: *Seq, names: []const []const u8 },
+        first: struct { source: *Seq, left: usize },
     },
     state: enum { unused, active, done } = .unused,
     layers: u16 = 0,
@@ -53,11 +60,36 @@ pub const Seq = struct {
     pub fn name(s: *const Seq) []const u8 {
         return switch (s.kind) {
             .gen => |g| if (g.func.decl.name.len > 0) g.func.decl.name else "fn",
+            .proc => "command",
             .map => "map",
             .filter => "filter",
+            .where => "where",
+            .select => "select",
+            .first => "first",
+        };
+    }
+
+    /// What this one reads from; null at a producer or a command.
+    fn under(s: *Seq) ?*Seq {
+        return switch (s.kind) {
+            .gen, .proc => null,
+            .map, .filter, .where => |l| l.source,
+            .select => |l| l.source,
+            .first => |l| l.source,
         };
     }
 };
+
+/// The columns to show, as a command's description or `select` gave them.
+pub fn columnsOf(s: *const Seq) ?[]const []const u8 {
+    return switch (s.kind) {
+        .gen, .map => null,
+        .proc => |p| p.columns(),
+        .filter, .where => |l| columnsOf(l.source),
+        .select => |l| l.names,
+        .first => |l| columnsOf(l.source),
+    };
+}
 
 fn new(init: Seq) Value {
     const s = mem.gpa.create(Seq) catch @panic("out of memory");
@@ -72,44 +104,82 @@ pub fn producer(ip: *Interp, func: *value.Func, scope: *value.Env, call: Span) V
     return new(.{ .kind = .{ .gen = g } });
 }
 
-pub fn layer(ip: *Interp, kind: enum { map, filter }, source: *Seq, func: Value, span: Span) Error!Value {
-    if (source.layers >= max_layers) return ip.raise(span, "more than {d} map/filter layers on one sequence", .{max_layers});
+pub fn fromProc(p: *structured.Proc) Value {
+    return new(.{ .kind = .{ .proc = p } });
+}
+
+fn deeper(ip: *Interp, source: *Seq, span: Span) Error!u16 {
+    if (source.layers >= max_layers) return ip.raise(span, "more than {d} stages on one sequence", .{max_layers});
+    return source.layers + 1;
+}
+
+pub fn layer(ip: *Interp, kind: enum { map, filter, where }, source: *Seq, func: Value, span: Span) Error!Value {
+    const layers = try deeper(ip, source, span);
     const l: Layer = .{ .source = source, .func = func, .span = span };
     return new(.{
         .kind = switch (kind) {
             .map => .{ .map = l },
             .filter => .{ .filter = l },
+            .where => .{ .where = l },
         },
-        .layers = source.layers + 1,
+        .layers = layers,
     });
+}
+
+pub fn select(ip: *Interp, source: *Seq, names: []const []const u8, span: Span) Error!Value {
+    return new(.{ .kind = .{ .select = .{ .source = source, .names = names } }, .layers = try deeper(ip, source, span) });
+}
+
+pub fn first(ip: *Interp, source: *Seq, n: usize, span: Span) Error!Value {
+    return new(.{ .kind = .{ .first = .{ .source = source, .left = n } }, .layers = try deeper(ip, source, span) });
 }
 
 /// Claim `s` for one consumer.
 pub fn begin(ip: *Interp, s: *Seq, span: Span) Error!void {
-    var it = s;
-    while (true) {
-        if (it.state != .unused) {
+    var it: ?*Seq = s;
+    while (it) |one| : (it = one.under()) {
+        if (one.state != .unused) {
             return ip.raise(span, "this sequence has already been used; call the producer again for a new one", .{});
         }
-        it = switch (it.kind) {
-            .gen => break,
-            .map, .filter => |l| l.source,
-        };
     }
     it = s;
-    while (true) {
-        it.state = .active;
-        it = switch (it.kind) {
-            .gen => break,
-            .map, .filter => |l| l.source,
-        };
-    }
+    while (it) |one| : (it = one.under()) one.state = .active;
 }
 
 /// The next item, or null at the end. `begin` must have succeeded.
 pub fn next(ip: *Interp, s: *Seq, span: Span) Error!?Value {
     if (s.state == .done) return null;
     switch (s.kind) {
+        .proc => |p| {
+            const item = try structured.next(ip, p);
+            if (item == null) s.state = .done;
+            return item;
+        },
+        .where => |l| {
+            while (try next(ip, l.source, span)) |v| {
+                if (structured.skipsTotals(v)) continue;
+                if (try structured.keep(ip, l.func, v, l.span)) return v;
+            }
+            s.state = .done;
+            return null;
+        },
+        .select => |l| {
+            const v = (try next(ip, l.source, span)) orelse {
+                s.state = .done;
+                return null;
+            };
+            return try structured.pick(ip, l.names, v, span);
+        },
+        .first => |*l| {
+            const v: ?Value = if (l.left > 0) try next(ip, l.source, span) else null;
+            if (v != null) l.left -= 1;
+            // Stop the source as soon as enough has arrived.
+            if (v == null or l.left == 0) {
+                s.state = .done;
+                try close(ip, l.source, span);
+            }
+            return v;
+        },
         .gen => |g| {
             try run(ip, g, span);
             if (g.item) |v| {
@@ -187,7 +257,10 @@ pub fn close(ip: *Interp, s: *Seq, span: Span) Error!void {
     if (s.state == .done) return;
     s.state = .done;
     switch (s.kind) {
-        .map, .filter => |l| return close(ip, l.source, span),
+        .map, .filter, .where => |l| return close(ip, l.source, span),
+        .select => |l| return close(ip, l.source, span),
+        .first => |l| return close(ip, l.source, span),
+        .proc => |pr| structured.stop(pr),
         .gen => |g| {
             if (!g.started or g.stack.base == 0) return;
             const saved = ip.saveFlow();
@@ -211,6 +284,7 @@ pub fn collect(ip: *Interp, s: *Seq, span: Span) Error!Value {
         };
         out.items.append(mem.gpa, item orelse break) catch @panic("out of memory");
     }
+    out.columns = columnsOf(s);
     try close(ip, s, span);
     return .{ .array = out };
 }

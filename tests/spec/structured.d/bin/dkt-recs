@@ -1,0 +1,12 @@
+#!/bin/sh
+# Records when asked for them, like util-core's ls.
+if [ "$1" = "--help" ]; then
+    [ -n "$DKT_PROBES" ] && echo probe >>"$DKT_PROBES"
+    echo "usage: dkt-recs [--json=lines]"
+    exit 0
+fi
+[ "$1" = "--json=lines" ] || { echo "plain output $*"; exit 0; }
+echo '{"name":"b.txt","size":2000,"type":"file","path_bytes":"x"}'
+echo '{"name":"a\u001b[31m","size":10,"type":"file"}'
+echo '{"name":"c","size":null,"type":"dir"}'
+echo '{"name":"total","size":2010,"total":true}'
