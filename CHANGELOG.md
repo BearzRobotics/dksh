@@ -8,6 +8,9 @@
 - **Microsoft Edit highlighting:** `editors/msedit/` holds a source patch.
 - Fixed: very deeply nested source crashed the shell. It is now an error
   ("nested too deeply"), as is a statement chaining more than 2000 parts.
+
+## 0.4.0
+
 - **Terminal:** `term` can now draw full screens (`term.screen`, restored
   however it ends), read keys, and style text; the new `ui` group has boxes,
   lists, menus, dialogs and a progress bar.
@@ -22,7 +25,6 @@
 - `sleep()` is no longer cut short when the script is suspended and resumed.
 - Fixed: a program started at the prompt could run for a moment before it was
   given the terminal, and be stopped or refused if it read it at once.
-
 - **Flowcharts:** `dksh --flowchart script.dksh` draws the control flow of the
   top level and of each function, method and `test` block, with line numbers,
   without running anything. `--flowchart=svg` writes a picture and

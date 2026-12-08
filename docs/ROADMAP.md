@@ -30,7 +30,7 @@ the help text, `edit` and the terminal work fall is proposed.
 | 7 | Debugger (done) | `--debug`, `breakpoint()`, gdb/lldb commands | debugging |
 | 8 | Hints (done, 0.3.0) | `help:` lines, `--explain` | debugging |
 | 9 | Flowchart (done) | ASCII and SVG | debugging |
-| 10 | Terminal (built; graphics waits on kitty-zig for the rest of the protocol) | `term`, detection, widgets, help TUI, graphics, history search | terminal |
+| 10 | Terminal (done, 0.4.0; the rest of the graphics protocol waits on kitty-zig) | `term`, detection, widgets, help TUI, graphics, history search | terminal |
 | 11 | Editor support (done) | language server; highlighting file (`.lsh`) for Microsoft Edit | terminal |
 | 12 | Documentation check | every document read against the shell and brought up to date | |
 | 13 | Bug hunt | find and fix | |
