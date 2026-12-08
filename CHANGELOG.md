@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Error codes and hints:** common mistakes show a code and, when the fix is
+  likely, a `help:` line: similar names, wrong argument counts, and bash habits
+  such as `export`, `then`/`fi`, `$(( ))`, `x=1`, `<<EOF` and `>&2`.
+  `dksh --explain CODE` and `help CODE` show the cause, a failing example and
+  the fixed one. A caught error has the code in `e.errorCode`.
+- New warnings for bash habits that run but mean something else: backticks,
+  `$1`/`$@`/`$#`/`$?` unquoted, and `echo name` where `name` is a variable.
+- `<<` is now a syntax error (it failed when run before).
+- **Breaking:** `errorCode` is a field of `Error`, so a subclass cannot declare
+  a field of that name.
+- Fixed: a lone `[` was taken for a file pattern, so the `[` command failed.
 - **A debugger:** `dksh --debug script.dksh` and `breakpoint()`, with the
   commands of gdb and lldb: breakpoints, stepping, `bt`, `frame`, `p` (also
   assigning), `list`, `info locals`, `shell`. An uncaught error stops for a

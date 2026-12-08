@@ -694,23 +694,23 @@ fn nInt(ip: *Interp, args: []const Value, span: Span) Error!Value {
         if (base < 2 or base > 36) return ip.raise(span, "base {d} is not between 2 and 36", .{base});
         const t = std.mem.trim(u8, s, " \t\n");
         const clean = std.mem.replaceOwned(u8, mem.gpa, t, "_", "") catch @panic("out of memory");
-        const v = std.fmt.parseInt(i64, clean, @intCast(base)) catch return ip.raise(span, "cannot convert \"{s}\" to int in base {d}", .{ s, base });
+        const v = std.fmt.parseInt(i64, clean, @intCast(base)) catch return ip.raiseHint(.conversion, "", span, "cannot convert \"{s}\" to int in base {d}", .{ s, base });
         return .{ .int = v };
     }
     switch (args[0]) {
         .int => return args[0],
         .float => |f| {
-            if (std.math.isNan(f) or std.math.isInf(f) or f >= 9.3e18 or f <= -9.3e18) return ip.raise(span, "cannot convert {d} to int", .{f});
+            if (std.math.isNan(f) or std.math.isInf(f) or f >= 9.3e18 or f <= -9.3e18) return ip.raiseHint(.conversion, "", span, "cannot convert {d} to int", .{f});
             return .{ .int = @intFromFloat(f) };
         },
         .bool_ => |b| return .{ .int = @intFromBool(b) },
         .str => |s| {
             const t = std.mem.trim(u8, s, " \t\n");
             const clean = std.mem.replaceOwned(u8, mem.gpa, t, "_", "") catch @panic("out of memory");
-            const v = std.fmt.parseInt(i64, clean, 0) catch return ip.raise(span, "cannot convert \"{s}\" to int", .{s});
+            const v = std.fmt.parseInt(i64, clean, 0) catch return ip.raiseHint(.conversion, "", span, "cannot convert \"{s}\" to int", .{s});
             return .{ .int = v };
         },
-        else => return ip.raise(span, "cannot convert {s} to int", .{args[0].typeName()}),
+        else => return ip.raiseHint(.conversion, "", span, "cannot convert {s} to int", .{args[0].typeName()}),
     }
 }
 
@@ -719,10 +719,10 @@ fn nFloat(ip: *Interp, args: []const Value, span: Span) Error!Value {
         .float => return args[0],
         .int => |i| return .{ .float = @floatFromInt(i) },
         .str => |s| {
-            const v = std.fmt.parseFloat(f64, std.mem.trim(u8, s, " \t\n")) catch return ip.raise(span, "cannot convert \"{s}\" to float", .{s});
+            const v = std.fmt.parseFloat(f64, std.mem.trim(u8, s, " \t\n")) catch return ip.raiseHint(.conversion, "", span, "cannot convert \"{s}\" to float", .{s});
             return .{ .float = v };
         },
-        else => return ip.raise(span, "cannot convert {s} to float", .{args[0].typeName()}),
+        else => return ip.raiseHint(.conversion, "", span, "cannot convert {s} to float", .{args[0].typeName()}),
     }
 }
 

@@ -47,6 +47,9 @@ Run the script's test blocks: make its functions, classes, enums, imports and va
 \fB\-\-debug\fR
 Run the script, or the \-c string, under the debugger. See DEBUGGER.
 .TP
+\fB\-\-explain\fR \fIcode\fR
+Explain an error code such as E0001: the cause, a failing example and the fixed one. See ERRORS.
+.TP
 \fB\-v, \-\-version\fR
 Print the version.
 .TP
@@ -547,6 +550,8 @@ trap("INT", fn(sig) { print("interrupted"); exit(130) })
 subshell { cd /tmp; print(cwd()) }     # the parent stays where it was
 .RE
 .fi
+.PP
+Common mistakes carry a code, shown as error[E0004], followed by a help: line when the fix is likely to be right and by the command that explains it (dksh \-\-explain E0004, or help E0004). A caught error has the code in errorCode, which is null for errors without one. Codes from E0101 are habits from other shells, such as export, then and fi, $(( )) or here\-documents; those that do not stop a script, such as backticks or $1, are warnings. A code never changes its meaning.
 .SH DEBUGGER
 .B dksh \-\-debug script.dksh
 stops before the first statement, and a call to

@@ -234,3 +234,80 @@ pub const entries = [_]Entry{
     .{ .name = "test", .kind = .topic, .summary = "Test blocks and dksh --test.", .details = "test \"name\" { } at the top level of a file runs only under `dksh --test file`, which makes the file's functions, classes, enums, imports and variables, skips its other statements, then runs each block. Use assert(). `test` followed by anything else is the program test.", .example = "fn add(a, b) { return a + b }\ntest \"adds\" { assert(add(1, 2) == 3) }\nprint(\"tests are skipped in a normal run\")", .output = "tests are skipped in a normal run\n" },
     .{ .name = "datetime", .kind = .topic, .summary = "Dates and times.", .details = "Four kinds, as in TOML: with offset, local date and time, date, time. Compare with < >; a - b is seconds; a + n moves by seconds. Fields: help datetime.year and so on.", .example = "var d = time.parse(\"2026-12-31\")\nprint(d - 86400)", .output = "2026-12-30\n" },
 };
+
+// ------------------------------------------------------------- error codes
+
+/// One tag for each error code; hints.zig keeps the list of numbers given out.
+pub const Code = enum {
+    undefined_name,
+    renamed_function,
+    assign_undeclared,
+    command_not_found,
+    already_declared,
+    assign_constant,
+    argument_count,
+    operand_types,
+    condition_not_bool,
+    array_argument,
+    missing_field,
+    no_members,
+    index_range,
+    conversion,
+    bash_blocks,
+    for_parentheses,
+    function_keyword,
+    assign_in_condition,
+    arithmetic,
+    default_value,
+    here_document,
+    stderr_redirect,
+    bash_builtin,
+    backticks,
+    positional_parameter,
+    echo_variable_name,
+    case_statement,
+    substitution_as_command,
+};
+
+/// What `--explain CODE` prints. The tests run both examples.
+pub const Explain = struct {
+    tag: Code,
+    code: []const u8,
+    title: []const u8,
+    cause: []const u8,
+    /// A script that raises this code, and the same script put right.
+    bad: []const u8,
+    good: []const u8,
+    warning: bool = false,
+};
+
+pub const codes = [_]Explain{
+    .{ .tag = .undefined_name, .code = "E0001", .title = "A name that was never declared", .cause = "Only names declared with var, const, fn, class, enum or import exist in expressions. Usually a spelling slip, or a variable used outside the block that declared it.", .bad = "var count = 1\nprint(cont)", .good = "var count = 1\nprint(count)" },
+    .{ .tag = .renamed_function, .code = "E0002", .title = "A function that moved into a group", .cause = "Many functions are grouped (help path, help time, help json). The old names are gone.", .bad = "print(baseName(\"/a/b\"))", .good = "print(path.base(\"/a/b\"))" },
+    .{ .tag = .assign_undeclared, .code = "E0003", .title = "Assigning to a name that was never declared", .cause = "dksh never makes a variable by assigning to it: declare it with var or const first. This also catches misspelt names.", .bad = "total = 1\nprint(total)", .good = "var total = 1\nprint(total)" },
+    .{ .tag = .command_not_found, .code = "E0004", .title = "A command that does not exist", .cause = "The first word of a command must be a function, a builtin or a program on PATH.", .bad = "ehco hello", .good = "echo hello" },
+    .{ .tag = .already_declared, .code = "E0005", .title = "Declaring a name twice in one block", .cause = "Declare a variable once; assign to change it.", .bad = "var n = 1\nvar n = 2\nprint(n)", .good = "var n = 1\nn = 2\nprint(n)" },
+    .{ .tag = .assign_constant, .code = "E0006", .title = "Changing a const", .cause = "A const keeps its first value. Declare with var what has to change.", .bad = "const n = 1\nn = 2", .good = "var n = 1\nn = 2" },
+    .{ .tag = .argument_count, .code = "E0007", .title = "Too many or too few arguments", .cause = "A function takes as many arguments as it declares; a parameter with a default may be left out, and ...rest takes any number.", .bad = "fn greet(name) { print(name) }\ngreet(\"a\", \"b\")", .good = "fn greet(name, ...others) { print(name) }\ngreet(\"a\", \"b\")" },
+    .{ .tag = .operand_types, .code = "E0008", .title = "An operator given the wrong types", .cause = "Nothing is converted silently: \"5\" + 1 is an error. Convert with str(), int() or float(), or put the value in a string with ${ }.", .bad = "var n = 5\nprint(\"n is \" + n)", .good = "var n = 5\nprint(\"n is ${n}\")" },
+    .{ .tag = .condition_not_bool, .code = "E0009", .title = "A condition that is not true or false", .cause = "if, while and ?: need a bool. Compare the value.", .bad = "var n = 1\nif (n) { print(\"yes\") }", .good = "var n = 1\nif (n != 0) { print(\"yes\") }" },
+    .{ .tag = .array_argument, .code = "E0010", .title = "A list used as one argument", .cause = "Write @name to give each item as its own argument.", .bad = "var files = [\"a\", \"b\"]\necho $files", .good = "var files = [\"a\", \"b\"]\necho @files" },
+    .{ .tag = .missing_field, .code = "E0011", .title = "A field that is not there", .cause = "Reading a key a map does not have gives null, which then fails where a value is needed. Check the spelling, or give a fallback with orelse.", .bad = "var f = {size: 1}\nprint(f.sizee + 1)", .good = "var f = {size: 1}\nprint(f.size + 1)" },
+    .{ .tag = .no_members, .code = "E0012", .title = "A value that has no fields or methods", .cause = "Strings, numbers and lists have no methods: functions take the value as their first argument.", .bad = "var s = \"hi\"\nprint(s.upper())", .good = "var s = \"hi\"\nprint(upper(s))" },
+    .{ .tag = .index_range, .code = "E0013", .title = "An index past the end", .cause = "Positions start at 0, so the last one is len(x) - 1. Negative positions count from the end.", .bad = "var a = [1]\nprint(a[1])", .good = "var a = [1]\nprint(a[0])" },
+    .{ .tag = .conversion, .code = "E0014", .title = "Text that is not a number", .cause = "int() and float() take text that is a number and nothing else.", .bad = "print(int(\"12px\"))", .good = "print(int(replace(\"12px\", \"px\", \"\")))" },
+    .{ .tag = .bash_blocks, .code = "E0101", .title = "then, do, fi and done", .cause = "Blocks are written with braces. A condition is a command, or an expression in parentheses.", .bad = "if [ -d /tmp ]; then echo yes; fi", .good = "if [ -d /tmp ] { echo yes }" },
+    .{ .tag = .for_parentheses, .code = "E0102", .title = "for without parentheses", .cause = "for loops over a list, a range, a map or a sequence.", .bad = "for x in a b; do echo $x; done", .good = "for (x in [\"a\", \"b\"]) { echo $x }" },
+    .{ .tag = .function_keyword, .code = "E0103", .title = "bash or Python function syntax", .cause = "Functions are declared with fn, with their parameters in the parentheses.", .bad = "function greet() { echo hi }\ngreet", .good = "fn greet() { echo hi }\ngreet" },
+    .{ .tag = .assign_in_condition, .code = "E0104", .title = "= where == was meant", .cause = "= assigns; == compares.", .bad = "var n = 1\nif (n = 1) { print(\"one\") }", .good = "var n = 1\nif (n == 1) { print(\"one\") }" },
+    .{ .tag = .arithmetic, .code = "E0105", .title = "$(( ))", .cause = "Expressions do arithmetic. Inside a command, ${ } holds an expression.", .bad = "echo $((1 + 2))", .good = "echo ${1 + 2}" },
+    .{ .tag = .default_value, .code = "E0106", .title = "${name:-value}", .cause = "orelse gives a fallback for null, which is what an unset environment variable is.", .bad = "echo ${NOPE:-fallback}", .good = "echo ${env.NOPE orelse \"fallback\"}" },
+    .{ .tag = .here_document, .code = "E0107", .title = "Here-documents", .cause = "There is no <<EOF. Give text to a command with <<< and a string.", .bad = "cat <<EOF\nhello\nEOF", .good = "cat <<< \"hello\"" },
+    .{ .tag = .stderr_redirect, .code = "E0108", .title = ">&2", .cause = "The only descriptor copy is 2>&1. To write a message to standard error, use printErr().", .bad = "echo oops >&2", .good = "printErr(\"oops\")" },
+    .{ .tag = .bash_builtin, .code = "E0109", .title = "export, unset, local, set, alias", .cause = "The environment is the env map, variables are declared with var, and functions take the place of aliases.", .bad = "export GREETING=hi", .good = "env.GREETING = \"hi\"" },
+    .{ .tag = .backticks, .code = "E0110", .title = "Backticks", .cause = "Backticks are ordinary characters. $( ) captures a command's output. Quote them to print them.", .bad = "echo `echo hi`", .good = "echo $(echo hi)", .warning = true },
+    .{ .tag = .positional_parameter, .code = "E0111", .title = "$1, $@, $? and the like", .cause = "A script's arguments are the args list. A command's status comes from status(cmd). Quote the text to print it.", .bad = "echo $1", .good = "echo ${len(args)}", .warning = true },
+    .{ .tag = .echo_variable_name, .code = "E0112", .title = "echo name where $name was meant", .cause = "In a command a bare word is just text; $name is the variable. Quote the word to print it as it is.", .bad = "var user = \"ann\"\necho user", .good = "var user = \"ann\"\necho $user", .warning = true },
+    .{ .tag = .case_statement, .code = "E0113", .title = "case and esac", .cause = "switch chooses by value.", .bad = "var x = \"a\"\ncase $x in\n  a) echo one ;;\nesac", .good = "var x = \"a\"\nswitch (x) { \"a\" => print(\"one\"), else => print(\"other\") }" },
+    .{ .tag = .substitution_as_command, .code = "E0114", .title = "$( ) at the start of a line", .cause = "At the start of a line the output of $( ) is run as a command. Put echo before it to see it, or var to keep it.", .bad = "$(echo no-such-command-here)", .good = "echo $(echo no-such-command-here)" },
+};

@@ -393,6 +393,13 @@ A failed command is shown expanded. Diagnostics are colored only on a
 terminal, never with a non-empty `NO_COLOR` or `TERM=dumb`, and never carry
 raw control characters.
 
+Common mistakes have a stable code, shown as `error[E0004]:` and available to a
+script as `e.errorCode` (`null` otherwise). A `help:` line follows when the fix
+is likely to be right, and `more: dksh --explain CODE` points to the cause, a
+failing example and the fixed one. A code is never given a second meaning.
+Codes from E0101 are habits from other shells; the ones that do not stop a
+script are warnings.
+
 ### 5.9 Classes (optional)
 
 Classes are part of the language but entirely opt-in: a script that never

@@ -2,11 +2,11 @@
 //! dksh entry point and run modes (SPEC 4.1).
 
 const std = @import("std");
+const help = @import("help.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const parser = @import("parser.zig");
 const resolver = @import("resolver.zig");
-const source = @import("source.zig");
 const interp = @import("interp.zig");
 const Interp = interp.Interp;
 
@@ -21,6 +21,7 @@ const usage =
     \\  -l            login shell: read the login profile (also when argv[0] starts with '-')
     \\  -i            interactive even if standard input is not a terminal
     \\  -n            parse and resolve only; report errors and warnings, run nothing
+    \\  --explain CODE explain an error code, such as E0001
     \\  --test        run the script's `test` blocks (declarations only otherwise)
     \\  --debug       run under the debugger, stopping before the first statement
     \\  -x            trace: print each command, expanded, to stderr as '+ cmd' before it runs
@@ -69,6 +70,10 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         } else if (!options_done and std.mem.eql(u8, a, "--help")) {
             sys.write(1, usage);
             return 0;
+        } else if (!options_done and std.mem.eql(u8, a, "--explain")) {
+            i += 1;
+            const code: []const u8 = if (i < argv.len) std.mem.span(argv[i]) else "";
+            return help.explain(code);
         } else if (!options_done and std.mem.eql(u8, a, "--version")) {
             sys.write(1, mem.print("dksh {s}\n", .{version}));
             return 0;
@@ -222,7 +227,7 @@ fn runText(ip: *Interp, name: []const u8, text: []const u8, check_only: bool, du
         };
         var bad = false;
         for (resolver.resolve(prog.stmts)) |d| {
-            sys.write(2, source.render(if (d.warning) "warning" else "error", d.message, d.span));
+            resolver.report(d);
             if (!d.warning) bad = true;
         }
         if (dump_ast and !bad) sys.write(1, @import("dump.zig").program(prog.stmts));
@@ -242,6 +247,7 @@ test {
     _ = @import("seq.zig");
     _ = @import("glob.zig");
     _ = @import("help.zig");
+    _ = @import("hints.zig");
     _ = @import("parser.zig");
     _ = @import("regex.zig");
     _ = @import("text.zig");

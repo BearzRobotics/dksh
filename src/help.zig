@@ -119,6 +119,43 @@ fn asJson(o: *Out) void {
         if (e.output) |out| jsonString(o, out) else put(o, "null", .{});
         put(o, "}}\n", .{});
     }
+    for (data.codes) |c| {
+        put(o, "{{\"name\":\"{s}\",\"kind\":\"code\",\"warning\":{},\"summary\":", .{ c.code, c.warning });
+        jsonString(o, c.title);
+        put(o, ",\"details\":", .{});
+        jsonString(o, c.cause);
+        put(o, ",\"example\":", .{});
+        jsonString(o, c.bad);
+        put(o, ",\"fix\":", .{});
+        jsonString(o, c.good);
+        put(o, "}}\n", .{});
+    }
+}
+
+fn codeEntry(name: []const u8) ?data.Explain {
+    for (data.codes) |c| if (std.ascii.eqlIgnoreCase(c.code, name)) return c;
+    return null;
+}
+
+fn showCode(o: *Out, c: data.Explain) void {
+    if (o.items.len > 0) put(o, "\n", .{});
+    put(o, "{s}: {s}\n\n{s}\n", .{ c.code, c.title, c.cause });
+    put(o, "\n{s}:\n", .{if (c.warning) "This warns" else "This fails"});
+    indented(o, c.bad);
+    put(o, "\nThis works:\n", .{});
+    indented(o, c.good);
+}
+
+/// `dksh --explain CODE`.
+pub fn explain(name: []const u8) u8 {
+    const c = codeEntry(name) orelse {
+        sys.write(2, if (name.len == 0) "dksh: --explain needs a code, such as E0001\n" else mem.print("dksh: no error code {s}\n", .{name}));
+        return 1;
+    };
+    var o: Out = .empty;
+    showCode(&o, c);
+    sys.write(1, o.items);
+    return 0;
 }
 
 pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8 {
@@ -131,6 +168,10 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         asked = true;
         if (std.mem.eql(u8, name, "--json")) {
             asJson(&o);
+            continue;
+        }
+        if (codeEntry(name)) |c| {
+            showCode(&o, c);
             continue;
         }
         var found = false;

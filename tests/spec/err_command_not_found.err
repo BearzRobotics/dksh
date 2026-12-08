@@ -1,5 +1,6 @@
-error: command not found: no-such-command-xyz
+error[E0004]: command not found: no-such-command-xyz
  --> err_command_not_found.dksh:2:1
   |
 2 | no-such-command-xyz arg
   | ^^^^^^^^^^^^^^^^^^^
+more: dksh --explain E0004

@@ -9,6 +9,7 @@ const mem = @import("mem.zig");
 const source = @import("source.zig");
 const structured = @import("structured.zig");
 const builtins = @import("builtins.zig");
+const hints = @import("hints.zig");
 const Span = ast.Span;
 const Expr = ast.Expr;
 const Stmt = ast.Stmt;
@@ -21,7 +22,7 @@ pub const ParseError = error{
     Incomplete,
 };
 
-pub const Diag = struct { message: []const u8, span: Span };
+pub const Diag = struct { message: []const u8, span: Span, code: ?hints.Code = null };
 
 /// Set whenever a ParseError is returned.
 pub var diag: Diag = .{ .message = "", .span = .{} };
@@ -404,9 +405,13 @@ pub const Parser = struct {
                         var e = q + 1;
                         while (e < p.src.len and p.src[e] != '\n' and p.src[e] != ';') e += 1;
                         const rhs = std.mem.trim(u8, p.src[q + 1 .. e], " \t");
-                        return p.fail(start, "`{s}` is not declared; use `var {s} = {s}`", .{ id, id, rhs });
+                        const err = p.fail(start, "`{s}` is not declared; use `var {s} = {s}`", .{ id, id, hints.expression(rhs) });
+                        diag.code = .assign_undeclared;
+                        return err;
                     }
-                    return p.fail(start, "`{s}` is not declared", .{id});
+                    const err = p.fail(start, "`{s}` is not declared", .{id});
+                    diag.code = .assign_undeclared;
+                    return err;
                 }
             }
         }
@@ -1445,6 +1450,8 @@ pub const Parser = struct {
         } else if (p.startsWith("<<<")) {
             kind = .here_string;
             len = 3;
+        } else if (p.startsWith("<<")) {
+            return p.fail(p.pos, "dksh has no here-documents", .{});
         } else if (p.startsWith("<")) {
             kind = .in;
             len = 1;

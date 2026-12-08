@@ -6,12 +6,21 @@ const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const builtins = @import("builtins.zig");
+const hints = @import("hints.zig");
+const source = @import("source.zig");
+const sys = @import("sys.zig");
 
 const Expr = ast.Expr;
 const Stmt = ast.Stmt;
 const Span = ast.Span;
 
-pub const Diag = struct { message: []const u8, span: Span, warning: bool = false };
+pub const Diag = struct { message: []const u8, span: Span, warning: bool = false, code: ?hints.Code = null, hint: []const u8 = "" };
+
+/// Print a diagnostic.
+pub fn report(d: Diag) void {
+    const code: ?[]const u8 = if (d.code) |c| hints.codeText(c) else null;
+    sys.write(2, source.renderHint(if (d.warning) "warning" else "error", d.message, d.span, code, d.hint));
+}
 
 /// Set by `dksh -n` to also report shadowed variables.
 pub var warn_shadow = false;
@@ -28,6 +37,8 @@ const Scope = struct {
     types: std.StringHashMapUnmanaged(Binding) = .empty,
     /// Names whose declaration has been passed.
     visible: std.StringHashMapUnmanaged(void) = .empty,
+    /// Names declared with `var` or `const`, once passed.
+    variables: std.StringHashMapUnmanaged(void) = .empty,
     /// Every name declared directly in this block (for forward use inside fns).
     all: std.StringHashMapUnmanaged(void) = .empty,
 };
@@ -92,6 +103,60 @@ const Resolver = struct {
 
     fn warn(r: *Resolver, span: Span, comptime fmt: []const u8, args: anytype) void {
         r.diags.append(mem.gpa, .{ .message = mem.print(fmt, args), .span = span, .warning = true }) catch oom();
+    }
+
+    /// Code and `help:` line of the diagnostic just added.
+    fn mark(r: *Resolver, code: hints.Code, hint: []const u8) void {
+        const d = &r.diags.items[r.diags.items.len - 1];
+        d.code = code;
+        d.hint = hint;
+    }
+
+    /// Words that run, but are most likely a habit from bash.
+    fn habits(r: *Resolver, cmd: ast.Command) void {
+        for (cmd.words) |w| {
+            if (w.parts.len == 0 or w.parts[0] != .text or w.parts[0].text.quoted) continue;
+            const t = w.parts[0].text.s;
+            if (t.len > 1 and t[0] == '`') {
+                const src = source.get(w.span.file).text;
+                const from = @min(w.span.start + 1, src.len);
+                const line_end = std.mem.indexOfScalarPos(u8, src, from, '\n') orelse src.len;
+                if (std.mem.indexOfScalar(u8, src[from..line_end], '`')) |n| {
+                    r.warn(w.span, "backticks are ordinary characters in dksh", .{});
+                    r.mark(.backticks, mem.print("to capture a command's output write `$({s})`", .{src[from..][0..n]}));
+                }
+            }
+        }
+        for (cmd.words) |w| for (w.parts) |part| {
+            if (part != .text or part.text.quoted) continue;
+            const t = part.text.s;
+            const at = std.mem.indexOfScalar(u8, t, '$') orelse continue;
+            if (at + 1 >= t.len) continue;
+            const c = t[at + 1];
+            const hint: []const u8 = switch (c) {
+                '1'...'9' => mem.print("a script's arguments are `args`: `${{args[{d}]}}`", .{c - '1'}),
+                '@', '*' => "all of a script's arguments are `@args`",
+                '#' => "the number of arguments is `${len(args)}`",
+                '?' => "a command's status is `status(cmd)`; a failed command also raises CommandError",
+                '$' => "the shell's process id is `${sys.pid()}`",
+                else => continue,
+            };
+            r.warn(w.span, "`${c}` is not a variable in dksh", .{c});
+            r.mark(.positional_parameter, hint);
+        };
+        // `echo name` where `name` is a variable of this script.
+        if (cmd.words.len != 2) return;
+        const first = cmd.words[0];
+        const second = cmd.words[1];
+        if (first.parts.len != 1 or first.parts[0] != .text or !std.mem.eql(u8, first.parts[0].text.s, "echo")) return;
+        if (second.parts.len != 1 or second.parts[0] != .text or second.parts[0].text.quoted) return;
+        const name = second.parts[0].text.s;
+        for (r.scopes.items) |scope| {
+            if (!scope.variables.contains(name)) continue;
+            r.warn(second.span, "this prints the word `{s}`, not the variable", .{name});
+            r.mark(.echo_variable_name, mem.print("write `echo ${s}`, or `echo \"{s}\"` to mean the word", .{ name, name }));
+            return;
+        }
     }
 
     fn known(r: *Resolver, name: []const u8) bool {
@@ -186,6 +251,7 @@ const Resolver = struct {
             .var_decl => |d| {
                 r.expr(d.init);
                 r.declare(d.name, s.span);
+                r.scopes.items[r.scopes.items.len - 1].variables.put(mem.gpa, d.name, {}) catch oom();
                 if (r.enumOfMember(d.init)) |en| {
                     if (d.is_const or !r.assigned.contains(d.name)) {
                         r.scopes.items[r.scopes.items.len - 1].types.put(mem.gpa, d.name, .{ .enum_value = en }) catch oom();
@@ -327,6 +393,7 @@ const Resolver = struct {
 
     fn pipeline(r: *Resolver, p: ast.Pipeline) void {
         for (p.cmds) |c| {
+            r.habits(c);
             for (c.words) |w| r.word(w);
             for (c.redirs) |rd| if (rd.target) |t| r.word(t);
             for (c.assigns) |a| r.word(a.value);
@@ -355,7 +422,17 @@ const Resolver = struct {
                 } else if (!r.known(name)) {
                     if (builtins.renamed(name)) |new| {
                         r.err(e.span, "`{s}` is now `{s}`", .{ name, new });
-                    } else r.err(e.span, "undefined variable `{s}`", .{name});
+                        r.mark(.renamed_function, mem.print("write `{s}`", .{new}));
+                    } else {
+                        r.err(e.span, "undefined variable `{s}`", .{name});
+                        var near: hints.Nearest = .{ .name = name };
+                        for (r.scopes.items) |scope| {
+                            var it = scope.visible.keyIterator();
+                            while (it.next()) |k| near.add(k.*);
+                        }
+                        for (builtins.nativeNames()) |n| near.add(n.name);
+                        r.mark(.undefined_name, if (near.get()) |n| mem.print("there is a similar name: `{s}`", .{n}) else "");
+                    }
                 }
             },
             .array => |items| for (items) |i| r.expr(i),

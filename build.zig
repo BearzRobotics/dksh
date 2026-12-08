@@ -51,9 +51,13 @@ pub fn build(b: *std.Build) void {
     // The examples in the embedded help must print what they say.
     const examples = b.addSystemCommand(&.{"tests/help_examples.py"});
     examples.addArtifactArg(exe);
-    const spec_step = b.step("spec", "Run the golden tests and the help examples");
+    // Every `help:` line must name something that works.
+    const hint_tests = b.addSystemCommand(&.{"tests/hints.py"});
+    hint_tests.addArtifactArg(exe);
+    const spec_step = b.step("spec", "Run the golden tests, the help examples and the hint tests");
     spec_step.dependOn(&spec.step);
     spec_step.dependOn(&examples.step);
+    spec_step.dependOn(&hint_tests.step);
     const cli = b.addSystemCommand(&.{"tests/cli_options.sh"});
     cli.addArtifactArg(exe);
     cli.step.dependOn(b.getInstallStep());

@@ -1,5 +1,6 @@
-error: `total` is not declared; use `var total = 5`
+error[E0003]: `total` is not declared; use `var total = 5`
  --> err_undeclared_assign.dksh:2:1
   |
 2 | total = 5
   | ^
+more: dksh --explain E0003

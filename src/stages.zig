@@ -153,6 +153,8 @@ pub fn explain(ip: *Interp, decl: *const ast.FnDecl, item: Value) void {
                 const name = path[0 .. (parts.index orelse path.len + 1) - 1];
                 const about = if (hint.len > 0) hint else mem.print(" (it has: {s})", .{fieldsText(where)});
                 ip.err.message = mem.print("no field `{s}` in this record{s}: {s}", .{ name, about, ip.err.message });
+                ip.err.code = .missing_field;
+                ip.err.hint = "";
                 return;
             };
         }

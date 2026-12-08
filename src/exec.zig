@@ -12,6 +12,7 @@ const source = @import("source.zig");
 const signals = @import("signals.zig");
 const value = @import("value.zig");
 const builtins = @import("builtins.zig");
+const hints = @import("hints.zig");
 const jobs = @import("jobs.zig");
 const structured = @import("structured.zig");
 const feed = @import("feed.zig");
@@ -28,16 +29,26 @@ fn argString(ip: *Interp, v: Value, span: Span) Error![]const u8 {
     return switch (v) {
         .str => |s| s,
         .int, .float, .bool_, .datetime => value.toDisplayString(v),
-        .array => ip.raise(span, "an array cannot be used as one argument; use @name to splice it", .{}),
+        .array => ip.raiseHint(.array_argument, spliceHint(span), span, "an array cannot be used as one argument; use @name to splice it", .{}),
         .null_ => ip.raise(span, "null cannot be used as an argument", .{}),
         else => ip.raise(span, "{s} cannot be used as an argument", .{v.typeName()}),
     };
 }
 
+/// `$files` was a list: show `@files`.
+fn spliceHint(span: Span) []const u8 {
+    const src = source.get(span.file).text;
+    if (span.end > src.len or span.start >= span.end) return "";
+    const text = src[span.start..span.end];
+    if (text.len < 2 or text[0] != '$') return "";
+    for (text[1..]) |c| if (!(std.ascii.isAlphanumeric(c) or c == '_')) return "";
+    return mem.print("write `@{s}`", .{text[1..]});
+}
+
 fn lookupCmdVar(ip: *Interp, name: []const u8, env: *Env, span: Span) Error!Value {
     if (env.lookup(name)) |v| return v.value;
     if (ip.env_map.get(name)) |v| return v;
-    return ip.raise(span, "undefined variable `{s}`", .{name});
+    return ip.raiseUndefined(name, env, span);
 }
 
 fn appendEscaped(pat: *std.ArrayList(u8), s: []const u8) void {
@@ -377,7 +388,8 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
         if (std.mem.indexOfScalar(u8, name, '/') != null and sys.kindOf(mem.gpa, name) != .none) {
             return ip.raiseCommand(cmd.words[0].span, 126, argv.items, "permission denied: {s}", .{name});
         }
-        return ip.raiseCommand(cmd.words[0].span, 127, argv.items, "command not found: {s}", .{name});
+        ip.raiseCommand(cmd.words[0].span, 127, argv.items, "command not found: {s}", .{name}) catch {};
+        return ip.mark(missingHint(ip, cmd, argv.items, env));
     }
     if (ip.trace) traceCommand(ip, cmd.span, sets, argv.items);
     return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs, .sets = sets };
@@ -666,6 +678,22 @@ pub const Spawned = struct {
     runs: []const []const []const u8 = &.{},
 };
 
+fn missingHint(ip: *Interp, cmd: ast.Command, argv: []const []const u8, env: *Env) hints.Hint {
+    if (cmd.words.len > 0) {
+        for (cmd.words[0].parts) |part| {
+            if (part != .cmd_sub) continue;
+            return .{ .code = .substitution_as_command, .text = "the output of `$( )` was run as a command; write `echo` before it to see it, or `var x = ` to keep it" };
+        }
+    }
+    var functions: std.ArrayList([]const u8) = .empty;
+    var at: ?*Env = env;
+    while (at) |e| : (at = e.parent) {
+        for (e.entries()) |v| if (v.slot.value == .func) functions.append(mem.gpa, v.name) catch break;
+    }
+    const path = if (ip.env_map.get("PATH")) |p| (if (p == .str) p.str else "") else "";
+    return hints.missingCommand(argv, functions.items, path);
+}
+
 /// A bare word before `|>` is a program, whatever else has that name.
 fn hintSource(ip: *Interp, cmd: ast.Command, env: *Env) Error!void {
     if (cmd.words.len == 0 or cmd.words[0].parts.len != 1) return;
@@ -691,7 +719,8 @@ pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sy
         stages[i] = try prepare(ip, c, env, true, i + 1 == cmds.len or (fed and i == 0));
         if (stages[i].target == .missing) {
             for (stages[0 .. i + 1]) |st| closeRedirs(st.redirs);
-            return ip.raiseCommand(c.span, 127, stages[i].argv, "command not found: {s}", .{stages[i].argv[0]});
+            ip.raiseCommand(c.span, 127, stages[i].argv, "command not found: {s}", .{stages[i].argv[0]}) catch {};
+            return ip.mark(missingHint(ip, c, stages[i].argv, env));
         }
     }
 

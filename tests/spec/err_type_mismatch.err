@@ -1,5 +1,7 @@
-error: cannot apply `+` to string and int
+error[E0008]: cannot apply `+` to string and int
  --> err_type_mismatch.dksh:1:7
   |
 1 | print("5" + 1)
   |       ^^^^^^^
+help: join text with `"${...}"` or `str(x)`; to add numbers, convert with `int(x)`
+more: dksh --explain E0008

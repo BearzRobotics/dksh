@@ -9,6 +9,7 @@ standard input and a minimal environment whose HOME is that directory.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,26 @@ for e in entries:
     if not e["example"]:
         continue
     ran += 1
+    if e["kind"] == "code":
+        # The failing example raises exactly this code; the fixed one runs.
+        for text, wanted in ((e["example"], True), (e["fix"], False)):
+            with tempfile.TemporaryDirectory() as tmp:
+                with open(os.path.join(tmp, "example.dksh"), "w") as f:
+                    f.write(text + "\n")
+                env = {"PATH": "/usr/bin:/bin", "HOME": tmp, "XDG_STATE_HOME": tmp, "LC_ALL": "C.UTF-8"}
+                r = subprocess.run([dksh, "example.dksh"], cwd=tmp, env=env, capture_output=True,
+                                   text=True, stdin=subprocess.DEVNULL, timeout=20)
+                codes = sorted(set(re.findall(r"^(?:error|warning)\[(E\d+)\]", r.stderr, re.M)))
+                if wanted:
+                    ok = codes == [e["name"]] and (r.returncode == 0) == e["warning"]
+                else:
+                    ok = codes == [] and r.returncode == 0
+                if not ok:
+                    failed += 1
+                    which = "failing" if wanted else "fixed"
+                    print(f"FAIL code {e['name']} ({which}): status {r.returncode} codes {codes}\n  {r.stderr[:400]!r}")
+                    break
+        continue
     with tempfile.TemporaryDirectory() as tmp:
         tmp = os.path.realpath(tmp)
         script = os.path.join(tmp, "example.dksh")

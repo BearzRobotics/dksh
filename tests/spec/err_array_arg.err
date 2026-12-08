@@ -1,5 +1,7 @@
-error: an array cannot be used as one argument; use @name to splice it
+error[E0010]: an array cannot be used as one argument; use @name to splice it
  --> err_array_arg.dksh:2:6
   |
 2 | echo $list
   |      ^^^^^
+help: write `@list`
+more: dksh --explain E0010

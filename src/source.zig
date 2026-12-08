@@ -167,6 +167,11 @@ fn columns(text: []const u8) usize {
 
 /// Render a diagnostic in the format shown in SPEC 5.8.
 pub fn render(severity: []const u8, message: []const u8, span: ast.Span) []u8 {
+    return renderHint(severity, message, span, null, "");
+}
+
+/// `render` with an error code and a `help:` line.
+pub fn renderHint(severity: []const u8, message: []const u8, span: ast.Span, code: ?[]const u8, hint: []const u8) []u8 {
     const f = get(span.file);
     const loc = locate(span);
     const paint: Paint = .{ .on = useColor() };
@@ -175,6 +180,7 @@ pub fn render(severity: []const u8, message: []const u8, span: ast.Span) []u8 {
     const pad = digits(loc.line);
     paint.put(&out, mark);
     out.appendSlice(mem.gpa, severity) catch {};
+    if (code) |c| out.print(mem.gpa, "[{s}]", .{c}) catch {};
     paint.end(&out);
     paint.put(&out, bold);
     out.appendSlice(mem.gpa, ": ") catch {};
@@ -219,6 +225,19 @@ pub fn render(severity: []const u8, message: []const u8, span: ast.Span) []u8 {
     out.appendNTimes(mem.gpa, '^', @max(len, 1)) catch {};
     paint.end(&out);
     out.append(mem.gpa, '\n') catch {};
+    if (hint.len > 0) {
+        paint.put(&out, bold);
+        out.appendSlice(mem.gpa, "help: ") catch {};
+        paint.end(&out);
+        printable(&out, hint, false);
+        out.append(mem.gpa, '\n') catch {};
+    }
+    if (code) |c| {
+        paint.put(&out, dim);
+        out.print(mem.gpa, "more: dksh --explain {s}", .{c}) catch {};
+        paint.end(&out);
+        out.append(mem.gpa, '\n') catch {};
+    }
     return out.items;
 }
 

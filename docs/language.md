@@ -1310,6 +1310,41 @@ In a script:
 - at the interactive prompt, errors are reported and the prompt returns; the
   shell never exits because a command failed.
 
+### Error codes and help
+
+Common mistakes carry a code, and a `help:` line when the fix is likely:
+
+```
+error[E0004]: command not found: ehco
+ --> deploy.dksh:3:1
+  |
+3 | ehco starting
+  | ^^^^
+help: there is a command with a similar name: `echo`
+more: dksh --explain E0004
+```
+
+`dksh --explain E0004` (or `help E0004`) shows the cause, a failing example and
+the fixed one. A script reads the code from `e.errorCode`, which is `null` for
+errors that have none, including those raised with `error()`.
+
+Coming from bash, these are caught and answered:
+
+| You typed | dksh |
+|---|---|
+| `if [ -f x ]; then ...; fi` | `if [ -f x ] { ... }` |
+| `for f in a b; do ...; done` | `for (f in ["a", "b"]) { ... }` |
+| `function f() { }`, `f() { }` | `fn f() { }` |
+| `case $x in ... esac` | `switch (x) { ... }` |
+| `x=1` | `var x = 1` |
+| `export A=1`, `unset A` | `env.A = "1"`, `env.A = null` |
+| `$((1 + 2))` | `${1 + 2}` |
+| `${A:-x}` | `${env.A orelse "x"}` |
+| `<<EOF` | `<<< """..."""` |
+| `>&2` | `printErr("...")` |
+| `` `cmd` `` (warning) | `$(cmd)` |
+| `$1`, `$@`, `$#` (warning) | `${args[0]}`, `@args`, `${len(args)}` |
+
 ### try / catch / finally
 
 ```dksh

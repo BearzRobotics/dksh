@@ -7,6 +7,8 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const source = @import("source.zig");
 const parser = @import("parser.zig");
+const hints = @import("hints.zig");
+const helpdata = @import("helpdata.zig");
 const resolver = @import("resolver.zig");
 const value = @import("value.zig");
 const exec = @import("exec.zig");
@@ -42,6 +44,9 @@ pub const ErrInfo = struct {
     path: []const u8 = "",
     /// The error object, when there already is one.
     object: ?*value.Object = null,
+    /// The error code and `help:` line, when it is a known mistake.
+    code: ?hints.Code = null,
+    hint: []const u8 = "",
 };
 
 const prelude =
@@ -51,6 +56,7 @@ const prelude =
     \\    var line = 0
     \\    var column = 0
     \\    var stack = []
+    \\    var errorCode = null
     \\    fn init(message = "") { self.message = message }
     \\}
     \\class CommandError extends Error {
@@ -171,6 +177,43 @@ pub const Interp = struct {
         return error.Raise;
     }
 
+    /// `raise` for a known mistake.
+    pub fn raiseHint(ip: *Interp, code: hints.Code, hint: []const u8, span: Span, comptime fmt: []const u8, args: anytype) Error {
+        ip.raise(span, fmt, args) catch {};
+        ip.err.code = code;
+        ip.err.hint = hint;
+        return error.Raise;
+    }
+
+    /// Give the pending error its code and `help:` line.
+    pub fn mark(ip: *Interp, h: hints.Hint) Error {
+        ip.err.code = h.code;
+        ip.err.hint = h.text;
+        return error.Raise;
+    }
+
+    /// A name that is not there: moved, misspelt or never declared.
+    pub fn raiseUndefined(ip: *Interp, name: []const u8, env: *Env, span: Span) Error {
+        if (builtins.renamed(name)) |new| return ip.raiseHint(.renamed_function, mem.print("write `{s}`", .{new}), span, "`{s}` is now `{s}`", .{ name, new });
+        var near: hints.Nearest = .{ .name = name };
+        var at: ?*Env = env;
+        while (at) |e| : (at = e.parent) {
+            for (e.entries()) |v| near.add(v.name);
+        }
+        for (builtins.nativeNames()) |n| near.add(n.name);
+        const hint = if (near.get()) |n| mem.print("there is a similar name: `{s}`", .{n}) else "";
+        return ip.raiseHint(.undefined_name, hint, span, "undefined variable `{s}`", .{name});
+    }
+
+    fn notBool(ip: *Interp, span: Span, v: Value) Error {
+        const hint = switch (v) {
+            .int, .float => "compare it, such as `!= 0`",
+            .str => "compare it, such as `!= \"\"`",
+            else => "",
+        };
+        return ip.raiseHint(.condition_not_bool, hint, span, "condition must be a bool, got {s}", .{v.typeName()});
+    }
+
     /// A command failed, with this exit status.
     pub fn raiseCommand(ip: *Interp, span: Span, status: i64, argv: []const []const u8, comptime fmt: []const u8, args: anytype) Error {
         ip.err = .{ .message = mem.print(fmt, args), .status = status, .span = span, .stack = ip.stackNow(), .kind = .command, .argv = argv };
@@ -210,7 +253,8 @@ pub const Interp = struct {
 
     /// Print the pending error in the SPEC 5.8 format to standard error.
     pub fn report(ip: *Interp) void {
-        sys.write(2, source.render("error", ip.err.message, ip.err.span));
+        const code: ?[]const u8 = if (ip.err.code) |c| hints.codeText(c) else null;
+        sys.write(2, source.renderHint("error", ip.err.message, ip.err.span, code, ip.err.hint));
         if (ip.err.stack.len > 0) sys.write(2, source.renderStack(ip.err.stack));
     }
 
@@ -230,8 +274,8 @@ pub const Interp = struct {
         };
         const diags = resolver.resolve(prog.stmts);
         if (diags.len > 0) {
-            for (diags) |d| if (!d.warning) sys.write(2, source.render("error", d.message, d.span));
-            for (diags) |d| if (d.warning) sys.write(2, source.render("warning", d.message, d.span));
+            for (diags) |d| if (!d.warning) resolver.report(d);
+            for (diags) |d| if (d.warning) resolver.report(d);
             for (diags) |d| if (!d.warning) return 2;
         }
         debug.loaded(ip, prog.stmts, prog.file);
@@ -253,7 +297,7 @@ pub const Interp = struct {
         };
         var bad = false;
         for (resolver.resolve(prog.stmts)) |d| {
-            sys.write(2, source.render(if (d.warning) "warning" else "error", d.message, d.span));
+            resolver.report(d);
             if (!d.warning) bad = true;
         }
         if (bad) return 2;
@@ -422,7 +466,7 @@ pub const Interp = struct {
         switch (c) {
             .expr => |e| {
                 const v = try ip.eval(e, env);
-                if (v != .bool_) return ip.raise(e.span, "condition must be a bool, got {s}", .{v.typeName()});
+                if (v != .bool_) return ip.notBool(e.span, v);
                 return v.bool_;
             },
             .cmd => |cl| return (try exec.runCommandList(ip, cl, env, false)) == 0,
@@ -496,7 +540,7 @@ pub const Interp = struct {
             .var_decl => |d| {
                 const v = try ip.eval(d.init, env);
                 if (env.local(d.name) != null) {
-                    return ip.raise(s.span, "`{s}` is already declared in this scope", .{d.name});
+                    return ip.raiseHint(.already_declared, mem.print("to change it, drop `var`: `{s} = ...`", .{d.name}), s.span, "`{s}` is already declared in this scope", .{d.name});
                 }
                 ip.declare(env, d.name, v, d.is_const);
             },
@@ -647,6 +691,7 @@ pub const Interp = struct {
         setField(obj, "file", Value.newStr(source.get(ip.err.span.file).name));
         setField(obj, "line", .{ .int = loc.line });
         setField(obj, "column", .{ .int = loc.col });
+        setField(obj, "errorCode", if (ip.err.code) |c| Value.newStr(hints.codeText(c)) else .null_);
         const stack = Value.newArray();
         var i = ip.err.stack.len;
         while (i > 0) {
@@ -706,8 +751,8 @@ pub const Interp = struct {
     fn store(ip: *Interp, target: *Expr, v: Value, env: *Env) Error!void {
         switch (target.kind) {
             .ident => |name| {
-                const slot = env.lookup(name) orelse return ip.raise(target.span, "`{s}` is not declared; use `var {s} = ...`", .{ name, name });
-                if (slot.is_const) return ip.raise(target.span, "cannot assign to constant `{s}`", .{name});
+                const slot = env.lookup(name) orelse return ip.raiseHint(.assign_undeclared, "", target.span, "`{s}` is not declared; use `var {s} = ...`", .{ name, name });
+                if (slot.is_const) return ip.raiseHint(.assign_constant, "declare it with `var` if it has to change", target.span, "cannot assign to constant `{s}`", .{name});
                 slot.value = v;
             },
             .member => |m| {
@@ -751,7 +796,7 @@ pub const Interp = struct {
         if (idx != .int) return ip.raise(span, "index must be an int, got {s}", .{idx.typeName()});
         var i = idx.int;
         if (i < 0) i += @intCast(len);
-        if (i < 0 or i >= len) return ip.raise(span, "index {d} out of range (length {d})", .{ idx.int, len });
+        if (i < 0 or i >= len) return ip.raiseHint(.index_range, "", span, "index {d} out of range (length {d})", .{ idx.int, len });
         return @intCast(i);
     }
 
@@ -771,7 +816,7 @@ pub const Interp = struct {
         if (items.len != u.names.len) return ip.raise(s.span, "cannot unpack {d} item(s) into {d} name(s)", .{ items.len, u.names.len });
         for (u.names, items) |name, item| {
             if (std.mem.eql(u8, name, "_")) continue;
-            if (env.local(name) != null) return ip.raise(s.span, "`{s}` is already declared in this scope", .{name});
+            if (env.local(name) != null) return ip.raiseHint(.already_declared, "", s.span, "`{s}` is already declared in this scope", .{name});
             ip.declare(env, name, item, u.is_const);
         }
     }
@@ -908,7 +953,7 @@ pub const Interp = struct {
         const diags = resolver.resolve(prog.stmts);
         var bad = false;
         for (diags) |d| if (!d.warning) {
-            sys.write(2, source.render("error", d.message, d.span));
+            resolver.report(d);
             bad = true;
         };
         if (bad) return ip.raise(s.span, "module \"{s}\" has errors", .{path});
@@ -982,8 +1027,7 @@ pub const Interp = struct {
         if (env.lookup(name)) |v| return v.value;
         if (builtins.find(name)) |n| return .{ .native = n };
         if (builtins.findGroup(name)) |g| return .{ .group = g };
-        if (builtins.renamed(name)) |new| return ip.raise(span, "`{s}` is now `{s}`", .{ name, new });
-        return ip.raise(span, "undefined variable `{s}`", .{name});
+        return ip.raiseUndefined(name, env, span);
     }
 
     pub fn eval(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
@@ -1013,7 +1057,7 @@ pub const Interp = struct {
             .binary => |b| return ip.evalBinary(e, b, env),
             .ternary => |t| {
                 const c = try ip.eval(t.c, env);
-                if (c != .bool_) return ip.raise(t.c.span, "condition must be a bool, got {s}", .{c.typeName()});
+                if (c != .bool_) return ip.notBool(t.c.span, c);
                 return ip.eval(if (c.bool_) t.a else t.b, env);
             },
             .call => |c| return ip.evalCall(e, c.callee, c.args, env),
@@ -1154,7 +1198,7 @@ pub const Interp = struct {
         while (true) {
             if (f.cond) |c| {
                 const v = try ip.eval(c, scope);
-                if (v != .bool_) return ip.raise(c.span, "condition must be a bool, got {s}", .{v.typeName()});
+                if (v != .bool_) return ip.notBool(c.span, v);
                 if (!v.bool_) break;
             }
             var brk = false;
@@ -1255,7 +1299,11 @@ pub const Interp = struct {
         // The fallback is only evaluated when it is needed.
         if (b.op == .orelse_) return if (l == .null_) ip.eval(b.r, env) else l;
         const r = try ip.eval(b.r, env);
-        return ip.binaryOp(b.op, l, r, e.span);
+        return ip.binaryOp(b.op, l, r, e.span) catch |err| {
+            ip.missingKey(b.l, l, env);
+            ip.missingKey(b.r, r, env);
+            return err;
+        };
     }
 
     noinline fn evalIndex(ip: *Interp, e: *const Expr, ix: anytype, env: *Env) Error!Value {
@@ -1324,7 +1372,27 @@ pub const Interp = struct {
                 return ip.raise(e.span, "a variable named `{s}` hides the built-in group of that name", .{obj_expr.kind.ident});
             },
         }
-        return ip.getMember(obj, name, e.span);
+        return ip.getMember(obj, name, e.span) catch |err| {
+            if (err == error.Raise and ip.err.code == .no_members and obj_expr.kind == .ident) {
+                ip.err.hint = hints.method(obj_expr.kind.ident, name);
+            }
+            return err;
+        };
+    }
+
+    /// An operator failed over a null that came from a key a map lacks.
+    fn missingKey(ip: *Interp, e: *const Expr, v: Value, env: *Env) void {
+        if (v != .null_ or e.kind != .member or e.kind.member.obj.kind != .ident) return;
+        const object = e.kind.member.obj.kind.ident;
+        // The item of a stage has its own explanation (stages.zig).
+        if (std.mem.eql(u8, object, structured.item_name)) return;
+        const slot = env.lookup(object) orelse return;
+        if (slot.value != .map or slot.value.map.get(e.kind.member.name) != null) return;
+        const name = e.kind.member.name;
+        var near: hints.Nearest = .{ .name = name };
+        for (slot.value.map.m.keys()) |k| near.add(k);
+        ip.err.code = .missing_field;
+        ip.err.hint = if (near.get()) |n| mem.print("`{s}` has no field `{s}`; there is `{s}`", .{ object, name, n }) else mem.print("`{s}` has no field `{s}`", .{ object, name });
     }
 
     pub fn getMember(ip: *Interp, obj: Value, name: []const u8, span: Span) Error!Value {
@@ -1352,7 +1420,10 @@ pub const Interp = struct {
                     bound.self_obj = o;
                     return .{ .func = bound };
                 }
-                return ip.raise(span, "{s} has no field or method `{s}`", .{ o.class.name, name });
+                var near: hints.Nearest = .{ .name = name };
+                for (o.fields.keys()) |k| near.add(k);
+                const hint = if (near.get()) |n| mem.print("there is a field with a similar name: `{s}`", .{n}) else "";
+                return ip.raiseHint(.missing_field, hint, span, "{s} has no field or method `{s}`", .{ o.class.name, name });
             },
             .regex => {
                 if (builtins.findRegexMethod(name)) |n| {
@@ -1362,7 +1433,7 @@ pub const Interp = struct {
                 }
                 return ip.raise(span, "regex has no method `{s}`", .{name});
             },
-            else => return ip.raise(span, "{s} has no members", .{obj.typeName()}),
+            else => return ip.raiseHint(.no_members, "", span, "{s} has no members", .{obj.typeName()}),
         }
     }
 
@@ -1460,7 +1531,7 @@ pub const Interp = struct {
             .func => |fun| return ip.callScript(fun, fun.self_obj, args, span),
             .native => |n| {
                 if (args.len < n.min_args or args.len > n.max_args) {
-                    return ip.raise(span, "{s}() takes {s} argument(s), got {d}", .{ n.name, arityText(n.min_args, n.max_args), args.len });
+                    return ip.raiseHint(.argument_count, usageHint(n.name), span, "{s}() takes {s} argument(s), got {d}", .{ n.name, arityText(n.min_args, n.max_args), args.len });
                 }
                 return n.call(ip, args, span);
             },
@@ -1469,7 +1540,7 @@ pub const Interp = struct {
                 full[0] = b.recv;
                 @memcpy(full[1..], args);
                 if (args.len < b.native.min_args - 1 or args.len > b.native.max_args - 1) {
-                    return ip.raise(span, "{s}() takes {s} argument(s), got {d}", .{ b.native.name, arityText(b.native.min_args - 1, b.native.max_args - 1), args.len });
+                    return ip.raiseHint(.argument_count, "", span, "{s}() takes {s} argument(s), got {d}", .{ b.native.name, arityText(b.native.min_args - 1, b.native.max_args - 1), args.len });
                 }
                 return b.native.call(ip, full, span);
             },
@@ -1488,6 +1559,24 @@ pub const Interp = struct {
         return mem.print("{d} to {d}", .{ min, max });
     }
 
+    /// How a function was declared, for the argument count error.
+    fn signature(name: []const u8, params: []const ast.Param) []const u8 {
+        var o: std.ArrayList(u8) = .empty;
+        o.print(mem.gpa, "it is declared as `{s}(", .{name}) catch {};
+        for (params, 0..) |p, i| {
+            o.print(mem.gpa, "{s}{s}{s}{s}", .{ if (i > 0) ", " else "", if (p.rest) "..." else "", p.name, if (p.default != null) " = ..." else "" }) catch {};
+        }
+        o.appendSlice(mem.gpa, ")`") catch {};
+        return o.items;
+    }
+
+    fn usageHint(name: []const u8) []const u8 {
+        for (helpdata.entries) |e| {
+            if (e.kind == .function and std.mem.eql(u8, e.name, name) and e.usage.len > 0) return mem.print("usage: `{s}`", .{e.usage});
+        }
+        return "";
+    }
+
     pub fn callFunc(ip: *Interp, f: *value.Func, self_obj: ?*value.Object, args: []const Value, span: Span) Error!Value {
         // The shell itself calls hooks with no span: point at the function.
         const at = if (span.end == 0) f.decl.span else span;
@@ -1501,7 +1590,7 @@ pub const Interp = struct {
         if (args.len < required or (!has_rest and args.len > params.len)) {
             const name = if (f.decl.name.len > 0) f.decl.name else "function";
             const wanted = if (has_rest) mem.print("at least {d}", .{required}) else if (required == params.len) mem.print("{d}", .{required}) else mem.print("{d} to {d}", .{ required, params.len });
-            return ip.raise(at, "{s} expects {s} argument(s), got {d}", .{ name, wanted, args.len });
+            return ip.raiseHint(.argument_count, signature(name, all), at, "{s} expects {s} argument(s), got {d}", .{ name, wanted, args.len });
         }
         if (ip.depth >= max_depth) return ip.raise(at, "stack overflow: calls nested more than {d} deep", .{max_depth});
         if (@frameAddress() < ip.stack_floor) return ip.raise(at, "stack overflow: out of stack space after {d} nested calls", .{ip.depth});
@@ -1694,7 +1783,10 @@ pub const Interp = struct {
             .mod => "%",
             else => "?",
         };
-        return ip.raise(span, "cannot apply `{s}` to {s} and {s}", .{ sym, l.typeName(), r.typeName() });
+        const text = l == .str or r == .str;
+        const other: Value = if (l == .str) r else l;
+        const hint = if (!text or other == .null_) "" else if (op == .add) "join text with `\"${...}\"` or `str(x)`; to add numbers, convert with `int(x)`" else "convert text with `int(x)` or `float(x)`";
+        return ip.raiseHint(.operand_types, hint, span, "cannot apply `{s}` to {s} and {s}", .{ sym, l.typeName(), r.typeName() });
     }
 
     var regex_cache: std.StringHashMapUnmanaged(*regex.Regex) = .empty;
@@ -1708,5 +1800,14 @@ pub const Interp = struct {
 };
 
 pub fn reportParse(_: parser.ParseError) void {
-    sys.write(2, source.render("error", parser.diag.message, parser.diag.span));
+    const d = parser.diag;
+    var code: ?[]const u8 = null;
+    var hint: []const u8 = "";
+    if (d.code) |c| {
+        code = hints.codeText(c);
+    } else if (hints.parse(source.get(d.span.file).text, d.span.start, d.message)) |h| {
+        code = hints.codeText(h.code);
+        hint = h.text;
+    }
+    sys.write(2, source.renderHint("error", d.message, d.span, code, hint));
 }

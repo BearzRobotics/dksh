@@ -1,5 +1,7 @@
-error: f expects at least 1 argument(s), got 0
+error[E0007]: f expects at least 1 argument(s), got 0
  --> err_rest_arity.dksh:2:1
   |
 2 | f()
   | ^^^
+help: it is declared as `f(a, ...b)`
+more: dksh --explain E0007

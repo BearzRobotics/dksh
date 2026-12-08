@@ -1,5 +1,7 @@
-error: condition must be a bool, got int
+error[E0009]: condition must be a bool, got int
  --> err_condition_type.dksh:1:5
   |
 1 | if (1) { print("yes") }
   |     ^
+help: compare it, such as `!= 0`
+more: dksh --explain E0009

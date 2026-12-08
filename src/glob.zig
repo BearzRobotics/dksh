@@ -12,7 +12,9 @@ pub fn isMagic(comp: []const u8) bool {
     while (i < comp.len) : (i += 1) {
         switch (comp[i]) {
             '\\' => i += 1,
-            '*', '?', '[' => return true,
+            '*', '?' => return true,
+            // A `[` with no `]` after it is itself, so the `[` command works.
+            '[' => if (std.mem.indexOfScalarPos(u8, comp, i + 1, ']') != null) return true,
             else => {},
         }
     }

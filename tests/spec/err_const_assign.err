@@ -1,5 +1,7 @@
-error: cannot assign to constant `limit`
+error[E0006]: cannot assign to constant `limit`
  --> err_const_assign.dksh:2:1
   |
 2 | limit = 11
   | ^^^^^
+help: declare it with `var` if it has to change
+more: dksh --explain E0006

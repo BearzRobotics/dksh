@@ -1,5 +1,6 @@
-error: undefined variable `missing`
+error[E0001]: undefined variable `missing`
  --> err_undefined_var.dksh:2:11
   |
 2 | print(a + missing)
   |           ^^^^^^^
+more: dksh --explain E0001

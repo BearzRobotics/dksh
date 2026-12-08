@@ -1,7 +1,9 @@
 # Plan: errors, tracing, debugging, flowcharts
 
-Written 2026-12-07. Done: section 1 (except naming `|>` stages), sections 3 and
-4. The rest is not implemented.
+Written 2026-12-07. Done: section 1 (except naming `|>` stages) and sections 2
+to 4. The flowchart is not implemented. For section 2, the codes are listed in
+`src/helpdata.zig`, the hints are made in `src/hints.zig`, and `tests/hints.py`
+applies each suggested replacement and runs it.
 
 ## What the owner asked for
 
