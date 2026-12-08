@@ -46,9 +46,32 @@ pub const Map = struct {
 
 pub const Var = struct { value: Value, is_const: bool };
 
+/// One scope. Most hold a parameter or two, so the names sit in the scope
+/// itself and are searched in order; only a large scope builds an index.
+/// A `*Var` stays good until the next `declare` in the same scope.
 pub const Env = struct {
-    vars: std.StringHashMapUnmanaged(Var) = .empty,
     parent: ?*Env = null,
+    len: u32 = 0,
+    /// Used once there are more names than `small` holds.
+    more: []Entry = &.{},
+    index: ?*std.StringHashMapUnmanaged(u32) = null,
+    small: [inline_names]Entry = undefined,
+
+    /// `self`, its class and one argument fit without a second allocation.
+    const inline_names = 3;
+    /// Beyond this many names, search by hash.
+    const index_after = 12;
+
+    pub const Entry = struct { name: []const u8, slot: Var };
+
+    /// Names are short and mostly differ at once, so compare them in place.
+    inline fn sameName(a: []const u8, b: []const u8) bool {
+        if (a.len != b.len) return false;
+        for (a, b) |x, y| {
+            if (x != y) return false;
+        }
+        return true;
+    }
 
     pub fn create(parent: ?*Env) *Env {
         const e = mem.gpa.create(Env) catch @panic("out of memory");
@@ -56,14 +79,53 @@ pub const Env = struct {
         return e;
     }
 
+    /// The names declared directly here, in the order they were declared.
+    pub fn entries(self: *Env) []Entry {
+        return if (self.more.len != 0) self.more[0..self.len] else self.small[0..self.len];
+    }
+
+    /// The variable called `name` in this scope only.
+    pub fn local(self: *Env, name: []const u8) ?*Var {
+        if (self.index) |index| {
+            const i = index.get(name) orelse return null;
+            return &self.more[i].slot;
+        }
+        for (self.entries()) |*e| {
+            if (sameName(e.name, name)) return &e.slot;
+        }
+        return null;
+    }
+
     pub fn declare(self: *Env, name: []const u8, v: Value, is_const: bool) void {
-        self.vars.put(mem.gpa, name, .{ .value = v, .is_const = is_const }) catch @panic("out of memory");
+        if (self.local(name)) |slot| {
+            slot.* = .{ .value = v, .is_const = is_const };
+            return;
+        }
+        const room: usize = if (self.more.len != 0) self.more.len else inline_names;
+        if (self.len == room) {
+            const bigger = mem.gpa.alloc(Entry, room * 2 + 2) catch @panic("out of memory");
+            @memcpy(bigger[0..self.len], self.entries());
+            // Do not keep old values alive through the slots left behind.
+            if (self.more.len == 0) @memset(std.mem.asBytes(&self.small), 0);
+            self.more = bigger;
+        }
+        const i = self.len;
+        self.len += 1;
+        self.entries()[i] = .{ .name = name, .slot = .{ .value = v, .is_const = is_const } };
+        if (self.index) |index| {
+            index.put(mem.gpa, name, i) catch @panic("out of memory");
+        } else if (self.len > index_after) {
+            const index = mem.gpa.create(std.StringHashMapUnmanaged(u32)) catch @panic("out of memory");
+            index.* = .empty;
+            for (self.entries(), 0..) |e, n| index.put(mem.gpa, e.name, @intCast(n)) catch @panic("out of memory");
+            self.index = index;
+        }
     }
 
     pub fn lookup(self: *Env, name: []const u8) ?*Var {
         var e: ?*Env = self;
         while (e) |cur| : (e = cur.parent) {
-            if (cur.vars.getPtr(name)) |v| return v;
+            if (cur.local(name)) |v| return v;
         }
         return null;
     }

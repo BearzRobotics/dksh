@@ -391,7 +391,17 @@ pub const Interp = struct {
     }
 
     pub fn execBlock(ip: *Interp, stmts: []const Stmt, parent: *Env) Error!void {
-        return ip.execStmts(stmts, Env.create(parent));
+        // A block that declares nothing cannot be told from its parent.
+        return ip.execStmts(stmts, if (declares(stmts)) Env.create(parent) else parent);
+    }
+
+    /// Whether running `stmts` can add a name to their scope.
+    fn declares(stmts: []const Stmt) bool {
+        for (stmts) |*s| switch (s.kind) {
+            .var_decl, .unpack, .fn_decl, .class_decl, .enum_decl, .import => return true,
+            .assign, .if_, .while_, .for_in, .for_c, .return_, .yield_, .break_, .continue_, .defer_, .try_, .subshell, .test_, .expr, .show, .command, .block => {},
+        };
+        return false;
     }
 
     fn condTrue(ip: *Interp, c: ast.Cond, env: *Env) Error!bool {
@@ -467,7 +477,7 @@ pub const Interp = struct {
         switch (s.kind) {
             .var_decl => |d| {
                 const v = try ip.eval(d.init, env);
-                if (env.vars.contains(d.name)) {
+                if (env.local(d.name) != null) {
                     return ip.raise(s.span, "`{s}` is already declared in this scope", .{d.name});
                 }
                 ip.declare(env, d.name, v, d.is_const);
@@ -743,7 +753,7 @@ pub const Interp = struct {
         if (items.len != u.names.len) return ip.raise(s.span, "cannot unpack {d} item(s) into {d} name(s)", .{ items.len, u.names.len });
         for (u.names, items) |name, item| {
             if (std.mem.eql(u8, name, "_")) continue;
-            if (env.vars.contains(name)) return ip.raise(s.span, "`{s}` is already declared in this scope", .{name});
+            if (env.local(name) != null) return ip.raise(s.span, "`{s}` is already declared in this scope", .{name});
             ip.declare(env, name, item, u.is_const);
         }
     }
@@ -907,7 +917,7 @@ pub const Interp = struct {
     }
 
     fn export_(ns: *value.Group, menv: *Env, name: []const u8, is_pub: bool) void {
-        const slot = menv.vars.get(name) orelse return;
+        const slot = menv.local(name) orelse return;
         if (is_pub) {
             ns.members.put(mem.gpa, name, slot.value) catch @panic("out of memory");
         } else ns.private.put(mem.gpa, name, {}) catch @panic("out of memory");
@@ -1282,13 +1292,19 @@ pub const Interp = struct {
             bound.self_obj = self_v.value.object;
             return .{ .func = bound };
         }
-        const obj = try ip.eval(obj_expr, env);
+        return ip.memberOf(e, obj_expr, try ip.eval(obj_expr, env), name);
+    }
+
+    /// `obj.name`, where `obj_expr` has already given `obj`.
+    fn memberOf(ip: *Interp, e: *const Expr, obj_expr: *const Expr, obj: Value, name: []const u8) Error!Value {
         // A variable called `path` hides the group; say so rather than
         // "string has no members".
-        if (obj_expr.kind == .ident and builtins.isGroup(obj_expr.kind.ident)) switch (obj) {
+        switch (obj) {
             .group, .map, .object, .enum_type, .regex, .datetime => {},
-            else => return ip.raise(e.span, "a variable named `{s}` hides the built-in group of that name", .{obj_expr.kind.ident}),
-        };
+            else => if (obj_expr.kind == .ident and builtins.isGroup(obj_expr.kind.ident)) {
+                return ip.raise(e.span, "a variable named `{s}` hides the built-in group of that name", .{obj_expr.kind.ident});
+            },
+        }
         return ip.getMember(obj, name, e.span);
     }
 
@@ -1381,18 +1397,48 @@ pub const Interp = struct {
     }
 
     fn evalCall(ip: *Interp, e: *const Expr, callee_e: *Expr, arg_es: []const *Expr, env: *Env) Error!Value {
-        const callee = try ip.eval(callee_e, env);
-        const args = mem.gpa.alloc(Value, arg_es.len) catch @panic("out of memory");
+        var callee: Value = undefined;
+        // `obj.method(...)` is called on `obj` directly, without first making
+        // a bound copy of the method.
+        var method: ?*value.Func = null;
+        var receiver: *value.Object = undefined;
+        if (callee_e.kind == .member and !isSuper(callee_e.kind.member.obj)) {
+            const m = callee_e.kind.member;
+            const obj = try ip.eval(m.obj, env);
+            if (obj == .object and !obj.object.fields.contains(m.name)) {
+                method = obj.object.class.findMethod(m.name);
+                receiver = obj.object;
+            }
+            if (method == null) callee = try ip.memberOf(callee_e, m.obj, obj, m.name);
+        } else callee = try ip.eval(callee_e, env);
+
+        // A script function copies its arguments into its scope, so a few can
+        // stay on the stack. Anything else may keep the slice.
+        var few: [4]Value = undefined;
+        const direct = method != null or callee == .func;
+        const args = if (direct and arg_es.len <= few.len)
+            few[0..arg_es.len]
+        else
+            mem.gpa.alloc(Value, arg_es.len) catch @panic("out of memory");
         for (arg_es, 0..) |a, i| args[i] = try ip.eval(a, env);
+        if (method) |f| return ip.callScript(f, receiver, args, e.span);
         return ip.callValue(callee, args, e.span);
+    }
+
+    fn isSuper(e: *const Expr) bool {
+        return e.kind == .ident and std.mem.eql(u8, e.kind.ident, "super");
+    }
+
+    fn callScript(ip: *Interp, f: *value.Func, self_obj: ?*value.Object, args: []const Value, span: Span) Error!Value {
+        return ip.callFunc(f, self_obj, args, span) catch |e| {
+            if (e == error.Raise and f.decl.item_paths.len > 0 and args.len == 1) stages.explain(ip, f.decl, args[0]);
+            return e;
+        };
     }
 
     pub fn callValue(ip: *Interp, f: Value, args: []const Value, span: Span) Error!Value {
         switch (f) {
-            .func => |fun| return ip.callFunc(fun, fun.self_obj, args, span) catch |e| {
-                if (e == error.Raise and fun.decl.item_paths.len > 0 and args.len == 1) stages.explain(ip, fun.decl, args[0]);
-                return e;
-            },
+            .func => |fun| return ip.callScript(fun, fun.self_obj, args, span),
             .native => |n| {
                 if (args.len < n.min_args or args.len > n.max_args) {
                     return ip.raise(span, "{s}() takes {s} argument(s), got {d}", .{ n.name, arityText(n.min_args, n.max_args), args.len });

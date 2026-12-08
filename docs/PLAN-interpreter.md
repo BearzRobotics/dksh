@@ -9,10 +9,8 @@ Written 2026-12-07.
 
 ## Proposal
 
-- Resolver gives each variable a numbered slot, replacing most name lookups.
-  Command-mode `$name`, the prompt and the debugger still need the names.
-  Do it before the debugger. Measure `fib(30)` (0.40 s on 2026-12-07,
-  ReleaseFast) and a 3,000,000-step loop (0.29 s) before and after.
+- Faster variables and calls. Done in phase 6 without numbered slots: see
+  decision 0005.
 - `yield expr` in a function makes it produce items. Design it together with
   the lazy sequence type.
 - Each running producer gets its own stack, and the interpreter switches

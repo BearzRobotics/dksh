@@ -1,0 +1,167 @@
+# Pins how names are found: scopes, shadowing, closures and late declarations.
+var x = "outer"
+if (true) {
+    print(x)
+    var x = "inner"
+    print(x)
+    x = "changed"
+    print(x)
+}
+print(x)
+
+# A block that declares nothing still reads and writes the names around it.
+var n = 0
+if (true) { n += 1; if (true) { n += 1 } }
+while (n < 5) { n++ }
+print(n)
+
+# A closure made before a declaration in its block sees it once it exists.
+if (true) {
+    var read = () => x
+    print(read())
+    var x = "later"
+    print(read())
+}
+
+# Closures capture by reference.
+var shared = 1
+var get = () => shared
+shared = 2
+print(get())
+
+# Each turn of a loop has its own variable.
+var made = []
+for (i in 0..3) { push(made, () => i) }
+for (w in ["a", "b"]) { push(made, () => w) }
+print(collect(map(made, f => f())))
+
+# A for (;;) header variable is one variable; the body's are one per turn.
+var header = []
+var body = []
+for (var j = 0; j < 3; j++) {
+    var k = j * 10
+    push(header, () => j)
+    push(body, () => k)
+}
+print(map(header, f => f()))
+print(map(body, f => f()))
+
+# Closures in a block without declarations of its own.
+var blocks = []
+for (var t = 0; t < 3; t++) {
+    if (true) { push(blocks, () => t) }
+}
+print(map(blocks, f => f()))
+
+# Functions are visible before their line, in blocks too.
+print(early(1))
+fn early(a) { return a + 1 }
+if (true) {
+    print(inner())
+    fn inner() { return "hoisted" }
+}
+
+# A function uses a global declared after it.
+fn useLater() { return after }
+var after = "declared later"
+print(useLater())
+
+# Parameters shadow, and are not the caller's.
+fn shadow(x) { x = x + "!"; return x }
+print(shadow("p"), x)
+
+# Defaults see earlier parameters.
+fn defaults(a, b = a + 1, c = b * 2) { return [a, b, c] }
+print(defaults(1), defaults(1, 5))
+fn rest(first, ...others) { return [first, others] }
+print(rest(1), rest(1, 2, 3))
+
+# More names in one scope than a small table holds.
+fn many() {
+    var a1 = 1; var a2 = 2; var a3 = 3; var a4 = 4; var a5 = 5; var a6 = 6
+    var a7 = 7; var a8 = 8; var a9 = 9; var b1 = 10; var b2 = 11; var b3 = 12
+    var b4 = 13; var b5 = 14; var b6 = 15; var b7 = 16; var b8 = 17; var b9 = 18
+    var sum = () => a1+a2+a3+a4+a5+a6+a7+a8+a9+b1+b2+b3+b4+b5+b6+b7+b8+b9
+    a1 = 100
+    b9 = 1000
+    return sum()
+}
+print(many())
+
+# The same name twice in one scope is an error when it runs.
+try { var d = 1; var d = 2 } catch (e) { print(e.message) }
+try {
+    for (q in [1]) { var q = 2 }
+} catch (e) { print(e.message) }
+fn twice(p) { var p = 2 }
+try { twice(1) } catch (e) { print(e.message) }
+
+# Constants.
+const fixed = 1
+try { fixed = 2 } catch (e) { print(e.message) }
+
+# Methods, self and super.
+class Base {
+    var count = 0
+    fn bump(by) { self.count += by; return self.count }
+    fn who() { return "base" }
+}
+class Child extends Base {
+    fn who() { return "child of " + super.who() }
+    fn later() { return () => self.count }
+}
+var c = Child()
+c.bump(2)
+c.bump(3)
+print(c.count, c.who(), c.later()())
+var bound = c.bump
+print(bound(1), c.count)
+
+# A field holding a function is called without self.
+class Holder { var f = null }
+var h = Holder()
+h.f = a => a * 2
+print(h.f(4))
+try { c.missing() } catch (e) { print(e.message) }
+try { c.bump() } catch (e) { print(e.message) }
+
+# Producers keep their own scope between items.
+fn counter(limit) {
+    var seen = 0
+    for (i in 0..limit) {
+        if (i % 2 == 0) { var half = i / 2; seen += 1; yield [half, seen] }
+    }
+}
+for (pair in counter(6)) { print(pair) }
+
+# defer reads names as they are when it runs.
+fn deferred() {
+    var state = "start"
+    defer print("deferred:", state)
+    state = "end"
+    if (true) { defer print("inner:", state); state = "inner end" }
+}
+deferred()
+
+# switch, unpacking, labels and catch bind where they should.
+var [u, v] = [1, 2]
+switch (u) { 1 => { var u = "arm"; print(u, v) }, else => {} }
+print(u)
+outer: for (a in 0..3) {
+    for (b in 0..3) { if (b > a) { continue :outer } if (a == 2) { break :outer } }
+    print("row", a)
+}
+try { error("boom") } catch (x) { print(x.message) }
+print(x)
+
+# `$name` in a command word reads variables first, then the environment.
+var word = "from variable"
+env.WORD_ENV = "from env"
+echo $word $WORD_ENV
+if (true) { var word = "shadowed"; echo "$word" $word }
+
+# Builtins and groups can be hidden by a variable.
+if (true) { var len = v => "mine"; print(len([1])) }
+print(len([1, 2]), math.abs(-3))
+fn hidden(path) { return path + "!" }
+print(hidden("p"), path.base("/a/b"))

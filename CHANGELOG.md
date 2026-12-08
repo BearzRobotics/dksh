@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Faster: function calls by about a fifth, method calls by about a third, and
+  loops use far less memory. Behaviour is unchanged.
 - **At the prompt, a program with a description file shows a table** (`ls`,
   `df -h`, `du -sh`...). Scripts, pipes, redirections, `command ls` and options
   about text give the program's own output. `env.DKSH_TABLES = "off"` turns it

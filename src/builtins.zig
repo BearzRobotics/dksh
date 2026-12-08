@@ -559,9 +559,16 @@ pub fn renamed(name: []const u8) ?[]const u8 {
     return null;
 }
 
+const native_index = blk: {
+    @setEvalBranchQuota(100_000);
+    var pairs: [natives.len]struct { []const u8, u16 } = undefined;
+    for (natives, 0..) |n, i| pairs[i] = .{ n.name, @intCast(i) };
+    break :blk std.StaticStringMap(u16).initComptime(pairs);
+};
+
+/// The global function called `name`.
 pub fn find(name: []const u8) ?*const value.Native {
-    for (&natives) |*n| if (std.mem.eql(u8, n.name, name)) return n;
-    return null;
+    return &natives[native_index.get(name) orelse return null];
 }
 
 pub fn nativeNames() []const value.Native {

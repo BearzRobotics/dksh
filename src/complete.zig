@@ -139,9 +139,8 @@ fn findWord(text: []const u8, cursor: usize) WordInfo {
 }
 
 fn addVariables(ip: *Interp, c: *Collector, prefix: []const u8, append: []const u8) void {
-    var it = ip.globals.vars.iterator();
-    while (it.next()) |e| {
-        if (e.value_ptr.value != .func) c.addName(prefix, e.key_ptr.*, append);
+    for (ip.globals.entries()) |e| {
+        if (e.slot.value != .func) c.addName(prefix, e.name, append);
     }
     for (ip.env_map.m.keys()) |k| c.addName(prefix, k, append);
     c.addName(prefix, "args", append);
@@ -186,9 +185,8 @@ fn addCommands(ip: *Interp, c: *Collector, prefix: []const u8) void {
     for (builtins.commandNames()) |cmd| c.addName(prefix, cmd.name, " ");
     for (builtins.nativeNames()) |n| c.addName(prefix, n.name, "(");
     for (builtins.groupNames()) |g| c.addName(prefix, g.name, ".");
-    var it = ip.globals.vars.iterator();
-    while (it.next()) |e| {
-        if (e.value_ptr.value == .func) c.addName(prefix, e.key_ptr.*, " ");
+    for (ip.globals.entries()) |e| {
+        if (e.slot.value == .func) c.addName(prefix, e.name, " ");
     }
     const pv = ip.env_map.get("PATH");
     const path = if (pv) |p| (if (p == .str) p.str else "") else "/usr/bin:/bin";
@@ -328,9 +326,8 @@ pub fn complete(ip: *Interp, text: []const u8, cursor: usize) ?editor.Completion
         for (builtins.nativeNames()) |n| {
             if (!structured.isStage(n.name)) c.addName(word, n.name, "(");
         }
-        var it = ip.globals.vars.iterator();
-        while (it.next()) |e| {
-            if (e.value_ptr.value == .func) c.addName(word, e.key_ptr.*, "(");
+        for (ip.globals.entries()) |e| {
+            if (e.slot.value == .func) c.addName(word, e.name, "(");
         }
         std.mem.sort(Item, c.items.items, {}, lessItem);
         return .{ .start = info.start, .end = cursor, .items = c.items.items };

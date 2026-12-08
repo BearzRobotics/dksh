@@ -1,0 +1,42 @@
+outer
+inner
+changed
+outer
+5
+outer
+later
+2
+[0, 1, 2, "a", "b"]
+[3, 3, 3]
+[0, 10, 20]
+[3, 3, 3]
+2
+hoisted
+declared later
+p! outer
+[1, 2, 4] [1, 5, 10]
+[1, []] [1, [2, 3]]
+1252
+`d` is already declared in this scope
+`q` is already declared in this scope
+`p` is already declared in this scope
+cannot assign to constant `fixed`
+5 child of base 5
+6 6
+8
+Child has no field or method `missing`
+bump expects 1 argument(s), got 0
+[0, 1]
+[1, 2]
+[2, 3]
+inner: inner end
+deferred: inner end
+arm 2
+1
+boom
+outer
+from variable from env
+shadowed shadowed
+mine
+2 3
+p! b
