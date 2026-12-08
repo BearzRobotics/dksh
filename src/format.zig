@@ -6,6 +6,7 @@ const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const value = @import("value.zig");
+const chars = @import("text.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -22,7 +23,7 @@ const Spec = struct {
 };
 
 fn pad(out: *std.ArrayList(u8), spec: Spec, prefix: []const u8, body: []const u8, numeric: bool) void {
-    const total = prefix.len + body.len;
+    const total = chars.scan(prefix) + chars.scan(body); // width is in characters
     const fill = if (spec.width > total) spec.width - total else 0;
     if (spec.minus) {
         out.appendSlice(mem.gpa, prefix) catch {};
@@ -270,8 +271,7 @@ pub fn sprintf(ip: *Interp, fmt: []const u8, args: []const Value, span: ast.Span
                         break :blk buf[0..n];
                     },
                     .str => |s| blk: {
-                        const n = std.unicode.utf8ByteSequenceLength(if (s.len > 0) s[0] else 0) catch 0;
-                        if (s.len == 0 or n != s.len) return ip.raise(span, "printf: '%c' needs a single character", .{});
+                        if (s.len == 0 or chars.charLen(s, 0) != s.len) return ip.raise(span, "printf: '%c' needs a single character", .{});
                         break :blk s;
                     },
                     else => return ip.raise(span, "printf: '%c' needs an int or a character, got {s}", .{arg.typeName()}),
@@ -280,9 +280,7 @@ pub fn sprintf(ip: *Interp, fmt: []const u8, args: []const Value, span: ast.Span
             },
             's' => {
                 var text: []const u8 = value.toDisplayString(arg);
-                if (spec.prec) |p| {
-                    if (text.len > p) text = text[0..p];
-                }
+                if (spec.prec) |p| text = text[0..chars.prefix(text, p)];
                 pad(&out, spec, "", text, false);
             },
             else => return ip.raise(span, "printf: unknown conversion '%{c}'", .{conv}),

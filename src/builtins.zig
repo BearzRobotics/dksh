@@ -2,6 +2,7 @@
 //! Built-in commands (SPEC 7.1) and the standard library (SPEC 7.2).
 
 const std = @import("std");
+const chars = @import("text.zig");
 const linux = std.os.linux;
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
@@ -355,6 +356,8 @@ const natives = [_]value.Native{
     native("map", 2, 2, nMap),
     native("filter", 2, 2, nFilter),
     native("substr", 3, 3, nSubstr),
+    native("byteLen", 1, 1, nByteLen),
+    native("byteSlice", 3, 3, nByteSlice),
     native("split", 2, 2, nSplit),
     native("join", 2, 2, nJoin),
     native("trim", 1, 1, nTrim),
@@ -566,7 +569,7 @@ fn nIsInstance(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nLen(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .int = @intCast(switch (args[0]) {
-        .str => |s| s.len,
+        .str => |s| chars.count(s),
         .array => |a| a.items.items.len,
         .map => |m| m.m.count(),
         else => return ip.raise(span, "len() does not apply to {s}", .{args[0].typeName()}),
@@ -683,13 +686,31 @@ fn nFilter(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // ----------------------------------------------------------------- strings
 
 /// `substr(s, start, length)`: the same as `s[start..][0..length]`.
+/// The `start` and `length` arguments of `substr` and `byteSlice`, checked
+/// against a string `len` units long.
+fn startLength(ip: *Interp, args: []const Value, len: usize, span: Span, name: []const u8) Error![2]usize {
+    const start = try ip.sliceBound(len, args[1], span);
+    if (args[2] != .int) return ip.raise(span, "{s}() length must be an int, got {s}", .{ name, args[2].typeName() });
+    const n = args[2].int;
+    if (n < 0 or n > len - start) return ip.raise(span, "{s}() length {d} out of range ({d} left after the start)", .{ name, n, len - start });
+    return .{ start, @intCast(n) };
+}
+
 fn nSubstr(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[0], span, "first argument");
-    const start = try ip.sliceBound(s.len, args[1], span);
-    if (args[2] != .int) return ip.raise(span, "substr() length must be an int, got {s}", .{args[2].typeName()});
-    const n = args[2].int;
-    if (n < 0 or n > s.len - start) return ip.raise(span, "substr() length {d} out of range ({d} left after the start)", .{ n, s.len - start });
-    return .{ .str = s[start..][0..@intCast(n)] };
+    const r = try startLength(ip, args, chars.count(s), span, "substr");
+    return .{ .str = s[chars.offset(s, r[0])..chars.offset(s, r[0] + r[1])] };
+}
+
+fn nByteSlice(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "first argument");
+    const r = try startLength(ip, args, s.len, span, "byteSlice");
+    return .{ .str = s[r[0]..][0..r[1]] };
+}
+
+fn nByteLen(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "argument");
+    return .{ .int = @intCast(s.len) };
 }
 
 fn nSplit(ip: *Interp, args: []const Value, span: Span) Error!Value {
@@ -699,8 +720,7 @@ fn nSplit(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (sep.len == 0) {
         var i: usize = 0;
         while (i < s.len) {
-            const n = std.unicode.utf8ByteSequenceLength(s[i]) catch 1;
-            const e = @min(i + n, s.len);
+            const e = i + chars.charLen(s, i);
             out.items.append(mem.gpa, .{ .str = s[i..e] }) catch @panic("out of memory");
             i = e;
         }
@@ -1016,7 +1036,7 @@ fn nShellQuote(ip: *Interp, args: []const Value, span: Span) Error!Value {
 fn nJsonParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const text = try needStr(ip, args[0], span, "argument");
     var failure: json.Failure = undefined;
-    return json.parse(text, &failure) orelse ip.raise(span, "invalid JSON at byte {d}: {s}", .{ failure.offset, failure.message });
+    return json.parse(text, &failure) orelse ip.raise(span, "invalid JSON at character {d}: {s}", .{ chars.scan(text[0..@min(failure.offset, text.len)]), failure.message });
 }
 
 /// jsonStringify(v, indent = 0): compact when indent is 0, else pretty-printed.
@@ -1056,8 +1076,8 @@ fn matchMap(re: *regex.Regex, s: []const u8, caps: []const ?[2]usize) Value {
         const c = caps[g.index];
         m.put(g.name, if (c) |r| .{ .str = s[r[0]..r[1]] } else .null_);
     }
-    m.put("start", .{ .int = @intCast(caps[0].?[0]) });
-    m.put("end", .{ .int = @intCast(caps[0].?[1]) });
+    m.put("start", .{ .int = @intCast(chars.indexAt(s, caps[0].?[0])) });
+    m.put("end", .{ .int = @intCast(chars.indexAt(s, caps[0].?[1])) });
     return .{ .map = m };
 }
 

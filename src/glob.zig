@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const mem = @import("mem.zig");
+const chars = @import("text.zig");
 const sys = @import("sys.zig");
 
 pub fn isMagic(comp: []const u8) bool {
@@ -28,9 +29,17 @@ fn unescape(comp: []const u8) []const u8 {
     return out.items;
 }
 
+/// The character at `s[i]` as a code point, and its length. A byte that is not
+/// UTF-8 gets a value of its own above the Unicode range.
+fn charAt(s: []const u8, i: usize) struct { c: u32, len: usize } {
+    const n = chars.charLen(s, i);
+    if (n > 1) return .{ .c = std.unicode.utf8Decode(s[i..][0..n]) catch unreachable, .len = n };
+    return .{ .c = if (s[i] < 0x80) s[i] else 0x110000 + @as(u32, s[i]), .len = 1 };
+}
+
 /// Match one `[...]` class at pat[pi] (which is '['). Returns null when the
 /// bracket is unterminated, otherwise whether `c` matched and where it ends.
-fn matchClass(pat: []const u8, pi: usize, c: u8) ?struct { hit: bool, next: usize } {
+fn matchClass(pat: []const u8, pi: usize, c: u32) ?struct { hit: bool, next: usize } {
     var i = pi + 1;
     var negate = false;
     if (i < pat.len and (pat[i] == '!' or pat[i] == '^')) {
@@ -44,33 +53,27 @@ fn matchClass(pat: []const u8, pi: usize, c: u8) ?struct { hit: bool, next: usiz
             return .{ .hit = hit != negate, .next = i + 1 };
         }
         first = false;
-        var lo = pat[i];
-        if (lo == '[' and i + 1 < pat.len and pat[i + 1] == ':') {
+        if (pat[i] == '[' and i + 1 < pat.len and pat[i + 1] == ':') {
             if (std.mem.indexOfPos(u8, pat, i + 2, ":]")) |end| {
                 const name = pat[i + 2 .. end];
-                const ok = if (std.mem.eql(u8, name, "alpha")) std.ascii.isAlphabetic(c) else if (std.mem.eql(u8, name, "digit")) std.ascii.isDigit(c) else if (std.mem.eql(u8, name, "alnum")) std.ascii.isAlphanumeric(c) else if (std.mem.eql(u8, name, "upper")) std.ascii.isUpper(c) else if (std.mem.eql(u8, name, "lower")) std.ascii.isLower(c) else if (std.mem.eql(u8, name, "space")) std.ascii.isWhitespace(c) else if (std.mem.eql(u8, name, "punct")) (std.ascii.isPrint(c) and !std.ascii.isAlphanumeric(c) and c != ' ') else if (std.mem.eql(u8, name, "xdigit")) std.ascii.isHex(c) else false;
+                // The named classes are ASCII only.
+                const a: u8 = if (c < 0x80) @intCast(c) else 0;
+                const ok = if (std.mem.eql(u8, name, "alpha")) std.ascii.isAlphabetic(a) else if (std.mem.eql(u8, name, "digit")) std.ascii.isDigit(a) else if (std.mem.eql(u8, name, "alnum")) std.ascii.isAlphanumeric(a) else if (std.mem.eql(u8, name, "upper")) std.ascii.isUpper(a) else if (std.mem.eql(u8, name, "lower")) std.ascii.isLower(a) else if (std.mem.eql(u8, name, "space")) std.ascii.isWhitespace(a) else if (std.mem.eql(u8, name, "punct")) (std.ascii.isPrint(a) and !std.ascii.isAlphanumeric(a) and a != ' ') else if (std.mem.eql(u8, name, "xdigit")) std.ascii.isHex(a) else false;
                 if (ok) hit = true;
                 i = end + 2;
                 continue;
             }
         }
-        if (lo == '\\' and i + 1 < pat.len) {
+        if (pat[i] == '\\' and i + 1 < pat.len) i += 1;
+        const lo = charAt(pat, i);
+        i += lo.len;
+        if (i + 1 < pat.len and pat[i] == '-' and pat[i + 1] != ']') {
             i += 1;
-            lo = pat[i];
-        }
-        if (i + 2 < pat.len and pat[i + 1] == '-' and pat[i + 2] != ']') {
-            var hi = pat[i + 2];
-            var adv: usize = 3;
-            if (hi == '\\' and i + 3 < pat.len) {
-                hi = pat[i + 3];
-                adv = 4;
-            }
-            if (c >= lo and c <= hi) hit = true;
-            i += adv;
-        } else {
-            if (c == lo) hit = true;
-            i += 1;
-        }
+            if (pat[i] == '\\' and i + 1 < pat.len) i += 1;
+            const hi = charAt(pat, i);
+            i += hi.len;
+            if (c >= lo.c and c <= hi.c) hit = true;
+        } else if (c == lo.c) hit = true;
     }
     return null;
 }
@@ -92,14 +95,15 @@ pub fn fnmatch(pat: []const u8, s: []const u8) bool {
                 },
                 '?' => {
                     pi += 1;
-                    si += 1;
+                    si += chars.charLen(s, si);
                     continue;
                 },
                 '[' => {
-                    if (matchClass(pat, pi, s[si])) |m| {
+                    const at = charAt(s, si);
+                    if (matchClass(pat, pi, at.c)) |m| {
                         if (m.hit) {
                             pi = m.next;
-                            si += 1;
+                            si += at.len;
                             continue;
                         }
                     } else if (s[si] == '[') {
@@ -124,7 +128,7 @@ pub fn fnmatch(pat: []const u8, s: []const u8) bool {
         }
         if (star_pi) |sp| {
             pi = sp + 1;
-            star_si += 1;
+            star_si += chars.charLen(s, star_si);
             si = star_si;
             continue;
         }
@@ -206,4 +210,15 @@ test "fnmatch" {
     try t.expect(fnmatch("\\*", "*"));
     try t.expect(!fnmatch("\\*", "a"));
     try t.expect(fnmatch("a*b*c", "aXXbYYc"));
+}
+
+test "? and [...] match one character, not one byte" {
+    const t = std.testing;
+    try t.expect(fnmatch("h?llo", "h\u{e9}llo"));
+    try t.expect(!fnmatch("h??llo", "h\u{e9}llo"));
+    try t.expect(fnmatch("h[\u{e9}]llo", "h\u{e9}llo"));
+    try t.expect(fnmatch("h[\u{e0}-\u{ef}]llo", "h\u{e9}llo"));
+    try t.expect(fnmatch("*?.txt", "\u{20ac}.txt"));
+    try t.expect(fnmatch("a?b", "a\xffb"));
+    try t.expect(!fnmatch("[\u{e9}]", "\xc3"));
 }

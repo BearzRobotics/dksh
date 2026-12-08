@@ -219,12 +219,18 @@ redirect    = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "2>&1" | "<<<" ) word ;
 | `bool` | `true`, `false` | |
 | `int` | `42`, `0x1f`, `0o755`, `1_000` | 64-bit signed. Overflow is an error, not wraparound. |
 | `float` | `3.14`, `1e-3` | 64-bit. |
-| `string` | `"…"`, `'…'`, `"""…"""` | Byte strings, expected to be UTF-8. Immutable. |
+| `string` | `"…"`, `'…'`, `"""…"""` | Byte strings, expected to be UTF-8. Immutable. Counted in characters. |
 | `array` | `[1, 2, 3]` | Ordered, growable. |
 | `map` | `{"key": 1, name: 2}` | Insertion-ordered. Bare keys are strings. |
 | `fn` | `fn(x) { … }` | First-class, closures capture by reference. |
 | `regex` | `regex('^\d+$')` | A compiled regular expression (5.12). |
 | object | `Point(1, 2)` | An instance of a class (5.9). |
+
+Positions and lengths of strings are in characters: Unicode code points, with
+each byte of invalid UTF-8 counting as one and kept as it is. This holds for
+`len`, indexing, slices, `substr`, `printf` widths, regex match offsets, glob
+`?` and `[...]`, and the columns in errors. `byteLen` and `byteSlice` count
+bytes.
 
 - There is no implicit conversion between types except into strings for
   interpolation and command arguments. `"5" + 1` is an error; use
@@ -590,7 +596,7 @@ rest of the language.
 | Input | `readLine(prompt = "")`, `readPassword(prompt = "")` |
 | Types | `type(v)`, `int(v)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)` |
-| Strings | `substr(s, start, length)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)` |
+| Strings | `substr(s, start, length)`, `byteLen(s)`, `byteSlice(s, start, length)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `baseName(p)`, `dirName(p)`, `glob(pattern)` |
 | System | `cwd()`, `hostName()`, `pid()`, `shortPath(p)`, `date(format = "%Y-%m-%d %H:%M:%S")`, `exit(status = 0)`, `error(message)`, `status(cmd)` |
 | Processes and time | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `now()`, `time(fn)`, `trap(sig, fn)` |

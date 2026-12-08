@@ -243,7 +243,7 @@ command named `print` with the argument `(x)`.
 | `bool` | `true`, `false` | |
 | `int` | `42`, `0x1f`, `0o755`, `0b101`, `1_000` | 64-bit signed. Overflow is an error, not wraparound |
 | `float` | `3.14`, `1e-3`, `2.5E10` | 64-bit |
-| `string` | `"..."`, `'...'`, `"""..."""` | bytes, expected UTF-8, immutable |
+| `string` | `"..."`, `'...'`, `"""..."""` | bytes, expected UTF-8, immutable; counted in characters |
 | `array` | `[1, 2, 3]` | ordered, growable |
 | `map` | `{"key": 1, name: 2}` | insertion ordered; bare keys are strings |
 | `fn` | `fn(x) { return x }` | first class; closures capture by reference |
@@ -365,7 +365,7 @@ var n = 3
 print("hello ${name}! ${n * 2} $name")      # hello world! 6 world
 print('literal $name ${n}')                  # literal $name ${n}
 print("tab:\t|  quote:\"  dollar:\$  smile:\u{263A}")
-print("a" + "b", "abc"[1], len("héllo"))     # ab b 6   (len counts bytes)
+print("a" + "b", "abc"[1], len("héllo"))     # ab b 5
 print("list: ${[1, 2]}  map: ${{k: "v"}}  null: ${null}")
 ```
 
@@ -393,12 +393,30 @@ print("""
 # Bye.
 ```
 
-Strings are indexed by **byte**, and `len` counts bytes. Use `split(s, "")` to
-get characters:
+Strings are counted in **characters**: `len`, `s[i]`, slices, `substr`,
+`printf` widths and regex match positions all agree. A character is one Unicode
+code point, so an accented letter written as a letter plus a combining mark is
+two, as are many emoji. A byte that is not valid UTF-8 counts as one character
+and is kept exactly.
 
 ```dksh
+var s = "héllo"
+print(len(s), s[1], s[1..3])    # 5 é él
 print(split("héé", ""))        # ["h", "é", "é"]
 ```
+
+For binary data, or wherever the size in bytes matters, use `byteLen` and
+`byteSlice(s, start, length)`:
+
+```dksh
+print(byteLen("héllo"))                    # 6
+print(byteLen(byteSlice("héllo", 0, 2)))   # 2   (an h and half of the é)
+```
+
+Indexing an all-ASCII string takes the same time anywhere in it. In other
+strings dksh walks from the last position used, so loops over `s[i]` are fine
+in either direction, while jumping about a very long one costs time in
+proportion to the distance.
 
 ### Slices
 
@@ -417,7 +435,7 @@ print([10, 20, 30, 40][1..3])   # [20, 30]
 
 A bound outside the value, or a start after the end, is an error. A slice is a
 new value, so assigning into one (`a[0..2][0] = 1`) is rejected. String slices
-count bytes, as indexing does.
+count characters, as indexing does.
 
 ---
 
@@ -1186,7 +1204,7 @@ Use single quotes for patterns, so backslashes need no doubling.
 |---|---|
 | `regex(pattern, flags = "")` | a compiled regex; an invalid pattern is an error |
 | `re.test(s)` | `bool` |
-| `re.match(s)` | `null`, or a map: `0` is the whole match, `1`... the groups, named groups by name, plus `start` and `end` (byte offsets) |
+| `re.match(s)` | `null`, or a map: `0` is the whole match, `1`... the groups, named groups by name, plus `start` and `end` (in characters) |
 | `re.matchAll(s)` | array of match maps |
 | `re.replace(s, replacement, count = 0)` | string; `$1`, `${name}`, `$$` in the replacement refer to groups; a function receives the match map; `count = 0` replaces all |
 | `re.split(s, limit = 0)` | array of strings |
@@ -1327,7 +1345,7 @@ var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh
 
 | Function | Description |
 |---|---|
-| `len(v)` | length of a string (bytes), array or map |
+| `len(v)` | length of a string (characters), array or map |
 | `push(arr, v)` | append (returns `null`) |
 | `pop(arr)` | remove and return the last element (error if empty) |
 | `keys(map)`, `values(map)` | arrays of keys / values, in order |
@@ -1339,7 +1357,8 @@ var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh
 
 | Function | Description |
 |---|---|
-| `substr(s, start, length)` | `length` bytes from `start`; negative `start` counts from the end |
+| `substr(s, start, length)` | `length` characters from `start`; negative `start` counts from the end |
+| `byteLen(s)`, `byteSlice(s, start, length)` | the same, counting bytes |
 | `split(s, sep)` | array of pieces; `sep = ""` splits into characters |
 | `join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
 | `trim(s)` | strip leading and trailing whitespace |
@@ -1391,7 +1410,7 @@ print(date("%F %R %Z"))                # 2026-10-31 14:05 EDT
 
 | Function | Description |
 |---|---|
-| `jsonParse(s)` | JSON to values: objects become maps (key order kept), integers that fit stay `int`; errors give a byte offset |
+| `jsonParse(s)` | JSON to values: objects become maps (key order kept), integers that fit stay `int`; errors give the character position |
 | `jsonStringify(v, indent = 0)` | values to JSON; `indent` 1-16 pretty-prints; functions, objects and NaN are errors |
 
 ```dksh
@@ -1405,7 +1424,7 @@ print(jsonStringify(cfg, 2))
 #   "name": "dksh",
 #   ...
 try { jsonParse('{"a": }') } catch (e) { print(e.message) }
-# invalid JSON at byte 6: unexpected character
+# invalid JSON at character 6: unexpected character
 ```
 
 ---

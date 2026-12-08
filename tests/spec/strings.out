@@ -5,5 +5,5 @@ newline "quoted" $escaped ☺
 indented
   more
 back world
-ab b 6
+ab b 5
 [1, 2] {k: "v"} null 1.5

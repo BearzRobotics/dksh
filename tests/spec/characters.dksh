@@ -1,0 +1,49 @@
+# Strings are counted in characters, not bytes (SPEC 5.2).
+var s = "héllo €😀"
+print(len(s), byteLen(s))
+print(s[1], s[6], s[-1])
+print(s[1..4], s[..2], s[6..], s[-2..])
+print(substr(s, 1, 3), substr(s, -1, 1))
+print(split("é€", ""))
+print(byteLen(byteSlice(s, 0, 2)), byteSlice(s, 1, 2))
+var out = ""
+for (i in 0..len(s)) { out += s[i] + "." }
+print(out)
+var m = regex("l+o").match("héllo")
+print(m.start, m.end, "héllo"[m.start..m.end])
+for (hit in regex("€").matchAll("a€é€")) { print(hit.start, hit.end) }
+printf("[%5s][%-5s][%.2s][%3c]\n", "né", "né", "éàü", "é")
+try { jsonParse("[\"é\", x]") } catch (e) { print(e.message) }
+try { var q = s[8] } catch (e) { print(e.message) }
+try { error("é") } catch (e) { print(e.column) }
+var x = "éé"; try { error(x) } catch (e) { print(e.column) }
+
+# A byte that is not UTF-8 is one character, and is kept as it is.
+printf 'a\377b\342\202z\0end' > bin.tmp
+var b = readFile("bin.tmp")
+print(len(b), byteLen(b))
+writeFile("copy.tmp", b)
+cmp bin.tmp copy.tmp && echo same
+writeFile("copy.tmp", b[0..3] + b[3..])
+cmp bin.tmp copy.tmp && echo same after slicing
+writeFile("copy.tmp", byteSlice(b, 0, 4) + byteSlice(b, 4, byteLen(b) - 4))
+cmp bin.tmp copy.tmp && echo same after byte slicing
+touch "né.tmp"
+echo n?.tmp
+rm bin.tmp copy.tmp "né.tmp"
+
+# Long strings, walked forwards, backwards and at random.
+fn check(unit) {
+    var long = ""
+    for (i in 0..60) { long += unit }
+    var parts = split(long, "")
+    var n = len(long)
+    var bad = 0
+    for (i in 0..n) { if (long[i] != parts[i]) { bad++ } }
+    for (i in 0..n) { if (long[n - 1 - i] != parts[n - 1 - i]) { bad++ } }
+    for (i in 0..n) { var k = (i * 37) % n
+        if (long[k] != parts[k]) { bad++ } }
+    print(n, byteLen(long), bad)
+}
+check("abc")
+check("aé€")

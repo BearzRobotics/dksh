@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Breaking:** strings are counted in characters, not bytes: `len`, `s[i]`,
+  slices, `substr`, `printf` width and precision, regex match `start`/`end`,
+  `jsonParse` error positions, error columns, and glob `?` and `[...]`. A byte
+  that is not valid UTF-8 counts as one character.
+- `byteLen(s)` and `byteSlice(s, start, length)` for byte counts and binary data.
 - **Breaking:** an uncaught failed command now ends a script with that
   command's exit status (before: always 1). `command not found` exits 127.
 - **Breaking:** `-x` lines are now `+ file:line function: command`.

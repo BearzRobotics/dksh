@@ -14,6 +14,7 @@ const builtins = @import("builtins.zig");
 const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
 const signals = @import("signals.zig");
+const chars = @import("text.zig");
 
 const Value = value.Value;
 const Env = value.Env;
@@ -689,8 +690,8 @@ pub const Interp = struct {
                 switch (obj) {
                     .array => |arr| return arr.items.items[try ip.arrayIndex(arr.items.items.len, idx, ix.idx.span)],
                     .str => |s| {
-                        const i = try ip.arrayIndex(s.len, idx, ix.idx.span);
-                        return .{ .str = s[i .. i + 1] };
+                        const i = chars.offset(s, try ip.arrayIndex(chars.count(s), idx, ix.idx.span));
+                        return .{ .str = s[i..][0..chars.charLen(s, i)] };
                     },
                     .map => |m| return m.get(try ip.mapKey(idx, ix.idx.span)) orelse .null_,
                     else => return ip.raise(e.span, "cannot index {s}", .{obj.typeName()}),
@@ -700,13 +701,13 @@ pub const Interp = struct {
                 const obj = try ip.eval(sl.obj, env);
                 const len = switch (obj) {
                     .array => |arr| arr.items.items.len,
-                    .str => |s| s.len,
+                    .str => |s| chars.count(s),
                     else => return ip.raise(e.span, "cannot slice {s}", .{obj.typeName()}),
                 };
                 const lo = if (sl.lo) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else 0;
                 const hi = if (sl.hi) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else len;
                 if (lo > hi) return ip.raise(e.span, "slice start {d} is after its end {d}", .{ lo, hi });
-                if (obj == .str) return .{ .str = obj.str[lo..hi] };
+                if (obj == .str) return .{ .str = obj.str[chars.offset(obj.str, lo)..chars.offset(obj.str, hi)] };
                 // The list may have shrunk while the bounds were evaluated.
                 const items = obj.array.items.items;
                 if (hi > items.len) return ip.raise(e.span, "slice end {d} out of range (length {d})", .{ hi, items.len });

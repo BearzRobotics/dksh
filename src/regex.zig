@@ -12,6 +12,7 @@
 //! translates positions back.
 
 const std = @import("std");
+const chars = @import("text.zig");
 const mem = @import("mem.zig");
 const rz = @import("regex_zig");
 
@@ -81,14 +82,14 @@ pub const Regex = struct {
     }
 };
 
-/// Sets `last_error` to `msg` with a caret under byte `at` of `pattern`.
+/// Sets `last_error` to `msg` with a caret under byte offset `at` of `pattern`.
 fn fail(pattern: []const u8, at: usize, msg: []const u8) error{Invalid} {
     var out: std.ArrayList(u8) = .empty;
     out.appendSlice(mem.gpa, msg) catch oom();
     out.appendSlice(mem.gpa, "\n  pattern: ") catch oom();
     out.appendSlice(mem.gpa, pattern) catch oom();
     out.appendSlice(mem.gpa, "\n           ") catch oom();
-    out.appendNTimes(mem.gpa, ' ', @min(at, pattern.len)) catch oom();
+    out.appendNTimes(mem.gpa, ' ', chars.scan(pattern[0..@min(at, pattern.len)])) catch oom();
     const escape = at + 1 < pattern.len and pattern[at] == '\\';
     out.appendSlice(mem.gpa, if (escape) "^^" else "^") catch oom();
     last_error = out.items;

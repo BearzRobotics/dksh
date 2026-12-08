@@ -118,7 +118,7 @@ null; true and false.
 64\-bit: 3.14, 1e\-3. Printed as the shortest text that reads back identically, keeping .0 (3.0).
 .TP
 \fBstring\fR
-Bytes, expected to be UTF\-8, immutable. len counts bytes; s[i] is one byte.
+Bytes, expected to be UTF\-8, immutable. Counted in characters (Unicode code points; each byte of invalid UTF\-8 is one): len, s[i], slices, substr, printf widths and regex match positions. byteLen and byteSlice count bytes.
 .TP
 \fBarray\fR
 [1, 2, 3]. Ordered and growable. Negative indexes count from the end.
@@ -230,7 +230,7 @@ for (i in 0..10) { print(i) }          # 0 to 9
 .fi
 .SS Slices
 .PP
-x[a..b], x[a..] and x[..b] copy part of an array or string. The end is not included, negative bounds count from the end, and a bound outside the value is an error. x[a..][0..n] takes n items from a. Assigning into a slice is an error. String slices count bytes.
+x[a..b], x[a..] and x[..b] copy part of an array or string. The end is not included, negative bounds count from the end, and a bound outside the value is an error. x[a..][0..n] takes n items from a. Assigning into a slice is an error. String slices count characters.
 .SH FUNCTIONS
 .PP
 fn name(params) { ... }. A last parameter written ...name collects the remaining arguments into an array. x => expr and (a, b) => expr are short anonymous functions that return the expression. Parameters may have defaults, which can use earlier parameters. A wrong number of arguments is an error. A function without return returns null. Functions are values, are hoisted within their block, and close over their variables by reference. Calls nested deeper than 600 raise a stack overflow error.
@@ -446,7 +446,7 @@ A compiled regex; an invalid pattern is an error.
 bool.
 .TP
 \fBre.match(s)\fR
-null, or a map: key 0 (m[0]) is the whole match, 1... are groups, named groups by name, plus start and end byte offsets. An unmatched optional group is null.
+null, or a map: key 0 (m[0]) is the whole match, 1... are groups, named groups by name, plus start and end in characters. An unmatched optional group is null.
 .TP
 \fBre.matchAll(s)\fR
 Array of match maps.
@@ -554,7 +554,7 @@ True for the class and its subclasses.
 .SS Collections
 .TP
 \fBlen(v)\fR
-Length of a string (bytes), array or map.
+Length of a string (characters), array or map.
 .TP
 \fBpush(arr, v), pop(arr)\fR
 Append; remove and return the last element.
@@ -570,7 +570,10 @@ New arrays.
 .SS Strings
 .TP
 \fBsubstr(s, start, length)\fR
-length bytes from start; a negative start counts from the end.
+length characters from start; a negative start counts from the end.
+.TP
+\fBbyteLen(s), byteSlice(s, start, length)\fR
+The length in bytes, and length bytes from start.
 .TP
 \fBsplit(s, sep), join(arr, sep)\fR
 split with "" gives characters.
@@ -633,7 +636,7 @@ See ERRORS, Signals and subshells.
 .SS JSON
 .TP
 \fBjsonParse(s)\fR
-Objects become maps (key order kept); integers that fit stay int. Errors report a byte offset.
+Objects become maps (key order kept); integers that fit stay int. Errors report the character position.
 .TP
 \fBjsonStringify(v, indent = 0)\fR
 Compact, or pretty\-printed with an indent of 1 to 16. Functions, objects and NaN are errors.

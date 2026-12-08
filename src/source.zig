@@ -6,6 +6,7 @@ const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const value = @import("value.zig");
+const chars = @import("text.zig");
 
 pub const File = struct { name: []const u8, text: []const u8 };
 
@@ -21,7 +22,8 @@ pub fn get(id: u16) File {
     return files.items[id];
 }
 
-pub const Loc = struct { line: u32, col: u32, line_start: u32, line_end: u32 };
+/// `col` counts characters from 1; the others are byte offsets.
+pub const Loc = struct { line: u32, col: u32, byte: u32, line_start: u32, line_end: u32 };
 
 pub fn locate(span: ast.Span) Loc {
     const text = files.items[span.file].text;
@@ -36,7 +38,8 @@ pub fn locate(span: ast.Span) Loc {
     }
     var le: u32 = ls;
     while (le < text.len and text[le] != '\n') le += 1;
-    return .{ .line = line, .col = pos - ls + 1, .line_start = ls, .line_end = le };
+    const col: u32 = @intCast(chars.scan(text[ls..pos]) + 1);
+    return .{ .line = line, .col = col, .byte = pos - ls, .line_start = ls, .line_end = le };
 }
 
 /// The script's `env` map, so `NO_COLOR` and `TERM` set by a script count.
@@ -181,7 +184,7 @@ pub fn render(severity: []const u8, message: []const u8, span: ast.Span) []u8 {
     out.appendSlice(mem.gpa, "|") catch {};
     paint.end(&out);
     out.append(mem.gpa, ' ') catch {};
-    const col0 = @min(loc.col - 1, line_text.len);
+    const col0 = @min(loc.byte, line_text.len);
     // Pad under the line as printed, keeping tabs as tabs.
     var chunks = std.mem.splitScalar(u8, line_text[0..col0], '\t');
     var first = true;
