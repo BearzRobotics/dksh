@@ -128,6 +128,7 @@ dksh is one binary built from these modules:
 | `dksh -e` / `+e` | Failed commands stop the script (default) / do not. |
 | `dksh --dump-ast ...` | Prints the syntax tree instead of running. |
 | `dksh --tree ...` | Same, drawn as an ASCII tree. |
+| `dksh --flowchart[=ascii\|svg\|edges] ...` | Draws the control flow of the top level and of each function, method and `test` block, with source line numbers; `--function=NAME` draws one. Nothing is run, and script text is escaped. |
 | `dksh --test script.dksh` | Runs the script's `test` blocks (7.1). |
 | `dksh --debug script.dksh` | Runs the script under the debugger (4.1.1). |
 | `dksh -v` / `--version`, `-h` / `--help` | Version and usage. |
@@ -889,7 +890,7 @@ Where the implementation made a choice the spec leaves open, or differs:
 - **Foreign shebangs.** `dksh file` where the first line is `#!interp` for an
   interpreter other than dksh (also `#!/usr/bin/env interp`) executes that
   interpreter on the file with the same arguments, keeping the rule that dksh
-  never parses sh or bash syntax. `-n`, `--dump-ast` and `--tree` refuse such
+  never parses sh or bash syntax. `-n`, `--dump-ast`, `--tree` and `--flowchart` refuse such
   files (status 2) instead of running them.
 - **Prompts.** Besides `fn prompt()` (6.3), `PS1` and `PS2` (a global variable
   or `env`) are expanded with bash's backslash escapes (`\u \h \w \W \$ \t \d
@@ -902,7 +903,7 @@ Where the implementation made a choice the spec leaves open, or differs:
   one error message.
 - **Login shells.** `-l` (or an argv[0] starting with `-`) reads the profile
   files in every mode: interactive, `-c` and scripts, as `su - user -c cmd` and
-  `sudo -i cmd` need. Checks (`-n`, `--tree`) never execute it. A hangup
+  `sudo -i cmd` need. Checks (`-n`, `--tree`, `--flowchart`) never execute it. A hangup
   (SIGHUP) from the terminal sends SIGHUP to every job and ends the shell.
   Background jobs and subshells keep their children in the job's own process
   group.

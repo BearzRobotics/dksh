@@ -98,6 +98,7 @@ Things to notice:
 | `-e` / `+e` | failed commands stop the script (the default) / do not |
 | `--dump-ast` | parse and resolve, then print the syntax tree (S-expressions with `line:col`) instead of running |
 | `--test` | run the script's `test` blocks (see Testing a script) |
+| `--flowchart[=svg]` | draw the control flow instead of running (see Flowcharts); `--function=NAME` for one function |
 | `--tree` | like `--dump-ast`, but drawn as an ASCII tree (`\|--`, `` `-- ``), with `[line:col]` on statements |
 | `-v`, `--version` | print the version and Unicode data version |
 | `-h`, `--help` | print usage |
@@ -2449,6 +2450,62 @@ Differences from gdb and lldb: the script is already started at the first
 prompt (there is no `run`), a loop's `for` or `while` line is stopped at once
 and not on every pass, and `n` or `finish` stop at the next line that runs, even
 if that is further up than the caller.
+
+### Flowcharts
+
+`dksh --flowchart script.dksh` draws what a script can do, without running it:
+one chart for the top level, and one for each function, method and `test`
+block. `--flowchart=svg` writes the same charts as one SVG picture, and
+`--function=NAME` (or `Class.method`) draws just one.
+
+```dksh
+# deploy.dksh
+fn deploy(dir) {
+    if (!isDir(dir)) {
+        error("missing ${dir}")
+    }
+    cp -r $dir /srv
+}
+```
+
+```
+$ dksh --flowchart --function=deploy deploy.dksh
+== fn deploy(dir)    line 2
+   ( start )
+        |
+3  < if (!isDir(dir)) >- no -------+
+        | yes                      |
+4    [ error("missing ${dir}") ]---|--+
+                                   |  |
+        v<-------------------------+  |
+6  [ cp -r $dir /srv ]                |
+        |                             |
+   ( return )                         |
+                                      |
+        v<----------------------------+
+   ( error, to the caller )
+```
+
+How to read it:
+
+- Boxes are in source order, indented by nesting, with their line numbers.
+  `[ ]` is a step, `< >` a choice, `( )` a start or end, `{ }` a boundary such
+  as `try`, `finally` or deferred cleanup.
+- A `|` under a box leads straight on to the next one. A line to the right is a
+  jump: follow it up or down to the `v<` where it arrives, as with the jump
+  arrows beside a disassembly. `^` marks one that goes back up. Lines that only
+  cross do not connect.
+- `try` has an `error` way out because anything inside it can fail. Elsewhere
+  only `error()`, `exit` and `catch` blocks are drawn: every command can also
+  fail and stop the script.
+- `finally` and `defer` are on every way out of their block, and then lead on
+  to where each way was going.
+- Long text is cut with `...`. Anonymous functions, expressions such as
+  `a ? b : c`, and imported files are not opened up.
+
+```
+$ dksh --flowchart=svg script.dksh > script.svg
+```
 
 ### Other tools
 

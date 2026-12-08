@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Flowcharts:** `dksh --flowchart script.dksh` draws the control flow of the
+  top level and of each function, method and `test` block, with line numbers,
+  without running anything. `--flowchart=svg` writes a picture and
+  `--function=NAME` draws one function.
+
 ## 0.3.0
 
 - **Error codes and hints:** common mistakes show a code and, when the fix is

@@ -41,6 +41,12 @@ Parse and resolve, then print the syntax tree as S\-expressions with line:column
 \fB\-\-tree\fR
 Like \-\-dump\-ast, but drawn as an ASCII tree.
 .TP
+\fB\-\-flowchart\fR[=\fIformat\fR]
+Draw the control flow instead of running: one chart for the top level and one for each function, method and test block. format is ascii (the default), svg (one picture, on standard output) or edges (the graph as text, for tools). In the ASCII form boxes are in source order with their line numbers; a | leads to the next box, and a line on the right is a jump to the v< where it arrives.
+.TP
+\fB\-\-function\fR=\fIname\fR
+With \-\-flowchart, draw only that function or Class.method.
+.TP
 \fB\-\-test\fR
 Run the script's test blocks: make its functions, classes, enums, imports and variables, skip its other statements, run each test "name" { } and exit 1 if any raised an error or called exit.
 .TP
@@ -80,7 +86,7 @@ print("hello from", args)
 .PP
 #!/usr/bin/env dksh also works. One group of options may follow on the line (#!/usr/bin/dksh \-x), because Linux passes everything after the interpreter as a single argument.
 .PP
-If the interpreter on the first line is not dksh, then "dksh file" runs that interpreter on the file with the same arguments instead of trying to parse it. This is how bash, sh and python scripts keep working. With \-n, \-\-dump\-ast or \-\-tree such a file is refused with status 2 and never run. A missing interpreter gives status 127.
+If the interpreter on the first line is not dksh, then "dksh file" runs that interpreter on the file with the same arguments instead of trying to parse it. This is how bash, sh and python scripts keep working. With \-n, \-\-dump\-ast, \-\-tree or \-\-flowchart such a file is refused with status 2 and never run. A missing interpreter gives status 127.
 .PP
 .nf
 .RS 4
@@ -1049,7 +1055,7 @@ sleep 100
 .fi
 .SH LOGIN SHELL
 .PP
-dksh can be a login shell: add it to /etc/shells and use chsh(1). It is a login shell when started with \fB\-l\fR or when argv[0] starts with a dash, which is what login(1), su \- and sudo \-i do. A login shell reads the profile files first, then runs whatever it was asked to run: the prompt, a command (\fB\-c\fR, as in "su \- user \-c cmd") or a script. A plain "\fBdksh \-c\fR cmd", as used by ssh for remote commands, scp, rsync and sftp, reads no startup file. dksh never reads /etc/profile or ~/.profile, because they are sh syntax; put PATH, umask, ulimit and similar settings in /etc/dksh/profile.dksh or $XDG_CONFIG_HOME/dksh/profile.dksh. Checks (\fB\-n\fR, \fB\-\-tree\fR) never execute a profile.
+dksh can be a login shell: add it to /etc/shells and use chsh(1). It is a login shell when started with \fB\-l\fR or when argv[0] starts with a dash, which is what login(1), su \- and sudo \-i do. A login shell reads the profile files first, then runs whatever it was asked to run: the prompt, a command (\fB\-c\fR, as in "su \- user \-c cmd") or a script. A plain "\fBdksh \-c\fR cmd", as used by ssh for remote commands, scp, rsync and sftp, reads no startup file. dksh never reads /etc/profile or ~/.profile, because they are sh syntax; put PATH, umask, ulimit and similar settings in /etc/dksh/profile.dksh or $XDG_CONFIG_HOME/dksh/profile.dksh. Checks (\fB\-n\fR, \fB\-\-tree\fR, \fB\-\-flowchart\fR) never execute a profile.
 .PP
 When the terminal hangs up, dksh sends SIGHUP to its jobs and exits with status 129.
 .PP

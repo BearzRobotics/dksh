@@ -1,7 +1,10 @@
 # Plan: errors, tracing, debugging, flowcharts
 
 Written 2026-12-07. Done: section 1 (except naming `|>` stages) and sections 2
-to 4. The flowchart is not implemented. For section 2, the codes are listed in
+to 5. Section 5 was built with a different drawing from the sketch below: one box
+per row with jumps on rails to the right, which cannot overlap whatever the
+script does (`src/flowchart.zig`; `tests/flowchart.py` follows the drawn lines
+and compares them with the graph and with real runs). For section 2, the codes are listed in
 `src/helpdata.zig`, the hints are made in `src/hints.zig`, and `tests/hints.py`
 applies each suggested replacement and runs it.
 

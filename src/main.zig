@@ -7,6 +7,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const parser = @import("parser.zig");
 const resolver = @import("resolver.zig");
+const flowchart = @import("flowchart.zig");
 const interp = @import("interp.zig");
 const Interp = interp.Interp;
 
@@ -28,6 +29,8 @@ const usage =
     \\  -e / +e       failed commands stop the script (the default) / do not
     \\  --dump-ast    parse and resolve, then print the syntax tree instead of running
     \\  --tree        like --dump-ast, but drawn as an ASCII tree
+    \\  --flowchart[=ascii|svg|edges]  draw the control flow; nothing is run
+    \\  --function=NAME  with --flowchart, only that function or Class.method
     \\  -v, --version print the version and exit
     \\  -h, --help    print this help and exit
     \\
@@ -50,6 +53,8 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     var check_only = false;
     var dump_ast = false;
     var draw_tree = false;
+    var flow: ?flowchart.Format = null;
+    var only: ?[]const u8 = null;
     var run_tests = false;
     var debugging = false;
     var trace = false;
@@ -85,6 +90,15 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             debugging = true;
         } else if (!options_done and std.mem.eql(u8, a, "--tree")) {
             draw_tree = true;
+        } else if (!options_done and std.mem.eql(u8, a, "--flowchart")) {
+            flow = .ascii;
+        } else if (!options_done and std.mem.startsWith(u8, a, "--flowchart=")) {
+            flow = std.meta.stringToEnum(flowchart.Format, a["--flowchart=".len..]) orelse {
+                sys.write(2, "dksh: --flowchart is ascii, svg or edges\n");
+                return 2;
+            };
+        } else if (!options_done and std.mem.startsWith(u8, a, "--function=")) {
+            only = a["--function=".len..];
         } else if (!options_done and a.len > 1 and (a[0] == '-' or a[0] == '+') and a[1] != '-') {
             // Clustered short flags: -nx, -xc 'cmd', +e.
             const on = a[0] == '-';
@@ -125,7 +139,15 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         } else script = a;
     }
 
-    const checking = check_only or dump_ast or draw_tree;
+    const checking = check_only or dump_ast or draw_tree or flow != null;
+    if (only != null and flow == null) {
+        sys.write(2, "dksh: --function goes with --flowchart\n");
+        return 2;
+    }
+    if (flow != null and script == null and command == null) {
+        sys.write(2, "dksh: --flowchart needs a script\n");
+        return 2;
+    }
     if (run_tests and !checking and script == null and command == null) {
         sys.write(2, "dksh: --test needs a script\n");
         return 2;
@@ -140,8 +162,8 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     ip.trace = trace;
     ip.errexit = errexit;
     // Login profile first, so every mode sees the environment it sets up. Not
-    // for checks (-n, --tree), which must not execute anything.
-    if (login and !check_only and !dump_ast and !draw_tree) {
+    // for checks (-n, --tree, --flowchart), which must not execute anything.
+    if (login and !checking) {
         @import("repl.zig").sourceProfiles(ip);
     }
 
@@ -152,7 +174,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     }
 
     if (command) |src| {
-        const st = if (run_tests and !checking) ip.runTests("-c", src) else runText(ip, "-c", src, check_only, dump_ast, draw_tree);
+        const st = if (run_tests and !checking) ip.runTests("-c", src) else runText(ip, "-c", src, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only });
         ip.runExitTrap();
         if (debugging and !checking) @import("debug.zig").ended(st);
         return st;
@@ -163,7 +185,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             return 127;
         };
         if (foreignShebang(ip, path, text, rest.items, checking or run_tests or debugging)) |st| return st;
-        const st = if (run_tests and !checking) ip.runTests(path, text) else runText(ip, path, text, check_only, dump_ast, draw_tree);
+        const st = if (run_tests and !checking) ip.runTests(path, text) else runText(ip, path, text, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only });
         ip.runExitTrap();
         if (debugging and !checking) @import("debug.zig").ended(st);
         return st;
@@ -218,8 +240,17 @@ fn foreignShebang(ip: *Interp, path: []const u8, text: []const u8, rest: []const
     return if (e == .NOENT) 127 else 126;
 }
 
-fn runText(ip: *Interp, name: []const u8, text: []const u8, check_only: bool, dump_ast: bool, draw_tree: bool) u8 {
-    if (check_only or dump_ast or draw_tree) {
+/// The modes that look at a script and run nothing.
+const Look = struct {
+    check_only: bool,
+    dump_ast: bool,
+    draw_tree: bool,
+    flow: ?flowchart.Format,
+    only: ?[]const u8,
+};
+
+fn runText(ip: *Interp, name: []const u8, text: []const u8, look: Look) u8 {
+    if (look.check_only or look.dump_ast or look.draw_tree or look.flow != null) {
         resolver.warn_shadow = true;
         const prog = parser.parseSource(name, text) catch |e| {
             interp.reportParse(e);
@@ -230,8 +261,15 @@ fn runText(ip: *Interp, name: []const u8, text: []const u8, check_only: bool, du
             resolver.report(d);
             if (!d.warning) bad = true;
         }
-        if (dump_ast and !bad) sys.write(1, @import("dump.zig").program(prog.stmts));
-        if (draw_tree and !bad) sys.write(1, @import("tree.zig").program(prog.stmts));
+        if (look.dump_ast and !bad) sys.write(1, @import("dump.zig").program(prog.stmts));
+        if (look.draw_tree and !bad) sys.write(1, @import("tree.zig").program(prog.stmts));
+        if (look.flow != null and !bad) switch (flowchart.render(prog.stmts, look.flow.?, look.only)) {
+            .drawn => |chart| sys.write(1, chart),
+            .unknown => |names| {
+                sys.write(2, mem.print("dksh: no function of that name; there are: {s}\n", .{if (names.len > 0) names else "none"}));
+                return 2;
+            },
+        };
         return if (bad) 2 else 0;
     }
     return ip.runSource(name, text, ip.globals);

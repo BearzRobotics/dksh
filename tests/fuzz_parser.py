@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Mutation fuzzer for the parser (SPEC 10): `dksh -n` must exit 0 or 2 and
-never crash or hang, whatever the input. Seeds are the golden test scripts."""
+never crash or hang, whatever the input, and every script it accepts must have
+a flowchart. Seeds are the golden test scripts."""
 import glob, os, random, subprocess, sys
+import xml.dom.minidom
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 dksh = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
@@ -45,5 +47,16 @@ for i in range(iters):
     if r.returncode not in (0, 2):
         print(f"CRASH rc={r.returncode} (seed {seed}, iter {i}): {r.stderr[-200:]!r}")
         open(f"/tmp/dksh-fuzz-crash-{i}.dksh", "wb").write(data); bad += 1
+    if r.returncode != 0:
+        continue
+    for fmt in ("ascii", "svg"):
+        try:
+            c = subprocess.run([dksh, "--flowchart=" + fmt, "/dev/stdin"], input=data, capture_output=True, timeout=10)
+            assert c.returncode == 0, f"rc={c.returncode} {c.stderr[-200:]!r}"
+            if fmt == "svg":
+                xml.dom.minidom.parseString(c.stdout)
+        except Exception as e:
+            print(f"FLOWCHART {fmt} (seed {seed}, iter {i}): {e}")
+            open(f"/tmp/dksh-fuzz-chart-{i}.dksh", "wb").write(data); bad += 1
 print(f"fuzz: {iters} inputs, {bad} problems (seed {seed})")
 sys.exit(1 if bad else 0)

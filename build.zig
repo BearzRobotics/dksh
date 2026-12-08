@@ -54,10 +54,14 @@ pub fn build(b: *std.Build) void {
     // Every `help:` line must name something that works.
     const hint_tests = b.addSystemCommand(&.{"tests/hints.py"});
     hint_tests.addArtifactArg(exe);
-    const spec_step = b.step("spec", "Run the golden tests, the help examples and the hint tests");
+    // Flowcharts: the drawing, the graph and real runs must agree.
+    const flow_tests = b.addSystemCommand(&.{"tests/flowchart.py"});
+    flow_tests.addArtifactArg(exe);
+    const spec_step = b.step("spec", "Run the golden tests, the help examples, and the hint and flowchart tests");
     spec_step.dependOn(&spec.step);
     spec_step.dependOn(&examples.step);
     spec_step.dependOn(&hint_tests.step);
+    spec_step.dependOn(&flow_tests.step);
     const cli = b.addSystemCommand(&.{"tests/cli_options.sh"});
     cli.addArtifactArg(exe);
     cli.step.dependOn(b.getInstallStep());
