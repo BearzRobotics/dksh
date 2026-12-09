@@ -45,8 +45,20 @@ fn onPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
     std.debug.defaultPanic(msg, first_trace_addr);
 }
 
+/// Started with standard input, output or error closed: put /dev/null there,
+/// so that no file or pipe opened later is taken for one of them.
+fn fillStandardStreams() void {
+    const linux = std.os.linux;
+    for (0..3) |n| {
+        if (linux.errno(linux.fcntl(@intCast(n), linux.F.GETFD, 0)) != .BADF) continue;
+        // The lowest free number is `n`.
+        _ = linux.open("/dev/null", .{ .ACCMODE = .RDWR }, 0);
+    }
+}
+
 pub fn main(init: std.process.Init.Minimal) u8 {
     @import("gc.zig").init(@frameAddress());
+    fillStandardStreams();
     const argv = init.args.vector;
     const env_block = init.environ.block.slice;
     const environ: []const [*:0]const u8 = @ptrCast(env_block);

@@ -1,0 +1,33 @@
+# Found by stress testing.
+
+# Building a long string with += is not quadratic, and earlier copies of it
+# stay as they were.
+var tmp = $(mktemp -d)
+cd $tmp
+var s = ""
+for (i in 0..200000) { s += "ab" }
+var kept = s
+s += "X"
+var other = kept + "Y"
+print(len(s), s[len(s)-1..len(s)], other[len(other)-1..len(other)], len(kept))
+
+# A file that sources itself is an error, not a crash.
+writeFile("loop.dksh", "source loop.dksh\n")
+var r = capture(source loop.dksh)
+print(r.status, contains(r.err, "nested more than 64 deep"))
+
+# Output that cannot be written is an error.
+for (path in ["/dev/full"]) {
+    try { writeFile(path, "x") } catch (e: FileError) { print("writeFile:", e.message) }
+    try { appendFile(path, "x") } catch (e: FileError) { print("appendFile:", e.message) }
+}
+var self = $(readlink /proc/${sys.pid()}/exe)
+for (code in ["print(1)", "write(1)", 'var a = [1]; $a |> map(x => x)']) {
+    var full = capture(sh -c '"$0" -c "$1" > /dev/full' $self $code)
+    print(full.status, contains(full.err, "cannot write to standard output"))
+}
+
+# With standard error closed, messages do not turn up on standard output.
+print($(sh -c '"$0" -c "nosuch || echo handled" 2>&-' $self))
+cd /
+rm -rf $tmp

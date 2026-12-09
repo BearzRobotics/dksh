@@ -1046,7 +1046,7 @@ fn showItem(ip: *Interp, v: Value, tty: bool, span: Span) Error!void {
         else => line.appendSlice(mem.gpa, value.toDisplayString(v)) catch {},
     }
     line.append(mem.gpa, '\n') catch {};
-    sys.write(1, line.items);
+    sys.writeAll(1, line.items) catch return ip.raise(span, "cannot write to standard output: {s}", .{sys.errnoText()});
 }
 
 /// How to draw on standard output as it is now.

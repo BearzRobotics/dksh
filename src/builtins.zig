@@ -133,6 +133,10 @@ fn cmdSource(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
         errOut("source: {s}: {s}\n", .{ argv[1], sys.errnoText() });
         return 1;
     };
+    // A file that sources itself would otherwise run out of stack.
+    if (ip.source_depth >= 64) return ip.raise(span, "source: files nested more than 64 deep", .{});
+    ip.source_depth += 1;
+    defer ip.source_depth -= 1;
     const status = ip.runSource(argv[1], text, ip.globals);
     // `exit` in the file leaves the shell, not only the file.
     if (ip.interrupting or ip.exit_requested) return error.Exit;
@@ -786,9 +790,11 @@ fn joinArgs(args: []const Value) []const u8 {
 // ------------------------------------------------------------------ output
 
 fn nPrint(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    _ = ip;
-    _ = span;
-    sys.write(1, joinArgs(args));
+    return output(ip, joinArgs(args), span);
+}
+
+fn output(ip: *Interp, text: []const u8, span: Span) Error!Value {
+    sys.writeAll(1, text) catch return ip.raise(span, "cannot write to standard output: {s}", .{sys.errnoText()});
     return .null_;
 }
 
@@ -801,11 +807,8 @@ fn nPrintErr(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 /// Like `print`, with no newline.
 fn nWrite(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    _ = ip;
-    _ = span;
     const line = joinArgs(args);
-    sys.write(1, line[0 .. line.len - 1]);
-    return .null_;
+    return output(ip, line[0 .. line.len - 1], span);
 }
 
 // ------------------------------------------------------------------- input

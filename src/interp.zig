@@ -163,6 +163,7 @@ pub const Interp = struct {
     in_trap: bool = false,
     /// Nesting of `status(...)`: inside it a missing command is status 127, not an error.
     status_depth: u32 = 0,
+    source_depth: u32 = 0,
     /// Commands entered at the prompt so far (`\\#` in a prompt).
     cmd_number: usize = 0,
     modules: std.StringHashMapUnmanaged(Value) = .empty,
@@ -1893,7 +1894,7 @@ pub const Interp = struct {
             },
             .add => {
                 if (l == .str and r == .str) {
-                    return .{ .str = std.mem.concat(mem.gpa, u8, &.{ l.str, r.str }) catch @panic("out of memory") };
+                    return .{ .str = mem.join(l.str, r.str) };
                 }
                 if (l == .array and r == .array) {
                     const a = Value.newArray();

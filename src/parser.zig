@@ -1517,6 +1517,12 @@ pub const Parser = struct {
     /// `cmd || break`: a statement where a command has to be.
     fn noJumpCommand(p: *Parser, start: usize, is_and: bool) ParseError!void {
         const word = p.peekIdent() orelse return;
+        // `cmd || error("...")`: nor can a function call stand there.
+        if (p.at(word.len) == '(') {
+            const err = p.fail(p.pos, "`{s}(...)` is a function call, and `&&` and `||` join commands; write `if {s}command {{ {s}(...) }}`", .{ word, if (is_and) "" else "! ", word });
+            diag.code = .jump_as_command;
+            return err;
+        }
         if (!std.mem.eql(u8, word, "break") and !std.mem.eql(u8, word, "continue") and !std.mem.eql(u8, word, "return")) return;
         const after = p.at(word.len);
         if (std.mem.indexOfScalar(u8, " \t\r\n;}):", after) == null and after != 0) return;

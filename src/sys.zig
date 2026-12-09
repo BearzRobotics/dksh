@@ -53,6 +53,16 @@ pub fn dupeZ(gpa: std.mem.Allocator, s: []const u8) ![:0]u8 {
     return out;
 }
 
+/// All of `data`, or an error: for output that must not be lost in silence.
+pub fn writeAll(fd: fd_t, data: []const u8) Error!void {
+    var rest = data;
+    while (rest.len > 0) {
+        const rc = linux.write(fd, rest.ptr, rest.len);
+        if (linux.errno(rc) == .INTR) continue;
+        rest = rest[try check(rc)..];
+    }
+}
+
 pub fn write(fd: fd_t, data: []const u8) void {
     var rest = data;
     while (rest.len > 0) {
@@ -258,7 +268,7 @@ pub fn readAll(gpa: std.mem.Allocator, fd: fd_t) ![]u8 {
 pub fn writeFile(gpa: std.mem.Allocator, path: []const u8, data: []const u8, append: bool) !void {
     const fd = try open(gpa, path, .{ .ACCMODE = .WRONLY, .CREAT = true, .TRUNC = !append, .APPEND = append, .CLOEXEC = true }, 0o666);
     defer close(fd);
-    write(fd, data);
+    try writeAll(fd, data);
 }
 
 /// Names in directory `path` (no "." or ".."), unsorted.
