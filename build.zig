@@ -44,6 +44,7 @@ pub fn build(b: *std.Build) void {
     b.installFile("data/dkshrc.d/README", "share/dksh/dkshrc.d/README");
     b.installFile("data/dkshrc.d/example.dksh.disabled", "share/dksh/dkshrc.d/example.dksh.disabled");
     b.installFile("docs/dksh.1", "share/man/man1/dksh.1");
+    b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
 
     const run = b.addRunArtifact(exe);
     b.step("run", "Build and run dksh").dependOn(&run.step);

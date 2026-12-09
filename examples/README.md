@@ -15,6 +15,7 @@ or `chmod +x` it and run it directly (each has a `#!/usr/bin/dksh` line).
 | `json.dksh` | `json.stringify` / `json.parse` |
 | `files.dksh` | a directory report using `find`, `stat` and a class |
 | `screen.dksh` | a full-screen menu with `term` and `ui`, and a picture where the terminal shows them |
+| `tetris/` | a Tetris that draws pictures, colored cells or text by what the terminal can do (see its README) |
 | `trap_cleanup.dksh` | `trap("EXIT", ...)` cleanup that runs even on failure (exits 1 by design) |
 
 See [docs/language.md](../docs/language.md) for the full reference.

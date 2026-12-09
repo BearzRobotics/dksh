@@ -623,5 +623,8 @@ finally:
 if subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "debugger.py"), DKSH]).returncode != 0:
     failures.append("debugger")
 
+if subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tetris.py"), DKSH]).returncode != 0:
+    failures.append("tetris")
+
 print(f"\ninteractive tests: {len(failures)} failed")
 sys.exit(1 if failures else 0)
