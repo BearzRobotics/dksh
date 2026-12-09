@@ -7,6 +7,7 @@ const sys = @import("sys.zig");
 const builtins = @import("builtins.zig");
 const structured = @import("structured.zig");
 const help = @import("help.zig");
+const argcomplete = @import("argcomplete.zig");
 const editor = @import("editor.zig");
 const value = @import("value.zig");
 const Interp = @import("interp.zig").Interp;
@@ -261,6 +262,21 @@ fn userCompletion(ip: *Interp, c: *Collector, text: []const u8, info: WordInfo, 
     return true;
 }
 
+/// What dksh knows about this command's arguments. False when file names
+/// should be offered.
+fn argumentCompletion(ip: *Interp, c: *Collector, text: []const u8, info: WordInfo, word: []const u8) bool {
+    var words: std.ArrayList([]const u8) = .empty;
+    var it = std.mem.tokenizeAny(u8, text[info.cmd_start..info.start], " \t\n");
+    while (it.next()) |w| words.append(mem.gpa, w) catch return false;
+    if (words.items.len == 0) return false;
+    // A redirection names a file.
+    const last = words.items[words.items.len - 1];
+    if (std.mem.endsWith(u8, last, ">") or std.mem.endsWith(u8, last, "<")) return false;
+    const answer = argcomplete.arguments(ip, words.items, word) orelse return false;
+    for (answer.list) |a| c.add(.{ .text = escapeWord(a.text, info.quote), .shown = a.shown orelse a.text, .append = a.append });
+    return c.items.items.len > 0 or !answer.files;
+}
+
 pub fn complete(ip: *Interp, text: []const u8, cursor: usize) ?editor.Completion {
     var info = findWord(text, cursor);
     var raw = text[info.start..cursor];
@@ -338,7 +354,7 @@ pub fn complete(ip: *Interp, text: []const u8, cursor: usize) ?editor.Completion
         if (std.mem.eql(u8, before, "command")) info.command_position = true;
     }
     if (!info.command_position) {
-        if (userCompletion(ip, &c, text, info, word)) {
+        if (userCompletion(ip, &c, text, info, word) or argumentCompletion(ip, &c, text, info, word)) {
             std.mem.sort(Item, c.items.items, {}, lessItem);
             return .{ .start = info.start, .end = cursor, .items = c.items.items };
         }

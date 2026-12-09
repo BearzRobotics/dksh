@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Tab completion** of arguments: devices and mount points, units, jobs and
+  processes, ssh hosts, git branches, and other programs' options and
+  subcommands from their `--help` (`DKSH_COMPLETE_HELP=off` turns that off).
+- A second Tab opens a list to move through with Tab and the arrows.
+- Up and Down show each command once.
+- **Descriptions for many more programs:** the util-linux, iproute2 and systemd
+  tools with JSON output, `pip`, `npm`, `cargo`, `gh`, `ffprobe`, `sensors`,
+  `ethtool`, `iostat`, `mpstat`, and untested ones for LVM, `btrfs`, `lshw`,
+  `nft`, `smartctl`, `nvme`, `podman` and `kubectl`. `|>` now gets records from
+  them, not lines.
+- New description key `only_options`; `records_key` may be a path or `*`.
 - **dksh has descriptions for `lsblk`, `findmnt`, `lscpu`, `lsmem`, `lsns`,
   `lslocks`, `lsirq`, `systemctl`, `loginctl`, `journalctl`, `ip` and
   `docker`**, so `|>` gets records from them, not lines, and some show a table

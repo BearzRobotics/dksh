@@ -261,6 +261,7 @@ const Key = union(enum) {
     backspace,
     enter,
     tab,
+    back_tab,
     ctrl_left,
     ctrl_right,
     eof,
@@ -310,6 +311,7 @@ fn readEscape() Key {
     sequence[0] = 27;
     sequence_len = 1;
     const usual = usualEscape();
+    if (usual == .back_tab) return usual;
     const name = terminfo.keyName(sequence[0..sequence_len]) orelse return usual;
     const named = [_]struct { []const u8, Key }{
         .{ "up", .up },     .{ "down", .down }, .{ "left", .left },     .{ "right", .right },
@@ -362,6 +364,7 @@ fn usualEscape() Key {
                 'D' => return if (std.mem.eql(u8, p, "1;5")) .ctrl_left else .left,
                 'H' => return .home,
                 'F' => return .end,
+                'Z' => return .back_tab,
                 '~' => {
                     if (std.mem.eql(u8, p, "3")) return .delete;
                     if (std.mem.eql(u8, p, "1") or std.mem.eql(u8, p, "7")) return .home;
@@ -410,6 +413,7 @@ const State = struct {
     kill: []const u8 = "",
     hist_idx: usize = 0,
     hist_saved: []const u8 = "",
+    hist_repeats: []const bool = &.{},
     hist_prefix: ?[]const u8 = null,
     last_was_tab: bool = false,
     /// Grey completion from history, drawn after the cursor; Right/End accepts it.
@@ -681,16 +685,36 @@ fn lineEnd(st: *State) usize {
 
 // ----------------------------------------------------------------- history
 
+/// For each history line, whether the same command was run again later.
+fn repeats() []const bool {
+    const out = mem.gpa.alloc(bool, history.items.len) catch return &.{};
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    var i = history.items.len;
+    while (i > 0) {
+        i -= 1;
+        const entry = seen.getOrPut(mem.gpa, history.items[i]) catch return &.{};
+        out[i] = entry.found_existing;
+    }
+    return out;
+}
+
+/// A line Up and Down stop at: each command once, where it was run last.
+fn offered(st: *State, i: usize) bool {
+    if (i < st.hist_repeats.len and st.hist_repeats[i]) return false;
+    return st.hist_prefix == null or std.mem.startsWith(u8, history.items[i], st.hist_prefix.?);
+}
+
 fn historyUp(st: *State) void {
     if (st.hist_idx == history.items.len) {
         st.hist_saved = mem.dupe(st.buf.items);
         // A partly typed line searches by prefix.
         st.hist_prefix = if (st.cursor > 0) mem.dupe(st.buf.items[0..st.cursor]) else null;
+        st.hist_repeats = repeats();
     }
     var i = st.hist_idx;
     while (i > 0) {
         i -= 1;
-        if (st.hist_prefix == null or std.mem.startsWith(u8, history.items[i], st.hist_prefix.?)) {
+        if (offered(st, i)) {
             st.hist_idx = i;
             setBuffer(st, history.items[i]);
             return;
@@ -702,7 +726,7 @@ fn historyDown(st: *State) void {
     if (st.hist_idx >= history.items.len) return;
     var i = st.hist_idx + 1;
     while (i < history.items.len) : (i += 1) {
-        if (st.hist_prefix == null or std.mem.startsWith(u8, history.items[i], st.hist_prefix.?)) {
+        if (offered(st, i)) {
             st.hist_idx = i;
             setBuffer(st, history.items[i]);
             return;
@@ -940,29 +964,153 @@ fn showCandidates(st: *State, items: []const Item) void {
     st.rows_above_cursor = 0;
 }
 
-fn doComplete(st: *State) void {
-    const comp = st.hooks.complete(st.hooks.ctx, st.buf.items, st.cursor) orelse return;
-    if (comp.items.len == 0) return;
+/// Put a candidate in place of the word.
+fn accept(st: *State, comp: Completion, it: Item) void {
+    const rep = mem.print("{s}{s}", .{ it.text, it.append });
+    st.buf.replaceRange(mem.gpa, comp.start, comp.end - comp.start, rep) catch return;
+    st.cursor = comp.start + rep.len;
+}
+
+const Grid = struct { cell: usize, columns: usize, rows: usize, page: usize };
+
+fn grid(items: []const Item) Grid {
+    const width = termWidth();
+    var maxw: usize = 1;
+    for (items) |it| maxw = @max(maxw, widths.of(term.clean(it.shown, false)));
+    // A mark before each and a space after.
+    const cell = @min(maxw + 2, @max(width -| 1, 4));
+    const columns = @max(1, width / cell);
+    return .{ .cell = cell, .columns = columns, .rows = (items.len + columns - 1) / columns, .page = @max(1, @min(12, termHeight() -| 3)) };
+}
+
+/// Draw the list under the edited line and put the cursor back.
+fn drawMenu(st: *State, items: []const Item, g: Grid, selected: ?usize, top: usize) void {
+    const lay = layout(st, termWidth());
+    var out: std.ArrayList(u8) = .empty;
+    const put = struct {
+        fn put(o: *std.ArrayList(u8), s: []const u8) void {
+            o.appendSlice(mem.gpa, s) catch {};
+        }
+    }.put;
+    if (lay.end_row > lay.cur_row) put(&out, terminfo.down(lay.end_row - lay.cur_row));
+    var lines: usize = 0;
+    var row = top;
+    while (row < g.rows and row < top + g.page) : (row += 1) {
+        put(&out, "\r\n");
+        if (lines == 0) put(&out, terminfo.clearToEnd());
+        lines += 1;
+        var col: usize = 0;
+        while (col < g.columns and row * g.columns + col < items.len) : (col += 1) {
+            const i = row * g.columns + col;
+            const chosen = selected != null and selected.? == i;
+            const shown = term.clean(items[i].shown, false);
+            const text = shown[0..term.prefix(shown, g.cell -| 2)];
+            if (chosen and st.hooks.colors) put(&out, terminfo.reverse());
+            put(&out, if (chosen) ">" else " ");
+            put(&out, text);
+            if (chosen and st.hooks.colors) put(&out, "\x1b[0m");
+            out.appendNTimes(mem.gpa, ' ', g.cell -| 1 -| widths.of(text)) catch {};
+        }
+    }
+    if (g.rows > g.page) {
+        const note = mem.print("rows {d}-{d} of {d}, {d} choices", .{ top + 1, row, g.rows, items.len });
+        put(&out, "\r\n");
+        lines += 1;
+        if (st.hooks.colors) put(&out, on(.suggestion));
+        put(&out, note[0..term.prefix(note, termWidth() -| 1)]);
+        if (st.hooks.colors) put(&out, "\x1b[0m");
+    }
+    put(&out, terminfo.up(lines + lay.end_row - lay.cur_row));
+    put(&out, "\r");
+    if (lay.cur_col > 0) put(&out, terminfo.right(lay.cur_col));
+    sys.write(1, out.items);
+}
+
+/// Choose from a list under the prompt: Tab and the arrows move, Enter takes
+/// the choice, Escape leaves the line as it was. Any other key takes the
+/// choice, if one is marked, and is then handled as usual (returned).
+fn menu(st: *State, comp: Completion) ?Key {
+    var selected: ?usize = null;
+    var top: usize = 0;
+    st.show_ghost = false;
+    refresh(st);
+    const after: ?Key = while (true) {
+        const g = grid(comp.items);
+        if (selected) |s| {
+            const row = s / g.columns;
+            if (row < top) top = row;
+            if (row >= top + g.page) top = row + 1 - g.page;
+        }
+        drawMenu(st, comp.items, g, selected, top);
+        const key = readKey();
+        const n = comp.items.len;
+        const at = selected orelse 0;
+        switch (key) {
+            .tab, .right => selected = if (selected == null) 0 else (at + 1) % n,
+            .back_tab, .left => selected = if (selected == null) n - 1 else (at + n - 1) % n,
+            .down => selected = if (selected == null) 0 else if (at + g.columns < n) at + g.columns else at % g.columns,
+            .up => selected = if (selected == null) 0 else if (at >= g.columns) at - g.columns else at,
+            .enter => {
+                if (selected) |s| accept(st, comp, comp.items[s]);
+                break null;
+            },
+            .eof => break key,
+            .ctrl => |c| switch (c) {
+                'g', 'c' => break null,
+                'n' => selected = if (selected == null) 0 else (at + 1) % n,
+                'p' => selected = if (selected == null) n - 1 else (at + n - 1) % n,
+                else => {
+                    if (selected) |s| accept(st, comp, comp.items[s]);
+                    break key;
+                },
+            },
+            // A lone Escape leaves the line alone.
+            .alt => |c| {
+                if (c == 27) break null;
+                break key;
+            },
+            else => {
+                if (selected) |s| accept(st, comp, comp.items[s]);
+                break key;
+            },
+        }
+    };
+    // Take the list away.
+    const lay = layout(st, termWidth());
+    var out: std.ArrayList(u8) = .empty;
+    if (lay.end_row > lay.cur_row) out.appendSlice(mem.gpa, terminfo.down(lay.end_row - lay.cur_row)) catch {};
+    out.print(mem.gpa, "\r\n{s}{s}\r", .{ terminfo.clearToEnd(), terminfo.up(1 + lay.end_row - lay.cur_row) }) catch {};
+    if (lay.cur_col > 0) out.appendSlice(mem.gpa, terminfo.right(lay.cur_col)) catch {};
+    sys.write(1, out.items);
+    return after;
+}
+
+/// Returns a key that ended the list and is still to be handled.
+fn doComplete(st: *State) ?Key {
+    const comp = st.hooks.complete(st.hooks.ctx, st.buf.items, st.cursor) orelse return null;
+    if (comp.items.len == 0) return null;
     if (comp.items.len == 1) {
-        const it = comp.items[0];
-        const rep = mem.print("{s}{s}", .{ it.text, it.append });
-        st.buf.replaceRange(mem.gpa, comp.start, comp.end - comp.start, rep) catch return;
-        st.cursor = comp.start + rep.len;
+        accept(st, comp, comp.items[0]);
         st.last_was_tab = false;
-        return;
+        return null;
     }
     const lcp = commonPrefix(comp.items);
-    if (lcp.len > comp.end - comp.start or !std.mem.eql(u8, lcp, st.buf.items[comp.start..comp.end])) {
-        st.buf.replaceRange(mem.gpa, comp.start, comp.end - comp.start, lcp) catch return;
+    const typed = st.buf.items[comp.start..comp.end];
+    // Only ever add to what was typed: `kill fire` must not lose "fire".
+    if (lcp.len > typed.len and std.mem.startsWith(u8, lcp, typed)) {
+        st.buf.replaceRange(mem.gpa, comp.start, comp.end - comp.start, lcp) catch return null;
         st.cursor = comp.start + lcp.len;
         // Still ambiguous: the next Tab lists the candidates.
         st.last_was_tab = true;
-        return;
+        return null;
     }
     if (st.last_was_tab) {
-        showCandidates(st, comp.items);
         st.last_was_tab = false;
+        // A list to move in needs room below the line.
+        if (termHeight() >= 5 and termWidth() >= 20) return menu(st, comp);
+        showCandidates(st, comp.items);
     } else st.last_was_tab = true;
+    return null;
 }
 
 // -------------------------------------------------------------------- main
@@ -1057,11 +1205,12 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
             },
             .ctrl_left => st.cursor = wordLeft(st.buf.items, st.cursor),
             .ctrl_right => st.cursor = wordRight(st.buf.items, st.cursor),
+            .back_tab => {},
             .up => historyUp(&st),
             .down => historyDown(&st),
             .tab => {
                 tab = true;
-                doComplete(&st);
+                pending = doComplete(&st);
             },
             .alt => |c| switch (c) {
                 'b' => st.cursor = wordLeft(st.buf.items, st.cursor),

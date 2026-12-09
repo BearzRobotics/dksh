@@ -1268,10 +1268,11 @@ gives lines of text, and the examples above that use `.size` need it.
 | `table_drop_options` | options that also keep the table but are left off the command line, such as `"-h"`, written the same way |
 | `table_operands` | `true` when naming things still gives a table (`systemctl list-units 'ssh*'`) |
 | `prompt` | `false` to give records to `\|>` but never replace the program's own output at the prompt |
-| `records_key` | the output is an object and the list is under this key, as in `lsblk`'s `{"blockdevices": [...]}` |
+| `records_key` | the output is an object and the list is under this key, as in `lsblk`'s `{"blockdevices": [...]}`; a path such as `"report.0.lv"`; or `"*"` for the only list in the object |
 | `subcommands` | an object of entries named by subcommand words, `"list-units"` or `"volume ls"`; `""` is for none. An entry may have `json_args`, `json_args_at`, `records_key`, `path_key`, `shape`, `columns`, `types`, `table_options`, `table_drop_options`, `table_operands` and `prompt`, each in place of the outer one |
 | `value_options` | options whose value is the next word, so that it is not taken for a subcommand: `"-H"`, `"--host"` |
 | `no_json_options` | with one of these the program is left alone and `\|>` gets its lines: `"--format"`, `"--help"` |
+| `only_options` | JSON is asked for only when every option given is in this list (`[]` for none at all). For a program whose other options act, or take no JSON |
 
 The longest entry of `subcommands` that the words begin with applies. When none
 does, the outer keys do; without outer `json_args` the program is not
@@ -1294,6 +1295,24 @@ descriptions for its commands.
 | `journalctl` | the log | no |
 | `ip` | any object | `link`, `route`, `neigh` when only listing; not `addr` |
 | `docker` | `images`, `volume ls`, `network ls`, `ps` | yes, except `ps` |
+| `lsfd`, `lsclocks`, `fincore`, `rfkill`, `losetup`, `wipefs` | listing | yes |
+| `lsipc`, `dmesg` | listing | no |
+| `busctl`, `systemd-analyze security` | `list` (or nothing) | yes |
+| `hostnamectl`, `resolvectl`, `udevadm info`, `systemd-analyze plot`, `networkctl`*, `bootctl list`*, `coredumpctl`* | status and lists | no |
+| `bridge`, `tc`, `nstat`, `rdma`, `devlink`, `dcb`* | listing | `bridge fdb` and `tc qdisc` |
+| `pip list`, `pip3 list` | installed packages | yes |
+| `npm ls`/`outdated`, `cargo metadata`, `ffprobe`, `gh` (`pr`, `issue`, `release`, `repo`, `run` `list`) | one record or a list | no |
+| `sensors`, `ethtool DEVICE`, `iostat`, `mpstat` | readings | no |
+| `lvs`*, `pvs`*, `vgs`*, `btrfs device stats`*, `lshw`*, `nft list`*, `smartctl`*, `nvme list`*, `podman`*, `kubectl get`* | listing | no |
+
+\* Written from the program's documentation and not yet run: it needs root,
+hardware or a program that was not at hand. Tell us, or put a corrected file of
+the same name under `~/.local/share/structured`.
+
+`ps`, `ss`, `free`, `lsof`, `apt`, `dpkg-query`, `nmcli`, `snap`, `swapon`,
+`zramctl` and `lslogins` have no JSON output, so `|>` gets their lines.
+`sfdisk -J DEVICE` writes JSON but `-J` is a command of its own, so it is not
+added for you: use `sfdisk -J DEVICE |> from("json")`.
 
 ```text
 lsblk |> where(.type == "disk") |> select(.name, .size)
@@ -2451,9 +2470,9 @@ are built in; there is no readline dependency.
 | Ctrl-T | swap the characters around the cursor |
 | Ctrl-L | clear the screen |
 | Ctrl-C | cancel the current line |
-| Up / Down, Ctrl-P / Ctrl-N | previous / next history entry; with text already typed, only entries that **start with it** |
+| Up / Down, Ctrl-P / Ctrl-N | previous / next history entry; with text already typed, only entries that **start with it**; each command once |
 | Ctrl-R | search the history (see History) |
-| Tab | complete (press twice to list candidates) |
+| Tab | complete; again to choose from a list |
 | Enter | run the line; if a brace, quote or parenthesis is unclosed, continue on the next line |
 
 Multi-line input just works:
@@ -2467,6 +2486,10 @@ multi-line
 
 ### Tab completion
 
+When several things fit, Tab adds what they share and a second Tab lists them
+under the line. Tab and the arrow keys move through the list, Enter takes the
+marked one, Escape leaves the line as it was, and typing on takes it and goes on.
+
 - **Command position:** keywords, builtins, functions, variables, standard
   library functions and executables in `PATH`.
 - **Argument position:** files and directories, quoted correctly when they
@@ -2474,6 +2497,12 @@ multi-line
 - **After `$` or inside `${`:** variable names.
 - **After a dot on a variable:** fields and methods of maps and objects, and
   the methods of regexes.
+- **Common commands:** `mount` (devices and fstab entries, types after `-t`),
+  `umount` (what is mounted), `systemctl` (commands, then unit names), `kill`
+  (jobs, your processes by number or name, signals after `-`), `ssh` (hosts from
+  `~/.ssh/config` and `known_hosts`, not hashed ones) and `git` (commands, then
+  branches and tags). These also work after `sudo`.
+- **Options and subcommands** of other programs come from their `--help`.
 - **Per-command completion:** define `fn complete_<command>(words, word)` that
   returns an array of candidate strings. `words` holds the command's words
   typed so far and `word` the one being completed. Return `null` to fall back
@@ -2489,6 +2518,12 @@ fn complete_deploy(words, word) {
 # Now:  deploy st<Tab>  ->  deploy staging
 #       deploy staging -<Tab><Tab>  lists --dry-run --force
 ```
+
+**Reading `--help` runs the program** when you press Tab, so dksh does that only
+for a compiled program (and `pip` and `npm`) in `/usr/bin`, `/bin`, `/usr/sbin`,
+`/sbin`, `/usr/local/bin` or `/usr/local/sbin` that only root can change. It
+gets no input, terminal or display and one second, and `shutdown`, `reboot`,
+`mkfs` and the like are never run. `env.DKSH_COMPLETE_HELP = "off"` turns it off.
 
 ### Suggestions and colors
 

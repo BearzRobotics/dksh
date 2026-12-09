@@ -621,7 +621,13 @@ if (env.HOME =~ '^/root') { print("running as root") }
 - After `$` or inside `${`: variable names.
 - After `.` on an object or map: field and method names, where known.
 - A function `complete_<command>` supplies the completions for that command's
-  arguments.
+  arguments, and comes first.
+- `mount`, `umount`, `systemctl`, `kill`, `ssh` and `git` complete their own
+  arguments. Other programs' options and subcommands come from `--help`, run
+  only for compiled programs in root-owned system folders
+  (`DKSH_COMPLETE_HELP=off` disables).
+- A second Tab opens a list moved through with Tab and the arrows.
+- Up and Down offer each history command once, where it was run last.
 
 ### 6.3 Prompt
 

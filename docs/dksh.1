@@ -492,7 +492,7 @@ percent. table_options lists the options that still give a table at the prompt
 table_drop_options lists those, written the same way, that also keep the table
 but are left off the command line. table_operands keeps the table when
 things are named, and "prompt": false never makes one. records_key is the key
-of an object output that holds the list. subcommands is an object of entries
+of an object output that holds the list (also a path such as report.0.lv, or * for the only list). only_options lists the only options with which JSON is asked for. subcommands is an object of entries
 named by subcommand words ("list-units", "volume ls", "" for none), whose keys
 replace the outer ones; value_options lists options whose value is the next
 word; with one of no_json_options the program is left alone. A file that
@@ -500,8 +500,13 @@ identifies the program but gives no json_args, json_in_args or subcommands
 turns description off. Other keys are ignored. The program
 must write one JSON object per line or one array, or an object holding it.
 .PP
-dksh has descriptions for lsblk, findmnt, lscpu, lsmem, lsns, lslocks, lsirq,
-systemctl, loginctl, journalctl, ip and docker. A file on disk comes first.
+dksh has descriptions for bootctl, bridge, btrfs, busctl, cargo, coredumpctl,
+dcb, devlink, dmesg, docker, ethtool, ffprobe, fincore, findmnt, gh,
+hostnamectl, iostat, ip, journalctl, kubectl, loginctl, losetup, lsblk,
+lsclocks, lscpu, lsfd, lshw, lsipc, lsirq, lslocks, lsmem, lsns, lvs, mpstat,
+networkctl, nft, npm, nstat, nvme, pip, pip3, podman, pvs, rdma, resolvectl,
+rfkill, sensors, smartctl, systemctl, systemd\-analyze, tc, udevadm, vgs,
+wipefs. A file on disk comes first.
 .SS Capturing output and status
 .PP
 .nf
@@ -1023,19 +1028,26 @@ Paste the last killed text; swap the characters around the cursor.
 Clear the screen; cancel the line.
 .TP
 \fBUp, Down, Ctrl\-P, Ctrl\-N\fR
-History. With text already typed, only entries that start with it.
+History, each command once. With text already typed, only entries that start with it.
 .TP
 \fBCtrl\-R\fR
 List matching history, newest first, each command once. Words match in any order, also as scattered letters. Up, Down and Ctrl\-R choose; Enter runs; Tab edits; Ctrl\-D, Ctrl\-S and Ctrl\-O keep this folder, this session or what succeeded; Esc or Ctrl\-G cancels.
 .TP
 \fBTab\fR
-Complete; press twice to list candidates.
+Complete; press again to choose from a list.
 .TP
 \fBEnter\fR
 Run the line. If a brace, quote or parenthesis is unclosed, continue on the next line.
 .SS Completion
 .PP
 At the start of a command: keywords, builtins, functions, variables, library functions and executables in PATH. In arguments: files and directories, quoted correctly when they contain spaces. After $ or ${: variable names. After a dot on a variable: fields and methods. For a command named deploy, a user function complete_deploy(words, word) may return an array of candidate strings (words are the command's words so far, word the one being completed); returning null falls back to file names.
+.PP
+mount, umount, systemctl, kill, ssh and git also complete their own arguments,
+and other programs their options and subcommands from \-\-help. For that the
+program is run, so only a compiled program in a system folder that root alone
+can change is asked (and pip and npm), with no input or terminal, for a second.
+DKSH_COMPLETE_HELP=off turns it off. In the list a second Tab opens, Tab and the
+arrows move, Enter takes the marked choice and Esc leaves the line.
 .PP
 .nf
 .RS 4

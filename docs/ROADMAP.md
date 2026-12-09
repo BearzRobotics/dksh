@@ -63,6 +63,14 @@ Second wave of stages.
   (`records_key`, `subcommands`, `value_options`, `no_json_options`,
   `table_operands`, `prompt`), and ships its own for some system tools.
 
+## Completion and more descriptions
+
+Asked for by the owner on 2026-12-08 and done: argument completion, a list to
+move through, history without repeats, and descriptions for the programs with
+JSON output in the major packages. Left: descriptions marked untested in the
+guide; zfs, whose JSON is keyed by name; programs without JSON (`ps`, `ss`,
+`free`, `apt`, `nmcli`), which would need a text-table reader.
+
 ## After phase 13
 
 Fixed in phase 13: see CHANGELOG.md. The five questions it left were answered
