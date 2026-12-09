@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - **Documentation pass for 0.6.0.** New chapter "Common tasks" in `docs/advanced-scripting.md` (27 how-to entries, every example run by `tests/docs.py`). **`help search WORD...`** finds entries, error codes and those how-to entries by any word (`help search symlink`). Markdown manual pages, installed beside the roff `dksh.1`: `dksh.1.md`, `dksh-language.7.md`, `dksh-scripting.7.md`, `dksh-config.5.md`, and the existing `dksh-terminal.7.md` and `dksh-descriptions.5.md`. `tests/docs.py` checks that `dksh.1` and `dksh.1.md` agree on options, exit statuses and startup files, and that the task headings and `src/tasks.zig` agree.
 

@@ -43,7 +43,7 @@ changes the language, and phases 11 and 12 depend on it.
 The highlighting file is `dksh.lsh`, added to the owner's Microsoft Edit
 package by a patch that puts it in the right directory (owner, 2026-12-07).
 
-## After 0.5.0
+## After 0.5.0 (released in 0.6.0)
 
 Asked for by the owner on 2026-12-08 and done, not yet released: names from
 `source` in scripts, `subshell` values, `isLink` and `path.type`, zsv, a
