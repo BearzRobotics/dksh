@@ -780,16 +780,29 @@ print(tag("a", "b", "c"))           # a: b c
 
 ### Arrow functions
 
-An arrow is a short anonymous function that returns one expression.
+An arrow is a short anonymous function. Its body is an expression, whose value
+it returns, or a `{ }` block of statements.
 
 ```dksh
 print(map([1, 2, 3], x => x * x))                   # [1, 4, 9]
 print(filter([1, 2, 3, 4], x => x % 2 == 0))        # [2, 4]
 print(sort([2, 3, 1], (a, b) => b - a))             # [3, 2, 1]
+trap("USR1", sig => { print("got", sig); print("cleaning up") })
+var label = n => {
+    if (n < 0) { return "negative" }
+    return "ok"
+}
 ```
 
-The body is always an expression, so `x => {name: x}` returns a map. For
-statements, write `fn(x) { ... }`.
+**A `{` after `=>` is a map if it is empty or starts with a key and a colon**
+(`{a: 1}`, `{"a": 1}`, `{1: 2}`): `x => {name: x}` returns a map, and so does
+`x => {}`. Anything else is a block, including one that starts with a loop
+label. A block gives a value only with `return`; without it the arrow gives
+`null`, and a lone `x + 1` in a block is an error that says to write
+`return x + 1`. To be sure of a block, or for an empty one, write
+`fn(x) { ... }`; to be sure of a map, put it in parentheses: `x => ({name: x})`.
+Inside a block, `break` and `continue` belong to loops inside it, and `return`
+leaves the arrow.
 
 ### Closures
 

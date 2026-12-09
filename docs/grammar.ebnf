@@ -110,7 +110,8 @@ primary      = number | string | name | "true" | "false" | "null"
              | subst | "@(" commandList ")" | "status(" commandList ")"
              | "capture(" commandList ")"
              | "subshell" block ;                  (* the value its "return" gives *)
-arrow        = ( name | "(" [ params ] ")" ) , "=>" , expr ;        (* "{" after "=>" is a map *)
+arrow        = ( name | "(" [ params ] ")" ) , "=>" , ( expr | block ) ;   (* "{" after "=>" is a map when empty or
+                                                                       it starts with a key and ":", else a block *)
 mapEntry     = ( name | expr ) , ":" , expr ;                       (* bare names are strings *)
 
 number       = int | float ;

@@ -366,7 +366,10 @@ shout Dakota | tr a-z A-Z                 # called as a command
 - A last parameter written `...name` collects the remaining arguments into
   an array.
 - An arrow is a short anonymous function that returns one expression:
-  `x => x * 2`, `(a, b) => a + b`.
+  `x => x * 2`, `(a, b) => a + b`; or has a `{ }` block as its body:
+  `sig => { print("signal") }`. After `=>` a `{` is a map when it is empty or starts
+  with a key and a colon, and a block otherwise; a block gives a value with
+  `return`.
 - `command NAME ...` runs the built-in or program NAME, skipping functions, so
   a function can wrap a command of the same name.
 

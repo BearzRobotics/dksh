@@ -406,7 +406,7 @@ GRAMMAR = {
     "slice": one("var a = \"abc\"[1..2]"),
     "args": one("print(1, 2, 3)"),
     "primary": one("var a = [1, true, false, null, {}, (1), fn(x) { return x }, switch (1) { else => 1 }, $(ls), @(ls), status(ls -l), capture(ls)]"),
-    "arrow": one("var f = x => x\nvar g = (a, b = 1) => a\nvar h = () => {a: 1}"),
+    "arrow": one("var f = x => x\nvar g = (a, b = 1) => a\nvar h = () => {a: 1}\nvar i = x => { return x }\nvar j = (a, b) => { print(a) }\nvar k = () => {}"),
     "mapEntry": one("var a = {k: 1, \"s t\": 2, 1 + 1: 3}"),
     "number": one("var a = 1\nvar b = 1.5"),
     "int": one("var a = 1_000 + 0x1F_f + 0o7_5 + 0b1_0"),

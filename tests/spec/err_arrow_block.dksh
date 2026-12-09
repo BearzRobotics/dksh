@@ -1,0 +1,3 @@
+# A block body gives a value only with `return`.
+var inc = x => { x + 1 }
+print(inc(1))

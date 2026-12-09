@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Arrow functions can have a `{ }` block as their body:** `trap("INT", sig => { cleanup() })`. A `{` after `=>` is a map when it is empty or starts with a key and a colon, as before; anything else is a block, which gives a value with `return`.
 - **`identify` is optional in a description file.** Without it nothing is checked against `--help`; the files shipped with dksh keep it (a test checks). A description file that cannot be read now says so, once, like one with a mistake in it.
 - **A line that starts with a variable now says so:** `x + 1`, `x == 1`, `x * 2` and `x` alone say that `x` is a variable and what to write (`print(x + 1)`, `x = x + 1`); `x[0]` and `x.a` as statements say to use `print`.
 - **Assigning to a `const`, a function, a class, an enum or an import is found before anything runs** (E0006), by `dksh -n`, the language server and a plain run. It used to be found when the line ran, after earlier output.

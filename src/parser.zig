@@ -62,6 +62,8 @@ pub const Parser = struct {
     loops: u32 = 0,
     labels: std.ArrayList([]const u8) = .empty,
     in_defer: bool = false,
+    /// Inside the `{ }` body of an arrow function.
+    in_arrow_block: bool = false,
     /// A label just read, for the loop that follows it.
     next_label: ?[]const u8 = null,
     /// Inside a switch pattern, where `name =>` is not an arrow function.
@@ -530,7 +532,26 @@ pub const Parser = struct {
         if (p.chainVariable()) |first| return p.parseShow(start, first);
         const cl = try p.parseCommandList(false);
         if (p.atValuePipe()) return p.parseShow(start, try p.commandSource(cl, null));
+        if (p.in_arrow_block) try p.forgottenReturn(start, cl);
         return .{ .span = cl.span, .kind = .{ .command = cl } };
+    }
+
+    /// In the `{ }` body of an arrow function, `x + 1` on its own is a command
+    /// named `x`; the writer meant `return x + 1`.
+    fn forgottenReturn(p: *Parser, start: usize, cl: *const ast.CommandList) ParseError!void {
+        if (cl.rest.len != 0 or cl.first.cmds.len != 1) return;
+        const words = cl.first.cmds[0].words;
+        if (words.len < 2) return;
+        for (words) |w| {
+            if (w.parts.len != 1 or w.parts[0] != .text or w.parts[0].text.quoted) return;
+        }
+        if (!p.isDeclared(words[0].parts[0].text.s)) return;
+        const op = words[1].parts[0].text.s;
+        for ([_][]const u8{ "+", "-", "*", "/", "%", "**", "==", "!=" }) |o| {
+            if (!std.mem.eql(u8, op, o)) continue;
+            const text = std.mem.trim(u8, p.src[start..cl.span.end], " \t\r\n");
+            return p.fail(start, "a `{{ }}` body gives a value with `return`: `return {s}`, or drop the braces", .{text});
+        }
     }
 
     /// Does `name`, here, start an assignment, or a call on a member of it?
@@ -1498,6 +1519,8 @@ pub const Parser = struct {
             .stage, .source, .pipe_name => return p.finishShow(start, target),
             else => {
                 const text = std.mem.trim(u8, p.src[start..p.pos], " \t\r\n");
+                if (p.in_arrow_block and text.len > 0 and text.len < 60 and std.mem.indexOfScalar(u8, text, '\n') == null)
+                    return p.fail(start, "expression statement has no effect; a `{{ }}` body gives a value with `return`: `return {s}`, or drop the braces", .{text});
                 if (text.len > 0 and text.len < 60 and std.mem.indexOfScalar(u8, text, '\n') == null)
                     return p.fail(start, "expression statement has no effect; to show the value write `print({s})`", .{text});
                 return p.fail(start, "expression statement has no effect", .{});
@@ -2553,7 +2576,48 @@ pub const Parser = struct {
         return p.startsWith("=>");
     }
 
-    /// The expression after `=>`; the function returns its value.
+    /// At a `{` after `=>`: does it open a map? It does when it is empty or
+    /// starts with a key and a colon (`{a: 1}`, `{"a": 1}`, `{1: 2}`); anything
+    /// else is a block of statements. A block may start with a loop label
+    /// (`{ outer: for ... }`), which is also a name and a colon.
+    fn looksLikeMap(p: *Parser) bool {
+        const save = p.pos;
+        defer p.pos = save;
+        p.pos += 1;
+        p.skipNewlines();
+        const c = p.peekc();
+        if (c == '}') return true;
+        if (isIdentStart(c)) {
+            _ = p.readIdent();
+            p.skipWs();
+            if (p.peekc() != ':' or p.at(1) == ':') return false;
+            p.pos += 1;
+            p.skipWs();
+            const next = p.peekIdent() orelse return true;
+            return !(std.mem.eql(u8, next, "for") or std.mem.eql(u8, next, "while"));
+        }
+        if (c == '"' or c == '\'') {
+            p.pos += 1;
+            while (p.pos < p.src.len and p.src[p.pos] != c and p.src[p.pos] != '\n') : (p.pos += 1) {
+                if (c == '"' and p.src[p.pos] == '\\') p.pos += 1;
+            }
+            if (p.pos >= p.src.len or p.src[p.pos] != c) return false;
+            p.pos += 1;
+            p.skipWs();
+            return p.peekc() == ':';
+        }
+        if (std.ascii.isDigit(c) or c == '-') {
+            p.pos += 1;
+            while (p.pos < p.src.len and (std.ascii.isAlphanumeric(p.src[p.pos]) or p.src[p.pos] == '.' or p.src[p.pos] == '_')) p.pos += 1;
+            p.skipWs();
+            return p.peekc() == ':';
+        }
+        return false;
+    }
+
+    /// The body after `=>`: an expression, whose value the function returns, or
+    /// a `{ }` block of statements (see `looksLikeMap`), which gives a value with
+    /// `return` as any function does.
     fn parseArrowBody(p: *Parser, start: usize, params: []const ast.Param) ParseError!*Expr {
         p.skipNewlines();
         if (p.eof()) return p.fail(p.pos, "unexpected end of input after `=>`", .{});
@@ -2566,6 +2630,30 @@ pub const Parser = struct {
         defer {
             p.loops = loops;
             p.labels = labels;
+        }
+        if (p.peekc() == '{' and !p.looksLikeMap()) {
+            const saved_nest = p.nest;
+            p.nest = 0;
+            const outer = p.func;
+            const outer_subshells = p.subshells;
+            const in_defer = p.in_defer;
+            const in_arrow = p.in_arrow_block;
+            p.func = .{ .active = true };
+            p.subshells = 0;
+            p.in_defer = false;
+            p.in_arrow_block = true;
+            defer {
+                p.nest = saved_nest;
+                p.func = outer;
+                p.subshells = outer_subshells;
+                p.in_defer = in_defer;
+                p.in_arrow_block = in_arrow;
+            }
+            const block = try p.parseBlock();
+            if (p.func.yields) if (p.func.value_return) |where| return p.fail(where, "a producer cannot return a value; use `yield`, or `return` alone to end it", .{});
+            const d = mem.gpa.create(ast.FnDecl) catch oom();
+            d.* = .{ .span = p.span(start), .name = "", .params = params, .body = block, .is_producer = p.func.yields };
+            return p.newExpr(start, .{ .fn_ = d });
         }
         const value = try p.parseExpr();
         const body = mem.gpa.alloc(Stmt, 1) catch oom();

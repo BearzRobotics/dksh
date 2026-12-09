@@ -1,0 +1,5 @@
+error: a `{ }` body gives a value with `return`: `return x + 1`, or drop the braces
+ --> err_arrow_block.dksh:2:18
+  |
+2 | var inc = x => { x + 1 }
+  |                  ^
