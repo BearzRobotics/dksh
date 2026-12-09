@@ -15,20 +15,21 @@ the shell part is the same as everywhere. Comments start with `#`, not `//`.
 ## Contents
 
 1. [The shape of a script](#the-shape-of-a-script)
-2. [Modules](#modules)
-3. [Failure: what stops a script](#failure-what-stops-a-script)
-4. [Error classes and cleanup](#error-classes-and-cleanup)
-5. [Producers and lazy data](#producers-and-lazy-data)
-6. [Records from programs](#records-from-programs)
-7. [Data formats](#data-formats)
-8. [Running programs](#running-programs)
-9. [Signals and traps](#signals-and-traps)
-10. [Jobs](#jobs)
-11. [Tests](#tests)
-12. [Debugging](#debugging)
-13. [Speed and memory](#speed-and-memory)
-14. [Portability](#portability)
-15. [Patterns and mistakes](#patterns-and-mistakes)
+2. [Common tasks](#common-tasks)
+3. [Modules](#modules)
+4. [Failure: what stops a script](#failure-what-stops-a-script)
+5. [Error classes and cleanup](#error-classes-and-cleanup)
+6. [Producers and lazy data](#producers-and-lazy-data)
+7. [Records from programs](#records-from-programs)
+8. [Data formats](#data-formats)
+9. [Running programs](#running-programs)
+10. [Signals and traps](#signals-and-traps)
+11. [Jobs](#jobs)
+12. [Tests](#tests)
+13. [Debugging](#debugging)
+14. [Speed and memory](#speed-and-memory)
+15. [Portability](#portability)
+16. [Patterns and mistakes](#patterns-and-mistakes)
 
 ## The shape of a script
 
@@ -179,6 +180,868 @@ no problems found
 ```
 
 `-n` reports syntax errors, undeclared names and warnings.
+
+## Common tasks
+
+Short answers to "how do I...?", in the order scripts need them. Each task
+stands alone, and every example was run. The [language reference](language.md)
+has the full rules, and `help NAME` in the shell has a page for every function.
+To search by a word, type `help search WORD`: `help search input` finds this
+chapter's entry on reading input.
+
+### Read a line of input
+
+`input(prompt)` prints the prompt, waits for a line and gives it back as text,
+without the newline. It is Python's `input()`.
+
+```dksh file=ask.dksh
+var name = input("Name? ")
+var age = int(input("Age? "))
+print("hello $name, next year you will be ${age + 1}")
+```
+
+```sh run
+printf 'Sam\n30\n' | dksh ask.dksh
+```
+
+```output
+Name? Age? hello Sam, next year you will be 31
+```
+
+What you read is always text: use `int()` or `float()` for a number. A line
+that is not a number is an error (`cannot convert "abc" to int`). When the input
+ends (Ctrl-D, or nothing left in a pipe) `input` gives `null`, which an
+`orelse` turns into a default:
+
+```dksh file=default.dksh
+var name = input("Name? ") orelse "nobody"
+print("hello $name")
+```
+
+```sh run
+dksh default.dksh < /dev/null
+```
+
+```output
+Name? hello nobody
+```
+
+An empty answer is `""`, not `null`.
+
+### Read a password
+
+`term.readPassword(prompt)` reads a line without showing it. It needs a
+terminal, so it cannot run here.
+
+```dksh
+var secret = term.readPassword("Password: ")
+if (secret == null) {
+    printErr("no password given")
+    exit(1)
+}
+```
+
+### Read the lines of a file, or of standard input
+
+`readLines(path)` gives the lines of a file as a list. `readLines()` with no
+path reads standard input. `readFile(path)` gives the whole file as one string,
+and `readStdin()` all of standard input.
+
+```dksh file=lines.dksh
+writeFile("fruit.txt", "apple\nbanana\ncherry\n")
+for (line in readLines("fruit.txt")) {
+    print("got $line")
+}
+print(len(readLines("fruit.txt")), "lines")
+for (line in readLines()) {
+    print("from stdin: $line")
+}
+```
+
+```sh run
+printf 'one\ntwo\n' | dksh lines.dksh
+```
+
+```output
+got apple
+got banana
+got cherry
+3 lines
+from stdin: one
+from stdin: two
+```
+
+`writeFile(path, text)` replaces a file and `appendFile(path, text)` adds to
+it. Both raise an error you can catch if the file cannot be written.
+
+### Print and format output
+
+`print` writes its arguments with a space between them and ends the line.
+Inside a string, `$name` and `${expression}` put a value in place. A format
+after a colon, `${value:format}`, sets how it looks.
+
+```dksh run
+var name = "Sam"
+var price = 3.14159
+var n = 42
+print("hi $name, next year ${n + 1}")
+print("price: ${price:.2f}")        # 2 decimals
+print("[${n:5}] [${n:05}]")         # width 5, then zero-padded
+print("[${name:-8}] [${name:8}]")   # left aligned, right aligned
+print("${255:x} ${255:X} ${5:b}")   # hex, HEX, binary
+print('single quotes keep $name as it is')
+```
+
+```output
+hi Sam, next year 43
+price: 3.14
+[   42] [00042]
+[Sam     ] [     Sam]
+ff FF 101
+single quotes keep $name as it is
+```
+
+The format letters are the ones `printf` uses in C: `d` whole number, `f` decimal
+(`.2f` for two places), `s` text, `x` hex, `b` binary, `e` scientific. A `-`
+before the width aligns left.
+
+`write(text)` is `print` without the newline, for a progress line.
+`printErr(...)` writes to standard error, so it stays out of a pipe:
+
+```dksh run
+write("working")
+write(".")
+write(".\n")
+printErr("this goes to standard error")
+```
+
+```output
+working..
+this goes to standard error
+```
+
+### Test whether a path exists, and what it is
+
+`exists`, `isFile`, `isDir` and `isLink` answer yes or no. They go in an `if`
+with parentheses:
+
+```dksh run
+writeFile("note.txt", "hi\n")
+mkdir -p folder
+ln -s note.txt shortcut
+ln -s nowhere broken
+
+for (p in ["note.txt", "folder", "shortcut", "broken", "missing"]) {
+    if (isLink(p)) {
+        print("$p: a link")
+    } else if (isDir(p)) {
+        print("$p: a directory")
+    } else if (isFile(p)) {
+        print("$p: a file")
+    } else {
+        print("$p: not there")
+    }
+}
+```
+
+```output
+note.txt: a file
+folder: a directory
+shortcut: a link
+broken: a link
+missing: not there
+```
+
+`isFile`, `isDir` and `exists` follow links, so a link to a file is a file and
+a broken link does not exist. Ask `isLink` first if the difference matters.
+`path.type(p)` looks at the path itself, so it says `"link"` for both links, and
+gives `null` when there is nothing. It tells apart everything a `switch` needs:
+
+```dksh run
+for (p in ["note.txt", "folder", "shortcut", "broken", "missing", "/dev/null"]) {
+    var what = switch (path.type(p)) {
+        "file" => "a file",
+        "dir" => "a directory",
+        "link" => "a link",
+        "blockDevice", "charDevice" => "a device",
+        "pipe", "socket" => "a pipe or socket",
+        else => "not there",
+    }
+    print("$p: $what")
+}
+```
+
+```output
+note.txt: a file
+folder: a directory
+shortcut: a link
+broken: a link
+missing: not there
+/dev/null: a device
+```
+
+The types are `"file"`, `"dir"`, `"link"`, `"blockDevice"`, `"charDevice"`,
+`"pipe"` and `"socket"`.
+
+### Run a command and use its output
+
+`$(command)` gives what the command printed, without the last newline.
+`capture(command)` gives a record with `out`, `err` and `status`, and never
+raises an error for a failed command:
+
+```dksh run
+var today = $(echo 2026-12-09)
+print("today is $today")
+
+var r = capture(sh -c 'echo out; echo oops 1>&2; exit 3')
+print("status ${r.status}")
+print("out: ${r.out}")
+print("err: ${r.err}")
+```
+
+```output
+today is 2026-12-09
+status 3
+out: out
+err: oops
+```
+
+`status(command)` gives only the exit status, as a number: `status(test -d /tmp)`
+is 0. A program's exit status is 0 for success and anything else for failure.
+It is also the script's own status when you write `exit(3)`.
+
+### Handle a command that fails or is missing
+
+By default a failed command stops the script, with a message that names the
+command and its status. A command that is not found fails the same way (with
+status 127). You decide what happens with the failure. In each case below the
+script goes on:
+
+```dksh run
+# 1. || runs the right side when the left one fails
+false || echo "false failed"
+nosuchprogram 2>/dev/null || echo "no such program"
+
+# 2. an if tests the command: no parentheses around a command
+if grep -q needle /dev/null {
+    echo "found"
+} else {
+    echo "not found"
+}
+
+# 3. try and catch give you the details
+try {
+    sh -c 'exit 4'
+} catch (e: CommandError) {
+    print("status ${e.status}")
+}
+
+# 4. calls work after || too
+false || print("handled with a call")
+```
+
+```output
+false failed
+no such program
+not found
+status 4
+handled with a call
+```
+
+`set +e` turns the stop off for the rest of the script, so that failures are
+ignored unless you test them. `set -e` turns it back on. Leave it on in scripts
+that change things: carrying on after a failed `cd` is how files get deleted
+from the wrong place.
+
+```dksh run
+set +e
+false
+echo "still running"
+set -e
+```
+
+```output
+still running
+```
+
+[Failure: what stops a script](#failure-what-stops-a-script) has the whole rule.
+
+### Get a value out of a subshell
+
+`subshell { ... }` runs the block in a copy of the shell. A `cd` or a change to a
+variable stays inside. The block can hand a value back with `return`:
+
+```dksh run
+var before = cwd()
+var count = subshell {
+    cd /usr
+    return len(glob("*"))
+}
+print(count > 0, cwd() == before)
+```
+
+```output
+true true
+```
+
+Numbers, text, lists, maps and dates can come back. A function or an object
+cannot, and says so.
+
+### Set environment variables
+
+`env.NAME` reads and sets a variable of the environment. Programs you start
+see it. Setting it to `null` removes it. `NAME=value command` sets it for one
+command only.
+
+```dksh run
+env.GREETING = "hello"
+sh -c 'echo $GREETING'
+GREETING=once sh -c 'echo $GREETING'
+sh -c 'echo $GREETING'
+env.GREETING = null
+print(env.GREETING)
+print(env.HOME != null)
+```
+
+```output
+hello
+once
+hello
+null
+true
+```
+
+### Loop over things
+
+```dksh run
+for (i in 0..3) { print(i) }                    # 0 1 2: the end is not included
+for (word in ["a", "b"]) { print(word) }
+var ages = {ann: 31, bob: 27}
+for (name in keys(ages)) { print(name, ages[name]) }
+var n = 3
+while (n > 0) { write("$n "); n = n - 1 }
+print("liftoff")
+```
+
+```output
+0
+1
+2
+a
+b
+ann 31
+bob 27
+3 2 1 liftoff
+```
+
+`glob(pattern)` lists the files that match, as a list you can loop over:
+
+```dksh run
+touch one.log two.log three.txt
+for (f in glob("*.log")) { print(f) }
+print(len(glob("*.txt")))
+```
+
+```output
+one.log
+two.log
+3
+```
+
+`break` and `continue` work in any loop; they are an error outside one.
+
+### Work with text
+
+```dksh run
+var line = "  alpha, beta ,gamma  "
+var parts = split(trim(line), ",")
+print(parts)
+print(join(map(parts, p => trim(p)), "|"))
+print(upper("abc"), lower("ABC"), len("héllo"))
+print(replace("a-b-c", "-", "+"))
+print(contains("haystack", "st"), startsWith("haystack", "hay"), endsWith("haystack", "ack"))
+print(substr("haystack", 3, 3))
+print(indexOf("haystack", "st"))
+```
+
+```output
+["alpha", " beta ", "gamma"]
+alpha|beta|gamma
+ABC abc 5
+a+b+c
+true true true
+sta
+3
+```
+
+`len` counts characters, not bytes. A text is addressed by position:
+`substr(text, start, length)`.
+
+For patterns, `regex(...)` builds a regular expression and `=~` tests a
+string against it:
+
+```dksh run
+var log = "2026-12-09 ERROR db timeout after 30s"
+var m = regex("(\\d+)s").match(log)
+print(m != null)
+print(log =~ "ERROR")
+print(regex("[0-9]+").replace(log, "N"))
+print(regex(" +").split("a  b   c"))
+```
+
+```output
+true
+true
+N-N-N ERROR db timeout after Ns
+["a", "b", "c"]
+```
+
+The regex engine has no backreferences or lookaround, and cannot run for
+exponential time on any input.
+
+### Work with numbers
+
+```dksh run
+print(int("42") + 1, float("2.5") * 2, 7 / 2, 7 % 2)
+print(0xff, 0o17, 0b101, 1_000_000)
+print(math.hex(255), math.oct(8), math.bin(5))
+print(int("ff", 16), math.floor(2.7), math.ceil(2.1), math.round(2.5))
+print(math.min(3, 1, 2), math.max(3, 1, 2), math.abs(-4))
+print(5 & 3, 5 | 3, 5 ^ 3, 1 << 4, 256 >> 2)
+```
+
+```output
+43 5.0 3 1
+255 15 5 1000000
+0xff 0o10 0b101
+255 2 3 3
+1 3 4
+1 7 6 16 64
+```
+
+Whole numbers divide to whole numbers (`7 / 2` is 3); use `7 / 2.0` for 3.5.
+`&`, `^` and `|` have the same precedence and go left to right, as in Zig:
+use parentheses when you mix them with anything else.
+
+### Read and write data files
+
+Every format has the same functions: `parse` for a string, `load` for a file,
+`stringify` for text and `save` for a file.
+
+```dksh run
+var config = {name: "web", ports: [80, 443], debug: false}
+
+json.save("config.json", config)
+print(readFile("config.json"))
+
+var back = json.load("config.json")
+print(back.ports[1])
+
+toml.save("config.toml", config)
+print(readFile("config.toml"))
+print(toml.load("config.toml").name)
+
+yaml.save("config.yaml", config)
+print(readFile("config.yaml"))
+```
+
+```output
+{
+  "name": "web",
+  "ports": [
+    80,
+    443
+  ],
+  "debug": false
+}
+
+443
+name = "web"
+ports = [80, 443]
+debug = false
+
+web
+name: web
+ports:
+  - 80
+  - 443
+debug: false
+```
+
+`save` on a TOML or YAML file that exists changes the values and keeps its
+comments. XML has `xml.parse` and `xml.load`, giving a tree of records with
+`tag`, `attrs` and `content`. CSV, TSV and zsv rows come in as records through
+`from`:
+
+```dksh file=people.csv
+name,age,city
+Ann,31,Oslo
+Bob,27,Rome
+Cy,45,Oslo
+```
+
+```dksh file=people.zsv
+name~str~0~zsv,age~u8,city~str
+Ann,31,Oslo
+Bob,27,Rome
+Cy,45,Oslo
+```
+
+```dksh run
+var people = $(cat people.csv |> from("csv"))
+print(people |> where(r => int(r.age) > 30) |> get(.name) |> to("json"))
+```
+
+```output
+["Ann","Cy"]
+```
+
+Every value in a CSV file is text, so `.age > 30` would compare text with a
+number and is an error: convert with `int()` as above. A zsv file has the types
+in its header, so numbers come back as numbers. `zsv.stringify` chooses the
+types from the values:
+
+```dksh run
+var rows = [{name: "Ann", age: 31}, {name: "Bob", age: 27}]
+writeFile("ages.zsv", zsv.stringify(rows))
+print(readFile("ages.zsv"))
+print($(cat ages.zsv |> from("zsv") |> where(.age > 30) |> get(.name) |> to("json")))
+```
+
+```output
+name~str~0~zsv,age~u8
+Ann,31
+Bob,27
+
+["Ann"]
+```
+
+[Data formats](#data-formats) has more, including the zsv column types.
+
+### Sort, filter and group records
+
+After `|>`, each line or record goes through stages. A leading dot names a field
+of the current item:
+
+```dksh run
+var people = $(cat people.csv |> from("csv"))
+print(people |> where(r => r.city == "Oslo") |> count)
+print(people |> sortBy(.name) |> last(1) |> get(.name) |> to("json"))
+print(people |> groupBy(.city) |> select(.key, .count) |> to("json"))
+print(people |> select(.name, .age) |> first(2) |> to("json"))
+```
+
+```output
+2
+["Cy"]
+[{"key":"Oslo","count":2},{"key":"Rome","count":1}]
+[{"name":"Ann","age":"31"},{"name":"Bob","age":"27"}]
+```
+
+For numbers, use a zsv file or `map` to convert first: `sortBy(.age)` on CSV
+text sorts the digits as characters ("100" before "27").
+
+```dksh run
+var people = $(cat people.zsv |> from("zsv"))
+print(people |> where(.age > 30) |> sortBy(.age) |> get(.name) |> to("json"))
+print(people |> reduce((sum, r) => sum + r.age, 0))
+```
+
+```output
+["Ann","Cy"]
+103
+```
+
+`help stages` lists all the stages. A program shows records when it has a
+description file, as the [Records from programs](#records-from-programs) chapter
+explains: `ls |> where(.size > 1024)`, `ip link |> where(.operstate == "UP")`.
+
+### Work with dates and times
+
+```dksh run
+env.TZ = "UTC0"                                  # times in UTC for this example
+print(time.format("%Y-%m-%d %H:%M", time.at(0))) # seconds since 1970
+var later = time.parse("2026-12-09 10:30:00")
+print(later.year, later.month, later.day, later.weekday)
+print(time.format("%A %d %B %Y", later))
+print(time.now().unix > 1700000000)
+```
+
+```output
+1970-01-01 00:00
+2026 12 9 Wednesday
+Wednesday 09 December 2026
+true
+```
+
+`time.format(format, when)` takes the format first and the moment second (the
+moment defaults to now). `time.parse(text)` reads a date, a time or both.
+
+### Time how long something takes
+
+```dksh run
+var secs = time.measure(fn() { sleep(0.2) })
+print(secs >= 0.2, secs < 1.0)
+```
+
+```output
+true true
+```
+
+`sleep(seconds)` accepts fractions. `time.now()` subtracts from another
+datetime to give seconds as a float.
+
+### Take arguments and options
+
+`cli.parse(options, settings)` reads the script's arguments. Each option names
+what it takes: `short`, `default`, `type` (`"bool"`, `"int"`, `"float"`,
+`"string"`, `"list"`, `"datetime"`), `help` and `required`. What is left over
+after the options is `opts.args`. Every script that uses it gets `-h`,
+`--help`, `-d` and `--debug` for free.
+
+```dksh file=greet.dksh
+#!/usr/bin/env dksh
+# greet [--shout] [--times N] NAME...
+const opts = cli.parse({
+    shout: {short: "s", default: false, type: "bool", help: "use capital letters"},
+    times: {short: "t", default: 1, type: "int", help: "how many times"},
+}, {about: "Say hello.", name: "greet"})
+
+if (len(opts.args) == 0) {
+    printErr("greet: give at least one name (see --help)")
+    exit(2)
+}
+for (name in opts.args) {
+    for (i in 0..opts.times) {
+        var line = "hello $name"
+        print(opts.shout ? upper(line) : line)
+    }
+}
+```
+
+```sh run
+dksh greet.dksh --shout --times 2 Ann Bob
+dksh greet.dksh --help
+```
+
+```output
+HELLO ANN
+HELLO ANN
+HELLO BOB
+HELLO BOB
+Usage: greet [options] [args...]
+
+Say hello.
+
+Options:
+  -s, --shout         use capital letters
+  -t, --times NUMBER  how many times (default: 1)
+  -h, --help          show this help and exit
+  -d, --debug         turn on debug output
+```
+
+### Write functions
+
+A parameter can have a default, and `...rest` collects the remaining arguments
+into a list. A function gives a value back with `return`.
+
+```dksh run
+fn greet(name, greeting = "hello") {
+    return "$greeting, $name"
+}
+fn total(...numbers) {
+    var sum = 0
+    for (n in numbers) { sum = sum + n }
+    return sum
+}
+print(greet("Ann"))
+print(greet("Bob", "welcome"))
+print(total(1, 2, 3), total())
+var double = x => x * 2
+print(map([1, 2, 3], double))
+```
+
+```output
+hello, Ann
+welcome, Bob
+6 0
+[2, 4, 6]
+```
+
+An arrow function `x => expression` is a short function with one expression.
+With braces, `x => { return ... }`, it holds statements, and a block gives a
+value only through `return`.
+
+### Group data with classes and enums
+
+```dksh run
+enum Level { debug, info, error }
+
+class Counter {
+    var count = 0
+    fn add(n = 1) { self.count = self.count + n }
+}
+
+var c = Counter()
+c.add()
+c.add(5)
+print(c.count)
+
+var level = Level.info
+print(switch (level) { .debug => "chatty", .info => "normal", .error => "quiet" })
+```
+
+```output
+6
+normal
+```
+
+### Share code between files
+
+`import "./file.dksh" as name` loads a file as a module that shows its `pub`
+names. `source file` runs a file in the current scope, so its functions and
+variables become yours.
+
+```dksh file=tools.dksh
+pub fn shout(text) { return upper(text) + "!" }
+fn hidden() { return 1 }
+var visible_after_source = "from tools"
+```
+
+```dksh run
+import "./tools.dksh" as tools
+print(tools.shout("hello"))
+
+source tools.dksh
+print(visible_after_source)
+```
+
+```output
+HELLO!
+from tools
+```
+
+A relative path is read from the folder you run the script in. Use
+`sys.scriptDir()` to find files that sit next to the script:
+`import "${sys.scriptDir()}/tools.dksh" as tools`.
+
+### Clean up when the script ends
+
+`defer` runs a command when the block ends, however it ends. `trap` runs a
+function when a signal arrives or the script exits.
+
+```dksh run
+trap("EXIT", fn(sig) { echo "bye" })
+fn work() {
+    defer echo "cleaning up"
+    echo "working"
+}
+work()
+echo "done"
+```
+
+```output
+working
+cleaning up
+done
+bye
+```
+
+### Run something in the background and wait for it
+
+```dksh run
+sleep 0.2 &
+echo "started"
+jobs |> count
+wait
+echo "finished"
+```
+
+```output
+started
+1
+finished
+```
+
+`wait` waits for every background job. `kill %1` ends job 1. `fg` and `bg`
+bring a stopped job to the front or let it run behind.
+
+### Choose a random number
+
+```dksh run
+var roll = math.random(1, 7)        # 1 to 6: the end is not included
+print(roll >= 1 && roll <= 6)
+var pick = ["red", "green", "blue"][math.random(0, 3)]
+print(len(pick) > 0)
+```
+
+```output
+true
+true
+```
+
+### Set the exit status
+
+`exit(n)` ends the script with status `n`. The status of the last command is
+the script's status when it ends without `exit`. Use 0 for success, 1 for a
+failure, 2 for a mistake in how the script was called.
+
+```dksh run status=3
+echo "about to stop"
+exit(3)
+```
+
+```output
+about to stop
+```
+
+### Change the prompt and its colors
+
+Put these in `~/.config/dksh/dkshrc.dksh`. `PS1` takes the escapes bash users
+know, and single quotes keep the backslashes:
+
+```dksh
+env.PS1 = '\[\e[1;36m\]\u@\h\[\e[0m\] \w \$ '
+```
+
+That makes `dakota@host` bold cyan. `\[ ... \]` marks the color codes, so the
+cursor stays in the right place. For a prompt you compute, define `fn prompt()`
+and return the text. Whichever of `PS1` and `prompt()` you set last wins, so
+yours always beats the system's. [The shell guide](shell.md#the-prompt) lists
+every escape.
+
+`DKSH_COLORS` changes the colors of what you type and of messages. A value that
+starts with `+` adds to the colors already set instead of replacing them:
+
+```dksh
+env.DKSH_COLORS = "+command=33:string=36"
+```
+
+### Color the output of `ls`
+
+dksh has no aliases; a function does the same. The `dkshrc.dksh` that dksh
+installs already colors GNU `ls`. To do it yourself:
+
+```dksh
+fn ls(...args) { command ls --color=auto @args }
+```
+
+`command ls` runs the program itself, not your function. A function named `ls`
+also stops the table that a program with a description file shows at the
+prompt, so the installed file defines it only when `ls` gives no records.
+
+### Find where the configuration files are
+
+| What | Where |
+|---|---|
+| your startup file | `~/.config/dksh/dkshrc.dksh` (login shells also read `profile.dksh`) |
+| the system's | `/etc/dksh/dkshrc.dksh`, then every `*.dksh` in `/etc/dksh/dkshrc.d/` |
+| history | `~/.local/state/dksh/history` |
+| your libraries | `~/.local/share/dksh/lib` |
+| your description files | `~/.local/share/structured/NAME.json` |
+
+The system files come first and are the baseline; yours come after and win.
+[The shell guide](shell.md#system-baseline-your-tuning) has the details.
 
 ## Modules
 

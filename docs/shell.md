@@ -664,7 +664,8 @@ u@host ~ > history |> where(.status != 0) |> last(3) |> select(.command, .dir)
 codes and topics. `help NAME` shows one entry with an example and its output.
 On a terminal with Kitty graphics, `help` opens a full screen; `help --text`
 or a pipe gives plain text. `help --json` gives one JSON entry per line, for
-tools.
+tools. `help search WORD...` finds entries, error codes and the how-to chapters
+of the guide that hold every word: `help search symlink`.
 
 **The full screen** has the topics on the left and the page of one on the
 right. Code in a page is colored as the prompt colors it, and `DKSH_COLORS`
@@ -1046,7 +1047,12 @@ Kitty), and through tmux when `allow-passthrough` is on.
 
 The functions are `term` (screens, keys, pictures) and `ui` (boxes, menus,
 dialogs, progress bars). The full list is in the
-[terminal manual](manpages/dksh-terminal.md).
+[terminal manual](manpages/dksh-terminal.md) (`man dksh-terminal`).
+
+**Tetris** (`examples/tetris`, installed to `share/dksh/examples/tetris`) is a
+whole game written with these functions. Run `dksh examples/tetris/tetris.dksh`.
+It draws pictures at `"graphics"`, colored cells at `"screen"` and a line at a
+time at `"text"`. `--keys` shows the keys; `--demo` lets a computer player play.
 
 ## Environment variables
 

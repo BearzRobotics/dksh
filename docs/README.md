@@ -21,7 +21,11 @@ documents, in the order most people need them.
 |---|---|
 | [language.md](language.md) | the language reference, with every standard library function |
 | [grammar.ebnf](grammar.ebnf) | the exact syntax; tested against the shell |
-| [dksh.1](dksh.1) | the manual page: `man dksh` |
+| [dksh.1](dksh.1) | the manual page: `man dksh` (roff) |
+| [manpages/dksh.md](manpages/dksh.md) | the same page in Markdown (`dksh.1.md`), for `dkman` |
+| [manpages/dksh-language.md](manpages/dksh-language.md) | the language on one page: `man dksh-language` |
+| [manpages/dksh-scripting.md](manpages/dksh-scripting.md) | how to do common things, condensed from the "Common tasks" chapter: `man dksh-scripting` |
+| [manpages/dksh-config.md](manpages/dksh-config.md) | startup files, `dkshrc.d`, the prompt, `DKSH_COLORS`, history: `man dksh-config` |
 | [manpages/dksh-terminal.md](manpages/dksh-terminal.md) | the `term` and `ui` functions: screens, keys, widgets, pictures |
 | [manpages/dksh-descriptions.md](manpages/dksh-descriptions.md) | the files that give a program record output; for people who write them |
 | [../SPEC.md](../SPEC.md) | the design and the reasons for it |

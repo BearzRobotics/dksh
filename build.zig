@@ -44,6 +44,18 @@ pub fn build(b: *std.Build) void {
     b.installFile("data/dkshrc.d/README", "share/dksh/dkshrc.d/README");
     b.installFile("data/dkshrc.d/example.dksh.disabled", "share/dksh/dkshrc.d/example.dksh.disabled");
     b.installFile("docs/dksh.1", "share/man/man1/dksh.1");
+    // The same pages in Markdown, named NAME.SECTION.md (what dkman reads).
+    const md_pages = [_][3][]const u8{
+        .{ "docs/manpages/dksh.md", "share/man/man1", "dksh.1.md" },
+        .{ "docs/manpages/dksh-language.md", "share/man/man7", "dksh-language.7.md" },
+        .{ "docs/manpages/dksh-scripting.md", "share/man/man7", "dksh-scripting.7.md" },
+        .{ "docs/manpages/dksh-config.md", "share/man/man5", "dksh-config.5.md" },
+        .{ "docs/manpages/dksh-terminal.md", "share/man/man7", "dksh-terminal.7.md" },
+        .{ "docs/manpages/dksh-descriptions.md", "share/man/man5", "dksh-descriptions.5.md" },
+    };
+    for (md_pages) |pg| {
+        b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(pg[0]), .{ .custom = pg[1] }, pg[2]).step);
+    }
     b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
 
     const run = b.addRunArtifact(exe);

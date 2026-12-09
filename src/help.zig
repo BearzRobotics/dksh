@@ -12,6 +12,7 @@ const structured = @import("structured.zig");
 const parser = @import("parser.zig");
 const interp = @import("interp.zig");
 const data = @import("helpdata.zig");
+const tasks = @import("tasks.zig").tasks;
 const term = @import("term.zig");
 const resolver = @import("resolver.zig");
 const source = @import("source.zig");
@@ -208,7 +209,7 @@ fn section(o: *Out, title: []const u8, kind: data.Kind, grouped: bool) void {
 }
 
 fn overview(o: *Out) void {
-    put(o, "help NAME shows one entry. Programs have their own manuals: man NAME.\n", .{});
+    put(o, "help NAME shows one entry; help search WORD finds entries and how-tos. Programs have their own manuals: man NAME.\n", .{});
     section(o, "Commands", .command, false);
     section(o, "Functions", .function, false);
     section(o, "Special forms", .form, false);
@@ -395,7 +396,140 @@ fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
     return start;
 }
 
+// ------------------------------------------------------------------ search
+
+/// Does `hay` hold `needle`, ignoring case?
+fn holds(hay: []const u8, needle: []const u8) bool {
+    if (needle.len == 0) return true;
+    if (hay.len < needle.len) return false;
+    var i: usize = 0;
+    while (i + needle.len <= hay.len) : (i += 1) {
+        if (std.ascii.eqlIgnoreCase(hay[i .. i + needle.len], needle)) return true;
+    }
+    return false;
+}
+
+/// How well one word fits an entry: 0 when it does not.
+fn wordScore(e: Entry, w: []const u8) u32 {
+    if (std.ascii.eqlIgnoreCase(e.name, w)) return 100;
+    for (e.aliases) |a| if (std.ascii.eqlIgnoreCase(a, w)) return 90;
+    if (e.name.len >= w.len and std.ascii.eqlIgnoreCase(e.name[0..w.len], w)) return 60;
+    if (holds(e.name, w)) return 40;
+    for (e.aliases) |a| if (holds(a, w)) return 20;
+    if (holds(e.summary, w)) return 12;
+    if (holds(e.usage, w)) return 8;
+    if (holds(e.details, w)) return 4;
+    return 0;
+}
+
+const Hit = struct { score: u32, index: usize };
+
+fn hitOrder(_: void, a: Hit, b: Hit) bool {
+    if (a.score != b.score) return a.score > b.score;
+    return a.index < b.index;
+}
+
+/// `help search WORD...`: the entries, error codes and chapters of the guide
+/// that hold every word, best first.
+fn search(o: *Out, words: []const []const u8, p: Paint) u8 {
+    var hits: std.ArrayList(Hit) = .empty;
+    for (entries, 0..) |e, i| {
+        var total: u32 = 0;
+        for (words) |w| {
+            const sc = wordScore(e, w);
+            if (sc == 0) {
+                total = 0;
+                break;
+            }
+            total += sc;
+        }
+        if (total > 0) hits.append(mem.gpa, .{ .score = total, .index = i }) catch @panic("out of memory");
+    }
+    std.mem.sort(Hit, hits.items, {}, hitOrder);
+    var codes_found: std.ArrayList(Hit) = .empty;
+    for (data.codes, 0..) |c, i| {
+        var total: u32 = 0;
+        for (words) |w| {
+            const sc: u32 = if (std.ascii.eqlIgnoreCase(c.code, w)) 100 else if (holds(c.title, w)) 12 else if (holds(c.cause, w)) 4 else 0;
+            if (sc == 0) {
+                total = 0;
+                break;
+            }
+            total += sc;
+        }
+        if (total > 0) codes_found.append(mem.gpa, .{ .score = total, .index = i }) catch @panic("out of memory");
+    }
+    std.mem.sort(Hit, codes_found.items, {}, hitOrder);
+    var matched: std.ArrayList(Hit) = .empty;
+    for (tasks, 0..) |t, i| {
+        var total: u32 = 0;
+        for (words) |w| {
+            const sc: u32 = if (holds(t.title, w)) 12 else if (holds(t.words, w)) 8 else 0;
+            if (sc == 0) {
+                total = 0;
+                break;
+            }
+            total += sc;
+        }
+        if (total > 0) matched.append(mem.gpa, .{ .score = total, .index = i }) catch @panic("out of memory");
+    }
+    std.mem.sort(Hit, matched.items, {}, hitOrder);
+
+    if (hits.items.len + codes_found.items.len + matched.items.len == 0) return 1;
+    const limit = 15;
+    if (hits.items.len > 0) {
+        p.word(o, "1", "Entries");
+        put(o, "   (help NAME shows one)\n", .{});
+        for (hits.items[0..@min(limit, hits.items.len)]) |h| {
+            const e = entries[h.index];
+            put(o, "  ", .{});
+            p.word(o, "1", e.name);
+            put(o, "  ", .{});
+            p.word(o, "2", mem.print("({s})", .{kindName(e.kind)}));
+            put(o, "  {s}\n", .{e.summary});
+        }
+        if (hits.items.len > limit) put(o, "  ... and {d} more: use more words to narrow it\n", .{hits.items.len - limit});
+    }
+    if (codes_found.items.len > 0) {
+        if (o.items.len > 0) put(o, "\n", .{});
+        p.word(o, "1", "Error codes");
+        put(o, "   (help CODE explains one)\n", .{});
+        for (codes_found.items[0..@min(5, codes_found.items.len)]) |h| {
+            const c = data.codes[h.index];
+            put(o, "  ", .{});
+            p.word(o, "1", c.code);
+            put(o, "  {s}\n", .{c.title});
+        }
+    }
+    if (matched.items.len > 0) {
+        if (o.items.len > 0) put(o, "\n", .{});
+        p.word(o, "1", "In the guide");
+        put(o, "   (man dksh-scripting, chapter \"Common tasks\"; docs/advanced-scripting.md in the source)\n", .{});
+        for (matched.items) |h| put(o, "  {s}\n", .{tasks[h.index].title});
+    }
+    return 0;
+}
+
 pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8 {
+    if (argv.len >= 2 and std.mem.eql(u8, argv[1], "search")) {
+        var words: std.ArrayList([]const u8) = .empty;
+        for (argv[2..]) |w| {
+            if (std.mem.eql(u8, w, "--text") or std.mem.eql(u8, w, "--no-color")) continue;
+            words.append(mem.gpa, w) catch @panic("out of memory");
+        }
+        if (words.items.len == 0) {
+            sys.write(2, "usage: help search WORD...  (every word must match; case is ignored)\n");
+            return 2;
+        }
+        var found: Out = .empty;
+        const status = search(&found, words.items, paintFor(ip, argv, false));
+        if (status != 0) {
+            sys.write(2, "help: nothing found; try fewer or different words, or `help` for the list\n");
+            return status;
+        }
+        sys.write(1, found.items);
+        return 0;
+    }
     if (wantsScreen(ip, argv)) |start| return browse(ip, start, span, paintFor(ip, argv, true));
     const paint = paintFor(ip, argv, false);
     var o: Out = .empty;
@@ -499,5 +633,36 @@ test "every entry names something real and has an example" {
             std.debug.print("help entry for {s} {s}, which does not exist\n", .{ @tagName(e.kind), e.name });
             return error.StaleHelp;
         }
+    }
+}
+
+test "help search finds a function by its name, and the guide by a word" {
+    var o: Out = .empty;
+    try std.testing.expectEqual(@as(u8, 0), search(&o, &.{"input"}, .{}));
+    const first = std.mem.indexOf(u8, o.items, "  input  (function)") orelse return error.NotFound;
+    const entries_at = std.mem.indexOf(u8, o.items, "Entries") orelse return error.NotFound;
+    try std.testing.expect(entries_at < first);
+    try std.testing.expect(std.mem.indexOf(u8, o.items, "Read a line of input") != null);
+}
+
+test "help search wants every word, ignores case, and says when nothing fits" {
+    var o: Out = .empty;
+    try std.testing.expectEqual(@as(u8, 1), search(&o, &.{ "input", "zzzqqq" }, .{}));
+    try std.testing.expectEqual(@as(usize, 0), o.items.len);
+    var p: Out = .empty;
+    try std.testing.expectEqual(@as(u8, 0), search(&p, &.{ "SYMLINK" }, .{}));
+    try std.testing.expect(std.mem.indexOf(u8, p.items, "Test whether a path exists") != null);
+}
+
+test "help search lists an error code by its number or its words" {
+    var o: Out = .empty;
+    try std.testing.expectEqual(@as(u8, 0), search(&o, &.{"E0115"}, .{}));
+    try std.testing.expect(std.mem.indexOf(u8, o.items, "Error codes") != null);
+}
+
+test "every common task names a chapter heading" {
+    for (tasks, 0..) |t, i| {
+        try std.testing.expect(t.title.len > 0 and t.words.len > 0);
+        for (tasks[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, other.title, t.title));
     }
 }

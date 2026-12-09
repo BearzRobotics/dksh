@@ -43,6 +43,13 @@ sudo install -m 755 zig-out/bin/dksh /usr/bin/dksh
 sudo install -m 644 zig-out/share/man/man1/dksh.1 /usr/share/man/man1/dksh.1
 ```
 
+`zig build` also installs the manual pages: `dksh.1` (roff) and, as Markdown
+for `dkman`, `dksh.1.md`, `dksh-language.7.md`, `dksh-scripting.7.md` (how to do
+common things), `dksh-config.5.md`, `dksh-terminal.7.md` and
+`dksh-descriptions.5.md`, all under `zig-out/share/man/`. The system startup
+files go to `zig-out/share/dksh/`; drop your own `*.dksh` files into
+`/etc/dksh/dkshrc.d/` to extend them.
+
 `zig build` also installs the default startup files to `zig-out/share/dksh/`.
 Other targets: `-Dtarget=aarch64-linux-none` (cross-compiled and checked as a
 static ELF, but not yet run on ARM hardware).

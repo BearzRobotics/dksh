@@ -1,0 +1,164 @@
+# NAME
+
+dksh - a Unix shell with a C-style scripting language
+
+# SYNOPSIS
+
+    dksh [options] [script [args...]]
+    dksh [options] -c source [args...]
+
+# DESCRIPTION
+
+dksh is an interactive shell with pipelines, redirection, job control, tab
+completion, history and a programmable prompt. It is also a scripting language
+that reads like C instead of sh: declared variables, real types, braces,
+functions, classes, regular expressions, and errors that stop the script
+instead of being ignored.
+
+It is one static binary with no runtime dependencies. It does not run sh or
+bash syntax. A script whose first line names another interpreter (for example
+`#!/usr/bin/bash`) is handed to that interpreter.
+
+This page is the short reference. The language is in **dksh-language**(7), a
+guide with common tasks is in **dksh-scripting**(7), startup files and the
+prompt are in **dksh-config**(5). The full guides are `docs/language.md`,
+`docs/advanced-scripting.md` and `docs/shell.md` in the source. Inside the
+shell, `help NAME` explains one thing and `help search WORD` finds it.
+
+# OPTIONS
+
+Short options may be combined (`-nx`). A leading `+` turns an option off.
+Options come before the script name; everything after it goes to the script in
+the `args` list.
+
+-c source
+: Run the string as a program. Remaining arguments become `args`.
+
+-l
+: Login shell: read the login profile first. Implied when argv[0] starts with
+  a dash.
+
+-i
+: Interactive even if standard input is not a terminal.
+
+-n
+: Parse and resolve only. Reports errors and warnings. Runs nothing.
+
+-x
+: Trace. Print each command to standard error as `+ file:line function: cmd`
+  before it runs.
+
+-e, +e
+: Failed commands stop the script (the default) / do not.
+
+--dump-ast
+: Print the syntax tree instead of running.
+
+--tree
+: Like `--dump-ast`, drawn as an ASCII tree.
+
+--flowchart[=format]
+: Draw the control flow instead of running. format is `ascii` (the default),
+  `svg` or `edges`.
+
+--function=name
+: With `--flowchart`, draw only that function or `Class.method`.
+
+--lsp
+: Serve editors with the Language Server Protocol on standard input and
+  output. Nothing in a document is run.
+
+--test
+: Run the script's `test` blocks. Exit 1 if any failed.
+
+--debug
+: Run the script, or the `-c` string, under the debugger.
+
+--explain code
+: Explain an error code such as E0001: the cause, a failing example and the
+  fixed one.
+
+-v, --version
+: Print the version.
+
+-h, --help
+: Print usage.
+
+--
+: End of options.
+
+# EXIT STATUS
+
+| Status | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | A runtime error other than a failed command. |
+| 2 | A syntax or name error, a bad option, or a non-dksh script given to `-n`. |
+| 126, 127 | A file could not be executed; a command or script interpreter was not found. |
+| 130 | Ended by Ctrl-C. |
+
+`exit(n)` ends a script with status `n`. An uncaught failed command ends it
+with that command's status. A command killed by a signal has status 128 plus
+the signal number.
+
+# ENVIRONMENT
+
+HOME, PATH, PWD, OLDPWD, USER, TZ
+: Used as usual.
+
+XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS
+: Locations of the files below.
+
+PS1, PS2, PROMPT_DIRTRIM
+: The prompt templates. See **dksh-config**(5).
+
+NO_COLOR, TERM
+: Colors are off if NO_COLOR is set and not empty, or TERM is `dumb`.
+
+DKSH_COLORS
+: Colors of the prompt line and messages. See **dksh-config**(5).
+
+DKSH_SYSCONFDIR
+: The directory of the system startup files, instead of `/etc/dksh`.
+
+DKSH_TERM_LEVEL
+: `screen` or `text`: do no more than that with the terminal.
+
+# FILES
+
+/etc/dksh/profile.dksh, $XDG_CONFIG_HOME/dksh/profile.dksh
+: Login startup files.
+
+/etc/dksh/dkshrc.dksh, $XDG_CONFIG_HOME/dksh/dkshrc.dksh
+: Interactive startup files. The user's file is read after the system's.
+
+/etc/dksh/dkshrc.d/*.dksh
+: Run in name order by `/etc/dksh/dkshrc.dksh`, before the user's own file.
+
+$XDG_STATE_HOME/dksh/history
+: Command history (default `~/.local/state/dksh/history`).
+
+$XDG_DATA_HOME/dksh/lib, /usr/local/share/dksh/lib, /usr/share/dksh/lib
+: Module search path for bare import names.
+
+$XDG_DATA_HOME/structured, $XDG_DATA_DIRS/structured
+: Description files for the value pipe. See **dksh-descriptions**(5).
+
+# EXAMPLES
+
+    dksh script.dksh a b          # args is ["a", "b"]
+    dksh -c 'print(1 + 2)'        # 3
+    dksh -n deploy.dksh           # check only
+    dksh -x deploy.dksh 2> t.log  # record what ran
+
+# SEE ALSO
+
+**dksh-language**(7), **dksh-scripting**(7), **dksh-config**(5),
+**dksh-terminal**(7), **dksh-descriptions**(5), `docs/README.md` in the source.
+
+# BUGS
+
+This project was written by an AI under human direction and has had little
+real-world use. Expect bugs, in particular in the garbage collector and the
+line editor. There are no aliases, here-documents, eval, brace expansion or
+process substitution.

@@ -131,3 +131,7 @@ On 2026-12-09, at the owner's request, the full-screen `help` got syntax colors
 count on the status line. Branch `help-pager`. Not done: mouse-wheel scrolling,
 because `term.readKey` reports no mouse events (that needs mouse reporting in
 `term`, a larger change).
+
+Final documentation pass, 2026-12-09 (branch `docs-final`, not merged): the
+"Common tasks" chapter, `help search`, and the Markdown man pages for dksh,
+dksh-language, dksh-scripting and dksh-config, installed with the others.

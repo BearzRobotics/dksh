@@ -527,6 +527,43 @@ def facts():
             elif anchor not in anchors:
                 fail(f"{page}: no heading for #{anchor}")
 
+    # `help search` lists the chapter's tasks: the titles in src/tasks.zig and
+    # the headings of "Common tasks" must be the same.
+    guide_text = read("docs/advanced-scripting.md")
+    start = guide_text.index("\n## Common tasks\n")
+    end = guide_text.index("\n## ", start + 5)
+    headings = re.findall(r"^### (.*)$", guide_text[start:end], re.M)
+    titles = re.findall(r'\.title = "((?:[^"\\]|\\.)*)"', read("src/tasks.zig"))
+    for title in titles:
+        if title not in headings:
+            fail(f"src/tasks.zig: no heading '### {title}' in docs/advanced-scripting.md")
+    for heading in headings:
+        if heading not in titles:
+            fail(f"docs/advanced-scripting.md: the task '{heading}' is not in src/tasks.zig, so `help search` cannot find it")
+
+    # The roff page and the Markdown page describe the same options, exit
+    # statuses and startup files.
+    roff = read("docs/dksh.1").replace("\\-", "-")
+    md = read("docs/manpages/dksh.md")
+    for opt in re.findall(r"^-(?:-[a-z-]+|[a-z])", md, re.M) + re.findall(r"^(--[a-z-]+)", md, re.M):
+        if opt not in roff:
+            fail(f"docs/dksh.1 does not mention the option {opt} that dksh.md has")
+    roff_options = roff[roff.index(".SH OPTIONS"):roff.index(".SH SHEBANG")]
+    for opt in re.findall(r"(?<![\w-])(--[a-z][a-z-]+)", roff_options):
+        if opt not in md and opt not in ("--help",):
+            fail(f"docs/manpages/dksh.md does not mention the option {opt} that dksh.1 has")
+    for status in ("126, 127", "130"):
+        if status not in roff or status not in md:
+            fail(f"exit status {status} must be in both dksh.1 and dksh.md")
+    for path in ("/etc/dksh/profile.dksh", "/etc/dksh/dkshrc.dksh", "/etc/dksh/dkshrc.d/*.dksh", "history", "DKSH_SYSCONFDIR"):
+        if path not in roff or path not in md:
+            fail(f"{path} must be in both dksh.1 and dksh.md")
+    for name in ("dksh", "dksh-language", "dksh-scripting", "dksh-config", "dksh-terminal", "dksh-descriptions"):
+        if not os.path.exists(f"docs/manpages/{name}.md"):
+            fail(f"docs/manpages/{name}.md is missing")
+        if f"docs/manpages/{name}.md" not in read("build.zig"):
+            fail(f"build.zig does not install docs/manpages/{name}.md")
+
     # The patch for Microsoft Edit must be the one its sources give.
     source = os.path.join(ROOT, "editors/msedit")
     if os.path.isdir(source):
