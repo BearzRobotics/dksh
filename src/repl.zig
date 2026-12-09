@@ -205,6 +205,17 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
     }
 }
 
+/// The classes the prompt would give `text`, for callers that show code (the
+/// help). A word that names nothing counts as a command: documentation shows
+/// programs that may not be installed. `classes` starts as zeros.
+pub fn classify(ip: *Interp, text: []const u8, classes: []u8) void {
+    var ctx: Ctx = .{ .ip = ip };
+    highlightHook(&ctx, text, classes);
+    for (classes) |*c| {
+        if (c.* == editor.Class.command_bad) c.* = editor.Class.command_ok;
+    }
+}
+
 fn isComplete(ctx: *anyopaque, text: []const u8) bool {
     _ = ctx;
     // A trailing backslash continues the line.

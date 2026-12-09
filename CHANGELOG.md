@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- In the help pager a search line takes every character as text (`q`, `n`, space, `/`); Esc, Ctrl-G or Ctrl-C cancel it and stay on the page, and Esc or `q` leave the screen. `ui.input` cancels on Ctrl-G and takes a `ctrlC` setting.
+
+- **`help` is colored and scrolls like `less`.** Code in a page (signatures,
+  examples, `code` in prose) has the colors of the prompt, so `DKSH_COLORS`
+  changes them; `NO_COLOR` (non-empty), `TERM=dumb` and `help --no-color` turn
+  them off. `help --text` is colored too on a terminal, never into a pipe or file.
+  A page longer than its window scrolls with `j k space b d u g G`, Page Up and
+  Down; `/` and `?` search the page (a regular expression, plain text if it does
+  not compile; case-insensitive unless it has a capital), `n` and `N` go to the
+  next and previous match, matches are shown in reverse video, and the status line
+  shows the position and the number of matches. A resize keeps the same text on
+  top. In the topic list `/` still searches the topics.
+- `ui.text` takes `styled: true` (keep colors in the text), `find` (show matches),
+  and `line` (the text line to show first), and returns `line`, `hits` and `matches`.
+- Fixed: the `modes` topic showed `\"x\"` where it meant `"x"`.
+
 - **Documentation read through by hand and corrected:** the list of names a variable may not take, `print (x)`, the error texts, division by zero on floats, `trap` signals, `$( )` limits, `NO_COLOR`, `>&2`, nesting limits, and a complete example in `docs/language.md` that failed because a loop variable hid the `path` group.
 - The default `dkshrc.dksh` colors `ls` (GNU `ls --color=auto`), unless `NO_COLOR` is
   set or `ls` can give records, so that its table at the prompt stays.

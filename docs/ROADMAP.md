@@ -123,3 +123,12 @@ found in the shell itself, left for the owner:
 - A `{a: 1}` as a `switch` arm gives "unclosed '{'", a block arm that ends in a
   value gives "command not found: 5", and `$(a; b)` gives "expected ')'", none
   saying what is wrong.
+
+## The help screen: colors and a pager
+
+On 2026-12-09, at the owner's request, the full-screen `help` got syntax colors
+(the prompt's, off with `NO_COLOR`, `TERM=dumb` or `--no-color`) and a pager like
+`less`: scrolling keys, `/` and `?` search with `n` and `N`, a position and match
+count on the status line. Branch `help-pager`. Not done: mouse-wheel scrolling,
+because `term.readKey` reports no mouse events (that needs mouse reporting in
+`term`, a larger change).

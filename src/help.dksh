@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # The full-screen `help`: a list of topics beside the text of one. It is built
-# into the shell and run by help.zig, which passes the topics ({name, text})
-# and the name to start at.
+# into the shell and run by help.zig, which passes the topics ({name, text,
+# styled}: the text plain, and with colors) and the name to start at.
+#
+# In the list, / searches the topics. In the page, the keys of `less` scroll
+# it, / and ? search it, and n and N go to the next and the previous match.
+# In a search line every character is text; Enter searches, and Esc, Ctrl-G or
+# Ctrl-C cancel it and stay in the help. Outside it, q and Esc leave.
 
 fn matching(topics, query) {
     if (query == "") { return topics }
@@ -19,6 +24,29 @@ fn positionOf(topics, name) {
     return null
 }
 
+# The line of a match to go to, from the line shown first: "first" is that
+# line or the next match, "next" the match after it, "prev" the one before.
+fn targetOf(hits, top, how) {
+    if (how == "prev") {
+        var found = null
+        for (h in hits) {
+            if (h < top) { found = h }
+        }
+        return found
+    }
+    for (h in hits) {
+        if (how == "first" ? h >= top : h > top) { return h }
+    }
+    return null
+}
+
+fn position(page, top) {
+    if (page.lines <= page.rows) { return "" }
+    var last = math.min(page.lines, top + page.rows)
+    var share = last >= page.lines ? "END" : "${math.floor(last * 100 / page.lines)}%"
+    return "${top + 1}-${last}/${page.lines} ${share}   "
+}
+
 fn browse(topics, start) {
     var query = ""
     var shown = topics
@@ -27,6 +55,12 @@ fn browse(topics, start) {
     var listTop = 0
     var textTop = 0
     var inText = start != ""
+    var pattern = ""
+    var backward = false
+    var jump = null
+    var notice = ""
+    var anchor = null
+    var page = {scroll: 0, lines: 0, rows: 0, line: 0, hits: [], matches: 0}
 
     term.screen(fn() {
         var redraw = true
@@ -44,31 +78,57 @@ fn browse(topics, start) {
             var list = ui.list({x: 1, y: 2, width: side - 2, height: height - 2,
                                 items: names, selected: at, scroll: listTop, focused: !inText})
             listTop = list.scroll
-            var body = len(shown) > 0 ? shown[at].text : "Nothing matches. Press / to search again."
-            var page = ui.text({x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2,
-                                text: body, scroll: textTop})
+            var body = len(shown) > 0 ? shown[at].styled : "Nothing matches. Press / to search again."
+            var settings = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2,
+                            text: body, styled: true, find: pattern, scroll: textTop}
+            # After a resize the lines wrap differently: keep the same text on top.
+            if (anchor != null) {
+                settings.line = anchor
+                anchor = null
+            }
+            page = ui.text(settings)
             textTop = page.scroll
-            ui.status(inText ? "Up/Down scroll   Tab topics   / search   q quit"
-                             : "Up/Down choose   Enter read   / search   q quit")
+
+            if (jump != null) {
+                var how = jump
+                jump = null
+                if (page.matches == 0) {
+                    notice = "Pattern not found: ${pattern}"
+                } else {
+                    var target = targetOf(page.hits, textTop, how)
+                    if (target == null) {
+                        notice = how == "prev" ? "No earlier match" : "No more matches"
+                    } else {
+                        textTop = target
+                        continue
+                    }
+                }
+            }
+
+            var hint = "Up/Down choose   Enter read   / search   q/Esc quit"
+            if (inText) {
+                hint = "${position(page, textTop)}j/k line  space/b page  / ? search  n/N next  q/Esc quit"
+            }
+            if (inText && pattern != "" && page.matches > 0 && notice == "") {
+                hint = "/${pattern}: ${page.matches} matches   ${hint}"
+            }
+            ui.status(notice != "" ? notice : hint)
 
             var key = term.readKey()
+            notice = ""
             if (key == "resize") {
+                anchor = page.line
                 redraw = true
                 continue
             }
             if (key == "q" || key == "eof") { break }
-            if (key == "escape") {
-                if (inText) {
-                    inText = false
-                    continue
-                }
-                break
-            }
+            if (key == "escape") { break }
             if (key == "tab" || key == "shift-tab") { inText = !inText }
             if (key == "enter" || key == "right") { inText = true }
             if (key == "left") { inText = false }
-            if (key == "/") {
-                var asked = ui.input("Search", {value: query})
+
+            if (key == "/" && !inText) {
+                var asked = ui.input("Search topics (Esc cancels)", {value: query, ctrlC: true})
                 if (asked != null) {
                     query = asked
                     shown = matching(topics, query)
@@ -82,14 +142,40 @@ fn browse(topics, start) {
                 continue
             }
 
+            if (inText && (key == "/" || key == "?")) {
+                var asked = ui.input(key == "/" ? "Search page (Esc cancels)" : "Search page backwards (Esc cancels)", {value: pattern, ctrlC: true})
+                if (asked != null) {
+                    pattern = asked
+                    backward = key == "?"
+                    if (pattern == "") {
+                        notice = "Search cleared"
+                    } else {
+                        jump = backward ? "prev" : "first"
+                    }
+                }
+                redraw = true
+                continue
+            }
+            if (inText && (key == "n" || key == "N")) {
+                if (pattern == "") {
+                    notice = "No search yet: press / or ?"
+                } else {
+                    jump = (key == "n") != backward ? "next" : "prev"
+                }
+                continue
+            }
+
             var step = 0
-            var far = height - 3
+            var far = math.max(1, height - 3)
+            var half = math.max(1, math.floor(far / 2))
             if (key == "up" || key == "k") { step = -1 }
             if (key == "down" || key == "j") { step = 1 }
-            if (key == "pageup") { step = -far }
-            if (key == "pagedown" || key == " ") { step = far }
-            if (key == "home") { step = -1000000 }
-            if (key == "end") { step = 1000000 }
+            if (key == "pageup" || key == "b" || key == "ctrl-b") { step = -far }
+            if (key == "pagedown" || key == " " || key == "f" || key == "ctrl-f") { step = far }
+            if (inText && key == "u") { step = -half }
+            if (inText && key == "d") { step = half }
+            if (key == "home" || key == "g") { step = -1000000 }
+            if (key == "end" || key == "G") { step = 1000000 }
             if (step == 0) { continue }
             if (inText) {
                 textTop = math.max(0, textTop + step)

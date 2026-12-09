@@ -602,6 +602,39 @@ On a terminal with Kitty graphics, `help` opens a full screen; `help --text`
 or a pipe gives plain text. `help --json` gives one JSON entry per line, for
 tools.
 
+**The full screen** has the topics on the left and the page of one on the
+right. Code in a page is colored as the prompt colors it, and `DKSH_COLORS`
+changes those colors. `NO_COLOR` (when not empty), `TERM=dumb` and
+`help --no-color` turn the colors off. `help --text` colors the page too when
+it goes to a terminal, never into a pipe or a file.
+
+In the list, Up and Down choose, Enter or Right reads, `/` searches the
+topics and `q` or Esc quits. In a page, the keys are those of `less`:
+
+| Key | What it does |
+|---|---|
+| `j`, Down / `k`, Up | one line down / up |
+| Space, `f`, Page Down / `b`, Page Up | a page down / up |
+| `d` / `u` | half a page down / up |
+| `g`, Home / `G`, End | the start / the end |
+| `/` TEXT Enter | search forward; `?` searches backward |
+| `n` / `N` | the next / the previous match, in the direction of the search |
+| Tab, Left | back to the list |
+| `q`, Esc | quit |
+
+In a search line every character is text, including `q`, `n`, `j`, space and
+`/`; Enter runs the search, and Esc, Ctrl-G or Ctrl-C cancel it and stay on the
+page. A lone Esc is told from the start of a key sequence (arrows, Page Up) by
+a 50 ms wait.
+
+The status line shows which lines are on screen and how far down the page they
+are (`END` at the bottom). The text of a search is a regular expression, as in
+`regex` (linear time, no backreferences); one that does not compile is searched
+for as plain text. A pattern without capital letters ignores case, one with a
+capital does not, as with `less -i`. Matches are shown in reverse video, and the
+status line says how many there are, or `Pattern not found`. An empty search
+clears them. A resize keeps the same text on top.
+
 ```sh run
 dksh -c 'help len'
 ```

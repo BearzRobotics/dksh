@@ -564,8 +564,8 @@ Show or set resource limits. Units are as in bash (blocks for \-c and \-f, kilob
 \fBedit [file...]\fR
 Open files in $VISUAL, else $EDITOR (split on spaces), else Microsoft Edit, found as msedit or edit. A link to run\-mailcap is not used.
 .TP
-\fBhelp [\-\-text] [name...]\fR
-Show the documentation of builtins, functions, methods and language topics. On a terminal with Kitty graphics, help and help name open a full screen: arrows choose, Enter reads, / searches, q quits. With \-\-text, on other terminals and when output is not a terminal, they print it; without a name, the list. help \-\-json prints every entry as JSON lines.
+\fBhelp [\-\-text] [\-\-no\-color] [name...]\fR
+Show the documentation of builtins, functions, methods and language topics. On a terminal with Kitty graphics, help and help name open a full screen: arrows choose, Enter reads, / searches the topics, q or Esc quits. In a page the keys of less scroll it (j k space b d u g G), / and ? search it, and n and N go to the next and the previous match. In a search line every character is text; Enter searches, Esc, Ctrl\-G or Ctrl\-C cancel it. Code is colored like the prompt; NO_COLOR, TERM=dumb and \-\-no\-color turn that off. With \-\-text, on other terminals and when output is not a terminal, they print it, in color only on a terminal; without a name, the list. help \-\-json prints every entry as JSON lines.
 .SH TESTING
 .PP
 test "name" { ... } at the top level of a file runs only under \fBdksh \-\-test\fR. assert(cond, message) raises an error when cond is false, anywhere. test followed by anything else is the program test(1).

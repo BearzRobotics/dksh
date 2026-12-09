@@ -10,6 +10,7 @@ const value = @import("value.zig");
 const term = @import("term.zig");
 const terminfo = @import("terminfo.zig");
 const width = @import("width.zig");
+const regex = @import("regex.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -361,18 +362,26 @@ pub fn label(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .null_;
 }
 
-/// The text as lines of at most `w` cells, broken at spaces where it can be.
-fn wrapped(text: []const u8, w: usize, wrap: bool) []const []const u8 {
-    var lines: std.ArrayList([]const u8) = .empty;
+/// One line of laid-out text: a range of the plain text, and the line of the
+/// text it came from.
+const Piece = struct { start: usize, end: usize, line: usize };
+
+/// `plain` (already clean) as pieces of at most `w` cells, broken at spaces
+/// where it can be.
+fn layout(plain: []const u8, w: usize, wrap: bool) []const Piece {
+    var pieces: std.ArrayList(Piece) = .empty;
     const add = struct {
-        fn add(l: *std.ArrayList([]const u8), s: []const u8) void {
-            l.append(mem.gpa, s) catch @panic("out of memory");
+        fn add(l: *std.ArrayList(Piece), start: usize, end: usize, line: usize) void {
+            l.append(mem.gpa, .{ .start = start, .end = end, .line = line }) catch @panic("out of memory");
         }
     }.add;
-    var it = std.mem.splitScalar(u8, term.clean(text, true), '\n');
-    while (it.next()) |line| {
-        var rest = line;
-        while (wrap and w > 0 and width.of(rest) > w) {
+    var line_start: usize = 0;
+    var line_no: usize = 0;
+    while (true) : (line_no += 1) {
+        const line_end = std.mem.indexOfScalarPos(u8, plain, line_start, '\n') orelse plain.len;
+        var from = line_start;
+        while (wrap and w > 0 and width.of(plain[from..line_end]) > w) {
+            const rest = plain[from..line_end];
             var cut = term.prefix(rest, w);
             if (cut == 0) break; // one character wider than the space
             if (cut < rest.len and rest[cut] != ' ') {
@@ -380,14 +389,26 @@ fn wrapped(text: []const u8, w: usize, wrap: bool) []const []const u8 {
                     if (std.mem.trim(u8, rest[0..space], " ").len > 0) cut = space;
                 }
             }
-            add(&lines, rest[0..cut]);
-            rest = std.mem.trimStart(u8, rest[cut..], " ");
+            add(&pieces, from, from + cut, line_no);
+            from += cut;
+            while (from < line_end and plain[from] == ' ') from += 1;
         }
-        add(&lines, rest);
+        add(&pieces, from, line_end, line_no);
+        if (line_end >= plain.len) break;
+        line_start = line_end + 1;
     }
     // A final newline is not a line of its own.
-    if (lines.items.len > 1 and lines.items[lines.items.len - 1].len == 0) _ = lines.pop();
-    return lines.items;
+    if (pieces.items.len > 1 and pieces.items[pieces.items.len - 1].start == pieces.items[pieces.items.len - 1].end) _ = pieces.pop();
+    return pieces.items;
+}
+
+/// The text as lines of at most `w` cells, broken at spaces where it can be.
+fn wrapped(text: []const u8, w: usize, wrap: bool) []const []const u8 {
+    const plain = term.clean(text, true);
+    const pieces = layout(plain, w, wrap);
+    const lines = mem.gpa.alloc([]const u8, pieces.len) catch @panic("out of memory");
+    for (pieces, lines) |p, *l| l.* = plain[p.start..p.end];
+    return lines;
 }
 
 fn drawText(o: *Out, r: Rect, lines: []const []const u8, scroll: usize, on: []const u8) void {
@@ -397,18 +418,207 @@ fn drawText(o: *Out, r: Rect, lines: []const []const u8, scroll: usize, on: []co
     }
 }
 
+/// A change of style in text: from `at` (a byte of the plain text) on, the
+/// parameters of an SGR sequence.
+const Mark = struct { at: usize, params: []const u8 };
+
+/// Text that carries colors: what shows, and where the styles change. Only
+/// sequences that set colors and the like are kept; anything else becomes the
+/// replacement character, as in every other widget.
+const Styled = struct {
+    plain: []const u8,
+    marks: []const Mark,
+};
+
+fn splitStyled(text: []const u8) Styled {
+    var plain: std.ArrayList(u8) = .empty;
+    var marks: std.ArrayList(Mark) = .empty;
+    var i: usize = 0;
+    while (i < text.len) {
+        if (term.styleLength(text[i..])) |n| {
+            marks.append(mem.gpa, .{ .at = plain.items.len, .params = text[i + 2 .. i + n - 1] }) catch @panic("out of memory");
+            i += n;
+            continue;
+        }
+        // Up to the next escape; one that is not a style goes through `clean`.
+        const end = if (std.mem.indexOfScalarPos(u8, text, i + 1, 0x1b)) |e| e else text.len;
+        plain.appendSlice(mem.gpa, term.clean(text[i..end], true)) catch @panic("out of memory");
+        i = end;
+    }
+    return .{ .plain = plain.items, .marks = marks.items };
+}
+
+/// Where the search text is found: byte ranges of the plain text, in order.
+const Found = struct { starts: []const usize, ends: []const usize };
+
+/// An ASCII capital: letters outside ASCII do not make a search exact.
+fn hasCapital(s: []const u8) bool {
+    for (s) |c| if (std.ascii.isUpper(c)) return true;
+    return false;
+}
+
+const most_matches = 20_000;
+
+/// `pattern` in `line` at or after `from`, ASCII letters in either case.
+fn indexOfFold(line: []const u8, from: usize, pattern: []const u8) ?usize {
+    if (pattern.len == 0 or line.len < pattern.len) return null;
+    var i = from;
+    while (i + pattern.len <= line.len) : (i += 1) {
+        if (std.ascii.eqlIgnoreCase(line[i..][0..pattern.len], pattern)) return i;
+    }
+    return null;
+}
+
+/// Every match of `pattern` in `plain`, line by line. The pattern is a regular
+/// expression (the linear-time kind of `regex`); one that does not compile is
+/// searched for as plain text. Capital letters in it make the search
+/// case-sensitive; without any it is not.
+fn findAll(plain: []const u8, pattern: []const u8) Found {
+    var starts: std.ArrayList(usize) = .empty;
+    var ends: std.ArrayList(usize) = .empty;
+    if (pattern.len == 0) return .{ .starts = &.{}, .ends = &.{} };
+    const exact = hasCapital(pattern);
+    const re: ?*regex.Regex = regex.compile(pattern, if (exact) "u" else "iu") catch null;
+    var line_start: usize = 0;
+    while (line_start <= plain.len and starts.items.len < most_matches) {
+        const line_end = std.mem.indexOfScalarPos(u8, plain, line_start, '\n') orelse plain.len;
+        const line = plain[line_start..line_end];
+        var from: usize = 0;
+        if (re) |r| {
+            const subj = regex.subject(line);
+            while (from <= line.len and starts.items.len < most_matches) {
+                const caps = r.search(subj, from) orelse break;
+                const m = caps[0] orelse break;
+                if (m[1] == m[0]) {
+                    from = m[1] + 1;
+                    continue;
+                }
+                starts.append(mem.gpa, line_start + m[0]) catch break;
+                ends.append(mem.gpa, line_start + m[1]) catch break;
+                from = m[1];
+            }
+        } else {
+            while (from + pattern.len <= line.len and starts.items.len < most_matches) {
+                const hit = if (exact) std.mem.indexOfPos(u8, line, from, pattern) else indexOfFold(line, from, pattern);
+                const at_ = hit orelse break;
+                starts.append(mem.gpa, line_start + at_) catch break;
+                ends.append(mem.gpa, line_start + at_ + pattern.len) catch break;
+                from = at_ + pattern.len;
+            }
+        }
+        if (line_end >= plain.len) break;
+        line_start = line_end + 1;
+    }
+    return .{ .starts = starts.items, .ends = ends.items };
+}
+
+/// The sequence that restores the widget's style, then each style active.
+fn restyle(out: *Out, on: []const u8, active: []const []const u8, in_match: bool) void {
+    put(out, "\x1b[0m");
+    put(out, on);
+    for (active) |params| put(out, mem.print("\x1b[{s}m", .{params}));
+    if (in_match) put(out, "\x1b[7m");
+}
+
+/// One row of styled text, `w` cells wide, from `plain[from..to]`.
+fn drawStyledRow(out: *Out, x: usize, y: usize, w: usize, st: Styled, found: Found, piece: ?Piece, on: []const u8) void {
+    if (w == 0) return;
+    at(out, x, y);
+    var used: usize = 0;
+    if (piece) |p| {
+        const to = p.start + term.prefix(st.plain[p.start..p.end], w);
+        // The styles in force where this row starts.
+        var active: std.ArrayList([]const u8) = .empty;
+        var m: usize = 0;
+        while (m < st.marks.len and st.marks[m].at <= p.start) : (m += 1) {
+            const params = st.marks[m].params;
+            if (params.len == 0 or std.mem.eql(u8, params, "0")) active.clearRetainingCapacity() else active.append(mem.gpa, params) catch break;
+        }
+        var mi: usize = 0;
+        while (mi < found.ends.len and found.ends[mi] <= p.start) mi += 1;
+        var in_match = mi < found.starts.len and found.starts[mi] <= p.start;
+        restyle(out, on, active.items, in_match);
+        var pos = p.start;
+        while (pos < to) {
+            var next = to;
+            if (m < st.marks.len) next = @min(next, st.marks[m].at);
+            if (mi < found.starts.len) next = @min(next, if (in_match) found.ends[mi] else found.starts[mi]);
+            if (next > pos) {
+                put(out, st.plain[pos..next]);
+                used += width.of(st.plain[pos..next]);
+                pos = next;
+            }
+            var changed = false;
+            while (m < st.marks.len and st.marks[m].at <= pos) : (m += 1) {
+                const params = st.marks[m].params;
+                if (params.len == 0 or std.mem.eql(u8, params, "0")) active.clearRetainingCapacity() else active.append(mem.gpa, params) catch break;
+                changed = true;
+            }
+            while (mi < found.starts.len) {
+                if (in_match and found.ends[mi] <= pos) {
+                    in_match = false;
+                    mi += 1;
+                    changed = true;
+                } else if (!in_match and found.starts[mi] <= pos) {
+                    in_match = true;
+                    changed = true;
+                } else break;
+            }
+            if (changed) restyle(out, on, active.items, in_match);
+            if (next == pos and pos >= to) break;
+        }
+    } else put(out, on);
+    put(out, "\x1b[0m");
+    if (used < w) for (0..w - used) |_| put(out, " ");
+}
+
 pub fn textView(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const o = try Options.of(ip, "ui.text", args[0], &(rect_keys ++ style_keys ++ .{ "text", "scroll", "wrap" }), span);
+    const o = try Options.of(ip, "ui.text", args[0], &(rect_keys ++ style_keys ++ .{ "text", "scroll", "wrap", "styled", "find", "line" }), span);
     const r = try rectOf(o, null);
-    const lines = wrapped(try o.text("text", ""), r.w, try o.flag("wrap", true));
-    const scroll = @min(try o.count("scroll", 0), lines.len -| r.h);
+    const text = try o.text("text", "");
+    const is_styled = try o.flag("styled", false);
+    const find = try o.text("find", "");
+    const st: Styled = if (is_styled) splitStyled(text) else .{ .plain = term.clean(text, true), .marks = &.{} };
+    const pieces = layout(st.plain, r.w, try o.flag("wrap", true));
+    var scroll = try o.count("scroll", 0);
+    // A line of the text to show at the top wins: it stays put when the width
+    // changes and the lines wrap differently.
+    if (o.get("line") != null) {
+        const want = try o.count("line", 0);
+        scroll = for (pieces, 0..) |p, i| {
+            if (p.line >= want) break i;
+        } else pieces.len;
+    }
+    scroll = @min(scroll, pieces.len -| r.h);
+    const found = findAll(st.plain, find);
     var out: Out = .empty;
-    drawText(&out, r, lines, scroll, try sgr(o));
+    const on = try sgr(o);
+    if (!is_styled and find.len == 0) {
+        const lines = mem.gpa.alloc([]const u8, pieces.len) catch @panic("out of memory");
+        for (pieces, lines) |p, *l| l.* = st.plain[p.start..p.end];
+        drawText(&out, r, lines, scroll, on);
+    } else {
+        for (0..r.h) |row| {
+            const i = scroll + row;
+            drawStyledRow(&out, r.x, r.y + row, r.w, st, found, if (i < pieces.len) pieces[i] else null, on);
+        }
+    }
     emit(&out);
+    // The lines where a match starts.
+    const hits = Value.newArray();
+    var pi: usize = 0;
+    for (found.starts) |start| {
+        while (pi + 1 < pieces.len and pieces[pi].end <= start) pi += 1;
+        const seen = hits.items.items;
+        if (seen.len == 0 or seen[seen.len - 1].int != @as(i64, @intCast(pi))) hits.items.append(mem.gpa, int(pi)) catch @panic("out of memory");
+    }
     const m = Value.newMap();
     m.put("scroll", int(scroll));
-    m.put("lines", int(lines.len));
+    m.put("lines", int(pieces.len));
     m.put("rows", int(r.h));
+    m.put("line", int(if (scroll < pieces.len) pieces[scroll].line else 0));
+    m.put("hits", .{ .array = hits });
+    m.put("matches", int(found.starts.len));
     return .{ .map = m };
 }
 
@@ -491,12 +701,19 @@ pub fn progress(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // ----------------------------------------------- widgets that wait for keys
 
 fn waitKey(ip: *Interp) Error![]const u8 {
+    return waitKeyOr(ip, false);
+}
+
+/// `waitKey`; with `cancel`, Ctrl-C is the key "escape" instead of the end of
+/// the script.
+fn waitKeyOr(ip: *Interp, cancel: bool) Error![]const u8 {
     while (true) {
         switch (term.readKey(-1, !ip.in_trap)) {
             .key => |k| return k,
             .eof => return "escape",
             .interrupt => {
                 _ = term.takeInterrupt();
+                if (cancel) return "escape";
                 return ip.interrupted();
             },
             .timeout => {},
@@ -603,9 +820,10 @@ pub fn confirm(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 pub fn input(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const o = try Options.of(ip, "ui.input", if (args.len > 1) args[1] else null, &.{ "value", "secret" }, span);
+    const o = try Options.of(ip, "ui.input", if (args.len > 1) args[1] else null, &.{ "value", "secret", "ctrlC" }, span);
     const prompt = value.toDisplayString(args[0]);
     const secret = try o.flag("secret", false);
+    const ctrl_c_cancels = try o.flag("ctrlC", false);
     var text: Out = .empty;
     put(&text, term.clean(try o.text("value", ""), false));
     try within(ip, true, "ui.input", span);
@@ -635,9 +853,9 @@ pub fn input(ip: *Interp, args: []const Value, span: Span) Error!Value {
         drawLine(&out, in.x, in.y, in.w, shown.items[from..], "");
         drawLine(&out, in.x + width.of(shown.items[from..]), in.y, 1, " ", terminfo.reverse());
         emit(&out);
-        const k = try waitKey(ip);
+        const k = try waitKeyOr(ip, ctrl_c_cancels);
         if (is(k, "enter")) break true;
-        if (is(k, "escape")) break false;
+        if (is(k, "escape") or is(k, "ctrl-g") or (ctrl_c_cancels and is(k, "ctrl-c"))) break false;
         if (is(k, "backspace")) {
             var n = text.items.len;
             while (n > 0) {

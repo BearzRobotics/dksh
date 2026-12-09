@@ -709,8 +709,11 @@ redirection and the exit status are the editor's.
 `help [--text] [NAME...]` shows the documentation embedded in the binary:
 every builtin, function, method and language topic, each with an example. On a
 terminal with Kitty graphics, `help` and `help NAME` open a full screen with the
-topics beside the text (`src/help.dksh`). Otherwise, and with `--text` or when
-output is not a terminal, they print it.
+topics beside the text (`src/help.dksh`). The text is colored with the colors of
+the prompt (`NO_COLOR`, `TERM=dumb` and `--no-color` turn that off), a page longer
+than its window scrolls with the keys of `less`, and `/` and `?` search it.
+Otherwise, and with `--text` or when output is not a terminal, they print it
+(in color only to a terminal).
 `help` lists them, `help GROUP` a group, and `help --json` gives one JSON object
 per entry. For a program it points to `man`. Tests fail when something callable
 has no entry or an example does not print what its entry says.

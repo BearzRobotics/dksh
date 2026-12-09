@@ -22,9 +22,52 @@ class Screen:
         self.saved = (0, 0)
         self.cursor = True
         self.pictures = []  # bodies of graphics commands
+        self.pen = frozenset()  # the styles in force: "bold", "reverse", ("fg", 32)...
+        self.main_pens = self.blank_pens()
+        self.alt_pens = None
 
     def blank(self):
         return [[" "] * self.cols for _ in range(self.rows)]
+
+    def blank_pens(self):
+        return [[frozenset()] * self.cols for _ in range(self.rows)]
+
+    @property
+    def pens(self):
+        return self.alt_pens if self.alt is not None else self.main_pens
+
+    def pen_of(self, text):
+        """The styles of the first cell of `text` where it is on screen (None if absent)."""
+        for y, row in enumerate(self.cells):
+            line = "".join(row)
+            x = line.find(text)
+            if x >= 0:
+                return self.pens[y][x]
+        return None
+
+    def styles(self, params):
+        codes = [int(p) if p.isdigit() else 0 for p in params.split(";")] if params else [0]
+        i = 0
+        while i < len(codes):
+            c = codes[i]
+            if c == 0:
+                self.pen = frozenset()
+            elif c == 1:
+                self.pen = self.pen | {"bold"}
+            elif c == 2:
+                self.pen = self.pen | {"dim"}
+            elif c == 7:
+                self.pen = self.pen | {"reverse"}
+            elif c in (22, 27):
+                self.pen = self.pen - ({"bold", "dim"} if c == 22 else {"reverse"})
+            elif 30 <= c <= 37 or 90 <= c <= 97:
+                self.pen = frozenset(x for x in self.pen if not (isinstance(x, tuple) and x[0] == "fg")) | {("fg", c)}
+            elif c == 38 and i + 2 < len(codes) and codes[i + 1] == 5:
+                self.pen = frozenset(x for x in self.pen if not (isinstance(x, tuple) and x[0] == "fg")) | {("fg", 38, codes[i + 2])}
+                i += 2
+            elif c == 39:
+                self.pen = frozenset(x for x in self.pen if not (isinstance(x, tuple) and x[0] == "fg"))
+            i += 1
 
     @property
     def cells(self):
@@ -39,6 +82,8 @@ class Screen:
                 self.y = self.rows - 1
                 self.cells.pop(0)
                 self.cells.append([" "] * self.cols)
+                self.pens.pop(0)
+                self.pens.append([frozenset()] * self.cols)
         elif ch == "\b":
             self.x = max(0, self.x - 1)
         elif ch >= " " and not unicodedata.combining(ch):
@@ -47,8 +92,10 @@ class Screen:
                 self.x = 0
                 self.put("\n")
             self.cells[self.y][self.x] = ch
+            self.pens[self.y][self.x] = self.pen
             if w == 2:
                 self.cells[self.y][self.x + 1] = ""
+                self.pens[self.y][self.x + 1] = self.pen
             self.x += w
 
     def control(self, params, final):
@@ -59,8 +106,10 @@ class Screen:
                 if final == "h":
                     self.saved = (self.x, self.y)
                     self.alt = self.blank()
+                    self.alt_pens = self.blank_pens()
                 else:
                     self.alt = None
+                    self.alt_pens = None
                     self.x, self.y = self.saved
             elif n == 25:
                 self.cursor = final == "h"
@@ -71,12 +120,20 @@ class Screen:
             if n == 2:
                 for row in self.cells:
                     row[:] = [" "] * self.cols
+                for row in self.pens:
+                    row[:] = [frozenset()] * self.cols
             else:
                 self.cells[self.y][self.x:] = [" "] * (self.cols - self.x)
+                self.pens[self.y][self.x:] = [frozenset()] * (self.cols - self.x)
                 for row in self.cells[self.y + 1:]:
                     row[:] = [" "] * self.cols
+                for row in self.pens[self.y + 1:]:
+                    row[:] = [frozenset()] * self.cols
         elif final == "K":
             self.cells[self.y][self.x:] = [" "] * (self.cols - self.x)
+            self.pens[self.y][self.x:] = [frozenset()] * (self.cols - self.x)
+        elif final == "m":
+            self.styles(params)
         elif final == "A":
             self.y = max(0, self.y - (n or 1))
         elif final == "B":
@@ -120,6 +177,7 @@ class Terminal:
             self.screen = Screen(rows, cols)
             if old.alt is not None:
                 self.screen.alt = self.screen.blank()
+                self.screen.alt_pens = self.screen.blank_pens()
         if signal_child:
             try:
                 os.killpg(os.getpgid(self.pid), signal.SIGWINCH)

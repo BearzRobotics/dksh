@@ -14,6 +14,10 @@ const interp = @import("interp.zig");
 const data = @import("helpdata.zig");
 const term = @import("term.zig");
 const resolver = @import("resolver.zig");
+const source = @import("source.zig");
+const colors = @import("colors.zig");
+const editor = @import("editor.zig");
+const repl = @import("repl.zig");
 const Interp = interp.Interp;
 
 const Entry = data.Entry;
@@ -21,13 +25,114 @@ pub const entries = &data.entries;
 
 const Out = std.ArrayList(u8);
 
+/// Colors for the text of a help page: the syntax colors of the prompt for
+/// code, and bold and dim for the structure. `on` is false for no color.
+const Paint = struct {
+    on: bool = false,
+    ip: ?*Interp = null,
+
+    fn sgr(p: Paint, o: *Out, params: []const u8) void {
+        if (p.on and params.len > 0) put(o, "\x1b[{s}m", .{params});
+    }
+
+    fn end(p: Paint, o: *Out) void {
+        if (p.on) o.appendSlice(mem.gpa, "\x1b[0m") catch @panic("out of memory");
+    }
+
+    fn word(p: Paint, o: *Out, params: []const u8, text: []const u8) void {
+        if (!p.on or params.len == 0) return o.appendSlice(mem.gpa, text) catch @panic("out of memory");
+        p.sgr(o, params);
+        o.appendSlice(mem.gpa, text) catch @panic("out of memory");
+        p.end(o);
+    }
+
+    fn colorOf(class: u8) []const u8 {
+        const C = editor.Class;
+        const item: colors.Item = switch (class) {
+            C.command_ok => .command,
+            C.command_bad => .missing,
+            C.string => .string,
+            C.comment => .comment,
+            C.variable => .variable,
+            C.keyword => .keyword,
+            C.stage => .stage,
+            else => return "",
+        };
+        return source.colorOf(item);
+    }
+
+    /// `text` as dksh code, each line after the first indented by `indent`.
+    fn code(p: Paint, o: *Out, text: []const u8, indent: []const u8) void {
+        p.codeIn(o, text, indent, false);
+    }
+
+    /// With `quoted`, a bit of code inside prose: its strings, keywords,
+    /// variables and comments are colored, but not its words as commands.
+    fn codeIn(p: Paint, o: *Out, text: []const u8, indent: []const u8, quoted: bool) void {
+        if (!p.on or p.ip == null) {
+            var lines = std.mem.splitScalar(u8, text, '\n');
+            var first = true;
+            while (lines.next()) |l| {
+                if (!first) put(o, "\n{s}", .{indent});
+                first = false;
+                put(o, "{s}", .{l});
+            }
+            return;
+        }
+        const classes = mem.gpa.alloc(u8, text.len) catch @panic("out of memory");
+        @memset(classes, 0);
+        repl.classify(p.ip.?, text, classes);
+        var i: usize = 0;
+        while (i < text.len) {
+            if (text[i] == '\n') {
+                put(o, "\n{s}", .{indent});
+                i += 1;
+                continue;
+            }
+            var class = classes[i];
+            if (quoted and (class == editor.Class.command_ok or class == editor.Class.stage)) class = editor.Class.plain;
+            var j = i + 1;
+            while (j < text.len and text[j] != '\n' and (classes[j] == class or (quoted and classes[j] == editor.Class.command_ok and class == editor.Class.plain) or (quoted and classes[j] == editor.Class.stage and class == editor.Class.plain))) j += 1;
+            p.word(o, colorOf(class), text[i..j]);
+            i = j;
+        }
+    }
+
+    /// Prose, with the `code` in backticks colored as code.
+    fn prose(p: Paint, o: *Out, text: []const u8) void {
+        if (!p.on) return put(o, "{s}", .{text});
+        var rest = text;
+        while (std.mem.indexOfScalar(u8, rest, '`')) |open| {
+            const close = std.mem.indexOfScalarPos(u8, rest, open + 1, '`') orelse break;
+            if (std.mem.indexOfScalar(u8, rest[open + 1 .. close], '\n') != null) break;
+            put(o, "{s}", .{rest[0..open]});
+            p.word(o, "2", "`");
+            p.codeIn(o, rest[open + 1 .. close], "", true);
+            p.word(o, "2", "`");
+            rest = rest[close + 1 ..];
+        }
+        put(o, "{s}", .{rest});
+    }
+
+    /// Indented example text: code, or output that stays as it is.
+    fn block(p: Paint, o: *Out, text: []const u8, is_code: bool) void {
+        const trimmed = std.mem.trimEnd(u8, text, "\n");
+        put(o, "    ", .{});
+        if (is_code) p.code(o, trimmed, "    ") else {
+            var lines = std.mem.splitScalar(u8, trimmed, '\n');
+            var first = true;
+            while (lines.next()) |l| {
+                if (!first) put(o, "\n    ", .{});
+                first = false;
+                put(o, "{s}", .{l});
+            }
+        }
+        put(o, "\n", .{});
+    }
+};
+
 fn put(o: *Out, comptime fmt: []const u8, args: anytype) void {
     o.appendSlice(mem.gpa, mem.print(fmt, args)) catch @panic("out of memory");
-}
-
-fn indented(o: *Out, text: []const u8) void {
-    var it = std.mem.splitScalar(u8, std.mem.trimEnd(u8, text, "\n"), '\n');
-    while (it.next()) |line| put(o, "    {s}\n", .{line});
 }
 
 fn matches(e: Entry, name: []const u8) bool {
@@ -49,28 +154,47 @@ fn kindName(k: data.Kind) []const u8 {
     };
 }
 
-fn show(o: *Out, e: Entry) void {
+fn show(o: *Out, e: Entry, p: Paint) void {
     if (o.items.len > 0) put(o, "\n", .{});
-    put(o, "{s} ({s})\n", .{ e.name, kindName(e.kind) });
+    p.word(o, "1", e.name);
+    put(o, " ", .{});
+    p.word(o, "2", mem.print("({s})", .{kindName(e.kind)}));
+    put(o, "\n", .{});
     if (e.kind == .group) {
         put(o, "\n{s}\n\n", .{e.summary});
         for (entries) |m| {
             if (m.kind == .group or m.name.len <= e.name.len + 1) continue;
             if (!std.mem.startsWith(u8, m.name, e.name) or m.name[e.name.len] != '.') continue;
-            put(o, "  {s}\n      {s}\n", .{ m.usage, m.summary });
+            put(o, "  ", .{});
+            p.code(o, m.usage, "");
+            put(o, "\n      ", .{});
+            p.prose(o, m.summary);
+            put(o, "\n", .{});
         }
         return;
     }
-    if (e.usage.len > 0) put(o, "\n    {s}\n", .{e.usage});
-    put(o, "\n{s}\n", .{e.summary});
-    if (e.details.len > 0) put(o, "{s}\n", .{e.details});
+    if (e.usage.len > 0) {
+        put(o, "\n    ", .{});
+        p.code(o, e.usage, "    ");
+        put(o, "\n", .{});
+    }
+    put(o, "\n", .{});
+    p.prose(o, e.summary);
+    put(o, "\n", .{});
+    if (e.details.len > 0) {
+        p.prose(o, e.details);
+        put(o, "\n", .{});
+    }
     if (e.example.len > 0) {
-        put(o, "\nExample:\n", .{});
-        indented(o, e.example);
+        put(o, "\n", .{});
+        p.word(o, "1", "Example:");
+        put(o, "\n", .{});
+        p.block(o, e.example, true);
     }
     if (e.output) |out| {
-        put(o, "Output:\n", .{});
-        indented(o, out);
+        p.word(o, "1", "Output:");
+        put(o, "\n", .{});
+        p.block(o, out, false);
     }
 }
 
@@ -140,13 +264,21 @@ fn codeEntry(name: []const u8) ?data.Explain {
     return null;
 }
 
-fn showCode(o: *Out, c: data.Explain) void {
+fn showCode(o: *Out, c: data.Explain, p: Paint) void {
     if (o.items.len > 0) put(o, "\n", .{});
-    put(o, "{s}: {s}\n\n{s}\n", .{ c.code, c.title, c.cause });
-    put(o, "\n{s}:\n", .{if (c.warning) "This warns" else "This fails"});
-    indented(o, c.bad);
-    put(o, "\nThis works:\n", .{});
-    indented(o, c.good);
+    p.word(o, "1", c.code);
+    put(o, ": ", .{});
+    p.word(o, "1", c.title);
+    put(o, "\n\n", .{});
+    p.prose(o, c.cause);
+    put(o, "\n\n", .{});
+    p.word(o, "1", if (c.warning) "This warns:" else "This fails:");
+    put(o, "\n", .{});
+    p.block(o, c.bad, true);
+    put(o, "\n", .{});
+    p.word(o, "1", "This works:");
+    put(o, "\n", .{});
+    p.block(o, c.good, true);
 }
 
 /// `dksh --explain CODE`.
@@ -156,32 +288,46 @@ pub fn explain(name: []const u8) u8 {
         return 1;
     };
     var o: Out = .empty;
-    showCode(&o, c);
+    showCode(&o, c, .{});
     sys.write(1, o.items);
     return 0;
 }
 
 const browser = @embedFile("help.dksh");
 
-fn topic(list: *value.Array, name: []const u8, text: []const u8) void {
+/// A topic of the browser: its text without colors (for searching), and with.
+fn topic(list: *value.Array, name: []const u8, text: []const u8, styled: []const u8) void {
     const m = value.Value.newMap();
     m.put("name", .{ .str = name });
     m.put("text", .{ .str = text });
+    m.put("styled", .{ .str = styled });
     list.items.append(mem.gpa, .{ .map = m }) catch @panic("out of memory");
 }
 
 /// Run the embedded browser, opened at `start`.
-fn browse(ip: *Interp, start: []const u8, span: ast.Span) value.Error!u8 {
+fn browse(ip: *Interp, start: []const u8, span: ast.Span, paint: Paint) value.Error!u8 {
     const topics = value.Value.newArray();
     for (entries) |e| {
         var o: Out = .empty;
-        show(&o, e);
-        topic(topics, e.name, o.items);
+        show(&o, e, .{});
+        if (!paint.on) {
+            topic(topics, e.name, o.items, o.items);
+            continue;
+        }
+        var colored: Out = .empty;
+        show(&colored, e, paint);
+        topic(topics, e.name, o.items, colored.items);
     }
     for (data.codes) |c| {
         var o: Out = .empty;
-        showCode(&o, c);
-        topic(topics, c.code, o.items);
+        showCode(&o, c, .{});
+        if (!paint.on) {
+            topic(topics, c.code, o.items, o.items);
+            continue;
+        }
+        var colored: Out = .empty;
+        showCode(&colored, c, paint);
+        topic(topics, c.code, o.items, colored.items);
     }
     // Our own script: not stepped through, traced, or affected by the
     // names a user has defined.
@@ -206,12 +352,28 @@ fn browse(ip: *Interp, start: []const u8, span: ast.Span) value.Error!u8 {
     return 0;
 }
 
+fn envText(ip: *Interp, name: []const u8) []const u8 {
+    const v = ip.env_map.get(name) orelse return "";
+    return if (v == .str) v.str else "";
+}
+
+/// Colors on a help page, when the page goes where a person reads it: not
+/// with `--no-color`, a non-empty `NO_COLOR` or `TERM=dumb`, and, in text,
+/// only to a terminal.
+fn paintFor(ip: *Interp, argv: []const []const u8, screen: bool) Paint {
+    for (argv[1..]) |a| if (std.mem.eql(u8, a, "--no-color")) return .{};
+    if (envText(ip, "NO_COLOR").len > 0 or std.mem.eql(u8, envText(ip, "TERM"), "dumb")) return .{};
+    if (!screen and !sys.isatty(1)) return .{};
+    return .{ .on = true, .ip = ip };
+}
+
 /// Full screen when one plain name or none was asked for, and the terminal
 /// can show it and speaks Kitty graphics.
 fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
     var start: []const u8 = "";
     var names: usize = 0;
     for (argv[1..]) |a| {
+        if (std.mem.eql(u8, a, "--no-color")) continue;
         if (std.mem.startsWith(u8, a, "-")) return null;
         names += 1;
         start = a;
@@ -234,26 +396,27 @@ fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
 }
 
 pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8 {
-    if (wantsScreen(ip, argv)) |start| return browse(ip, start, span);
+    if (wantsScreen(ip, argv)) |start| return browse(ip, start, span, paintFor(ip, argv, true));
+    const paint = paintFor(ip, argv, false);
     var o: Out = .empty;
     var status: u8 = 0;
     var asked = false;
     for (argv[1..]) |name| {
-        if (std.mem.eql(u8, name, "--text")) continue;
+        if (std.mem.eql(u8, name, "--text") or std.mem.eql(u8, name, "--no-color")) continue;
         asked = true;
         if (std.mem.eql(u8, name, "--json")) {
             asJson(&o);
             continue;
         }
         if (codeEntry(name)) |c| {
-            showCode(&o, c);
+            showCode(&o, c, paint);
             continue;
         }
         var found = false;
         for (entries) |e| {
             if (!matches(e, name)) continue;
             found = true;
-            show(&o, e);
+            show(&o, e, paint);
             if (e.kind == .stage) {
                 if (builtins.findExecutable(ip, e.name)) |p| put(&o, "\nThere is also a program of this name, {s}. After |> write `command {s}` to run it.\n", .{ p, e.name });
             }

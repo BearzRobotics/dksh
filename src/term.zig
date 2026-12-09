@@ -735,7 +735,7 @@ fn isControl(cp: u21) bool {
 pub const Styles = enum { refuse, keep, drop };
 
 /// The length of such a sequence at the start of `s`, or null.
-fn styleLength(s: []const u8) ?usize {
+pub fn styleLength(s: []const u8) ?usize {
     if (!std.mem.startsWith(u8, s, "\x1b[")) return null;
     var i: usize = 2;
     while (i < s.len and (std.ascii.isDigit(s[i]) or s[i] == ';')) i += 1;

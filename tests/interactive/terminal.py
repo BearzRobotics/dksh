@@ -5,6 +5,7 @@ driven through a pty with a small fake terminal.
     python3 tests/interactive/terminal.py ./zig-out/bin/dksh
 """
 import base64
+import re
 import os, shutil, signal, struct, subprocess, sys, tempfile, time
 
 sys.dont_write_bytecode = True
@@ -731,13 +732,13 @@ t.close()
 # ----------------------------------------------------------------------- help
 
 t = start('help\nprint("left")')
-check("help opens full screen with graphics", t.expect("q quit") and t.screen.alt is not None
+check("help opens full screen with graphics", t.expect("Esc quit") and t.screen.alt is not None
       and "Topics" in t.screen.text(), state(t))
 t.send("\x1b[B")
 check("help moves through the topics", t.expect("exit (command)"), state(t))
 t.settle()
 t.resize(30, 100)
-check("help redraws after a resize", t.expect("q quit") and len(t.screen.text().split("\n")) == 30
+check("help redraws after a resize", t.expect("Esc quit") and len(t.screen.text().split("\n")) == 30
       and "exit (command)" in t.screen.text(), state(t))
 t.send("/")
 t.expect("Search")
@@ -746,6 +747,198 @@ check("help searches", t.expect("term.readKey"), state(t))
 t.send("q")
 code = t.wait()
 check("help quits cleanly", code == 0 and restored(t) and "left" in t.screen.text(), state(t))
+t.close()
+
+# The page of a topic: colors, scrolling like less, and searching it.
+
+def pane(t):
+    side = max(16, min(30, t.screen.cols // 3))
+    return ["".join(r[side + 2:t.screen.cols - 2]).rstrip() for r in t.screen.cells[2:t.screen.rows - 2]]
+
+
+def status(t):
+    return "".join(t.screen.cells[-1]).strip()
+
+
+def has_color(pen):
+    return any(isinstance(x, tuple) for x in pen)
+
+
+t = start("help where")
+check("help colors code like the prompt", t.expect("Example:") and ("fg", 34) in (t.screen.pen_of("var") or ())
+      and "bold" in (t.screen.pen_of("Example:") or ()), (t.screen.pen_of("var"), state(t)))
+t.send("q")
+t.wait()
+t.close()
+for label, env, args in (("NO_COLOR", {"NO_COLOR": "1"}, ()), ("--no-color", {}, ("--no-color",))):
+    t = start("help %s where" % ("--no-color" if args else ""), env=env)
+    check("help has no colors with %s" % label, t.expect("Example:") and t.screen.alt is not None
+          and not has_color(t.screen.pen_of("var") or frozenset()) and "bold" not in (t.screen.pen_of("Example:") or ()), state(t))
+    t.send("q")
+    t.wait()
+    t.close()
+t = start("help where", env={"NO_COLOR": ""})
+check("an empty NO_COLOR leaves the colors on", t.expect("Example:") and ("fg", 34) in (t.screen.pen_of("var") or ()), state(t))
+t.send("q")
+t.wait()
+t.close()
+
+t = start("help --text where")
+t.wait()
+check("help --text colors the code on a terminal", b"\x1b[34mvar\x1b[0m" in t.raw, t.raw[-500:])
+t.close()
+t = start("help --text --no-color where")
+t.wait()
+check("help --text --no-color has no colors", b"\x1b[3" not in t.raw and b"var rows" in t.raw, t.raw[-500:])
+t.close()
+t = start("help --text where", env={"NO_COLOR": "1"})
+t.wait()
+check("help --text has no colors with NO_COLOR", b"\x1b[3" not in t.raw and b"var rows" in t.raw, t.raw[-500:])
+t.close()
+p = piped("help --text where\nhelp where", NO_COLOR="")
+check("help into a pipe has no escape sequences", p.returncode == 0 and b"\x1b" not in p.stdout and b"var rows" in p.stdout, p.stdout[:300])
+
+t = start("help term")
+check("a long page shows where it is", t.expect("%") and t.expect("j/k line") and len(pane(t)) == 20, state(t))
+first = pane(t)
+t.send("j")
+t.settle()
+check("j scrolls a line", pane(t)[:-1] == first[1:], (first, pane(t)))
+t.send("k")
+t.settle()
+check("k scrolls back", pane(t) == first, (first, pane(t)))
+t.send(" ")
+t.settle()
+page = pane(t)
+check("space scrolls a page", page != first and page[0] == "" or page[0] != first[0], (first, page))
+t.send("b")
+t.settle()
+check("b scrolls a page back", pane(t) == first, (first, pane(t)))
+t.send("d")
+t.settle()
+half = pane(t)
+check("d scrolls half a page", half[0] == first[9] or half[0] == first[10] or half[0] == first[8], (first, half))
+t.send("u")
+t.settle()
+check("u scrolls half a page back", pane(t) == first, (first, pane(t)))
+t.send("G")
+t.settle()
+check("G goes to the end", t.expect("END") and pane(t) != first, state(t))
+t.send("g")
+t.settle()
+check("g goes to the start", pane(t) == first and "END" not in status(t), state(t))
+t.send("\x1b[6~")
+t.settle()
+check("Page Down works", pane(t) != first, state(t))
+t.send("\x1b[5~")
+t.settle()
+check("Page Up works", pane(t) == first, state(t))
+
+t.send("/")
+t.expect("Search page")
+t.send("readkey\r")
+check("/ finds a match, in any case, and shows how many", t.expect("matches") and "reverse" in (t.screen.pen_of("readKey") or ()), state(t))
+shown = pane(t)
+t.send("n")
+t.settle()
+check("n goes to the next match", pane(t) != shown or "No more matches" in status(t), state(t))
+t.send("N")
+t.settle()
+t.send("G")
+t.settle()
+t.send("?")
+t.expect("backwards")
+t.send("\x15readkey\r")
+t.settle()
+check("? searches backwards", "readKey" in "\n".join(pane(t)) and "END" not in status(t), state(t))
+t.send("/")
+t.expect("Search page")
+t.send("\x15zzzqq\r")
+check("a pattern that is not there is said so", t.expect("Pattern not found: zzzqq"), state(t))
+t.send("/")
+t.expect("Search page")
+t.send("\x15READKEY\r")
+check("capitals make the search exact", t.expect("Pattern not found: READKEY"), state(t))
+t.send("/")
+t.expect("Search page")
+t.send("\x15term\\.(read|exp\r")
+check("a bad pattern is searched for as text", t.expect("Pattern not found") or t.expect("matches"), state(t))
+t.send("g")
+t.settle()
+t.send("/")
+t.expect("Search page")
+t.send("\x15term\\.re[a-z]+Key\r")
+check("a pattern is a regular expression", t.expect("matches") and "reverse" in (t.screen.pen_of("term.readKey") or ()), state(t))
+t.send("/")
+t.expect("Search page")
+t.send("\x15\r")
+check("an empty search clears it", t.expect("Search cleared") and "reverse" not in (t.screen.pen_of("term.readKey") or ()), state(t))
+t.send("\x1b")
+code = t.wait()
+check("Esc leaves help from a page", code == 0 and restored(t), state(t))
+t.close()
+
+# In a search line every character is text; Esc, Ctrl-G and Ctrl-C cancel it.
+t = start("help help")
+check("help help opens on its page", t.expect("q/Esc quit") and t.screen.alt is not None, state(t))
+t.send("/")
+t.expect("Search page")
+t.send("quit")
+t.settle()
+check("q, u, i, t are text in the search line", "quit" in "\n".join("".join(r) for r in t.screen.cells[t.screen.rows // 2 - 2:t.screen.rows // 2 + 3]), state(t))
+t.send("\r")
+check("typing /quit finds quit without leaving the screen",
+      t.expect("matches") and t.screen.alt is not None and "reverse" in (t.screen.pen_of("quit") or ()), state(t))
+t.send("/")
+t.expect("Search page")
+t.send("\x15qn j/k \x1b")
+t.settle()
+check("/ then Esc keeps the page, and its keys were text",
+      t.screen.alt is not None and "Search page" not in t.screen.text() and "/quit: 1 matches" in status(t), state(t))
+for label, key in (("Ctrl-G", "\x07"), ("Ctrl-C", "\x03")):
+    t.send("/")
+    t.expect("Search page")
+    t.send("xyz" + key)
+    t.settle()
+    check("%s cancels the search line and stays in help" % label,
+          t.screen.alt is not None and "Search page" not in t.screen.text() and "/quit: 1 matches" in status(t), state(t))
+t.send("n")
+t.settle()
+check("the last search is still the pattern", "No more matches" in status(t) or "reverse" in (t.screen.pen_of("quit") or ()), state(t))
+started = time.time()
+t.send("\x1b")
+code = t.wait(limit=3)
+check("a lone Esc leaves help at once", code == 0 and restored(t) and time.time() - started < 1.5, (time.time() - started, state(t)))
+t.close()
+
+t = start("help term")
+t.expect("%")
+t.send("\x1b[B")
+t.send("\x1b[6~")
+t.send("\x1b[5~")
+t.settle()
+check("arrow and page keys are not taken for Esc", t.screen.alt is not None and "%" in status(t) + t.screen.text(), state(t))
+t.send("q")
+check("q leaves help from a page", t.wait() == 0 and restored(t), state(t))
+t.close()
+t = start("help")
+t.expect("Topics")
+t.send("\x1b")
+check("Esc leaves help from the list", t.wait() == 0 and restored(t), state(t))
+t.close()
+
+t = start("help term")
+t.expect("%")
+for _ in range(7):
+    t.send("j")
+t.settle()
+top = pane(t)[0]
+t.resize(24, 64)
+t.expect("%")
+t.settle()
+check("a resize keeps the text on top", pane(t)[0].split()[0:2] == top.split()[0:2] and len(pane(t)) == 20, (top, pane(t)))
+t.send("q")
+t.wait()
 t.close()
 
 t = start("help cd")
@@ -758,7 +951,8 @@ for label, text, kw in (("--text", "help --text\nhelp --text cd", {}), ("no grap
                         ("silent terminal", "help\nhelp cd", {"graphics": "silent"})):
     t = start(text, **kw)
     code = t.wait()
-    check("help is text with %s" % label, code == 0 and b"\x1b[?1049h" not in t.raw and b"cd [DIR]" in t.raw, state(t))
+    check("help is text with %s" % label, code == 0 and b"\x1b[?1049h" not in t.raw
+          and b"cd [DIR]" in re.sub(rb"\x1b\[[0-9;]*m", b"", t.raw), state(t))
     if label == "--text":
         check("help --text asks the terminal nothing", QUERY not in t.raw, t.raw[:200])
     t.close()

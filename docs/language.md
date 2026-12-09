@@ -1368,7 +1368,7 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 | `umask [mode]` | show or set the file creation mask (octal) |
 | `ulimit [-HS] [-a] [-cdflmnstuv] [n\|unlimited]` | show or set resource limits (units as in bash; no flag sets both soft and hard) |
 | `edit [file...]` | open files in `$VISUAL`, else `$EDITOR`, else Microsoft Edit (`msedit` or `edit`) |
-| `help [name]` | documentation; a full screen on terminals with Kitty graphics, `--text` for plain text |
+| `help [name]` | documentation; a full screen on terminals with Kitty graphics (colored, scrolls like `less`, `/` searches), `--text` for plain text, `--no-color` for no colors |
 
 ```dksh
 cd /tmp
