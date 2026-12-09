@@ -316,6 +316,7 @@ pub const Code = enum {
     compare_as_redirect,
     brace_block,
     read_input,
+    slash_comment,
 };
 
 /// What `--explain CODE` prints. The tests run both examples.
@@ -365,4 +366,5 @@ pub const codes = [_]Explain{
     .{ .tag = .compare_as_redirect, .code = "E0117", .title = "A comparison without parentheses", .cause = "Without parentheses > and < redirect: `if n > 3` runs a command named n and writes its output to a file named 3.", .bad = "var date = 5\nif date > 3 { }", .good = "var date = 5\nif (date > 3) { }", .warning = true },
     .{ .tag = .brace_block, .code = "E0118", .title = "Braces without spaces, or a lone block", .cause = "In a command `{` and `}` are ordinary text unless they stand apart, so `{echo x}` is the words `{echo` and `x}`. A block also needs a statement before it, such as `if`, `fn` or `subshell`.", .bad = "if true {echo x}", .good = "if true { echo x }" },
     .{ .tag = .read_input, .code = "E0119", .title = "Reading input with read", .cause = "dksh has no `read` command: functions give the input as a value. input(prompt) reads one line (null at the end), readLines() all of them, term.readPassword() without showing it.", .bad = "read -p \"Name? \" name", .good = "var name = input(\"Name? \")" },
+    .{ .tag = .slash_comment, .code = "E0120", .title = "A // comment", .cause = "A comment starts with #. `//` is not one in dksh.", .bad = "var n = 1 // one", .good = "var n = 1 # one" },
 };

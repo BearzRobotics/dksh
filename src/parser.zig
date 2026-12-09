@@ -284,7 +284,10 @@ pub const Parser = struct {
         if (p.eof()) return;
         switch (p.peekc()) {
             '\n', ';', '}' => return,
-            else => return p.fail(p.pos, "unexpected '{c}', expected end of statement", .{p.peekc()}),
+            else => {
+                try p.noSlashComment(p.pos);
+                return p.fail(p.pos, "unexpected '{c}', expected end of statement", .{p.peekc()});
+            },
         }
     }
 
@@ -412,7 +415,20 @@ pub const Parser = struct {
             p.links = links;
         }
         try p.noLoneBlock();
+        try p.noSlashComment(p.pos);
         return p.statement();
+    }
+
+    /// `// text`, as C and Zig write a comment.
+    fn noSlashComment(p: *Parser, from: usize) ParseError!void {
+        if (!std.mem.startsWith(u8, p.src[from..], "//")) return;
+        var end = from;
+        while (end < p.src.len and p.src[end] == '/') end += 1;
+        // `//usr/bin/env` is a path.
+        if (end < p.src.len and std.mem.indexOfScalar(u8, " \t\r\n", p.src[end]) == null) return;
+        const err = p.fail(from, "a comment starts with `#`, not `//`", .{});
+        diag.code = .slash_comment;
+        return err;
     }
 
     fn statement(p: *Parser) ParseError!Stmt {
@@ -2442,6 +2458,8 @@ pub const Parser = struct {
             p.pos = after_id;
             return p.newExpr(start, .{ .ident = id });
         }
+        // `1 // text`: the first `/` was taken for a division.
+        if (c == '/' and p.pos > 0 and p.src[p.pos - 1] == '/') try p.noSlashComment(p.pos - 1);
         return p.fail(p.pos, "unexpected '{c}', expected an expression", .{c});
     }
 

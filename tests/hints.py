@@ -91,6 +91,7 @@ CASES = [
     ('read -p "Name? " name', "E0119", '`var name = input("Name? ")`', 'var name = input("Name? ")'),
     ('read -s pw', "E0119", "`var pw = term.readPassword()`", 'var pw = "x"'),
     ('while read -r row { }', "E0119", "`for (row in readLines()) { }`", 'for (row in readLines()) { }'),
+    ('var n = 1 // one', "E0120", "", 'var n = 1 # one'),
     ('set -u', "E0109", "`set` takes -e and +e", 'set +e'),
     ("alias ll='ls -d'\nll /", "E0109", "`fn ll(...args) { ls -d @args }`", 'fn ll(...args) { ls -d @args }\nll /'),
     ("alias ls='ls -d'\nls /", "E0109", "`fn ls(...args) { command ls -d @args }`", 'fn ls(...args) { command ls -d @args }\nls /'),

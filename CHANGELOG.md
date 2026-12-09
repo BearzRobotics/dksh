@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Fixed (found by stress testing):
+  - a file that sources itself crashed the shell;
+  - `s += text` in a loop copied the whole string every time (seconds for a
+    few hundred kilobytes);
+  - `print`, `write`, `writeFile`, `appendFile` and pipeline results ignored a
+    failed write, such as a full disk;
+  - with standard error closed, messages came out on standard output;
+  - pasting a long line at the prompt redrew it after every character;
+  - Tab inserted a file name holding a line break unquoted;
+  - `to("zsv")`, `to("csv")` and `to("tsv")` dropped a last row that was one
+    empty field;
+  - a caught `subshell` failure was still the script's exit status;
+  - `$( )` gave empty text when there was no memory for the output;
+  - builtins' messages passed on control characters from what they quoted.
+- Running out of memory says so instead of printing a trace.
+- `// comment` and `cmd || error("...")` now say what to write (E0120, E0116).
 - **Tab completion** of arguments: devices and mount points, units, jobs and
   processes, ssh hosts, git branches, and other programs' options and
   subcommands from their `--help` (`DKSH_COMPLETE_HELP=off` turns that off).

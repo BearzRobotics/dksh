@@ -81,3 +81,14 @@ by the owner on 2026-12-08, taking the recommendations, and are done:
 - `f || true` handles a command failing inside `f`.
 - `yaml.save` writes aliases out in full where needed.
 - `{echo x}` stays an error, with a hint.
+
+## From stress testing
+
+For the owner to decide:
+
+- `cmd || error("failed")` and `cmd || print("...")` are errors, since `&&` and
+  `||` join commands. Allowing a call there would make a common line work.
+  `cmd || print failed` runs the system's `print` program.
+- `wait` with no job gives the status of a job that failed or was killed, so
+  `kill %1; wait` stops a script. bash's plain `wait` succeeds.
+
