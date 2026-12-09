@@ -1,0 +1,9 @@
+P(ann)
+is P(ann) P(ann) 1
+w:  P(ann)|
+P(ann)
+P(ann) [<P object>] {k: <P object>}
+<Q object>
+caught: toString must return a string, got int
+loop caught: true
+P(ann)

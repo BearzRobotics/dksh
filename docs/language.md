@@ -1785,7 +1785,7 @@ class Mount {
 
 var usb = Mount("/dev/sdb1", "/mnt/usb")
 usb.mount()
-print(str(usb))                      # Mount(/dev/sdb1)
+print(usb)                           # Mount(/dev/sdb1)
 ```
 
 - A class has **fields** (`var name = default`) and **methods** (`fn`).
@@ -1795,8 +1795,11 @@ print(str(usb))                      # Mount(/dev/sdb1)
 - Fields not declared in the class cannot be added later; assigning to or
   reading an unknown field is an error.
 - Objects are reference values compared by identity.
-- `str(obj)` calls `obj.toString()` if the class defines it. `print(obj)` and
-  `"${obj}"` do not: they show `<Mount object>`, so write `str(obj)`.
+- `str(obj)`, `print(obj)`, `printErr(obj)`, `write(obj)`, `"${obj}"` and
+  `"${obj:10s}"` call `obj.toString()` if the class defines it, and show
+  `<Mount object>` if not. `toString` must return a string. An object that is
+  inside a list or a map is shown as `<Mount object>`: use
+  `items |> map(str)` to turn them into text first.
 
 ### Inheritance
 

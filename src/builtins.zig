@@ -782,11 +782,11 @@ fn needArray(ip: *Interp, v: Value, span: Span, what: []const u8) Error!*value.A
     return v.array;
 }
 
-fn joinArgs(args: []const Value) []const u8 {
+fn joinArgs(ip: *Interp, args: []const Value, span: Span) Error![]const u8 {
     var buf: std.ArrayList(u8) = .empty;
     for (args, 0..) |a, i| {
         if (i > 0) buf.append(mem.gpa, ' ') catch {};
-        value.display(&buf, a, false);
+        if (a == .object) buf.appendSlice(mem.gpa, try ip.textOf(a, span)) catch {} else value.display(&buf, a, false);
     }
     buf.append(mem.gpa, '\n') catch {};
     return buf.items;
@@ -795,7 +795,7 @@ fn joinArgs(args: []const Value) []const u8 {
 // ------------------------------------------------------------------ output
 
 fn nPrint(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return output(ip, joinArgs(args), span);
+    return output(ip, try joinArgs(ip, args, span), span);
 }
 
 fn output(ip: *Interp, text: []const u8, span: Span) Error!Value {
@@ -804,15 +804,13 @@ fn output(ip: *Interp, text: []const u8, span: Span) Error!Value {
 }
 
 fn nPrintErr(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    _ = ip;
-    _ = span;
-    sys.write(2, joinArgs(args));
+    sys.write(2, try joinArgs(ip, args, span));
     return .null_;
 }
 
 /// Like `print`, with no newline.
 fn nWrite(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const line = joinArgs(args);
+    const line = try joinArgs(ip, args, span);
     return output(ip, line[0 .. line.len - 1], span);
 }
 
@@ -913,15 +911,7 @@ fn nFloat(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nStr(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args[0] == .object) {
-        const o = args[0].object;
-        if (o.class.findMethod("toString")) |m| {
-            const r = try ip.callFunc(m, o, &.{}, span);
-            if (r != .str) return ip.raise(span, "toString must return a string, got {s}", .{r.typeName()});
-            return r;
-        }
-    }
-    return .{ .str = value.toDisplayString(args[0]) };
+    return .{ .str = try ip.textOf(args[0], span) };
 }
 
 fn nBool(ip: *Interp, args: []const Value, span: Span) Error!Value {

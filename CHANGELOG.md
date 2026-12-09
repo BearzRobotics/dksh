@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`print(obj)`, `printErr`, `write` and `"${obj}"` call a class's `toString()`**, as `str(obj)` did. Objects inside a list or map still show as `<Name object>`.
+
 - **`print (x)` says what is wrong (E0122):** a space before `(` makes `print` a command. The message gives the call to write, `print(x)`, and says to quote the text if a command was meant.
 
 - **A keyword, `true`, `false` or `null` cannot be a name (E0121):** `var if = 1` and `fn true() { }` were accepted and only failed when the name was used. Now the declaration is the error, in a run, `-n` and the language server. `in`, `as`, `else`, `catch`, `finally`, `extends`, `pub`, `test` and `orelse` stay usable as names.

@@ -541,7 +541,12 @@ pub const Interp = struct {
     fn formatted(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
         const f = e.kind.formatted.format;
         const span = e.span;
-        const v = try ip.eval(e.kind.formatted.value, env);
+        var v = try ip.eval(e.kind.formatted.value, env);
+        // An object with toString() is formatted as its text.
+        if (v == .object and v.object.class.findMethod("toString") != null) {
+            const text = try ip.textOf(v, span);
+            v = .{ .str = text };
+        }
         var why = format.misfit(f, format.kindOf(v));
         var out: std.ArrayList(u8) = .empty;
         if (why == null) why = format.write(&out, f, v);
@@ -1202,6 +1207,34 @@ pub const Interp = struct {
         return ip.raiseUndefined(name, env, span);
     }
 
+    /// The text of a value for `print`, `str` and `"${...}"`: an object whose
+    /// class has `toString()` gives what that returns.
+    pub fn textOf(ip: *Interp, v: Value, span: Span) Error![]const u8 {
+        if (v == .object) {
+            const o = v.object;
+            if (o.class.findMethod("toString")) |m| {
+                const r = try ip.callFunc(m, o, &.{}, span);
+                if (r != .str) return ip.raise(span, "toString must return a string, got {s}", .{r.typeName()});
+                return r.str;
+            }
+        }
+        return value.toDisplayString(v);
+    }
+
+    /// A string with `${...}` in it. Kept out of `eval` so that its frame, which
+    /// every nested evaluation pays for, stays small.
+    noinline fn interpolate(ip: *Interp, parts: []const ast.StrPart, env: *Env) Error!Value {
+        var buf: std.ArrayList(u8) = .empty;
+        for (parts) |p| switch (p) {
+            .lit => |s| buf.appendSlice(mem.gpa, s) catch @panic("out of memory"),
+            .expr => |x| {
+                const v = try ip.eval(x, env);
+                if (v == .object) buf.appendSlice(mem.gpa, try ip.textOf(v, x.span)) catch @panic("out of memory") else value.display(&buf, v, false);
+            },
+        };
+        return .{ .str = buf.items };
+    }
+
     pub fn eval(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
         switch (e.kind) {
             .null_ => return .null_,
@@ -1213,12 +1246,7 @@ pub const Interp = struct {
             .str => |parts| {
                 if (parts.len == 0) return .{ .str = "" };
                 if (parts.len == 1 and parts[0] == .lit) return .{ .str = parts[0].lit };
-                var buf: std.ArrayList(u8) = .empty;
-                for (parts) |p| switch (p) {
-                    .lit => |s| buf.appendSlice(mem.gpa, s) catch @panic("out of memory"),
-                    .expr => |x| value.display(&buf, try ip.eval(x, env), false),
-                };
-                return .{ .str = buf.items };
+                return ip.interpolate(parts, env);
             },
             .ident => |name| return ip.lookupName(name, env, e.span),
             .array => |items| {
