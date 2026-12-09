@@ -42,6 +42,11 @@ pub const panic = std.debug.FullPanic(onPanic);
 
 fn onPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
     @import("term.zig").restoreNow();
+    // Running out of memory is not a bug to show a trace for.
+    if (std.mem.eql(u8, msg, "out of memory")) {
+        _ = std.os.linux.write(2, "dksh: out of memory\n", 20);
+        std.os.linux.exit_group(2);
+    }
     std.debug.defaultPanic(msg, first_trace_addr);
 }
 

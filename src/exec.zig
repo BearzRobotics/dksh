@@ -1032,9 +1032,15 @@ pub fn capture(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error![]const
     }
     sys.close(p[1]);
     if (why[1] >= 0) sys.close(why[1]);
-    const out = sys.readAll(mem.gpa, p[0]) catch &.{};
+    var unread: ?[]const u8 = null;
+    const out: []const u8 = sys.readAll(mem.gpa, p[0]) catch |e| blk: {
+        // Output that is lost must not pass for no output.
+        unread = if (e == error.OutOfMemory) "out of memory" else sys.errnoText();
+        break :blk "";
+    };
     sys.close(p[0]);
     const r = sys.waitpid(pid, 0) catch return ip.raise(cl.span, "wait failed", .{});
+    if (unread) |why_not| return ip.raise(cl.span, "cannot read the command's output: {s}", .{why_not});
     const status = sys.exitStatus(r.status);
     if (status != 0 and ip.errexit) {
         const buf = mem.gpa.alloc(u8, 65536) catch @panic("out of memory");
