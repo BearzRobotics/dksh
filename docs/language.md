@@ -1341,6 +1341,7 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 | `cd [dir]` | change directory; no argument = `$HOME`; `cd -` = previous; sets `env.PWD`/`OLDPWD` |
 | `exit [n]` | exit with status `n` (default: last status) |
 | `source file` | run a file in the current global scope |
+| `set -e` `set +e` `set -x` `set +x` | stop at a failed command (the default) or go on; trace commands |
 | `jobs` `fg [%n]` `bg [%n]` `wait [%n]` `disown [%n]` | job control (see Interactive use) |
 | `kill [-s sig \| -sig] pid\|%n...`, `kill -l [n]` | send a signal (`TERM` unless given) to processes or jobs; `-0` only asks whether it is there |
 | `exec cmd args...` | replace the shell with `cmd` |
@@ -1358,6 +1359,19 @@ cd -                       # prints and returns to the previous directory
 fn greet() { }
 type ls cd greet           # ls is /usr/bin/ls ; cd is a builtin ; greet is a function
 umask 027
+```
+
+A script stops at the first command whose failure nothing handles. `set +e`
+turns that off from that line on, for the whole script, and `set -e` turns it
+back on; `dksh +e script` starts with it off. `error()`, type errors and other
+mistakes stop the script either way.
+
+```dksh
+set +e
+false                      # the script goes on
+rm /no/such/file
+set -e
+echo done                  # done
 ```
 
 What `source` reads becomes part of the script, as with `. .\file` in pwsh:
@@ -2950,7 +2964,7 @@ Microsoft Edit, are in [editors/](../editors/README.md).
 | `x=$(cmd)` | `var x = $(cmd)` |
 | `mapfile -t a < <(cmd)` | `var a = @(cmd)` |
 | `cmd; echo $?` | `var rc = status(cmd)` |
-| `set -e` | the default for scripts (`+e` turns it off) |
+| `set -e`, `set +e`, `set -x` | the same; `-e` is the default for scripts. Other `set` options do not exist |
 | `cmd \|\| true` | `try { cmd } catch (e) { }` or `status(cmd)` |
 | `if ! cmd; then` | `if ! cmd { ... }` |
 | `f() { echo $1; }` | `fn f(a) { print(a) }` |

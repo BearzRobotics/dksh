@@ -1,0 +1,7 @@
++ set_builtin.dksh:17: echo traced
++ set_builtin.dksh:18: set +x
+error: still stops
+  --> set_builtin.dksh:24:1
+   |
+24 | error("still stops")
+   | ^^^^^^^^^^^^^^^^^^^^

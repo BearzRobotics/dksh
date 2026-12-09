@@ -88,7 +88,7 @@ CASES = [
     ('unset A', "E0109", "`env.A = null`", 'env.A = null'),
     ('local x=5\necho $x', "E0109", "`var x = 5`", 'var x = 5\necho $x'),
     ('readonly y=abc', "E0109", '`const y = "abc"`', 'const y = "abc"'),
-    ('set -x', "E0109", "`dksh -x`", 'true'),
+    ('set -u', "E0109", "`set` takes -e and +e", 'set +e'),
     ("alias ll='ls -d'\nll /", "E0109", "`fn ll(...args) { ls -d @args }`", 'fn ll(...args) { ls -d @args }\nll /'),
     ("alias ls='ls -d'\nls /", "E0109", "`fn ls(...args) { command ls -d @args }`", 'fn ls(...args) { command ls -d @args }\nls /'),
     ('if (true) { }\nfi', "E0101", "braces", 'if (true) { }'),

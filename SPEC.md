@@ -674,7 +674,7 @@ locale-independent defaults). dksh installs a default one from
 
 These run inside the shell process, because they change its state:
 
-`cd`, `exit`, `source`, `jobs`, `fg`, `bg`, `wait`, `disown`, `kill`, `exec`,
+`cd`, `exit`, `set` (only `-e`, `+e`, `-x`, `+x`), `source`, `jobs`, `fg`, `bg`, `wait`, `disown`, `kill`, `exec`,
 `history`, `type` (shows whether a name is a function, builtin or file),
 `command` (`command NAME ...` skips functions; `-v` and `-V` say what NAME is),
 `umask`, `ulimit`, `edit` and `help`.

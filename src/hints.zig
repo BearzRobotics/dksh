@@ -217,11 +217,6 @@ fn bashBuiltin(argv: []const []const u8) ?Hint {
         const text = if (one and eq != null) mem.print("write `{s} {s} = {s}`", .{ keyword, left, expression(right) }) else mem.print("declare a variable with `{s} name = value`", .{keyword});
         return .{ .code = .bash_builtin, .text = text };
     }
-    if (std.mem.eql(u8, name, "set")) {
-        if (std.mem.eql(u8, arg, "-e")) return .{ .code = .bash_builtin, .text = "dksh already stops at a failed command; remove this line" };
-        if (std.mem.eql(u8, arg, "-x")) return .{ .code = .bash_builtin, .text = "run the script with `dksh -x` to trace its commands" };
-        return .{ .code = .bash_builtin, .text = "there is no `set`; see dksh --help for the shell's options" };
-    }
     if (std.mem.eql(u8, name, "alias")) {
         var plain = one and eq != null and right.len > 0;
         for (right) |c| {

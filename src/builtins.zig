@@ -39,6 +39,7 @@ const commands = [_]Command{
     .{ .name = "cd", .run = cmdCd },
     .{ .name = "exit", .run = cmdExit },
     .{ .name = "source", .run = cmdSource },
+    .{ .name = "set", .run = cmdSet },
     .{ .name = "jobs", .run = cmdJobs },
     .{ .name = "fg", .run = cmdFg },
     .{ .name = "bg", .run = cmdBg },
@@ -106,6 +107,25 @@ fn cmdExit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     }
     ip.exit_code = code;
     return error.Exit;
+}
+
+/// `set -e`, `set +e`, `set -x`, `set +x`: the options a script may change.
+fn cmdSet(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    const takes = "`set` takes -e and +e (stop at a failed command, or go on) and -x and +x (trace)";
+    if (argv.len < 2) return ip.raiseHint(.bash_builtin, takes, span, "set: nothing to set", .{});
+    // All are checked before any is applied.
+    for (argv[1..]) |a| {
+        const flags = if (a.len > 1 and (a[0] == '-' or a[0] == '+')) a[1..] else "?";
+        for (flags) |f| {
+            if (f != 'e' and f != 'x') return ip.raiseHint(.bash_builtin, takes, span, "set: unknown option {s}", .{a});
+        }
+    }
+    for (argv[1..]) |a| {
+        for (a[1..]) |f| {
+            if (f == 'e') ip.errexit = a[0] == '-' else ip.trace = a[0] == '-';
+        }
+    }
+    return 0;
 }
 
 fn cmdSource(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
