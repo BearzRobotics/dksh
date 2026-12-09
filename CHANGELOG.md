@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A variable that hides a group is reported before anything runs (E0123):** `var path = "x"` followed by `path.base(...)` gave an error only when that line ran, after earlier commands had. It is now a warning where `path.base` is written, in a run, `-n` and the language server. A warning, not an error: names such as `path`, `time` and `json` are natural names for variables, and a variable that is a map may have that field.
+- **Three messages say what is wrong:** a map as a switch arm (`1 => {a: 1}`, E0124: write `({a: 1})`), several statements in `$( )` (`$(a; b)`, E0125: put them in a function), and a bare number as a command (`{ 5 }` in a block arm: "`5` is a number, not a command").
+
 - **An empty `NO_COLOR` counts as unset everywhere**, as no-color.org says; a non-empty one turns colors off at the prompt line, in messages, tables and `term.style` alike. This was already how the shell behaved; the documentation said the prompt treated an empty one differently, and now a test keeps all of it the same.
 
 - **`trap(15, fn)` takes a signal number** as `kill(pid, 15)` does, not only a name or a number written as a string.

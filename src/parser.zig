@@ -1268,6 +1268,44 @@ pub const Parser = struct {
     }
 
     /// `switch (x) { pattern, pattern => body, else => body }`, at `switch`.
+    /// `1 => {a: 1}`: after `=>` a `{` opens a block, so this is not a map.
+    /// An empty `{ }` is a block that does nothing.
+    fn noMapInArm(p: *Parser) ParseError!void {
+        const open = p.pos;
+        {
+            const save = p.pos;
+            defer p.pos = save;
+            p.pos += 1;
+            p.skipNewlines();
+            if (p.peekc() == '}') return;
+        }
+        if (!p.looksLikeMap()) return;
+        // The map as written, up to the brace that closes it.
+        var end = open;
+        var depth: usize = 0;
+        var quote: u8 = 0;
+        while (end < p.src.len and p.src[end] != '\n') : (end += 1) {
+            const c = p.src[end];
+            if (quote != 0) {
+                if (c == '\\' and quote == '"') end += 1 else if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '"' or c == '\'') quote = c;
+            if (c == '{') depth += 1;
+            if (c == '}') {
+                depth -= 1;
+                if (depth == 0) {
+                    end += 1;
+                    break;
+                }
+            }
+        }
+        const text = p.src[open..@min(end, p.src.len)];
+        const err = p.fail(open, "after `=>` a `{{` opens a block, so `{s}` is not a map; write a map in parentheses: `({s})`", .{ text, text });
+        diag.code = .map_in_arm;
+        return err;
+    }
+
     fn parseSwitch(p: *Parser) ParseError!*Expr {
         const start = p.pos;
         p.pos += 6;
@@ -1323,6 +1361,7 @@ pub const Parser = struct {
             p.pos += 2;
             p.skipNewlines();
             if (p.eof()) return p.fail(p.pos, "unexpected end of input after `=>`", .{});
+            if (p.peekc() == '{') try p.noMapInArm();
             const body: ast.ArmBody = if (p.peekc() == '{')
                 .{ .block = try p.parseBlock() }
             else
@@ -2012,9 +2051,16 @@ pub const Parser = struct {
     }
 
     fn endSubCommand(p: *Parser) ParseError!void {
+        const before = p.pos;
         p.skipNewlines();
         if (p.peekc() != ')') {
             if (p.eof()) return p.fail(p.pos, "unterminated `$(`: expected ')'", .{});
+            // `$(a; b)` or two lines: it holds one command, or a list joined by |, && or ||.
+            if (p.peekc() == ';' or p.pos > before) {
+                const err = p.fail(p.pos, "`$( )` holds one command, or commands joined by `|`, `&&` or `||`, not several statements; put them in a function and write `$(name)`", .{});
+                diag.code = .substitution_statements;
+                return err;
+            }
             return p.fail(p.pos, "expected ')' to end the command substitution", .{});
         }
         p.pos += 1;

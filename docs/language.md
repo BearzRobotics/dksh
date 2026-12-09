@@ -719,7 +719,8 @@ var size = switch (4096) {
   other switch needs `else`.
 - As a value, each arm gives the result; a block arm there may only leave
   (`return`, `break`, `error()`).
-- A `{` after `=>` starts a block; wrap a map in parentheses.
+- A `{` after `=>` starts a block; wrap a map in parentheses: `1 => ({a: 1})`
+  (a bare `{a: 1}` there is E0124). An empty `{ }` is a block that does nothing.
 
 ### Enums
 
@@ -1567,6 +1568,9 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0120` | A // comment |
 | `E0121` | A keyword or value used as a name |
 | `E0122` | A space before the parenthesis of a call |
+| `E0123` | A variable that hides a built-in group |
+| `E0124` | A map as a switch arm |
+| `E0125` | Several statements inside $( ) |
 
 ### try / catch / finally
 
@@ -2043,7 +2047,11 @@ The functions `printf` and `sprintf` are gone.
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
 `yaml`, `xml`, `zsv`, `time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
-hides the group; `dksh -n` warns about that. Everything else, such as listing,
+hides the group. Writing `path.base(x)` where `path` is such a variable is
+warning E0123, given before anything runs (a variable that is a map may have a
+field of that name, so it is a warning, not an error); `dksh -n` also warns where
+the variable is declared. Names that are common for variables (`path`, `time`,
+`json`) are allowed as names. Everything else, such as listing,
 copying and deleting files, is a command.
 
 ### Output and input

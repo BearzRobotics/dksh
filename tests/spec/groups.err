@@ -1,0 +1,7 @@
+warning[E0123]: `path` is a variable here, so `path.base` is not the built-in function; rename the variable to use the group
+  --> groups.dksh:28:26
+   |
+28 | fn hidden(path) { return path.base(path) }
+   |                          ^^^^^^^^^
+help: rename the variable: `path_` or a name that is not a group
+more: dksh --explain E0123

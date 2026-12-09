@@ -106,20 +106,16 @@ built binary: every example runs and every function in its tables has a help ent
 The prose of `docs/language.md` was read line by line on 2026-12-09, every
 statement of behaviour tried against the shell, and `shell.md` and
 `advanced-scripting.md` checked against it. The text is corrected. What it
-found in the shell itself, left for the owner:
+found in the shell itself, seven things. All are fixed on branch `seven`:
 
-- `var if = 1` and `var true = 1` are accepted; only a use of the name fails.
-  A declaration with a keyword as its name should be an error.
-- `print (x)` (a space before the parenthesis) says "unexpected ')'" with no
-  hint about the space.
-- `print(obj)` and `"${obj}"` ignore a class's `toString()`; only `str(obj)`
-  calls it.
-- `trap(15, fn)` rejects an int (`"15"` works), while `kill(pid, 15)` takes one.
-- An empty `NO_COLOR` turns colors off at the prompt but not in messages and
-  tables; the convention is to ignore an empty one.
-- `for (path in ...)` hides the `path` group: `-n` warns, but the script only
-  fails when it first uses `path.base`, after earlier commands have run. It could
-  be an error at check time.
-- A `{a: 1}` as a `switch` arm gives "unclosed '{'", a block arm that ends in a
-  value gives "command not found: 5", and `$(a; b)` gives "expected ')'", none
-  saying what is wrong.
+- A keyword, `true`, `false` or `null` cannot be a name (E0121).
+- `print (x)` says what the space means (E0122).
+- `print(obj)`, `printErr`, `write` and `"${obj}"` call `toString()`.
+- `trap(15, fn)` takes a number, as `kill(pid, 15)` does.
+- An empty `NO_COLOR` counts as unset everywhere. It already did; the
+  documentation was wrong, and a test now keeps it so.
+- A variable that hides a group is reported where the group's function is used,
+  before anything runs (E0123). Not an error: `path`, `time` and `json` are
+  natural names, and a map may have such a field.
+- A map as a switch arm (E0124), several statements in `$( )` (E0125) and a bare
+  number as a command now say what is wrong.

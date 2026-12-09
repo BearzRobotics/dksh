@@ -97,6 +97,15 @@ CASES = [
     ('print (path.join("a", "b"))', "E0122", '`print(path.join("a", "b"))`', 'print(path.join("a", "b"))'),
     ('path.join ("a", "b")', "E0122", '`path.join("a", "b")`', 'var j = path.join("a", "b")'),
     ('fn f(a) { }\nf (1)', "E0122", "`f(1)`", 'fn f(a) { }\nf(1)'),
+    # a variable that hides a group
+    ('var path = "/a/b"\nprint(path.base("/x/y"))', "E0123", "`path_`", 'var file = "/a/b"\nprint(path.base(file))'),
+    ('fn f(json) { return json.parse("1") }', "E0123", "`json_`", 'fn f(doc) { return json.parse("1") }'),
+    # a map in a switch arm, several statements in $( ), a number as a command
+    ('print(switch (1) { 1 => {a: 1}, else => null })', "E0124", "`({a: 1})`", 'print(switch (1) { 1 => ({a: 1}), else => null })'),
+    ('print(switch (1) { 1 => {"a": 1}, else => null })', "E0124", '`({"a": 1})`', 'print(switch (1) { 1 => ({"a": 1}), else => null })'),
+    ('var s = $(echo a; echo b)', "E0125", "`$(name)`", 'fn both() { echo a; echo b }\nvar s = $(both)'),
+    ('var s = $(echo a\necho b)', "E0125", "`$(name)`", 'fn both() { echo a; echo b }\nvar s = $(both)'),
+    ('print(switch (1) { 1 => { 5 }, else => 0 })', "E0004", "`pattern => 5`", 'print(switch (1) { 1 => 5, else => 0 })'),
     # reserved names
     ('var if = 1', "E0121", "`if_`", 'var if_ = 1'),
     ('const while = 2', "E0121", "`while_`", 'const while_ = 2'),
@@ -140,7 +149,7 @@ QUIET = [
     'echo user', 'var user = "a"\necho "user"', "var user = 1\necho 'user'",
     "echo '$1' '$@' '`x`'", 'echo "a `quoted` word"', 'var user = 1\necho user name',
     'echo a$', 'echo hi &> out.txt', 'cat <<< hi', 'var x = 1 << 2\nprint(x)',
-    'echo "(a)"', 'echo a \\(b\\)', 'var ls = 1\nls /', 'var date = 1\ndate +%s > /dev/null',
+    'switch (1) { 1 => {}, else => {} }', 'var s = $(echo a | cat && echo b)', 'echo "(a)"', 'echo a \\(b\\)', 'var ls = 1\nls /', 'var date = 1\ndate +%s > /dev/null',
     'var in = 1\nvar as = 2\nvar else = 3\nvar catch = 4\nvar test = 5\nvar pub = 6\nvar orelse = 7\nvar extends = 8\nvar finally = 9\nprint(in + as)',
 ]
 NO_HINT = ['zzqqxx_nothing', 'print(qqqqzzzz)', 'var abc = 1\nvar abd = 1\nprint(abe)']

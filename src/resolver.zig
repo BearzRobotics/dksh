@@ -265,6 +265,27 @@ const Resolver = struct {
         return false;
     }
 
+    /// `path.base` where `path` is a variable of the script: it hides the
+    /// group, and the call would fail only when it runs. Said before anything
+    /// does, so that earlier commands have not already run. A warning, not an
+    /// error: the variable may be a map that has this field.
+    fn hiddenGroup(r: *Resolver, span: Span, obj: *const Expr, field: []const u8) void {
+        if (obj.kind != .ident) return;
+        const name = obj.kind.ident;
+        if (!builtins.isGroup(name)) return;
+        const g = builtins.findGroup(name) orelse return;
+        if (!g.members.contains(field)) return;
+        var i = r.scopes.items.len;
+        while (i > 0) {
+            i -= 1;
+            const sc = r.scopes.items[i];
+            if (!sc.visible.contains(name) and !(r.fn_depth > 0 and sc.all.contains(name))) continue;
+            r.warn(span, "`{s}` is a variable here, so `{s}.{s}` is not the built-in function; rename the variable to use the group", .{ name, name, field });
+            r.mark(.group_hidden, mem.print("rename the variable: `{s}_` or a name that is not a group", .{name}));
+            return;
+        }
+    }
+
     fn binding(r: *Resolver, name: []const u8) ?Binding {
         var i = r.scopes.items.len;
         while (i > 0) {
@@ -573,7 +594,10 @@ const Resolver = struct {
                 if (sl.lo) |x| r.expr(x);
                 if (sl.hi) |x| r.expr(x);
             },
-            .member => |m| r.expr(m.obj),
+            .member => |m| {
+                r.hiddenGroup(e.span, m.obj, m.name);
+                r.expr(m.obj);
+            },
             .fn_ => |d| r.function(d, false),
             .cmd_sub => |c| r.commandList(c.list),
             .status, .capture => |cl| r.commandList(cl),
