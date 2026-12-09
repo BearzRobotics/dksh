@@ -6,3 +6,4 @@ appendFile: cannot append to /dev/full: No space left on device
 1 true
 1 true
 handled
+2 2

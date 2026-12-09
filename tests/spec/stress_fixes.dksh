@@ -29,5 +29,11 @@ for (code in ["print(1)", "write(1)", 'var a = [1]; $a |> map(x => x)']) {
 
 # With standard error closed, messages do not turn up on standard output.
 print($(sh -c '"$0" -c "nosuch || echo handled" 2>&-' $self))
+
+# A last row that is a lone empty field is not lost by `to`.
+var one = [{c: 1}, {c: null}]
+var as_zsv = $($one |> to("zsv"))
+var as_csv = $($one |> to("csv"))
+print(len(zsv.parse(as_zsv)), len($($as_csv |> from("csv"))))
 cd /
 rm -rf $tmp

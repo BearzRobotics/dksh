@@ -931,8 +931,10 @@ fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
             }
         },
         .zsv => {
-            const text = try formats.zsvStringify(ip, &.{v}, span);
-            return .{ .str = std.mem.trimEnd(u8, text.str, "\n") };
+            const text = (try formats.zsvStringify(ip, &.{v}, span)).str;
+            // An empty last row (one column, null) needs its line break.
+            const as_is = std.mem.endsWith(u8, text, "\n\n") or !std.mem.endsWith(u8, text, "\n");
+            return .{ .str = if (as_is) text else text[0 .. text.len - 1] };
         },
         .toml => {
             const text = try formats.tomlStringify(ip, &.{v}, span);
@@ -944,6 +946,8 @@ fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
         },
         .xml => return formats.xmlStringify(ip, &.{v}, span),
     }
+    // An empty last row (one column, null) needs its line break.
+    if ((format == .csv or format == .tsv) and std.mem.endsWith(u8, out.items, "\n")) out.append(mem.gpa, '\n') catch oom();
     return .{ .str = out.items };
 }
 
