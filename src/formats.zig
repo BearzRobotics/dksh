@@ -3,6 +3,9 @@
 //! load, save.
 
 const std = @import("std");
+const zsv = @import("zsv.zig");
+const seq = @import("seq.zig");
+const stages = @import("stages.zig");
 const toml = @import("toml_zig");
 const yaml = @import("yaml_zig");
 const xml = @import("xml_zig");
@@ -703,4 +706,93 @@ pub fn xmlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const text = try toXml(ip, args[1], try indentArg(ip, args, 2, 2, span), span);
     try writeText(ip, path, mem.print("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{s}\n", .{text}), span);
     return .null_;
+}
+
+// --------------------------------------------------------------------- zsv
+
+/// The options map of a `zsv` function, with only the keys it knows.
+fn optionsArg(ip: *Interp, args: []const Value, at: usize, known: []const []const u8, span: Span) Error!?*value.Map {
+    if (args.len <= at or args[at] == .null_) return null;
+    if (args[at] != .map) return ip.raise(span, "options must be a map, got {s}", .{args[at].typeName()});
+    outer: for (args[at].map.m.keys()) |k| {
+        for (known) |n| if (std.mem.eql(u8, n, k)) continue :outer;
+        return ip.raise(span, "zsv: unknown option \"{s}\" here; there are {s}", .{ k, std.mem.join(mem.gpa, ", ", known) catch oom() });
+    }
+    return args[at].map;
+}
+
+fn flag(ip: *Interp, m: *const value.Map, name: []const u8, span: Span) Error!bool {
+    const v = m.get(name) orelse return false;
+    if (v != .bool_) return ip.raise(span, "zsv: {s} must be true or false", .{name});
+    return v.bool_;
+}
+
+fn readOptions(ip: *Interp, args: []const Value, at: usize, span: Span) Error!zsv.ReadOptions {
+    var out: zsv.ReadOptions = .{};
+    const m = try optionsArg(ip, args, at, &.{ "partition", "dense", "check" }, span) orelse return out;
+    out.dense = try flag(ip, m, "dense", span);
+    out.check = try flag(ip, m, "check", span);
+    if (m.get("partition")) |p| {
+        const one = [_]Value{p};
+        const list: []const Value = if (p == .array) p.array.items.items else &one;
+        const wanted = mem.gpa.alloc([]const u8, list.len) catch oom();
+        for (list, wanted) |item, *w| w.* = switch (item) {
+            .str => |s| s,
+            .int, .float, .bool_, .datetime, .enum_value => value.toDisplayString(item),
+            else => return ip.raise(span, "zsv: a partition is named by a value, got {s}", .{item.typeName()}),
+        };
+        out.partition = wanted;
+    }
+    return out;
+}
+
+fn zsvText(ip: *Interp, records: Value, args: []const Value, at: usize, span: Span) Error![]const u8 {
+    var opts: zsv.WriteOptions = .{};
+    if (try optionsArg(ip, args, at, &.{ "types", "index", "partition", "detect", "rpl", "ts", "md5", "sep" }, span)) |m| {
+        opts.detect = try flag(ip, m, "detect", span);
+        opts.rpl = try flag(ip, m, "rpl", span);
+        opts.ts = try flag(ip, m, "ts", span);
+        opts.md5 = try flag(ip, m, "md5", span);
+        if (m.get("types")) |t| {
+            if (t != .map) return ip.raise(span, "zsv: types is a map of column name to type", .{});
+            opts.types = t.map;
+        }
+        if (m.get("index")) |v| opts.index = try needStr(ip, v, span, "index");
+        if (m.get("partition")) |v| opts.partition = try needStr(ip, v, span, "partition");
+        if (m.get("sep")) |v| {
+            const s = try needStr(ip, v, span, "sep");
+            if (s.len != 1 or std.mem.indexOfScalar(u8, "\"\r\n~", s[0]) != null) return ip.raise(span, "zsv: sep is one byte, not a quote, a line end or ~", .{});
+            opts.sep = s[0];
+        }
+    }
+    const v = if (records == .seq) try seq.collect(ip, records.seq, span) else records;
+    const one = [_]Value{v};
+    const list: []const Value = if (v == .array) v.array.items.items else &one;
+    for (list) |item| if (!stages.isRecord(item)) return ip.raise(span, "zsv needs records, got {s}", .{item.typeName()});
+    return zsv.write(ip, list, stages.header(v, list), opts, span);
+}
+
+pub fn zsvParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const text = try needStr(ip, args[0], span, "argument");
+    return .{ .array = try zsv.parse(ip, text, try readOptions(ip, args, 1, span), span) };
+}
+
+pub fn zsvStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return .{ .str = try zsvText(ip, args[0], args, 1, span) };
+}
+
+pub fn zsvLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const path = try needStr(ip, args[0], span, "path");
+    return .{ .array = try zsv.load(ip, path, try readOptions(ip, args, 1, span), span) };
+}
+
+/// zsv.save(path, records, options): the file is replaced as a whole.
+pub fn zsvSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const path = try needStr(ip, args[0], span, "path");
+    try writeText(ip, path, try zsvText(ip, args[1], args, 2, span), span);
+    return .null_;
+}
+
+pub fn zsvSchema(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return zsv.schema(ip, try needStr(ip, args[0], span, "path"), span);
 }

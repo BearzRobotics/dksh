@@ -1116,7 +1116,7 @@ same name wins. `help NAME` shows each with an example.
 | `merge(r)`, `zip(list)` | add a record's fields; pairs |
 | `count`, `measure(.a)` | how many; `{count, sum, min, max, avg}` |
 | `reduce(f, start)` | one value from all |
-| `from(fmt)`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"toml"`, `"yaml"` or `"xml"` |
+| `from(fmt)`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"zsv"`, `"toml"`, `"yaml"` or `"xml"` |
 | `lines` | a string split into lines |
 | `table`, `table("a", "b")` | the records drawn as a table, as a string |
 | `list`, `list("a")` | each record one field a line, as a string |
@@ -1922,7 +1922,7 @@ var line = sprintf("%03d-%s", 7, "x")                 # 007-x
 ## Standard library reference
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
-`yaml`, `xml`, `time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
+`yaml`, `xml`, `zsv`, `time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
 hides the group; `dksh -n` warns about that. Everything else, such as listing,
 copying and deleting files, is a command.
 
@@ -2217,6 +2217,77 @@ print(xml.stringify({tag: "note", attrs: {id: 1}, content: ["a < b"]}))
 elements are dropped, so `xml.save` replaces a file without them. External
 entities are never read; nesting is limited to 128 levels and a document to
 16 MiB.
+
+### zsv: CSV with types
+
+[zsv](https://codeberg.org/jangorecki/zsv) is CSV whose header row also says
+what each column holds. The rows are ordinary CSV, so any CSV reader still
+reads the file; it only sees long column names.
+
+```dksh
+var sales = [
+    {id: 1, year: 2024, total: 2.5},
+    {id: 2, year: 2025, total: null},
+    {id: 4, year: 2025, total: 4},
+]
+zsv.save("sales.zsv", sales, {index: "id", partition: "year"})
+cat sales.zsv
+# id~u8-index~0~zsv,year~u16-partition{2024@0|2025@11},total~f64
+# 1,2024,2.5
+# 2,2025,
+# 4,2025,4
+
+for (r in zsv.load("sales.zsv", {partition: 2025})) {
+    print(r.id, r.total)
+}
+# 2 null
+# 4 4.0
+```
+
+The fields come back as numbers, not text, and an empty one as `null`.
+
+Reading gives each field its column's type: a whole number for `u8` to `i128`,
+a float for `f32` and `f64`, `true` or `false` for `bool`, text otherwise. An
+empty field is `null` and `""` is an empty string. A field that is not of its
+column's type is an error naming the line. An integer too large for dksh stays
+a string of its digits. A header without the `~zsv` mark is read as plain CSV.
+
+| Function | Description |
+|---|---|
+| `zsv.load(path, options)`, `zsv.parse(text, options)` | records |
+| `zsv.stringify(records, options)`, `zsv.save(path, records, options)` | a zsv file; `save` replaces the file |
+| `zsv.schema(path)` | what the header says: `columns` (`name`, `type`, `index`, `partitions`), `separator`, `rowPerLine`, `time`, `md5` |
+| `from("zsv")`, `to("zsv")` | the same in a pipeline, with no options |
+
+Reading options:
+
+| Option | Meaning |
+|---|---|
+| `partition` | a value, or a list of them: only those rows. `load` reads only the header and those parts of the file |
+| `dense` | where the index skips numbers, put in rows that are all `null` |
+| `check` | also verify the index, the partition map, the row-per-line mark and the checksum |
+
+Writing chooses each type from the values: the narrowest integer type, else
+`f64`, else `bool`, else `str`. Datetimes, lists and maps are written as text
+in a `str` column. Options:
+
+| Option | Meaning |
+|---|---|
+| `types` | a map of column name to type, such as `{date: ""}` for none declared |
+| `detect` | also read numbers and booleans out of strings, as when converting CSV |
+| `index` | an integer column whose values grow from row to row |
+| `partition` | a column to group by; rows with the same value are brought together |
+| `rpl`, `ts`, `md5` | add "every row is one line", the time written, a checksum of the rows |
+| `sep` | another separator than `,` |
+
+```dksh
+# Convert a CSV file, letting zsv find the types.
+writeFile("data.csv", "n,name\n1,a\n")
+zsv.save("data.zsv", readFile("data.csv") |> from("csv"), {detect: true, md5: true})
+```
+
+An edit by hand can leave a partition map or checksum wrong: load with `check`
+to find out, and `zsv.save` the records again to rebuild them.
 
 ### Script arguments: `cli.parse`
 

@@ -112,6 +112,10 @@ pub fn rewind(fd: fd_t) void {
     _ = linux.lseek(fd, 0, linux.SEEK.SET);
 }
 
+pub fn seek(fd: fd_t, to: u64) Error!void {
+    _ = try check(linux.lseek(fd, @intCast(to), linux.SEEK.SET));
+}
+
 /// Clear close-on-exec on `fd` so a child keeps it.
 pub fn setInheritable(fd: fd_t) void {
     _ = linux.fcntl(fd, linux.F.SETFD, 0);

@@ -584,6 +584,13 @@ const group_defs = [_]GroupDef{
         native("xml.load", 1, 1, formats.xmlLoad),
         native("xml.save", 2, 3, formats.xmlSave),
     } },
+    .{ .name = "zsv", .members = &.{
+        native("zsv.parse", 1, 2, formats.zsvParse),
+        native("zsv.stringify", 1, 2, formats.zsvStringify),
+        native("zsv.load", 1, 2, formats.zsvLoad),
+        native("zsv.save", 2, 3, formats.zsvSave),
+        native("zsv.schema", 1, 1, formats.zsvSchema),
+    } },
     .{ .name = "time", .members = &.{
         native("time.now", 0, 0, lib.timeNow),
         native("time.at", 1, 1, lib.timeAt),

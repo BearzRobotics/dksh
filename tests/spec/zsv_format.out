@@ -1,0 +1,45 @@
+id~i32-index~rpl-md5{6f9ab5aaecfd82b9dace6090e84ad837}~0~zsv,year~i32-partition{2024@0|2025@53|2026@134},date~,country~,amount~i32,value~f64
+1,2024,2024-03-01,CH,10,2.5
+2,2024,2024-07-15,DE,20,
+3,2025,2025-01-10,CH,15,4
+5,2025,2025-02-02,CH,,1.25
+6,2025,2025-06-30,DE,30,0.5
+7,2026,2026-01-05,DE,5,3
+[{id: 1, year: 2024, date: "2024-03-01", country: "CH", amount: 10, value: 2.5}, {id: 2, year: 2024, date: "2024-07-15", country: "DE", amount: 20, value: null}]
+[3, 5, 6]
+[7, 1, 2]
+[1, 2, 3, null, 5, 6, 7]
+["id:i32", "year:i32", "date:null", "country:null", "amount:i32", "value:f64"]
+true ["2024", "2025", "2026"] true 6f9ab5aaecfd82b9dace6090e84ad837 null
+7 1796640312
+small~u8~0~zsv,big~u32,neg~i8,f~f64,b~bool,s~str,e~str,n~
+1,70000,-3,1,true,"a,b","",
+200,2,3,2.5,false,"q""q
+r",,
+[{small: 1, big: 70000, neg: -3, f: 1.0, b: true, s: "a,b", e: "", n: null}, {small: 200, big: 2, neg: 3, f: 2.5, b: false, s: "q"q
+r", e: null, n: null}]
+["small~u8~0~zsv", "big~u32", "neg~i8", "f~f64", "b~bool", "s~str", "e~str", "n~"]
+a~str~0~zsv,b~u8,c~bool,d~f64
+007,12,TRUE,1.5
+
+[{a~b-c: 1}, {a~b-c: null}, {a~b-c: 3}]
+[{x y: 1, z: 2}]
+k~str-partition{a%7Cb%40c%25@0|d@18}~0~zsv,n~u8
+a|b@c%,1
+a|b@c%,3
+d,2
+[1, 3]
+[{plain: "1", csv: ""}]
+[{big: "18446744073709551615"}]
+zsv: the checksum does not match: the rows were changed after the header was written
+zsv: there is no partition "1999" of `year`
+zsv: line 2: "300" in column `a` is not u8
+zsv: line 2: "007" in column `a` is not u8
+zsv: column `a` has an unknown type "u9"
+zsv: version "1" of the format is not supported; this reads version 0
+zsv: the index `a` must have an integer type
+zsv: the index `i` must grow from row to row
+zsv: unknown option "nope" here; there are types, index, partition, detect, rpl, ts, md5, sep
+zsv: a column name cannot contain ~zsv
+zsv: record 0: "x" in column `i` is not i8
+zsv: dense would make more than 10000000 rows

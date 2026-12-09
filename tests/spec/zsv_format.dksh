@@ -1,0 +1,64 @@
+# zsv: CSV whose header carries types, an index and partitions. The data and
+# the expected header are the example of the format's specification.
+var dir = $(mktemp -d)
+cd $dir
+
+writeFile("data.csv", "id,year,date,country,amount,value\n1,2024,2024-03-01,CH,10,2.5\n2,2024,2024-07-15,DE,20,\n3,2025,2025-01-10,CH,15,4\n5,2025,2025-02-02,CH,,1.25\n6,2025,2025-06-30,DE,30,0.5\n7,2026,2026-01-05,DE,5,3\n")
+var rows = readFile("data.csv") |> from("csv") |> map(r => {
+    "id": int(r.id), "year": int(r.year), "date": r.date, "country": r.country,
+    "amount": r.amount == "" ? null : int(r.amount), "value": r.value == "" ? null : r.value,
+})
+zsv.save("data.zsv", rows, {
+    "types": {"id": "i32", "year": "i32", "date": "", "country": "", "amount": "i32", "value": "f64"},
+    "index": "id", "partition": "year", "rpl": true, "md5": true,
+})
+cat data.zsv
+
+print(zsv.load("data.zsv", {"check": true}) |> first(2))
+print(zsv.load("data.zsv", {"partition": 2025}) |> map(r => r.id))
+print(zsv.load("data.zsv", {"partition": [2026, 2024]}) |> map(r => r.id))
+print(zsv.load("data.zsv", {"dense": true}) |> map(r => r.id))
+var s = zsv.schema("data.zsv")
+print(s.columns |> map(c => "${c.name}:${c.type}"))
+print(s.columns[0].index, s.columns[1].partitions, s.rowPerLine, s.md5, s.time)
+
+# The spec's own header, with its time stamp.
+var theirs = "id~i32-index~rpl-ts{1796640312}-md5{6f9ab5aaecfd82b9dace6090e84ad837}~0~zsv,year~i32-partition{2024@0|2025@53|2026@134},date~,country~,amount~i32,value~f64\n" + join(split(readFile("data.zsv"), "\n")[1..], "\n")
+writeFile("theirs.zsv", theirs)
+print(len(zsv.load("theirs.zsv", {"check": true, "dense": true})), zsv.schema("theirs.zsv").time)
+
+# Types are chosen from the values; a plain CSV reader still reads the file.
+var typed = [{"small": 1, "big": 70000, "neg": -3, "f": 1, "b": true, "s": "a,b", "e": "", "n": null}, {"small": 200, "big": 2, "neg": 3, "f": 2.5, "b": false, "s": "q\"q\nr", "e": null, "n": null}]
+var text = typed |> to("zsv")
+print(text)
+print(text |> from("zsv"))
+print(text |> from("csv") |> columns)
+print([{"a": "007", "b": "12", "c": "TRUE", "d": "1.5"}] |> zsv.stringify({"detect": true}))
+
+# Other separators, a name with ~ and -, one column, a byte order mark.
+writeFile("odd.zsv", "﻿\"a~b-c~u8~0~zsv\"\n1\n\n3\n")
+print(zsv.load("odd.zsv"))
+print([{"x y": 1, "z": 2}] |> zsv.stringify({"sep": ";"}) |> zsv.parse())
+writeFile("part.zsv", zsv.stringify([{"k": "a|b@c%", "n": 1}, {"k": "d", "n": 2}, {"k": "a|b@c%", "n": 3}], {"partition": "k"}))
+cat part.zsv
+print(zsv.load("part.zsv", {"partition": "a|b@c%", "check": true}) |> map(r => r.n))
+print("plain,csv\n1,\n" |> from("zsv"))
+print("big~u64~0~zsv\n18446744073709551615\n" |> from("zsv"))
+
+fn refused(f) {
+    try { f(); print("accepted") } catch (e) { print(e.message) }
+}
+writeFile("changed.zsv", replace(readFile("data.zsv"), "CH,10", "CH,11"))
+refused(fn() { zsv.load("changed.zsv", {"check": true}) })
+refused(fn() { zsv.load("data.zsv", {"partition": 1999}) })
+refused(fn() { zsv.parse("a~u8~0~zsv\n300\n") })
+refused(fn() { zsv.parse("a~u8~0~zsv\n007\n") })
+refused(fn() { zsv.parse("a~u9~0~zsv\n1\n") })
+refused(fn() { zsv.parse("a~u8~1~zsv\n1\n") })
+refused(fn() { zsv.parse("a~str-index~0~zsv\nx\n") })
+refused(fn() { zsv.stringify([{"i": 2}, {"i": 1}], {"index": "i"}) })
+refused(fn() { zsv.stringify([{"i": 1}], {"nope": 1}) })
+refused(fn() { zsv.stringify([{"a~zsv": 1}]) })
+refused(fn() { zsv.stringify([{"i": "x"}], {"types": {"i": "i8"}}) })
+refused(fn() { zsv.parse("a~i64-index~0~zsv\n1\n999999999999\n", {"dense": true}) })
+rm -r $dir

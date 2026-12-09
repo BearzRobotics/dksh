@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **zsv** (CSV with column types, an index and partitions): the `zsv` group and
+  `from("zsv")`, `to("zsv")`.
 - Added `isLink(p)` and `path.type(p)`, which tell files, directories, links,
   device nodes, pipes and sockets apart.
 - **`subshell` can give a value:** `var r = subshell { return x }`.

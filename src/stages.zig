@@ -829,11 +829,11 @@ fn schema(items: []const Value) Value {
 
 // ------------------------------------------------------------------- formats
 
-const Format = enum { json, jsonl, csv, tsv, toml, yaml, xml };
+const Format = enum { json, jsonl, csv, tsv, toml, yaml, xml, zsv };
 
 fn formatArg(ip: *Interp, name: []const u8, args: []const Value, span: Span) Error!Format {
     if (args.len != 1 or args[0] != .str) return ip.raise(span, "{s} takes a format, as in {s}(\"json\")", .{ name, name });
-    return std.meta.stringToEnum(Format, args[0].str) orelse ip.raise(span, "{s} knows json, jsonl, csv, tsv, toml, yaml and xml, not \"{s}\"", .{ name, args[0].str });
+    return std.meta.stringToEnum(Format, args[0].str) orelse ip.raise(span, "{s} knows json, jsonl, csv, tsv, zsv, toml, yaml and xml, not \"{s}\"", .{ name, args[0].str });
 }
 
 /// A string, or lines put back together.
@@ -877,6 +877,10 @@ fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value 
                 return ip.raise(span, "from(\"{s}\"): line {d}: {s}", .{ @tagName(f), failure.line, failure.message });
             return .{ .array = out };
         },
+        .zsv => {
+            const text = try textOf(ip, input, "from(\"zsv\")", span);
+            return formats.zsvParse(ip, &.{.{ .str = text }}, span);
+        },
         .toml => {
             const text = try textOf(ip, input, "from(\"toml\")", span);
             return formats.tomlParse(ip, &.{.{ .str = text }}, span);
@@ -912,19 +916,23 @@ fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
             for (list) |item| {
                 if (!isRecord(item)) return ip.raise(span, "to(\"{s}\") needs records, got {s}", .{ @tagName(format), item.typeName() });
             }
-            const header = if (v == .array and v.array.columns != null and coversAll(v.array.columns.?, list)) v.array.columns.? else columnNames(list);
+            const head = header(v, list);
             const sep: u8 = if (kind == .csv) ',' else '\t';
-            for (header, 0..) |name, i| {
+            for (head, 0..) |name, i| {
                 if (i > 0) out.append(mem.gpa, sep) catch oom();
                 if (csv.field(kind, &out, .{ .str = name })) |why| return ip.raise(span, "{s}", .{why});
             }
             for (list) |item| {
                 out.append(mem.gpa, '\n') catch oom();
-                for (header, 0..) |name, i| {
+                for (head, 0..) |name, i| {
                     if (i > 0) out.append(mem.gpa, sep) catch oom();
                     if (csv.field(kind, &out, has(item, name) orelse Value.null_)) |why| return ip.raise(span, "{s}", .{why});
                 }
             }
+        },
+        .zsv => {
+            const text = try formats.zsvStringify(ip, &.{v}, span);
+            return .{ .str = std.mem.trimEnd(u8, text.str, "\n") };
         },
         .toml => {
             const text = try formats.tomlStringify(ip, &.{v}, span);
@@ -937,6 +945,12 @@ fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
         .xml => return formats.xmlStringify(ip, &.{v}, span),
     }
     return .{ .str = out.items };
+}
+
+/// The fields to write, in the order the list shows them when that is all.
+pub fn header(v: Value, list: []const Value) []const []const u8 {
+    if (v == .array and v.array.columns != null and coversAll(v.array.columns.?, list)) return v.array.columns.?;
+    return columnNames(list);
 }
 
 /// Are these all the fields there are? Then keep their order.

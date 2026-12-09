@@ -739,8 +739,9 @@ name hides it (`-n` warns).
 
 | Group | Functions |
 |---|---|
-| `path` | `base`, `dir`, `short`, `join` |
+| `path` | `base`, `dir`, `short`, `join`, `type` |
 | `json`, `toml`, `yaml`, `xml` | `parse`, `stringify`, `load`, `save` |
+| `zsv` | `parse`, `stringify`, `load`, `save`, `schema`: format version 0 |
 | `time` | `now`, `at`, `parse`, `format`, `measure` |
 | `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin` |
 | `sys` | `hostName`, `pid`, `user`, `scriptDir` |

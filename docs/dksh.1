@@ -431,7 +431,7 @@ reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update,
 rename, default, flatten, enumerate, append, prepend, merge, zip, count,
 measure, reduce, schema, tap, from, to, lines, table and list;
 .B help NAME
-describes each. from and to know json, jsonl, csv, tsv, toml, yaml and xml. In their
+describes each. from and to know json, jsonl, csv, tsv, zsv, toml, yaml and xml. In their
 arguments .name is a field of the current item, and a field that no record has
 is an error. A function of your own with a stage's name wins.
 .PP
@@ -949,6 +949,8 @@ toml.save does. An XML element is {tag, attrs, content}; comments and the
 DOCTYPE are dropped and external entities are never read.
 An alias loads as a copy, so yaml.save writes out in full an alias that would
 otherwise change along with what it names.
+.PP
+zsv is CSV whose header row says what each column holds. zsv.load(path, options) and zsv.parse(text, options) give records with numbers, booleans and null where the header says so; options are partition, dense and check. zsv.save(path, records, options) and zsv.stringify(records, options) choose the types from the values; options are types, index, partition, detect, rpl, ts, md5 and sep. zsv.schema(path) gives what the header says.
 .SS Terminal and widgets
 .PP
 term.isTerminal, level, size, write, style, moveTo, clear, cursor, screen, readKey,

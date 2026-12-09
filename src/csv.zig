@@ -20,15 +20,16 @@ fn oom() noreturn {
 
 pub const Failure = struct { line: usize, message: []const u8 };
 
-/// One row from `text` at `pos.*`; null at the end.
-fn row(kind: Kind, text: []const u8, pos: *usize, line: *usize, failure: *Failure) error{Bad}!?[]const []const u8 {
+/// One row from `text` at `pos.*`; null at the end. With `quoting`, a field
+/// may be quoted, and `quoted` is told for each field whether it was.
+pub fn row(sep: u8, quoting: bool, text: []const u8, pos: *usize, line: *usize, quoted: ?*std.ArrayList(bool), failure: *Failure) error{Bad}!?[]const []const u8 {
     var i = pos.*;
     if (i >= text.len) return null;
     var fields: std.ArrayList([]const u8) = .empty;
-    const sep: u8 = if (kind == .csv) ',' else '\t';
     while (true) {
         var cell: Out = .empty;
-        if (kind == .csv and i < text.len and text[i] == '"') {
+        if (quoted) |q| q.append(mem.gpa, quoting and i < text.len and text[i] == '"') catch oom();
+        if (quoting and i < text.len and text[i] == '"') {
             const opened = line.*;
             i += 1;
             while (true) {
@@ -81,7 +82,9 @@ pub fn parse(kind: Kind, text: []const u8, failure: *Failure) ?*value.Array {
     var pos: usize = 0;
     var line: usize = 1;
     const out = Value.newArray();
-    const header = (row(kind, data, &pos, &line, failure) catch return null) orelse return out;
+    const sep: u8 = if (kind == .csv) ',' else '\t';
+    const quoting = kind == .csv;
+    const header = (row(sep, quoting, data, &pos, &line, null, failure) catch return null) orelse return out;
     for (header, 0..) |name, i| {
         for (header[0..i]) |other| if (std.mem.eql(u8, name, other)) {
             failure.* = .{ .line = 1, .message = mem.print("two fields are named \"{s}\"", .{name}) };
@@ -91,7 +94,7 @@ pub fn parse(kind: Kind, text: []const u8, failure: *Failure) ?*value.Array {
     out.columns = header;
     while (true) {
         const at = line;
-        const fields = (row(kind, data, &pos, &line, failure) catch return null) orelse break;
+        const fields = (row(sep, quoting, data, &pos, &line, null, failure) catch return null) orelse break;
         // A blank line is no record (unless there is only one column).
         if (fields.len == 1 and fields[0].len == 0 and header.len > 1) continue;
         if (fields.len != header.len) {
