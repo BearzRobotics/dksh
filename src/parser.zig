@@ -230,6 +230,33 @@ pub const Parser = struct {
         return false;
     }
 
+    /// Words that name no variable, function, class or parameter: the keywords
+    /// and the three literals.
+    fn isReserved(name: []const u8) bool {
+        if (isKeyword(name)) return true;
+        for ([_][]const u8{ "true", "false", "null" }) |k| if (std.mem.eql(u8, k, name)) return true;
+        return false;
+    }
+
+    /// A name being given to something: it must not be a keyword or a literal.
+    fn checkName(p: *Parser, where: usize, name: []const u8) ParseError!void {
+        if (!isReserved(name)) return;
+        const err = if (isKeyword(name))
+            p.fail(where, "`{s}` is a keyword and cannot be used as a name; write `{s}_` or another name", .{ name, name })
+        else
+            p.fail(where, "`{s}` is a value and cannot be used as a name; write `{s}_` or another name", .{ name, name });
+        diag.code = .reserved_name;
+        return err;
+    }
+
+    /// Read the name of a declaration.
+    fn declName(p: *Parser, what: []const u8) ParseError![]const u8 {
+        const where = p.pos;
+        const name = p.readIdent() orelse return p.fail(where, "expected {s}", .{what});
+        try p.checkName(where, name);
+        return name;
+    }
+
     fn newExpr(p: *Parser, start: usize, kind: Expr.Kind) *Expr {
         const e = mem.gpa.create(Expr) catch oom();
         e.* = .{ .span = p.span(start), .kind = kind };
@@ -271,6 +298,7 @@ pub const Parser = struct {
                 p.skipWs();
                 if (p.peekc() == '>') return p.fail(p.pos, "a call cannot be redirected; use writeFile() or appendFile()", .{});
             }
+            if (st.kind == .command) try p.noSpaceBeforeParen(st.span.start);
             return p.endStmt();
         }
         // On the same line these would look like they belong to the block.
@@ -279,6 +307,44 @@ pub const Parser = struct {
             if (!p.startsWith(op) or p.startsWith("|>")) continue;
             return p.fail(p.pos, "`{s}` cannot follow a block", .{op});
         }
+    }
+
+    /// `print (x)`: with a space, `print` is a command and `(x)` its argument.
+    /// Called after a command, when a `)` is where the statement should end.
+    fn noSpaceBeforeParen(p: *Parser, start: usize) ParseError!void {
+        p.skipWs();
+        if (p.peekc() != ')') return;
+        const text = p.src[start..p.pos];
+        var i: usize = 0;
+        while (i < text.len and (isIdentChar(text[i]) or text[i] == '.')) i += 1;
+        if (i == 0 or i >= text.len or (text[i] != ' ' and text[i] != '\t')) return;
+        const word = text[0..i];
+        while (i < text.len and (text[i] == ' ' or text[i] == '\t')) i += 1;
+        if (i >= text.len or text[i] != '(') return;
+        // The call as written, up to the parenthesis that closes this one.
+        var end = start + i;
+        var depth: usize = 0;
+        var quote: u8 = 0;
+        while (end < p.src.len and p.src[end] != '\n') : (end += 1) {
+            const c = p.src[end];
+            if (quote != 0) {
+                if (c == '\\' and quote == '"') end += 1 else if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '"' or c == '\'') quote = c;
+            if (c == '(') depth += 1;
+            if (c == ')') {
+                depth -= 1;
+                if (depth == 0) {
+                    end += 1;
+                    break;
+                }
+            }
+        }
+        const call = p.src[start + i .. @min(end, p.src.len)];
+        const err = p.fail(start + i, "a space before `(` makes `{s}` a command and `(` the start of a word; to call it write `{s}{s}`, to pass the text quote it", .{ word, word, call });
+        diag.code = .space_before_paren;
+        return err;
     }
 
     fn endStmt(p: *Parser) ParseError!void {
@@ -821,7 +887,7 @@ pub const Parser = struct {
         p.skipWs();
         while (p.peekc() != ']') {
             const at_name = p.pos;
-            const name = p.readIdent() orelse return p.fail(p.pos, "expected a variable name", .{});
+            const name = try p.declName("a variable name");
             for (names.items) |other| {
                 if (!std.mem.eql(u8, name, "_") and std.mem.eql(u8, other, name)) return p.fail(at_name, "`{s}` is listed twice", .{name});
             }
@@ -847,7 +913,7 @@ pub const Parser = struct {
         p.pos += if (is_const) 5 else 3;
         p.skipWs();
         if (p.peekc() == '[') return p.parseUnpack(start, is_const);
-        const name = p.readIdent() orelse return p.fail(p.pos, "expected a variable name", .{});
+        const name = try p.declName("a variable name");
         try p.expectEquals();
         const init_expr = try p.parseExpr();
         p.declare(name);
@@ -970,6 +1036,7 @@ pub const Parser = struct {
             p.skipWs();
             if (p.peekIdent()) |kw| {
                 if (std.mem.eql(u8, kw, "in") and !isKeyword(id)) {
+                    try p.checkName(save, id);
                     p.pos += 2;
                     const iter = try p.parseExpr();
                     p.skipWs();
@@ -1039,7 +1106,7 @@ pub const Parser = struct {
             p.skipWs();
             const rest = p.startsWith("...");
             if (rest) p.pos += 3;
-            const name = p.readIdent() orelse return p.fail(p.pos, "expected a parameter name", .{});
+            const name = try p.declName("a parameter name");
             p.skipWs();
             var def: ?*Expr = null;
             if (p.peekc() == '=') {
@@ -1109,7 +1176,7 @@ pub const Parser = struct {
         const start = p.pos;
         p.pos += 2;
         p.skipWs();
-        const name = p.readIdent() orelse return p.fail(p.pos, "expected a function name", .{});
+        const name = try p.declName("a function name");
         p.declare(name);
         const d = try p.parseFnRest(start, name, false);
         return .{ .span = p.span(start), .kind = .{ .fn_decl = d } };
@@ -1119,7 +1186,7 @@ pub const Parser = struct {
         const start = p.pos;
         p.pos += 5;
         p.skipWs();
-        const name = p.readIdent() orelse return p.fail(p.pos, "expected a class name", .{});
+        const name = try p.declName("a class name");
         p.declare(name);
         p.skipWs();
         var parent: ?[]const u8 = null;
@@ -1169,7 +1236,7 @@ pub const Parser = struct {
         const start = p.pos;
         p.pos += 4;
         p.skipWs();
-        const name = p.readIdent() orelse return p.fail(p.pos, "expected an enum name", .{});
+        const name = try p.declName("an enum name");
         p.declare(name);
         p.skipNewlines();
         const open = p.pos;
@@ -1201,6 +1268,44 @@ pub const Parser = struct {
     }
 
     /// `switch (x) { pattern, pattern => body, else => body }`, at `switch`.
+    /// `1 => {a: 1}`: after `=>` a `{` opens a block, so this is not a map.
+    /// An empty `{ }` is a block that does nothing.
+    fn noMapInArm(p: *Parser) ParseError!void {
+        const open = p.pos;
+        {
+            const save = p.pos;
+            defer p.pos = save;
+            p.pos += 1;
+            p.skipNewlines();
+            if (p.peekc() == '}') return;
+        }
+        if (!p.looksLikeMap()) return;
+        // The map as written, up to the brace that closes it.
+        var end = open;
+        var depth: usize = 0;
+        var quote: u8 = 0;
+        while (end < p.src.len and p.src[end] != '\n') : (end += 1) {
+            const c = p.src[end];
+            if (quote != 0) {
+                if (c == '\\' and quote == '"') end += 1 else if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '"' or c == '\'') quote = c;
+            if (c == '{') depth += 1;
+            if (c == '}') {
+                depth -= 1;
+                if (depth == 0) {
+                    end += 1;
+                    break;
+                }
+            }
+        }
+        const text = p.src[open..@min(end, p.src.len)];
+        const err = p.fail(open, "after `=>` a `{{` opens a block, so `{s}` is not a map; write a map in parentheses: `({s})`", .{ text, text });
+        diag.code = .map_in_arm;
+        return err;
+    }
+
     fn parseSwitch(p: *Parser) ParseError!*Expr {
         const start = p.pos;
         p.pos += 6;
@@ -1256,6 +1361,7 @@ pub const Parser = struct {
             p.pos += 2;
             p.skipNewlines();
             if (p.eof()) return p.fail(p.pos, "unexpected end of input after `=>`", .{});
+            if (p.peekc() == '{') try p.noMapInArm();
             const body: ast.ArmBody = if (p.peekc() == '{')
                 .{ .block = try p.parseBlock() }
             else
@@ -1391,7 +1497,7 @@ pub const Parser = struct {
             try p.expect('(');
             p.nest += 1;
             p.skipWs();
-            const name = p.readIdent() orelse return p.fail(p.pos, "expected a name for the error", .{});
+            const name = try p.declName("a name for the error");
             p.skipWs();
             var class: ?*Expr = null;
             if (p.peekc() == ':') {
@@ -1441,7 +1547,7 @@ pub const Parser = struct {
         const kw = p.readIdent() orelse return p.fail(p.pos, "expected `as` after import path", .{});
         if (!std.mem.eql(u8, kw, "as")) return p.fail(p.pos - kw.len, "expected `as` after import path", .{});
         p.skipWs();
-        const alias = p.readIdent() orelse return p.fail(p.pos, "expected a name after `as`", .{});
+        const alias = try p.declName("a name after `as`");
         p.declare(alias);
         return .{ .span = p.span(start), .kind = .{ .import = .{ .path = path, .alias = alias } } };
     }
@@ -1945,9 +2051,16 @@ pub const Parser = struct {
     }
 
     fn endSubCommand(p: *Parser) ParseError!void {
+        const before = p.pos;
         p.skipNewlines();
         if (p.peekc() != ')') {
             if (p.eof()) return p.fail(p.pos, "unterminated `$(`: expected ')'", .{});
+            // `$(a; b)` or two lines: it holds one command, or a list joined by |, && or ||.
+            if (p.peekc() == ';' or p.pos > before) {
+                const err = p.fail(p.pos, "`$( )` holds one command, or commands joined by `|`, `&&` or `||`, not several statements; put them in a function and write `$(name)`", .{});
+                diag.code = .substitution_statements;
+                return err;
+            }
             return p.fail(p.pos, "expected ')' to end the command substitution", .{});
         }
         p.pos += 1;

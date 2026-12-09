@@ -14,3 +14,13 @@ var ls = null
 if (env.NO_COLOR == null && !contains(capture(command ls --help).out, "--json")) {
     ls = fn(...args) { command ls --color=auto @args }
 }
+
+# Drop-ins: every *.dksh in dkshrc.d next to this file, in name order. Put
+# baseline settings there, one topic per file, such as 10-colors.dksh. They run
+# before the user's own dkshrc.dksh, so a user's settings win. A file with a
+# mistake is reported and skipped; the others still load.
+for (dropin in sort(glob("${env.DKSH_SYSCONFDIR != null && env.DKSH_SYSCONFDIR != "" ? env.DKSH_SYSCONFDIR : "/etc/dksh"}/dkshrc.d/*.dksh"))) {
+    if (status(source $dropin) != 0) {
+        printErr("dkshrc.d: ${path.base(dropin)} was skipped, see the message above")
+    }
+}

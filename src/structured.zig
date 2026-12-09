@@ -1196,6 +1196,57 @@ fn shortOption(list: []const []const u8, letter: u8) ?bool {
     return null;
 }
 
+/// Options that only change how numbers are written. A command that starts a
+/// `|>` chain is asked for JSON, which the program refuses together with
+/// these, and the chain sees numbers anyway: so these are dropped there, as
+/// they are for a table at the prompt. Options that change which fields or
+/// rows there are (`-i`, `-T`, `--output`) are not on this list: the program's
+/// own error is right for them.
+const formatting = [_][]const u8{ "-h", "-H", "-k", "-m", "-P", "-B=", "--human-readable", "--si", "--block-size=", "--portability" };
+
+fn inFormatting(o: []const u8) bool {
+    for (formatting) |f| if (std.mem.eql(u8, f, o)) return true;
+    return false;
+}
+
+/// `args` without the pure formatting options that the description (or, for
+/// ls, du and df, dksh's own list) says to drop at the prompt.
+pub fn withoutFormatting(name: []const u8, d: Description, args: []const []const u8) []const []const u8 {
+    const drop = if (d.table_options == null and d.table_drop_options == null) builtinOptions(name).drop else d.table_drop_options orelse &.{};
+    var only: std.ArrayList([]const u8) = .empty;
+    for (drop) |o| if (inFormatting(o)) only.append(mem.gpa, o) catch @panic("out of memory");
+    if (only.items.len == 0) return args;
+    var out: std.ArrayList([]const u8) = .empty;
+    var options_done = false;
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        const a = args[i];
+        if (options_done or a.len < 2 or a[0] != '-') {
+            out.append(mem.gpa, a) catch @panic("out of memory");
+        } else if (std.mem.eql(u8, a, "--")) {
+            options_done = true;
+            out.append(mem.gpa, a) catch @panic("out of memory");
+        } else if (a[1] == '-') {
+            if (!matchesLong(only.items, a)) out.append(mem.gpa, a) catch @panic("out of memory");
+        } else {
+            // A cluster such as -lh: take out the dropped letters that need no value.
+            var kept: std.ArrayList(u8) = .empty;
+            kept.append(mem.gpa, '-') catch @panic("out of memory");
+            for (a[1..], 1..) |ch, at| {
+                if (shortOption(only.items, ch)) |takes| {
+                    if (!takes) continue;
+                    // The rest of the word or the next word is its value: leave it as written.
+                    kept.appendSlice(mem.gpa, a[at..]) catch @panic("out of memory");
+                    break;
+                }
+                kept.append(mem.gpa, ch) catch @panic("out of memory");
+            }
+            if (kept.items.len > 1) out.append(mem.gpa, kept.items) catch @panic("out of memory");
+        }
+    }
+    return out.items;
+}
+
 /// The arguments to run with, when they leave a program's output something to
 /// make a table of; null when the person wants the program's own text, which
 /// any option not known here means. Decided before running: a program is

@@ -110,7 +110,9 @@ if (a < b) { print("block") } print("no separator needed after }")
 - Names are letters, digits and `_`, not starting with a digit.
 - Keywords that cannot be used as a name: `var const if while for fn class
   return break continue try import subshell yield enum switch defer`. `true`,
-  `false` and `null` are literals. The words `else in extends catch finally as
+  `false` and `null` are literals and cannot be names either. Declaring one as
+  a variable, constant, function, class, enum, parameter, loop variable, caught
+  error or import name is error E0121, found before anything runs. The words `else in extends catch finally as
   pub test orelse` are special only where the grammar expects them, so they
   are allowed as names.
 - Source is UTF-8. A NUL byte in a script is an error.
@@ -166,7 +168,9 @@ more: dksh --explain E0003
 ```
 
 A function call must have **no space** before the `(`. `print (x)` is read as
-the command `print` followed by a `(`, which is a syntax error.
+the command `print` followed by the word `(x`, which is a syntax error (E0122).
+The message says to write `print(x)`; to pass the text itself, quote it:
+`echo "(x)"`.
 
 ### Moving between the modes
 
@@ -251,7 +255,7 @@ print(count_of)                           # 2
 | `var out = ls \| wc -l` | error: `ls` is not a variable | `var out = $(ls \| wc -l)` |
 | `var d = a \|\| "vi"` | error: `\|\|` needs bools | `var d = a orelse "vi"` |
 | `make \|\| ok = false` | error: an assignment cannot follow `\|\|` | `if ! make { ok = false }` |
-| `print (x)` | syntax error: `print` is read as a command | `print(x)` |
+| `print (x)` | E0122: `print` is read as a command | `print(x)` |
 | `a \|> f \| sort` | error: a `\|>` chain cannot continue with `\|` | `a \|> f \|> sort` |
 
 ---
@@ -715,7 +719,8 @@ var size = switch (4096) {
   other switch needs `else`.
 - As a value, each arm gives the result; a block arm there may only leave
   (`return`, `break`, `error()`).
-- A `{` after `=>` starts a block; wrap a map in parentheses.
+- A `{` after `=>` starts a block; wrap a map in parentheses: `1 => ({a: 1})`
+  (a bare `{a: 1}` there is E0124). An empty `{ }` is a block that does nothing.
 
 ### Enums
 
@@ -1183,6 +1188,13 @@ You get the program's own output instead:
 description lists `table_options` or `table_drop_options`. A program shown as a table cannot be
 stopped with Ctrl-Z.
 
+A command that starts a `|>` chain (`df -h |> where(...)`, in a script too) drops
+the pure formatting options on that list (`-h`, `--human-readable`, and `-H`, `-k`,
+`-m`, `-P`, `-B` where a description lists them) before it asks for JSON, because a
+program such as util-core's `df` refuses `--json` together with them and the chain
+sees plain numbers anyway. Options that change which fields or rows there are, such
+as `-i`, `-T` and `--output`, are never dropped: the program's own error is right.
+
 In a table, sizes are in K, M, G (powers of 1024) and times are local; the
 values given to `|>` are the plain numbers. A missing value is `-`, control
 characters are escaped, `"total": true` rows come last under a line, and
@@ -1244,8 +1256,8 @@ described. A file that identifies the program and gives no `json_args`,
 
 Other keys are ignored. The program must write one JSON object per line or one
 array, or an object holding the array (`records_key`). Relative directories are
-skipped, so a file in the current directory is never used. util-core installs
-descriptions for its commands.
+skipped, so a file in the current directory is never used. util-core (0.5.0 and later) and
+util-unix (0.7.0 and later) install descriptions for their commands.
 
 #### Descriptions that come with dksh
 
@@ -1561,6 +1573,11 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0118` | Braces without spaces, or a lone block |
 | `E0119` | Reading input with read |
 | `E0120` | A // comment |
+| `E0121` | A keyword or value used as a name |
+| `E0122` | A space before the parenthesis of a call |
+| `E0123` | A variable that hides a built-in group |
+| `E0124` | A map as a switch arm |
+| `E0125` | Several statements inside $( ) |
 
 ### try / catch / finally
 
@@ -1683,8 +1700,9 @@ trap("USR1")                                       # reset to the default
 ```
 
 - Signals: `EXIT`, and any signal that `kill -l` lists (`HUP`, `INT`, `USR1`,
-  `TERM`, `CHLD`, `WINCH` and so on), by name with or without `SIG`, or by number
-  written as a string (`"15"`). `KILL` and `STOP` cannot be trapped.
+  `TERM`, `CHLD`, `WINCH` and so on), by name with or without `SIG`, or by
+  number (`15` or `"15"`). `trap` and `kill()` read a signal the same way, and
+  a number outside 1 to 31 is an error. `KILL` and `STOP` cannot be trapped.
 - The handler receives the signal name as a string.
 - `trap(sig)` or `trap(sig, null)` restores the default.
 
@@ -1779,7 +1797,7 @@ class Mount {
 
 var usb = Mount("/dev/sdb1", "/mnt/usb")
 usb.mount()
-print(str(usb))                      # Mount(/dev/sdb1)
+print(usb)                           # Mount(/dev/sdb1)
 ```
 
 - A class has **fields** (`var name = default`) and **methods** (`fn`).
@@ -1789,8 +1807,11 @@ print(str(usb))                      # Mount(/dev/sdb1)
 - Fields not declared in the class cannot be added later; assigning to or
   reading an unknown field is an error.
 - Objects are reference values compared by identity.
-- `str(obj)` calls `obj.toString()` if the class defines it. `print(obj)` and
-  `"${obj}"` do not: they show `<Mount object>`, so write `str(obj)`.
+- `str(obj)`, `print(obj)`, `printErr(obj)`, `write(obj)`, `"${obj}"` and
+  `"${obj:10s}"` call `obj.toString()` if the class defines it, and show
+  `<Mount object>` if not. `toString` must return a string. An object that is
+  inside a list or a map is shown as `<Mount object>`: use
+  `items |> map(str)` to turn them into text first.
 
 ### Inheritance
 
@@ -2033,7 +2054,11 @@ The functions `printf` and `sprintf` are gone.
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
 `yaml`, `xml`, `zsv`, `time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
-hides the group; `dksh -n` warns about that. Everything else, such as listing,
+hides the group. Writing `path.base(x)` where `path` is such a variable is
+warning E0123, given before anything runs (a variable that is a map may have a
+field of that name, so it is a warning, not an error); `dksh -n` also warns where
+the variable is declared. Names that are common for variables (`path`, `time`,
+`json`) are allowed as names. Everything else, such as listing,
 copying and deleting files, is a command.
 
 ### Output and input

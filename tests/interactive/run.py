@@ -92,6 +92,45 @@ try:
     out = run(s, "print(1 + 1)\r")
     check("PS1 still shown after commands", "2" in out and "tester [" in out, out)
     s.close()
+    # whichever of PS1 and prompt() was set last wins, also at the prompt
+    s = start_rc("fn prompt() { return 'FN> ' }\nenv.PS1 = 'ENV> '\nvar PS2 = '..2 '\n")
+    check("PS1 set after prompt() wins", "ENV> " in s.text() and "FN> " not in s.text(), s.text())
+    out = run(s, "fn prompt() { return 'FN2> ' }\r"); out = run(s, "\r")
+    check("prompt() defined at the prompt wins over an earlier PS1", "FN2> " in out, out)
+    out = run(s, "var PS1 = 'VAR> '\r"); out = run(s, "\r")
+    check("a variable PS1 set later wins over prompt()", "VAR> " in out and "FN2> " not in out, out)
+    out = run(s, "env.PS1 = 'ENV2> '\r"); out = run(s, "\r")
+    check("env.PS1 set later wins over the variable", "ENV2> " in out and "VAR> " not in out, out)
+    s.close()
+    s = start_rc("env.PS1 = 'ENV> '\nfn prompt() { return 'FN> ' }\n")
+    check("prompt() set after PS1 wins", "FN> " in s.text() and "ENV> " not in s.text(), s.text())
+    s.close()
+    # the system's baseline, then the user's tuning: dkshrc.d drop-ins, in order
+    sysdir = home + "/etc-dksh"
+    os.makedirs(sysdir + "/dkshrc.d", exist_ok=True)
+    shutil.copy(root + "/data/dkshrc.dksh", sysdir + "/dkshrc.dksh")
+    open(sysdir + "/dkshrc.d/10-a.dksh", "w").write("env.PS1 = 'SYS> '\nvar base = 1\nenv.DKSH_COLORS = 'command=31'\n")
+    open(sysdir + "/dkshrc.d/20-bad.dksh", "w").write("this is (( bad\n")
+    open(sysdir + "/dkshrc.d/30-c.dksh", "w").write("var later = base + 1\n")
+    open(sysdir + "/dkshrc.d/40-skipped.txt", "w").write("var neverRuns = 1\n")
+    s = start_rc("print('user sees', later)\n", {"DKSH_SYSCONFDIR": sysdir})
+    out = s.text()
+    check("dkshrc.d files run, in order, with global scope", "user sees 2" in out, out)
+    check("a failing drop-in is named, and the others still run", "20-bad.dksh was skipped" in out, out)
+    check("the system's PS1 is the baseline", "SYS> " in out, out)
+    s.close()
+    s = start_rc("env.PS1 = 'USER> '\nenv.DKSH_COLORS = '+stage=35'\nprint(env.DKSH_COLORS)\n", {"DKSH_SYSCONFDIR": sysdir})
+    out = s.text()
+    check("the user's PS1 wins over the system's", "USER> " in out and "SYS> " not in out.split("USER> ")[-1], out)
+    check("+ adds to the system's colors", "command=31:stage=35" in out, out)
+    s.close()
+    s = start_rc("fn precmd_10_a() { print('HOOK-A') }\nfn precmd_50_b() { print('HOOK-B') }\nfn precmd() { print('HOOK-0') }\n")
+    out = run(s, "\r")
+    check("precmd and precmd_... functions all run, in name order", "HOOK-0" in out and out.index("HOOK-0") < out.index("HOOK-A") < out.index("HOOK-B"), out)
+    s.close()
+    s = start_rc("fn prompt() { return 'FNUSER> ' }\n", {"DKSH_SYSCONFDIR": sysdir})
+    check("the user's prompt() wins over the system's PS1", "FNUSER> " in s.text(), s.text())
+    s.close()
     s = start_rc("env.PS1 = 'n=\\# s=\\? > '\n")
     run(s, "false\r"); out = run(s, "true\r")
     check("\\# counts commands and \\? is the last status", "n=3 s=0 > " in out or "n=2 s=0 > " in out, out)
@@ -233,6 +272,26 @@ try:
     raw = diag(["-c", 'env.NO_COLOR = "1"\nerror("boom")'])
     check("a script can set NO_COLOR", "boom" in raw and "\x1b" not in raw, raw)
 
+    # NO_COLOR counts when it is not empty: at the prompt line as in messages
+    def typed(unset=False, **env):
+        e = {"HOME": home, "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.state",
+             "TERM": "xterm", "NO_COLOR": ""}
+        e.update(env)
+        if unset:
+            del e["NO_COLOR"]
+        t = Session([DKSH], cwd=home, env=e)
+        t.read(0.6)
+        t.send("echo hi")
+        t.read(0.6)
+        raw = t.buf.decode(errors="replace")
+        t.send("\x03")
+        t.close()
+        return raw
+    check("an empty NO_COLOR leaves the prompt line colored", "\x1b[32mecho" in typed(), typed())
+    check("an unset NO_COLOR leaves the prompt line colored", "\x1b[32mecho" in typed(unset=True))
+    raw = typed(NO_COLOR="1")
+    check("NO_COLOR=1 turns the prompt line colors off", "echo hi" in raw and "\x1b[32m" not in raw, raw)
+
     # producers at the prompt: defined over several lines, survive errors
     s = start(home, 'fn prompt() { return "PS> " }\n')
     run(s, "fn gen() {\rtry { yield 1\ryield 2 } finally { print(\"clean\" + \"ed\") }\r}\r")
@@ -353,6 +412,10 @@ try:
             '{"name":"f","size":3,"type":"file"},{"name":"total","size":4099,"total":true}]\nE\n;;\n'
             '*) echo PLAIN-TEXT ;;\nesac\n')
     program("dkt-ls", rows, table_options=["-a"], table_drop_options=["-h", "--human", "-B="])
+    # a program that refuses --json together with formatting (like util-core's df)
+    refuse = ('case "$*" in *--json*) for a in "$@"; do case "$a" in -h|-T|-i|--human-readable|--output*)\n'
+              'echo "dkt-df: --json cannot be combined with $a" >&2; exit 2;; esac; done;; esac\n')
+    program("dkt-df", refuse + rows, table_options=["-a"], table_drop_options=["-h", "-T", "--human-readable"])
     program("dkt-wide", 'echo \'[{"name":"nnnnnnnnnn","a":"aaaaaaaaaa","b":"bbbbbbbbbb","c":"cccccccccc"}]\'\n',
             columns=["name", "a", "b", "c"])
     program("dkt-text", "echo not json at all\nexit 3\n")
@@ -390,6 +453,12 @@ try:
     open(th + "/s.dksh", "w").write("dkt-ls\n")
     out = run(t, DKSH + " s.dksh\r")
     check("a script keeps the program's text", "PLAIN-TEXT" in out, out)
+    # a command that starts a |> chain drops the pure formatting options, as the prompt does
+    open(th + "/df.dksh", "w").write('dkt-df -h |> map(.name)\ndkt-df --human-readable -a |> map(.name)\n'
+                                     'dkt-df -T |> map(.name)\n')
+    out = run(t, DKSH + " df.dksh\r", 1.5)
+    check("-h before |> is dropped, as at the prompt", ran("dkt-df")[0] == "--json" and ran("dkt-df")[1] == "--json -a", (out, ran("dkt-df")))
+    check("-T before |> is not dropped: the program's own error", "cannot be combined with -T" in out and ran("dkt-df")[2] == "--json -T", (out, ran("dkt-df")))
     out = run(t, "dkt-text\r")
     check("output that is not JSON passes through, run once", "\nnot json at all\n" in out and len(ran("dkt-text")) == 1, (out, ran("dkt-text")))
     out = run(t, 'history |> where(.command == "dkt-text") |> map(.status)\r')
@@ -553,6 +622,9 @@ finally:
 
 if subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "debugger.py"), DKSH]).returncode != 0:
     failures.append("debugger")
+
+if subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tetris.py"), DKSH]).returncode != 0:
+    failures.append("tetris")
 
 print(f"\ninteractive tests: {len(failures)} failed")
 sys.exit(1 if failures else 0)

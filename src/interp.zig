@@ -15,6 +15,7 @@ const exec = @import("exec.zig");
 const builtins = @import("builtins.zig");
 const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
+const prompts = @import("prompt.zig");
 const signals = @import("signals.zig");
 const term = @import("term.zig");
 const chars = @import("text.zig");
@@ -431,6 +432,7 @@ pub const Interp = struct {
     /// Declare in `env`, remembering global names for later parses.
     fn declare(ip: *Interp, env: *Env, name: []const u8, v: Value, is_const: bool) void {
         env.declare(name, v, is_const);
+        if (name.len == 3 or name.len == 6) prompts.touch(name);
         if (env == ip.globals) parser.global_names.put(mem.gpa, name, {}) catch @panic("out of memory");
     }
 
@@ -541,7 +543,12 @@ pub const Interp = struct {
     fn formatted(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
         const f = e.kind.formatted.format;
         const span = e.span;
-        const v = try ip.eval(e.kind.formatted.value, env);
+        var v = try ip.eval(e.kind.formatted.value, env);
+        // An object with toString() is formatted as its text.
+        if (v == .object and v.object.class.findMethod("toString") != null) {
+            const text = try ip.textOf(v, span);
+            v = .{ .str = text };
+        }
         var why = format.misfit(f, format.kindOf(v));
         var out: std.ArrayList(u8) = .empty;
         if (why == null) why = format.write(&out, f, v);
@@ -695,7 +702,7 @@ pub const Interp = struct {
             .while_ => |w| try ip.execWhile(w, env),
             .for_in => |f| try ip.execForIn(f, env),
             .for_c => |f| try ip.execForC(f, env),
-            .fn_decl => {}, // hoisted
+            .fn_decl => |d| if (d.name.len == 6) prompts.touch(d.name), // hoisted
             .class_decl => |c| try ip.declareClass(c, env),
             .enum_decl => |d| ip.declareEnum(d, env),
             .return_ => |r| {
@@ -926,8 +933,18 @@ pub const Interp = struct {
                 return;
             }
             if (v != .str) return ip.raise(span, "environment values must be strings", .{});
+            // `DKSH_COLORS = "+command=33"` changes entries on top of the ones
+            // there; a plain value replaces them all.
+            if (std.mem.eql(u8, key, "DKSH_COLORS") and v.str.len > 0 and v.str[0] == '+') {
+                const before: []const u8 = if (map.get(key)) |old| (if (old == .str) old.str else "") else "";
+                const rest = v.str[1..];
+                const joined = if (before.len == 0) mem.dupe(rest) else if (rest.len == 0) mem.dupe(before) else mem.print("{s}:{s}", .{ before, rest });
+                map.put(mem.dupe(key), .{ .str = joined });
+                return;
+            }
         }
         map.put(mem.dupe(key), v);
+        if (map == ip.env_map and key.len == 3) prompts.touchEnv(key);
     }
 
     fn store(ip: *Interp, target: *Expr, v: Value, env: *Env) Error!void {
@@ -936,6 +953,7 @@ pub const Interp = struct {
                 const slot = env.lookup(name) orelse return ip.raiseHint(.assign_undeclared, "", target.span, "`{s}` is not declared; use `var {s} = ...`", .{ name, name });
                 if (slot.is_const) return ip.raiseHint(.assign_constant, "declare it with `var` if it has to change", target.span, "cannot assign to constant `{s}`", .{name});
                 slot.value = v;
+                if (name.len == 3 or name.len == 6) prompts.touch(name);
             },
             .member => |m| try ip.storeMember(try ip.eval(m.obj, env), m.name, v, target.span),
             .index => |ix| {
@@ -1202,6 +1220,34 @@ pub const Interp = struct {
         return ip.raiseUndefined(name, env, span);
     }
 
+    /// The text of a value for `print`, `str` and `"${...}"`: an object whose
+    /// class has `toString()` gives what that returns.
+    pub fn textOf(ip: *Interp, v: Value, span: Span) Error![]const u8 {
+        if (v == .object) {
+            const o = v.object;
+            if (o.class.findMethod("toString")) |m| {
+                const r = try ip.callFunc(m, o, &.{}, span);
+                if (r != .str) return ip.raise(span, "toString must return a string, got {s}", .{r.typeName()});
+                return r.str;
+            }
+        }
+        return value.toDisplayString(v);
+    }
+
+    /// A string with `${...}` in it. Kept out of `eval` so that its frame, which
+    /// every nested evaluation pays for, stays small.
+    noinline fn interpolate(ip: *Interp, parts: []const ast.StrPart, env: *Env) Error!Value {
+        var buf: std.ArrayList(u8) = .empty;
+        for (parts) |p| switch (p) {
+            .lit => |s| buf.appendSlice(mem.gpa, s) catch @panic("out of memory"),
+            .expr => |x| {
+                const v = try ip.eval(x, env);
+                if (v == .object) buf.appendSlice(mem.gpa, try ip.textOf(v, x.span)) catch @panic("out of memory") else value.display(&buf, v, false);
+            },
+        };
+        return .{ .str = buf.items };
+    }
+
     pub fn eval(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
         switch (e.kind) {
             .null_ => return .null_,
@@ -1213,12 +1259,7 @@ pub const Interp = struct {
             .str => |parts| {
                 if (parts.len == 0) return .{ .str = "" };
                 if (parts.len == 1 and parts[0] == .lit) return .{ .str = parts[0].lit };
-                var buf: std.ArrayList(u8) = .empty;
-                for (parts) |p| switch (p) {
-                    .lit => |s| buf.appendSlice(mem.gpa, s) catch @panic("out of memory"),
-                    .expr => |x| value.display(&buf, try ip.eval(x, env), false),
-                };
-                return .{ .str = buf.items };
+                return ip.interpolate(parts, env);
             },
             .ident => |name| return ip.lookupName(name, env, e.span),
             .array => |items| {

@@ -1,0 +1,9 @@
+dkshrc.d: baseline settings for every user of this system
+
+Every file here whose name ends in .dksh is run by /etc/dksh/dkshrc.dksh, in
+name order, for interactive shells. They run before the user's own
+~/.config/dksh/dkshrc.dksh, so the user can change what they set. Use numbers
+to order them: 10-colors.dksh runs before 20-prompt.dksh.
+
+A file with a mistake is reported and skipped; the others still load.
+See example.dksh.disabled, and "System baseline, your tuning" in docs/shell.md.

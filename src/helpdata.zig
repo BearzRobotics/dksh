@@ -41,7 +41,7 @@ pub const entries = [_]Entry{
     .{ .name = "assert", .kind = .function, .usage = "assert(cond, message = null)", .summary = "Raise an error unless cond is true.", .example = "assert(1 + 1 == 2)\ntry { assert(false, \"bad sum\") } catch (e) { print(e.message) }", .output = "assertion failed: bad sum\n" },
     .{ .name = "breakpoint", .kind = .function, .usage = "breakpoint()", .summary = "Stop in the debugger here.", .details = "With a terminal, the script stops at this line and takes debugger commands (help debugger). Without one, or in a separate process such as $( ), it goes on.", .example = "breakpoint()\nprint(\"went on\")", .output = "went on\n" },
     .{ .name = "pipeStatus", .kind = .function, .usage = "pipeStatus()", .summary = "Status of each step of the last `|` pipeline.", .example = "var s = status(false | true)\nprint(pipeStatus())", .output = "[1, 0]\n" },
-    .{ .name = "print", .kind = .function, .usage = "print(...)", .summary = "Write the arguments with spaces between, and a newline.", .example = "print(\"a\", 1, true)", .output = "a 1 true\n" },
+    .{ .name = "print", .kind = .function, .usage = "print(...)", .summary = "Write the arguments with spaces between, and a newline. An object with toString() is shown by it.", .example = "print(\"a\", 1, true)", .output = "a 1 true\n" },
     .{ .name = "printErr", .kind = .function, .usage = "printErr(...)", .summary = "Like print, to standard error.", .example = "printErr(\"careful\")\nprint(\"done\")", .output = "done\n" },
     .{ .name = "write", .kind = .function, .usage = "write(values...)", .summary = "Like print, with no newline.", .example = "write(\"a\", 1)\nwrite(\"-\")\nprint(\"end\")", .output = "a 1-end\n" },
     .{ .name = "format", .kind = .topic, .summary = "Formatting a value in a string: ${value:spec}.", .details = "After the expression, `:` and printf's codes: flags (- left, + sign, space, # prefix, 0 pad), width, .precision, type (d x X o b f e g c s). The type may be left out when the value settles it. Width counts terminal columns. This replaces printf and sprintf.", .example = "var price = 3.5\nprint(\"[${price:.2f}] [${7:05}] [${\"ab\":-4}] [${255:#x}] [${5:b}]\")", .output = "[3.50] [00007] [ab  ] [0xff] [101]\n", .aliases = &.{ "printf", "sprintf" } },
@@ -317,6 +317,11 @@ pub const Code = enum {
     brace_block,
     read_input,
     slash_comment,
+    reserved_name,
+    space_before_paren,
+    group_hidden,
+    map_in_arm,
+    substitution_statements,
 };
 
 /// What `--explain CODE` prints. The tests run both examples.
@@ -367,4 +372,9 @@ pub const codes = [_]Explain{
     .{ .tag = .brace_block, .code = "E0118", .title = "Braces without spaces, or a lone block", .cause = "In a command `{` and `}` are ordinary text unless they stand apart, so `{echo x}` is the words `{echo` and `x}`. A block also needs a statement before it, such as `if`, `fn` or `subshell`.", .bad = "if true {echo x}", .good = "if true { echo x }" },
     .{ .tag = .read_input, .code = "E0119", .title = "Reading input with read", .cause = "dksh has no `read` command: functions give the input as a value. input(prompt) reads one line (null at the end), readLines() all of them, term.readPassword() without showing it.", .bad = "read -p \"Name? \" name", .good = "var name = input(\"Name? \")" },
     .{ .tag = .slash_comment, .code = "E0120", .title = "A // comment", .cause = "A comment starts with #. `//` is not one in dksh.", .bad = "var n = 1 // one", .good = "var n = 1 # one" },
+    .{ .tag = .reserved_name, .code = "E0121", .title = "A keyword or value used as a name", .cause = "A keyword (`if`, `for`, `fn`, ...) or one of `true`, `false` and `null` cannot name a variable, function, class, enum, parameter or import. Words such as `in`, `as`, `else`, `catch`, `test` and `orelse` are allowed.", .bad = "var if = 1", .good = "var if_ = 1" },
+    .{ .tag = .space_before_paren, .code = "E0122", .title = "A space before the parenthesis of a call", .cause = "A call is written `name(args)` with no space. With a space, `print (x)` is a command named print with the word `(x`, which is not a call. To pass the text, quote it: `echo \"(x)\"`.", .bad = "var x = 1\nprint (x)", .good = "var x = 1\nprint(x)" },
+    .{ .tag = .group_hidden, .code = "E0123", .title = "A variable that hides a built-in group", .cause = "A variable called `path`, `json`, `time` and the like takes the place of the group of that name, so `path.base(x)` no longer calls the built-in function: it reads a field of your variable, or fails. It is a warning, since the variable may be a map with that field. The check runs before anything does.", .bad = "var path = \"/a/b\"\nprint(path.base(path))", .good = "var file = \"/a/b\"\nprint(path.base(file))" },
+    .{ .tag = .map_in_arm, .code = "E0124", .title = "A map as a switch arm", .cause = "After `=>` a `{` opens a block, so `1 => {a: 1}` is a block with the statement `a: 1`. Write a map in parentheses.", .bad = "print(switch (1) { 1 => {a: 1}, else => null })", .good = "print(switch (1) { 1 => ({a: 1}), else => null })" },
+    .{ .tag = .substitution_statements, .code = "E0125", .title = "Several statements inside $( )", .cause = "`$( )` holds one command, or commands joined by `|`, `&&` or `||`. A `;` or a new line starts a second statement, which it cannot hold. Put the statements in a function and call that.", .bad = "var s = $(echo a; echo b)", .good = "fn both() { echo a; echo b }\nvar s = $(both)" },
 };

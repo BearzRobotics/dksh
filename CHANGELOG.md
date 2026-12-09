@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **`examples/tetris/`: Tetris written in dksh** (installed to `share/dksh/examples/tetris`). It draws kitty pictures on a terminal that shows them (each block is sent once, then placed), colored cells and box characters on any terminal that can place the cursor, and a line-at-a-time text mode otherwise. SRS rotation and kicks, 7-bag, hold, ghost, lock delay, line-clear flash, levels, high score in `$XDG_STATE_HOME/dksh/tetris-score`. Options: `--level`, `--seed`, `--start`, `--keys`, `--demo`, `--print-keys`. The rules (`rules.dksh`) and the demo player (`ai.dksh`) have `test` blocks; `tests/interactive/tetris.py` plays it in the fake terminal.
+
+- **The system sets a baseline, your files tune it:** your settings win over `/etc/dksh`, in every case. Whichever of `PS1` and `fn prompt()` was set last is the prompt (before, `prompt()` always won, so a system `prompt()` could not be overridden by a user's `PS1`); `PS2` likewise. `DKSH_COLORS = "+command=33"` changes or adds only the entries named, a plain value replaces them all. `precmd` and `preexec` also run every `precmd_...` and `preexec_...` function in name order, so a system file and your own can each have one. Documented in docs/shell.md, "System baseline, your tuning".
+- **`/etc/dksh/dkshrc.d/`:** the installed `dkshrc.dksh` runs every `*.dksh` there in name order, before your own file. A file with a mistake is named and skipped. `DKSH_SYSCONFDIR` points the system files somewhere else. The folder installs to `share/dksh/dkshrc.d/` with a README and an example.
+- **`df -h |> ...` in a script works with util-core's `df`:** a command that starts a `|>` chain now drops the pure formatting options (`-h`, `--human-readable`, and `-H -k -m -P -B` where a description lists them to drop), as the prompt does. `-T`, `-i` and `--output`, which change the fields, are never dropped: the program's own error is right.
+- Wording: util-core 0.5.0 (23 descriptions) and util-unix 0.7.0 (6) are released; they install to `PREFIX/share/structured/`.
+
+- **A variable that hides a group is reported before anything runs (E0123):** `var path = "x"` followed by `path.base(...)` gave an error only when that line ran, after earlier commands had. It is now a warning where `path.base` is written, in a run, `-n` and the language server. A warning, not an error: names such as `path`, `time` and `json` are natural names for variables, and a variable that is a map may have that field.
+- **Three messages say what is wrong:** a map as a switch arm (`1 => {a: 1}`, E0124: write `({a: 1})`), several statements in `$( )` (`$(a; b)`, E0125: put them in a function), and a bare number as a command (`{ 5 }` in a block arm: "`5` is a number, not a command").
+
+- **An empty `NO_COLOR` counts as unset everywhere**, as no-color.org says; a non-empty one turns colors off at the prompt line, in messages, tables and `term.style` alike. This was already how the shell behaved; the documentation said the prompt treated an empty one differently, and now a test keeps all of it the same.
+
+- **`trap(15, fn)` takes a signal number** as `kill(pid, 15)` does, not only a name or a number written as a string.
+
+- **`print(obj)`, `printErr`, `write` and `"${obj}"` call a class's `toString()`**, as `str(obj)` did. Objects inside a list or map still show as `<Name object>`.
+
+- **`print (x)` says what is wrong (E0122):** a space before `(` makes `print` a command. The message gives the call to write, `print(x)`, and says to quote the text if a command was meant.
+
+- **A keyword, `true`, `false` or `null` cannot be a name (E0121):** `var if = 1` and `fn true() { }` were accepted and only failed when the name was used. Now the declaration is the error, in a run, `-n` and the language server. `in`, `as`, `else`, `catch`, `finally`, `extends`, `pub`, `test` and `orelse` stay usable as names.
+
 - In the help pager a search line takes every character as text (`q`, `n`, space, `/`); Esc, Ctrl-G or Ctrl-C cancel it and stay on the page, and Esc or `q` leave the screen. `ui.input` cancels on Ctrl-G and takes a `ctrlC` setting.
 
 - **`help` is colored and scrolls like `less`.** Code in a page (signatures,

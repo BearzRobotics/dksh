@@ -164,6 +164,61 @@ if (env.NO_COLOR == null && !contains(capture(command ls --help).out, "--json"))
 A variable that holds a function is called like one. `command ls` runs the
 program itself.
 
+### System baseline, your tuning
+
+A system (or a distribution) sets a baseline in `/etc/dksh/`, and you tune it in
+your own `dkshrc.dksh`. The rule is that **your settings win**, because your file
+is read after the system's. What that means for each thing a startup file can set:
+
+| What | The system sets it | When you set it too |
+|---|---|---|
+| prompt: `PS1`, `PS2`, `fn prompt()` | any of them | whichever was set **last** wins, however each is written: the system's `PS1` loses to your `prompt()`, and your `PS1` loses to a `prompt()` you define after it. Assigning at the prompt counts too |
+| `DKSH_COLORS` | `env.DKSH_COLORS = "command=32:..."` | a plain value replaces the whole setting; a value that starts with `+` changes or adds only the entries it names |
+| `env.PATH`, other variables | `env.PATH = "/opt/x/bin:${env.PATH}"` | the last assignment wins; build on the old value to keep the system's part |
+| `fn precmd()`, `fn preexec(cmd)` | one function each | yours **replaces** it. To have both, give each a suffix: `precmd_10_title` (system) and `precmd_50_timer` (yours). The hook runs `precmd`, then every `precmd_...` in name order. `preexec` works the same |
+| `complete_NAME` functions | a function per command | yours replaces it; a function that returns `null` leaves the choice to the usual completion |
+| description files (`structured/NAME.json`) | in the system data directory | a file in `$XDG_DATA_HOME/dksh/structured/` is used instead of the system's of the same name (see "Structured data at the prompt") |
+| `DKSH_TABLES` | `env.DKSH_TABLES = "off"` | the last assignment wins |
+| functions and variables | any | the last definition wins |
+
+The order is: `/etc/dksh/profile.dksh` and your `profile.dksh` for a login shell, then
+`/etc/dksh/dkshrc.dksh`, its drop-ins from `/etc/dksh/dkshrc.d/`, and last your
+own `dkshrc.dksh`. Profiles are for login shells and set `env`; the dkshrc files
+are for interactive shells.
+
+**`/etc/dksh/dkshrc.d/`.** The `dkshrc.dksh` that dksh installs runs every `*.dksh`
+file in `dkshrc.d` next to it, in name order (`10-colors.dksh` before
+`20-prompt.dksh`), before your own file. A distribution adds one file per topic
+instead of editing `dkshrc.dksh`. The files share the global scope, as `source`
+does, so what one defines the next one and your own file can use. A file with
+a mistake is reported with its name and skipped; the others still load. Files
+that do not end in `.dksh` are ignored. `DKSH_SYSCONFDIR` names another
+directory in place of `/etc/dksh`, which is how the examples here are tested.
+
+A system baseline in `/etc/dksh/dkshrc.d/10-colors.dksh`:
+
+```dksh skip=startup-file
+env.DKSH_COLORS = "command=36:stage=35:error=1;31"
+env.PS1 = '\u@\h \w \$ '
+```
+
+and your tuning in `~/.config/dksh/dkshrc.dksh`, changing one color and not the
+rest, and replacing the prompt:
+
+```dksh skip=startup-file
+env.DKSH_COLORS = "+command=33"            # command=36 becomes command=33, the rest stays
+fn prompt() { return "${path.short(cwd())} > " }   # set after the system's PS1: this one wins
+```
+
+To add to a hook instead of replacing it, give yours a suffix; the system's
+`precmd` (or `precmd_10_title`) still runs:
+
+```dksh skip=startup-file
+fn precmd_50_timer() {
+    if (started != null) { printErr("took ${time.now() - started}s"); started = null }
+}
+```
+
 ## The prompt
 
 dksh offers two ways to set the prompt, and you can mix them.
@@ -217,7 +272,8 @@ output. If the template cannot be evaluated (an undefined name, a syntax
 error), dksh prints one error and shows the template as it is, so you always
 get a prompt.
 
-**2. A `prompt()` function.** If you define `fn prompt()`, it wins over `PS1`.
+**2. A `prompt()` function.** If you define `fn prompt()`, it is the prompt unless a `PS1` was set after it
+(whichever is set last wins; see "System baseline, your tuning").
 It returns the whole prompt string and may use any code. Escape sequences in
 the returned string take no width. Use `term.expandPrompt()` inside it to reuse the
 escapes:
@@ -321,15 +377,21 @@ follows the cursor in grey; Right, End or Ctrl-E accepts it.
 | `$variables` | cyan |
 | comments | grey |
 
-Error messages, warnings and tables are colored too. `NO_COLOR` set to
-something (at the prompt, to anything at all) or `TERM=dumb` turns every color
-off, and `NO_COLOR` wins over `DKSH_COLORS`.
+Error messages, warnings and tables are colored too. `NO_COLOR` set to a
+value that is not empty, or `TERM=dumb`, turns every color off, at the prompt
+and in messages, tables and `term.style` alike. An empty `NO_COLOR` counts as
+unset, as no-color.org says. `NO_COLOR` wins over `DKSH_COLORS`.
 
 `DKSH_COLORS` changes the colors, the way `LS_COLORS` does for `ls`:
 
 ```dksh
 env.DKSH_COLORS = "command=32:stage=35:missing=31:keyword=34:string=33"
 ```
+
+A value that starts with `+` keeps the entries already set and changes or adds
+only the ones named: `env.DKSH_COLORS = "+command=33"`. A system file sets a
+baseline this way and your own file tunes it; a value without the `+` replaces
+everything.
 
 | Name | Colors | Usually |
 |---|---|---|
@@ -564,9 +626,11 @@ that print JSON, for `pip`, `npm`, `docker`, `ffprobe`, `sensors`, `ethtool`,
 says which give a table at the prompt and which were written from the manual
 without being run.
 
-util-core and util-unix ship descriptions for their own commands (`ls`, `df`,
-`du`, `stat`, `find`, `cp`, `id`, `uname` and more) with the programs. Until
-you install them, those commands give lines, and examples such as
+util-core (0.5.0 and later, 23 descriptions: `ls`, `df`, `du`, `stat`, `find`,
+`cp` and more) and util-unix (0.7.0 and later, 6: `chgrp`, `chmod`, `chown`,
+`id`, `uname`, `who`) ship descriptions for their own commands. They install to
+`PREFIX/share/structured/`, which dksh reads through `XDG_DATA_DIRS`. Until you
+install those versions, the commands give lines, and examples such as
 `ls |> where(.size > 1024)` do not work.
 
 Programs that have **no** JSON output cannot have a description: `ps`, `ss`,
@@ -994,8 +1058,9 @@ dksh reads these. Anything else is for the programs it starts.
 | `TZ` | the time zone for `time` functions (otherwise `/etc/localtime`) |
 | `PWD`, `OLDPWD` | set by `cd`; `cd -` uses `OLDPWD` |
 | `PS1`, `PS2`, `PROMPT_DIRTRIM` | the prompt (see [The prompt](#the-prompt)) |
-| `NO_COLOR` | no colors anywhere. At the prompt any value does it, even an empty one; in messages and tables an empty value is ignored |
-| `DKSH_COLORS` | colors, as `name=SGR:name=SGR` |
+| `NO_COLOR` | no colors anywhere, when it is not empty; an empty value counts as unset |
+| `DKSH_COLORS` | colors, as `name=SGR:name=SGR`; a leading `+` adds to the ones set |
+| `DKSH_SYSCONFDIR` | where the system files are, instead of `/etc/dksh` |
 | `DKSH_TABLES` | `off`: no tables at the prompt |
 | `DKSH_TERM_LEVEL` | `screen` or `text`: lower the terminal level |
 | `DKSH_COMPLETE_HELP` | `off`: Tab never runs a program's `--help` |

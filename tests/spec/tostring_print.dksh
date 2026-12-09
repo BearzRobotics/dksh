@@ -1,0 +1,20 @@
+class P {
+    var name = "ann"
+    fn toString() { return "P(${self.name})" }
+}
+class Q { var n = 1 }
+class Bad { fn toString() { return 5 } }
+class Loop { fn toString() { return "L:" + str(self) } }
+var p = P()
+print(p)
+print("is ${p}", p, 1)
+print("w:${p:8s}|")
+write(p)
+write("\n")
+printErr(p)
+print(str(p), [p], {k: p})
+print(Q())
+try { print(Bad()) } catch (e) { print("caught:", e.message) }
+try { print(Loop()) } catch (e) { print("loop caught:", len(e.message) > 0) }
+fn show(x) { return "${x}" }
+print(show(p))

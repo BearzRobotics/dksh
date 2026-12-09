@@ -6,6 +6,10 @@
 //! Whatever else the variable holds is ignored, so it cannot send the terminal
 //! any other sequence. An empty value means no color. `NO_COLOR` is checked by
 //! the callers and turns all of it off.
+//!
+//! Assigning `env.DKSH_COLORS = "+command=33"` (a leading `+`) keeps the entries
+//! already there and changes or adds the ones given; any other value replaces
+//! them. The merge is done where `env` is assigned, in the interpreter.
 
 const std = @import("std");
 
@@ -65,7 +69,9 @@ fn valid(code: []const u8) bool {
 /// entry wins. Empty: leave it uncolored.
 pub fn of(setting: []const u8, item: Item) []const u8 {
     var found = item.usual();
-    var entries = std.mem.splitScalar(u8, setting, ':');
+    // A leading `+` means "on top of the others"; in a value that came from
+    // the environment there is nothing under it but the usual colors.
+    var entries = std.mem.splitScalar(u8, if (setting.len > 0 and setting[0] == '+') setting[1..] else setting, ':');
     while (entries.next()) |entry| {
         const equals = std.mem.indexOfScalar(u8, entry, '=') orelse continue;
         if (!std.mem.eql(u8, entry[0..equals], @tagName(item))) continue;
@@ -82,5 +88,6 @@ test "only SGR parameters get through" {
     try t.expectEqualStrings("", of("command=", .command));
     try t.expectEqualStrings("7", of("command=1:command=7", .command));
     try t.expectEqualStrings("1;31", of("error=\x1b]0;x\x07:error=31m\x1b[2J:error=red", .@"error"));
+    try t.expectEqualStrings("33", of("+command=33", .command));
     try t.expectEqualStrings("32", of("commands=1:command:=:command=1111111111111111111111111111111111111111111111111", .command));
 }

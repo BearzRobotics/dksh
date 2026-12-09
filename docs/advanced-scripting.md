@@ -1548,7 +1548,7 @@ error[E0116]: `var` cannot follow `&&` or `||`, which join commands and calls; w
 | `echo $list` | a list is not one word | `echo @list` |
 | `make \|\| ok = false` | an assignment cannot follow `\|\|` (E0116) | `if ! make { ok = false }` |
 | `x + 1` as a statement | a name first means a command | `var y = x + 1` |
-| `print (x)` with a space | `print` is read as a command: a syntax error | `print(x)` |
+| `print (x)` with a space | `print` is read as a command (E0122) | `print(x)` |
 | `export X=1` | no such command | `env.X = "1"` |
 | `$?`, `$1`, `$@` | not in dksh | `status(cmd)`, `args[0]`, `args` |
 | `a \|> f \| sort` | a `\|>` chain cannot continue with `\|` | `a \|> f \|> sort` |

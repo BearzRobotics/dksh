@@ -289,10 +289,22 @@ pub fn variableCommand(argv: []const []const u8) Hint {
     return .{ .code = .command_not_found, .text = mem.print("{s}; to show a value write `print(...)`, to change the variable write `{s} = ...`", .{ lead, name }) };
 }
 
+/// `5`, `-2`, `3.5`: a word that is a number.
+fn isNumber(w: []const u8) bool {
+    var i: usize = 0;
+    if (i < w.len and w[i] == '-') i += 1;
+    if (i >= w.len or !std.ascii.isDigit(w[i])) return false;
+    while (i < w.len and (std.ascii.isDigit(w[i]) or w[i] == '.' or w[i] == '_')) i += 1;
+    return i == w.len;
+}
+
 pub fn missingCommand(argv: []const []const u8, functions: []const []const u8, path: []const u8, loop: bool) Hint {
     if (bashBuiltin(argv)) |h| return h;
     if (std.mem.eql(u8, argv[0], "read")) return read(argv, loop);
     const name = argv[0];
+    if (isNumber(name)) {
+        return .{ .code = .command_not_found, .text = mem.print("`{s}` is a number, not a command; to show a value write `print({s})`, and a switch arm gives its value without braces: `pattern => {s}`", .{ name, name, name }) };
+    }
     if (argv.len > 2 and isName(name) and (std.mem.eql(u8, argv[1], "==") or std.mem.eql(u8, argv[1], "!="))) {
         return .{ .code = .command_not_found, .text = mem.print("to compare values, put the condition in parentheses: `if ({s} {s} ...) {{ }}`", .{ name, argv[1] }) };
     }
@@ -353,7 +365,10 @@ test "codes are never reused" {
         .{ "E0015", "jump_outside_loop" },    .{ "E0115", "command_in_condition" },
         .{ "E0116", "jump_as_command" },      .{ "E0117", "compare_as_redirect" },
         .{ "E0118", "brace_block" },          .{ "E0119", "read_input" },
-        .{ "E0120", "slash_comment" },
+        .{ "E0120", "slash_comment" },    .{ "E0121", "reserved_name" },
+        .{ "E0122", "space_before_paren" },
+        .{ "E0123", "group_hidden" },
+        .{ "E0124", "map_in_arm" },          .{ "E0125", "substitution_statements" },
     };
     for (given, 0..) |g, i| {
         for (given[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, g[0], other[0]));

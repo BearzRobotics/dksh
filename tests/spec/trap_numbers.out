@@ -1,0 +1,9 @@
+["TERM", "TERM", "TERM", "TERM"]
+usr1 via 10: USR1
+usr1 via 10: USR1
+KILL cannot be trapped
+STOP cannot be trapped
+signal number out of range: 0
+signal number out of range: 99
+unknown signal: NOPE
+a signal is a name or a number, got float

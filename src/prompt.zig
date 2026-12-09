@@ -16,6 +16,7 @@ const editor = @import("editor.zig");
 const jobs = @import("jobs.zig");
 const ast = @import("ast.zig");
 const Interp = @import("interp.zig").Interp;
+const value_mod = @import("value.zig");
 
 pub const version = @import("build_options").version;
 
@@ -234,10 +235,80 @@ pub fn render(ip: *Interp, text: []const u8) []const u8 {
     return out;
 }
 
-/// The template for PS1/PS2: a global variable wins over the environment.
-pub fn template(ip: *Interp, name: []const u8) ?[]const u8 {
+// ----------------------------------------------------------------- layers
+//
+// A prompt can be set three ways: `fn prompt()` (or `var prompt = fn ...`), a
+// variable `PS1`, and `env.PS1`; `PS2` two (variable and `env`). Whichever was
+// set last wins, so a system file can set a baseline and the user's own file,
+// read after it, overrides it, however each one is written. The interpreter
+// calls `touch` when a name is assigned or declared; the number it stamps is
+// the order. A `PS1` that the program was started with has no stamp and loses to
+// anything set since. `fn prompt()` counts where the declaration stands in the
+// file, not where the interpreter makes functions ready.
+
+var counter: u64 = 0;
+var stamp_ps1_env: u64 = 0;
+var stamp_ps1_var: u64 = 0;
+var stamp_ps2_env: u64 = 0;
+var stamp_ps2_var: u64 = 0;
+var stamp_fn: u64 = 0;
+
+fn next() u64 {
+    counter += 1;
+    return counter;
+}
+
+/// A variable or function called `name` was declared or assigned.
+pub fn touch(name: []const u8) void {
+    if (std.mem.eql(u8, name, "PS1")) stamp_ps1_var = next() else if (std.mem.eql(u8, name, "PS2")) stamp_ps2_var = next() else if (std.mem.eql(u8, name, "prompt")) stamp_fn = next();
+}
+
+/// `env.PS1` or `env.PS2` was assigned.
+pub fn touchEnv(name: []const u8) void {
+    if (std.mem.eql(u8, name, "PS1")) stamp_ps1_env = next() else if (std.mem.eql(u8, name, "PS2")) stamp_ps2_env = next();
+}
+
+fn globalText(ip: *Interp, name: []const u8) ?[]const u8 {
     if (ip.globals.lookup(name)) |slot| {
         if (slot.value == .str) return slot.value.str;
     }
-    return envStr(ip, name);
+    return null;
+}
+
+/// How the prompt is made.
+pub const Choice = union(enum) {
+    function: *value_mod.Func,
+    template: []const u8,
+    none,
+};
+
+/// The setting of the prompt that was made last.
+pub fn choice(ip: *Interp) Choice {
+    var best: Choice = .none;
+    var best_stamp: u64 = 0;
+    var found = false;
+    if (envStr(ip, "PS1")) |t| {
+        best = .{ .template = t };
+        best_stamp = stamp_ps1_env;
+        found = true;
+    }
+    if (globalText(ip, "PS1")) |t| {
+        if (!found or stamp_ps1_var >= best_stamp) {
+            best = .{ .template = t };
+            best_stamp = stamp_ps1_var;
+            found = true;
+        }
+    }
+    if (ip.globals.lookup("prompt")) |slot| {
+        if (slot.value == .func and (!found or stamp_fn >= best_stamp)) best = .{ .function = slot.value.func };
+    }
+    return best;
+}
+
+/// The template for PS2: the variable or `env`, whichever was set last.
+pub fn template(ip: *Interp, name: []const u8) ?[]const u8 {
+    const e = envStr(ip, name);
+    const g = globalText(ip, name);
+    if (g != null and (e == null or stamp_ps2_var >= stamp_ps2_env)) return g;
+    return e;
 }
