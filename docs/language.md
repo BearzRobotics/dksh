@@ -110,7 +110,9 @@ if (a < b) { print("block") } print("no separator needed after }")
 - Names are letters, digits and `_`, not starting with a digit.
 - Keywords that cannot be used as a name: `var const if while for fn class
   return break continue try import subshell yield enum switch defer`. `true`,
-  `false` and `null` are literals. The words `else in extends catch finally as
+  `false` and `null` are literals and cannot be names either. Declaring one as
+  a variable, constant, function, class, enum, parameter, loop variable, caught
+  error or import name is error E0121, found before anything runs. The words `else in extends catch finally as
   pub test orelse` are special only where the grammar expects them, so they
   are allowed as names.
 - Source is UTF-8. A NUL byte in a script is an error.
@@ -1561,6 +1563,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0118` | Braces without spaces, or a lone block |
 | `E0119` | Reading input with read |
 | `E0120` | A // comment |
+| `E0121` | A keyword or value used as a name |
 
 ### try / catch / finally
 

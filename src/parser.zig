@@ -230,6 +230,33 @@ pub const Parser = struct {
         return false;
     }
 
+    /// Words that name no variable, function, class or parameter: the keywords
+    /// and the three literals.
+    fn isReserved(name: []const u8) bool {
+        if (isKeyword(name)) return true;
+        for ([_][]const u8{ "true", "false", "null" }) |k| if (std.mem.eql(u8, k, name)) return true;
+        return false;
+    }
+
+    /// A name being given to something: it must not be a keyword or a literal.
+    fn checkName(p: *Parser, where: usize, name: []const u8) ParseError!void {
+        if (!isReserved(name)) return;
+        const err = if (isKeyword(name))
+            p.fail(where, "`{s}` is a keyword and cannot be used as a name; write `{s}_` or another name", .{ name, name })
+        else
+            p.fail(where, "`{s}` is a value and cannot be used as a name; write `{s}_` or another name", .{ name, name });
+        diag.code = .reserved_name;
+        return err;
+    }
+
+    /// Read the name of a declaration.
+    fn declName(p: *Parser, what: []const u8) ParseError![]const u8 {
+        const where = p.pos;
+        const name = p.readIdent() orelse return p.fail(where, "expected {s}", .{what});
+        try p.checkName(where, name);
+        return name;
+    }
+
     fn newExpr(p: *Parser, start: usize, kind: Expr.Kind) *Expr {
         const e = mem.gpa.create(Expr) catch oom();
         e.* = .{ .span = p.span(start), .kind = kind };
@@ -821,7 +848,7 @@ pub const Parser = struct {
         p.skipWs();
         while (p.peekc() != ']') {
             const at_name = p.pos;
-            const name = p.readIdent() orelse return p.fail(p.pos, "expected a variable name", .{});
+            const name = try p.declName("a variable name");
             for (names.items) |other| {
                 if (!std.mem.eql(u8, name, "_") and std.mem.eql(u8, other, name)) return p.fail(at_name, "`{s}` is listed twice", .{name});
             }
@@ -847,7 +874,7 @@ pub const Parser = struct {
         p.pos += if (is_const) 5 else 3;
         p.skipWs();
         if (p.peekc() == '[') return p.parseUnpack(start, is_const);
-        const name = p.readIdent() orelse return p.fail(p.pos, "expected a variable name", .{});
+        const name = try p.declName("a variable name");
         try p.expectEquals();
         const init_expr = try p.parseExpr();
         p.declare(name);
@@ -970,6 +997,7 @@ pub const Parser = struct {
             p.skipWs();
             if (p.peekIdent()) |kw| {
                 if (std.mem.eql(u8, kw, "in") and !isKeyword(id)) {
+                    try p.checkName(save, id);
                     p.pos += 2;
                     const iter = try p.parseExpr();
                     p.skipWs();
@@ -1039,7 +1067,7 @@ pub const Parser = struct {
             p.skipWs();
             const rest = p.startsWith("...");
             if (rest) p.pos += 3;
-            const name = p.readIdent() orelse return p.fail(p.pos, "expected a parameter name", .{});
+            const name = try p.declName("a parameter name");
             p.skipWs();
             var def: ?*Expr = null;
             if (p.peekc() == '=') {
@@ -1109,7 +1137,7 @@ pub const Parser = struct {
         const start = p.pos;
         p.pos += 2;
         p.skipWs();
-        const name = p.readIdent() orelse return p.fail(p.pos, "expected a function name", .{});
+        const name = try p.declName("a function name");
         p.declare(name);
         const d = try p.parseFnRest(start, name, false);
         return .{ .span = p.span(start), .kind = .{ .fn_decl = d } };
@@ -1119,7 +1147,7 @@ pub const Parser = struct {
         const start = p.pos;
         p.pos += 5;
         p.skipWs();
-        const name = p.readIdent() orelse return p.fail(p.pos, "expected a class name", .{});
+        const name = try p.declName("a class name");
         p.declare(name);
         p.skipWs();
         var parent: ?[]const u8 = null;
@@ -1169,7 +1197,7 @@ pub const Parser = struct {
         const start = p.pos;
         p.pos += 4;
         p.skipWs();
-        const name = p.readIdent() orelse return p.fail(p.pos, "expected an enum name", .{});
+        const name = try p.declName("an enum name");
         p.declare(name);
         p.skipNewlines();
         const open = p.pos;
@@ -1391,7 +1419,7 @@ pub const Parser = struct {
             try p.expect('(');
             p.nest += 1;
             p.skipWs();
-            const name = p.readIdent() orelse return p.fail(p.pos, "expected a name for the error", .{});
+            const name = try p.declName("a name for the error");
             p.skipWs();
             var class: ?*Expr = null;
             if (p.peekc() == ':') {
@@ -1441,7 +1469,7 @@ pub const Parser = struct {
         const kw = p.readIdent() orelse return p.fail(p.pos, "expected `as` after import path", .{});
         if (!std.mem.eql(u8, kw, "as")) return p.fail(p.pos - kw.len, "expected `as` after import path", .{});
         p.skipWs();
-        const alias = p.readIdent() orelse return p.fail(p.pos, "expected a name after `as`", .{});
+        const alias = try p.declName("a name after `as`");
         p.declare(alias);
         return .{ .span = p.span(start), .kind = .{ .import = .{ .path = path, .alias = alias } } };
     }

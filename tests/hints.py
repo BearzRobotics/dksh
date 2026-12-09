@@ -92,6 +92,19 @@ CASES = [
     ('read -s pw', "E0119", "`var pw = term.readPassword()`", 'var pw = "x"'),
     ('while read -r row { }', "E0119", "`for (row in readLines()) { }`", 'for (row in readLines()) { }'),
     ('var n = 1 // one', "E0120", "", 'var n = 1 # one'),
+    # reserved names
+    ('var if = 1', "E0121", "`if_`", 'var if_ = 1'),
+    ('const while = 2', "E0121", "`while_`", 'const while_ = 2'),
+    ('var true = 1', "E0121", "`true_`", 'var true_ = 1'),
+    ('var null = 1', "E0121", "`null_`", 'var null_ = 1'),
+    ('fn for() { }', "E0121", "`for_`", 'fn for_() { }'),
+    ('class fn { }', "E0121", "`fn_`", 'class fn_ { }'),
+    ('enum switch { a }', "E0121", "`switch_`", 'enum switch_ { a }'),
+    ('fn f(return) { }', "E0121", "`return_`", 'fn f(return_) { }'),
+    ('var [a, defer] = [1, 2]', "E0121", "`defer_`", 'var [a, defer_] = [1, 2]'),
+    ('for (false in [1]) { }', "E0121", "`false_`", 'for (false_ in [1]) { }'),
+    ('try { } catch (try) { }', "E0121", "`try_`", 'try { } catch (try_) { }'),
+    ('import "x" as import', "E0121", "`import_`", 'var import_ = 1'),
     ('set -u', "E0109", "`set` takes -e and +e", 'set +e'),
     ("alias ll='ls -d'\nll /", "E0109", "`fn ll(...args) { ls -d @args }`", 'fn ll(...args) { ls -d @args }\nll /'),
     ("alias ls='ls -d'\nls /", "E0109", "`fn ls(...args) { command ls -d @args }`", 'fn ls(...args) { command ls -d @args }\nls /'),
@@ -123,6 +136,7 @@ QUIET = [
     "echo '$1' '$@' '`x`'", 'echo "a `quoted` word"', 'var user = 1\necho user name',
     'echo a$', 'echo hi &> out.txt', 'cat <<< hi', 'var x = 1 << 2\nprint(x)',
     'var ls = 1\nls /', 'var date = 1\ndate +%s > /dev/null',
+    'var in = 1\nvar as = 2\nvar else = 3\nvar catch = 4\nvar test = 5\nvar pub = 6\nvar orelse = 7\nvar extends = 8\nvar finally = 9\nprint(in + as)',
 ]
 NO_HINT = ['zzqqxx_nothing', 'print(qqqqzzzz)', 'var abc = 1\nvar abd = 1\nprint(abe)']
 

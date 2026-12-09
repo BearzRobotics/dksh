@@ -169,6 +169,8 @@ def diagnostics():
 
     r, d = ask('x=1\n')
     check("parse error has a code", d[0] and d[0][0].get("code") == "E0003", d)
+    r, d = ask("var if = 1\n")
+    check("a keyword as a name has a code", d[0] and d[0][0].get("code") == "E0121", d)
     r, d = ask("function f() { }\n")
     check("help lines come along", d[0] and "help:" in d[0][0]["message"], d)
 

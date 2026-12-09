@@ -317,6 +317,7 @@ pub const Code = enum {
     brace_block,
     read_input,
     slash_comment,
+    reserved_name,
 };
 
 /// What `--explain CODE` prints. The tests run both examples.
@@ -367,4 +368,5 @@ pub const codes = [_]Explain{
     .{ .tag = .brace_block, .code = "E0118", .title = "Braces without spaces, or a lone block", .cause = "In a command `{` and `}` are ordinary text unless they stand apart, so `{echo x}` is the words `{echo` and `x}`. A block also needs a statement before it, such as `if`, `fn` or `subshell`.", .bad = "if true {echo x}", .good = "if true { echo x }" },
     .{ .tag = .read_input, .code = "E0119", .title = "Reading input with read", .cause = "dksh has no `read` command: functions give the input as a value. input(prompt) reads one line (null at the end), readLines() all of them, term.readPassword() without showing it.", .bad = "read -p \"Name? \" name", .good = "var name = input(\"Name? \")" },
     .{ .tag = .slash_comment, .code = "E0120", .title = "A // comment", .cause = "A comment starts with #. `//` is not one in dksh.", .bad = "var n = 1 // one", .good = "var n = 1 # one" },
+    .{ .tag = .reserved_name, .code = "E0121", .title = "A keyword or value used as a name", .cause = "A keyword (`if`, `for`, `fn`, ...) or one of `true`, `false` and `null` cannot name a variable, function, class, enum, parameter or import. Words such as `in`, `as`, `else`, `catch`, `test` and `orelse` are allowed.", .bad = "var if = 1", .good = "var if_ = 1" },
 };
