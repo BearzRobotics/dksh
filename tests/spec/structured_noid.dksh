@@ -1,0 +1,8 @@
+# A description without `identify` is used without asking the program for --help.
+const here = cwd() + "/structured.d"
+env.PATH = here + "/bin:" + env.PATH
+env.XDG_DATA_HOME = here + "/data"
+env.XDG_DATA_DIRS = here + "/nodata"
+
+dkt-noid |> map(.n) |> to("json")
+dkt-noid |> count

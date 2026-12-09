@@ -739,6 +739,12 @@ print(web)
 ["ssh", "http"]
 ```
 
+`identify` is optional. It is text that `ports --help` must contain, so that a
+different program called `ports` is never given `--json`. Without it nothing is
+checked, which is fine for a file you wrote for your own machine; files for
+system-wide use should keep it. A file that has a mistake in it is ignored, and
+dksh says which file and why, once.
+
 `records_key` says the list is inside an object. Programs with subcommands
 (`docker ps`, `systemctl list-units`) use `subcommands`. The whole format is in
 [dksh-descriptions](manpages/dksh-descriptions.md).

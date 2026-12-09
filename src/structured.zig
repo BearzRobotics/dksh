@@ -364,7 +364,10 @@ fn key(m: *value.Map, sub: ?Value, name: []const u8) ?Value {
 
 fn readFile(file: []const u8) ?[]const u8 {
     if (sys.kindOf(mem.gpa, file) != .file) return null;
-    const fd = sys.open(mem.gpa, file, .{ .CLOEXEC = true }, 0) catch return null;
+    const fd = sys.open(mem.gpa, file, .{ .CLOEXEC = true }, 0) catch {
+        warn(file, "cannot be read");
+        return null;
+    };
     defer sys.close(fd);
     const buf = mem.gpa.alloc(u8, 64 * 1024) catch @panic("out of memory");
     var n: usize = 0;
@@ -415,9 +418,14 @@ pub fn describe(ip: *Interp, argv: []const []const u8, path: []const u8) ?Descri
             warn(file, "\"command\" does not match the file name");
             continue;
         }
-        const identify = stringList(m.get("identify")) orelse {
-            warn(file, "\"identify\" must be a list of strings");
-            continue;
+        // Without `identify` nothing is checked: the file says it fits.
+        const identify: []const []const u8 = blk: {
+            const v = m.get("identify") orelse break :blk &.{};
+            if (v == .array and v.array.items.items.len == 0) break :blk &.{};
+            break :blk stringList(v) orelse {
+                warn(file, "\"identify\" must be a list of strings");
+                continue;
+            };
         };
         var subs = m.get("subcommands");
         if (subs != null and subs.? != .map) {
@@ -430,6 +438,7 @@ pub fn describe(ip: *Interp, argv: []const []const u8, path: []const u8) ?Descri
         for (probes.items) |p| {
             if (std.mem.eql(u8, p.key, probe)) ok = p.ok;
         }
+        if (ok == null and identify.len == 0) ok = true;
         if (ok == null) {
             const help = helpText(ip, path);
             var all = help != null;
@@ -1269,6 +1278,15 @@ pub fn promptDescription(ip: *Interp, argv: []const []const u8, path: []const u8
     const args = tableArguments(name, d, argv[1..]) orelse return null;
     const kept = std.mem.concat(mem.gpa, []const u8, &.{ argv[0..1], args }) catch @panic("out of memory");
     return .{ .desc = d, .argv = withJson(d, kept) };
+}
+
+test "every shipped description says how to recognise its program" {
+    var failure: json.Failure = undefined;
+    for (shipped) |d| {
+        const doc = json.parse(d[1], &failure) orelse return error.TestUnexpectedResult;
+        const id = doc.map.get("identify") orelse return error.TestUnexpectedResult;
+        try std.testing.expect(id == .array and id.array.items.items.len > 0);
+    }
 }
 
 test "which command lines become tables" {

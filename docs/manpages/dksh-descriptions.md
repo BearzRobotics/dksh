@@ -54,15 +54,15 @@ must equal it.
 
 # OPTIONS
 
-Required keys: `version` (always `1`), `command`, `identify`, and at least one
-of `json_args`, `json_in_args` or `subcommands`. A file that identifies the
-program and gives none of those three turns description off for the program.
+Required keys: `version` (always `1`), `command`, and at least one of
+`json_args`, `json_in_args` or `subcommands`. `identify` is optional. A file that
+gives none of those three turns description off for the program.
 
 | Key | Meaning |
 |---|---|
 | `version` | must be `1` |
 | `command` | the program's name, as in the file name |
-| `identify` | text that `NAME --help` must contain, so that another program of the same name is not given options it does not know |
+| `identify` | optional: text that `NAME --help` must contain, so that another program of the same name is not given options it does not know. Without it nothing is checked |
 | `json_args` | the arguments that turn JSON on |
 | `json_in_args` | the arguments that make it take records on standard input |
 | `json_in_needs` | options that must then be given, such as `-t` for `cp` |
@@ -91,9 +91,11 @@ dksh runs the program with `json_args` added (before your arguments, or after
 them with `json_args_at: "end"`). The program must write one JSON object per
 line, one array, or an object holding the array (`records_key`).
 
-`identify` is checked first. dksh runs `NAME --help` and looks for each text in
-its output, so that a program of the same name that is not the
-one described is never given options it does not know.
+When the file has `identify`, it is checked first. dksh runs `NAME --help` and
+looks for each text in its output, so that a program of the same name that is
+not the one described is never given options it does not know. Without
+`identify` the file is taken to fit, so a file of your own for a program you know
+needs none; the files that come with dksh and with packages should have it.
 
 # OUTPUT
 

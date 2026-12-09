@@ -1197,7 +1197,7 @@ gives lines of text, and the examples above that use `.size` need it.
 |---|---|
 | `version` | must be `1` |
 | `command` | the program's name, as in the file name |
-| `identify` | **required:** text that `NAME --help` must contain, so that another program of the same name is not given options it does not know |
+| `identify` | optional: text that `NAME --help` must contain, so that another program of the same name is not given options it does not know. Without it nothing is checked, so write it when other programs of that name exist |
 | `json_args` | the arguments that turn JSON on |
 | `json_in_args` | the arguments that make it take records on standard input |
 | `json_in_needs` | options that must then be given, such as `-t` for `cp` |

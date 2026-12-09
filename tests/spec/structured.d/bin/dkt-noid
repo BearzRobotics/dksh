@@ -1,0 +1,5 @@
+#!/bin/sh
+# A described program whose description has no identify.
+[ "$1" = "--json" ] || { echo "plain $*"; exit 0; }
+echo '{"n":1}'
+echo '{"n":2}'

@@ -535,8 +535,9 @@ directory is skipped. A file with a mistake in it is ignored with a message.
 
 The format is in [dksh-descriptions](manpages/dksh-descriptions.md) and in the
 language reference. `identify`
-is required: it is text that `NAME --help` must contain, so that another
-program of the same name is not given options it does not know.
+is optional: it is text that `NAME --help` must contain, so that another
+program of the same name is not given options it does not know. Leave it out
+in a file of your own and nothing is checked.
 
 ### Programs that have a description
 
