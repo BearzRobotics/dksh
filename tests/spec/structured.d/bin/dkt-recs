@@ -7,6 +7,6 @@ if [ "$1" = "--help" ]; then
 fi
 [ "$1" = "--json=lines" ] || { echo "plain output $*"; exit 0; }
 echo '{"name":"b.txt","size":2000,"type":"file","path_bytes":"x"}'
-echo '{"name":"a\u001b[31m","size":10,"type":"file"}'
+printf '%s\n' '{"name":"a\u001b[31m","size":10,"type":"file"}'
 echo '{"name":"c","size":null,"type":"dir"}'
 echo '{"name":"total","size":2010,"total":true}'
