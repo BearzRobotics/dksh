@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **`count` and `reduce` use one item at a time** instead of collecting the whole sequence first, so `yes | head -n 50M |> count()` stays small (it needed 5.9 GB) and the producer is closed early. `sortBy`, `groupBy`, `last`, `uniq` and `measure` still hold their input, and `from("csv"/"zsv"/"toml"/"yaml"/"xml")` read the whole text first.
+- **A refused `setpgid` is reported once per session** (a security policy such as SELinux can deny it over ssh): the message names the cause and `DKSH_JOB_WARNING=off` silences it. On hangup the shell also signals each job's processes directly, so jobs end when an ssh session drops.
+- Fixed: the shipped prompt showed `null@host` when `USER` is unset (`su` without `-`, `env -i`); it now asks the system for the name.
+- Found by stress testing on a FenrirOS machine (Linux 7.3.6, dinit, SELinux enforcing): a 30-minute mixed run stayed at about 65 MB; 20 shells sharing one history file kept it intact; 200 background jobs, signal storms, a full disk, a read-only filesystem and tight limits all ended with clean errors.
+
 ## 0.6.0
 
 - **Documentation pass for 0.6.0.** New chapter "Common tasks" in `docs/advanced-scripting.md` (27 how-to entries, every example run by `tests/docs.py`). **`help search WORD...`** finds entries, error codes and those how-to entries by any word (`help search symlink`). Markdown manual pages, installed beside the roff `dksh.1`: `dksh.1.md`, `dksh-language.7.md`, `dksh-scripting.7.md`, `dksh-config.5.md`, and the existing `dksh-terminal.7.md` and `dksh-descriptions.5.md`. `tests/docs.py` checks that `dksh.1` and `dksh.1.md` agree on options, exit statuses and startup files, and that the task headings and `src/tasks.zig` agree.
