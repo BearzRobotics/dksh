@@ -149,6 +149,21 @@ There are no aliases; functions do the same job and take arguments:
 `ll /etc`, `mkcd a/b/c`, `up 2`. What an alias such as `ls='ls --color=auto'`
 does is written `fn ls(...args) { command ls --color=auto @args }`.
 
+A function named `ls` has one cost: a program with a description file shows a
+table when you type it bare, and a function in its place gives the program's own
+text. The `dkshrc.dksh` that dksh installs therefore defines its color for `ls`
+only when `NO_COLOR` is unset and `ls` cannot give records:
+
+```dksh skip=startup-file
+var ls = null
+if (env.NO_COLOR == null && !contains(capture(command ls --help).out, "--json")) {
+    ls = fn(...args) { command ls --color=auto @args }
+}
+```
+
+A variable that holds a function is called like one. `command ls` runs the
+program itself.
+
 ## The prompt
 
 dksh offers two ways to set the prompt, and you can mix them.

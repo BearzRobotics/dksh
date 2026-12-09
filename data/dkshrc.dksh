@@ -6,3 +6,11 @@ fn prompt() {
     const sign = env.USER == "root" ? "#" : ">"
     return "${env.USER}@${sys.hostName()} ${path.short(cwd())} ${sign} "
 }
+
+# Color for GNU ls. Left out when NO_COLOR is set, and when ls can give records
+# (util-core's does): a function named ls would take the table away from a bare
+# `ls` at the prompt. `command ls` always runs the program itself.
+var ls = null
+if (env.NO_COLOR == null && !contains(capture(command ls --help).out, "--json")) {
+    ls = fn(...args) { command ls --color=auto @args }
+}
