@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "lsmem",
+  "identify": ["lsmem [options]", "--json"],
+  "json_args": ["--json", "--bytes"],
+  "records_key": "memory",
+  "columns": ["range", "size", "state", "removable", "block"],
+  "types": {"size": "bytes"},
+  "no_json_options": ["-P", "--pairs", "-r", "--raw", "-h", "--help", "-V", "--version"],
+  "prompt": false
+}

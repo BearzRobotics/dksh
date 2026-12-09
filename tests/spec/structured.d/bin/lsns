@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "$1" = --help ] && exec echo " lsns [options] --json"
+case "$*" in *--json*) echo '{"namespaces":[{"ns":1}]}' ;; *) echo "text: $*" ;; esac

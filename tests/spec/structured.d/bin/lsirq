@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "$1" = --help ] && exec echo " lsirq [options] --json"
+case "$*" in *--json*) echo '{"interrupts":[{"irq":"0"}]}' ;; *) echo "text: $*" ;; esac

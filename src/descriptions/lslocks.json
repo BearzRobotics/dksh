@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "command": "lslocks",
+  "identify": ["lslocks [options]", "--json"],
+  "json_args": ["--json", "--bytes"],
+  "records_key": "locks",
+  "columns": ["command", "pid", "type", "size", "mode", "m", "start", "end", "path"],
+  "types": {"size": "bytes"},
+  "no_json_options": ["-r", "--raw", "-h", "--help", "-V", "--version"],
+  "value_options": ["-p", "--pid", "-o", "--output"],
+  "table_options": ["-p=", "--pid="]
+}

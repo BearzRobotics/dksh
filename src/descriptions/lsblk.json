@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "command": "lsblk",
+  "identify": ["lsblk [options]", "--json"],
+  "json_args": ["--json", "--bytes", "--list"],
+  "records_key": "blockdevices",
+  "columns": ["name", "size", "type", "ro", "mountpoints"],
+  "types": {"size": "bytes"},
+  "no_json_options": ["-P", "--pairs", "-r", "--raw", "-h", "--help", "-V", "--version"],
+  "value_options": ["-o", "--output", "-x", "--sort", "-e", "--exclude", "-I", "--include"],
+  "prompt": false
+}

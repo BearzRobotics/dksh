@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "command": "systemctl",
+  "identify": ["systemctl [OPTIONS...] COMMAND", "--output=STRING"],
+  "value_options": ["-H", "--host", "-M", "--machine", "-t", "--type", "--state", "-p", "--property", "-n", "--lines", "-o", "--output", "-s", "--signal"],
+  "no_json_options": ["-o", "--output", "-h", "--help", "--version"],
+  "table_options": ["-a", "--all", "--failed", "--type=", "--state=", "-t=", "--user", "--system", "--reverse"],
+  "table_drop_options": ["--no-pager"],
+  "subcommands": {
+    "": {"json_args": ["--output=json"], "columns": ["unit", "load", "active", "sub", "description"], "table_operands": true},
+    "list-units": {"json_args": ["--output=json"], "columns": ["unit", "load", "active", "sub", "description"], "table_operands": true},
+    "list-unit-files": {"json_args": ["--output=json"], "columns": ["unit_file", "state", "preset"], "table_operands": true},
+    "list-sockets": {"json_args": ["--output=json"], "columns": ["listen", "unit", "activates"], "table_operands": true},
+    "list-timers": {"json_args": ["--output=json"], "columns": ["unit", "activates", "next", "last"], "prompt": false}
+  }
+}

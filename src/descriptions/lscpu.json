@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "lscpu",
+  "identify": ["lscpu [options]", "--json"],
+  "json_args": ["--json"],
+  "records_key": "lscpu",
+  "columns": ["field", "data"],
+  "no_json_options": ["-p", "--parse", "-e", "--extended", "-C", "--caches", "-h", "--help", "-V", "--version"],
+  "prompt": false
+}

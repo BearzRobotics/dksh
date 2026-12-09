@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "journalctl",
+  "identify": ["journalctl [OPTIONS...]", "--output=STRING"],
+  "json_args": ["--output=json"],
+  "columns": ["__REALTIME_TIMESTAMP", "SYSLOG_IDENTIFIER", "MESSAGE"],
+  "no_json_options": ["-o", "--output", "-h", "--help", "--version", "--disk-usage", "-F", "--field", "-N", "--fields", "--list-catalog", "--verify", "--header"],
+  "value_options": ["-u", "--unit", "-n", "-p", "-t", "-g", "-b", "-S", "-U", "-D", "-M", "-o", "--output"],
+  "prompt": false
+}

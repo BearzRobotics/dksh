@@ -151,7 +151,7 @@ pub fn plan(ip: *Interp, argv: []const []const u8, path: ?[]const u8, files: []c
     if (oneOf(name, &into_directory) and !givesOption(argv, "-t")) {
         return ip.raise(span, "{s} given records needs the destination as `-t DIR`; nothing was run", .{shown(name)});
     }
-    const desc: ?structured.Description = if (path) |p| structured.describe(ip, argv[0], p) else null;
+    const desc: ?structured.Description = if (path) |p| structured.describe(ip, argv, p) else null;
     if (desc) |d| if (d.json_in_args) |extra| {
         for (d.json_in_needs) |need| {
             if (!givesOption(argv, need)) return ip.raise(span, "{s} given records needs {s}; nothing was run", .{ shown(name), shown(need) });

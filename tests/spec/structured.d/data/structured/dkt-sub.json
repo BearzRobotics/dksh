@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "command": "dkt-sub",
+  "identify": ["--json"],
+  "records_key": "items",
+  "value_options": ["-H", "--host", "-u"],
+  "no_json_options": ["-q", "--format"],
+  "subcommands": {
+    "": {"json_args": ["--json"]},
+    "list": {"json_args": ["--json"]},
+    "volume ls": {"json_args": ["--json"], "json_args_at": "end"}
+  }
+}

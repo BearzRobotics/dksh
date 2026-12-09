@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **dksh has descriptions for `lsblk`, `findmnt`, `lscpu`, `lsmem`, `lsns`,
+  `lslocks`, `lsirq`, `systemctl`, `loginctl`, `journalctl`, `ip` and
+  `docker`**, so `|>` gets records from them, not lines, and some show a table
+  at the prompt. A description on disk comes first.
+- Description files have new optional keys: `records_key`, `subcommands`,
+  `value_options`, `no_json_options`, `table_operands` and `prompt`. A file
+  that gives no JSON arguments now turns description off for its program.
 - **Breaking: `printf` and `sprintf` are gone.** Format inside the string,
   `"${price:.2f}"`, with printf's codes. There is no `*` width.
 - Added `write(...)`, `print` without the newline.
@@ -22,8 +29,7 @@
 - **Changed: a function whose failure is looked at ends at the failing
   command.** In `f || x`, `f && x`, `! f`, `if f { }`, `while f { }`,
   `status(f)` and `capture(f)`, a command failing inside `f` ends `f` with that
-  status instead of stopping the script. `error()`, mistakes and commands not
-  found still stop it.
+  status instead of stopping the script. `error()` and mistakes still stop it.
 - Added a `kill` builtin that takes job numbers (`kill %1`), `-9`, `-TERM`,
   `-s` and `-l`.
 - Fixed: a lone program started with `&` ran under an extra shell process, so

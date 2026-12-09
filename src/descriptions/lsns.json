@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "lsns",
+  "identify": ["lsns [options]", "--json"],
+  "json_args": ["--json"],
+  "records_key": "namespaces",
+  "columns": ["ns", "type", "nprocs", "pid", "user", "command"],
+  "no_json_options": ["-r", "--raw", "-T", "--tree", "-h", "--help", "-V", "--version"],
+  "value_options": ["-t", "--type", "-p", "--task", "-o", "--output"],
+  "table_options": ["-t=", "--type=", "-p=", "--task="]
+}

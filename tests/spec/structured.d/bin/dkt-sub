@@ -1,0 +1,7 @@
+#!/bin/sh
+# Subcommands, a list inside an object, and the arguments it was given.
+[ "$1" = --help ] && exec echo "dkt-sub: --json"
+case "$*" in
+*--json*) printf '{"items":[{"args":"%s"},{"args":"second"}]}\n' "$*" ;;
+*) echo "text: $*" ;;
+esac

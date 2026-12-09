@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "command": "loginctl",
+  "identify": ["loginctl [OPTIONS...]", "--json=MODE"],
+  "value_options": ["-H", "--host", "-M", "--machine", "-p", "--property"],
+  "no_json_options": ["-o", "--output", "--json", "-j", "-h", "--help", "--version"],
+  "subcommands": {
+    "": {"json_args": ["--json=short"], "columns": ["session", "uid", "user", "seat", "tty", "class", "idle"]},
+    "list-sessions": {"json_args": ["--json=short"], "columns": ["session", "uid", "user", "seat", "tty", "class", "idle"]},
+    "list-users": {"json_args": ["--json=short"], "columns": ["uid", "user", "linger", "state"]}
+  }
+}

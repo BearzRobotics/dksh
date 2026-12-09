@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "lsirq",
+  "identify": ["lsirq [options]", "--json"],
+  "json_args": ["--json"],
+  "records_key": "interrupts",
+  "columns": ["irq", "total", "name"],
+  "no_json_options": ["-P", "--pairs", "-h", "--help", "-V", "--version"],
+  "value_options": ["-s", "--sort", "-o", "--output"],
+  "table_options": ["-s=", "--sort="]
+}

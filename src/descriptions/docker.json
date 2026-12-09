@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "command": "docker",
+  "identify": ["docker [OPTIONS] COMMAND"],
+  "json_args_at": "end",
+  "value_options": ["-H", "--host", "-c", "--context", "--config", "-l", "--log-level"],
+  "no_json_options": ["--format", "-q", "--quiet", "--help", "--version"],
+  "subcommands": {
+    "images": {"json_args": ["--format", "json"], "columns": ["Repository", "Tag", "ID", "CreatedSince", "Size"], "table_options": ["-a", "--all", "--no-trunc"], "table_operands": true},
+    "image ls": {"json_args": ["--format", "json"], "columns": ["Repository", "Tag", "ID", "CreatedSince", "Size"], "table_options": ["-a", "--all", "--no-trunc"], "table_operands": true},
+    "volume ls": {"json_args": ["--format", "json"], "columns": ["Driver", "Name"]},
+    "network ls": {"json_args": ["--format", "json"], "columns": ["ID", "Name", "Driver", "Scope"], "table_options": ["--no-trunc"]},
+    "ps": {"json_args": ["--format", "json"]},
+    "container ls": {"json_args": ["--format", "json"]}
+  }
+}

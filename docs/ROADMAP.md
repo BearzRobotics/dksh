@@ -43,6 +43,13 @@ changes the language, and phases 11 and 12 depend on it.
 The highlighting file is `dksh.lsh`, added to the owner's Microsoft Edit
 package by a patch that puts it in the right directory (owner, 2026-12-07).
 
+## After 0.5.0
+
+Asked for by the owner on 2026-12-08 and done, not yet released: names from
+`source` in scripts, `subshell` values, `isLink` and `path.type`, zsv, a
+missing command as an ordinary failure, `set`, `input`, `${value:spec}` and
+`write`, and descriptions for common system tools.
+
 ## Later
 
 Second wave of stages.
@@ -52,7 +59,9 @@ Second wave of stages.
 - kitty-zig: dksh uses 0.2.0, which covers the whole protocol.
 - terminfo and `term.level()` were added after phase 12 as well.
 - Description files: util-core has them on an unreleased branch; util-unix has
-  none yet. dksh reads format version 1.
+  none yet. dksh reads format version 1, with optional keys added after 0.5.0
+  (`records_key`, `subcommands`, `value_options`, `no_json_options`,
+  `table_operands`, `prompt`), and ships its own for some system tools.
 
 ## After phase 13
 

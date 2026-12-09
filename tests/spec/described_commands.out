@@ -1,0 +1,22 @@
+-- no words, and a subcommand
+--json
+second
+--json list x
+-- values of options are not words
+--json -H list --host a -u b
+--json -vHx list
+--json --host=a list
+-- arguments at the end, but before --
+volume ls --json
+volume ls --json -- z
+-- no entry or an option that rules JSON out: lines
+text: rm x
+text: list -aq
+text: list --format=x
+-- an attached value is not read as options
+--json -uq list
+-- dksh's own description
+[{"ns":1}]
+-- a file on disk comes first, here to turn it off
+text: 
+[{"irq":"0"}]

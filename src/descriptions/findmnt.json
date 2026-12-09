@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "command": "findmnt",
+  "identify": ["findmnt [options]", "--json"],
+  "json_args": ["--json", "--bytes", "--list"],
+  "records_key": "filesystems",
+  "columns": ["target", "source", "fstype", "options"],
+  "types": {"size": "bytes", "avail": "bytes", "used": "bytes"},
+  "no_json_options": ["-P", "--pairs", "-r", "--raw", "-h", "--help", "-V", "--version"],
+  "value_options": ["-o", "--output", "-t", "--types", "-S", "--source", "-T", "--target", "-M", "--mountpoint", "-O", "--options"],
+  "prompt": false
+}

@@ -59,6 +59,30 @@ pub const Description = struct {
     table_drop_options: ?[]const []const u8,
     /// The output is one record, not a list.
     one_record: bool,
+    /// The output is an object, and the list is under this key.
+    records_key: ?[]const u8 = null,
+    /// False when a table at the prompt would misrepresent the output.
+    prompt: bool = true,
+    /// A table is right even when the command names things.
+    table_operands: bool = false,
+    /// Where in the command line the subcommand's words are.
+    words_at: []const usize = &.{},
+};
+
+/// The descriptions that come with dksh. Any file on disk comes first.
+const shipped = [_][2][]const u8{
+    .{ "docker", @embedFile("descriptions/docker.json") },
+    .{ "findmnt", @embedFile("descriptions/findmnt.json") },
+    .{ "ip", @embedFile("descriptions/ip.json") },
+    .{ "journalctl", @embedFile("descriptions/journalctl.json") },
+    .{ "loginctl", @embedFile("descriptions/loginctl.json") },
+    .{ "lsblk", @embedFile("descriptions/lsblk.json") },
+    .{ "lscpu", @embedFile("descriptions/lscpu.json") },
+    .{ "lsirq", @embedFile("descriptions/lsirq.json") },
+    .{ "lslocks", @embedFile("descriptions/lslocks.json") },
+    .{ "lsmem", @embedFile("descriptions/lsmem.json") },
+    .{ "lsns", @embedFile("descriptions/lsns.json") },
+    .{ "systemctl", @embedFile("descriptions/systemctl.json") },
 };
 
 const Probe = struct { key: []const u8, ok: bool };
@@ -192,26 +216,111 @@ fn helpText(ip: *Interp, path: []const u8) ?[]const u8 {
     return buf[0..n];
 }
 
-/// The description for the program `path`, written as `word`, if one applies.
-pub fn describe(ip: *Interp, word: []const u8, path: []const u8) ?Description {
+/// Whether `list` has the option written as `arg`, alone or as `--name=`.
+fn hasOption(list: []const []const u8, arg: []const u8) bool {
+    for (list) |o| {
+        if (std.mem.eql(u8, arg, o)) return true;
+        if (std.mem.startsWith(u8, o, "--") and arg.len > o.len and arg[o.len] == '=' and std.mem.startsWith(u8, arg, o)) return true;
+    }
+    return false;
+}
+
+/// The command line as a description sees it: where the words that are not
+/// options or their values are, and whether an option rules JSON out.
+const Line = struct { words_at: []const usize, refused: bool };
+
+fn readLine(argv: []const []const u8, value_options: []const []const u8, refuse: []const []const u8) Line {
+    var words: std.ArrayList(usize) = .empty;
+    var refused = false;
+    var i: usize = 1;
+    while (i < argv.len) : (i += 1) {
+        const a = argv[i];
+        if (std.mem.eql(u8, a, "--")) break;
+        if (a.len < 2 or a[0] != '-') {
+            words.append(mem.gpa, i) catch @panic("out of memory");
+            continue;
+        }
+        if (hasOption(refuse, a)) refused = true;
+        if (hasOption(value_options, a)) {
+            // `--name=value` holds its own.
+            if (std.mem.indexOfScalar(u8, a, '=') == null) i += 1;
+            continue;
+        }
+        if (a[1] == '-') continue;
+        for (a[1..], 1..) |letter, at| {
+            const one: []const u8 = &.{ '-', letter };
+            if (hasOption(refuse, one)) refused = true;
+            if (hasOption(value_options, one)) {
+                // The rest of the word, or the next, is its value.
+                if (at + 1 == a.len) i += 1;
+                break;
+            }
+        }
+    }
+    return .{ .words_at = words.items, .refused = refused };
+}
+
+/// The entry of `subcommands` that the command line names: the longest whose
+/// words come first. "" is for a command line with no words.
+fn subcommand(subs: Value, argv: []const []const u8, words_at: []const usize, length: *usize) ?Value {
+    var found: ?Value = null;
+    var it = subs.map.m.iterator();
+    while (it.next()) |e| {
+        if (e.value_ptr.* != .map) continue;
+        var parts = std.mem.tokenizeScalar(u8, e.key_ptr.*, ' ');
+        var n: usize = 0;
+        const matches = while (parts.next()) |part| : (n += 1) {
+            if (n >= words_at.len or !std.mem.eql(u8, argv[words_at[n]], part)) break false;
+        } else n > 0 or words_at.len == 0;
+        if (matches and (found == null or n > length.*)) {
+            found = e.value_ptr.*;
+            length.* = n;
+        }
+    }
+    return found;
+}
+
+/// A key of the subcommand's entry, else of the whole file.
+fn key(m: *value.Map, sub: ?Value, name: []const u8) ?Value {
+    if (sub) |s| if (s.map.get(name)) |v| return v;
+    return m.get(name);
+}
+
+fn readFile(file: []const u8) ?[]const u8 {
+    if (sys.kindOf(mem.gpa, file) != .file) return null;
+    const fd = sys.open(mem.gpa, file, .{ .CLOEXEC = true }, 0) catch return null;
+    defer sys.close(fd);
+    const buf = mem.gpa.alloc(u8, 64 * 1024) catch @panic("out of memory");
+    var n: usize = 0;
+    while (n < buf.len) {
+        const got = sys.read(fd, buf[n..]) catch break;
+        if (got == 0) break;
+        n += got;
+    }
+    return buf[0..n];
+}
+
+/// The description for the program `path`, run as `argv`, if one applies.
+pub fn describe(ip: *Interp, argv: []const []const u8, path: []const u8) ?Description {
+    const word = argv[0];
     // A program named relative to the current directory gets no description.
     if (!std.fs.path.isAbsolute(path)) return null;
     if (std.mem.indexOfScalar(u8, word, '/') != null and !std.fs.path.isAbsolute(word)) return null;
     const name = std.fs.path.basename(word);
-    for (dataDirs(ip)) |dir| {
-        const file = mem.print("{s}/structured/{s}.json", .{ dir, name });
-        if (sys.kindOf(mem.gpa, file) != .file) continue;
-        const fd = sys.open(mem.gpa, file, .{ .CLOEXEC = true }, 0) catch continue;
-        defer sys.close(fd);
-        const buf = mem.gpa.alloc(u8, 64 * 1024) catch @panic("out of memory");
-        var n: usize = 0;
-        while (n < buf.len) {
-            const got = sys.read(fd, buf[n..]) catch break;
-            if (got == 0) break;
-            n += got;
-        }
+    const dirs = dataDirs(ip);
+    // The files on disk in order, then dksh's own.
+    var at: usize = 0;
+    while (at <= dirs.len) : (at += 1) {
+        var file: []const u8 = "";
+        const text = if (at < dirs.len) blk: {
+            file = mem.print("{s}/structured/{s}.json", .{ dirs[at], name });
+            break :blk readFile(file) orelse continue;
+        } else for (shipped) |s| {
+            if (std.mem.eql(u8, s[0], name)) break s[1];
+        } else return null;
+
         var failure: json.Failure = undefined;
-        const doc = json.parse(buf[0..n], &failure) orelse {
+        const doc = json.parse(text, &failure) orelse {
             warn(file, "not valid JSON");
             continue;
         };
@@ -234,45 +343,78 @@ pub fn describe(ip: *Interp, word: []const u8, path: []const u8) ?Description {
             warn(file, "\"identify\" must be a list of strings");
             continue;
         };
-        const args = stringList(m.get("json_args"));
-        if (args == null and m.get("json_args") != null) warn(file, "\"json_args\" must be a list of strings");
-        const in_args = stringList(m.get("json_in_args"));
-        if (in_args == null and m.get("json_in_args") != null) warn(file, "\"json_in_args\" must be a list of strings");
-        if (args == null and in_args == null) continue;
+        var subs = m.get("subcommands");
+        if (subs != null and subs.? != .map) {
+            warn(file, "\"subcommands\" must be an object");
+            subs = null;
+        }
 
-        const key = mem.print("{s}\x00{s}\x00{s}\x00{s}", .{ path, stamp(path), file, stamp(file) });
+        const probe = mem.print("{s}\x00{s}\x00{s}\x00{s}", .{ path, stamp(path), file, if (at < dirs.len) stamp(file) else name });
         var ok: ?bool = null;
         for (probes.items) |p| {
-            if (std.mem.eql(u8, p.key, key)) ok = p.ok;
+            if (std.mem.eql(u8, p.key, probe)) ok = p.ok;
         }
         if (ok == null) {
             const help = helpText(ip, path);
             var all = help != null;
-            if (help) |text| for (identify) |want| {
-                if (std.mem.indexOf(u8, text, want) == null) all = false;
+            if (help) |shown| for (identify) |want| {
+                if (std.mem.indexOf(u8, shown, want) == null) all = false;
             };
-            probes.append(mem.gpa, .{ .key = key, .ok = all }) catch @panic("out of memory");
+            probes.append(mem.gpa, .{ .key = probe, .ok = all }) catch @panic("out of memory");
             ok = all;
         }
         if (!ok.?) continue; // describes another program of this name
 
-        const at = m.get("json_args_at") orelse Value.null_;
-        const path_key = m.get("path_key") orelse Value.null_;
-        const shape = m.get("shape") orelse Value.null_;
+        // From here this file is the answer, even when the answer is nothing.
+        const line = readLine(argv, stringList(m.get("value_options")) orelse &.{}, stringList(m.get("no_json_options")) orelse &.{});
+        var words: usize = 0;
+        const sub = if (subs) |s| subcommand(s, argv, line.words_at, &words) else null;
+
+        var args = stringList(key(m, sub, "json_args"));
+        if (args == null and key(m, sub, "json_args") != null) warn(file, "\"json_args\" must be a list of strings");
+        if (line.refused) args = null;
+        const in_args = stringList(m.get("json_in_args"));
+        if (in_args == null and m.get("json_in_args") != null) warn(file, "\"json_in_args\" must be a list of strings");
+        if (args == null and in_args == null) return null;
+
+        const place = key(m, sub, "json_args_at") orelse Value.null_;
+        const path_key = key(m, sub, "path_key") orelse Value.null_;
+        const shape = key(m, sub, "shape") orelse Value.null_;
+        const records = key(m, sub, "records_key") orelse Value.null_;
+        const prompt = key(m, sub, "prompt") orelse Value.null_;
+        const operands = key(m, sub, "table_operands") orelse Value.null_;
         return .{
             .json_args = args,
-            .at_end = at == .str and std.mem.eql(u8, at.str, "end"),
+            .at_end = place == .str and std.mem.eql(u8, place.str, "end"),
             .json_in_args = in_args,
             .json_in_needs = stringList(m.get("json_in_needs")) orelse &.{},
             .path_key = if (path_key == .str) path_key.str else null,
-            .columns = stringList(m.get("columns")),
-            .units = unitList(m.get("types")),
-            .table_options = stringList(m.get("table_options")),
-            .table_drop_options = stringList(m.get("table_drop_options")),
+            .columns = stringList(key(m, sub, "columns")),
+            .units = unitList(key(m, sub, "types")),
+            .table_options = stringList(key(m, sub, "table_options")),
+            .table_drop_options = stringList(key(m, sub, "table_drop_options")),
             .one_record = shape == .str and std.mem.eql(u8, shape.str, "map"),
+            .records_key = if (records == .str) records.str else null,
+            .prompt = !(prompt == .bool_ and !prompt.bool_),
+            .table_operands = operands == .bool_ and operands.bool_,
+            .words_at = line.words_at[0..words],
         };
     }
     return null;
+}
+
+/// `argv` with the description's JSON arguments, first or last (but never
+/// after `--`).
+pub fn withJson(d: Description, argv: []const []const u8) []const []const u8 {
+    var at: usize = 1;
+    if (d.at_end) {
+        at = argv.len;
+        for (argv[1..], 1..) |a, i| if (std.mem.eql(u8, a, "--")) {
+            at = i;
+            break;
+        };
+    }
+    return std.mem.concat(mem.gpa, []const u8, &.{ argv[0..at], d.json_args.?, argv[at..] }) catch @panic("out of memory");
 }
 
 // ------------------------------------------------------- a command's output
@@ -293,6 +435,8 @@ pub const Proc = struct {
     eof: bool = false,
     /// Whether the JSON is one array, or values one after another.
     wrapper: enum { unknown, array, closed, stream } = .unknown,
+    /// What is left of a list taken out of an object (`records_key`).
+    unwrapped: []const Value = &.{},
     // Where the scan of an unfinished value has got to.
     scan: usize = 0,
     depth: usize = 0,
@@ -601,6 +745,10 @@ fn badJson(ip: *Interp, p: *Proc, text: []const u8, why: []const u8) Error {
 
 fn nextJson(ip: *Interp, p: *Proc) Error!?Value {
     while (true) {
+        if (p.unwrapped.len > 0) {
+            defer p.unwrapped = p.unwrapped[1..];
+            return p.unwrapped[0];
+        }
         // Between values.
         if (p.depth == 0 and !p.in_string) {
             while (p.pos < p.buf.items.len) {
@@ -658,7 +806,14 @@ fn nextJson(ip: *Interp, p: *Proc) Error!?Value {
         p.in_string = false;
         p.escaped = false;
         var failure: json.Failure = undefined;
-        return json.parse(text, &failure) orelse return badJson(ip, p, text, failure.message);
+        const parsed = json.parse(text, &failure) orelse return badJson(ip, p, text, failure.message);
+        if (p.running) |r| if (r.desc) |d| if (d.records_key) |records| {
+            if (parsed == .map) if (parsed.map.get(records)) |list| if (list == .array) {
+                p.unwrapped = list.array.items.items;
+                continue;
+            };
+        };
+        return parsed;
     }
 }
 
@@ -977,8 +1132,10 @@ fn tableArguments(name: []const u8, d: Description, args: []const []const u8) ?[
             // `+FORMAT` and standard input are about text; other operands
             // are files only for programs that name files.
             if (a.len == 0 or a[0] == '+' or std.mem.eql(u8, a, "-")) return null;
-            if (d.path_key == null and !std.mem.eql(u8, name, "df")) return null;
-            operands += 1;
+            if (std.mem.indexOfScalar(usize, d.words_at, i + 1) == null) {
+                if (d.path_key == null and !d.table_operands and !std.mem.eql(u8, name, "df")) return null;
+                operands += 1;
+            }
         }
         out.append(mem.gpa, a) catch @panic("out of memory");
     }
@@ -998,16 +1155,12 @@ pub fn promptDescription(ip: *Interp, argv: []const []const u8, path: []const u8
     for ([_][]const u8{ "off", "0", "no", "false" }) |no| if (std.mem.eql(u8, setting, no)) return null;
     const name = argv[0];
     if (std.mem.indexOfScalar(u8, name, '/') != null) return null;
-    const d = describe(ip, name, path) orelse return null;
-    const json_args = d.json_args orelse return null;
+    const d = describe(ip, argv, path) orelse return null;
+    if (d.json_args == null or !d.prompt) return null;
     if (d.columns == null and !d.one_record) return null;
-    var args = tableArguments(name, d, argv[1..]) orelse return null;
-    args = std.mem.concat(mem.gpa, []const u8, &.{
-        if (d.at_end) args else &.{},
-        json_args,
-        if (d.at_end) &.{} else args,
-    }) catch @panic("out of memory");
-    return .{ .desc = d, .argv = std.mem.concat(mem.gpa, []const u8, &.{ argv[0..1], args }) catch @panic("out of memory") };
+    const args = tableArguments(name, d, argv[1..]) orelse return null;
+    const kept = std.mem.concat(mem.gpa, []const u8, &.{ argv[0..1], args }) catch @panic("out of memory");
+    return .{ .desc = d, .argv = withJson(d, kept) };
 }
 
 test "which command lines become tables" {

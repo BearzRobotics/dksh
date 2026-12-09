@@ -1,0 +1,30 @@
+# A list inside an object, JSON arguments by subcommand, and dksh's own
+# descriptions behind the ones on disk. The programs here are stand-ins.
+const here = cwd() + "/structured.d"
+env.PATH = here + "/bin:" + env.PATH
+env.XDG_DATA_HOME = here + "/data"
+env.XDG_DATA_DIRS = here + "/none"
+
+echo "-- no words, and a subcommand"
+dkt-sub |> map(.args)
+dkt-sub list x |> map(.args) |> first
+echo "-- values of options are not words"
+dkt-sub -H list --host a -u b |> map(.args) |> first
+dkt-sub -vHx list |> map(.args) |> first
+dkt-sub --host=a list |> map(.args) |> first
+echo "-- arguments at the end, but before --"
+dkt-sub volume ls |> map(.args) |> first
+dkt-sub volume ls -- z |> map(.args) |> first
+echo "-- no entry or an option that rules JSON out: lines"
+dkt-sub rm x |> collect
+dkt-sub list -aq |> collect
+dkt-sub list --format=x |> collect
+echo "-- an attached value is not read as options"
+dkt-sub -uq list |> map(.args) |> first
+
+echo "-- dksh's own description"
+lsns |> to("json")
+echo "-- a file on disk comes first, here to turn it off"
+lsirq |> collect
+env.XDG_DATA_HOME = here + "/none"
+lsirq |> to("json")

@@ -490,8 +490,18 @@ columns orders the fields shown. types marks fields as bytes, epoch_seconds or
 percent. table_options lists the options that still give a table at the prompt
 ("\-a", or "\-x=" and "\-\-name=" when they take a value).
 table_drop_options lists those, written the same way, that also keep the table
-but are left off the command line. Other keys are ignored. The program
-must write one JSON object per line or one array.
+but are left off the command line. table_operands keeps the table when
+things are named, and "prompt": false never makes one. records_key is the key
+of an object output that holds the list. subcommands is an object of entries
+named by subcommand words ("list-units", "volume ls", "" for none), whose keys
+replace the outer ones; value_options lists options whose value is the next
+word; with one of no_json_options the program is left alone. A file that
+identifies the program but gives no json_args, json_in_args or subcommands
+turns description off. Other keys are ignored. The program
+must write one JSON object per line or one array, or an object holding it.
+.PP
+dksh has descriptions for lsblk, findmnt, lscpu, lsmem, lsns, lslocks, lsirq,
+systemctl, loginctl, journalctl, ip and docker. A file on disk comes first.
 .SS Capturing output and status
 .PP
 .nf

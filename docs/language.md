@@ -1236,10 +1236,10 @@ draw some emoji differently.
 
 A description tells dksh how to get JSON out of a program. It is a file
 `structured/NAME.json` under `$XDG_DATA_HOME` (default `~/.local/share`) or a
-directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`). dksh
-itself installs none: they come with the programs they describe, or you write
-them. Without one for `ls`, for example, `ls |> ...` gives lines of text, and
-the examples above that use `.size` need it.
+directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`). They
+come with the programs they describe, or you write them, and dksh has some for
+common system tools (below). Without one for `ls`, for example, `ls |> ...`
+gives lines of text, and the examples above that use `.size` need it.
 
 ```json
 {
@@ -1266,10 +1266,45 @@ the examples above that use `.size` need it.
 | `types` | fields that are `"bytes"`, `"epoch_seconds"` or `"percent"`, for display |
 | `table_options` | options that still give a table at the prompt: `"-a"`; `"-x="` or `"--name="` when it takes a value |
 | `table_drop_options` | options that also keep the table but are left off the command line, such as `"-h"`, written the same way |
+| `table_operands` | `true` when naming things still gives a table (`systemctl list-units 'ssh*'`) |
+| `prompt` | `false` to give records to `\|>` but never replace the program's own output at the prompt |
+| `records_key` | the output is an object and the list is under this key, as in `lsblk`'s `{"blockdevices": [...]}` |
+| `subcommands` | an object of entries named by subcommand words, `"list-units"` or `"volume ls"`; `""` is for none. An entry may have `json_args`, `json_args_at`, `records_key`, `path_key`, `shape`, `columns`, `types`, `table_options`, `table_drop_options`, `table_operands` and `prompt`, each in place of the outer one |
+| `value_options` | options whose value is the next word, so that it is not taken for a subcommand: `"-H"`, `"--host"` |
+| `no_json_options` | with one of these the program is left alone and `\|>` gets its lines: `"--format"`, `"--help"` |
+
+The longest entry of `subcommands` that the words begin with applies. When none
+does, the outer keys do; without outer `json_args` the program is not
+described. A file that identifies the program and gives no `json_args`,
+`json_in_args` or `subcommands` turns description off for it.
 
 Other keys are ignored. The program must write one JSON object per line or one
-array. Relative directories are skipped, so a file in the current directory is
-never used. util-core installs descriptions for its commands.
+array, or an object holding the array (`records_key`). Relative directories are
+skipped, so a file in the current directory is never used. util-core installs
+descriptions for its commands.
+
+#### Descriptions that come with dksh
+
+| Program | Records from | Table at the prompt |
+|---|---|---|
+| `lsblk`, `findmnt`, `lscpu`, `lsmem` | any listing | no: their own trees and summaries say more |
+| `lsns`, `lslocks`, `lsirq` | any listing | yes |
+| `systemctl` | `list-units` (or nothing), `list-unit-files`, `list-sockets`, `list-timers` | yes, except `list-timers` |
+| `loginctl` | `list-sessions` (or nothing), `list-users` | yes |
+| `journalctl` | the log | no |
+| `ip` | any object | `link`, `route`, `neigh` when only listing; not `addr` |
+| `docker` | `images`, `volume ls`, `network ls`, `ps` | yes, except `ps` |
+
+```text
+lsblk |> where(.type == "disk") |> select(.name, .size)
+systemctl --type=service |> where(.active == "failed") |> map(.unit)
+journalctl -n 100 |> where(.PRIORITY == "3") |> map(.MESSAGE)
+docker images |> where(.Repository == "debian")
+```
+
+A file of yours or from the program's own package comes first. They apply to
+`|>`, so a script that read lines from one of these programs through `|>` now
+gets records; `|`, `$( )` and `@( )` see the program's text as before.
 
 ### Redirection
 

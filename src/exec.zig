@@ -798,14 +798,11 @@ pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sy
     const last = &stages[stages.len - 1];
     var desc: ?structured.Description = null;
     if (last.target == .external and wanted) {
-        desc = structured.describe(ip, last.argv[0], last.target.external);
+        desc = structured.describe(ip, last.argv, last.target.external);
         if (desc) |d| if (d.json_args == null) {
             desc = null;
         };
-        if (desc) |d| {
-            const at: usize = if (d.at_end) last.argv.len else 1;
-            last.argv = std.mem.concat(mem.gpa, []const u8, &.{ last.argv[0..at], d.json_args.?, last.argv[at..] }) catch @panic("out of memory");
-        }
+        if (desc) |d| last.argv = structured.withJson(d, last.argv);
     }
 
     var in = input;

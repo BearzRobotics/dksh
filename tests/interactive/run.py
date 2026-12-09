@@ -358,6 +358,9 @@ try:
     program("dkt-text", "echo not json at all\nexit 3\n")
     program("dkt-slow", 'echo \'{"name":"early","size":1}\'\nexec sleep 30\n')
     program("dkt-map", 'echo \'{"HOME":"/h","TERM":"x"}\'\n', shape="map")
+    program("dkt-sub", rows.replace("[{", '{"items":[{', 1).replace('true}]', 'true}]}'), path_key=None,
+            records_key="items", table_options=["-a"],
+            subcommands={"ls": {}, "ls all": {"prompt": False}, "find": {"table_operands": True}, "rm": {"columns": []}})
     rc = 'fn prompt() { return "PS> " }\nenv.PATH = env.HOME + "/bin:" + env.PATH\n'
     def ran(name):
         try:
@@ -391,6 +394,13 @@ try:
     check("output that is not JSON passes through, run once", "\nnot json at all\n" in out and len(ran("dkt-text")) == 1, (out, ran("dkt-text")))
     out = run(t, 'history |> where(.command == "dkt-text") |> map(.status)\r')
     check("the exit status of a table is the program's", "\n3\n" in out, out)
+    out = run(t, "dkt-sub -a ls\r")
+    check("a list inside an object is the table", "name   size  type" in out and ran("dkt-sub")[-1] == "--json -a ls", (out, ran("dkt-sub")))
+    out = run(t, "dkt-sub find x\r")
+    check("table_operands allows names", "name   size  type" in out, (out, ran("dkt-sub")))
+    for line, what in [("dkt-sub ls x\r", "a name nothing allows"), ("dkt-sub ls all\r", "prompt: false")]:
+        out = run(t, line)
+        check(what + " keeps the program's text", "name   size" not in out and "--json" not in ran("dkt-sub")[-1], (out, ran("dkt-sub")))
     out = run(t, "dkt-map\r")
     check("a map shape is listed", "HOME: /h\nTERM: x\n" in out, out)
     out = run(t, "dkt-slow\r", 1.0)
