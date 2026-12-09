@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "command": "systemd-analyze",
+  "identify": ["systemd-analyze [OPTIONS...]", "--json"],
+  "no_json_options": ["-h", "--help", "--version", "--json"],
+  "value_options": ["-H", "--host", "-M", "--machine", "--root", "--offline"],
+  "table_drop_options": ["--no-pager"],
+  "subcommands": {
+    "security": {"json_args": ["--json=short"], "columns": ["unit", "exposure", "predicate"]},
+    "plot": {"json_args": ["--json=short"], "prompt": false}
+  }
+}

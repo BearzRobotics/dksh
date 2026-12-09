@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "command": "nft",
+  "identify": ["Usage: nft", "--json"],
+  "no_json_options": ["-j", "--json", "-h", "--help", "-v", "--version", "-i", "--interactive", "-f", "--file"],
+  "subcommands": {
+    "list": {"json_args": ["-j"], "records_key": "nftables", "prompt": false}
+  }
+}

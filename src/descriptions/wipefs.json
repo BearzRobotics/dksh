@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "wipefs",
+  "identify": ["wipefs [options] <device>", "--json"],
+  "json_args": ["--json"],
+  "records_key": "signatures",
+  "only_options": ["-i", "--noheadings", "-O", "--output"],
+  "value_options": ["-O", "--output"],
+  "columns": ["device", "offset", "type", "uuid", "label"],
+  "table_operands": true
+}

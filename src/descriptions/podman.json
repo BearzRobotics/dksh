@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "command": "podman",
+  "identify": ["Manage pods, containers and images"],
+  "value_options": ["--connection", "--url", "--log-level"],
+  "no_json_options": ["--format", "-q", "--quiet", "--help", "--version"],
+  "subcommands": {
+    "ps": {"json_args": ["--format", "json"], "json_args_at": "end", "prompt": false},
+    "images": {"json_args": ["--format", "json"], "json_args_at": "end", "prompt": false},
+    "volume ls": {"json_args": ["--format", "json"], "json_args_at": "end", "prompt": false},
+    "network ls": {"json_args": ["--format", "json"], "json_args_at": "end", "prompt": false},
+    "container ls": {"json_args": ["--format", "json"], "json_args_at": "end", "prompt": false},
+    "image ls": {"json_args": ["--format", "json"], "json_args_at": "end", "prompt": false},
+    "pod ps": {"json_args": ["--format", "json"], "json_args_at": "end", "prompt": false}
+  }
+}

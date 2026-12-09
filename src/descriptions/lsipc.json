@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "lsipc",
+  "identify": ["lsipc [options]", "--json"],
+  "json_args": ["--json"],
+  "records_key": "*",
+  "prompt": false,
+  "no_json_options": ["-h", "--help", "-V", "--version", "-e", "--export", "-n", "--newline", "-r", "--raw", "-l", "--list"],
+  "value_options": ["-i", "--id", "-o", "--output", "--time-format"]
+}

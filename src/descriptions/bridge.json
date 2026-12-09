@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "command": "bridge",
+  "identify": ["bridge [ OPTIONS ] OBJECT", "-j[son]"],
+  "no_json_options": ["-V", "-Version", "-help"],
+  "value_options": ["-n", "-netns"],
+  "subcommands": {
+    "fdb": {"json_args": ["-json"], "columns": ["mac", "ifname", "master", "state", "flags"]},
+    "fdb show": {"json_args": ["-json"], "columns": ["mac", "ifname", "master", "state", "flags"]},
+    "fdb list": {"json_args": ["-json"], "columns": ["mac", "ifname", "master", "state", "flags"]},
+    "link": {"json_args": ["-json"]},
+    "link show": {"json_args": ["-json"]},
+    "vlan": {"json_args": ["-json"]},
+    "vlan show": {"json_args": ["-json"]},
+    "mdb": {"json_args": ["-json"]},
+    "mdb show": {"json_args": ["-json"]}
+  }
+}

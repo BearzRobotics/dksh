@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "vgs",
+  "identify": ["vgs - Display information"],
+  "json_args": ["--reportformat", "json"],
+  "records_key": "report.0.vg",
+  "prompt": false,
+  "no_json_options": ["--reportformat", "-h", "--help", "--version"],
+  "value_options": ["-o", "--options", "-S", "--select", "-O", "--sort", "--units"]
+}

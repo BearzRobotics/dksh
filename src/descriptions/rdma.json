@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "command": "rdma",
+  "identify": ["rdma [ OPTIONS ] OBJECT", "-j[son]"],
+  "value_options": ["-b"],
+  "no_json_options": ["-V", "-help", "-batch"],
+  "subcommands": {
+    "dev": {"json_args": ["-j"]},
+    "dev show": {"json_args": ["-j"]},
+    "link": {"json_args": ["-j"]},
+    "link show": {"json_args": ["-j"]},
+    "resource": {"json_args": ["-j"]},
+    "resource show": {"json_args": ["-j"]}
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "command": "gh",
+  "identify": ["Work seamlessly with GitHub"],
+  "value_options": ["-R", "--repo", "-L", "--limit", "-s", "--state", "-a", "--author", "-A", "-l", "--label", "-S", "--search", "-B", "--base", "-H", "--head", "-b", "--branch", "-w", "--workflow", "-u", "--user"],
+  "no_json_options": ["--json", "--jq", "-q", "--template", "-t", "--web", "--help"],
+  "subcommands": {
+    "pr list": {"json_args": ["--json", "number,title,state,author,headRefName"], "json_args_at": "end", "prompt": false},
+    "issue list": {"json_args": ["--json", "number,title,state,author,updatedAt"], "json_args_at": "end", "prompt": false},
+    "release list": {"json_args": ["--json", "tagName,name,publishedAt,isLatest"], "json_args_at": "end", "prompt": false},
+    "repo list": {"json_args": ["--json", "name,description,visibility,updatedAt"], "json_args_at": "end", "prompt": false},
+    "run list": {"json_args": ["--json", "databaseId,displayTitle,status,conclusion,workflowName,headBranch"], "json_args_at": "end", "prompt": false}
+  }
+}

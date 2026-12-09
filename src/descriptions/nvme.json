@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "command": "nvme",
+  "identify": ["usage: nvme"],
+  "no_json_options": ["-o", "--output-format", "--help"],
+  "subcommands": {
+    "list": {"json_args": ["-o", "json"], "json_args_at": "end", "records_key": "Devices", "prompt": false}
+  }
+}

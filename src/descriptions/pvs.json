@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "pvs",
+  "identify": ["pvs - Display information"],
+  "json_args": ["--reportformat", "json"],
+  "records_key": "report.0.pv",
+  "prompt": false,
+  "no_json_options": ["--reportformat", "-h", "--help", "--version"],
+  "value_options": ["-o", "--options", "-S", "--select", "-O", "--sort", "--units"]
+}

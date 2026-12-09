@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "sensors",
+  "identify": ["Usage: sensors"],
+  "json_args": ["-j"],
+  "shape": "map",
+  "prompt": false,
+  "only_options": ["-A", "--no-adapter", "-f", "--fahrenheit", "-c", "--config-file"],
+  "value_options": ["-c", "--config-file"]
+}

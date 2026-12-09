@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "lsfd",
+  "identify": ["lsfd [options]", "--json"],
+  "json_args": ["--json"],
+  "records_key": "lsfd",
+  "columns": ["command", "pid", "user", "assoc", "type", "name"],
+  "no_json_options": ["-h", "--help", "-V", "--version", "-r", "--raw", "-C", "--counter", "--summary", "--dump-counters"],
+  "value_options": ["-p", "--pid", "-Q", "--filter", "-o", "--output"],
+  "table_options": ["-p=", "--pid=", "-l", "--threads"]
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "command": "bootctl",
+  "identify": ["bootctl [OPTIONS...]", "--json"],
+  "no_json_options": ["-h", "--help", "--version", "--json"],
+  "subcommands": {
+    "list": {"json_args": ["--json=short"], "prompt": false}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "udevadm",
+  "identify": ["udevadm [--help]"],
+  "value_options": ["-p", "--path", "-n", "--name"],
+  "only_options": ["-e", "--export-db", "-p", "--path", "-n", "--name"],
+  "subcommands": {
+    "info": {"json_args": ["--json=short"], "json_args_at": "end", "prompt": false}
+  }
+}

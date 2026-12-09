@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "networkctl",
+  "identify": ["networkctl [OPTIONS...]", "--json"],
+  "no_json_options": ["-h", "--help", "--version", "--json"],
+  "value_options": ["-n", "--lines"],
+  "subcommands": {
+    "": {"json_args": ["--json=short"], "records_key": "Interfaces", "prompt": false},
+    "list": {"json_args": ["--json=short"], "records_key": "Interfaces", "prompt": false}
+  }
+}

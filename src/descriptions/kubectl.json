@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "kubectl",
+  "identify": ["kubectl controls the Kubernetes"],
+  "value_options": ["-n", "--namespace", "--context", "--kubeconfig", "-l", "--selector", "--field-selector", "-f", "--filename"],
+  "no_json_options": ["-o", "--output", "-w", "--watch", "--watch-only", "-h", "--help"],
+  "subcommands": {
+    "get": {"json_args": ["-o", "json"], "json_args_at": "end", "records_key": "items", "prompt": false}
+  }
+}

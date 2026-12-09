@@ -1,0 +1,9 @@
+#!/bin/sh
+# The list inside an object, as several system tools write it.
+[ "$1" = "--help" ] && { echo "usage: dkt-wrap [--json]"; exit 0; }
+[ "$1" = "--json" ] || { echo "plain $*"; exit 0; }
+case "$2" in
+deep) echo '{"report": [ {"lv": [ {"n": 1}, {"n": 2} ]} ]}' ;;
+any) echo '{"version": 3, "": [ {"n": 3} ]}' ;;
+*) echo '{"items": [ {"n": 4} ]}' ;;
+esac

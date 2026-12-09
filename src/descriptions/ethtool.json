@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "command": "ethtool",
+  "identify": ["ethtool [ FLAGS ]", "--json"],
+  "json_args": ["--json"],
+  "prompt": false,
+  "only_options": []
+}

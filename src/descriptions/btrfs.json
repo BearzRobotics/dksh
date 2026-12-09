@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "command": "btrfs",
+  "identify": ["usage: btrfs [global options]", "--format"],
+  "no_json_options": ["--format", "--help", "--version", "-z", "--reset"],
+  "subcommands": {
+    "device stats": {"json_args": ["--format", "json"], "records_key": "device-stats", "prompt": false}
+  }
+}

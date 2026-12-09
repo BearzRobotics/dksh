@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "command": "dcb",
+  "identify": ["dcb [ OPTIONS ] OBJECT", "--json"],
+  "value_options": ["-n", "--netns"],
+  "no_json_options": ["-V", "--Version"],
+  "subcommands": {
+    "app show": {"json_args": ["-j"], "shape": "map", "prompt": false},
+    "buffer show": {"json_args": ["-j"], "shape": "map", "prompt": false},
+    "ets show": {"json_args": ["-j"], "shape": "map", "prompt": false},
+    "maxrate show": {"json_args": ["-j"], "shape": "map", "prompt": false},
+    "pfc show": {"json_args": ["-j"], "shape": "map", "prompt": false}
+  }
+}

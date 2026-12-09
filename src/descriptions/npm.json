@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "npm",
+  "identify": ["npm <command>"],
+  "no_json_options": ["--json", "-h", "--help", "-p", "--parseable"],
+  "subcommands": {
+    "ls": {"json_args": ["--json"], "json_args_at": "end", "shape": "map", "prompt": false},
+    "list": {"json_args": ["--json"], "json_args_at": "end", "shape": "map", "prompt": false},
+    "outdated": {"json_args": ["--json"], "json_args_at": "end", "shape": "map", "prompt": false}
+  }
+}

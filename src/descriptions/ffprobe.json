@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "command": "ffprobe",
+  "identify": ["multimedia streams analyzer"],
+  "json_args": ["-print_format", "json"],
+  "shape": "map",
+  "prompt": false,
+  "no_json_options": ["-of", "-print_format", "-output_format", "-help", "-version", "--help"]
+}

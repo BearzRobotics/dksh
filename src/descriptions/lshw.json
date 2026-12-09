@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "command": "lshw",
+  "identify": ["usage: lshw", "-json"],
+  "json_args": ["-json"],
+  "prompt": false,
+  "no_json_options": ["-html", "-xml", "-json", "-help", "-version", "-X"],
+  "value_options": ["-class", "-C", "-enable", "-disable", "-sanitize"]
+}

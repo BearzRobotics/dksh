@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "fincore",
+  "identify": ["fincore [options]", "--json"],
+  "json_args": ["--json"],
+  "records_key": "fincore",
+  "columns": ["file", "res", "pages", "size"],
+  "no_json_options": ["-h", "--help", "-V", "--version", "-r", "--raw"],
+  "value_options": ["-o", "--output"],
+  "table_operands": true
+}

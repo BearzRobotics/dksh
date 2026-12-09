@@ -1,0 +1,2 @@
+{"version":1,"command":"dkt-wrap","identify":["dkt-wrap [--json]"],"records_key":"items","json_args":["--json"],"only_options":["-v","--all"],
+ "subcommands":{"deep":{"records_key":"report.0.lv"},"any":{"records_key":"*"}}}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "resolvectl",
+  "identify": ["resolvectl [OPTIONS...]", "--json"],
+  "no_json_options": ["-h", "--help", "--version", "--json", "-j"],
+  "value_options": ["-i", "--interface", "-t", "--type", "-c", "--class", "-p", "--protocol"],
+  "subcommands": {
+    "": {"json_args": ["--json=short"], "prompt": false},
+    "status": {"json_args": ["--json=short"], "prompt": false}
+  }
+}

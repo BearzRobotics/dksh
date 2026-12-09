@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "command": "busctl",
+  "identify": ["busctl [OPTIONS...] COMMAND", "--json"],
+  "no_json_options": ["-h", "--help", "--version", "--json", "-j"],
+  "value_options": ["-H", "--host", "-M", "--machine", "--address", "--match"],
+  "table_options": ["--user", "--system", "--acquired", "--unique", "--activatable"],
+  "table_drop_options": ["--no-pager"],
+  "subcommands": {
+    "": {"json_args": ["--json=short"], "columns": ["name", "pid", "process", "user", "unit"]},
+    "list": {"json_args": ["--json=short"], "columns": ["name", "pid", "process", "user", "unit"]}
+  }
+}

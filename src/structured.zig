@@ -71,18 +71,60 @@ pub const Description = struct {
 
 /// The descriptions that come with dksh. Any file on disk comes first.
 const shipped = [_][2][]const u8{
+    .{ "bootctl", @embedFile("descriptions/bootctl.json") },
+    .{ "bridge", @embedFile("descriptions/bridge.json") },
+    .{ "btrfs", @embedFile("descriptions/btrfs.json") },
+    .{ "busctl", @embedFile("descriptions/busctl.json") },
+    .{ "cargo", @embedFile("descriptions/cargo.json") },
+    .{ "coredumpctl", @embedFile("descriptions/coredumpctl.json") },
+    .{ "dcb", @embedFile("descriptions/dcb.json") },
+    .{ "devlink", @embedFile("descriptions/devlink.json") },
+    .{ "dmesg", @embedFile("descriptions/dmesg.json") },
     .{ "docker", @embedFile("descriptions/docker.json") },
+    .{ "ethtool", @embedFile("descriptions/ethtool.json") },
+    .{ "ffprobe", @embedFile("descriptions/ffprobe.json") },
+    .{ "fincore", @embedFile("descriptions/fincore.json") },
     .{ "findmnt", @embedFile("descriptions/findmnt.json") },
+    .{ "gh", @embedFile("descriptions/gh.json") },
+    .{ "hostnamectl", @embedFile("descriptions/hostnamectl.json") },
+    .{ "iostat", @embedFile("descriptions/iostat.json") },
     .{ "ip", @embedFile("descriptions/ip.json") },
     .{ "journalctl", @embedFile("descriptions/journalctl.json") },
+    .{ "kubectl", @embedFile("descriptions/kubectl.json") },
     .{ "loginctl", @embedFile("descriptions/loginctl.json") },
+    .{ "losetup", @embedFile("descriptions/losetup.json") },
     .{ "lsblk", @embedFile("descriptions/lsblk.json") },
+    .{ "lsclocks", @embedFile("descriptions/lsclocks.json") },
     .{ "lscpu", @embedFile("descriptions/lscpu.json") },
+    .{ "lsfd", @embedFile("descriptions/lsfd.json") },
+    .{ "lshw", @embedFile("descriptions/lshw.json") },
+    .{ "lsipc", @embedFile("descriptions/lsipc.json") },
     .{ "lsirq", @embedFile("descriptions/lsirq.json") },
     .{ "lslocks", @embedFile("descriptions/lslocks.json") },
     .{ "lsmem", @embedFile("descriptions/lsmem.json") },
     .{ "lsns", @embedFile("descriptions/lsns.json") },
+    .{ "lvs", @embedFile("descriptions/lvs.json") },
+    .{ "mpstat", @embedFile("descriptions/mpstat.json") },
+    .{ "networkctl", @embedFile("descriptions/networkctl.json") },
+    .{ "nft", @embedFile("descriptions/nft.json") },
+    .{ "npm", @embedFile("descriptions/npm.json") },
+    .{ "nstat", @embedFile("descriptions/nstat.json") },
+    .{ "nvme", @embedFile("descriptions/nvme.json") },
+    .{ "pip", @embedFile("descriptions/pip.json") },
+    .{ "pip3", @embedFile("descriptions/pip3.json") },
+    .{ "podman", @embedFile("descriptions/podman.json") },
+    .{ "pvs", @embedFile("descriptions/pvs.json") },
+    .{ "rdma", @embedFile("descriptions/rdma.json") },
+    .{ "resolvectl", @embedFile("descriptions/resolvectl.json") },
+    .{ "rfkill", @embedFile("descriptions/rfkill.json") },
+    .{ "sensors", @embedFile("descriptions/sensors.json") },
+    .{ "smartctl", @embedFile("descriptions/smartctl.json") },
     .{ "systemctl", @embedFile("descriptions/systemctl.json") },
+    .{ "systemd-analyze", @embedFile("descriptions/systemd-analyze.json") },
+    .{ "tc", @embedFile("descriptions/tc.json") },
+    .{ "udevadm", @embedFile("descriptions/udevadm.json") },
+    .{ "vgs", @embedFile("descriptions/vgs.json") },
+    .{ "wipefs", @embedFile("descriptions/wipefs.json") },
 };
 
 const Probe = struct { key: []const u8, ok: bool };
@@ -260,6 +302,40 @@ fn readLine(argv: []const []const u8, value_options: []const []const u8, refuse:
     return .{ .words_at = words.items, .refused = refused };
 }
 
+/// Whether every option on the command line is in `only` (`only_options`).
+fn onlyOptions(argv: []const []const u8, value_options: []const []const u8, only: []const Value) bool {
+    const listed = struct {
+        fn has(list: []const Value, option: []const u8) bool {
+            for (list) |o| {
+                if (o != .str) continue;
+                if (std.mem.eql(u8, o.str, option)) return true;
+                if (std.mem.startsWith(u8, o.str, "--") and option.len > o.str.len and option[o.str.len] == '=' and std.mem.startsWith(u8, option, o.str)) return true;
+            }
+            return false;
+        }
+    }.has;
+    var i: usize = 1;
+    while (i < argv.len) : (i += 1) {
+        const a = argv[i];
+        if (std.mem.eql(u8, a, "--")) break;
+        if (a.len < 2 or a[0] != '-') continue;
+        if (listed(only, a)) {
+            if (hasOption(value_options, a) and std.mem.indexOfScalar(u8, a, '=') == null) i += 1;
+            continue;
+        }
+        if (a[1] == '-') return false;
+        for (a[1..], 1..) |letter, at| {
+            const one: []const u8 = &.{ '-', letter };
+            if (!listed(only, one)) return false;
+            if (hasOption(value_options, one)) {
+                if (at + 1 == a.len) i += 1;
+                break;
+            }
+        }
+    }
+    return true;
+}
+
 /// The entry of `subcommands` that the command line names: the longest whose
 /// words come first. "" is for a command line with no words.
 fn subcommand(subs: Value, argv: []const []const u8, words_at: []const usize, length: *usize) ?Value {
@@ -373,6 +449,9 @@ pub fn describe(ip: *Interp, argv: []const []const u8, path: []const u8) ?Descri
         var args = stringList(key(m, sub, "json_args"));
         if (args == null and key(m, sub, "json_args") != null) warn(file, "\"json_args\" must be a list of strings");
         if (line.refused) args = null;
+        if (key(m, sub, "only_options")) |only| {
+            if (only != .array or !onlyOptions(argv, stringList(m.get("value_options")) orelse &.{}, only.array.items.items)) args = null;
+        }
         const in_args = stringList(m.get("json_in_args"));
         if (in_args == null and m.get("json_in_args") != null) warn(file, "\"json_in_args\" must be a list of strings");
         if (args == null and in_args == null) return null;
@@ -743,6 +822,35 @@ fn badJson(ip: *Interp, p: *Proc, text: []const u8, why: []const u8) Error {
     return ip.raise(p.span, "{s} did not give JSON ({s}){s}", .{ programName(p), why, shown.items });
 }
 
+/// The list that `records_key` names in an object: a key; a path such as
+/// `report.0.lv`; or `*` for the only list there.
+fn wrappedList(top: Value, records: []const u8) ?[]const Value {
+    var found: ?Value = top.map.get(records);
+    if (found == null and std.mem.eql(u8, records, "*")) {
+        var it = top.map.m.iterator();
+        while (it.next()) |e| {
+            if (e.value_ptr.* != .array) continue;
+            if (found != null) return null;
+            found = e.value_ptr.*;
+        }
+    } else if (found == null) {
+        var at = top;
+        var parts = std.mem.splitScalar(u8, records, '.');
+        while (parts.next()) |part| {
+            if (at == .map) {
+                at = at.map.get(part) orelse return null;
+            } else if (at == .array) {
+                const i = std.fmt.parseInt(usize, part, 10) catch return null;
+                if (i >= at.array.items.items.len) return null;
+                at = at.array.items.items[i];
+            } else return null;
+        }
+        found = at;
+    }
+    const list = found orelse return null;
+    return if (list == .array) list.array.items.items else null;
+}
+
 fn nextJson(ip: *Interp, p: *Proc) Error!?Value {
     while (true) {
         if (p.unwrapped.len > 0) {
@@ -808,8 +916,8 @@ fn nextJson(ip: *Interp, p: *Proc) Error!?Value {
         var failure: json.Failure = undefined;
         const parsed = json.parse(text, &failure) orelse return badJson(ip, p, text, failure.message);
         if (p.running) |r| if (r.desc) |d| if (d.records_key) |records| {
-            if (parsed == .map) if (parsed.map.get(records)) |list| if (list == .array) {
-                p.unwrapped = list.array.items.items;
+            if (parsed == .map) if (wrappedList(parsed, records)) |list| {
+                p.unwrapped = list;
                 continue;
             };
         };

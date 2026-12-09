@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "nstat",
+  "identify": ["Usage: nstat", "--json"],
+  "json_args": ["--json"],
+  "shape": "map",
+  "prompt": false,
+  "no_json_options": ["-h", "--help", "-V", "--version", "-v", "-d", "--scan"],
+  "value_options": ["-t", "--interval", "-d", "--scan"]
+}

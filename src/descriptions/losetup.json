@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "losetup",
+  "identify": ["losetup [options] [<loopdev>]", "--json"],
+  "only_options": ["-l", "--list", "-n", "--noheadings", "-O", "--output"],
+  "value_options": ["-O", "--output"],
+  "table_options": ["-l", "--list"],
+  "subcommands": {
+    "": {"json_args": ["--json"], "records_key": "loopdevices", "columns": ["name", "back-file", "ro", "autoclear", "sizelimit", "offset"]}
+  }
+}

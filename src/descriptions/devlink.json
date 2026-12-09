@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "command": "devlink",
+  "identify": ["devlink [ OPTIONS ] OBJECT", "-j[son]"],
+  "value_options": ["-N", "-b"],
+  "no_json_options": ["-V", "-help"],
+  "subcommands": {
+    "dev": {"json_args": ["-j"], "shape": "map", "prompt": false},
+    "dev show": {"json_args": ["-j"], "shape": "map", "prompt": false},
+    "port": {"json_args": ["-j"], "shape": "map", "prompt": false},
+    "port show": {"json_args": ["-j"], "shape": "map", "prompt": false},
+    "dev info": {"json_args": ["-j"], "shape": "map", "prompt": false}
+  }
+}

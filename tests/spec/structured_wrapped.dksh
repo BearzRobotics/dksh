@@ -1,0 +1,12 @@
+# Lists inside objects, and descriptions limited to some options.
+const here = cwd() + "/structured.d"
+env.PATH = here + "/bin:" + env.PATH
+env.XDG_DATA_HOME = here + "/data"
+env.XDG_DATA_DIRS = here + "/nodata"
+
+dkt-wrap |> map(.n) |> to("json")
+dkt-wrap deep |> map(.n) |> to("json")
+dkt-wrap any |> map(.n) |> to("json")
+dkt-wrap -v --all |> map(.n) |> to("json")
+dkt-wrap -x |> to("json")
+dkt-wrap -vx |> to("json")

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "rfkill",
+  "identify": ["rfkill [options] command", "--json"],
+  "only_options": ["-o", "--output", "-n", "--noheadings"],
+  "value_options": ["-o", "--output"],
+  "subcommands": {
+    "": {"json_args": ["--json"], "records_key": "rfkilldevices", "columns": ["id", "type", "device", "soft", "hard"]}
+  }
+}

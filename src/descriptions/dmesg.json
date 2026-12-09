@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "dmesg",
+  "identify": ["dmesg [options]", "--json"],
+  "json_args": ["--json"],
+  "records_key": "dmesg",
+  "prompt": false,
+  "columns": ["pri", "time", "msg"],
+  "only_options": ["-k", "--kernel", "-u", "--userspace", "-x", "--decode", "-l", "--level", "-f", "--facility", "-P", "--nopager", "-T", "--ctime"],
+  "value_options": ["-l", "--level", "-f", "--facility"]
+}

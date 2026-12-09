@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "cargo",
+  "identify": ["cargo [+toolchain]"],
+  "value_options": ["--manifest-path", "--features", "-F", "--color", "--config", "-C", "-Z"],
+  "no_json_options": ["--format-version", "-h", "--help"],
+  "subcommands": {
+    "metadata": {"json_args": ["--format-version", "1"], "json_args_at": "end", "shape": "map", "prompt": false}
+  }
+}

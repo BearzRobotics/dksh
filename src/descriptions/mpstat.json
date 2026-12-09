@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "mpstat",
+  "identify": ["[ options ] [ <interval>", "-o JSON"],
+  "json_args": ["-o", "JSON"],
+  "records_key": "sysstat.hosts.0.statistics",
+  "prompt": false,
+  "no_json_options": ["-o", "--human", "--pretty", "-V", "--help"],
+  "value_options": ["-P", "-p", "--dec"]
+}

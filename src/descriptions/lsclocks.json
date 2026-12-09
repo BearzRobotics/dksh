@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "lsclocks",
+  "identify": ["lsclocks [options]", "--json"],
+  "json_args": ["--json"],
+  "records_key": "clocks",
+  "columns": ["id", "name", "type", "time", "resol"],
+  "no_json_options": ["-h", "--help", "-V", "--version", "-r", "--raw", "-t", "--time"],
+  "value_options": ["-o", "--output", "-c", "--cpu-clock", "-d", "--dynamic-clock", "-t", "--time"]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "pip",
+  "identify": ["pip <command> [options]"],
+  "value_options": ["--format", "--path", "--exclude", "-i", "--index-url"],
+  "no_json_options": ["--format", "-h", "--help"],
+  "subcommands": {
+    "list": {"json_args": ["--format=json"], "json_args_at": "end", "columns": ["name", "version"]}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "coredumpctl",
+  "identify": ["coredumpctl [OPTIONS...]", "--json"],
+  "no_json_options": ["-h", "--help", "--version", "--json", "-F", "--field"],
+  "value_options": ["-n", "-S", "--since", "-U", "--until"],
+  "subcommands": {
+    "": {"json_args": ["--json=short"], "prompt": false},
+    "list": {"json_args": ["--json=short"], "prompt": false}
+  }
+}

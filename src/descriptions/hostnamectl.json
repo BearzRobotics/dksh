@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "hostnamectl",
+  "identify": ["hostnamectl [OPTIONS...]", "--json"],
+  "no_json_options": ["-h", "--help", "--version", "--json", "-j"],
+  "value_options": ["-H", "--host", "-M", "--machine"],
+  "subcommands": {
+    "": {"json_args": ["--json=short"], "shape": "map", "prompt": false},
+    "status": {"json_args": ["--json=short"], "shape": "map", "prompt": false}
+  }
+}

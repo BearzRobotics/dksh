@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "command": "tc",
+  "identify": ["tc -help"],
+  "no_json_options": ["-V", "-Version", "-help"],
+  "value_options": ["-n", "-netns"],
+  "subcommands": {
+    "qdisc": {"json_args": ["-json"], "columns": ["kind", "handle", "dev", "root", "parent"]},
+    "qdisc show": {"json_args": ["-json"], "columns": ["kind", "handle", "dev", "root", "parent"]},
+    "qdisc ls": {"json_args": ["-json"], "columns": ["kind", "handle", "dev", "root", "parent"]},
+    "qdisc list": {"json_args": ["-json"], "columns": ["kind", "handle", "dev", "root", "parent"]},
+    "class show": {"json_args": ["-json"]},
+    "class ls": {"json_args": ["-json"]},
+    "filter show": {"json_args": ["-json"]},
+    "filter ls": {"json_args": ["-json"]},
+    "filter list": {"json_args": ["-json"]}
+  }
+}
