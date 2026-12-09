@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A line that starts with a variable now says so:** `x + 1`, `x == 1`, `x * 2` and `x` alone say that `x` is a variable and what to write (`print(x + 1)`, `x = x + 1`); `x[0]` and `x.a` as statements say to use `print`.
 - **Assigning to a `const`, a function, a class, an enum or an import is found before anything runs** (E0006), by `dksh -n`, the language server and a plain run. It used to be found when the line ran, after earlier output.
 - **`wait` with no argument is 0** however the jobs ended, as in bash, so `kill %1; wait` no longer stops a script. `wait %N` still gives that job's status.
 - **`cmd || print("failed")`, `cmd || error("failed")`, `cmd || break`, `cmd || continue`, `cmd || return 1` and `cmd && log.warn("x")` now work:** after `&&` and `||` a call or a jump may stand, not only a command. A call counts as success. A declaration, `if`, loop or assignment there is E0116, now with a different text.

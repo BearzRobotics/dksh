@@ -108,6 +108,13 @@ CASES = [
     ('$(echo no-such-command-here)', "E0114", "`echo`", 'echo $(echo no-such-command-here)'),
     ('$(echo no-such-command-here)', "E0114", "`var x = `", 'var x = $(echo no-such-command-here)'),
     ('var x = 1\nif x == 1 { }', "E0004", "`if (x == ...) { }`", 'var x = 1\nif (x == 1) { }'),
+    ('var x = 1\nx + 1', "E0004", "`print(x + 1)`", 'var x = 1\nprint(x + 1)'),
+    ('var x = 1\nx + 1', "E0004", "`x = x + 1`", 'var x = 1\nx = x + 1'),
+    ('var x = 1\nx == 1', "E0004", "`if (x == ...) { }`", 'var x = 1\nif (x == 1) { }'),
+    ('var x = 1\nx * 2', "E0004", "`print(x * 2)`", 'var x = 1\nprint(x * 2)'),
+    ('var x = 1\nx', "E0004", "`print(x)`", 'var x = 1\nprint(x)'),
+    ('var x = [1]\nx[0]', "", "`print(x[0])`", 'var x = [1]\nprint(x[0])'),
+    ('var x = {a: 1}\nx.a', "", "`print(x.a)`", 'var x = {a: 1}\nprint(x.a)'),
 ]
 
 # Mistakes that must not get a hint, and ordinary code that must stay quiet.
@@ -115,7 +122,7 @@ QUIET = [
     'echo user', 'var user = "a"\necho "user"', "var user = 1\necho 'user'",
     "echo '$1' '$@' '`x`'", 'echo "a `quoted` word"', 'var user = 1\necho user name',
     'echo a$', 'echo hi &> out.txt', 'cat <<< hi', 'var x = 1 << 2\nprint(x)',
-    'var ls = 1\nls /',
+    'var ls = 1\nls /', 'var date = 1\ndate +%s > /dev/null',
 ]
 NO_HINT = ['zzqqxx_nothing', 'print(qqqqzzzz)', 'var abc = 1\nvar abd = 1\nprint(abe)']
 
@@ -144,7 +151,7 @@ def fail(what, text, r):
 for bad, code, names, good in CASES:
     r = run(bad)
     said = "\n".join(l for l in r.stderr.splitlines() if l.startswith(("help:", "error", "warning")))
-    if codes(r) != [code] or names not in said:
+    if codes(r) != ([code] if code else []) or names not in said:
         fail(f"expected {code} naming {names}", bad, r)
         continue
     r = run(good)

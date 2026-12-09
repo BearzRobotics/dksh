@@ -755,6 +755,12 @@ fn missingHint(ip: *Interp, cmd: ast.Command, argv: []const []const u8, env: *En
             return .{ .code = .substitution_as_command, .text = "the output of `$( )` was run as a command; write `echo` before it to see it, or `var x = ` to keep it" };
         }
     }
+    if (argv.len > 0 and std.mem.indexOfScalar(u8, argv[0], '/') == null) {
+        if (env.lookup(argv[0])) |v| switch (v.value) {
+            .func, .native, .bound, .class => {},
+            else => return hints.variableCommand(argv),
+        };
+    }
     var functions: std.ArrayList([]const u8) = .empty;
     var at: ?*Env = env;
     while (at) |e| : (at = e.parent) {

@@ -271,6 +271,24 @@ fn read(argv: []const []const u8, loop: bool) Hint {
     return .{ .code = .read_input, .text = text };
 }
 
+/// `x + 1`, `x == 1` or `x` alone, where `x` is a variable: a line that starts
+/// with a name is a command.
+pub fn variableCommand(argv: []const []const u8) Hint {
+    const name = argv[0];
+    const lead = mem.print("`{s}` is a variable, and a line that starts with a name is a command", .{name});
+    if (argv.len == 1) return .{ .code = .command_not_found, .text = mem.print("`{s}` is a variable; to show it write `print({s})`", .{ name, name }) };
+    const op = argv[1];
+    for ([_][]const u8{ "==", "!=", "<", "<=", ">", ">=" }) |c| {
+        if (std.mem.eql(u8, op, c)) return .{ .code = .command_not_found, .text = mem.print("{s}; to compare write `if ({s} {s} ...) {{ }}`", .{ lead, name, op }) };
+    }
+    for ([_][]const u8{ "+", "-", "*", "/", "%", "**", "|", "&", "^", "<<", ">>" }) |c| {
+        if (!std.mem.eql(u8, op, c)) continue;
+        const expr = std.mem.join(mem.gpa, " ", argv) catch return .{ .code = .command_not_found };
+        return .{ .code = .command_not_found, .text = mem.print("{s}; to see the result write `print({s})`, to change the variable write `{s} = {s}`", .{ lead, expr, name, expr }) };
+    }
+    return .{ .code = .command_not_found, .text = mem.print("{s}; to show a value write `print(...)`, to change the variable write `{s} = ...`", .{ lead, name }) };
+}
+
 pub fn missingCommand(argv: []const []const u8, functions: []const []const u8, path: []const u8, loop: bool) Hint {
     if (bashBuiltin(argv)) |h| return h;
     if (std.mem.eql(u8, argv[0], "read")) return read(argv, loop);

@@ -184,6 +184,7 @@ const Resolver = struct {
             r.mark(.positional_parameter, hint);
         };
         r.comparison(cmd);
+        r.variableTimes(cmd);
         // `echo name` where `name` is a variable of this script.
         if (cmd.words.len != 2) return;
         const first = cmd.words[0];
@@ -195,6 +196,34 @@ const Resolver = struct {
             if (!scope.variables.contains(name)) continue;
             r.warn(second.span, "this prints the word `{s}`, not the variable", .{name});
             r.mark(.echo_variable_name, mem.print("write `echo ${s}`, or `echo \"{s}\"` to mean the word", .{ name, name }));
+            return;
+        }
+    }
+
+    /// `n * 2`, where `n` is a variable: the line is a command named `n`, and `*`
+    /// is a pattern for file names.
+    fn variableTimes(r: *Resolver, cmd: ast.Command) void {
+        if (cmd.words.len < 2) return;
+        const first = cmd.words[0];
+        const second = cmd.words[1];
+        if (first.parts.len != 1 or first.parts[0] != .text or first.parts[0].text.quoted) return;
+        if (second.parts.len != 1 or second.parts[0] != .text or second.parts[0].text.quoted) return;
+        const name = first.parts[0].text.s;
+        const op = second.parts[0].text.s;
+        if (!std.mem.eql(u8, op, "*") and !std.mem.eql(u8, op, "**")) return;
+        for (r.scopes.items) |scope| {
+            if (!scope.variables.contains(name)) continue;
+            r.warn(first.span, "`{s}` is a variable, and a line that starts with a name is a command", .{name});
+            var text: std.ArrayList(u8) = .empty;
+            for (cmd.words) |w| {
+                if (w.parts.len != 1 or w.parts[0] != .text or w.parts[0].text.quoted) {
+                    text.clearRetainingCapacity();
+                    break;
+                }
+                if (text.items.len > 0) text.append(mem.gpa, ' ') catch oom();
+                text.appendSlice(mem.gpa, w.parts[0].text.s) catch oom();
+            }
+            r.mark(.command_not_found, if (text.items.len > 0) mem.print("to compute with it write `print({s})`", .{text.items}) else "to compute with it write `print(...)`");
             return;
         }
     }

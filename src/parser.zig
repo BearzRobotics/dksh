@@ -1496,7 +1496,12 @@ pub const Parser = struct {
         switch (target.kind) {
             .call => {},
             .stage, .source, .pipe_name => return p.finishShow(start, target),
-            else => return p.fail(start, "expression statement has no effect", .{}),
+            else => {
+                const text = std.mem.trim(u8, p.src[start..p.pos], " \t\r\n");
+                if (text.len > 0 and text.len < 60 and std.mem.indexOfScalar(u8, text, '\n') == null)
+                    return p.fail(start, "expression statement has no effect; to show the value write `print({s})`", .{text});
+                return p.fail(start, "expression statement has no effect", .{});
+            },
         }
         return .{ .span = p.span(start), .kind = .{ .expr = target } };
     }
