@@ -58,7 +58,15 @@ out = run(s, "echo second\r")
 check("second job: shell works", "second" in out, out)
 out = run(s, "sleep 0.1\r")
 check("second job: warning not repeated", "process groups" not in out, out)
-s.send("exit\r"); s.read(0.3)
+# the terminal hangs up: the job must still get the HUP, group or not
+import subprocess, signal, time
+run(s, "sleep 4711 &\r")
+before = subprocess.run(["pgrep", "-f", "^sleep 4711$"], capture_output=True, text=True).stdout.split()
+os.kill(s.pid, signal.SIGHUP)
+time.sleep(1.0)
+after = subprocess.run(["pgrep", "-f", "^sleep 4711$"], capture_output=True, text=True).stdout.split()
+check("SIGHUP reaches a job that has no group of its own", len(before) == 1 and not after, (before, after))
+for p in after: os.kill(int(p), signal.SIGKILL)
 
 s = session({"DKSH_JOB_WARNING": "off"})
 out = run(s, "sleep 0.1\r")

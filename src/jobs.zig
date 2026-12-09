@@ -63,12 +63,20 @@ fn onHangup(_: linux.SIG) callconv(.c) void {
     for (table.items) |j| {
         _ = linux.kill(-j.pgid, .HUP);
         _ = linux.kill(-j.pgid, .CONT); // a stopped job must wake up to see the HUP
+        // Where the system refused a process group for the job (see parentSetup),
+        // -pgid names nothing: reach the processes themselves.
+        for (j.pids) |pid| {
+            _ = linux.kill(pid, .HUP);
+            _ = linux.kill(pid, .CONT);
+        }
     }
     linux.exit_group(129);
 }
 
 /// Called once by an interactive shell: take ownership of the terminal.
 pub fn initInteractive() void {
+    const m = linux.mmap(null, 4096, .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED, .ANONYMOUS = true }, -1, 0);
+    if (linux.errno(m) == .SUCCESS) refused = @ptrFromInt(m);
     const hup: linux.Sigaction = .{ .handler = .{ .handler = onHangup }, .mask = linux.sigemptyset(), .flags = 0 };
     _ = linux.sigaction(.HUP, &hup, null);
     // Loop until we are in the foreground (a shell started from another shell's job).
@@ -88,7 +96,11 @@ pub fn initInteractive() void {
 /// terminal if the job is in the foreground, reset signals.
 pub fn childSetup(pgid: sys.pid_t, interactive: bool, front: bool) void {
     if (!interactive) return;
-    sys.setpgid(0, pgid);
+    // A child that has not run a program yet is never refused with EACCES
+    // except by a policy: tell the shell, which prints the warning.
+    if (linux.errno(linux.setpgid(0, pgid)) == .ACCES) {
+        if (refused) |f| f.* = 1;
+    }
     // The shell does this too, but may not have by the time the program runs.
     // SIGTTOU is still ignored here, as it must be.
     if (front) giveTerminal(if (pgid == 0) sys.getpid() else pgid);
@@ -96,19 +108,21 @@ pub fn childSetup(pgid: sys.pid_t, interactive: bool, front: bool) void {
 }
 
 /// In the parent right after fork (the child does the same, so whoever runs first wins).
-/// If neither could put the job in its own process group (a security policy
-/// such as SELinux can forbid `setpgid`), say so once: Ctrl-C, Ctrl-Z and
-/// hangup then reach the job through the shell's group instead.
 pub fn parentSetup(ip: *Interp, pid: sys.pid_t, pgid: sys.pid_t, interactive: bool) void {
     if (!interactive) return;
-    const rc = linux.setpgid(pid, pgid);
-    const e = linux.errno(rc);
-    // After the program started, only the child's own call counts: EACCES is
-    // then the normal answer. Denied is when the group is still not the job's.
-    if ((e == .ACCES or e == .PERM) and !warned) {
-        const now: usize = linux.syscall1(.getpgid, @intCast(pid));
-        if (linux.errno(now) == .SUCCESS and @as(sys.pid_t, @intCast(now)) != pgid) warnNoGroups(ip);
-    }
+    sys.setpgid(pid, pgid);
+    checkRefused(ip);
+}
+
+/// Memory shared with the children: set to 1 by a child whose `setpgid` a
+/// security policy (SELinux on some systems) refused.
+var refused: ?*volatile u8 = null;
+
+/// If a child could not get its process group, say so once: Ctrl-C, Ctrl-Z and
+/// hangup then reach the job through the shell's group instead.
+fn checkRefused(ip: *Interp) void {
+    const f = refused orelse return;
+    if (f.* != 0 and !warned) warnNoGroups(ip);
 }
 
 var warned = false;
@@ -176,7 +190,7 @@ fn waitJob(ip: *Interp, j: *Job, codes: []u8) u8 {
 /// `breakable`: the processes are not in the foreground, so Ctrl-C reaches
 /// only the shell, which stops waiting and leaves the job as it is.
 fn waitProcesses(ip: *Interp, j: *Job, codes: []u8, breakable: bool) u8 {
-    _ = ip;
+    defer checkRefused(ip);
     var status: u8 = 0;
     var stopped_at: ?usize = null;
     for (j.pids, 0..) |pid, i| {
