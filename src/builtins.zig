@@ -7,6 +7,7 @@ const linux = std.os.linux;
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
+const source = @import("source.zig");
 const glob = @import("glob.zig");
 const value = @import("value.zig");
 const seq = @import("seq.zig");
@@ -68,8 +69,12 @@ pub fn commandNames() []const Command {
     return &commands;
 }
 
+/// A builtin's message. It quotes what it was given, which may hold terminal
+/// control sequences (a file name can).
 fn errOut(comptime fmt: []const u8, args: anytype) void {
-    sys.write(2, mem.print(fmt, args));
+    var text: std.ArrayList(u8) = .empty;
+    source.printable(&text, mem.print(fmt, args), true);
+    sys.write(2, text.items);
 }
 
 fn setEnv(ip: *Interp, key: []const u8, v: []const u8) void {

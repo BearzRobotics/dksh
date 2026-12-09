@@ -553,7 +553,9 @@ fn execExternal(ip: *Interp, st: Stage) noreturn {
         .NOEXEC => "Exec format error",
         else => "cannot execute",
     };
-    sys.write(2, mem.print("dksh: {s}: {s}\n", .{ st.argv[0], msg }));
+    var shown: std.ArrayList(u8) = .empty;
+    source.printable(&shown, st.argv[0], false);
+    sys.write(2, mem.print("dksh: {s}: {s}\n", .{ shown.items, msg }));
     sys.exit(if (e == .NOENT) 127 else 126);
 }
 

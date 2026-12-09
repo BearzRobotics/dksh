@@ -35,5 +35,9 @@ var one = [{c: 1}, {c: null}]
 var as_zsv = $($one |> to("zsv"))
 var as_csv = $($one |> to("csv"))
 print(len(zsv.parse(as_zsv)), len($($as_csv |> from("csv"))))
+
+# A builtin's message does not pass a control character on to the terminal.
+var bad = capture(cd "/no\u{1b}[31mwhere")
+print(bad.status, contains(bad.err, "\u{1b}"), contains(bad.err, "\\x1b"))
 cd /
 rm -rf $tmp

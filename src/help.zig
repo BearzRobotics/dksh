@@ -267,7 +267,9 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         } else if (builtins.findExecutable(ip, name)) |p| {
             put(&o, "{s} is not part of dksh; it is the program {s}.\nSee its manual: man {s}\n", .{ name, p, name });
         } else {
-            sys.write(2, mem.print("help: nothing about {s}\n", .{name}));
+            var shown: std.ArrayList(u8) = .empty;
+            @import("source.zig").printable(&shown, name, false);
+            sys.write(2, mem.print("help: nothing about {s}\n", .{shown.items}));
             status = 1;
         }
     }
