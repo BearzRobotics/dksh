@@ -1,3 +1,10 @@
+error[E0004]: command not found: no-such-command-here
+  --> handled_failure.dksh:39:13
+   |
+39 | fn typo() { no-such-command-here; echo "not reached" }
+   |             ^^^^^^^^^^^^^^^^^^^^
+more: dksh --explain E0004
+  in typo()   called at handled_failure.dksh:41   print(status(typo))
 error: command failed with status 1: false
  --> handled_failure.dksh:4:5
   |

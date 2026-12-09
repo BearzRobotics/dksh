@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Changed: a command that cannot be found is an ordinary failed command**
+  (status 127, or 126 when it cannot be run): `||`, `&&`, `!`, `if`, `+e` and
+  the rest handle it. Its message is still written to its standard error.
 - **zsv** (CSV with column types, an index and partitions): the `zsv` group and
   `from("zsv")`, `to("zsv")`.
 - Added `isLink(p)` and `path.type(p)`, which tell files, directories, links,

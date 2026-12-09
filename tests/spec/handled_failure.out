@@ -17,7 +17,7 @@ producer closed
 handled
 stopped: mine
 stopped: index 5 out of range (length 1)
-stopped: command not found: no-such-command-here
-stopped: command not found: no-such-command-here
+a missing command is a failure too
+127
 stopped: 1
 cleanup

@@ -1,0 +1,27 @@
+# A command that is not there fails like any other, with status 127.
+var dir = $(mktemp -d)
+cd $dir
+touch noexec
+nosuch || echo handled
+nosuch && echo no
+if nosuch { } else { echo else }
+if ! nosuch { echo negated }
+fn f() { nosuch; echo not-reached }
+f || echo f-handled
+print(status(nosuch), status(f), status(./noexec))
+var r = capture(nosuch)
+print(r.status, contains(r.err, "command not found: nosuch"))
+try { nosuch } catch (e: CommandError) { print("caught", e.status, e.message) }
+try { ./noexec } catch (e: CommandError) { print("caught", e.status, e.message) }
+echo "-- quiet"
+nosuch 2>/dev/null || echo quiet
+f 2>/dev/null || echo quiet-f
+fn g() { nosuch 2>/dev/null }
+g || echo quiet-g
+nosuch 2>&1 | head -1 || echo piped
+nosuch 2>errs || echo to-file
+cat errs | head -1
+echo "-- unhandled"
+rm -r $dir
+nosuch
+echo not-reached

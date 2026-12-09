@@ -34,6 +34,25 @@ const Expr = ast.Expr;
 const Stmt = ast.Stmt;
 pub const Error = value.Error;
 
+/// An output redirection, kept to be made again when an error is printed.
+pub const Errput = struct {
+    kind: ast.RedirKind,
+    path: []const u8,
+
+    fn apply(e: Errput) void {
+        switch (e.kind) {
+            .err_to_out => sys.dup2(1, 2) catch {},
+            .out, .append, .err, .err_append, .both => {
+                const fd = sys.open(mem.gpa, e.path, .{ .ACCMODE = .WRONLY, .CREAT = true, .APPEND = true, .CLOEXEC = true }, 0o666) catch return;
+                defer sys.close(fd);
+                if (e.kind == .out or e.kind == .append or e.kind == .both) sys.dup2(fd, 1) catch {};
+                if (e.kind == .err or e.kind == .err_append or e.kind == .both) sys.dup2(fd, 2) catch {};
+            },
+            .in, .here_string => {},
+        }
+    }
+};
+
 pub const ErrInfo = struct {
     message: []const u8,
     status: ?i64 = null,
@@ -49,9 +68,13 @@ pub const ErrInfo = struct {
     /// The error code and `help:` line, when it is a known mistake.
     code: ?hints.Code = null,
     hint: []const u8 = "",
-    /// A command error that `||` does not handle: the command was not found,
-    /// or the script raised it itself with `error()`.
+    /// A command error that `||` does not handle: the script raised it itself
+    /// with `error()`.
     stops: bool = false,
+    /// A command that could not be found or run. It says so even where its
+    /// failure is handled, to where that command's `errput` sent it.
+    not_found: bool = false,
+    errput: []const Errput = &.{},
 };
 
 const prelude =
@@ -265,6 +288,16 @@ pub const Interp = struct {
     /// Print the pending error in the SPEC 5.8 format to standard error.
     pub fn report(ip: *Interp) void {
         const code: ?[]const u8 = if (ip.err.code) |c| hints.codeText(c) else null;
+        // The redirections of a command that was not found still apply.
+        var saved: [2]sys.fd_t = .{ -1, -1 };
+        if (ip.err.errput.len > 0) {
+            for (&saved, 1..) |*s, fd| s.* = sys.dup(@intCast(fd)) catch -1;
+            for (ip.err.errput) |to| to.apply();
+        }
+        defer for (saved, 1..) |s, fd| if (s >= 0) {
+            sys.dup2(s, @intCast(fd)) catch {};
+            sys.close(s);
+        };
         sys.write(2, source.renderHint("error", ip.err.message, ip.err.span, code, ip.err.hint));
         if (ip.err.stack.len > 0) sys.write(2, source.renderStack(ip.err.stack));
     }
@@ -499,6 +532,12 @@ pub const Interp = struct {
             },
             .cmd => |cl| return (try exec.runHandled(ip, cl, env)) == 0,
         }
+    }
+
+    fn subshellValue(ip: *Interp, span: Span, body: []const Stmt, env: *Env) Error!Value {
+        var out: Value = .null_;
+        try ip.runSubshell(span, body, env, &out);
+        return out;
     }
 
     /// `subshell { ... }`: run the block in a forked child, so `cd`, variable
@@ -1150,11 +1189,7 @@ pub const Interp = struct {
     pub fn eval(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
         switch (e.kind) {
             .null_ => return .null_,
-            .subshell => |body| {
-                var out: Value = .null_;
-                try ip.runSubshell(e.span, body, env, &out);
-                return out;
-            },
+            .subshell => |body| return ip.subshellValue(e.span, body, env),
             .bool_ => |b| return .{ .bool_ = b },
             .int => |i| return .{ .int = i },
             .float => |f| return .{ .float = f },

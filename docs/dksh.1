@@ -503,7 +503,7 @@ print(status(no\-such\-command))          # 127
 .RE
 .fi
 .PP
-status(cmd) runs a command and returns its exit status as an int without raising an error. It is also the only place where a command that cannot be found yields 127 instead of an error.
+status(cmd) runs a command and returns its exit status as an int without raising an error.
 .SH BUILTIN COMMANDS
 .PP
 These run inside the shell because they change its state. The first word of a command is looked up as a user function, then a builtin command, then an executable in PATH (or the given path, if it contains a slash).
@@ -553,7 +553,7 @@ Show the documentation of builtins, functions, methods and language topics. On a
 test "name" { ... } at the top level of a file runs only under \fBdksh \-\-test\fR. assert(cond, message) raises an error when cond is false, anywhere. test followed by anything else is the program test(1).
 .SH ERRORS
 .PP
-In a script a command that exits non\-zero raises an error, which stops the script unless it is caught. The exceptions are a command used as the condition of if or while, on the left of && or ||, negated with !, or inside status(...). In those places a function or sourced file run as a command ends at its first failing command and has that status, running defer and finally; error(), mistakes and commands that cannot be found still stop the script. At the interactive prompt, errors are reported and the prompt returns; the shell never exits because a command failed. Every error shows the file, line, column and the source line, then the calls that led there, innermost first. A failed command is shown as it ran, after expansion, so variable values (secrets included) appear in the message. Errors and warnings are colored on a terminal, unless NO_COLOR is set and not empty or TERM is dumb. Control characters are shown as escapes.
+In a script a command that exits non\-zero raises an error, which stops the script unless it is caught. The exceptions are a command used as the condition of if or while, on the left of && or ||, negated with !, or inside status(...). In those places a function or sourced file run as a command ends at its first failing command and has that status, running defer and finally; error() and mistakes still stop the script. A command that cannot be found fails with status 127 (126 when it cannot be run) like any other; its message goes to its standard error even when the failure is handled. At the interactive prompt, errors are reported and the prompt returns; the shell never exits because a command failed. Every error shows the file, line, column and the source line, then the calls that led there, innermost first. A failed command is shown as it ran, after expansion, so variable values (secrets included) appear in the message. Errors and warnings are colored on a terminal, unless NO_COLOR is set and not empty or TERM is dumb. Control characters are shown as escapes.
 .PP
 .nf
 .RS 4

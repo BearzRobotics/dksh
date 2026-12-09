@@ -379,7 +379,8 @@ shout Dakota | tr a-z A-Z                 # called as a command
   - it's wrapped in `status(...)`
 - In those places a function or sourced file run as a command ends at its first
   failing command, with that status. `defer` and `finally` run. Only command
-  failures: `error()`, mistakes and commands not found still stop the script.
+  failures, which include a command not found: `error()` and mistakes still stop
+  the script.
 - A pipeline fails if any command in it fails, not just the last one.
 - `try { … } catch (e) { … } finally { … }` catches errors; `finally` runs
   however the body ends, and either clause may be left out (not both).
@@ -932,9 +933,9 @@ Where the implementation made a choice the spec leaves open, or differs:
   (signal handlers run between statements; `EXIT` runs at shell exit),
   the process, input and JSON functions in 7.2, history suggestions, syntax
   colors and `complete_<command>` functions for per-command completion.
-- **Missing commands.** A command that cannot be found is always an error
-  (status 127), including as an `if`/`while` condition, so a typo is never a
-  silent false. Only `status(...)` turns it into the status `127`.
+- **Missing commands.** A command that cannot be found fails with status 127
+  (126 when it cannot be run) and is handled like any other failure. Its message
+  is written to its standard error even when handled, so a typo is seen.
 - **`!` negation.** `! cmd` (or `! a | b`) swaps success and failure and is
   exempt from the raise-on-failure rule, like a condition.
 - **Foreign shebangs.** `dksh file` where the first line is `#!interp` for an

@@ -1,0 +1,12 @@
+error[E0004]: command not found: no-such-command-xyz
+ --> status_missing.dksh:1:14
+  |
+1 | print(status(no-such-command-xyz), status(! no-such-command-xyz))
+  |              ^^^^^^^^^^^^^^^^^^^
+more: dksh --explain E0004
+error[E0004]: command not found: no-such-command-xyz
+ --> status_missing.dksh:1:45
+  |
+1 | print(status(no-such-command-xyz), status(! no-such-command-xyz))
+  |                                             ^^^^^^^^^^^^^^^^^^^
+more: dksh --explain E0004

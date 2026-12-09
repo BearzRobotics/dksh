@@ -1,0 +1,17 @@
+handled
+else
+negated
+f-handled
+127 127 126
+127 true
+caught 127 command not found: nosuch
+caught 126 permission denied: ./noexec
+-- quiet
+quiet
+quiet-f
+quiet-g
+error[E0004]: command not found: nosuch
+piped
+to-file
+error[E0004]: command not found: nosuch
+-- unhandled

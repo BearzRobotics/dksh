@@ -1,0 +1,6 @@
+error[E0004]: command not found: this-command-does-not-exist-xyz
+ --> status_func.dksh:5:14
+  |
+5 | print(status(this-command-does-not-exist-xyz))
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+more: dksh --explain E0004

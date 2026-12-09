@@ -246,7 +246,7 @@ fn cmdExec(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     if (argv.len < 2) return 0;
     const path = findExecutable(ip, argv[1]) orelse {
         ip.raiseCommand(span, 127, argv[1..], "exec: command not found: {s}", .{argv[1]}) catch {};
-        ip.err.stops = true;
+        ip.err.not_found = true;
         return error.Raise;
     };
     const args = mem.gpa.alloc(?[*:0]const u8, argv.len) catch @panic("out of memory");

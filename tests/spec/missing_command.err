@@ -1,0 +1,63 @@
+error[E0004]: command not found: nosuch
+ --> missing_command.dksh:5:1
+  |
+5 | nosuch || echo handled
+  | ^^^^^^
+help: there is a command with a similar name: `touch`
+more: dksh --explain E0004
+error[E0004]: command not found: nosuch
+ --> missing_command.dksh:6:1
+  |
+6 | nosuch && echo no
+  | ^^^^^^
+help: there is a command with a similar name: `touch`
+more: dksh --explain E0004
+error[E0004]: command not found: nosuch
+ --> missing_command.dksh:7:4
+  |
+7 | if nosuch { } else { echo else }
+  |    ^^^^^^
+help: there is a command with a similar name: `touch`
+more: dksh --explain E0004
+error[E0004]: command not found: nosuch
+ --> missing_command.dksh:8:6
+  |
+8 | if ! nosuch { echo negated }
+  |      ^^^^^^
+help: there is a command with a similar name: `touch`
+more: dksh --explain E0004
+error[E0004]: command not found: nosuch
+ --> missing_command.dksh:9:10
+  |
+9 | fn f() { nosuch; echo not-reached }
+  |          ^^^^^^
+help: there is a command with a similar name: `touch`
+more: dksh --explain E0004
+  in f()   called at missing_command.dksh:10   f || echo f-handled
+error[E0004]: command not found: nosuch
+  --> missing_command.dksh:11:14
+   |
+11 | print(status(nosuch), status(f), status(./noexec))
+   |              ^^^^^^
+help: there is a command with a similar name: `touch`
+more: dksh --explain E0004
+error[E0004]: command not found: nosuch
+ --> missing_command.dksh:9:10
+  |
+9 | fn f() { nosuch; echo not-reached }
+  |          ^^^^^^
+help: there is a command with a similar name: `touch`
+more: dksh --explain E0004
+  in f()   called at missing_command.dksh:11   print(status(nosuch), status(f), status(./noexec))
+error: permission denied: ./noexec
+  --> missing_command.dksh:11:41
+   |
+11 | print(status(nosuch), status(f), status(./noexec))
+   |                                         ^^^^^^^^
+error[E0004]: command not found: nosuch
+  --> missing_command.dksh:26:1
+   |
+26 | nosuch
+   | ^^^^^^
+help: there is a command with a similar name: `touch`
+more: dksh --explain E0004

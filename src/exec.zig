@@ -16,7 +16,8 @@ const hints = @import("hints.zig");
 const jobs = @import("jobs.zig");
 const structured = @import("structured.zig");
 const feed = @import("feed.zig");
-const Interp = @import("interp.zig").Interp;
+const interp = @import("interp.zig");
+const Interp = interp.Interp;
 
 const Value = value.Value;
 const Env = value.Env;
@@ -152,8 +153,16 @@ const Target = union(enum) {
     func: *value.Func,
     builtin: builtins.CommandFn,
     external: [:0]const u8,
-    /// Command could not be resolved (lenient contexts report status 127).
+    /// The command could not be resolved; the stage's `missing` says why.
     missing,
+};
+
+const Missing = struct {
+    span: Span,
+    /// 127 when there is no such command, 126 when it cannot be run.
+    status: u8,
+    message: []const u8,
+    hint: ?hints.Hint = null,
 };
 
 const Set = struct { name: []const u8, value: []const u8 };
@@ -165,7 +174,40 @@ const Stage = struct {
     redirs: []const Redir,
     /// Variables for this command only.
     sets: []const Set,
+    /// A pointer, to keep stages small: scripts recurse through them.
+    missing: ?*const Missing = null,
 };
+
+fn missingText(m: *const Missing) []const u8 {
+    const code: ?[]const u8 = if (m.hint) |h| hints.codeText(h.code) else null;
+    return source.renderHint("error", m.message, m.span, code, if (m.hint) |h| h.text else "");
+}
+
+fn boxed(m: Missing) *const Missing {
+    const out = mem.gpa.create(Missing) catch @panic("out of memory");
+    out.* = m;
+    return out;
+}
+
+/// A missing command whose failure nothing handles: raise it as the error.
+fn raiseMissing(ip: *Interp, st: Stage) Error {
+    const m = st.missing.?;
+    ip.raiseCommand(m.span, m.status, st.argv, "{s}", .{m.message}) catch {};
+    ip.err.not_found = true;
+    var errput: std.ArrayList(interp.Errput) = .empty;
+    for (st.redirs) |r| errput.append(mem.gpa, .{ .kind = r.kind, .path = r.arg }) catch @panic("out of memory");
+    ip.err.errput = errput.items;
+    return if (m.hint) |h| ip.mark(h) else error.Raise;
+}
+
+/// A missing command whose failure is looked at: say so and go on.
+fn sayMissing(ip: *Interp, st: Stage) void {
+    _ = ip;
+    var saved: [3]sys.fd_t = .{ -1, -1, -1 };
+    for (1..3) |i| saved[i] = sys.dup(@intCast(i)) catch -1;
+    defer unredirect(saved);
+    if (applyRedirs(st.redirs)) sys.write(2, missingText(st.missing.?));
+}
 
 /// Put the command's variables into `env`; returns what to give `restoreEnv`.
 fn applySets(ip: *Interp, sets: []const Set) []const ?Value {
@@ -349,6 +391,7 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
     if (name.len == 0) return ip.raise(cmd.words[0].span, "empty command name", .{});
 
     var target: Target = .missing;
+    var no_editor = false;
     if (!skip_funcs) {
         if (env.lookup(name)) |v| {
             if (v.value == .func) target = .{ .func = v.value.func };
@@ -366,12 +409,10 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
             const full = std.mem.concat(mem.gpa, []const u8, &.{ editor, args[1..] }) catch @panic("out of memory");
             args = full;
             name = full[0];
-        } else if (ip.status_depth == 0) {
-            closeRedirs(redirs);
-            ip.raiseCommand(cmd.words[0].span, 127, argv.items, "edit: no editor; set VISUAL or EDITOR, or install Microsoft Edit", .{}) catch {};
-            ip.err.stops = true;
-            return error.Raise;
-        } else name = "";
+        } else {
+            no_editor = true;
+            name = "";
+        }
         if (name.len > 0) {
             if (searchPath(ip, name)) |p| target = .{ .external = p };
         }
@@ -385,19 +426,19 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
         closeRedirs(redirs);
         return ip.raise(cmd.words[0].span, "`{s}` gives values, not output; use `for` or collect()", .{name});
     }
-    // A command that cannot be found is always an error, except inside status().
-    if (target == .missing and ip.status_depth == 0) {
-        if (std.mem.indexOfScalar(u8, name, '/') != null and sys.kindOf(mem.gpa, name) != .none) {
-            ip.raiseCommand(cmd.words[0].span, 126, argv.items, "permission denied: {s}", .{name}) catch {};
-            ip.err.stops = true;
-            return error.Raise;
-        }
-        ip.raiseCommand(cmd.words[0].span, 127, argv.items, "command not found: {s}", .{name}) catch {};
-        ip.err.stops = true;
-        return ip.mark(missingHint(ip, cmd, argv.items, env));
+    // Nothing to run is a failed command: the stage says why when it runs.
+    var missing: ?Missing = null;
+    if (target == .missing) {
+        const at = cmd.words[0].span;
+        missing = if (no_editor)
+            .{ .span = at, .status = 127, .message = "edit: no editor; set VISUAL or EDITOR, or install Microsoft Edit" }
+        else if (std.mem.indexOfScalar(u8, name, '/') != null and sys.kindOf(mem.gpa, name) != .none)
+            .{ .span = at, .status = 126, .message = mem.print("permission denied: {s}", .{name}) }
+        else
+            .{ .span = at, .status = 127, .message = mem.print("command not found: {s}", .{name}), .hint = missingHint(ip, cmd, argv.items, env) };
     }
     if (ip.trace) traceCommand(ip, cmd.span, sets, argv.items);
-    return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs, .sets = sets };
+    return .{ .span = cmd.span, .argv = args, .target = target, .redirs = redirs, .sets = sets, .missing = if (missing) |m| boxed(m) else null };
 }
 
 // --------------------------------------------------------------- redirection
@@ -530,11 +571,14 @@ fn childMain(ip: *Interp, st: Stage, handled: bool) noreturn {
     _ = applySets(ip, st.sets);
     switch (st.target) {
         .external => execExternal(ip, st),
-        .missing => sys.exit(127),
+        .missing => {
+            sys.write(2, missingText(st.missing.?));
+            sys.exit(st.missing.?.status);
+        },
         else => {
             const status = runLocal(ip, st) catch |e| switch (e) {
                 error.Raise => blk: {
-                    if (!handled or !commandFailure(ip)) ip.report();
+                    if (!handled or !commandFailure(ip) or ip.err.not_found) ip.report();
                     break :blk ip.errorStatus();
                 },
                 error.Exit => ip.exit_code,
@@ -567,6 +611,7 @@ fn runInProcess(ip: *Interp, st: Stage, handled: bool) Error!u8 {
         // A command that failed inside ends the function there.
         if (e != error.Raise or !handled or !commandFailure(ip)) return e;
         if (ip.promptInterrupt()) return ip.interrupted();
+        if (ip.err.not_found) ip.report();
         return ip.errorStatus();
     };
 }
@@ -604,8 +649,10 @@ fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_pro
         const st = stages[0];
         switch (st.target) {
             .missing => {
-                closeRedirs(st.redirs);
-                return .{ .status = 127, .span = st.span, .stage = st };
+                defer closeRedirs(st.redirs);
+                if (strict and ip.errexit and !handled) return raiseMissing(ip, st);
+                sayMissing(ip, st);
+                return .{ .status = st.missing.?.status, .span = st.span, .stage = st };
             },
             .func, .builtin => return .{ .status = try runInProcess(ip, st, handled), .span = st.span, .stage = st },
             .external => |path| if (at_prompt and ip.interactive and !ip.in_child and ip.status_depth == 0 and
@@ -740,8 +787,7 @@ pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sy
         stages[i] = try prepare(ip, c, env, true, i + 1 == cmds.len or (fed and i == 0));
         if (stages[i].target == .missing) {
             for (stages[0 .. i + 1]) |st| closeRedirs(st.redirs);
-            ip.raiseCommand(c.span, 127, stages[i].argv, "command not found: {s}", .{stages[i].argv[0]}) catch {};
-            return ip.mark(missingHint(ip, c, stages[i].argv, env));
+            return raiseMissing(ip, stages[i]);
         }
     }
 

@@ -36,9 +36,9 @@ for (bad in [fn() { error("mine") }, fn() { var x = [1][5] }]) {
         run || echo "not reached"
     } catch (e) { print("stopped:", e.message) }
 }
-fn typo() { no-such-command-here }
-try { typo || true } catch (e) { print("stopped:", e.message) }
-try { print(status(typo)) } catch (e) { print("stopped:", e.message) }
+fn typo() { no-such-command-here; echo "not reached" }
+typo 2>/dev/null || echo "a missing command is a failure too"
+print(status(typo))
 fn again() {
     try { false } catch (e) { error(e) }
 }

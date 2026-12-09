@@ -673,18 +673,20 @@ block when `grep` fails. A negated pipeline is a test, not a failure: it never
 stops the script. The negation applies to the whole pipeline (`! a | b` negates
 the pipeline's status).
 
-A command that cannot be found is an error even as a condition, so a typo is
-never silently "false":
+A command that cannot be found fails with status 127 (126 when the file cannot
+be run), and is handled like any other failure: here the condition is false.
+Its message is still written to standard error, so a typo is not silent:
 
 ```
-error: command not found: grpe
+error[E0004]: command not found: grpe
  --> script.dksh:1:4
   |
 1 | if grpe -q x /etc/passwd { print("x") }
   |    ^^^^
 ```
 
-Only `status(...)` turns a missing command into the status `127`.
+`2>/dev/null` on the command silences it. To ask whether a program is there,
+use `if command -v git >/dev/null { }`.
 
 ### while
 
@@ -1442,9 +1444,9 @@ print(status(install))
 # 1
 ```
 
-Only a command's failure is taken this way. `error()`, a type error, an index
-out of range, a command that cannot be found and other mistakes stop the
-script even after `||`. A failed command that you caught and raised again with
+Only a command's failure is taken this way, a command that cannot be found
+included. `error()`, a type error, an index out of range and other mistakes
+stop the script even after `||`. A failed command that you caught and raised again with
 `error(e)` counts as `error()`.
 
 This is about calling a function as a command. In an expression, as in
@@ -1578,9 +1580,8 @@ replaces the pending one.
 - `exit(3)` or `exit 3` ends the script with status 3.
 - An uncaught failed command ends it with **that command's status**.
 - Any other uncaught error ends it with status 1 (syntax and name errors: 2).
-- A command that cannot be found is an error with status 127 (`permission denied`
-  for a file that cannot be executed: 126), except inside `status(...)`, which
-  returns 127 instead of raising.
+- A command that cannot be found fails with status 127 (`permission denied`
+  for a file that cannot be executed: 126), like any other failed command.
 
 ```dksh
 exit(0)                       # explicit success
