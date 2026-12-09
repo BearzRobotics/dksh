@@ -180,6 +180,8 @@ pub const Class = struct {
 
 pub const Enum = struct {
     name: []const u8,
+    /// Order of declaration, so a subshell knows which are its own.
+    serial: u64 = 0,
     members: []const EnumValue,
 
     pub fn find(self: *const Enum, name: []const u8) ?*const EnumValue {

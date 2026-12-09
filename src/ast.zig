@@ -55,6 +55,8 @@ pub const Expr = struct {
         /// `capture(cmd)`.
         capture: *CommandList,
         switch_: *Switch,
+        /// `subshell { }` used for the value it returns.
+        subshell: []const Stmt,
         /// `$name` or `$name.field` at the start of a `|>` chain.
         shell_var: struct { name: []const u8, fields: []const []const u8 },
         /// A command as the source of a chain; with `input`, `|> command ...`.

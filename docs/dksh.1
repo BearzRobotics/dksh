@@ -591,7 +591,7 @@ follow one another, and a \fBcatch (e)\fR comes last. Scripts extend
 .PP
 trap(signal, fn) registers a function that runs between statements when the signal arrives (a running foreground command finishes first); it receives the signal name. trap("EXIT", fn) runs when the shell exits, including after an error. trap(signal) or trap(signal, null) restores the default. Signals: HUP INT QUIT USR1 USR2 PIPE ALRM TERM CHLD CONT TSTP WINCH, by name with or without SIG, or by number. KILL and STOP cannot be trapped.
 .PP
-subshell { ... } runs the block in a forked child, so cd, variable changes, env changes and exit stay inside it. A non\-zero status raises an error.
+subshell { ... } runs the block in a forked child, so cd, variable changes, env changes and exit stay inside it. A non\-zero status raises an error. Used as a value, as in var r = subshell { return x }, it gives what return gave, or null. Only data can come back: null, booleans, numbers, strings, lists, maps, datetimes and members of an enum declared outside the block.
 .PP
 .nf
 .RS 4

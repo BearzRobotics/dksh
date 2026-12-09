@@ -23,6 +23,7 @@ const structured = @import("structured.zig");
 const stages = @import("stages.zig");
 const coro = @import("coro.zig");
 const datetime = @import("datetime.zig");
+const transfer = @import("transfer.zig");
 const lib = @import("lib.zig");
 const debug = @import("debug.zig");
 
@@ -102,6 +103,8 @@ pub const Interp = struct {
     /// `exit`, past any `catch`, but the shell stays.
     interrupting: bool = false,
     ret: Value = .null_,
+    /// How many enums have been declared, which numbers them.
+    enum_count: u64 = 0,
     /// The status of each step of the last `|` pipeline.
     pipe_status: []const u8 = &.{},
     /// The label of a `break` or `continue` on its way to its loop.
@@ -500,8 +503,14 @@ pub const Interp = struct {
 
     /// `subshell { ... }`: run the block in a forked child, so `cd`, variable
     /// changes and `exit` stay inside it.
-    fn runSubshell(ip: *Interp, s: *const Stmt, body: []const Stmt, env: *Env) Error!void {
-        const pid = sys.fork() catch return ip.raise(s.span, "cannot fork: {s}", .{sys.errnoText()});
+    fn runSubshell(ip: *Interp, span: Span, body: []const Stmt, env: *Env, result: ?*Value) Error!void {
+        // The value comes back in a file in memory, read after waiting: no
+        // size can make the two processes wait for each other.
+        const fd: ?sys.fd_t = if (result == null) null else sys.memoryFile() catch
+            return ip.raise(span, "subshell: cannot make a file for its value: {s}", .{sys.errnoText()});
+        defer if (fd) |f| sys.close(f);
+        const first_new_enum = ip.enum_count;
+        const pid = sys.fork() catch return ip.raise(span, "cannot fork: {s}", .{sys.errnoText()});
         if (pid == 0) {
             ip.in_child = true;
             ip.interactive = false;
@@ -509,23 +518,44 @@ pub const Interp = struct {
             ip.traps = .empty;
             ip.exit_trap = null;
             const st: u8 = blk: {
+                var returned: Value = .null_;
                 ip.execBlock(body, env) catch |e| switch (e) {
                     error.Raise => {
                         ip.report();
                         break :blk ip.errorStatus();
                     },
                     error.Exit => break :blk ip.exit_code,
+                    error.Return => returned = ip.ret,
                     else => {},
                 };
+                if (fd) |f| {
+                    var encoder: transfer.Encoder = .{ .first_new_enum = first_new_enum };
+                    if (encoder.put(returned, 0)) {
+                        sys.write(f, "=");
+                        sys.write(f, encoder.out.items);
+                    } else {
+                        sys.write(f, "!");
+                        sys.write(f, encoder.problem);
+                    }
+                }
                 break :blk 0;
             };
             ip.runExitTrap();
             sys.exit(st);
         }
-        const r = sys.waitpid(pid, 0) catch return ip.raise(s.span, "wait failed", .{});
+        const r = sys.waitpid(pid, 0) catch return ip.raise(span, "wait failed", .{});
         const st = sys.exitStatus(r.status);
         ip.last_status = st;
-        if (st != 0 and ip.errexit) return ip.raiseCommand(s.span, st, &.{}, "subshell exited with status {d}", .{st});
+        if (st != 0 and ip.errexit) return ip.raiseCommand(span, st, &.{}, "subshell exited with status {d}", .{st});
+        const out = result orelse return;
+        out.* = .null_;
+        sys.rewind(fd.?);
+        const data = sys.readAll(mem.gpa, fd.?) catch return ip.raise(span, "subshell: cannot read its value: {s}", .{sys.errnoText()});
+        // Nothing written: it left by `exit`.
+        if (data.len == 0) return;
+        if (data[0] == '!') return ip.raise(span, "{s}", .{data[1..]});
+        var decoder: transfer.Decoder = .{ .data = data[1..] };
+        out.* = decoder.get() orelse return ip.raise(span, "subshell: its value was cut short", .{});
     }
 
     /// Ctrl-C taken while the terminal was set up for keys: a script ends as
@@ -629,7 +659,7 @@ pub const Interp = struct {
             .defer_ => {}, // collected by execStmts
             .unpack => |u| try ip.execUnpack(s, u, env),
             .try_ => |t| try ip.execTry(t, env),
-            .subshell => |b| try ip.runSubshell(s, b, env),
+            .subshell => |b| try ip.runSubshell(s.span, b, env, null),
             .test_ => {}, // only `dksh --test` runs these
             .import => |im| try ip.execImport(s, im.path, im.alias, env),
             .expr => |e| if (e.kind == .switch_) {
@@ -913,7 +943,8 @@ pub const Interp = struct {
         const en = mem.gpa.create(value.Enum) catch @panic("out of memory");
         const members = mem.gpa.alloc(value.EnumValue, d.members.len) catch @panic("out of memory");
         for (d.members, members) |name, *m| m.* = .{ .owner = en, .name = name };
-        en.* = .{ .name = d.name, .members = members };
+        en.* = .{ .name = d.name, .members = members, .serial = ip.enum_count };
+        ip.enum_count += 1;
         ip.declare(env, d.name, .{ .enum_type = en }, true);
     }
 
@@ -1119,6 +1150,11 @@ pub const Interp = struct {
     pub fn eval(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
         switch (e.kind) {
             .null_ => return .null_,
+            .subshell => |body| {
+                var out: Value = .null_;
+                try ip.runSubshell(e.span, body, env, &out);
+                return out;
+            },
             .bool_ => |b| return .{ .bool_ = b },
             .int => |i| return .{ .int = i },
             .float => |f| return .{ .float = f },

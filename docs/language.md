@@ -1648,6 +1648,29 @@ print(env.TEMP_VAR)              # null
 A non-zero status from the subshell raises
 `subshell exited with status N`.
 
+Used as a value, it gives what its `return` gives, or `null`:
+
+```dksh
+var count = 1
+var found = subshell {
+    cd /
+    count = 2                     # changes only the child's copy
+    return {"here": cwd(), "count": count}
+}
+print(found.here, found.count, count)    # / 2 1
+```
+
+The value is copied from the child, so only data can come back: `null`,
+booleans, numbers, strings, lists, maps, datetimes, and members of an enum
+declared outside the block. A function, object, class or sequence is an error
+(return `collect(...)` of a sequence). `defer` and `finally` run in the child,
+`exit 0` gives `null`, and a failure raises as above, with the child's own
+message printed first.
+
+It inherits the whole environment. Change `env` inside it to give the commands
+there something else, or run one with an empty environment using
+`env -i NAME=value command`.
+
 ---
 
 ## Classes

@@ -1,0 +1,13 @@
+deferred
+{x: 2, here: "/", list: [1, 2.5, true, null, "s"]} 1 null
+null null
+true
+datetime
+200000 item 199999
+[5, 6]
+a function cannot leave a subshell; only data can
+a value that holds itself, or is nested too deeply, cannot leave a subshell
+an enum declared inside a subshell cannot leave it
+subshell exited with status 3 3
+subshell exited with status 1
+3

@@ -105,7 +105,8 @@ primary      = number | string | name | "true" | "false" | "null"
              | "[" [ args ] "]" | "{" [ mapEntry , { "," , mapEntry } ] "}"
              | "(" expr ")" | "fn" "(" [ params ] ")" block | arrow | switch
              | subst | "@(" commandList ")" | "status(" commandList ")"
-             | "capture(" commandList ")" ;
+             | "capture(" commandList ")"
+             | "subshell" block ;                  (* the value its "return" gives *)
 arrow        = ( name | "(" [ params ] ")" ) , "=>" , expr ;        (* "{" after "=>" is a map *)
 mapEntry     = ( name | expr ) , ":" , expr ;                       (* bare names are strings *)
 

@@ -103,6 +103,15 @@ pub fn pipe() Error![2]fd_t {
     return fds;
 }
 
+/// A file that lives only in memory, closed on exec.
+pub fn memoryFile() Error!fd_t {
+    return @intCast(try check(linux.memfd_create("dksh", linux.MFD.CLOEXEC)));
+}
+
+pub fn rewind(fd: fd_t) void {
+    _ = linux.lseek(fd, 0, linux.SEEK.SET);
+}
+
 /// Clear close-on-exec on `fd` so a child keeps it.
 pub fn setInheritable(fd: fd_t) void {
     _ = linux.fcntl(fd, linux.F.SETFD, 0);

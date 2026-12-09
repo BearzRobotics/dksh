@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`subshell` can give a value:** `var r = subshell { return x }`.
 - Fixed: names from a `source`d file could not be used in expressions or
   assigned to by a script, only at the prompt.
 - **Changed: a function whose failure is looked at ends at the failing

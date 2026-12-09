@@ -455,18 +455,7 @@ pub const Parser = struct {
             }
             if (std.mem.eql(u8, id, "subshell") and (spaced or after == '{' or after == '\n')) {
                 p.pos += id.len;
-                p.subshells += 1;
-                defer p.subshells -= 1;
-                // A child process cannot jump out to its parent's loops.
-                const labels = p.labels;
-                const loops = p.loops;
-                p.labels = .empty;
-                p.loops = 0;
-                defer {
-                    p.labels = labels;
-                    p.loops = loops;
-                }
-                const body = try p.parseBlock();
+                const body = try p.parseSubshellBody();
                 return .{ .span = p.span(start), .kind = .{ .subshell = body } };
             }
 
@@ -1280,6 +1269,40 @@ pub const Parser = struct {
             return .{ .span = p.span(start), .kind = .{ .range = .{ .lo = lo, .hi = hi } } };
         }
         return .{ .span = p.span(start), .kind = .{ .value = lo } };
+    }
+
+    fn parseSubshellBody(p: *Parser) ParseError![]const Stmt {
+        p.subshells += 1;
+        defer p.subshells -= 1;
+        // A child process cannot jump out to its parent's loops.
+        const labels = p.labels;
+        const loops = p.loops;
+        p.labels = .empty;
+        p.loops = 0;
+        defer {
+            p.labels = labels;
+            p.loops = loops;
+        }
+        return p.parseBlock();
+    }
+
+    /// `var r = subshell { ... }`: its `return` gives the value, so it says
+    /// nothing about the function around it.
+    fn parseSubshellValue(p: *Parser) ParseError!*Expr {
+        const start = p.pos;
+        p.pos += "subshell".len;
+        const nest = p.nest;
+        const value_return = p.func.value_return;
+        const in_defer = p.in_defer;
+        p.nest = 0;
+        p.in_defer = false;
+        defer {
+            p.nest = nest;
+            p.func.value_return = value_return;
+            p.in_defer = in_defer;
+        }
+        const body = try p.parseSubshellBody();
+        return p.newExpr(start, .{ .subshell = body });
     }
 
     fn parseReturn(p: *Parser) ParseError!Stmt {
@@ -2360,6 +2383,10 @@ pub const Parser = struct {
             if (std.mem.eql(u8, id, "switch") and (p.peekc() == '(' or p.peekc() == ' ')) {
                 p.pos = start;
                 return p.parseSwitch();
+            }
+            if (std.mem.eql(u8, id, "subshell") and std.mem.indexOfScalar(u8, " \t\r\n{", p.peekc()) != null) {
+                p.pos = start;
+                return p.parseSubshellValue();
             }
             if (isKeyword(id)) {
                 p.pos = start;

@@ -516,6 +516,7 @@ const Resolver = struct {
                 for (st.args) |a| r.expr(a);
             },
             .collected => |inner| r.expr(inner),
+            .subshell => |b| r.block(b),
             .switch_ => |sw| {
                 r.expr(sw.subject);
                 for (sw.arms) |arm| {

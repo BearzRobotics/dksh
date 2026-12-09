@@ -201,6 +201,7 @@ fn exprNode(e: *const ast.Expr) *Node {
             n.add(exprNode(inner));
             return n;
         },
+        .subshell => |b| return blockNode("subshell", b),
         .switch_ => |sw| {
             const n = node("switch", .{});
             n.add(exprNode(sw.subject));

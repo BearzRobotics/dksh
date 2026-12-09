@@ -924,6 +924,9 @@ Where the implementation made a choice the spec leaves open, or differs:
 - **`sort`** returns a new array; its comparator returns an int.
 - **Regex errors** show the pattern with a caret under the offending part.
 - **`umask`** is also built in, because the default login profile uses it.
+- **`subshell` as a value:** `subshell { return x }` copies `x` back from the
+  child through a file in memory: data types, datetimes and enum members
+  declared before the fork; anything else is an error.
 - **Additions beyond the original spec:** `finally`, `subshell { }`, `trap()`
   (signal handlers run between statements; `EXIT` runs at shell exit),
   the process, input and JSON functions in 7.2, history suggestions, syntax
