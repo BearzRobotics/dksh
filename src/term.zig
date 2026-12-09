@@ -49,7 +49,7 @@ fn sessionModes() linux.termios {
     t.lflag.IEXTEN = false;
     t.iflag.IXON = false;
     // ICRNL stays: input is translated as it arrives, so an Enter typed ahead
-    // of `readLine` must already be a newline then.
+    // of `input` must already be a newline then.
     t.cc[@backingInt(linux.V.MIN)] = 1;
     t.cc[@backingInt(linux.V.TIME)] = 0;
     return t;

@@ -518,7 +518,7 @@ const natives = [_]value.Native{
     native("printf", 1, many, nPrintf),
     native("sprintf", 1, many, nSprintf),
     native("regex", 1, 2, nRegex),
-    native("readLine", 0, 1, nReadLine),
+    native("input", 0, 1, nInput),
     native("type", 1, 1, nType),
     native("int", 1, 2, nInt),
     native("float", 1, 1, nFloat),
@@ -716,7 +716,7 @@ pub fn renamed(name: []const u8) ?[]const u8 {
         .{ "date", "time.format" },               .{ "hostName", "sys.hostName" },
         .{ "pid", "sys.pid" },                    .{ "byteLen", "bytes.len" },
         .{ "byteSlice", "bytes.slice" },          .{ "readPassword", "term.readPassword" },
-        .{ "expandPrompt", "term.expandPrompt" },
+        .{ "expandPrompt", "term.expandPrompt" },   .{ "readLine", "input" },
     };
     for (moves) |m| if (std.mem.eql(u8, m[0], name)) return m[1];
     return null;
@@ -807,7 +807,7 @@ fn nSprintf(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 // ------------------------------------------------------------------- input
 
-fn nReadLine(ip: *Interp, args: []const Value, span: Span) Error!Value {
+fn nInput(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len > 0) sys.write(1, try needStr(ip, args[0], span, "prompt"));
     term.lineModes();
     defer term.keyModes();

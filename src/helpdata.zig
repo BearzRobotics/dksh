@@ -46,7 +46,7 @@ pub const entries = [_]Entry{
     .{ .name = "printf", .kind = .function, .usage = "printf(format, ...)", .summary = "Formatted output, as in C, with %b for binary.", .example = "printf(\"%d %x %b|%-3s|\\n\", 10, 255, 5, \"a\")", .output = "10 ff 101|a  |\n" },
     .{ .name = "sprintf", .kind = .function, .usage = "sprintf(format, ...)", .summary = "Like printf, but returns the text.", .example = "print(sprintf(\"%05.1f\", 3.14159))", .output = "003.1\n" },
     .{ .name = "regex", .kind = .function, .usage = "regex(pattern, flags = \"\")", .summary = "Compile a regular expression.", .details = "Methods: test, match, matchAll, replace, split (help regex.match). Flags: i m s x u.", .example = "var r = regex('\\d+')\nprint(r.match(\"a42b\")[0])", .output = "42\n" },
-    .{ .name = "readLine", .kind = .function, .usage = "readLine(prompt = \"\")", .summary = "Read a line from standard input; null at its end.", .example = "print(readLine())", .output = "null\n" },
+    .{ .name = "input", .kind = .function, .usage = "input(prompt = \"\")", .summary = "Read a line from standard input; null at its end.", .example = "print(input())", .output = "null\n" },
     .{ .name = "type", .kind = .function, .usage = "type(v)", .summary = "The name of the type of v.", .example = "print(type(1), type(\"a\"), type([]))", .output = "int string array\n" },
     .{ .name = "int", .kind = .function, .usage = "int(v) | int(text, base)", .summary = "Convert to an int.", .example = "print(int(\"0x1f\"), int(\"af\", 16), int(3.9))", .output = "31 175 3\n" },
     .{ .name = "float", .kind = .function, .usage = "float(v)", .summary = "Convert to a float.", .example = "print(float(\"2.5\") + 1)", .output = "3.5\n" },
@@ -315,6 +315,7 @@ pub const Code = enum {
     jump_as_command,
     compare_as_redirect,
     brace_block,
+    read_input,
 };
 
 /// What `--explain CODE` prints. The tests run both examples.
@@ -363,4 +364,5 @@ pub const codes = [_]Explain{
     .{ .tag = .jump_as_command, .code = "E0116", .title = "break, continue or return after && or ||", .cause = "&& and || join commands, and these are statements. Use an if.", .bad = "for (x in [1]) { false || break }", .good = "for (x in [1]) { if ! false { break } }" },
     .{ .tag = .compare_as_redirect, .code = "E0117", .title = "A comparison without parentheses", .cause = "Without parentheses > and < redirect: `if n > 3` runs a command named n and writes its output to a file named 3.", .bad = "var date = 5\nif date > 3 { }", .good = "var date = 5\nif (date > 3) { }", .warning = true },
     .{ .tag = .brace_block, .code = "E0118", .title = "Braces without spaces, or a lone block", .cause = "In a command `{` and `}` are ordinary text unless they stand apart, so `{echo x}` is the words `{echo` and `x}`. A block also needs a statement before it, such as `if`, `fn` or `subshell`.", .bad = "if true {echo x}", .good = "if true { echo x }" },
+    .{ .tag = .read_input, .code = "E0119", .title = "Reading input with read", .cause = "dksh has no `read` command: functions give the input as a value. input(prompt) reads one line (null at the end), readLines() all of them, term.readPassword() without showing it.", .bad = "read -p \"Name? \" name", .good = "var name = input(\"Name? \")" },
 };

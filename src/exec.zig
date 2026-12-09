@@ -759,7 +759,11 @@ fn missingHint(ip: *Interp, cmd: ast.Command, argv: []const []const u8, env: *En
         for (e.entries()) |v| if (v.slot.value == .func) functions.append(mem.gpa, v.name) catch break;
     }
     const path = if (ip.env_map.get("PATH")) |p| (if (p == .str) p.str else "") else "";
-    return hints.missingCommand(argv, functions.items, path);
+    // Whether `while` stands before it, as in `while read line`.
+    const before = source.get(cmd.span.file).text;
+    var head = std.mem.trimEnd(u8, before[0..@min(cmd.span.start, before.len)], " \t!");
+    head = std.mem.trimEnd(u8, head, " \t");
+    return hints.missingCommand(argv, functions.items, path, std.mem.endsWith(u8, head, "while"));
 }
 
 /// A bare word before `|>` is a program, whatever else has that name.

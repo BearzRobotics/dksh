@@ -290,7 +290,7 @@ A signal the script traps is left to its `trap`.
 - Boxes are drawn with Unicode characters whatever terminfo says.
 - Only ANSI color sequences are written; a terminal with other ones gets none.
 - Keys typed while the terminal is being asked about pictures are kept for the
-  shell and for `readKey` and `readLine`; a program started next does not see
+  shell and for `readKey` and `input`; a program started next does not see
   them.
 - Emoji built from several characters may be measured differently by the
   terminal.

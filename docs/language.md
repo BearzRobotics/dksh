@@ -1949,15 +1949,43 @@ copying and deleting files, is a command.
 | `printErr(...)` | same, to standard error |
 | `printf(format, ...)` | formatted output |
 | `sprintf(format, ...)` | formatted string |
-| `readLine(prompt = "")` | read a line from standard input (`null` at end of input) |
-| `term.readPassword(prompt = "")` | like `readLine` with terminal echo off |
+| `input(prompt = "")` | read a line from standard input (`null` at end of input) |
+| `term.readPassword(prompt = "")` | like `input` with terminal echo off |
 | `readLines(path = "-")` | lines of a file, or of standard input for `"-"` |
 | `readStdin()` | all of standard input as a string |
 
 ```dksh
-var name = readLine("Name? ")
 for (line in readLines("/etc/hosts")) { if (line =~ '^127') { print(line) } }
-var all = readStdin()                  # e.g. when used in a pipeline: ls | dksh script.dksh
+```
+
+#### Reading input
+
+These take the place of bash's `read`.
+
+| bash | dksh |
+|---|---|
+| `read -p "Name? " name` | `var name = input("Name? ")` |
+| `read -s -p "Password: " pw` | `var pw = term.readPassword("Password: ")` |
+| `while read line; do ... done` | `for (line in readLines()) { ... }` |
+| `all=$(cat)` | `var all = readStdin()` |
+
+```dksh
+var name = input("Name? ")             # null if the input has ended
+if (name != null) { print("hello ${name}") }
+
+for (line in readLines()) {            # e.g. ls | dksh script.dksh
+    print("got ${line}")
+}
+```
+
+To handle lines as they arrive, before the input ends, loop on `input`:
+
+```dksh
+while (true) {
+    var line = input()
+    if (line == null) { break }
+    print(line)
+}
 ```
 
 ### Types and conversion
@@ -3065,5 +3093,5 @@ dksh -x rotate.dksh /var/log/myapp 14
   lines arrive, start a chain with a command (`tail -f log |> ...`).
 - There are no aliases; use functions.
 - The debugger cannot stop in forked parts (`$( )`, `|` steps, `subshell`,
-  `&`). Ctrl-C while dksh itself reads input (`readLine`) takes effect after
+  `&`). Ctrl-C while dksh itself reads input (`input`) takes effect after
   the line is read.

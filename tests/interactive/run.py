@@ -293,7 +293,7 @@ try:
             ("a try with finally", "try { sleep 30; echo af\"\"ter-try } finally { sleep 0.1 }"),
             ("sleep()", "sleep(30); echo af\"\"ter-sleep"),
             ("a substitution", "var y = $(sleep 30); echo af\"\"ter-sub"),
-            ("readLine()", "var z = readLine(); echo af\"\"ter-read"),
+            ("input()", "var z = input(); echo af\"\"ter-read"),
     ]:
         run(s, line + "\r", 0.6)
         s.send("\x03"); s.read(0.8)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking: `readLine` is now `input`.**
+- `read x` now says what to write instead (E0119).
 - Added `set -e`, `set +e`, `set -x` and `set +x`. Stopping at a failed command
   stays the default.
 - **Changed: a command that cannot be found is an ordinary failed command**

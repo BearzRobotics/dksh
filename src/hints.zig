@@ -248,8 +248,32 @@ fn nearCommand(name: []const u8, functions: []const []const u8, path: []const u8
 }
 
 /// `argv[0]` was not found. `functions` are the script's own, `path` is PATH.
-pub fn missingCommand(argv: []const []const u8, functions: []const []const u8, path: []const u8) Hint {
+/// `read x`, with bash's -p and -s. `loop`: it is the condition of a `while`.
+fn read(argv: []const []const u8, loop: bool) Hint {
+    var prompt: []const u8 = "";
+    var secret = false;
+    var name: []const u8 = "line";
+    var i: usize = 1;
+    while (i < argv.len) : (i += 1) {
+        const a = argv[i];
+        if (a.len > 1 and a[0] == '-') {
+            if (std.mem.indexOfScalar(u8, a, 's') != null) secret = true;
+            if (a[a.len - 1] == 'p' and i + 1 < argv.len) {
+                i += 1;
+                prompt = argv[i];
+            }
+        } else if (isName(a)) name = a;
+    }
+    const text = if (loop)
+        mem.print("to go over every line of input write `for ({s} in readLines()) {{ }}`", .{name})
+    else
+        mem.print("write `var {s} = {s}({s})`", .{ name, if (secret) "term.readPassword" else "input", if (prompt.len > 0) quoted(prompt) else "" });
+    return .{ .code = .read_input, .text = text };
+}
+
+pub fn missingCommand(argv: []const []const u8, functions: []const []const u8, path: []const u8, loop: bool) Hint {
     if (bashBuiltin(argv)) |h| return h;
+    if (std.mem.eql(u8, argv[0], "read")) return read(argv, loop);
     const name = argv[0];
     if (argv.len > 2 and isName(name) and (std.mem.eql(u8, argv[1], "==") or std.mem.eql(u8, argv[1], "!="))) {
         return .{ .code = .command_not_found, .text = mem.print("to compare values, put the condition in parentheses: `if ({s} {s} ...) {{ }}`", .{ name, argv[1] }) };
@@ -310,7 +334,7 @@ test "codes are never reused" {
         .{ "E0113", "case_statement" },       .{ "E0114", "substitution_as_command" },
         .{ "E0015", "jump_outside_loop" },    .{ "E0115", "command_in_condition" },
         .{ "E0116", "jump_as_command" },      .{ "E0117", "compare_as_redirect" },
-        .{ "E0118", "brace_block" },
+        .{ "E0118", "brace_block" },          .{ "E0119", "read_input" },
     };
     for (given, 0..) |g, i| {
         for (given[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, g[0], other[0]));

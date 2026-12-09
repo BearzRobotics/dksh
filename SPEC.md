@@ -726,7 +726,7 @@ Global:
 
 | Area | Functions |
 |---|---|
-| Output and input | `print(...)`, `printErr(...)`, `printf(format, ...)`, `sprintf(format, ...)`, `readLine(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
+| Output and input | `print(...)`, `printErr(...)`, `printf(format, ...)`, `sprintf(format, ...)`, `input(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `insert(arr, i, v)`, `remove(arr or map, i or key)`, `indexOf(v, x)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)`, `collect(seq)` |
 | Strings | `substr(s, start, length)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12), `width(s)` |

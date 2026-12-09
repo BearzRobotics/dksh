@@ -118,7 +118,7 @@ for name in ("dumb", "linux", ""):
     check("TERM=%r is not asked" % name, QUERY not in t.raw and "graphics false false" in t.screen.text(), state(t))
     t.close()
 
-t = start(SHOW + '\nvar a = readLine()\nprint("line", a)')
+t = start(SHOW + '\nvar a = input()\nprint("line", a)')
 t.extra_before_answer = b"hello\r"
 t.wait()
 check("a line typed during detection is not lost", "line hello" in t.screen.text(), state(t))
@@ -396,14 +396,14 @@ t.close()
 t = start('''
 var name = term.screen(fn() {
     term.write("name? ")
-    return readLine()
+    return input()
 })
 print("hello", name)
 ''')
 t.expect("name?")
 t.send("Ann\r")
 code = t.wait()
-check("readLine inside a screen", code == 0 and "hello Ann" in t.screen.text() and restored(t), state(t))
+check("input inside a screen", code == 0 and "hello Ann" in t.screen.text() and restored(t), state(t))
 t.close()
 
 # Typed while the screen still reads single keys: Enter must end the line all
@@ -412,14 +412,14 @@ t = start('''
 var name = term.screen(fn() {
     term.write("name? ")
     sleep(0.5)
-    return readLine()
+    return input()
 })
 print("hello", name)
 ''')
 t.expect("name?")
 t.send("Ann\r")
 code = t.wait()
-check("a line typed ahead of readLine() inside a screen", code == 0 and "hello Ann" in t.screen.text() and restored(t), state(t))
+check("a line typed ahead of input() inside a screen", code == 0 and "hello Ann" in t.screen.text() and restored(t), state(t))
 t.close()
 
 # readPassword discards earlier input, so its prompt must come after that.
@@ -435,7 +435,7 @@ term.write("ready")
 sleep(0.5)
 var k = term.readKey(2)
 sleep(0.5)
-var line = readLine()
+var line = input()
 print("got", k, line)
 ''')
 t.expect("ready")
@@ -443,7 +443,7 @@ t.send("\r")
 t.settle(0.1)
 t.send("Bo\r")
 code = t.wait()
-check("Enter typed before readKey and readLine", code == 0 and "got enter Bo" in t.screen.text(), state(t))
+check("Enter typed before readKey and input", code == 0 and "got enter Bo" in t.screen.text(), state(t))
 t.close()
 
 # ------------------------------------------------------------------ injection

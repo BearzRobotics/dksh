@@ -86,6 +86,7 @@ const Resolver = struct {
 
     fn declare(r: *Resolver, name: []const u8, span: Span) void {
         if (warn_shadow and builtins.isGroup(name)) r.warn(span, "`{s}` hides the built-in group of that name", .{name});
+        if (warn_shadow and std.mem.eql(u8, name, "input")) r.warn(span, "`input` hides the built-in function of that name", .{});
         if (warn_shadow and r.scopes.items.len > 1) {
             var i = r.scopes.items.len - 1;
             while (i > 0) {
