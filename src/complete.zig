@@ -46,6 +46,24 @@ fn needsEscape(c: u8, first: bool) bool {
 
 fn escapeWord(s: []const u8, quote: u8) []const u8 {
     var out: std.ArrayList(u8) = .empty;
+    // A line break or another control character cannot follow a backslash:
+    // write the word in quotes, with escapes.
+    const control = for (s) |c| {
+        if (c < 0x20 or c == 0x7f) break true;
+    } else false;
+    if (quote == 0 and control) {
+        out.append(mem.gpa, '"') catch {};
+        for (s) |c| switch (c) {
+            '\n' => out.appendSlice(mem.gpa, "\\n") catch {},
+            '\r' => out.appendSlice(mem.gpa, "\\r") catch {},
+            '\t' => out.appendSlice(mem.gpa, "\\t") catch {},
+            '"', '$', '\\' => out.appendSlice(mem.gpa, &.{ '\\', c }) catch {},
+            0...8, 11, 12, 14...0x1f, 0x7f => out.print(mem.gpa, "\\u{{{x}}}", .{c}) catch {},
+            else => out.append(mem.gpa, c) catch {},
+        };
+        out.append(mem.gpa, '"') catch {};
+        return out.items;
+    }
     for (s, 0..) |c, i| {
         if (quote == 0) {
             if (needsEscape(c, i == 0)) out.append(mem.gpa, '\\') catch {};

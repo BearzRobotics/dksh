@@ -525,6 +525,18 @@ try:
     s.close()
     shutil.rmtree(ch, ignore_errors=True)
 
+    # a name with a line break is completed in quotes; a pasted line is drawn once
+    os.makedirs(home + "/odd")
+    open(home + "/odd/two\nlines", "w").close()
+    s = start(home)
+    run(s, "test -e odd/\t")
+    out = run(s, "\r")
+    check("tab quotes a file name holding a line break", "error" not in out and "... " not in out, out)
+    s.clear(); s.send('print(len("' + "x" * 8000 + '"))\r'); s.read(1.5)
+    check("a long pasted line runs", "\n8000\n" in s.text(), s.text()[-200:])
+    check("a pasted line is not redrawn per character", len(s.buf) < 60000, len(s.buf))
+    s.close()
+
     # exit builtin and login profile
     s = start(home, 'fn prompt() { return "PS> " }\n')
     out = run(s, "exit 3\r", 0.8)
