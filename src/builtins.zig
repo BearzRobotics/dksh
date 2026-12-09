@@ -721,7 +721,7 @@ pub fn renamed(name: []const u8) ?[]const u8 {
         .{ "date", "time.format" },               .{ "hostName", "sys.hostName" },
         .{ "pid", "sys.pid" },                    .{ "byteLen", "bytes.len" },
         .{ "byteSlice", "bytes.slice" },          .{ "readPassword", "term.readPassword" },
-        .{ "expandPrompt", "term.expandPrompt" },   .{ "readLine", "input" },
+        .{ "expandPrompt", "term.expandPrompt" }, .{ "readLine", "input" },
     };
     for (moves) |m| if (std.mem.eql(u8, m[0], name)) return m[1];
     return null;

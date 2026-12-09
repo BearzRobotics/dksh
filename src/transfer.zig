@@ -71,7 +71,7 @@ pub const Encoder = struct {
                 e.num(units.len);
                 for (units) |u| {
                     e.text(u.name);
-                    e.byte(@intFromEnum(u.unit));
+                    e.byte(@backingInt(u.unit));
                 }
                 e.num(a.items.items.len);
                 for (a.items.items) |item| if (!e.put(item, depth + 1)) return false;
@@ -145,7 +145,7 @@ pub const Decoder = struct {
                     const units = mem.gpa.alloc(value.FieldUnit, count) catch @panic("out of memory");
                     for (units) |*u| {
                         const name = d.text() orelse return null;
-                        u.* = .{ .name = name, .unit = @enumFromInt(d.byte() orelse return null) };
+                        u.* = .{ .name = name, .unit = @fromBackingInt(@intCast(d.byte() orelse return null)) };
                     }
                     a.units = units;
                 }
