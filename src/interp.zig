@@ -599,8 +599,9 @@ pub const Interp = struct {
         }
         const r = sys.waitpid(pid, 0) catch return ip.raise(span, "wait failed", .{});
         const st = sys.exitStatus(r.status);
-        ip.last_status = st;
+        // A raised failure carries its status; one that is caught leaves none.
         if (st != 0 and ip.errexit) return ip.raiseCommand(span, st, &.{}, "subshell exited with status {d}", .{st});
+        ip.last_status = st;
         const out = result orelse return;
         out.* = .null_;
         sys.rewind(fd.?);
