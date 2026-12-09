@@ -344,6 +344,82 @@ pub fn backgroundCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     return 0;
 }
 
+/// `kill %N` (`%%` and `%+` are the current job): signal every process of a
+/// job. Null when there is no such job.
+pub fn signalJob(spec: []const u8, sig: linux.SIG) ?linux.E {
+    const rest = spec[1..];
+    var found: ?*Job = null;
+    if (rest.len == 0 or std.mem.eql(u8, rest, "%") or std.mem.eql(u8, rest, "+")) {
+        if (table.items.len > 0) found = table.items[table.items.len - 1];
+    } else if (std.fmt.parseInt(u32, rest, 10)) |n| {
+        for (table.items) |j| if (j.id == n) {
+            found = j;
+        };
+    } else |_| {}
+    const j = found orelse return null;
+    // With job control the job is a process group. In a script it is not, so
+    // the processes it started are found and signalled one by one.
+    var result: linux.E = linux.errno(linux.kill(-j.pgid, sig));
+    if (result == .SRCH) {
+        for (j.pids, 0..) |pid, i| {
+            if (!j.done[i]) result = signalTree(pid, sig);
+        }
+    }
+    // A stopped process only acts on the signal once it runs again.
+    if (j.state == .stopped and (sig == .TERM or sig == .HUP)) _ = linux.kill(-j.pgid, .CONT);
+    return result;
+}
+
+/// Signal `root` and everything it started. They are held still while being
+/// found, or one could start another that would be missed.
+fn signalTree(root: sys.pid_t, sig: linux.SIG) linux.E {
+    if (@backingInt(sig) == 0) return linux.errno(linux.kill(root, sig));
+    const held = linux.errno(linux.kill(root, .STOP));
+    if (held != .SUCCESS) return held;
+    var tree: []const sys.pid_t = &.{};
+    while (true) {
+        const now = descendants(root);
+        for (now) |pid| _ = linux.kill(pid, .STOP);
+        const grew = now.len > tree.len;
+        tree = now;
+        if (!grew) break;
+    }
+    const result = linux.errno(linux.kill(root, sig));
+    for (tree) |pid| _ = linux.kill(pid, sig);
+    if (sig != .STOP and sig != .TSTP) {
+        _ = linux.kill(root, .CONT);
+        for (tree) |pid| _ = linux.kill(pid, .CONT);
+    }
+    return result;
+}
+
+/// The processes started by `root`, and by those.
+fn descendants(root: sys.pid_t) []const sys.pid_t {
+    var found: std.ArrayList(sys.pid_t) = .empty;
+    const names = sys.listDir(mem.gpa, "/proc") catch return &.{};
+    const Pair = struct { pid: sys.pid_t, parent: sys.pid_t };
+    var all: std.ArrayList(Pair) = .empty;
+    for (names) |name| {
+        const pid = std.fmt.parseInt(sys.pid_t, name, 10) catch continue;
+        const stat = sys.readFile(mem.gpa, mem.print("/proc/{d}/stat", .{pid})) catch continue;
+        // "pid (name) state ppid ...", where the name may hold anything.
+        const end = std.mem.lastIndexOfScalar(u8, stat, ')') orelse continue;
+        var fields = std.mem.tokenizeScalar(u8, stat[end + 1 ..], ' ');
+        _ = fields.next();
+        const parent = std.fmt.parseInt(sys.pid_t, fields.next() orelse continue, 10) catch continue;
+        all.append(mem.gpa, .{ .pid = pid, .parent = parent }) catch @panic("out of memory");
+    }
+    var i: usize = 0;
+    var of = root;
+    while (true) {
+        for (all.items) |p| if (p.parent == of) found.append(mem.gpa, p.pid) catch @panic("out of memory");
+        if (i == found.items.len) break;
+        of = found.items[i];
+        i += 1;
+    }
+    return found.items;
+}
+
 pub fn disownCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     const j = (try parseSpec(ip, spec, span)) orelse return ip.raise(span, "disown: no current job", .{});
     remove(j);

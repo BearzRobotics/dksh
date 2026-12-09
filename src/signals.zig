@@ -52,6 +52,22 @@ pub const names = [_]struct { name: []const u8, sig: linux.SIG }{
     .{ .name = "WINCH", .sig = .WINCH },
     .{ .name = "KILL", .sig = .KILL },
     .{ .name = "STOP", .sig = .STOP },
+    .{ .name = "ILL", .sig = .ILL },
+    .{ .name = "TRAP", .sig = .TRAP },
+    .{ .name = "ABRT", .sig = .ABRT },
+    .{ .name = "BUS", .sig = .BUS },
+    .{ .name = "FPE", .sig = .FPE },
+    .{ .name = "SEGV", .sig = .SEGV },
+    .{ .name = "TTIN", .sig = .TTIN },
+    .{ .name = "TTOU", .sig = .TTOU },
+    .{ .name = "URG", .sig = .URG },
+    .{ .name = "XCPU", .sig = .XCPU },
+    .{ .name = "XFSZ", .sig = .XFSZ },
+    .{ .name = "VTALRM", .sig = .VTALRM },
+    .{ .name = "PROF", .sig = .PROF },
+    .{ .name = "IO", .sig = .IO },
+    .{ .name = "PWR", .sig = .PWR },
+    .{ .name = "SYS", .sig = .SYS },
 };
 
 /// "INT", "SIGINT" or a number.

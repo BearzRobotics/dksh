@@ -287,10 +287,46 @@ pub const Parser = struct {
     fn parseBlock(p: *Parser) ParseError![]const Stmt {
         p.skipNewlines();
         const open = p.pos;
+        if (p.peekc() != '{' and p.gluedOpenBrace()) {
+            const err = p.fail(p.pos, "expected '{{'; the `{{` that opens a block needs a space after it: `{{ echo x }}`", .{});
+            diag.code = .brace_block;
+            return err;
+        }
         try p.expect('{');
         p.pushScope();
         defer p.popScope();
         return p.parseBlockBody(open);
+    }
+
+    /// Whether the line before here has a word beginning `{`, which a command
+    /// takes as part of its text.
+    fn gluedOpenBrace(p: *Parser) bool {
+        var i = @min(p.pos, p.src.len);
+        while (i > 0 and std.mem.indexOfScalar(u8, " \t\r\n", p.src[i - 1]) != null) i -= 1;
+        while (i > 0 and p.src[i - 1] != '\n') {
+            i -= 1;
+            if (p.src[i] != '{' or (i > 0 and p.src[i - 1] != ' ' and p.src[i - 1] != '\t')) continue;
+            if (i + 1 < p.src.len and std.mem.indexOfScalar(u8, " \t\r\n}", p.src[i + 1]) == null) return true;
+        }
+        return false;
+    }
+
+    /// Whether the source ends in a word such as `x}`, whose `}` a command
+    /// took as part of its text.
+    fn gluedCloseBrace(p: *Parser) bool {
+        const text = std.mem.trimEnd(u8, p.src, " \t\r\n;");
+        if (text.len < 2 or text[text.len - 1] != '}') return false;
+        const from = if (std.mem.lastIndexOfAny(u8, text, " \t\r\n;")) |i| i + 1 else 0;
+        const word = text[from..];
+        return word.len > 1 and std.mem.indexOfScalar(u8, word[0 .. word.len - 1], '{') == null;
+    }
+
+    /// `{` where a command or statement begins: there are no lone blocks.
+    fn noLoneBlock(p: *Parser) ParseError!void {
+        if (p.peekc() != '{') return;
+        const err = p.fail(p.pos, "a `{{ }}` block cannot stand on its own; leave the braces out, or write `subshell {{ ... }}`", .{});
+        diag.code = .brace_block;
+        return err;
     }
 
     /// Report an unfinished construct at its opening token; the line editor
@@ -305,7 +341,14 @@ pub const Parser = struct {
         var list: std.ArrayList(Stmt) = .empty;
         while (true) {
             p.skipTerms();
-            if (p.eof()) return p.unclosed(open, "'{'");
+            if (p.eof()) {
+                const err = p.unclosed(open, "'{'");
+                if (p.gluedCloseBrace()) {
+                    diag.message = "unclosed '{'; the `}` that closes a block needs a space before it: `{ echo x }`";
+                    diag.code = .brace_block;
+                }
+                return err;
+            }
             if (p.peekc() == '}') {
                 p.pos += 1;
                 return list.items;
@@ -364,6 +407,7 @@ pub const Parser = struct {
             p.deep -= 1;
             p.links = links;
         }
+        try p.noLoneBlock();
         return p.statement();
     }
 
@@ -1447,6 +1491,7 @@ pub const Parser = struct {
                 p.pos += 2;
                 p.skipNewlines();
                 try p.noJumpCommand(start, is_and);
+                try p.noLoneBlock();
                 const pl = try p.parsePipeline(stop_brace);
                 rest.append(mem.gpa, .{ .and_ = is_and, .p = pl }) catch oom();
             } else if (p.peekc() == '&' and p.at(1) != '>' and p.at(1) != '&') {

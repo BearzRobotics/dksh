@@ -1,0 +1,22 @@
+# servers
+base: &b
+  port: 2 # the port
+  host: h
+# the copy
+copy:
+  port: 1
+  host: h
+other:
+  port: 1
+  host: h
+name: y
+again: x
+# the copy
+copy:
+  port: 1
+  host: h
+other:
+  port: 1
+  host: h
+name: y
+again: x

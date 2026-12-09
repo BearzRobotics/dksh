@@ -56,13 +56,11 @@ Second wave of stages.
 
 ## After phase 13
 
-Fixed in phase 13: see CHANGELOG.md. Left as they are, for the owner to decide:
+Fixed in phase 13: see CHANGELOG.md. The five questions it left were answered
+by the owner on 2026-12-08, taking the recommendations, and are done:
 
-- Ctrl-Z inside a loop stops the running program, and the loop goes on to its
-  next step (as bash does).
-- There is no `kill %1`: `kill` is the program, which knows no job numbers.
-- A failed command inside a function stops the script even when the call is
-  written `f || true`.
-- `yaml.save` refuses with "BrokenAlias" when a value that other aliases point
-  to was changed.
-- `{echo x}` without spaces is not a block, and the error does not say why.
+- Ctrl-Z inside a loop stays as it is (as bash does), now documented.
+- `kill` is a builtin and knows job numbers.
+- `f || true` handles a command failing inside `f`.
+- `yaml.save` writes aliases out in full where needed.
+- `{echo x}` stays an error, with a hint.

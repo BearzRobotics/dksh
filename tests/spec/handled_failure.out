@@ -1,0 +1,23 @@
+cleanup
+handled
+cleanup
+cleanup
+else
+cleanup
+negated
+cleanup
+1
+1
+cleanup
+piped
+finally
+7
+1
+producer closed
+handled
+stopped: mine
+stopped: index 5 out of range (length 1)
+stopped: command not found: no-such-command-here
+stopped: command not found: no-such-command-here
+stopped: 1
+cleanup

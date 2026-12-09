@@ -44,6 +44,7 @@ const commands = [_]Command{
     .{ .name = "bg", .run = cmdBg },
     .{ .name = "wait", .run = cmdWait },
     .{ .name = "disown", .run = cmdDisown },
+    .{ .name = "kill", .run = cmdKill },
     .{ .name = "exec", .run = cmdExec },
     .{ .name = "history", .run = cmdHistory },
     .{ .name = "type", .run = cmdType },
@@ -143,6 +144,97 @@ fn cmdDisown(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     return jobs.disownCmd(ip, if (argv.len > 1) argv[1] else null, span);
 }
 
+/// A signal as `kill` takes it: 9, TERM, SIGTERM or term; 0 only asks.
+fn killSignal(text: []const u8) ?std.os.linux.SIG {
+    if (std.fmt.parseInt(u8, text, 10)) |n| {
+        return if (n <= 64) @fromBackingInt(@intCast(n)) else null;
+    } else |_| {}
+    var buf: [16]u8 = undefined;
+    if (text.len > buf.len) return null;
+    return signals.parse(std.ascii.upperString(&buf, text));
+}
+
+/// `kill -l [NUMBER|NAME...]`
+fn killList(args: []const []const u8) u8 {
+    if (args.len == 0) {
+        var n: u8 = 1;
+        while (n < 32) : (n += 1) {
+            const name = signals.nameOf(@fromBackingInt(@intCast(n)));
+            if (name[0] != '?') sys.write(1, mem.print("{d: >2} {s}\n", .{ n, name }));
+        }
+        return 0;
+    }
+    var status: u8 = 0;
+    for (args) |a| {
+        if (std.fmt.parseInt(u8, a, 10)) |n| {
+            // Also an exit status: 143 is TERM.
+            const which = if (n > 128) n - 128 else n;
+            const name = if (which > 0 and which < 32) signals.nameOf(@fromBackingInt(@intCast(which))) else "?";
+            if (name[0] != '?') {
+                sys.write(1, mem.print("{s}\n", .{name}));
+                continue;
+            }
+        } else |_| if (killSignal(a)) |sig| {
+            sys.write(1, mem.print("{d}\n", .{@backingInt(sig)}));
+            continue;
+        }
+        errOut("kill: unknown signal: {s}\n", .{a});
+        status = 1;
+    }
+    return status;
+}
+
+fn cmdKill(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    _ = ip;
+    _ = span;
+    const usage = "kill: usage: kill [-s SIGNAL | -SIGNAL] PID|%JOB... or kill -l\n";
+    var sig: std.os.linux.SIG = .TERM;
+    var i: usize = 1;
+    if (i < argv.len and argv[i].len > 1 and argv[i][0] == '-' and !std.mem.eql(u8, argv[i], "--")) {
+        const opt = argv[i][1..];
+        if (std.mem.eql(u8, opt, "l") or std.mem.eql(u8, opt, "L")) return killList(argv[i + 1 ..]);
+        const name = if (std.mem.eql(u8, opt, "s") or std.mem.eql(u8, opt, "n")) blk: {
+            i += 1;
+            if (i >= argv.len) {
+                errOut(usage, .{});
+                return 2;
+            }
+            break :blk argv[i];
+        } else opt;
+        sig = killSignal(name) orelse {
+            errOut("kill: unknown signal: {s}\n", .{name});
+            return 2;
+        };
+        i += 1;
+    }
+    if (i < argv.len and std.mem.eql(u8, argv[i], "--")) i += 1;
+    if (i >= argv.len) {
+        errOut(usage, .{});
+        return 2;
+    }
+    var status: u8 = 0;
+    for (argv[i..]) |target| {
+        const result: std.os.linux.E = if (target.len > 0 and target[0] == '%')
+            jobs.signalJob(target, sig) orelse {
+                errOut("kill: no such job: {s}\n", .{target});
+                status = 1;
+                continue;
+            }
+        else if (std.fmt.parseInt(std.os.linux.pid_t, target, 10)) |pid|
+            std.os.linux.errno(std.os.linux.kill(pid, sig))
+        else |_| {
+            errOut("kill: not a process or job: {s}\n", .{target});
+            status = 1;
+            continue;
+        };
+        if (result != .SUCCESS) {
+            errOut("kill: {s}: {s}\n", .{ target, if (result == .SRCH) "no such process" else if (result == .PERM) "permission denied" else "failed" });
+            status = 1;
+        }
+    }
+    return status;
+}
+
 fn cmdHistory(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     _ = ip;
     _ = span;
@@ -152,7 +244,11 @@ fn cmdHistory(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 
 fn cmdExec(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     if (argv.len < 2) return 0;
-    const path = findExecutable(ip, argv[1]) orelse return ip.raiseCommand(span, 127, argv[1..], "exec: command not found: {s}", .{argv[1]});
+    const path = findExecutable(ip, argv[1]) orelse {
+        ip.raiseCommand(span, 127, argv[1..], "exec: command not found: {s}", .{argv[1]}) catch {};
+        ip.err.stops = true;
+        return error.Raise;
+    };
     const args = mem.gpa.alloc(?[*:0]const u8, argv.len) catch @panic("out of memory");
     for (argv[1..], 0..) |a, i| args[i] = (sys.dupeZ(mem.gpa, a) catch @panic("out of memory")).ptr;
     args[argv.len - 1] = null;

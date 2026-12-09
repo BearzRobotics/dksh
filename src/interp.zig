@@ -48,6 +48,9 @@ pub const ErrInfo = struct {
     /// The error code and `help:` line, when it is a known mistake.
     code: ?hints.Code = null,
     hint: []const u8 = "",
+    /// A command error that `||` does not handle: the command was not found,
+    /// or the script raised it itself with `error()`.
+    stops: bool = false,
 };
 
 const prelude =
@@ -240,6 +243,7 @@ pub const Interp = struct {
         const message = value.toDisplayString(obj.fields.get("message") orelse Value.null_);
         ip.err.message = if (message.len > 0 and !std.mem.eql(u8, message, "null")) message else obj.class.name;
         ip.err.object = obj;
+        ip.err.stops = true;
         ip.err.status = null;
         if (obj.class.isSubclassOf(ip.command_error_class)) {
             const st = obj.fields.get("status") orelse Value.null_;
@@ -490,7 +494,7 @@ pub const Interp = struct {
                 if (v != .bool_) return ip.notBool(e.span, v);
                 return v.bool_;
             },
-            .cmd => |cl| return (try exec.runCommandList(ip, cl, env, false)) == 0,
+            .cmd => |cl| return (try exec.runHandled(ip, cl, env)) == 0,
         }
     }
 
@@ -539,7 +543,7 @@ pub const Interp = struct {
 
     /// Ctrl-C while the interactive shell was running something, and no trap
     /// of the user's wants it.
-    fn promptInterrupt(ip: *Interp) bool {
+    pub fn promptInterrupt(ip: *Interp) bool {
         return ip.interactive and !ip.in_child and signals.interruptPending() and
             !ip.traps.contains(@backingInt(std.os.linux.SIG.INT));
     }
@@ -1194,7 +1198,7 @@ pub const Interp = struct {
             .status => |cl| {
                 ip.status_depth += 1;
                 defer ip.status_depth -= 1;
-                return .{ .int = try exec.runCommandList(ip, cl, env, false) };
+                return .{ .int = try exec.runHandled(ip, cl, env) };
             },
             .switch_ => |sw| switch (try ip.selectArm(sw, env)) {
                 .expr => |x| return ip.eval(x, env),

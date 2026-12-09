@@ -46,6 +46,8 @@ CASES = [
     ('var a = [1]\na.push(2)', "E0012", "`push(a, ...)`", 'var a = [1]\npush(a, 2)'),
     ('var a = [1]\nprint(a.length)', "E0012", "`len(a)`", 'var a = [1]\nprint(len(a))'),
     # jumps and conditions
+    ('if true {echo x}', "E0118", "", 'if true { echo x }'),
+    ('{echo x}', "E0118", "", 'echo x'),
     ('if (test -d /) { echo y }', "E0115", "`if test -d / {`", 'if test -d / { echo y }'),
     ('if ([ -d / ]) { echo y }', "E0115", "`if [ -d / ] {`", 'if [ -d / ] { echo y }'),
     ('while (grep -q nothing /dev/null) { }', "E0115", "`while grep -q nothing /dev/null {`", 'while grep -q nothing /dev/null { }'),

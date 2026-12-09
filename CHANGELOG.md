@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Changed: a function whose failure is looked at ends at the failing
+  command.** In `f || x`, `f && x`, `! f`, `if f { }`, `while f { }`,
+  `status(f)` and `capture(f)`, a command failing inside `f` ends `f` with that
+  status instead of stopping the script. `error()`, mistakes and commands not
+  found still stop it.
+- Added a `kill` builtin that takes job numbers (`kill %1`), `-9`, `-TERM`,
+  `-s` and `-l`.
+- Fixed: a lone program started with `&` ran under an extra shell process, so
+  signalling the job's process left the program running.
+- `yaml.save` writes an alias out in full when what it names was changed,
+  instead of failing.
+- Braces without spaces (`{echo x}`) and a `{ }` block on its own now say what
+  to write (E0118).
+- Documented what Ctrl-Z does inside a loop.
+
 ## 0.5.0
 
 - **Changed: operator order is now Zig's.** `&`, `^`, `|` and `orelse` are one

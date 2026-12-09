@@ -377,6 +377,9 @@ shout Dakota | tr a-z A-Z                 # called as a command
   - the command is the condition of `if` or `while`
   - it's on the left of `&&` or `||`
   - it's wrapped in `status(...)`
+- In those places a function or sourced file run as a command ends at its first
+  failing command, with that status. `defer` and `finally` run. Only command
+  failures: `error()`, mistakes and commands not found still stop the script.
 - A pipeline fails if any command in it fails, not just the last one.
 - `try { … } catch (e) { … } finally { … }` catches errors; `finally` runs
   however the body ends, and either clause may be left out (not both).
@@ -657,8 +660,8 @@ locale-independent defaults). dksh installs a default one from
 - Ctrl-C ends the command typed at the prompt, loops and functions included,
   not the shell. `defer` and `finally` run; `catch` does not take it; `$?` is
   130. A script's `trap("INT", ...)` takes it instead. Ctrl-Z stops the
-  foreground job.
-- `jobs`, `fg [%n]`, `bg [%n]`, `wait [%n]`, and `disown [%n]`.
+  foreground job; a loop around it goes on to its next step.
+- `jobs`, `fg [%n]`, `bg [%n]`, `wait [%n]`, `disown [%n]` and `kill %n`.
 - When a background job finishes, the shell reports it before the next
   prompt.
 - In scripts job control is off: Ctrl-C ends the script, and `&` just runs
@@ -670,7 +673,7 @@ locale-independent defaults). dksh installs a default one from
 
 These run inside the shell process, because they change its state:
 
-`cd`, `exit`, `source`, `jobs`, `fg`, `bg`, `wait`, `disown`, `exec`,
+`cd`, `exit`, `source`, `jobs`, `fg`, `bg`, `wait`, `disown`, `kill`, `exec`,
 `history`, `type` (shows whether a name is a function, builtin or file),
 `command` (`command NAME ...` skips functions; `-v` and `-V` say what NAME is),
 `umask`, `ulimit`, `edit` and `help`.

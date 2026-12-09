@@ -368,7 +368,9 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
             name = full[0];
         } else if (ip.status_depth == 0) {
             closeRedirs(redirs);
-            return ip.raiseCommand(cmd.words[0].span, 127, argv.items, "edit: no editor; set VISUAL or EDITOR, or install Microsoft Edit", .{});
+            ip.raiseCommand(cmd.words[0].span, 127, argv.items, "edit: no editor; set VISUAL or EDITOR, or install Microsoft Edit", .{}) catch {};
+            ip.err.stops = true;
+            return error.Raise;
         } else name = "";
         if (name.len > 0) {
             if (searchPath(ip, name)) |p| target = .{ .external = p };
@@ -386,9 +388,12 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
     // A command that cannot be found is always an error, except inside status().
     if (target == .missing and ip.status_depth == 0) {
         if (std.mem.indexOfScalar(u8, name, '/') != null and sys.kindOf(mem.gpa, name) != .none) {
-            return ip.raiseCommand(cmd.words[0].span, 126, argv.items, "permission denied: {s}", .{name});
+            ip.raiseCommand(cmd.words[0].span, 126, argv.items, "permission denied: {s}", .{name}) catch {};
+            ip.err.stops = true;
+            return error.Raise;
         }
         ip.raiseCommand(cmd.words[0].span, 127, argv.items, "command not found: {s}", .{name}) catch {};
+        ip.err.stops = true;
         return ip.mark(missingHint(ip, cmd, argv.items, env));
     }
     if (ip.trace) traceCommand(ip, cmd.span, sets, argv.items);
@@ -464,6 +469,11 @@ fn strArgs(argv: []const []const u8) []const Value {
 }
 
 fn runLocal(ip: *Interp, st: Stage) Error!u8 {
+    // `status()` forgives a missing command only where it is written, not in
+    // a function or file it runs.
+    const depth = ip.status_depth;
+    ip.status_depth = 0;
+    defer ip.status_depth = depth;
     switch (st.target) {
         .func => |f| {
             _ = try ip.callFunc(f, f.self_obj, strArgs(st.argv[1..]), st.span);
@@ -507,7 +517,13 @@ fn execExternal(ip: *Interp, st: Stage) noreturn {
 }
 
 /// Body of a forked child: never returns.
-fn childMain(ip: *Interp, st: Stage) noreturn {
+/// Whether the pending error is a command that failed, which `||`, `&&` and
+/// conditions take as the status of whatever was running it.
+fn commandFailure(ip: *const Interp) bool {
+    return ip.err.kind == .command and !ip.err.stops;
+}
+
+fn childMain(ip: *Interp, st: Stage, handled: bool) noreturn {
     ip.in_child = true;
     ip.interactive = false;
     if (!applyRedirs(st.redirs)) sys.exit(1);
@@ -518,7 +534,7 @@ fn childMain(ip: *Interp, st: Stage) noreturn {
         else => {
             const status = runLocal(ip, st) catch |e| switch (e) {
                 error.Raise => blk: {
-                    ip.report();
+                    if (!handled or !commandFailure(ip)) ip.report();
                     break :blk ip.errorStatus();
                 },
                 error.Exit => ip.exit_code,
@@ -529,7 +545,7 @@ fn childMain(ip: *Interp, st: Stage) noreturn {
     }
 }
 
-fn runInProcess(ip: *Interp, st: Stage) Error!u8 {
+fn runInProcess(ip: *Interp, st: Stage, handled: bool) Error!u8 {
     defer closeRedirs(st.redirs);
     var saved: [3]sys.fd_t = .{ -1, -1, -1 };
     if (st.redirs.len > 0) {
@@ -547,7 +563,12 @@ fn runInProcess(ip: *Interp, st: Stage) Error!u8 {
     if (!applyRedirs(st.redirs)) return 1;
     const old = applySets(ip, st.sets);
     defer restoreEnv(ip, st.sets, old);
-    return runLocal(ip, st);
+    return runLocal(ip, st) catch |e| {
+        // A command that failed inside ends the function there.
+        if (e != error.Raise or !handled or !commandFailure(ip)) return e;
+        if (ip.promptInterrupt()) return ip.interrupted();
+        return ip.errorStatus();
+    };
 }
 
 const PipeResult = struct {
@@ -558,8 +579,8 @@ const PipeResult = struct {
     stage: ?Stage = null,
 };
 
-fn runPipeline(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_prompt: bool) Error!PipeResult {
-    var res = try runPipelineRaw(ip, pl, env, strict, at_prompt and !pl.negate);
+fn runPipeline(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_prompt: bool, handled: bool) Error!PipeResult {
+    var res = try runPipelineRaw(ip, pl, env, strict, at_prompt and !pl.negate, handled or pl.negate);
     if (pl.negate) {
         res.status = if (res.status == 0) 1 else 0;
         res.exempt = true; // `! cmd` is a test, not a failure
@@ -575,7 +596,7 @@ fn plainName(cmd: ast.Command, st: Stage) bool {
     return part == .text and !part.text.quoted and std.mem.eql(u8, part.text.s, st.argv[0]);
 }
 
-fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_prompt: bool) Error!PipeResult {
+fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_prompt: bool, handled: bool) Error!PipeResult {
     const stages = mem.gpa.alloc(Stage, pl.cmds.len) catch @panic("out of memory");
     for (pl.cmds, 0..) |c, i| stages[i] = try prepare(ip, c, env, strict, false);
 
@@ -586,7 +607,7 @@ fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_pro
                 closeRedirs(st.redirs);
                 return .{ .status = 127, .span = st.span, .stage = st };
             },
-            .func, .builtin => return .{ .status = try runInProcess(ip, st), .span = st.span, .stage = st },
+            .func, .builtin => return .{ .status = try runInProcess(ip, st, handled), .span = st.span, .stage = st },
             .external => |path| if (at_prompt and ip.interactive and !ip.in_child and ip.status_depth == 0 and
                 sys.isatty(0) and sys.isatty(1) and plainName(pl.cmds[0], st))
             {
@@ -594,10 +615,10 @@ fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_pro
             },
         }
     }
-    return runForked(ip, stages, pl.span);
+    return runForked(ip, stages, pl.span, handled);
 }
 
-fn runForked(ip: *Interp, stages: []const Stage, span: Span) Error!PipeResult {
+fn runForked(ip: *Interp, stages: []const Stage, span: Span, handled: bool) Error!PipeResult {
     const pids = mem.gpa.alloc(sys.pid_t, stages.len) catch @panic("out of memory");
     var prev_read: sys.fd_t = -1;
     var pgid: sys.pid_t = 0;
@@ -614,7 +635,7 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span) Error!PipeResult {
             if (prev_read >= 0) sys.close(prev_read);
             if (fds[0] >= 0) sys.close(fds[0]);
             if (fds[1] >= 0) sys.close(fds[1]);
-            childMain(ip, st);
+            childMain(ip, st, handled);
         }
         if (pgid == 0) pgid = pid;
         jobs.parentSetup(pid, pgid, ip.interactive);
@@ -796,7 +817,7 @@ fn launch(ip: *Interp, spawned: *Spawned, input: sys.fd_t, span: Span) Error!voi
                 sys.close(fds[0]);
                 sys.close(fds[1]);
             }
-            childMain(ip, st);
+            childMain(ip, st, false);
         }
         pids[i] = pid;
         if (prev_read >= 0) sys.close(prev_read);
@@ -838,14 +859,25 @@ pub fn raiseSource(ip: *Interp, spawned: Spawned, failed: usize, status: u8) Err
 /// Run a command list. `strict` marks a normal statement: a failing last
 /// command raises (when `ip.errexit`), and an unknown command is an error.
 pub fn runCommandList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool) Error!u8 {
+    return runList(ip, cl, env, strict, false);
+}
+
+/// Run a command list whose failure the script looks at: a condition,
+/// `status()` or `capture()`.
+pub fn runHandled(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
+    return runList(ip, cl, env, false, true);
+}
+
+fn runList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool, handled: bool) Error!u8 {
     if (cl.background) return runBackground(ip, cl, env);
-    var res = try runPipeline(ip, cl.first, env, strict and cl.rest.len == 0, cl.at_prompt and cl.rest.len == 0);
+    // What `||` or `&&` follows is handled too.
+    var res = try runPipeline(ip, cl.first, env, strict and cl.rest.len == 0, cl.at_prompt and cl.rest.len == 0, handled or cl.rest.len > 0);
     var status = res.status;
     var last_ran: usize = 0;
     for (cl.rest, 0..) |ch, i| {
         const run = if (ch.and_) status == 0 else status != 0;
         if (!run) continue;
-        res = try runPipeline(ip, ch.p, env, strict and i + 1 == cl.rest.len, false);
+        res = try runPipeline(ip, ch.p, env, strict and i + 1 == cl.rest.len, false, handled or i + 1 < cl.rest.len);
         status = res.status;
         last_ran = i + 1;
     }
@@ -885,7 +917,7 @@ fn runBackground(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
         } else |_| {}
         var copy = cl.*;
         copy.background = false;
-        const st = runCommandList(ip, &copy, env, false) catch |e| switch (e) {
+        const st = runInBackground(ip, &copy, env) catch |e| switch (e) {
             error.Raise => blk: {
                 ip.report();
                 break :blk ip.errorStatus();
@@ -898,6 +930,16 @@ fn runBackground(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
     jobs.parentSetup(pid, pid, ip.interactive);
     jobs.addBackground(pid, commandText(cl.span), ip.interactive);
     return 0;
+}
+
+/// In the process made for a background job: a lone program takes the process
+/// over, so that signalling the job reaches the program itself.
+fn runInBackground(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
+    if (cl.rest.len == 0 and cl.first.cmds.len == 1 and !cl.first.negate) {
+        const st = try prepare(ip, cl.first.cmds[0], env, false, false);
+        childMain(ip, st, false);
+    }
+    return runCommandList(ip, cl, env, false);
 }
 
 /// Run `cl` with standard output captured; one trailing newline is removed.
@@ -986,7 +1028,7 @@ pub fn captureAll(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!Valu
         ip.status_depth += 1;
         sys.dup2(fds[0], 1) catch sys.exit(1);
         sys.dup2(fds[1], 2) catch sys.exit(1);
-        const st = runCommandList(ip, cl, env, false) catch |e| switch (e) {
+        const st = runHandled(ip, cl, env) catch |e| switch (e) {
             error.Raise => blk: {
                 ip.report();
                 break :blk ip.errorStatus();

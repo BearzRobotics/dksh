@@ -315,6 +315,7 @@ test "codes are never reused" {
         .{ "E0113", "case_statement" },       .{ "E0114", "substitution_as_command" },
         .{ "E0015", "jump_outside_loop" },    .{ "E0115", "command_in_condition" },
         .{ "E0116", "jump_as_command" },      .{ "E0117", "compare_as_redirect" },
+        .{ "E0118", "brace_block" },
     };
     for (given, 0..) |g, i| {
         for (given[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, g[0], other[0]));

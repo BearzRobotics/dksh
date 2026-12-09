@@ -461,6 +461,29 @@ const ToYaml = struct {
         slot.* = try w.value_(new, depth);
         return true;
     }
+
+    /// After `apply`: an alias that would now say something else, because
+    /// what it names was changed or is gone, is written out in full. `seen`
+    /// holds the anchors that come before, in document order.
+    fn spellOut(w: *ToYaml, slot: *yaml.Value, new: Value, seen: *std.ArrayList(*const anyopaque), depth: usize) Error!void {
+        if (depth >= max_depth) return;
+        if (slot.* == .alias) {
+            const there = std.mem.indexOfScalar(*const anyopaque, seen.items, @ptrCast(slot.alias)) != null;
+            if (!there or !try sameYaml(w.ip, slot.*, new, w.span)) slot.* = try w.value_(new, depth);
+            return;
+        }
+        if (slot.anchorOf()) |a| seen.append(mem.gpa, @ptrCast(a)) catch oom();
+        if (slot.* == .map and new == .map) {
+            const m = slot.map;
+            for (m.entries.keys(), m.entries.values()) |k, *e| {
+                const key = k.deref();
+                if (key != .scalar) continue;
+                if (new.map.get(key.scalar.text)) |n| try w.spellOut(&e.value, n, seen, depth + 1);
+            }
+        } else if (slot.* == .seq and new == .array and slot.seq.items.items.len == new.array.items.items.len) {
+            for (slot.seq.items.items, new.array.items.items) |*old, n| try w.spellOut(old, n, seen, depth + 1);
+        }
+    }
 };
 
 fn sameYaml(ip: *Interp, old: yaml.Value, new: Value, span: Span) Error!bool {
@@ -525,7 +548,8 @@ pub fn yamlLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 /// yaml.save(path, value). An existing file is changed in place of what
-/// differs, keeping its comments. The result is read back before it replaces
+/// differs, keeping its comments; aliases of what changed are written out in
+/// full. The result is read back before it replaces
 /// the file, and refused if it would not say what was asked.
 pub fn yamlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "path");
@@ -541,11 +565,15 @@ pub fn yamlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
         doc.root = try w.value_(args[1], 0);
     } else changed = try w.apply(&doc.root, args[1], 0);
     if (!changed) return .null_;
+    if (existing != null) {
+        var seen: std.ArrayList(*const anyopaque) = .empty;
+        try w.spellOut(&doc.root, args[1], &seen, 0);
+    }
     const text = try renderYaml(ip, &doc, span);
     var back = try parseYaml(ip, text, span, " as it would be written");
     defer back.deinit();
     if (!try sameYaml(ip, back.root, args[1], span)) {
-        return ip.raiseFile(span, path, "cannot change {s} without losing something (it may share values through anchors); write it anew with writeFile and yaml.stringify", .{path});
+        return ip.raiseFile(span, path, "cannot change {s} without losing something; write it anew with writeFile and yaml.stringify", .{path});
     }
     try writeText(ip, path, text, span);
     return .null_;

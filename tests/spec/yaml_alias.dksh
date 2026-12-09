@@ -1,0 +1,12 @@
+var file = "/tmp/dksh-yaml-alias-${sys.pid()}.yaml"
+defer rm -f $file
+writeFile(file, "# servers\nbase: &b\n  port: 1 # the port\n  host: h\n# the copy\ncopy: *b\nother: *b\nname: &n x\nagain: *n\n")
+var doc = yaml.load(file)
+doc.base.port = 2
+doc.name = "y"
+yaml.save(file, doc)
+cat $file
+doc = yaml.load(file)
+remove(doc, "base")
+yaml.save(file, doc)
+cat $file

@@ -896,7 +896,8 @@ show Dakota | tr a-z A-Z   # SHOW: DAKOTA DFLT   -- its output works in pipeline
 
 - As an expression it returns the value of `return` (`null` if none).
 - As a command every argument arrives as a string, its output is whatever it
-  prints, and its exit status is 0 unless it raises an error.
+  prints, and its exit status is 0 unless it raises an error, or a command in
+  it fails where that is looked at (see Errors).
 - Inside a pipeline, or with a background `&`, the function runs in a forked
   child, so changes it makes to variables do not persist.
 
@@ -1339,6 +1340,7 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 | `exit [n]` | exit with status `n` (default: last status) |
 | `source file` | run a file in the current global scope |
 | `jobs` `fg [%n]` `bg [%n]` `wait [%n]` `disown [%n]` | job control (see Interactive use) |
+| `kill [-s sig \| -sig] pid\|%n...`, `kill -l [n]` | send a signal (`TERM` unless given) to processes or jobs; `-0` only asks whether it is there |
 | `exec cmd args...` | replace the shell with `cmd` |
 | `history` | print the command history (records before `\|>`, with time, folder and status) |
 | `type name...` | say whether a name is a function, builtin or file |
@@ -1400,6 +1402,39 @@ In a script:
 - a pipeline fails if any command in it fails;
 - at the interactive prompt, errors are reported and the prompt returns; the
   shell never exits because a command failed.
+
+#### A function whose failure is looked at
+
+In those same places, a function (or a sourced file) may fail like any command:
+the first command that fails inside it **ends it there**, and that command's
+status is the function's. Nothing after it runs, but `defer` and `finally` do.
+
+```dksh
+fn install() {
+    defer echo "cleaning up"
+    false                      # stands for a step that fails
+    echo "not reached"
+}
+
+install || echo "install failed"
+# cleaning up
+# install failed
+if ! install { print("still going") }
+# cleaning up
+# still going
+print(status(install))
+# cleaning up
+# 1
+```
+
+Only a command's failure is taken this way. `error()`, a type error, an index
+out of range, a command that cannot be found and other mistakes stop the
+script even after `||`. A failed command that you caught and raised again with
+`error(e)` counts as `error()`.
+
+This is about calling a function as a command. In an expression, as in
+`if (install()) { }`, `||` joins two bools and a failed command inside is an
+error: use `try`, or write `if install { }`.
 
 ### Error codes and help
 
@@ -1563,7 +1598,15 @@ trap("USR1")                                       # reset to the default
 - `trap(sig)` or `trap(sig, null)` restores the default.
 
 `kill(pid, sig = "TERM")` sends a signal; a negative `pid` signals a process
-group. `sleep(seconds)`, `time.now()` and `time.measure(fn)` help with timing:
+group. The command `kill` also takes job numbers:
+
+```dksh
+sleep 10 &
+kill %1
+if ! wait { print("stopped it") }      # stopped it
+kill -l 143                            # TERM
+```
+ `sleep(seconds)`, `time.now()` and `time.measure(fn)` help with timing:
 
 ```dksh
 var secs = time.measure(fn() { sleep(0.25) })
@@ -2088,8 +2131,10 @@ toml.save("app.toml", app)          # the file's comments stay
 **YAML** (`yaml.parse`, `stringify`, `load`, `save`) holds one document. Keys
 become strings, aliases become copies (with a limit, so a small file cannot
 expand without end), and numbers too large for dksh stay strings. `yaml.save`
-keeps comments like `toml.save`; if it cannot write what you asked without
-changing something else, it raises a `FileError` and leaves the file.
+keeps comments like `toml.save`. Because aliases load as copies, changing one
+of them, or what they name, changes only that place: an alias that would now
+say something else is written out in full. If it cannot write what you asked
+without changing something else, it raises a `FileError` and leaves the file.
 
 **XML** is not records, so an element is a map:
 
@@ -2396,9 +2441,13 @@ too, after whole words.
 - **Ctrl-C** ends the command you typed, not the shell: the program running
   and any loop or function around it. `defer` and `finally` still run, `catch`
   does not take it, and the status is 130. A `trap("INT", ...)` takes it
-  instead. **Ctrl-Z** stops the foreground job.
+  instead.
+- **Ctrl-Z** stops the foreground job. Inside a loop or function that stops
+  only the program running at that moment (`fg` brings it back); the loop goes
+  on to its next step. Ctrl-C ends the loop.
 - `jobs` lists jobs; `fg [%n]` and `bg [%n]` resume one in the foreground or
-  background; `wait [%n]` waits; `disown [%n]` forgets one.
+  background; `wait [%n]` waits; `disown [%n]` forgets one; `kill %n` signals
+  one.
 - When a background job finishes, the shell reports it before the next prompt.
 - In scripts job control is off: Ctrl-C ends the script, and `&` just runs the
   command in the background.
