@@ -433,16 +433,17 @@ pub fn waitCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
         if (j.state == .done) remove(j);
         return st;
     }
-    var st: u8 = 0;
+    // Every job, as in bash: the answer is 0 however they ended, unless Ctrl-C
+    // cut the wait short. `wait %N` gives that job's own status.
     while (table.items.len > 0) {
         const j = table.items[0];
         if (j.state == .stopped) {
             _ = table.orderedRemove(0);
             continue;
         }
-        st = waitProcesses(ip, j, &.{}, true);
-        if (j.state == .running) break; // Ctrl-C
+        const st = waitProcesses(ip, j, &.{}, true);
+        if (j.state == .running) return st; // Ctrl-C
         remove(j);
     }
-    return st;
+    return 0;
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`wait` with no argument is 0** however the jobs ended, as in bash, so `kill %1; wait` no longer stops a script. `wait %N` still gives that job's status.
 - **`cmd || print("failed")`, `cmd || error("failed")`, `cmd || break`, `cmd || continue`, `cmd || return 1` and `cmd && log.warn("x")` now work:** after `&&` and `||` a call or a jump may stand, not only a command. A call counts as success. A declaration, `if`, loop or assignment there is E0116, now with a different text.
 - **Documentation rewritten for use:** `docs/README.md` is an index;
   `docs/shell.md` is the guide to the shell (starting, startup files, prompt,

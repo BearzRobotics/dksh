@@ -1672,7 +1672,7 @@ group. The command `kill` also takes job numbers:
 ```dksh
 sleep 10 &
 kill %1
-if ! wait { print("stopped it") }      # stopped it
+if ! wait %1 { print("stopped it") }   # stopped it; plain `wait` is always 0
 kill -l 143                            # TERM
 ```
  `sleep(seconds)`, `time.now()` and `time.measure(fn)` help with timing:

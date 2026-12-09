@@ -1072,6 +1072,7 @@ sleep 30 &
 sleep 30 &
 jobs
 kill %1 %2
+print(status(wait %1))
 print(status(wait))
 ```
 
@@ -1079,32 +1080,31 @@ print(status(wait))
 [1]-  Running    sleep 30 &
 [2]+  Running    sleep 30 &
 143
+0
 ```
 
-<!-- owner-question: after `kill`, plain `wait` fails with the killed job's
-status (143), so a script that kills a job and then calls `wait` stops there.
-Text below says so. Update it if `wait` is changed to succeed. -->
+`wait` with no argument waits for every job and succeeds, however they ended:
+a job you killed does not stop the script. `wait %N` waits for one job and gives
+its own status; a job killed by TERM has status 143, which is 128 plus the
+signal number, 15. Look at that status as you would any command's:
+`if ! wait %1 { echo "stopped" }`, `wait %1 || true`, or `status(wait %1)`.
 
-`wait` with no argument waits for every job and fails if any of them failed.
-A job that was killed counts as failed (status 143, which is 128 plus the TERM
-signal, 15). Handle it like any command: `if ! wait { echo "stopped" }`,
-`wait || true` to ignore it, or `status(wait)` to look at it.
-
-Start several jobs and wait for all of them; `wait` gives the failure of one
-that failed:
+To learn how each job ended, wait for it by number:
 
 ```dksh run
 sh -c 'exit 0' &
 sh -c 'exit 3' &
-print("wait said", status(wait))
+print("first", status(wait %1))
+print("second", status(wait %2))
 ```
 
 ```output
-wait said 3
+first 0
+second 3
 ```
 
 For parallel work with results, run each piece in a function with `&` and
-collect the output files afterwards. `wait %N` waits for one job.
+collect the output files afterwards.
 
 ## Tests
 

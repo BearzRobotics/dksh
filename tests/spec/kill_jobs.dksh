@@ -1,9 +1,19 @@
+# `wait %N` gives that job's status; plain `wait` is 0 however the jobs ended.
 sleep 20 &
 kill %1
-if ! wait { echo "single stopped" }
+if ! wait %1 { echo "single stopped" }
+sleep 20 &
+kill %1
+wait
+echo "plain wait went on"
 sh -c "sleep 20; echo no" | cat &
 kill -9 %%
-if ! wait { echo "pipeline stopped" }
+wait
+echo "pipeline waited for"
+sh -c "exit 3" &
+print(status(wait %1))
+sh -c "exit 3" &
+print(status(wait))
 sleep 20 &
 var pid = $(jobs |> collect())[0].pid
 kill -0 $pid && echo "there"
