@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`examples/tetris/`: Tetris written in dksh** (installed to `share/dksh/examples/tetris`). It draws kitty pictures on a terminal that shows them (each block is sent once, then placed), colored cells and box characters on any terminal that can place the cursor, and a line-at-a-time text mode otherwise. SRS rotation and kicks, 7-bag, hold, ghost, lock delay, line-clear flash, levels, high score in `$XDG_STATE_HOME/dksh/tetris-score`. Options: `--level`, `--seed`, `--start`, `--keys`, `--demo`, `--print-keys`. The rules (`rules.dksh`) and the demo player (`ai.dksh`) have `test` blocks; `tests/interactive/tetris.py` plays it in the fake terminal.
+
 - **Documentation read through by hand and corrected:** the list of names a variable may not take, `print (x)`, the error texts, division by zero on floats, `trap` signals, `$( )` limits, `NO_COLOR`, `>&2`, nesting limits, and a complete example in `docs/language.md` that failed because a loop variable hid the `path` group.
 - The default `dkshrc.dksh` colors `ls` (GNU `ls --color=auto`), unless `NO_COLOR` is
   set or `ls` can give records, so that its table at the prompt stays.
