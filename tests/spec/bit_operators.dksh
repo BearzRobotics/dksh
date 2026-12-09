@@ -4,5 +4,5 @@ x &= 3; print(x); x |= 8; print(x); x ^= 1; print(x); x <<= 2; print(x); x >>= 1
 var n = null
 print(n orelse 80, 5 orelse error("no"), n orelse n orelse 2, (n orelse 1) + 1, n orelse 2 == 2)
 print(int("af", 16), int("101", 2), int("-17", 8), int("0xAF"))
-printf("%b %#b %08b\n", 10, 5, 5)
+print("${10:b} ${5:#b} ${5:08b}")
 print(0x0F & 0xF3, [1, 2] |> map(v => v | 4), true || false)

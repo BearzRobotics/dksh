@@ -106,7 +106,7 @@ try:
     out = run(s, "echo one\r")
     check("precmd runs before each prompt", out.count("PRECMD-RAN") == 1 and out.rstrip().endswith("p>") and out.index("PRECMD-RAN") < out.rindex("p> "), out)
     s.close()
-    s = start_rc("env.PS1 = 'p> '\nvar started = null\nfn preexec(cmd) { started = time.now(); printErr('PREEXEC[' + cmd + ']') }\nfn precmd() { if (started != null) { var t = time.now() - started; started = null; if (t > 0.3) { printErr(sprintf('took %.1fs', t)) } } }\n")
+    s = start_rc("env.PS1 = 'p> '\nvar started = null\nfn preexec(cmd) { started = time.now(); printErr('PREEXEC[' + cmd + ']') }\nfn precmd() { if (started != null) { var t = time.now() - started; started = null; if (t > 0.3) { printErr("took ${t:.1f}s") } } }\n")
     out = run(s, "echo hi\r")
     check("preexec receives the line before it runs", "PREEXEC[echo hi]\nhi\n" in out, out)
     out = run(s, "sleep 0.6\r", 1.4)

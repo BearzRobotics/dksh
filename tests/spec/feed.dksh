@@ -28,7 +28,7 @@ print(names())
 # Many files: several runs.
 mkdir lots
 var many = []
-for (i in 0..5000) { push(many, {path: sprintf("lots/%030d", i)}) }
+for (i in 0..5000) { push(many, {path: "lots/${i:030}"}) }
 $many |> touch
 print(len(glob("lots/*")))
 $many |> rm

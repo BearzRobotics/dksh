@@ -77,7 +77,7 @@ b.installArtifact(dksh.artifact("dksh"));
 - Pipelines, redirection, globbing, job control, `&&` / `||`, command substitution.
 - A C-like language: `var`/`const`, real types, `if`/`while`/`for`, functions and
   closures, classes with single inheritance, modules, `try`/`catch`/`finally`,
-  `trap`, `subshell`, JSON, `printf`.
+  `trap`, `subshell`, JSON, `${value:.2f}`.
 - Structured pipelines: `ls |> where(.size > 1024) |> sortBy(.name)`, CSV, JSON,
   TOML, YAML and XML, and records handed to commands
   (`find . -name '*.o' |> rm`). A program such

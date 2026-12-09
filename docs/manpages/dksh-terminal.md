@@ -239,7 +239,7 @@ nothing).
 
 Strings given to widgets, `write` and `style` cannot control the terminal:
 control characters and invalid UTF-8 show as U+FFFD, and `write` and `style`
-let through only color and style sequences. `print` and `printf` do not filter.
+let through only color and style sequences. `print` and `write` do not filter.
 
 # ENVIRONMENT
 

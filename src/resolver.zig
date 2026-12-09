@@ -456,7 +456,10 @@ const Resolver = struct {
                 if (std.mem.eql(u8, name, "super") or std.mem.eql(u8, name, "self")) {
                     if (!r.in_method) r.err(e.span, "`{s}` is only valid inside a method", .{name});
                 } else if (!r.known(name) and !(r.sources.* and (r.source_seen or r.fn_depth > 0))) {
-                    if (builtins.renamed(name)) |new| {
+                    if (builtins.removed(name)) |hint| {
+                        r.err(e.span, "`{s}` was removed", .{name});
+                        r.mark(.renamed_function, hint);
+                    } else if (builtins.renamed(name)) |new| {
                         r.err(e.span, "`{s}` is now `{s}`", .{ name, new });
                         r.mark(.renamed_function, mem.print("write `{s}`", .{new}));
                     } else {
@@ -518,6 +521,7 @@ const Resolver = struct {
             },
             .collected => |inner| r.expr(inner),
             .subshell => |b| r.block(b),
+            .formatted => |f| r.expr(f.value),
             .switch_ => |sw| {
                 r.expr(sw.subject);
                 for (sw.arms) |arm| {

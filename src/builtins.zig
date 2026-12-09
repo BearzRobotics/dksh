@@ -8,7 +8,6 @@ const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const glob = @import("glob.zig");
-const format = @import("format.zig");
 const value = @import("value.zig");
 const seq = @import("seq.zig");
 const regex = @import("regex.zig");
@@ -515,8 +514,7 @@ const natives = [_]value.Native{
     native("pipeStatus", 0, 0, nPipeStatus),
     native("print", 0, many, nPrint),
     native("printErr", 0, many, nPrintErr),
-    native("printf", 1, many, nPrintf),
-    native("sprintf", 1, many, nSprintf),
+    native("write", 0, many, nWrite),
     native("regex", 1, 2, nRegex),
     native("input", 0, 1, nInput),
     native("type", 1, 1, nType),
@@ -708,6 +706,13 @@ pub fn findGroup(name: []const u8) ?*value.Group {
 }
 
 /// Where a function that used to be global went.
+/// A function that is gone, and what to write instead.
+pub fn removed(name: []const u8) ?[]const u8 {
+    if (std.mem.eql(u8, name, "printf")) return "format inside the string: `print(\"${price:.2f}\")`, or `write(...)` for no newline";
+    if (std.mem.eql(u8, name, "sprintf")) return "a string formats its own values: `\"${price:.2f}\"`";
+    return null;
+}
+
 pub fn renamed(name: []const u8) ?[]const u8 {
     const moves = [_][2][]const u8{
         .{ "baseName", "path.base" },             .{ "dirName", "path.dir" },
@@ -794,15 +799,13 @@ fn nPrintErr(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .null_;
 }
 
-fn nPrintf(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const f = try needStr(ip, args[0], span, "format");
-    sys.write(1, try format.sprintf(ip, f, args[1..], span));
+/// Like `print`, with no newline.
+fn nWrite(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = ip;
+    _ = span;
+    const line = joinArgs(args);
+    sys.write(1, line[0 .. line.len - 1]);
     return .null_;
-}
-
-fn nSprintf(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const f = try needStr(ip, args[0], span, "format");
-    return .{ .str = try format.sprintf(ip, f, args[1..], span) };
 }
 
 // ------------------------------------------------------------------- input

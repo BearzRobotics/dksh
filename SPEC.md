@@ -260,7 +260,7 @@ redirect    = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "2>&1" | "<<<" ) word ;
 
 Positions and lengths of strings are in characters: Unicode code points, with
 each byte of invalid UTF-8 counting as one and kept as it is. This holds for
-`len`, indexing, slices, `substr`, `printf` widths, regex match offsets, glob
+`len`, indexing, slices, `substr`, regex match offsets, glob
 `?` and `[...]`, and the columns in errors. `bytes.len` and `bytes.slice` count
 bytes.
 
@@ -726,7 +726,7 @@ Global:
 
 | Area | Functions |
 |---|---|
-| Output and input | `print(...)`, `printErr(...)`, `printf(format, ...)`, `sprintf(format, ...)`, `input(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
+| Output and input | `print(...)`, `printErr(...)`, `write(...)`, `input(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `insert(arr, i, v)`, `remove(arr or map, i or key)`, `indexOf(v, x)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)`, `collect(seq)` |
 | Strings | `substr(s, start, length)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12), `width(s)` |
@@ -780,14 +780,15 @@ keep these promises:
   reads back as the same value** (`0.1` prints as `0.1`, not
   `0.1000000000000000055`). Integers print in decimal. A float with no
   fractional part keeps a `.0` (`3.0`), so the type stays visible.
-- **`printf` and `sprintf` follow C's format strings**:
-  - flags `-`, `+`, space, `#`, `0`; width and precision, including `*`
-  - conversions `d i u o x X f F e E g G a A c s %`
-  - length modifiers (`l`, `ll`, `h`, `z`, …) are accepted and ignored,
-    since every dksh int is 64-bit
-  - `%n` is **not** supported, because it writes to memory in C
-  - a conversion that doesn't match the argument's type (`%d` with a
-    string) is an error, not undefined behaviour
+- **`${value:spec}` takes printf's codes**, in strings and command words:
+  - flags `-`, `+`, space, `#`, `0`; width (terminal columns) and precision,
+    each at most 1000, no `*`
+  - types `d i u o x X b f F e E g G a A c s`, optional when the value's type
+    settles it
+  - a spec that does not fit the value is an error: at check time for a
+    literal, else when it runs
+  - `printf` and `sprintf` are not functions; `printf` the program is a
+    program like any other
 
 ## 8. Shared conventions
 
@@ -978,5 +979,5 @@ None at the moment.
 - Regular expressions: linear-time engine (5.12), first built in and since
   replaced by regex-zig.
 - Float formatting: shortest round-trip (7.3).
-- `printf`: C format strings, minus `%n` (7.3).
+- Formatting: `${value:spec}` with printf's codes (7.3).
 - Implementation: pure Zig, no libc, always static (3, 4.2).

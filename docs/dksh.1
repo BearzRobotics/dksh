@@ -752,13 +752,12 @@ print(regex('^\ep{Lu}', "u").test("\eu{c4}"))       # true
 .fi
 .SH FORMATTED OUTPUT
 .PP
-print(a, b, ...) writes its arguments separated by spaces and a newline; printErr does the same to standard error. printf(format, ...) and sprintf(format, ...) follow C format strings: flags \- + space # 0; width and precision, including *; conversions d i u o x X b (binary) f F e E g G a A c s and %; length modifiers (l, ll, h, z, ...) are accepted and ignored because every int is 64\-bit. %n is not supported, and a conversion that does not match its argument's type (%d with a string) is an error.
+print(a, b, ...) writes its arguments separated by spaces and a newline; write does the same with no newline, and printErr writes to standard error. A value is formatted where it stands: ${value:spec}, in strings and command words, with printf's codes: flags \- + space # 0; a width in terminal columns; .precision; and a type d i u o x X b (binary) f F e E g G a A c s, which may be left out when the value's type settles it. A spec that does not fit the value is an error, found before the script runs when the value is a literal. The functions printf and sprintf do not exist; printf(1) is an ordinary program.
 .PP
 .nf
 .RS 4
-printf("%5d|%\-5d|%05d|%+d\en", 42, 42, 42, 42)
-printf("%.2f %e %x %#o\en", 3.14159, 1234.5, 255, 8)
-var s = sprintf("%03d\-%s", 7, "x")           # 007\-x
+print("[${42:5}][${42:\-5}][${42:05}][${42:+}]")
+print("${3.14159:.2f} ${255:#x} ${5:b} [${"ab":\-4}]")
 .RE
 .fi
 .SH BUILTIN FUNCTIONS
@@ -766,7 +765,7 @@ var s = sprintf("%03d\-%s", 7, "x")           # 007\-x
 Names are camelCase. They are callable from expressions.
 .SS Input and output
 .TP
-\fBprint, printErr, printf, sprintf\fR
+\fBprint, write, printErr\fR
 See FORMATTED OUTPUT.
 .TP
 \fBinput(prompt = "")\fR
@@ -1097,7 +1096,7 @@ fn prompt() {
     var b = $(git branch \-\-show\-current 2>/dev/null)
     return term.expandPrompt('\e[\ee[36m\e]\ew\e[\ee[0m\e]') + (b == "" ? "" : " (${b})") + " > "
 }
-fn precmd() { printf("\ee]0;%s\ee\e\e", path.short(cwd())) }
+fn precmd() { write("\ee]0;${path.short(cwd())}\ee\e\e") }
 .RE
 .fi
 .PP
@@ -1107,7 +1106,7 @@ var started = null
 fn preexec(cmd) { started = time.now() }
 fn precmd() {
     if (started != null) {
-        if (time.now() \- started > 2.0) { printErr(sprintf("took %.1fs", time.now() \- started)) }
+        if (time.now() \- started > 2.0) { printErr("took ${time.now() \- started:.1f}s") }
         started = null
     }
 }

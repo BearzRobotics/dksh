@@ -126,6 +126,11 @@ fn expr(o: *Out, e: *const ast.Expr) void {
             commandList(o, c.list);
             w(o, ")", .{});
         },
+        .formatted => |f| {
+            w(o, "(format \"{s}\" ", .{f.format.text});
+            expr(o, f.value);
+            w(o, ")", .{});
+        },
         .subshell => |b| {
             w(o, "(subshell\n", .{});
             block(o, b, 1);

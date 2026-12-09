@@ -6,5 +6,5 @@ tail("a")
 tail("a", "b", "c", "d")
 class P { fn init(name, ...tags) { self.name = name; self.tags = tags } var name = ""; var tags = [] }
 print(P("x", "y", "z").tags)
-fn show(...args) { printf("%s\n", len(args)); printf "[%s]\n" @args }
+fn show(...args) { print(len(args)); printf "[%s]\n" @args }
 show one "two three"

@@ -484,7 +484,7 @@ print("""
 ```
 
 Strings are counted in **characters**: `len`, `s[i]`, slices, `substr`,
-`printf` widths and regex match positions all agree. A character is one Unicode
+regex match positions all agree. A character is one Unicode
 code point, so an accented letter written as a letter plus a combining mark is
 two, as are many emoji. A byte that is not valid UTF-8 counts as one character
 and is kept exactly.
@@ -624,7 +624,7 @@ print(m)                           # {name: "dksh", two words: 2, extra: true, k
 print(m.name, m["two words"], m.missing)    # dksh 2 null  (a missing key is null)
 print(keys(m), values(m), len(m))
 print("name" in m, "zzz" in m)     # true false
-for (k in m) { printf("%s=%s;", k, str(m[k])) }
+for (k in m) { write("${k}=${m[k]};") }
 print()
 ```
 
@@ -696,7 +696,7 @@ while (i < 10) {
     i += 1
     if (i == 3) { continue }       # skip to the next iteration
     if (i == 6) { break }          # leave the loop
-    printf("%d ", i)
+    write("${i} ")
 }
 print()                            # 1 2 4 5
 ```
@@ -710,13 +710,13 @@ while read_next_job {              # a command as the condition
 ### for
 
 ```dksh
-for (item in ["a", "b", "c"]) { printf("%s ", item) }       # a b c
+for (item in ["a", "b", "c"]) { write("${item} ") }          # a b c
 print()
-for (var i = 0; i < 3; i++) { printf("%d ", i) }            # 0 1 2
+for (var i = 0; i < 3; i++) { write("${i} ") }               # 0 1 2
 print()
-for (i in 0..3) { printf("%d ", i) }                        # 0 1 2
+for (i in 0..3) { write("${i} ") }                           # 0 1 2
 print()
-for (var k = 10; k > 0; k -= 4) { printf("%d ", k) }        # 10 6 2
+for (var k = 10; k > 0; k -= 4) { write("${k} ") }           # 10 6 2
 print()
 for (f in glob("/etc/*.conf")) { print(path.base(f)) }
 for (line in @(ls /etc)) { echo "entry: $line" }
@@ -1907,30 +1907,62 @@ error: invalid regex: backreferences are not supported (patterns must run in lin
 
 ## Formatted output
 
-`print(a, b, ...)` writes its arguments separated by spaces plus a newline.
-`printErr` does the same to standard error. `printf(format, ...)` and
-`sprintf(format, ...)` (which returns the string) follow C format strings.
+`print(a, b, ...)` writes its arguments separated by spaces plus a newline,
+`write(...)` the same without the newline, and `printErr(...)` to standard
+error.
+
+Values are formatted where they stand, inside the string: `${value:spec}`,
+with printf's codes after the `:`. It works in strings and in a command's words.
 
 ```dksh
-print("a", 1, true, [1, 2])                           # a 1 true [1, 2]
-printf("%d items\n", 3)                               # 3 items
-printf("%5d|%-5d|%05d|%+d\n", 42, 42, 42, 42)         #    42|42   |00042|+42
-printf("%x %X %#x %o\n", 255, 255, 255, 8)            # ff FF 0xff 10
-printf("%.2f|%8.3f|%-8.1f|%e\n", 3.14159, 3.14159, 3.14159, 1234.5)
-printf("%s|%10s|%-10s|%.3s\n", "str", "right", "left", "truncate")
-printf("%c%c %*d\n", 72, "i", 6, 7)                   # Hi      7
-var line = sprintf("%03d-%s", 7, "x")                 # 007-x
+var price = 3.5
+var name = "né"
+print("a", 1, true, [1, 2])              # a 1 true [1, 2]
+print("${price:.2f} euros")              # 3.50 euros
+print("[${42:5}][${42:-5}][${42:05}]")   # [   42][42   ][00042]
+print("[${name:-8}][${name:8}]")         # [né      ][      né]
+print("${255:x} ${255:#x} ${5:b} ${8:o} ${42:+}")   # ff 0xff 101 10 +42
+write("no newline: ")
+print("done")                            # no newline: done
+echo "${price:8.3f}|"                    #    3.500|
 ```
 
-| Part | Supported |
+| Part of the spec | Meaning |
 |---|---|
-| flags | `-  +  space  #  0` |
-| width, precision | numbers, or `*` taking an int argument |
-| conversions | `d i u o x X b f F e E g G a A c s %` (`b` is binary) |
-| length modifiers | `l ll h hh z j t L` are accepted and ignored (every int is 64-bit) |
+| `-` | align left (needs a width); otherwise values align right |
+| `+`, space | a sign, or a space, before a positive number |
+| `0` | pad a number with zeros |
+| `#` | `0x`, `0b` or `0` before `x`, `b` or `o`; keep `g`'s zeros |
+| a number | the least width, in terminal columns, as `width()` counts |
+| `.` and a number | digits after the point (`f`, `e`), significant digits (`g`), or the most characters of text |
+| type | `d i u` whole, `x X` hex, `o` octal, `b` binary, `f F e E g G a A` floating, `c` one character, `s` text |
 
-`%n` is not supported. A conversion that does not match the argument's type
-(`%d` with a string) is an error, not undefined behavior.
+The type letter may be left out: an int is `d`, a float with a precision is
+`f` (`${price:.2}`), anything else is text. A float with only a width prints as
+usual, aligned. An int with a precision needs a letter (`${n:.2f}`).
+
+A spec that is not one, or does not fit the value, is an error: before the
+script runs when the value is written there (`${"x":d}`), else when it runs.
+Widths are at most 1000. There is no `*` for a width held in a variable.
+
+The expression comes first and keeps its own colons, so
+`${ok ? 1 : 2:03}` formats the chosen number.
+
+### If you know Python f-strings
+
+| Python | dksh |
+|---|---|
+| `f"{price:.2f}"` | `"${price:.2f}"` |
+| `f"{n:5}"`, `f"{n:05}"` | `"${n:5}"`, `"${n:05}"` |
+| `f"{name:<8}"` | `"${name:-8}"` |
+| `f"{name:>8}"`, `f"{name:8}"` | `"${name:8}"` (text aligns right unless `-`) |
+| `f"{n:x}"`, `f"{n:#b}"` | `"${n:x}"`, `"${n:#b}"` |
+| `f"{{literal}}"` | `"{literal}"` (braces are ordinary; `\$` for a literal `$`) |
+
+Python's `^` (centre), `,` (thousands) and `%` types do not exist.
+
+The program `printf` is still there for command mode (`printf '%s\n' @list`).
+The functions `printf` and `sprintf` are gone.
 
 ---
 
@@ -1947,8 +1979,7 @@ copying and deleting files, is a command.
 |---|---|
 | `print(...)` | write arguments separated by spaces, plus a newline |
 | `printErr(...)` | same, to standard error |
-| `printf(format, ...)` | formatted output |
-| `sprintf(format, ...)` | formatted string |
+| `write(...)` | like `print`, with no newline (see Formatted output) |
 | `input(prompt = "")` | read a line from standard input (`null` at end of input) |
 | `term.readPassword(prompt = "")` | like `input` with terminal echo off |
 | `readLines(path = "-")` | lines of a file, or of standard input for `"-"` |
@@ -2530,7 +2561,7 @@ the prompt shows:
 
 ```dksh
 fn precmd() {
-    printf("\e]0;%s\e\\", path.short(cwd()))       # terminal title (OSC 0, ST-terminated)
+    write("\e]0;${path.short(cwd())}\e\\")          # terminal title (OSC 0, ST-terminated)
 }
 ```
 
@@ -2548,7 +2579,7 @@ fn precmd() {
     if (started != null) {
         var secs = time.now() - started
         started = null
-        if (secs > 2.0) { printErr(sprintf("took %.1fs", secs)) }
+        if (secs > 2.0) { printErr("took ${secs:.1f}s") }
     }
 }
 ```
@@ -2556,7 +2587,7 @@ fn precmd() {
 Or show the running command in the terminal title:
 
 ```dksh
-fn preexec(cmd) { printf("\e]0;%s\e\\", cmd) }
+fn preexec(cmd) { write("\e]0;${cmd}\e\\") }
 ```
 
 If no `PS1` or `prompt` is defined, the default is `user@host dir > `
@@ -3064,7 +3095,7 @@ for (path in old) {
 }
 
 writeFile("${logDir}/rotation-report.json", report.toJson())
-printf("%d compressed, %d failed, %d bytes\n", len(report.done), len(report.failed), report.bytes)
+print("${len(report.done)} compressed, ${len(report.failed)} failed, ${report.bytes} bytes")
 if (len(report.failed) > 0) { exit(1) }
 ```
 

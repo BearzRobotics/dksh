@@ -19,6 +19,23 @@ pub const Span = struct {
 pub const BinOp = enum { add, sub, mul, div, mod, lt, le, gt, ge, eq, ne, match, nomatch, in, and_, or_, bit_and, bit_or, bit_xor, shl, shr, orelse_ };
 pub const UnOp = enum { not, neg, bit_not };
 
+/// The `spec` of `${value:spec}`: printf's flags, width, precision and type.
+pub const Format = struct {
+    minus: bool = false,
+    plus: bool = false,
+    space: bool = false,
+    alt: bool = false,
+    zero: bool = false,
+    width: usize = 0,
+    prec: ?usize = null,
+    /// The type letter, or 0 when the value's type settles it.
+    conv: u8 = 0,
+    text: []const u8 = "",
+};
+
+/// A pointer holds this, to keep every expression node small.
+pub const Formatted = struct { value: *Expr, format: Format };
+
 pub const StrPart = union(enum) {
     lit: []const u8,
     expr: *Expr,
@@ -55,6 +72,8 @@ pub const Expr = struct {
         /// `capture(cmd)`.
         capture: *CommandList,
         switch_: *Switch,
+        /// `${value:spec}` inside a string or a word.
+        formatted: *const Formatted,
         /// `subshell { }` used for the value it returns.
         subshell: []const Stmt,
         /// `$name` or `$name.field` at the start of a `|>` chain.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Breaking: `printf` and `sprintf` are gone.** Format inside the string,
+  `"${price:.2f}"`, with printf's codes. There is no `*` width.
+- Added `write(...)`, `print` without the newline.
 - **Breaking: `readLine` is now `input`.**
 - `read x` now says what to write instead (E0119).
 - Added `set -e`, `set +e`, `set -x` and `set +x`. Stopping at a failed command

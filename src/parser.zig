@@ -10,6 +10,7 @@ const source = @import("source.zig");
 const structured = @import("structured.zig");
 const builtins = @import("builtins.zig");
 const hints = @import("hints.zig");
+const format = @import("format.zig");
 const Span = ast.Span;
 const Expr = ast.Expr;
 const Stmt = ast.Stmt;
@@ -1864,14 +1865,43 @@ pub const Parser = struct {
     fn parseInterp(p: *Parser) ParseError!*Expr {
         p.nest += 1;
         defer p.dec();
-        const e = try p.parseExpr();
+        var e = try p.parseExpr();
         p.skipWs();
+        // The expression has taken every `:` of its own.
+        if (p.peekc() == ':') e = try p.parseFormat(e);
         if (p.peekc() != '}') {
             if (p.eof()) return p.fail(p.pos, "unterminated `${{`: expected '}}'", .{});
             return p.fail(p.pos, "expected '}}' to end the interpolation", .{});
         }
         p.pos += 1;
         return e;
+    }
+
+    /// `:spec` after the expression of `${ }`.
+    fn parseFormat(p: *Parser, e: *Expr) ParseError!*Expr {
+        const colon = p.pos;
+        p.pos += 1;
+        const start = p.pos;
+        while (p.pos < p.src.len and std.mem.indexOfScalar(u8, "}\n\"", p.src[p.pos]) == null) p.pos += 1;
+        const text = p.src[start..p.pos];
+        const spec = switch (format.parse(text)) {
+            .ok => |f| f,
+            .bad => |why| return p.fail(colon, "bad format `:{s}`: {s}", .{ text, why }),
+        };
+        // A literal's type is known now.
+        const kind: ?format.Kind = switch (e.kind) {
+            .int => .int,
+            .float => .float,
+            .str => .string,
+            .bool_, .null_, .array, .map => .other,
+            else => null,
+        };
+        if (kind) |k| {
+            if (format.misfit(spec, k)) |why| return p.fail(colon, "format `:{s}` {s}", .{ text, why });
+        }
+        const node = mem.gpa.create(ast.Formatted) catch oom();
+        node.* = .{ .value = e, .format = spec };
+        return p.newExpr(start, .{ .formatted = node });
     }
 
     /// Parse the inside of a double-quoted string up to the closing quote.
@@ -2005,7 +2035,7 @@ pub const Parser = struct {
         if (structured.isStage(id) or isKeyword(id) or p.isDeclared(id)) return .no;
         var i = p.pos + id.len;
         // A built-in function of that name is meant, not a program.
-        const lone: Ahead = if (builtins.find(id) != null or builtins.findGroup(id) != null or builtins.renamed(id) != null) .no else .name;
+        const lone: Ahead = if (builtins.find(id) != null or builtins.findGroup(id) != null or builtins.renamed(id) != null or builtins.removed(id) != null) .no else .name;
         if (i >= p.src.len) return lone;
         const next = p.src[i];
         if (next == '(' or next == '[') return .no;

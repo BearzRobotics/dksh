@@ -10,5 +10,5 @@ print(m, keys(m), values(m), len(m))
 print(m.name, m["two words"], m.missing)
 print("name" in m, "zzz" in m, 2 in a, 99 in a)
 print(map([1, 2, 3], fn(x) { return x * x }), filter([1, 2, 3, 4], fn(x) { return x % 2 == 0 }))
-for (k in m) { printf("%s;", k) }
+for (k in m) { write("${k};") }
 print()

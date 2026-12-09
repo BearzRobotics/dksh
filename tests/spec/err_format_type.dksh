@@ -1,0 +1,3 @@
+# A literal that does not fit its format is found before anything runs.
+print("not reached")
+print("${"text":d}")

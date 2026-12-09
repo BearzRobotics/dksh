@@ -202,6 +202,11 @@ fn exprNode(e: *const ast.Expr) *Node {
             return n;
         },
         .subshell => |b| return blockNode("subshell", b),
+        .formatted => |f| {
+            const n = node("format :{s}", .{f.format.text});
+            n.add(exprNode(f.value));
+            return n;
+        },
         .switch_ => |sw| {
             const n = node("switch", .{});
             n.add(exprNode(sw.subject));

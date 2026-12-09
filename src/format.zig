@@ -1,29 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! `printf` / `sprintf` with C format strings (SPEC 7.3). `%n` is rejected, and
-//! a conversion that does not match its argument's type is an error.
+//! The format of `${value:spec}`, with printf's codes (SPEC 7.3). A type that
+//! does not match the value is an error.
 
 const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const value = @import("value.zig");
 const chars = @import("text.zig");
-const Interp = @import("interp.zig").Interp;
+const columns = @import("width.zig");
 
 const Value = value.Value;
-const Error = value.Error;
 
-const Spec = struct {
-    minus: bool = false,
-    plus: bool = false,
-    space: bool = false,
-    alt: bool = false,
-    zero: bool = false,
-    width: usize = 0,
-    prec: ?usize = null,
-};
+const Spec = ast.Format;
+
+/// Wider than this is a mistake, such as bash's `${PORT:-8080}`.
+const max_width = 1000;
 
 fn pad(out: *std.ArrayList(u8), spec: Spec, prefix: []const u8, body: []const u8, numeric: bool) void {
-    const total = chars.scan(prefix) + chars.scan(body); // width is in characters
+    const total = columns.of(prefix) + columns.of(body); // terminal columns, as width()
     const fill = if (spec.width > total) spec.width - total else 0;
     if (spec.minus) {
         out.appendSlice(mem.gpa, prefix) catch {};
@@ -183,110 +177,106 @@ fn fmtFloat(out: *std.ArrayList(u8), spec: Spec, f: f64, conv: u8) void {
     pad(out, s, signPrefix(spec, neg), body, numeric);
 }
 
-pub fn sprintf(ip: *Interp, fmt: []const u8, args: []const Value, span: ast.Span) Error![]const u8 {
-    var out: std.ArrayList(u8) = .empty;
-    var argi: usize = 0;
+/// Read a spec such as `-8`, `05`, `+.2f` or `#x`.
+pub fn parse(text: []const u8) union(enum) { ok: ast.Format, bad: []const u8 } {
+    var f: ast.Format = .{ .text = text };
     var i: usize = 0;
-
-    while (i < fmt.len) {
-        const c = fmt[i];
-        if (c != '%') {
-            out.append(mem.gpa, c) catch @panic("out of memory");
-            i += 1;
-            continue;
-        }
-        i += 1;
-        if (i >= fmt.len) return ip.raise(span, "printf: format ends with a lone '%'", .{});
-        var spec: Spec = .{};
-        // Flags.
-        while (i < fmt.len) : (i += 1) {
-            switch (fmt[i]) {
-                '-' => spec.minus = true,
-                '+' => spec.plus = true,
-                ' ' => spec.space = true,
-                '#' => spec.alt = true,
-                '0' => spec.zero = true,
-                else => break,
-            }
-        }
-        // Width.
-        if (i < fmt.len and fmt[i] == '*') {
-            i += 1;
-            if (argi >= args.len or args[argi] != .int) return ip.raise(span, "printf: '*' needs an int argument", .{});
-            const w = args[argi].int;
-            argi += 1;
-            if (w < 0) {
-                spec.minus = true;
-                spec.width = @intCast(-w);
-            } else spec.width = @intCast(w);
-        } else {
-            while (i < fmt.len and std.ascii.isDigit(fmt[i])) : (i += 1) spec.width = spec.width * 10 + (fmt[i] - '0');
-        }
-        // Precision.
-        if (i < fmt.len and fmt[i] == '.') {
-            i += 1;
-            spec.prec = 0;
-            if (i < fmt.len and fmt[i] == '*') {
-                i += 1;
-                if (argi >= args.len or args[argi] != .int) return ip.raise(span, "printf: '*' needs an int argument", .{});
-                const p = args[argi].int;
-                argi += 1;
-                spec.prec = if (p < 0) null else @intCast(p);
-            } else {
-                while (i < fmt.len and std.ascii.isDigit(fmt[i])) : (i += 1) spec.prec = spec.prec.? * 10 + (fmt[i] - '0');
-            }
-        }
-        // Length modifiers are accepted and ignored: every int is 64-bit.
-        while (i < fmt.len and std.mem.indexOfScalar(u8, "hlLqjzt", fmt[i]) != null) i += 1;
-        if (i >= fmt.len) return ip.raise(span, "printf: incomplete conversion in format", .{});
-        const conv = fmt[i];
-        i += 1;
-
-        if (conv == '%') {
-            out.append(mem.gpa, '%') catch @panic("out of memory");
-            continue;
-        }
-        if (conv == 'n') return ip.raise(span, "printf: %n is not supported", .{});
-        if (argi >= args.len) return ip.raise(span, "printf: not enough arguments for '%{c}'", .{conv});
-        const arg = args[argi];
-        argi += 1;
-
-        switch (conv) {
-            'd', 'i', 'u', 'o', 'x', 'X', 'b' => {
-                if (arg != .int) return ip.raise(span, "printf: '%{c}' needs an int, got {s}", .{ conv, arg.typeName() });
-                fmtInt(&out, spec, arg.int, conv);
-            },
-            'f', 'F', 'e', 'E', 'g', 'G', 'a', 'A' => {
-                const f: f64 = switch (arg) {
-                    .float => |x| x,
-                    .int => |x| @floatFromInt(x),
-                    else => return ip.raise(span, "printf: '%{c}' needs a number, got {s}", .{ conv, arg.typeName() }),
-                };
-                fmtFloat(&out, spec, f, conv);
-            },
-            'c' => {
-                var buf: [4]u8 = undefined;
-                const text: []const u8 = switch (arg) {
-                    .int => |cp| blk: {
-                        if (cp < 0 or cp > 0x10ffff) return ip.raise(span, "printf: invalid character code {d}", .{cp});
-                        const n = std.unicode.utf8Encode(@intCast(cp), &buf) catch return ip.raise(span, "printf: invalid character code {d}", .{cp});
-                        break :blk buf[0..n];
-                    },
-                    .str => |s| blk: {
-                        if (s.len == 0 or chars.charLen(s, 0) != s.len) return ip.raise(span, "printf: '%c' needs a single character", .{});
-                        break :blk s;
-                    },
-                    else => return ip.raise(span, "printf: '%c' needs an int or a character, got {s}", .{arg.typeName()}),
-                };
-                pad(&out, spec, "", text, false);
-            },
-            's' => {
-                var text: []const u8 = value.toDisplayString(arg);
-                if (spec.prec) |p| text = text[0..chars.prefix(text, p)];
-                pad(&out, spec, "", text, false);
-            },
-            else => return ip.raise(span, "printf: unknown conversion '%{c}'", .{conv}),
+    while (i < text.len) : (i += 1) {
+        switch (text[i]) {
+            '-' => f.minus = true,
+            '+' => f.plus = true,
+            ' ' => f.space = true,
+            '#' => f.alt = true,
+            '0' => f.zero = true,
+            else => break,
         }
     }
-    return out.items;
+    const width_at = i;
+    while (i < text.len and std.ascii.isDigit(text[i])) : (i += 1) f.width = @min(f.width * 10 + (text[i] - '0'), max_width + 1);
+    if (f.minus and i == width_at) return .{ .bad = "`-` aligns left, so it needs a width, as in -8" };
+    if (i < text.len and text[i] == '.') {
+        i += 1;
+        const at = i;
+        var p: usize = 0;
+        while (i < text.len and std.ascii.isDigit(text[i])) : (i += 1) p = @min(p * 10 + (text[i] - '0'), max_width + 1);
+        if (i == at) return .{ .bad = "a number of digits comes after the `.`" };
+        f.prec = p;
+    }
+    if (f.width > max_width or (f.prec orelse 0) > max_width) return .{ .bad = "a width or precision is at most 1000" };
+    if (i < text.len) {
+        if (std.mem.indexOfScalar(u8, "diuxXobfFeEgGaAcs", text[i]) == null) return .{ .bad = "the types are d i u x X o b f F e E g G a A c s" };
+        f.conv = text[i];
+        i += 1;
+    }
+    if (i < text.len or text.len == 0) return .{ .bad = "write flags, width, .precision and a type, in that order, such as 8.2f" };
+    return .{ .ok = f };
+}
+
+pub const Kind = enum { int, float, string, other };
+
+pub fn kindOf(v: Value) Kind {
+    return switch (v) {
+        .int => .int,
+        .float => .float,
+        .str => .string,
+        else => .other,
+    };
+}
+
+/// Why `f` cannot format a value of this kind, or null.
+pub fn misfit(f: ast.Format, kind: Kind) ?[]const u8 {
+    switch (f.conv) {
+        'd', 'i', 'u', 'x', 'X', 'o', 'b' => if (kind != .int) return "needs an int",
+        'f', 'F', 'e', 'E', 'g', 'G', 'a', 'A' => if (kind != .int and kind != .float) return "needs a number",
+        'c' => if (kind != .int and kind != .string) return "needs an int or a character",
+        's' => {},
+        else => if (kind == .int and f.prec != null) return "has a precision for an int; say which type, as in .2f",
+    }
+    const text = f.conv == 's' or f.conv == 'c' or (f.conv == 0 and (kind == .string or kind == .other));
+    if (text and (f.plus or f.space or f.alt or f.zero)) return "uses a number's flag on text";
+    if (f.conv == 0 and kind == .float and f.prec == null and f.alt) return "needs a type for `#`";
+    return null;
+}
+
+/// Append `v` as `f` says. `misfit` has said that it can.
+/// Returns why not for a character code that is none.
+pub fn write(out: *std.ArrayList(u8), f: ast.Format, v: Value) ?[]const u8 {
+    var conv = f.conv;
+    if (conv == 0) conv = switch (v) {
+        .int => 'd',
+        .float => if (f.prec != null) @as(u8, 'f') else 0,
+        else => 's',
+    };
+    switch (conv) {
+        'd', 'i', 'u', 'o', 'x', 'X', 'b' => fmtInt(out, f, v.int, conv),
+        'f', 'F', 'e', 'E', 'g', 'G', 'a', 'A' => fmtFloat(out, f, if (v == .int) @floatFromInt(v.int) else v.float, conv),
+        'c' => {
+            var buf: [4]u8 = undefined;
+            const text: []const u8 = switch (v) {
+                .int => |cp| blk: {
+                    if (cp < 0 or cp > 0x10ffff) return "is not a character code";
+                    const n = std.unicode.utf8Encode(@intCast(cp), &buf) catch return "is not a character code";
+                    break :blk buf[0..n];
+                },
+                else => blk: {
+                    const s = v.str;
+                    if (s.len == 0 or chars.charLen(s, 0) != s.len) return "needs a single character";
+                    break :blk s;
+                },
+            };
+            pad(out, f, "", text, false);
+        },
+        // A float with no type or precision: as it would print, but aligned.
+        0 => {
+            const text = value.toDisplayString(v);
+            const negative = std.mem.startsWith(u8, text, "-");
+            pad(out, f, signPrefix(f, negative), if (negative) text[1..] else text, true);
+        },
+        else => {
+            var text: []const u8 = value.toDisplayString(v);
+            if (f.prec) |p| text = text[0..chars.prefix(text, p)];
+            pad(out, f, "", text, false);
+        },
+    }
+    return null;
 }

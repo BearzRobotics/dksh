@@ -1,0 +1,21 @@
+42|   42|42   |00042|+42| 42
+ff|FF|0xff|10|010|7|101|ffffffffffffffff|-5
+3.141590|3.14|3.14|   3.142|3.1     |1.234500e+03|1.234500E+03|1.234e-05|1E+20
+42.0| 3.14159|-3.14159|+3.14159|   2.0|
+[  str][left    ][tru][A][  z]
+[  true][null  ][  [1, 2]][ok]
+[ab   ] 2
+[né   ] 2
+[日本 ] 4
+[é    ] 1
+00042|  3|  x:y|01| yes
+a:b|2
+00042 total 3.1 x2ay
+no  newline42
+format `:d` needs an int, got string
+format `:x` needs an int, got float
+format `:.2` has a precision for an int; say which type, as in .2f, got int
+format `:05` uses a number's flag on text, got string
+format `:.2f` needs a number, got string
+format `:c` is not a character code, got int
+format `:c` needs a single character, got string

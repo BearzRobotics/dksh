@@ -17,4 +17,4 @@ var t = Tally()
 for (path in @(find $dir -maxdepth 1 -type f)) {
     t.add(int($(stat -c %s $path)))
 }
-printf("%s: %d files, %d bytes\n", dir, t.files, t.bytes)
+print("${dir}: ${t.files} files, ${t.bytes} bytes")

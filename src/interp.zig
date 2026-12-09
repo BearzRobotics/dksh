@@ -24,6 +24,7 @@ const stages = @import("stages.zig");
 const coro = @import("coro.zig");
 const datetime = @import("datetime.zig");
 const transfer = @import("transfer.zig");
+const format = @import("format.zig");
 const lib = @import("lib.zig");
 const debug = @import("debug.zig");
 
@@ -227,6 +228,7 @@ pub const Interp = struct {
 
     /// A name that is not there: moved, misspelt or never declared.
     pub fn raiseUndefined(ip: *Interp, name: []const u8, env: *Env, span: Span) Error {
+        if (builtins.removed(name)) |hint| return ip.raiseHint(.renamed_function, hint, span, "`{s}` was removed", .{name});
         if (builtins.renamed(name)) |new| return ip.raiseHint(.renamed_function, mem.print("write `{s}`", .{new}), span, "`{s}` is now `{s}`", .{ name, new });
         var near: hints.Nearest = .{ .name = name };
         var at: ?*Env = env;
@@ -534,9 +536,21 @@ pub const Interp = struct {
         }
     }
 
-    fn subshellValue(ip: *Interp, span: Span, body: []const Stmt, env: *Env) Error!Value {
+    /// `${value:spec}`.
+    fn formatted(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
+        const f = e.kind.formatted.format;
+        const span = e.span;
+        const v = try ip.eval(e.kind.formatted.value, env);
+        var why = format.misfit(f, format.kindOf(v));
+        var out: std.ArrayList(u8) = .empty;
+        if (why == null) why = format.write(&out, f, v);
+        if (why) |w| return ip.raise(span, "format `:{s}` {s}, got {s}", .{ f.text, w, v.typeName() });
+        return .{ .str = out.items };
+    }
+
+    fn subshellValue(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
         var out: Value = .null_;
-        try ip.runSubshell(span, body, env, &out);
+        try ip.runSubshell(e.span, e.kind.subshell, env, &out);
         return out;
     }
 
@@ -1189,7 +1203,8 @@ pub const Interp = struct {
     pub fn eval(ip: *Interp, e: *const Expr, env: *Env) Error!Value {
         switch (e.kind) {
             .null_ => return .null_,
-            .subshell => |body| return ip.subshellValue(e.span, body, env),
+            .subshell => return ip.subshellValue(e, env),
+            .formatted => return ip.formatted(e, env),
             .bool_ => |b| return .{ .bool_ = b },
             .int => |i| return .{ .int = i },
             .float => |f| return .{ .float = f },
