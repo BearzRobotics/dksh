@@ -168,7 +168,9 @@ more: dksh --explain E0003
 ```
 
 A function call must have **no space** before the `(`. `print (x)` is read as
-the command `print` followed by a `(`, which is a syntax error.
+the command `print` followed by the word `(x`, which is a syntax error (E0122).
+The message says to write `print(x)`; to pass the text itself, quote it:
+`echo "(x)"`.
 
 ### Moving between the modes
 
@@ -253,7 +255,7 @@ print(count_of)                           # 2
 | `var out = ls \| wc -l` | error: `ls` is not a variable | `var out = $(ls \| wc -l)` |
 | `var d = a \|\| "vi"` | error: `\|\|` needs bools | `var d = a orelse "vi"` |
 | `make \|\| ok = false` | error: an assignment cannot follow `\|\|` | `if ! make { ok = false }` |
-| `print (x)` | syntax error: `print` is read as a command | `print(x)` |
+| `print (x)` | E0122: `print` is read as a command | `print(x)` |
 | `a \|> f \| sort` | error: a `\|>` chain cannot continue with `\|` | `a \|> f \|> sort` |
 
 ---
@@ -1564,6 +1566,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0119` | Reading input with read |
 | `E0120` | A // comment |
 | `E0121` | A keyword or value used as a name |
+| `E0122` | A space before the parenthesis of a call |
 
 ### try / catch / finally
 

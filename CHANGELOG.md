@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`print (x)` says what is wrong (E0122):** a space before `(` makes `print` a command. The message gives the call to write, `print(x)`, and says to quote the text if a command was meant.
+
 - **A keyword, `true`, `false` or `null` cannot be a name (E0121):** `var if = 1` and `fn true() { }` were accepted and only failed when the name was used. Now the declaration is the error, in a run, `-n` and the language server. `in`, `as`, `else`, `catch`, `finally`, `extends`, `pub`, `test` and `orelse` stay usable as names.
 
 - **Documentation read through by hand and corrected:** the list of names a variable may not take, `print (x)`, the error texts, division by zero on floats, `trap` signals, `$( )` limits, `NO_COLOR`, `>&2`, nesting limits, and a complete example in `docs/language.md` that failed because a loop variable hid the `path` group.

@@ -298,6 +298,7 @@ pub const Parser = struct {
                 p.skipWs();
                 if (p.peekc() == '>') return p.fail(p.pos, "a call cannot be redirected; use writeFile() or appendFile()", .{});
             }
+            if (st.kind == .command) try p.noSpaceBeforeParen(st.span.start);
             return p.endStmt();
         }
         // On the same line these would look like they belong to the block.
@@ -306,6 +307,44 @@ pub const Parser = struct {
             if (!p.startsWith(op) or p.startsWith("|>")) continue;
             return p.fail(p.pos, "`{s}` cannot follow a block", .{op});
         }
+    }
+
+    /// `print (x)`: with a space, `print` is a command and `(x)` its argument.
+    /// Called after a command, when a `)` is where the statement should end.
+    fn noSpaceBeforeParen(p: *Parser, start: usize) ParseError!void {
+        p.skipWs();
+        if (p.peekc() != ')') return;
+        const text = p.src[start..p.pos];
+        var i: usize = 0;
+        while (i < text.len and (isIdentChar(text[i]) or text[i] == '.')) i += 1;
+        if (i == 0 or i >= text.len or (text[i] != ' ' and text[i] != '\t')) return;
+        const word = text[0..i];
+        while (i < text.len and (text[i] == ' ' or text[i] == '\t')) i += 1;
+        if (i >= text.len or text[i] != '(') return;
+        // The call as written, up to the parenthesis that closes this one.
+        var end = start + i;
+        var depth: usize = 0;
+        var quote: u8 = 0;
+        while (end < p.src.len and p.src[end] != '\n') : (end += 1) {
+            const c = p.src[end];
+            if (quote != 0) {
+                if (c == '\\' and quote == '"') end += 1 else if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '"' or c == '\'') quote = c;
+            if (c == '(') depth += 1;
+            if (c == ')') {
+                depth -= 1;
+                if (depth == 0) {
+                    end += 1;
+                    break;
+                }
+            }
+        }
+        const call = p.src[start + i .. @min(end, p.src.len)];
+        const err = p.fail(start + i, "a space before `(` makes `{s}` a command and `(` the start of a word; to call it write `{s}{s}`, to pass the text quote it", .{ word, word, call });
+        diag.code = .space_before_paren;
+        return err;
     }
 
     fn endStmt(p: *Parser) ParseError!void {

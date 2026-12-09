@@ -92,6 +92,11 @@ CASES = [
     ('read -s pw', "E0119", "`var pw = term.readPassword()`", 'var pw = "x"'),
     ('while read -r row { }', "E0119", "`for (row in readLines()) { }`", 'for (row in readLines()) { }'),
     ('var n = 1 // one', "E0120", "", 'var n = 1 # one'),
+    ('var x = 1\nprint (x)', "E0122", "`print(x)`", 'var x = 1\nprint(x)'),
+    ('print ("a", 1)', "E0122", '`print("a", 1)`', 'print("a", 1)'),
+    ('print (path.join("a", "b"))', "E0122", '`print(path.join("a", "b"))`', 'print(path.join("a", "b"))'),
+    ('path.join ("a", "b")', "E0122", '`path.join("a", "b")`', 'var j = path.join("a", "b")'),
+    ('fn f(a) { }\nf (1)', "E0122", "`f(1)`", 'fn f(a) { }\nf(1)'),
     # reserved names
     ('var if = 1', "E0121", "`if_`", 'var if_ = 1'),
     ('const while = 2', "E0121", "`while_`", 'const while_ = 2'),
@@ -135,7 +140,7 @@ QUIET = [
     'echo user', 'var user = "a"\necho "user"', "var user = 1\necho 'user'",
     "echo '$1' '$@' '`x`'", 'echo "a `quoted` word"', 'var user = 1\necho user name',
     'echo a$', 'echo hi &> out.txt', 'cat <<< hi', 'var x = 1 << 2\nprint(x)',
-    'var ls = 1\nls /', 'var date = 1\ndate +%s > /dev/null',
+    'echo "(a)"', 'echo a \\(b\\)', 'var ls = 1\nls /', 'var date = 1\ndate +%s > /dev/null',
     'var in = 1\nvar as = 2\nvar else = 3\nvar catch = 4\nvar test = 5\nvar pub = 6\nvar orelse = 7\nvar extends = 8\nvar finally = 9\nprint(in + as)',
 ]
 NO_HINT = ['zzqqxx_nothing', 'print(qqqqzzzz)', 'var abc = 1\nvar abd = 1\nprint(abe)']

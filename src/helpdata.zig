@@ -318,6 +318,7 @@ pub const Code = enum {
     read_input,
     slash_comment,
     reserved_name,
+    space_before_paren,
 };
 
 /// What `--explain CODE` prints. The tests run both examples.
@@ -369,4 +370,5 @@ pub const codes = [_]Explain{
     .{ .tag = .read_input, .code = "E0119", .title = "Reading input with read", .cause = "dksh has no `read` command: functions give the input as a value. input(prompt) reads one line (null at the end), readLines() all of them, term.readPassword() without showing it.", .bad = "read -p \"Name? \" name", .good = "var name = input(\"Name? \")" },
     .{ .tag = .slash_comment, .code = "E0120", .title = "A // comment", .cause = "A comment starts with #. `//` is not one in dksh.", .bad = "var n = 1 // one", .good = "var n = 1 # one" },
     .{ .tag = .reserved_name, .code = "E0121", .title = "A keyword or value used as a name", .cause = "A keyword (`if`, `for`, `fn`, ...) or one of `true`, `false` and `null` cannot name a variable, function, class, enum, parameter or import. Words such as `in`, `as`, `else`, `catch`, `test` and `orelse` are allowed.", .bad = "var if = 1", .good = "var if_ = 1" },
+    .{ .tag = .space_before_paren, .code = "E0122", .title = "A space before the parenthesis of a call", .cause = "A call is written `name(args)` with no space. With a space, `print (x)` is a command named print with the word `(x`, which is not a call. To pass the text, quote it: `echo \"(x)\"`.", .bad = "var x = 1\nprint (x)", .good = "var x = 1\nprint(x)" },
 };
