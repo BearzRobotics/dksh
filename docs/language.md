@@ -2000,7 +2000,9 @@ print(replace("a.b.c", ".", "/"), upper("MiXed"), shellQuote("it's a file"))
 
 | Function | Description |
 |---|---|
-| `exists(p)`, `isFile(p)`, `isDir(p)` | tests |
+| `exists(p)`, `isFile(p)`, `isDir(p)` | tests; they follow a symbolic link, so a broken one does not exist |
+| `isLink(p)` | is `p` itself a symbolic link |
+| `path.type(p)` | what `p` itself is, see below; `null` when there is nothing |
 | `readFile(p)` | whole file as a string (error if unreadable) |
 | `writeFile(p, s)`, `appendFile(p, s)` | write or append |
 | `glob(pattern)` | sorted array of matching paths (empty if none; no error) |
@@ -2008,6 +2010,34 @@ print(replace("a.b.c", ".", "/"), upper("MiXed"), shellQuote("it's a file"))
 | `path.base(p)`, `path.dir(p)` | `path.base("/usr/lib/libc.so")` is `libc.so`, `path.dir` is `/usr/lib` |
 | `path.join(a, b, ...)` | parts joined with one `/`; empty parts are skipped, and a later `/` does not start over |
 | `path.short(p)` | replace the home directory prefix with `~` |
+
+In an `if`, ask about the link first when it matters:
+
+```dksh
+var p = "/dev/null"
+if (isLink(p)) { print("symlink") }
+else if (isDir(p)) { print("directory") }
+else if (isFile(p)) { print("file") }
+else if (exists(p)) { print("something else") }
+else { print("missing") }                         # something else
+```
+
+`path.type` answers all of it at once, which suits `switch`:
+
+```dksh
+var p = "/dev/null"
+switch (path.type(p)) {
+    "file" => { print("file") }
+    "dir" => { print("directory") }
+    "link" => { print("symlink") }
+    "blockDevice", "charDevice" => { print("device node") }    # this one
+    "pipe", "socket" => { print("pipe or socket") }
+    else => { print("missing") }
+}
+```
+
+The programs `test` and `[` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
+`-L`, `-x`, `-s`) and are written without parentheses: `if test -x $p { }`.
 
 ### System and control
 

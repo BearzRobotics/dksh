@@ -849,7 +849,13 @@ s as one word that sh and dksh read back unchanged.
 .SS Files and paths
 .TP
 \fBexists(p), isFile(p), isDir(p)\fR
-Tests.
+Tests. They follow a symbolic link, so a broken link does not exist.
+.TP
+\fBisLink(p)\fR
+Is p itself a symbolic link.
+.TP
+\fBpath.type(p)\fR
+What p itself is: "file", "dir", "link", "blockDevice", "charDevice", "pipe" or "socket", and null when there is nothing there.
 .TP
 \fBreadFile(p), writeFile(p, s), appendFile(p, s)\fR
 Read, write or append a whole file.

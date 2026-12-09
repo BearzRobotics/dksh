@@ -199,6 +199,32 @@ pub fn kindOf(gpa: std.mem.Allocator, path: []const u8) Kind {
     };
 }
 
+/// What `path` itself is, a link not followed. Null when there is nothing.
+pub fn typeOf(gpa: std.mem.Allocator, path: []const u8) Error!?[]const u8 {
+    const z = dupeZ(gpa, path) catch return null;
+    defer gpa.free(z);
+    var sx: linux.Statx = undefined;
+    const rc = linux.statx(linux.AT.FDCWD, z.ptr, linux.AT.SYMLINK_NOFOLLOW, .{ .TYPE = true }, &sx);
+    switch (linux.errno(rc)) {
+        .SUCCESS => {},
+        .NOENT, .NOTDIR => return null,
+        else => |e| {
+            last_errno = e;
+            return error.SysError;
+        },
+    }
+    return switch (sx.mode & linux.S.IFMT) {
+        linux.S.IFREG => "file",
+        linux.S.IFDIR => "dir",
+        linux.S.IFLNK => "link",
+        linux.S.IFBLK => "blockDevice",
+        linux.S.IFCHR => "charDevice",
+        linux.S.IFIFO => "pipe",
+        linux.S.IFSOCK => "socket",
+        else => "unknown",
+    };
+}
+
 /// True when `path` is a regular file with any execute bit and we may run it.
 pub fn isExecutable(gpa: std.mem.Allocator, path: []const u8) bool {
     if (kindOf(gpa, path) != .file) return false;

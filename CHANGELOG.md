@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added `isLink(p)` and `path.type(p)`, which tell files, directories, links,
+  device nodes, pipes and sockets apart.
 - **`subshell` can give a value:** `var r = subshell { return x }`.
 - Fixed: names from a `source`d file could not be used in expressions or
   assigned to by a script, only at the prompt.

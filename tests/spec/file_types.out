@@ -1,0 +1,21 @@
+file file true true false false
+folder dir true false true false
+link link true true false true
+to-folder link true false true true
+broken link false false false true
+fifo pipe true false false false
+/dev/null charDevice true false false false
+missing null false false false false
+file/below null false false false false
+file
+file
+directory
+directory
+missing
+symlink
+something else
+pipe or socket
+something else
+device node
+missing
+missing

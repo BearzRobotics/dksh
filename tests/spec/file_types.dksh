@@ -1,0 +1,44 @@
+# Telling files, directories, links and devices apart.
+var dir = $(mktemp -d)
+cd $dir
+touch file
+mkdir folder
+ln -s file link
+ln -s folder to-folder
+ln -s nowhere broken
+mkfifo fifo
+
+for (p in ["file", "folder", "link", "to-folder", "broken", "fifo", "/dev/null", "missing", "file/below"]) {
+    print(p, path.type(p), exists(p), isFile(p), isDir(p), isLink(p))
+}
+
+fn chain(p) {
+    if (!exists(p)) {
+        echo "missing"
+    } else if (isLink(p)) {
+        echo "symlink"
+    } else if (isDir(p)) {
+        echo "directory"
+    } else if (isFile(p)) {
+        echo "file"
+    } else {
+        echo "something else"
+    }
+}
+
+fn kind(p) {
+    switch (path.type(p)) {
+        "file" => { echo "file" }
+        "dir" => { echo "directory" }
+        "link" => { echo "symlink" }
+        "blockDevice", "charDevice" => { echo "device node" }
+        "pipe", "socket" => { echo "pipe or socket" }
+        else => { echo "missing" }
+    }
+}
+
+for (p in ["file", "folder", "broken", "fifo", "/dev/null", "missing"]) {
+    chain(p)
+    kind(p)
+}
+rm -r $dir

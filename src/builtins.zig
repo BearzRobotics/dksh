@@ -527,6 +527,7 @@ const natives = [_]value.Native{
     native("exists", 1, 1, nExists),
     native("isFile", 1, 1, nIsFile),
     native("isDir", 1, 1, nIsDir),
+    native("isLink", 1, 1, nIsLink),
     native("readFile", 1, 1, nReadFile),
     native("writeFile", 2, 2, nWriteFile),
     native("appendFile", 2, 2, nAppendFile),
@@ -557,6 +558,7 @@ const group_defs = [_]GroupDef{
         native("path.dir", 1, 1, nDirName),
         native("path.short", 1, 1, nShortPath),
         native("path.join", 1, many, lib.pathJoin),
+        native("path.type", 1, 1, nPathType),
     } },
     .{ .name = "json", .members = &.{
         native("json.parse", 1, 1, formats.jsonParse),
@@ -1164,6 +1166,20 @@ fn nIsFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nIsDir(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .bool_ = sys.kindOf(mem.gpa, try needStr(ip, args[0], span, "path")) == .dir };
+}
+
+fn nPathType(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const p = try needStr(ip, args[0], span, "path");
+    // A zero byte would cut the name short.
+    if (std.mem.indexOfScalar(u8, p, 0) != null) return .null_;
+    const kind = sys.typeOf(mem.gpa, p) catch return ip.raiseFile(span, p, "cannot look at {s}: {s}", .{ p, sys.errnoText() });
+    return if (kind) |k| .{ .str = k } else .null_;
+}
+
+fn nIsLink(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const p = try needStr(ip, args[0], span, "path");
+    const kind = sys.typeOf(mem.gpa, p) catch return .{ .bool_ = false };
+    return .{ .bool_ = if (kind) |k| std.mem.eql(u8, k, "link") else false };
 }
 
 fn nReadFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
