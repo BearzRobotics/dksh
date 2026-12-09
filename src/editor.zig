@@ -267,6 +267,12 @@ const Key = union(enum) {
     eof,
 };
 
+fn inputWaiting() bool {
+    var fds = [_]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
+    const rc = linux.poll(&fds, 1, 0);
+    return linux.errno(rc) == .SUCCESS and rc == 1;
+}
+
 fn readByte(timeout_ms: i32) ?u8 {
     // Typed while the terminal was being asked something.
     if (term.takeTyped()) |b| return b;
@@ -1274,6 +1280,11 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
             },
         }
         if (!tab) st.last_was_tab = false;
+        // Pasted text: draw once it is all in, not after every character.
+        if (key == .char and inputWaiting()) {
+            st.ghost = ""; // not drawn, so it cannot be accepted
+            continue;
+        }
         refresh(&st);
     }
 }
