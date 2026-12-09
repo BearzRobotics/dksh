@@ -98,7 +98,7 @@ try { twice(1) } catch (e) { print(e.message) }
 
 # Constants.
 const fixed = 1
-try { fixed = 2 } catch (e) { print(e.message) }
+print(fixed)   # assigning to it is found before anything runs: see const_assign
 
 # Methods, self and super.
 class Base {

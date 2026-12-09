@@ -1,0 +1,8 @@
+# Assigning to a const, a function, a class or an enum is found before anything runs.
+print("not printed")
+const limit = 3
+fn helper() { return 1 }
+const [first, second] = [1, 2]
+fn late() { limit = 4 }
+helper = 2
+second += 1

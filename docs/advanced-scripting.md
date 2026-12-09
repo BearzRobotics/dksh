@@ -166,7 +166,7 @@ Things to copy from it:
   with `var`; methods use `self`.
 - **`try` around one bad item** keeps one bad line from ending the run.
 - **`const`** for what never changes: assigning to it is an error (E0006), found
-  when the line runs, not by `-n`.
+  before anything runs, also by `-n`.
 
 Check a script without running it:
 

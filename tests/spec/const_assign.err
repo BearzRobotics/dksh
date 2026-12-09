@@ -1,0 +1,21 @@
+error[E0006]: cannot assign to constant `limit`
+ --> const_assign.dksh:6:13
+  |
+6 | fn late() { limit = 4 }
+  |             ^^^^^
+help: declare it with `var` if it has to change
+more: dksh --explain E0006
+error[E0006]: cannot assign to constant `helper`
+ --> const_assign.dksh:7:1
+  |
+7 | helper = 2
+  | ^^^^^^
+help: declare it with `var` if it has to change
+more: dksh --explain E0006
+error[E0006]: cannot assign to constant `second`
+ --> const_assign.dksh:8:1
+  |
+8 | second += 1
+  | ^^^^^^
+help: declare it with `var` if it has to change
+more: dksh --explain E0006

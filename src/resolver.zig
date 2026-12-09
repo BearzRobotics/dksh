@@ -41,6 +41,9 @@ const Scope = struct {
     variables: std.StringHashMapUnmanaged(void) = .empty,
     /// Every name declared directly in this block (for forward use inside fns).
     all: std.StringHashMapUnmanaged(void) = .empty,
+    /// The names of this block that cannot be assigned: `const`, functions,
+    /// classes, enums and imports.
+    constants: std.StringHashMapUnmanaged(void) = .empty,
 };
 
 const Resolver = struct {
@@ -63,18 +66,32 @@ const Resolver = struct {
     fn push(r: *Resolver, stmts: []const Stmt) void {
         var s: Scope = .{};
         for (stmts) |st| switch (st.kind) {
-            .var_decl => |d| s.all.put(mem.gpa, d.name, {}) catch oom(),
-            .unpack => |u| for (u.names) |name| s.all.put(mem.gpa, name, {}) catch oom(),
+            .var_decl => |d| {
+                s.all.put(mem.gpa, d.name, {}) catch oom();
+                if (d.is_const) s.constants.put(mem.gpa, d.name, {}) catch oom();
+            },
+            .unpack => |u| for (u.names) |name| {
+                s.all.put(mem.gpa, name, {}) catch oom();
+                if (u.is_const and !std.mem.eql(u8, name, "_")) s.constants.put(mem.gpa, name, {}) catch oom();
+            },
             .fn_decl => |f| {
                 s.all.put(mem.gpa, f.name, {}) catch oom();
+                s.constants.put(mem.gpa, f.name, {}) catch oom();
                 s.visible.put(mem.gpa, f.name, {}) catch oom(); // hoisted
             },
-            .class_decl => |c| s.all.put(mem.gpa, c.name, {}) catch oom(),
+            .class_decl => |c| {
+                s.all.put(mem.gpa, c.name, {}) catch oom();
+                s.constants.put(mem.gpa, c.name, {}) catch oom();
+            },
             .enum_decl => |d| {
                 s.all.put(mem.gpa, d.name, {}) catch oom();
+                s.constants.put(mem.gpa, d.name, {}) catch oom();
                 s.types.put(mem.gpa, d.name, .{ .enum_type = d }) catch oom();
             },
-            .import => |im| s.all.put(mem.gpa, im.alias, {}) catch oom(),
+            .import => |im| {
+                s.all.put(mem.gpa, im.alias, {}) catch oom();
+                s.constants.put(mem.gpa, im.alias, {}) catch oom();
+            },
             else => {},
         };
         r.scopes.append(mem.gpa, s) catch oom();
@@ -101,6 +118,22 @@ const Resolver = struct {
         _ = top.types.remove(name);
         top.visible.put(mem.gpa, name, {}) catch oom();
         top.all.put(mem.gpa, name, {}) catch oom();
+    }
+
+    /// Is `name`, as seen here, one that cannot be assigned?
+    fn isConstant(r: *Resolver, name: []const u8) bool {
+        var i = r.scopes.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (r.scopes.items[i].visible.contains(name)) return r.scopes.items[i].constants.contains(name);
+        }
+        // Not passed yet: a function body may use what is declared below it.
+        i = r.scopes.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (r.scopes.items[i].all.contains(name)) return r.scopes.items[i].constants.contains(name);
+        }
+        return false;
     }
 
     fn err(r: *Resolver, span: Span, comptime fmt: []const u8, args: anytype) void {
@@ -292,6 +325,10 @@ const Resolver = struct {
             },
             .assign => |a| {
                 if (a.target.kind == .ident) r.assigned.put(mem.gpa, a.target.kind.ident, {}) catch oom();
+                if (a.target.kind == .ident and r.isConstant(a.target.kind.ident)) {
+                    r.err(a.target.span, "cannot assign to constant `{s}`", .{a.target.kind.ident});
+                    r.mark(.assign_constant, "declare it with `var` if it has to change");
+                }
                 r.expr(a.target);
                 if (a.value) |v| r.expr(v);
             },

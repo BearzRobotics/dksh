@@ -20,7 +20,7 @@ p! outer
 `d` is already declared in this scope
 `q` is already declared in this scope
 `p` is already declared in this scope
-cannot assign to constant `fixed`
+1
 5 child of base 5
 6 6
 8
