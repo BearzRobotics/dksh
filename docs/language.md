@@ -205,6 +205,27 @@ decided by the rules above, never by what the values turn out to be.
 | `&> f`, `2> f` | redirect errors (and output) | not available |
 | `! a` | succeed when `a` fails | not |
 
+After `&&` and `||` in a command list you can write a command, a call, or
+`break`, `continue` or `return`:
+
+```dksh
+for (i in [1, 2, 3]) {
+    test $i -eq 2 && continue
+    test $i -eq 3 && break
+    print(i)                                  # 1
+}
+fn first_line(path) {
+    test -f $path || return null              # a failed test leaves the function
+    return readLines(path)
+}
+test -d /nowhere || print("no such folder")   # a call handles the failure
+```
+
+A call counts as success, so the script goes on after `cmd || print("x")`;
+`error("x")` raises as usual. `break`, `continue` and `return` end the list.
+A declaration, an `if`, a loop or an assignment cannot follow `&&` or `||`
+(E0116): use an `if`.
+
 `|>` means the same in both: what is on the left goes to the stage or function
 on the right. A command on the left gives its output as items; a value gives
 itself. It is not `|`: `a | b` connects two programs by bytes, `a |> f` hands
@@ -227,7 +248,7 @@ print(count_of)                           # 2
 | `if (test -d x) { }` | error: `( )` takes an expression | `if test -d x { }` |
 | `var out = ls \| wc -l` | error: `ls` is not a variable | `var out = $(ls \| wc -l)` |
 | `var d = a \|\| "vi"` | error: `\|\|` needs bools | `var d = a orelse "vi"` |
-| `make \|\| break` | error: `break` is not a command | `if ! make { break }` |
+| `make \|\| ok = false` | error: an assignment cannot follow `\|\|` | `if ! make { ok = false }` |
 | `print (x)` | runs a command named `print` | `print(x)` |
 | `a \|> f \| sort` | error: a `\|>` chain cannot continue with `\|` | `a \|> f \|> sort` |
 
@@ -1514,7 +1535,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0113` | case and esac |
 | `E0114` | $( ) at the start of a line |
 | `E0115` | A command in the ( ) of if or while |
-| `E0116` | A statement or a call after && or || |
+| `E0116` | A declaration, loop or assignment after && or \|\| |
 | `E0117` | A comparison without parentheses |
 | `E0118` | Braces without spaces, or a lone block |
 | `E0119` | Reading input with read |

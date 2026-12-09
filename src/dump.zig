@@ -248,7 +248,23 @@ fn commandList(o: *Out, cl: *const ast.CommandList) void {
     pipeline(o, cl.first);
     for (cl.rest) |ch| {
         w(o, " {s}", .{if (ch.and_) "&&" else "||"});
-        pipeline(o, ch.p);
+        if (ch.stmt) |tail| {
+            o.append(mem.gpa, ' ') catch {};
+            switch (tail.kind) {
+                .expr => |e| expr(o, e),
+                .break_ => |label| w(o, "(break{s}{s})", .{ if (label != null) " :" else "", label orelse "" }),
+                .continue_ => |label| w(o, "(continue{s}{s})", .{ if (label != null) " :" else "", label orelse "" }),
+                .return_ => |r| {
+                    w(o, "(return", .{});
+                    if (r) |e| {
+                        o.append(mem.gpa, ' ') catch {};
+                        expr(o, e);
+                    }
+                    w(o, ")", .{});
+                },
+                else => {},
+            }
+        } else pipeline(o, ch.p);
     }
     if (cl.background) w(o, " &", .{});
     w(o, ")", .{});

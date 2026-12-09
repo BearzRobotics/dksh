@@ -159,7 +159,9 @@ pub const Pipeline = struct {
     negate: bool = false,
 };
 
-pub const Chain = struct { and_: bool, p: Pipeline };
+/// One part after `&&` or `||`: a pipeline, or (`stmt` set, `p` empty) a call of
+/// a function, `break`, `continue` or `return`.
+pub const Chain = struct { and_: bool, p: Pipeline, stmt: ?*const Stmt = null };
 
 pub const CommandList = struct {
     span: Span,

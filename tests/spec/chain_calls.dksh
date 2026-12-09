@@ -1,0 +1,46 @@
+# A call, `break`, `continue` or `return` can follow `&&` and `||`.
+false || print("failed")
+true && print("ok")
+true || print("never")
+false && print("never")
+false || print("one") || print("two")
+true && false || print("chain")
+nosuch 2>/dev/null || print("missing handled")
+false || print("${1.5:.2f}")
+true && print(path.base("/a/b"))
+true && term.level()
+
+fn f() { false || return 7; return 0 }
+print(f())
+
+for (i in [1, 2, 3, 4]) {
+    if (i == 2) { true && continue }
+    test $i -eq 4 && break
+    print("i", i)
+}
+
+outer: for (i in [1, 2]) {
+    for (j in [1, 2]) {
+        true && break :outer
+    }
+}
+
+fn g() {
+    defer print("cleanup")
+    true && return 3
+    return 4
+}
+print(g())
+
+# A call counts as success, so the list does not stop the script.
+false || print("handled")
+print("still running")
+
+# error() raises as usual.
+try {
+    false || error("boom")
+} catch (e) {
+    print("caught:", e.message)
+}
+false || exit(4)
+print("not reached")

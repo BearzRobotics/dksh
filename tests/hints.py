@@ -51,9 +51,9 @@ CASES = [
     ('if (test -d /) { echo y }', "E0115", "`if test -d / {`", 'if test -d / { echo y }'),
     ('if ([ -d / ]) { echo y }', "E0115", "`if [ -d / ] {`", 'if [ -d / ] { echo y }'),
     ('while (grep -q nothing /dev/null) { }', "E0115", "`while grep -q nothing /dev/null {`", 'while grep -q nothing /dev/null { }'),
-    ('for (x in [1]) { false || break }', "E0116", "`if ! false { break }`", 'for (x in [1]) { if ! false { break } }'),
-    ('for (x in [1]) { true && continue }', "E0116", "`if true { continue }`", 'for (x in [1]) { if true { continue } }'),
-    ('fn f() { test -d /nope || return 1 }\nf()', "E0116", "`if ! test -d /nope { return 1 }`", 'fn f() { if ! test -d /nope { return 1 } }\nf()'),
+    ('false || var x = 1', "E0116", "`if ! false { ... }`", 'if ! false { var x = 1 }'),
+    ('var n = 0\ntrue && n += 1', "E0116", "`if true { ... }`", 'var n = 0\nif true { n += 1 }'),
+    ('false || if true { }', "E0116", "`if ! false { ... }`", 'if ! false { if true { } }'),
     ('var a = ["xy"] |> where(.size > 1) |> collect', "E0012", "`x => len(x)`", 'var a = ["xy"] |> where(x => len(x) > 1) |> collect'),
     ('var date = 5\nif date > 3 { }', "E0117", "`(date > 3)`", 'var date = 5\nif (date > 3) { }'),
     # renamed

@@ -77,7 +77,10 @@ importStmt   = "import" , string , "as" , name ;
 block        = "{" , { statement | terminator } , "}" ;
 
 (* ---- command mode ---- *)
-commandList  = pipeline , { ( "&&" | "||" ) , pipeline } , [ "&" ] ;
+commandList  = pipeline , { ( "&&" | "||" ) , listTail } , [ "&" ] ;
+listTail     = pipeline | listCall | listJump ;
+listCall     = name , { "." , name } , "(" , [ args ] , ")" ;   (* a call counts as success *)
+listJump     = ( "break" | "continue" ) , [ ":" , name ] | "return" , [ expr ] ;   (* ends the list *)
 pipeline     = [ "!" ] , command , { "|" , command } ;      (* "!" negates the status; never raises *)
 command      = { assignWord } , { word | redirect } ;                (* at least one word or redirect *)
 assignWord   = name , "=" , [ word ] ;      (* set for this command only.  A statement that is just

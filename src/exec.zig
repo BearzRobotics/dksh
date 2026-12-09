@@ -926,6 +926,14 @@ fn runList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool, han
     for (cl.rest, 0..) |ch, i| {
         const run = if (ch.and_) status == 0 else status != 0;
         if (!run) continue;
+        if (ch.stmt) |tail| {
+            // A call, `break`, `continue` or `return`: it ran, so the list succeeded.
+            try ip.execStmt(tail, env);
+            res = .{ .status = 0, .span = tail.span };
+            status = 0;
+            last_ran = i + 1;
+            continue;
+        }
         res = try runPipeline(ip, ch.p, env, strict and i + 1 == cl.rest.len, false, handled or i + 1 < cl.rest.len);
         status = res.status;
         last_ran = i + 1;

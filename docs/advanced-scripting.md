@@ -329,16 +329,15 @@ status 4
 3 out err
 ```
 
-<!-- owner-question: `cmd || print("x")` and `cmd || error("x")` are errors today
-(E0116); the text below says so. Update it if they become allowed. -->
-
-The right of `||` and `&&` is a **command**, not a function call. `print("x")`
-and `error("x")` there are errors that tell you so. Write what you mean:
+After `||` and `&&` you can write a command, a call, or `break`, `continue`
+or `return`:
 
 ```dksh run status=1
 test -d /nowhere || echo "no such folder"
-if ! test -d /nowhere { print("also no such folder") }
-if ! test -d /nowhere { printErr("giving up"); exit(1) }
+test -d /nowhere || print("also no such folder")
+test -d /nowhere || printErr("giving up")
+test -d /nowhere || exit(1)
+print("not reached")
 ```
 
 ```output
@@ -346,6 +345,12 @@ no such folder
 also no such folder
 giving up
 ```
+
+A call counts as success, so `cmd || print("x")` handles the failure: the
+script goes on. `error("x")` raises as it always does. `break`, `continue` and
+`return` leave the loop or function, and end the list, so they come last. A
+declaration, an `if`, a loop or an assignment cannot follow `&&` or `||`; the
+error says to use an `if`.
 
 ### A command that is not found
 
@@ -1507,7 +1512,7 @@ echo $l' 2>&1 | head -1
 echo ---
 dksh -c 'var out = ls | wc -l' 2>&1 | head -1
 echo ---
-dksh -c 'test -d / || print("x")' 2>&1 | head -1
+dksh -c 'false || var x = 1' 2>&1 | head -1
 true
 ```
 
@@ -1525,7 +1530,7 @@ error[E0010]: an array cannot be used as one argument; use @name to splice it
 ---
 error[E0001]: undefined variable `ls`
 ---
-error[E0116]: `print(...)` is a function call, and `&&` and `||` join commands; write `if ! command { print(...) }`
+error[E0116]: `var` cannot follow `&&` or `||`, which join commands and calls; write `if ! false { ... }`
 ```
 
 | Mistake | Why | Write |

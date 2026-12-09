@@ -199,8 +199,9 @@ so `x = 5` is an assignment when `x` is a variable and the error
 run as a command named `x`.
 
 `break` and `continue` belong to a loop of the same function; anywhere else
-they are an error found before anything runs. They are statements, so
-`cmd || break` is an error too: write `if ! cmd { break }`.
+they are an error found before anything runs. After `&&` and `||` a command,
+a call (`cmd || print("x")`), `break`, `continue` or `return` may stand; a
+declaration, `if`, loop or assignment may not (E0116).
 
 `|`, `||`, `&&`, `&`, `>`, `>>` and `<` are the shell's in command mode (pipe,
 and/or lists, background, redirections) and operators in expression mode. `|>`

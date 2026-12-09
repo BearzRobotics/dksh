@@ -420,7 +420,9 @@ const Resolver = struct {
 
     fn commandList(r: *Resolver, cl: *const ast.CommandList) void {
         r.pipeline(cl.first);
-        for (cl.rest) |ch| r.pipeline(ch.p);
+        for (cl.rest) |ch| {
+            if (ch.stmt) |tail| r.stmt(tail) else r.pipeline(ch.p);
+        }
     }
 
     fn pipeline(r: *Resolver, p: ast.Pipeline) void {

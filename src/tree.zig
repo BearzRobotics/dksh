@@ -308,7 +308,7 @@ fn listNode(cl: *const ast.CommandList) *Node {
     n.add(pipeNode(cl.first));
     for (cl.rest) |ch| {
         const k = node("{s}", .{if (ch.and_) "&& then" else "|| else"});
-        k.add(pipeNode(ch.p));
+        k.add(if (ch.stmt) |tail| stmtNode(tail) else pipeNode(ch.p));
         n.add(k);
     }
     return n;

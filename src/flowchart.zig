@@ -452,6 +452,17 @@ const Builder = struct {
                 b.jump(.exit, null, b.take());
                 continue;
             }
+            if (i > 0) if (cl.rest[i - 1].stmt) |tail| switch (tail.kind) {
+                .break_, .continue_ => |label| {
+                    b.jump(if (tail.kind == .break_) .break_ else .continue_, label, b.take());
+                    continue;
+                },
+                .return_ => {
+                    b.jump(.return_, null, b.take());
+                    continue;
+                },
+                else => {},
+            };
             b.open = .empty;
             // `&&` parts run after success, `||` parts after failure.
             for ([_]bool{ true, false }) |ok| {

@@ -1530,31 +1530,68 @@ pub const Parser = struct {
         return c == '}' and (n == ')' or n == ',' or n == ']' or n == '}');
     }
 
-    /// `cmd || break`: a statement where a command has to be.
-    fn noJumpCommand(p: *Parser, start: usize, is_and: bool) ParseError!void {
-        const word = p.peekIdent() orelse return;
-        // `cmd || error("...")`: nor can a function call stand there.
-        if (p.at(word.len) == '(') {
-            const err = p.fail(p.pos, "`{s}(...)` is a function call, and `&&` and `||` join commands; write `if {s}command {{ {s}(...) }}`", .{ word, if (is_and) "" else "! ", word });
+    /// Does a call start here: `name(` or `group.name(` with nothing between?
+    fn callAhead(p: *Parser) bool {
+        var q = p.pos;
+        if (q >= p.src.len or !isIdentStart(p.src[q])) return false;
+        while (true) {
+            while (q < p.src.len and isIdentChar(p.src[q])) q += 1;
+            if (q + 1 < p.src.len and p.src[q] == '.' and isIdentStart(p.src[q + 1])) {
+                q += 1;
+                continue;
+            }
+            break;
+        }
+        return q < p.src.len and p.src[q] == '(';
+    }
+
+    fn boxStmt(st: Stmt) *const Stmt {
+        const b = mem.gpa.create(Stmt) catch oom();
+        b.* = st;
+        return b;
+    }
+
+    /// What follows `&&` or `||` when it is not a command: a call (`print("x")`,
+    /// `error("x")`, `log.warn("x")`), or `break`, `continue`, `return`.
+    /// Declarations, loops and assignments cannot stand there.
+    fn chainTail(p: *Parser, start: usize, is_and: bool) ParseError!?*const Stmt {
+        const word = p.peekIdent() orelse return null;
+        const after = p.at(word.len);
+        const word_end = after == 0 or std.mem.indexOfScalar(u8, " \t\r\n;}):", after) != null;
+        if (std.mem.eql(u8, word, "break") and word_end) return boxStmt(try p.parseJump(false));
+        if (std.mem.eql(u8, word, "continue") and word_end) return boxStmt(try p.parseJump(true));
+        if (std.mem.eql(u8, word, "return") and (word_end or after == '(')) return boxStmt(try p.parseReturn());
+        // `cmd || test -d x` and `cmd || import f` name programs.
+        const spaced = after == ' ' or after == '\t';
+        const statement_word = for ([_][]const u8{ "var", "const", "if", "while", "for", "fn", "class", "enum", "switch", "try", "defer", "yield", "subshell" }) |k| {
+            if (std.mem.eql(u8, word, k)) break true;
+        } else false;
+        var assigns = false;
+        if (!statement_word and p.isDeclared(word) and !p.callAhead()) {
+            var q = p.pos + word.len;
+            while (q < p.src.len and (p.src[q] == ' ' or p.src[q] == '\t')) q += 1;
+            const c = if (q < p.src.len) p.src[q] else 0;
+            const c1 = if (q + 1 < p.src.len) p.src[q + 1] else 0;
+            assigns = (c == '=' and c1 != '=' and c1 != '~') or
+                ((c == '+' or c == '-' or c == '*' or c == '/' or c == '%') and (c1 == '=' or c1 == c)) or
+                isBitAssign(p.src[q..]);
+        }
+        if ((statement_word and (spaced or after == '(' or after == '{')) or assigns) {
+            const before = std.mem.trim(u8, p.src[start..p.pos], " \t\r\n");
+            const left = std.mem.trim(u8, before[0 .. before.len - 2], " \t\r\n");
+            const several = std.mem.indexOf(u8, left, "&&") != null or std.mem.indexOf(u8, left, "||") != null;
+            const err = if (several)
+                p.fail(p.pos, "`{s}` cannot follow `&&` or `||`, which join commands and calls; use an `if` around it", .{word})
+            else
+                p.fail(p.pos, "`{s}` cannot follow `&&` or `||`, which join commands and calls; write `if {s}{s} {{ ... }}`", .{ word, if (is_and) "" else "! ", left });
             diag.code = .jump_as_command;
             return err;
         }
-        if (!std.mem.eql(u8, word, "break") and !std.mem.eql(u8, word, "continue") and !std.mem.eql(u8, word, "return")) return;
-        const after = p.at(word.len);
-        if (std.mem.indexOfScalar(u8, " \t\r\n;}):", after) == null and after != 0) return;
-        const before = std.mem.trim(u8, p.src[start..p.pos], " \t\r\n");
-        const left = std.mem.trim(u8, before[0 .. before.len - 2], " \t\r\n");
-        var end = p.pos;
-        while (end < p.src.len and std.mem.indexOfScalar(u8, "\n;}#", p.src[end]) == null) end += 1;
-        const jump = std.mem.trim(u8, p.src[p.pos..end], " \t\r");
-        // Only a lone command can be negated with `!`.
-        const several = std.mem.indexOf(u8, left, "&&") != null or std.mem.indexOf(u8, left, "||") != null;
-        const err = if (several)
-            p.fail(p.pos, "`{s}` is a statement, not a command; use an `if` around it", .{word})
-        else
-            p.fail(p.pos, "`{s}` is a statement, not a command; write `if {s}{s} {{ {s} }}`", .{ word, if (is_and) "" else "! ", left, jump });
-        diag.code = .jump_as_command;
-        return err;
+        if (isKeyword(word) or !p.callAhead()) return null;
+        const call_start = p.pos;
+        const call = try p.parsePostfix();
+        if (call.kind != .call) return p.fail(call_start, "after `&&` or `||` write a call such as `print(\"...\")`, or a command", .{});
+        return boxStmt(.{ .span = p.span(call_start), .kind = .{ .expr = call } });
     }
 
     /// `stop_brace`: a standalone `{` ends the command (it opens a block).
@@ -1569,7 +1606,12 @@ pub const Parser = struct {
                 const is_and = p.peekc() == '&';
                 p.pos += 2;
                 p.skipNewlines();
-                try p.noJumpCommand(start, is_and);
+                if (try p.chainTail(start, is_and)) |tail| {
+                    rest.append(mem.gpa, .{ .and_ = is_and, .p = .{ .span = tail.span, .cmds = &.{} }, .stmt = tail }) catch oom();
+                    // A jump ends the list; a call may be followed by more.
+                    if (tail.kind != .expr) break;
+                    continue;
+                }
                 try p.noLoneBlock();
                 const pl = try p.parsePipeline(stop_brace);
                 rest.append(mem.gpa, .{ .and_ = is_and, .p = pl }) catch oom();
