@@ -1,0 +1,12 @@
+# count and reduce take a sequence one item at a time (no list is built).
+fn gen(n) { var i = 0; while (i < n) { yield i; i += 1 } }
+print(gen(100000) |> count())
+print(gen(1000) |> reduce((a, b) => a + b))
+print(gen(5) |> reduce((a, b) => a + b, 100))
+print(gen(0) |> reduce((a, b) => a + b))
+yes abc | head -n 20000 |> count()
+yes |> first(3) |> count()
+var closed = false
+fn watch() { defer { closed = true }; var i = 0; while (true) { yield i; i += 1 } }
+try { watch() |> reduce((a, b) => { if (b == 3) { error("stop") }; return a + b }) } catch (e) { print("caught", e) }
+print(closed)

@@ -128,6 +128,14 @@ try:
     out = run(s, "\r")
     check("precmd and precmd_... functions all run, in name order", "HOOK-0" in out and out.index("HOOK-0") < out.index("HOOK-A") < out.index("HOOK-B"), out)
     s.close()
+    # the shipped prompt with USER empty: the system's name for the user, never "null"
+    bare = home + "/etc-bare"
+    os.makedirs(bare, exist_ok=True)
+    shutil.copy(root + "/data/dkshrc.dksh", bare + "/dkshrc.dksh")
+    s = start_rc("", {"DKSH_SYSCONFDIR": bare, "USER": ""})
+    out = s.text()
+    check("shipped prompt without USER shows a real name", "@" in out and "null@" not in out and out.lstrip()[:1] != "@", out)
+    s.close()
     s = start_rc("fn prompt() { return 'FNUSER> ' }\n", {"DKSH_SYSCONFDIR": sysdir})
     check("the user's prompt() wins over the system's PS1", "FNUSER> " in s.text(), s.text())
     s.close()

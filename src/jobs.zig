@@ -96,9 +96,31 @@ pub fn childSetup(pgid: sys.pid_t, interactive: bool, front: bool) void {
 }
 
 /// In the parent right after fork (the child does the same, so whoever runs first wins).
-pub fn parentSetup(pid: sys.pid_t, pgid: sys.pid_t, interactive: bool) void {
+/// If neither could put the job in its own process group (a security policy
+/// such as SELinux can forbid `setpgid`), say so once: Ctrl-C, Ctrl-Z and
+/// hangup then reach the job through the shell's group instead.
+pub fn parentSetup(ip: *Interp, pid: sys.pid_t, pgid: sys.pid_t, interactive: bool) void {
     if (!interactive) return;
-    sys.setpgid(pid, pgid);
+    const rc = linux.setpgid(pid, pgid);
+    const e = linux.errno(rc);
+    // After the program started, only the child's own call counts: EACCES is
+    // then the normal answer. Denied is when the group is still not the job's.
+    if ((e == .ACCES or e == .PERM) and !warned) {
+        const now: usize = linux.syscall1(.getpgid, @intCast(pid));
+        if (linux.errno(now) == .SUCCESS and @as(sys.pid_t, @intCast(now)) != pgid) warnNoGroups(ip);
+    }
+}
+
+var warned = false;
+
+fn warnNoGroups(ip: *Interp) void {
+    warned = true;
+    if (ip.env_map.get("DKSH_JOB_WARNING")) |v| {
+        if (v == .str and (std.mem.eql(u8, v.str, "off") or std.mem.eql(u8, v.str, "0") or std.mem.eql(u8, v.str, "no"))) return;
+    }
+    sys.write(2, "dksh: warning: the system does not allow process groups here (setpgid was refused, perhaps by SELinux),\n" ++
+        "      so job control is limited: jobs share the shell's group, and hangup and Ctrl-Z may not reach them.\n" ++
+        "      Set DKSH_JOB_WARNING=off to stop this message.\n");
 }
 
 fn giveTerminal(pgid: sys.pid_t) void {

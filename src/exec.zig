@@ -687,7 +687,7 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span, handled: bool) Erro
             childMain(ip, st, handled);
         }
         if (pgid == 0) pgid = pid;
-        jobs.parentSetup(pid, pgid, ip.interactive);
+        jobs.parentSetup(ip, pid, pgid, ip.interactive);
         pids[i] = pid;
         if (prev_read >= 0) sys.close(prev_read);
         if (fds[1] >= 0) sys.close(fds[1]);
@@ -993,7 +993,7 @@ fn runBackground(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
         };
         sys.exit(st);
     }
-    jobs.parentSetup(pid, pid, ip.interactive);
+    jobs.parentSetup(ip, pid, pid, ip.interactive);
     jobs.addBackground(pid, commandText(cl.span), ip.interactive);
     return 0;
 }

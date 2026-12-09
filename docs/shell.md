@@ -1070,6 +1070,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `DKSH_TABLES` | `off`: no tables at the prompt |
 | `DKSH_TERM_LEVEL` | `screen` or `text`: lower the terminal level |
 | `DKSH_COMPLETE_HELP` | `off`: Tab never runs a program's `--help` |
+| `DKSH_JOB_WARNING` | `off`: no one-time warning when the system refuses `setpgid` (job control is then limited) |
 | `TERM`, `TERMINFO`, `TERMINFO_DIRS` | which terminal, and where its database is |
 | `TMUX` | set inside tmux; pictures then pass through it |
 | `COLUMNS`, `LINES` | the size when there is no terminal to ask: the width of tables, and what `term.size()` gives (80 and 24 if unset) |

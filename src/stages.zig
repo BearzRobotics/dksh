@@ -1195,8 +1195,22 @@ pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, spa
         },
         .count => {
             try arity(ip, name, args, 0, 0, "()", span);
-            const in = try itemsOf(ip, input, span, name);
             var n: i64 = 0;
+            if (input == .seq) {
+                // One item at a time: a long stream is never held in memory.
+                const q = input.seq;
+                try seq.begin(ip, q, span);
+                while (true) {
+                    const item = seq.next(ip, q, span) catch |e| {
+                        try seq.close(ip, q, span);
+                        return e;
+                    } orelse break;
+                    if (!isTotal(item)) n += 1;
+                }
+                try seq.close(ip, q, span);
+                return .{ .int = n };
+            }
+            const in = try itemsOf(ip, input, span, name);
             for (in.items.items) |item| {
                 if (!isTotal(item)) n += 1;
             }
@@ -1205,6 +1219,29 @@ pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, spa
         .reduce => {
             try arity(ip, name, args, 1, 2, "((sum, item) => ..., start = first item)", span);
             try needCall(ip, args[0], span);
+            if (input == .seq) {
+                const q = input.seq;
+                try seq.begin(ip, q, span);
+                var have = args.len == 2;
+                var acc: Value = if (have) args[1] else .null_;
+                while (true) {
+                    const item = seq.next(ip, q, span) catch |e| {
+                        try seq.close(ip, q, span);
+                        return e;
+                    } orelse break;
+                    if (!have) {
+                        acc = item;
+                        have = true;
+                        continue;
+                    }
+                    acc = ip.callValue(args[0], &.{ acc, item }, span) catch |e| {
+                        try seq.close(ip, q, span);
+                        return e;
+                    };
+                }
+                try seq.close(ip, q, span);
+                return acc;
+            }
             const in = try itemsOf(ip, input, span, name);
             var i: usize = 0;
             var acc: Value = if (args.len == 2) args[1] else blk: {

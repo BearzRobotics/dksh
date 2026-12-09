@@ -3,8 +3,10 @@
 
 # The prompt is whatever this function returns (SPEC 6.3).
 fn prompt() {
-    const sign = env.USER == "root" ? "#" : ">"
-    return "${env.USER}@${sys.hostName()} ${path.short(cwd())} ${sign} "
+    # USER is not always set (su without -, a bare environment): ask the system.
+    const user = env.USER != null && env.USER != "" ? env.USER : sys.user().name
+    const sign = sys.user().uid == 0 ? "#" : ">"
+    return "${user}@${sys.hostName()} ${path.short(cwd())} ${sign} "
 }
 
 # Color for GNU ls. Left out when NO_COLOR is set, and when ls can give records
