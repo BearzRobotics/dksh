@@ -1319,7 +1319,6 @@ fn sigArg(ip: *Interp, v: Value, span: Span) Error!std.os.linux.SIG {
 /// trap("INT", fn) runs fn between statements when the signal arrives;
 /// trap("EXIT", fn) runs when the shell exits; trap(name) or trap(name, null) resets.
 fn nTrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const name = try needStr(ip, args[0], span, "signal");
     const handler: Value = if (args.len > 1) args[1] else .null_;
     if (handler != .null_ and handler != .func and handler != .native and handler != .bound) {
         return ip.raise(span, "a trap handler must be a function or null, got {s}", .{handler.typeName()});
@@ -1338,13 +1337,14 @@ fn nTrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
             return ip.raise(span, "a trap handler is called with one argument, the signal name: fn(sig) {{ ... }}", .{});
         }
     }
-    if (std.mem.eql(u8, name, "EXIT")) {
+    if (args[0] == .str and std.mem.eql(u8, args[0].str, "EXIT")) {
         ip.exit_trap = if (handler == .null_) null else handler;
         ip.exit_trap_span = span;
         return .null_;
     }
-    const sig = signals.parse(name) orelse return ip.raise(span, "unknown signal: {s}", .{name});
-    if (sig == .KILL or sig == .STOP) return ip.raise(span, "{s} cannot be trapped", .{name});
+    // A name or a number, as in kill().
+    const sig = try sigArg(ip, args[0], span);
+    if (sig == .KILL or sig == .STOP) return ip.raise(span, "{s} cannot be trapped", .{@tagName(sig)});
     const n: u5 = @intCast(@backingInt(sig));
     if (handler == .null_) {
         _ = ip.traps.remove(n);

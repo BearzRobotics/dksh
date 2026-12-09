@@ -1689,8 +1689,9 @@ trap("USR1")                                       # reset to the default
 ```
 
 - Signals: `EXIT`, and any signal that `kill -l` lists (`HUP`, `INT`, `USR1`,
-  `TERM`, `CHLD`, `WINCH` and so on), by name with or without `SIG`, or by number
-  written as a string (`"15"`). `KILL` and `STOP` cannot be trapped.
+  `TERM`, `CHLD`, `WINCH` and so on), by name with or without `SIG`, or by
+  number (`15` or `"15"`). `trap` and `kill()` read a signal the same way, and
+  a number outside 1 to 31 is an error. `KILL` and `STOP` cannot be trapped.
 - The handler receives the signal name as a string.
 - `trap(sig)` or `trap(sig, null)` restores the default.
 

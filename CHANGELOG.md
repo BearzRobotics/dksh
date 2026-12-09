@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`trap(15, fn)` takes a signal number** as `kill(pid, 15)` does, not only a name or a number written as a string.
+
 - **`print(obj)`, `printErr`, `write` and `"${obj}"` call a class's `toString()`**, as `str(obj)` did. Objects inside a list or map still show as `<Name object>`.
 
 - **`print (x)` says what is wrong (E0122):** a space before `(` makes `print` a command. The message gives the call to write, `print(x)`, and says to quote the text if a command was meant.
