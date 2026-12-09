@@ -18,6 +18,9 @@ ENV = {
     "PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",
     "XDG_STATE_HOME": HOME + "/state", "XDG_CONFIG_HOME": HOME + "/config",
 }
+# A PATH with no `less`: a long help page is then printed, not paged.
+NOBIN = HOME + "/nobin"
+os.makedirs(NOBIN, exist_ok=True)
 PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d"
     "4944415478da63f8cfc0f01f0005050101a52dd3600000000049454e44ae426082")
@@ -949,7 +952,7 @@ t.close()
 
 for label, text, kw in (("--text", "help --text\nhelp --text cd", {}), ("no graphics", "help\nhelp cd", {"graphics": "no"}),
                         ("silent terminal", "help\nhelp cd", {"graphics": "silent"})):
-    t = start(text, **kw)
+    t = start(text, env={"PATH": NOBIN}, **kw)
     code = t.wait()
     check("help is text with %s" % label, code == 0 and b"\x1b[?1049h" not in t.raw
           and b"cd [DIR]" in re.sub(rb"\x1b\[[0-9;]*m", b"", t.raw), state(t))
@@ -971,8 +974,10 @@ t.close()
 
 # --------------------------------------------------------- at the prompt
 
-def shell(**kw):
-    s = Terminal([DKSH], env=dict(ENV), cwd=HOME, **kw)
+def shell(env=None, **kw):
+    e = dict(ENV)
+    e.update(env or {})
+    s = Terminal([DKSH], env=e, cwd=HOME, **kw)
     s.expect("$")
     s.settle()
     return s
@@ -1013,7 +1018,7 @@ code = t.wait()
 check("SIGHUP at the prompt inside a screen leaves it", code == 129 and restored(t), state(t))
 t.close()
 
-t = shell(graphics="silent")
+t = shell(env={"PATH": NOBIN}, graphics="silent")
 t.extra_before_answer = b"print('typed', 'ahead')\r"
 run(t, "help", "typed ahead")
 check("a command typed while help waits for the terminal still runs", "typed ahead" in t.screen.text(), state(t))

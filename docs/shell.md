@@ -412,7 +412,10 @@ Every command is appended to `$XDG_STATE_HOME/dksh/history` (default
 `~/.local/state/dksh/history`) as it runs, so sessions share it. The
 `history` command prints it, and `history git push` only the lines holding both
 words. Each command is saved with its time, folder and exit status, which
-`history |> ...` gives as `time`, `dir` and `status`.
+`history |> ...` gives as `time`, `dir` and `status`. If the file cannot be
+written (a full or read-only disk, a security policy), dksh says so once, keeps
+the history of the session in memory and carries on; `DKSH_HISTORY_WARNING=off`
+silences the message.
 
 **Ctrl-R** lists matches under the prompt, newest first, each command once.
 Type words in any order; scattered letters (`gco` for `git checkout`) match
@@ -485,6 +488,13 @@ gets no input, terminal or display and one second, and `shutdown`, `reboot`,
   waits for one and gives its status; `disown [%n]` forgets one; `kill %n` signals
   one.
 - When a background job finishes, the shell reports it before the next prompt.
+- **`exit` and Ctrl-D leave background jobs running**, as bash does: a job
+  started with `&` goes on after the shell has gone. A *stopped* job does not:
+  once its shell is gone nothing can resume it, and the system ends it with a
+  hangup. Use `disown` to make that explicit, `nohup` to start a program
+  that ignores the hangup of a terminal. A hangup of the terminal itself (a
+  dropped ssh connection) is different: the shell sends SIGHUP to every job and
+  exits.
 - In scripts job control is off: Ctrl-C ends the script, and `&` just runs the
   command in the background.
 
@@ -663,7 +673,9 @@ u@host ~ > history |> where(.status != 0) |> last(3) |> select(.command, .dir)
 **`help`** lists everything dksh documents: commands, functions, stages, error
 codes and topics. `help NAME` shows one entry with an example and its output.
 On a terminal with Kitty graphics, `help` opens a full screen; `help --text`
-or a pipe gives plain text. `help --json` gives one JSON entry per line, for
+or a pipe gives plain text. On a terminal without graphics a page taller than
+the window is shown through `less -R` when `less` is in `PATH`, and printed as it is
+when it is not, when the page fits, or when the output is not a terminal. `help --json` gives one JSON entry per line, for
 tools. `help search WORD...` finds entries, error codes and the how-to chapters
 of the guide that hold every word: `help search symlink`.
 
@@ -1070,6 +1082,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `DKSH_TABLES` | `off`: no tables at the prompt |
 | `DKSH_TERM_LEVEL` | `screen` or `text`: lower the terminal level |
 | `DKSH_COMPLETE_HELP` | `off`: Tab never runs a program's `--help` |
+| `DKSH_HISTORY_WARNING` | `off`: no one-time warning when the history file cannot be written |
 | `DKSH_JOB_WARNING` | `off`: no one-time warning when the system refuses `setpgid` (job control is then limited) |
 | `TERM`, `TERMINFO`, `TERMINFO_DIRS` | which terminal, and where its database is |
 | `TMUX` | set inside tmux; pictures then pass through it |

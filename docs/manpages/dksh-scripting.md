@@ -268,12 +268,22 @@ Every format has the same functions: `parse` for a string, `load` for a file,
     Cy,45,Oslo
 
     var people = $(cat people.csv |> from("csv"))
-    print(people |> where(r => int(r.age) > 30) |> get(.name) |> to("json"))
+    print(people |> where(.age > 30) |> get(.name) |> to("json"))
 
     var rows = [{name: "Ann", age: 31}, {name: "Bob", age: 27}]
     writeFile("ages.zsv", zsv.stringify(rows))
     print(readFile("ages.zsv"))
     print($(cat ages.zsv |> from("zsv") |> where(.age > 30) |> get(.name) |> to("json")))
+
+`from("csv")` and `from("tsv")` read a field that looks like a number or a
+boolean as one, so `.age > 30` compares numbers. Text stays text: an empty field,
+`007` (a leading zero marks an identifier), `+5`, a number too large for an
+integer, and a CSV field written in quotes. `from("csv", {types: false})` keeps
+every value as text. When the lines come from a program, the records are read as
+they arrive, so `first(10)`, `count`, `measure` and `last` never hold the whole
+file; `sortBy` and `groupBy` hold every record. A JSON document read from a
+program has a limit of 16 MiB for one line; `readFile(path) |> from("json")` has
+none.
 
 ## Sort, filter and group records
 

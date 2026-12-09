@@ -57,14 +57,14 @@ pub const Type = enum {
 
 const Block = struct { value: []const u8, offset: u64 };
 
-const Column = struct {
+pub const Column = struct {
     name: []const u8,
     type: Type = .none,
     index: bool = false,
     partition: ?[]const Block = null,
 };
 
-const Header = struct {
+pub const Header = struct {
     columns: []const Column,
     sep: u8 = ',',
     /// False for a plain CSV header: no types, and empty fields are strings.
@@ -183,7 +183,7 @@ fn fileMeta(ip: *Interp, h: *Header, text: []const u8, span: Span) Error!void {
 }
 
 /// Read the header row at the start of `text` (after any byte order mark).
-fn header(ip: *Interp, text: []const u8, span: Span) Error!Header {
+pub fn header(ip: *Interp, text: []const u8, span: Span) Error!Header {
     const found = separator(text);
     const sep = found orelse ',';
     var pos: usize = 0;
@@ -306,6 +306,21 @@ pub const ReadOptions = struct {
     check: bool = false,
 };
 
+/// One row as a record. The caller has checked the number of fields.
+pub fn record(ip: *Interp, h: Header, fields: []const []const u8, quoted: []const bool, at: usize, check: bool, span: Span) Error!*value.Map {
+    const m = Value.newMap();
+    for (h.columns, fields, quoted) |c, f, q| {
+        if (h.zsv and f.len == 0 and !q) {
+            m.put(c.name, .null_);
+            continue;
+        }
+        m.put(c.name, typed(c.type, f) orelse return fail(ip, span, "line {d}: \"{s}\" in column `{s}` is not {s}", .{ at, f, c.name, c.type.name() }));
+        if (check and h.rpl and q and std.mem.indexOfAny(u8, f, "\r\n") != null)
+            return fail(ip, span, "line {d}: the header says rows are lines, but a field holds a line break", .{at});
+    }
+    return m;
+}
+
 /// Records from the rows in `body`.
 fn rows(ip: *Interp, h: Header, body: []const u8, opts: ReadOptions, span: Span) Error!*value.Array {
     const out = Value.newArray();
@@ -331,16 +346,7 @@ fn rows(ip: *Interp, h: Header, body: []const u8, opts: ReadOptions, span: Span)
             return fail(ip, span, "line {d}: {s}", .{ failure.line, failure.message })) orelse break;
         if (fields.len == 1 and fields[0].len == 0 and !quoted.items[0] and h.columns.len > 1) continue;
         if (fields.len != h.columns.len) return fail(ip, span, "line {d}: {d} fields where the header has {d}", .{ at, fields.len, h.columns.len });
-        const m = Value.newMap();
-        for (h.columns, fields, quoted.items) |c, f, q| {
-            if (h.zsv and f.len == 0 and !q) {
-                m.put(c.name, .null_);
-                continue;
-            }
-            m.put(c.name, typed(c.type, f) orelse return fail(ip, span, "line {d}: \"{s}\" in column `{s}` is not {s}", .{ at, f, c.name, c.type.name() }));
-            if (opts.check and h.rpl and q and std.mem.indexOfAny(u8, f, "\r\n") != null)
-                return fail(ip, span, "line {d}: the header says rows are lines, but a field holds a line break", .{at});
-        }
+        const m = try record(ip, h, fields, quoted.items, at, opts.check, span);
         if (index) |i| {
             const v = m.get(h.columns[i].name).?;
             if (opts.check or opts.dense) {

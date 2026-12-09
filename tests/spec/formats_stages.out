@@ -2,13 +2,13 @@ name,note,n
 "a, b","say ""hi""",1
 " pad ","two
 lines",
-[{name: "a, b", note: "say "hi"", n: "1"}, {name: " pad ", note: "two
+[{name: "a, b", note: "say "hi"", n: 1}, {name: " pad ", note: "two
 lines", n: ""}]
 a	b
 x	y z
 [{a: "x", b: "y z"}]
-{"a":"1","b":"2"}
-{"a":"3","b":"4"}
+{"a":1,"b":2}
+{"a":3,"b":4}
 {"n":1}
 {"n":null}
 1

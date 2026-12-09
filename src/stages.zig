@@ -9,6 +9,7 @@ const value = @import("value.zig");
 const builtins = @import("builtins.zig");
 const json = @import("json.zig");
 const csv = @import("csv.zig");
+const zsv = @import("zsv.zig");
 const formats = @import("formats.zig");
 const seq = @import("seq.zig");
 const structured = @import("structured.zig");
@@ -268,10 +269,22 @@ pub fn keep(ip: *Interp, f: Value, item: Value, span: Span) Error!bool {
 
 // ------------------------------------------------------------- row by row
 
-pub const OpKind = enum { skip, uniq, compact, reject, get, insert, update, rename, default, flatten, enumerate, append, prepend, merge, zip, tap, jsonl };
+pub const OpKind = enum { skip, uniq, compact, reject, get, insert, update, rename, default, flatten, enumerate, append, prepend, merge, zip, tap, jsonl, csv };
+
+/// What `from("csv")`, `("tsv")` and `("zsv")` keep between lines of a stream.
+pub const Reader = struct {
+    kind: enum { csv, tsv, zsv },
+    types: bool,
+    names: ?[]const []const u8 = null,
+    zh: ?zsv.Header = null,
+    /// The line of the stream the next row starts on.
+    line: usize = 1,
+    quoted: std.ArrayList(bool) = .empty,
+};
 
 pub const Op = struct {
     kind: OpKind,
+    rd: ?*Reader = null,
     source: *seq.Seq,
     args: []const Value = &.{},
     names: []const []const u8 = &.{},
@@ -288,6 +301,7 @@ pub const Op = struct {
 
     /// Which columns to show, from those of the source.
     pub fn columns(o: *const Op, source_columns: ?[]const []const u8) ?[]const []const u8 {
+        if (o.kind == .csv) return if (o.rd) |r| r.names else null;
         const c = source_columns orelse return null;
         var out: std.ArrayList([]const u8) = .empty;
         switch (o.kind) {
@@ -373,6 +387,90 @@ fn pull(ip: *Interp, o: *Op) Error!?Value {
     return v;
 }
 
+/// One row of CSV text: the next line, and more of them while a quoted field is
+/// open. Null at the end of the stream.
+fn readerLine(ip: *Interp, o: *Op, r: *Reader, quoting: bool) Error!?[]const u8 {
+    const name = @tagName(r.kind);
+    const first = (try pull(ip, o)) orelse return null;
+    if (first != .str) return ip.raise(o.span, "from(\"{s}\") needs lines of text, got {s}", .{ name, first.typeName() });
+    const start = r.line;
+    r.line += 1;
+    var text = first.str;
+    if (!quoting) return text;
+    var open = std.mem.count(u8, text, "\"") % 2 == 1;
+    if (!open) return text;
+    var joined: std.ArrayList(u8) = .empty;
+    joined.appendSlice(mem.gpa, text) catch oom();
+    while (open) {
+        const more = (try pull(ip, o)) orelse return ip.raise(o.span, "from(\"{s}\"): line {d}: a quoted field is not closed", .{ name, start });
+        if (more != .str) return ip.raise(o.span, "from(\"{s}\") needs lines of text, got {s}", .{ name, more.typeName() });
+        r.line += 1;
+        joined.append(mem.gpa, '\n') catch oom();
+        joined.appendSlice(mem.gpa, more.str) catch oom();
+        if (std.mem.count(u8, more.str, "\"") % 2 == 1) open = !open;
+    }
+    text = joined.items;
+    return text;
+}
+
+/// The next record of `from("csv")` and its kin over a stream of lines.
+fn readerStep(ip: *Interp, o: *Op) Error!?Value {
+    const r = o.rd.?;
+    const name = @tagName(r.kind);
+    const quoting = r.kind != .tsv;
+    const sep: u8 = if (r.kind == .tsv) '\t' else ',';
+    while (true) {
+        const at = r.line;
+        var text = (try readerLine(ip, o, r, quoting)) orelse return null;
+        var failure: csv.Failure = undefined;
+        if (r.names == null) {
+            if (std.mem.startsWith(u8, text, "\xef\xbb\xbf")) text = text[3..];
+            if (r.kind == .zsv) {
+                const h = try zsv.header(ip, text, o.span);
+                r.zh = h;
+                const cols = mem.gpa.alloc([]const u8, h.columns.len) catch oom();
+                for (h.columns, cols) |c, *n| n.* = c.name;
+                r.names = cols;
+                if (cols.len == 0) {
+                    o.drained = true;
+                    return null;
+                }
+                continue;
+            }
+            var pos: usize = 0;
+            var line = at;
+            const cells = (csv.row(sep, quoting, text, &pos, &line, null, &failure) catch
+                return ip.raise(o.span, "from(\"{s}\"): line {d}: {s}", .{ name, failure.line, failure.message })) orelse &[_][]const u8{""};
+            for (cells, 0..) |c, i| {
+                for (cells[0..i]) |other| if (std.mem.eql(u8, c, other))
+                    return ip.raise(o.span, "from(\"{s}\"): line 1: two fields are named \"{s}\"", .{ name, c });
+            }
+            r.names = cells;
+            continue;
+        }
+        const cols = r.names.?;
+        const blank = [_][]const u8{""};
+        r.quoted.clearRetainingCapacity();
+        var fields: []const []const u8 = &blank;
+        if (text.len == 0) {
+            r.quoted.append(mem.gpa, false) catch oom();
+        } else {
+            var pos: usize = 0;
+            var line = at;
+            fields = (csv.row(sep, quoting, text, &pos, &line, &r.quoted, &failure) catch
+                return ip.raise(o.span, "from(\"{s}\"): line {d}: {s}", .{ name, failure.line, failure.message })) orelse &blank;
+        }
+        const quoted = r.quoted.items;
+        // A blank line is no record (unless there is only one column).
+        if (fields.len == 1 and fields[0].len == 0 and cols.len > 1 and (r.kind != .zsv or !quoted[0])) continue;
+        if (fields.len != cols.len) return ip.raise(o.span, "from(\"{s}\"): line {d}: {d} fields where the first line has {d}", .{ name, at, fields.len, cols.len });
+        if (r.zh) |h| return .{ .map = try zsv.record(ip, h, fields, quoted, at, false, o.span) };
+        const m = Value.newMap();
+        for (cols, fields, quoted) |n, f, q| m.put(n, if (r.types and !q) csv.convert(f) else .{ .str = f });
+        return .{ .map = m };
+    }
+}
+
 /// The next item out of a row-by-row stage.
 pub fn step(ip: *Interp, o: *Op) Error!?Value {
     if (!o.started) {
@@ -383,6 +481,7 @@ pub fn step(ip: *Interp, o: *Op) Error!?Value {
             else => {},
         }
     }
+    if (o.kind == .csv) return readerStep(ip, o);
     while (true) {
         if (o.at < o.queue.items.len) {
             o.at += 1;
@@ -509,6 +608,7 @@ pub fn step(ip: *Interp, o: *Op) Error!?Value {
                 _ = try ip.callValue(o.args[0], &.{item}, o.span);
                 return item;
             },
+            .csv => unreachable,
             .jsonl => {
                 if (item != .str) return ip.raise(o.span, "from(\"jsonl\") needs lines of text, got {s}", .{item.typeName()});
                 if (std.mem.trim(u8, item.str, " \t\r").len == 0) continue;
@@ -688,106 +788,155 @@ fn checkedBy(by: []const Value) []const []const u8 {
     return out.items;
 }
 
+/// An empty list that shows and names files as the sequence `q` does.
+fn listLikeSeq(q: *const seq.Seq) *value.Array {
+    const a = Value.newArray();
+    a.columns = seq.columnsOf(q);
+    a.path_key = seq.pathKeyOf(q);
+    a.units = seq.unitsOf(q);
+    return a;
+}
+
+const Sorter = struct {
+    ip: *Interp,
+    span: Span,
+    by: []const Value,
+    check: ?*Check,
+    list: std.ArrayList(Key) = .empty,
+    totals: std.ArrayList(Value) = .empty,
+
+    fn visit(c: *Sorter, item: Value) Error!bool {
+        if (isTotal(item)) {
+            c.totals.append(mem.gpa, item) catch oom();
+            return true;
+        }
+        see(c.check, item);
+        const keys = mem.gpa.alloc(Value, c.by.len) catch oom();
+        for (c.by, keys) |f, *key| key.* = try keyOf(c.ip, "sortBy", f, item, c.span);
+        c.list.append(mem.gpa, .{ .item = item, .keys = keys }) catch oom();
+        return true;
+    }
+};
+
+/// sortBy holds all its items: it cannot give the first before it has seen the
+/// last. It reads a sequence straight into the list to sort, with no copy of
+/// the sequence first.
 fn sortBy(ip: *Interp, input: Value, by: []const Value, span: Span) Error!Value {
     if (by.len == 0) return ip.raise(span, "sortBy needs a field, as in sortBy(.name)", .{});
     for (by) |f| if (f != .str) try needCall(ip, f, span);
-    const in = try itemsOf(ip, input, span, "sortBy");
-    const check = Check.create(checkedBy(by), span);
-    var list: std.ArrayList(Key) = .empty;
-    var totals: std.ArrayList(Value) = .empty;
-    for (in.items.items) |item| {
-        if (isTotal(item)) {
-            totals.append(mem.gpa, item) catch oom();
-            continue;
-        }
-        see(check, item);
-        const keys = mem.gpa.alloc(Value, by.len) catch oom();
-        for (by, keys) |f, *key| key.* = try keyOf(ip, "sortBy", f, item, span);
-        list.append(mem.gpa, .{ .item = item, .keys = keys }) catch oom();
-    }
-    try done(ip, check);
-    const tmp = mem.gpa.alloc(Key, list.items.len) catch oom();
-    try sortKeys(ip, list.items, tmp, span);
-    const out = listLike(in);
-    for (list.items) |r| push(out, r.item);
-    for (totals.items) |t| push(out, t);
+    if (input != .array and input != .seq) return ip.raise(span, "sortBy takes a list or a sequence, got {s}", .{input.typeName()});
+    var c: Sorter = .{ .ip = ip, .span = span, .by = by, .check = Check.create(checkedBy(by), span) };
+    if (!try each(ip, "sortBy", input, span, &c, Sorter.visit)) unreachable;
+    try done(ip, c.check);
+    const tmp = mem.gpa.alloc(Key, c.list.items.len) catch oom();
+    try sortKeys(ip, c.list.items, tmp, span);
+    mem.gpa.free(tmp);
+    const out = if (input == .seq) listLikeSeq(input.seq) else listLike(input.array);
+    out.items.ensureTotalCapacity(mem.gpa, c.list.items.len + c.totals.items.len) catch oom();
+    for (c.list.items) |r| push(out, r.item);
+    for (c.totals.items) |t| push(out, t);
     return .{ .array = out };
 }
 
-fn groupBy(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
-    try arity(ip, "groupBy", args, 1, 1, "(.field)", span);
-    const by = args[0];
-    if (by != .str) try needCall(ip, by, span);
-    const in = try itemsOf(ip, input, span, "groupBy");
-    const check = Check.create(checkedBy(args), span);
-    var index: std.StringHashMapUnmanaged(usize) = .empty;
-    const out = Value.newArray();
-    var groups: std.ArrayList(*value.Array) = .empty;
-    for (in.items.items) |item| {
-        if (isTotal(item)) continue;
-        see(check, item);
-        const key = try keyOf(ip, "groupBy", by, item, span);
+const Grouper = struct {
+    ip: *Interp,
+    span: Span,
+    by: Value,
+    check: ?*Check,
+    like: ?*value.Array = null,
+    index: std.StringHashMapUnmanaged(usize) = .empty,
+    out: *value.Array,
+    groups: std.ArrayList(*value.Array) = .empty,
+    input: Value,
+
+    fn visit(c: *Grouper, item: Value) Error!bool {
+        if (isTotal(item)) return true;
+        see(c.check, item);
+        const key = try keyOf(c.ip, "groupBy", c.by, item, c.span);
         var text: std.ArrayList(u8) = .empty;
         identity(&text, key, 0);
-        const got = index.getOrPut(mem.gpa, text.items) catch oom();
+        const got = c.index.getOrPut(mem.gpa, text.items) catch oom();
         if (!got.found_existing) {
-            got.value_ptr.* = groups.items.len;
-            const members = listLike(in);
-            groups.append(mem.gpa, members) catch oom();
+            got.value_ptr.* = c.groups.items.len;
+            // A sequence knows its columns once its first item is there.
+            if (c.like == null) c.like = if (c.input == .seq) listLikeSeq(c.input.seq) else listLike(c.input.array);
+            const members = listLike(c.like);
+            c.groups.append(mem.gpa, members) catch oom();
             const m = Value.newMap();
             m.put("key", key);
             m.put("count", .{ .int = 0 });
             m.put("items", .{ .array = members });
-            push(out, .{ .map = m });
+            push(c.out, .{ .map = m });
         }
-        const members = groups.items[got.value_ptr.*];
-        push(members, item);
-        out.items.items[got.value_ptr.*].map.put("count", .{ .int = @intCast(members.items.items.len) });
+        push(c.groups.items[got.value_ptr.*], item);
+        return true;
     }
-    try done(ip, check);
-    return .{ .array = out };
+};
+
+/// groupBy holds every item, in its group; the count of a group is set once.
+fn groupBy(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
+    try arity(ip, "groupBy", args, 1, 1, "(.field)", span);
+    const by = args[0];
+    if (by != .str) try needCall(ip, by, span);
+    if (input != .array and input != .seq) return ip.raise(span, "groupBy takes a list or a sequence, got {s}", .{input.typeName()});
+    var c: Grouper = .{ .ip = ip, .span = span, .by = by, .check = Check.create(checkedBy(args), span), .out = Value.newArray(), .input = input };
+    if (!try each(ip, "groupBy", input, span, &c, Grouper.visit)) unreachable;
+    try done(ip, c.check);
+    for (c.groups.items, c.out.items.items) |members, g| g.map.put("count", .{ .int = @intCast(members.items.items.len) });
+    return .{ .array = c.out };
 }
 
+const Measurer = struct {
+    ip: *Interp,
+    span: Span,
+    field: ?Value,
+    check: ?*Check,
+    n: i64 = 0,
+    int_sum: i64 = 0,
+    float_sum: f64 = 0,
+    floats: bool = false,
+    min: Value = .null_,
+    max: Value = .null_,
+
+    fn visit(c: *Measurer, item: Value) Error!bool {
+        if (isTotal(item)) return true;
+        see(c.check, item);
+        const v = if (c.field) |f| try keyOf(c.ip, "measure", f, item, c.span) else item;
+        switch (v) {
+            .null_ => return true,
+            .int => |i| {
+                const r = @addWithOverflow(c.int_sum, i);
+                if (r[1] != 0) c.floats = true;
+                c.int_sum = r[0];
+                c.float_sum += @floatFromInt(i);
+            },
+            .float => |f| {
+                c.floats = true;
+                c.float_sum += f;
+            },
+            else => return c.ip.raise(c.span, "measure needs numbers, got {s}", .{v.typeName()}),
+        }
+        c.n += 1;
+        if (c.min == .null_ or try builtins.compare(c.ip, v, c.min, null, c.span) < 0) c.min = v;
+        if (c.max == .null_ or try builtins.compare(c.ip, v, c.max, null, c.span) > 0) c.max = v;
+        return true;
+    }
+};
+
+/// One item at a time: a long stream is never held in memory.
 fn measure(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
     try arity(ip, "measure", args, 0, 1, "() or measure(.field)", span);
     if (args.len == 1 and args[0] != .str) try needCall(ip, args[0], span);
-    const in = try itemsOf(ip, input, span, "measure");
-    const check = Check.create(checkedBy(args), span);
-    var n: i64 = 0;
-    var int_sum: i64 = 0;
-    var float_sum: f64 = 0;
-    var floats = false;
-    var min: Value = .null_;
-    var max: Value = .null_;
-    for (in.items.items) |item| {
-        if (isTotal(item)) continue;
-        see(check, item);
-        const v = if (args.len == 1) try keyOf(ip, "measure", args[0], item, span) else item;
-        switch (v) {
-            .null_ => continue,
-            .int => |i| {
-                const r = @addWithOverflow(int_sum, i);
-                if (r[1] != 0) floats = true;
-                int_sum = r[0];
-                float_sum += @floatFromInt(i);
-            },
-            .float => |f| {
-                floats = true;
-                float_sum += f;
-            },
-            else => return ip.raise(span, "measure needs numbers, got {s}", .{v.typeName()}),
-        }
-        n += 1;
-        if (min == .null_ or try builtins.compare(ip, v, min, null, span) < 0) min = v;
-        if (max == .null_ or try builtins.compare(ip, v, max, null, span) > 0) max = v;
-    }
-    try done(ip, check);
+    if (input != .array and input != .seq) return ip.raise(span, "measure takes a list or a sequence, got {s}", .{input.typeName()});
+    var c: Measurer = .{ .ip = ip, .span = span, .field = if (args.len == 1) args[0] else null, .check = Check.create(checkedBy(args), span) };
+    if (!try each(ip, "measure", input, span, &c, Measurer.visit)) unreachable;
+    try done(ip, c.check);
     const m = Value.newMap();
-    m.put("count", .{ .int = n });
-    m.put("sum", if (floats) .{ .float = float_sum } else .{ .int = int_sum });
-    m.put("min", min);
-    m.put("max", max);
-    m.put("avg", if (n == 0) .null_ else .{ .float = float_sum / @as(f64, @floatFromInt(n)) });
+    m.put("count", .{ .int = c.n });
+    m.put("sum", if (c.floats) .{ .float = c.float_sum } else .{ .int = c.int_sum });
+    m.put("min", c.min);
+    m.put("max", c.max);
+    m.put("avg", if (c.n == 0) .null_ else .{ .float = c.float_sum / @as(f64, @floatFromInt(c.n)) });
     return .{ .map = m };
 }
 
@@ -832,7 +981,8 @@ fn schema(items: []const Value) Value {
 const Format = enum { json, jsonl, csv, tsv, toml, yaml, xml, zsv };
 
 fn formatArg(ip: *Interp, name: []const u8, args: []const Value, span: Span) Error!Format {
-    if (args.len != 1 or args[0] != .str) return ip.raise(span, "{s} takes a format, as in {s}(\"json\")", .{ name, name });
+    const most: usize = if (std.mem.eql(u8, name, "from")) 2 else 1;
+    if (args.len < 1 or args.len > most or args[0] != .str) return ip.raise(span, "{s} takes a format, as in {s}(\"json\")", .{ name, name });
     return std.meta.stringToEnum(Format, args[0].str) orelse ip.raise(span, "{s} knows json, jsonl, csv, tsv, zsv, toml, yaml and xml, not \"{s}\"", .{ name, args[0].str });
 }
 
@@ -859,8 +1009,33 @@ fn linesOf(text: []const u8) *value.Array {
     return out;
 }
 
+/// `from("csv", {types: false})`: whether numbers and booleans are read as such.
+fn typesOption(ip: *Interp, format: []const u8, args: []const Value, span: Span) Error!bool {
+    if (args.len < 2) return true;
+    if (args[1] != .map) return ip.raise(span, "from(\"{s}\", options): options is a record such as {{types: false}}, got {s}", .{ format, args[1].typeName() });
+    for (args[1].map.m.keys()) |k| {
+        if (!std.mem.eql(u8, k, "types")) return ip.raise(span, "from(\"{s}\"): unknown option \"{s}\"; there is `types`", .{ format, k });
+    }
+    const t = args[1].map.get("types") orelse return true;
+    if (t != .bool_) return ip.raise(span, "from(\"{s}\"): types must be true or false", .{format});
+    return t.bool_;
+}
+
+fn readerRows(ip: *Interp, init: Reader, source: *seq.Seq, span: Span) Error!Value {
+    const r = mem.gpa.create(Reader) catch oom();
+    r.* = init;
+    const o = mem.gpa.create(Op) catch oom();
+    o.* = .{ .kind = .csv, .source = source, .span = span, .rd = r };
+    return seq.op(ip, o, span);
+}
+
 fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
-    switch (try formatArg(ip, "from", args, span)) {
+    const format = try formatArg(ip, "from", args, span);
+    switch (format) {
+        .json, .jsonl, .toml, .yaml, .xml => if (args.len > 1) return ip.raise(span, "from(\"{s}\") takes no options", .{@tagName(format)}),
+        else => {},
+    }
+    switch (format) {
         .json => {
             const text = try textOf(ip, input, "from(\"json\")", span);
             var failure: json.Failure = undefined;
@@ -871,15 +1046,21 @@ fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value 
             return rows(ip, .jsonl, "from(\"jsonl\")", source, &.{}, &.{}, &.{}, span);
         },
         .csv, .tsv => |f| {
+            const types = try typesOption(ip, @tagName(f), args, span);
+            // A stream of lines is read as it arrives.
+            if (input == .seq) return readerRows(ip, .{ .kind = if (f == .csv) .csv else .tsv, .types = types }, input.seq, span);
             const text = try textOf(ip, input, "from", span);
             var failure: csv.Failure = undefined;
-            const out = csv.parse(if (f == .csv) .csv else .tsv, text, &failure) orelse
+            const out = csv.parse(if (f == .csv) .csv else .tsv, text, types, &failure) orelse
                 return ip.raise(span, "from(\"{s}\"): line {d}: {s}", .{ @tagName(f), failure.line, failure.message });
             return .{ .array = out };
         },
         .zsv => {
+            // Without options a stream of lines is read as it arrives; the
+            // checks and partitions need the whole text.
+            if (input == .seq and args.len == 1) return readerRows(ip, .{ .kind = .zsv, .types = true }, input.seq, span);
             const text = try textOf(ip, input, "from(\"zsv\")", span);
-            return formats.zsvParse(ip, &.{.{ .str = text }}, span);
+            return formats.zsvParse(ip, if (args.len > 1) &.{ .{ .str = text }, args[1] } else &.{.{ .str = text }}, span);
         },
         .toml => {
             const text = try textOf(ip, input, "from(\"toml\")", span);
@@ -1066,6 +1247,30 @@ pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, spa
         .last => {
             try arity(ip, name, args, 0, 1, "() or last(n)", span);
             const n: usize = if (args.len == 0) 1 else try countArg(ip, name, args, span);
+            if (input == .seq) {
+                // One item at a time, keeping only the last n.
+                var ring: std.ArrayList(Value) = .empty;
+                var head: usize = 0;
+                const q = input.seq;
+                try seq.begin(ip, q, span);
+                while (n > 0) {
+                    const item = seq.next(ip, q, span) catch |e| {
+                        try seq.close(ip, q, span);
+                        return e;
+                    } orelse break;
+                    if (ring.items.len < n) {
+                        ring.append(mem.gpa, item) catch oom();
+                    } else {
+                        ring.items[head] = item;
+                        head = (head + 1) % n;
+                    }
+                }
+                const out = listLikeSeq(q);
+                try seq.close(ip, q, span);
+                if (args.len == 0) return if (ring.items.len > 0) ring.items[0] else .null_;
+                for (0..ring.items.len) |i| push(out, ring.items[(head + i) % ring.items.len]);
+                return .{ .array = out };
+            }
             const in = try itemsOf(ip, input, span, "last");
             const all = in.items.items;
             if (args.len == 0) return if (all.len > 0) all[all.len - 1] else .null_;

@@ -244,6 +244,22 @@ fn highlightHook(ctx_ptr: *anyopaque, text: []const u8, classes: []u8) void {
 /// The classes the prompt would give `text`, for callers that show code (the
 /// help). A word that names nothing counts as a command: documentation shows
 /// programs that may not be installed. `classes` starts as zeros.
+var history_warned = false;
+
+/// Say once that the history file cannot be written (a read-only or full disk,
+/// a security policy): this session's commands then live in memory only.
+fn warnHistory(ip: *Interp) void {
+    const why = editor.takeHistoryFailure() orelse return;
+    if (history_warned) return;
+    history_warned = true;
+    if (envStr(ip, "DKSH_HISTORY_WARNING")) |v| {
+        if (std.mem.eql(u8, v, "off") or std.mem.eql(u8, v, "0") or std.mem.eql(u8, v, "no")) return;
+    }
+    sys.write(2, mem.print("dksh: warning: cannot write the history file {s}: {s}.\n" ++
+        "      Commands you type are kept for this session only.\n" ++
+        "      Set DKSH_HISTORY_WARNING=off to stop this message.\n", .{ editor.historyFile(), why }));
+}
+
 pub fn classify(ip: *Interp, text: []const u8, classes: []u8) void {
     var ctx: Ctx = .{ .ip = ip };
     highlightHook(&ctx, text, classes);
@@ -324,6 +340,7 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         };
         if (std.mem.trim(u8, line, " \t\n").len == 0) continue;
         editor.addHistory(line);
+        warnHistory(ip);
         ip.cmd_number += 1;
         // `preexec(cmd)` sees the line just before it runs. Its errors are
         // reported but never stop the command.
@@ -339,6 +356,7 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         }
         ip.last_status = st;
         editor.finishHistory(st);
+        warnHistory(ip);
         if (ip.exit_code != 0 or ip.exit_requested) return ip.exit_code;
     }
 }

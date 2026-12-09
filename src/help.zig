@@ -510,6 +510,33 @@ fn search(o: *Out, words: []const []const u8, p: Paint) u8 {
     return 0;
 }
 
+/// Write a page to standard output. A page taller than the window goes through
+/// `less -R` when output is a terminal and `less` is in PATH; otherwise it is
+/// written as it is.
+fn emit(ip: *Interp, text: []const u8) void {
+    if (!sys.isatty(1) or text.len == 0) return sys.write(1, text);
+    const lines = std.mem.count(u8, text, "\n");
+    if (lines < term.size().rows) return sys.write(1, text);
+    const less = builtins.findExecutable(ip, "less") orelse return sys.write(1, text);
+    const fds = sys.pipe() catch return sys.write(1, text);
+    const pid = sys.fork() catch {
+        sys.close(fds[0]);
+        sys.close(fds[1]);
+        return sys.write(1, text);
+    };
+    if (pid == 0) {
+        sys.dup2(fds[0], 0) catch sys.exit(127);
+        const argv = [_:null]?[*:0]const u8{ "less", "-R" };
+        _ = sys.execve(less, &argv, builtins.envBlock(ip));
+        sys.exit(127);
+    }
+    sys.close(fds[0]);
+    // Quitting the pager early closes the pipe: the rest is not wanted.
+    sys.writeAll(fds[1], text) catch {};
+    sys.close(fds[1]);
+    _ = sys.waitpid(pid, 0) catch {};
+}
+
 pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8 {
     if (argv.len >= 2 and std.mem.eql(u8, argv[1], "search")) {
         var words: std.ArrayList([]const u8) = .empty;
@@ -527,7 +554,7 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
             sys.write(2, "help: nothing found; try fewer or different words, or `help` for the list\n");
             return status;
         }
-        sys.write(1, found.items);
+        emit(ip, found.items);
         return 0;
     }
     if (wantsScreen(ip, argv)) |start| return browse(ip, start, span, paintFor(ip, argv, true));
@@ -571,7 +598,7 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         }
     }
     if (!asked) overview(&o);
-    sys.write(1, o.items);
+    emit(ip, o.items);
     return status;
 }
 

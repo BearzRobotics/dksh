@@ -431,7 +431,7 @@ reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update,
 rename, default, flatten, enumerate, append, prepend, merge, zip, count,
 measure, reduce, schema, tap, from, to, lines, table and list;
 .B help NAME
-describes each. from and to know json, jsonl, csv, tsv, zsv, toml, yaml and xml. In their
+describes each. from and to know json, jsonl, csv, tsv, zsv, toml, yaml and xml. from reads a csv or tsv field that looks like a number or a boolean as one; from("csv", {types: false}) keeps text. In their
 arguments .name is a field of the current item, and a field that no record has
 is an error. A function of your own with a stage's name wins.
 .PP

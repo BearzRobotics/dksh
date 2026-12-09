@@ -1086,10 +1086,22 @@ same name wins. `help NAME` shows each with an example.
 | `merge(r)`, `zip(list)` | add a record's fields; pairs |
 | `count`, `measure(.a)` | how many; `{count, sum, min, max, avg}` |
 | `reduce(f, start)` | one value from all |
-| `from(fmt)`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"zsv"`, `"toml"`, `"yaml"` or `"xml"` |
+| `from(fmt)`, `from("csv", {types: false})`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"zsv"`, `"toml"`, `"yaml"` or `"xml"` |
 | `lines` | a string split into lines |
 | `table`, `table("a", "b")` | the records drawn as a table, as a string |
 | `list`, `list("a")` | each record one field a line, as a string |
+
+**Memory.** Given a program's output or a producer, these stages work one item
+at a time and never hold the stream: `where`, `first(n)` (which also stops the
+program), `skip`, `select`, `map`, `each`, `get`, `count`, `measure`, `reduce`,
+`any`, `all`, `last` (it keeps only the last `n`), `uniq` (it remembers one
+short key per distinct item) and `from("jsonl")`, `from("csv")`, `from("tsv")`
+and `from("zsv")`. `sortBy` and `groupBy` cannot give their first item before
+they have seen the last, so they hold everything; they read the stream straight
+into the list they sort or group, without a copy of the stream first, so the
+cost is one record per item. `reverse` and `to(fmt)` hold the whole stream. The
+formats `json`, `toml`, `yaml` and `xml` are read from the whole text. A string
+or a list in memory is already held, and the stages then give lists.
 
 Rows marked `"total": true` (as `wc` and `du` may give) are left out by
 `where`, `count`, `measure`, `groupBy` and when records are given to a command,
@@ -1103,9 +1115,27 @@ arithmetic, a comparison or a method fails because a record lacks the field,
 the error says so and suggests a close name. Records may still differ:
 `.a == null` and `.a orelse 0` are fine.
 
-CSV and TSV take field names from the first line and every value is text. CSV
-is quoted as in RFC 4180. TSV has no quoting, so a value with a tab or a line
-break cannot be written.
+CSV and TSV take field names from the first line. A field that looks like a
+number or a boolean is read as one: an integer (`-?(0|[1-9][0-9]*)` that fits
+in an int), a float (with a fraction or an exponent, and finite), or `true` or
+`false` in any case. Everything else is text: an empty field, `007`, `+5`,
+`1e999`, `0x10`, an integer too large for an int, and a CSV field that was
+written in quotes. `from("csv", {types: false})` (and `from("tsv", ...)`) keeps
+every value as text. CSV is quoted as in RFC 4180. TSV has no quoting, so a
+value with a tab or a line break cannot be written.
+
+Given a stream of lines (a program's output, or a producer), `from("csv")`,
+`from("tsv")` and `from("zsv")` give records as the lines arrive, so `first(10)`
+stops the program early and `count`, `measure`, `last` and `uniq` hold no more
+than they need. Given a string or a list they give a list. `zsv` with options
+(`check`, `partition`, `dense`) and the formats `json`, `toml`, `yaml` and `xml`
+need the whole text. `jsonl` is read line by line as well.
+
+A JSON document may be of any size when it is read with `readFile(path) |>
+from("json")` or `json.load`. Read from a program (`cat big.json |>
+from("json")`), a single line longer than 16 MiB is refused with "wrote more
+than 16 MiB without ending a record", so that a program that never ends a line
+cannot fill the memory; a document with line breaks has no such limit.
 
 #### Giving items to a program
 

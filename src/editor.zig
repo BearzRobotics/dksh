@@ -151,13 +151,31 @@ pub fn loadHistory(path: []const u8) void {
     }
 }
 
+/// Why the history file could not be written, until the shell has said so.
+var write_failure: ?[]const u8 = null;
+
+/// The reason for a failed write since the last call, once; null if none.
+pub fn takeHistoryFailure() ?[]const u8 {
+    defer write_failure = null;
+    return write_failure;
+}
+
+pub fn historyFile() []const u8 {
+    return history_path orelse "";
+}
+
 fn append(line: []const u8) void {
     const p = history_path orelse return;
     if (std.fs.path.dirname(p)) |d| makePath(d);
     // What was typed, and where, is the user's alone.
-    const fd = sys.open(mem.gpa, p, .{ .ACCMODE = .WRONLY, .CREAT = true, .APPEND = true, .CLOEXEC = true }, 0o600) catch return;
+    const fd = sys.open(mem.gpa, p, .{ .ACCMODE = .WRONLY, .CREAT = true, .APPEND = true, .CLOEXEC = true }, 0o600) catch {
+        write_failure = sys.errnoText();
+        return;
+    };
     defer sys.close(fd);
-    sys.write(fd, line);
+    sys.writeAll(fd, line) catch {
+        write_failure = sys.errnoText();
+    };
 }
 
 /// Record a command line, appending to the history file straight away so

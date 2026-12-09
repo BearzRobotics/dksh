@@ -689,17 +689,22 @@ Cy,45,Oslo
 
 ```dksh run
 var people = $(cat people.csv |> from("csv"))
-print(people |> where(r => int(r.age) > 30) |> get(.name) |> to("json"))
+print(people |> where(.age > 30) |> get(.name) |> to("json"))
 ```
 
 ```output
 ["Ann","Cy"]
 ```
 
-Every value in a CSV file is text, so `.age > 30` would compare text with a
-number and is an error: convert with `int()` as above. A zsv file has the types
-in its header, so numbers come back as numbers. `zsv.stringify` chooses the
-types from the values:
+`from("csv")` and `from("tsv")` read a field that looks like a number or a
+boolean as one: `31` is an integer, `4.5` a float, `true` and `false` (in any
+case) are booleans, so `.age > 30` compares numbers. Everything else stays
+text: an empty field, `007` (a leading zero marks an identifier, not a number),
+`+5`, `1e999`, a number too large for an integer, and any field that was
+written in quotes. To keep every value as text, as a spreadsheet export of
+codes might need, write `from("csv", {types: false})`. A zsv file has the types
+in its header instead, so numbers come back as numbers whatever they look like.
+`zsv.stringify` chooses the types from the values:
 
 ```dksh run
 var rows = [{name: "Ann", age: 31}, {name: "Bob", age: 27}]
@@ -735,11 +740,11 @@ print(people |> select(.name, .age) |> first(2) |> to("json"))
 2
 ["Cy"]
 [{"key":"Oslo","count":2},{"key":"Rome","count":1}]
-[{"name":"Ann","age":"31"},{"name":"Bob","age":"27"}]
+[{"name":"Ann","age":31},{"name":"Bob","age":27}]
 ```
 
-For numbers, use a zsv file or `map` to convert first: `sortBy(.age)` on CSV
-text sorts the digits as characters ("100" before "27").
+Numbers sort as numbers. With `{types: false}` the values are text and
+`sortBy(.age)` sorts the digits as characters ("100" before "27").
 
 ```dksh run
 var people = $(cat people.zsv |> from("zsv"))
@@ -1682,7 +1687,8 @@ zig 8081
 invalid JSON at character 1: expected a string key
 ```
 
-CSV and TSV give records whose values are all text (`from("csv")`). **ZSV** is
+CSV and TSV give records (`from("csv")`); a field that looks like a number or a
+boolean is read as one, and `from("csv", {types: false})` keeps text. **ZSV** is
 CSV that also says what the columns are, so numbers come back as numbers:
 
 ```dksh run
@@ -1706,8 +1712,7 @@ ZSV is plain CSV to any other tool. The names in the header carry the types, as
 in `score~f64`. More in the language reference, "zsv: CSV with types".
 
 Pick a format by who reads the file. People edit TOML and YAML. Programs
-exchange JSON. Spreadsheets read CSV. A script that reads CSV and needs numbers
-should convert with `int()` or `float()` or use ZSV.
+exchange JSON. Spreadsheets read CSV.
 
 ## Running programs
 

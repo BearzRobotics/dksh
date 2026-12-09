@@ -1,0 +1,30 @@
+[["int", "float", "bool", "string", "string"], ["int", "float", "bool", "string", "string"], ["string", "string", "string", "string", "string"]]
+{name: "ann", age: 30, score: 1.5, ok: true, zip: "007", note: "12"} {name: "bob", age: -4, score: 2000.0, ok: false, zip: "+5", note: "x"}
+{name: "ann", age: "30", score: "1.5", ok: "true", zip: "007", note: "12"}
+{a: 1, b: 2.5}
+{a: "1", b: "2.5"}
+{name: "ann", age: 30, note: "two
+lines"}
+{name: "bob", age: 4.5, note: "x"}
+{name: "cy", age: 7, note: "y"}
+{name: "ann", age: "30", note: "two
+lines"}
+{name: "bob", age: "4.5", note: "x"}
+{name: "cy", age: "7", note: "y"}
+3
+{count: 3, sum: 41.5, min: 4.5, max: 30, avg: 13.833333333333334}
+{name: "cy", age: 7, note: "y"}
+["bob", "cy"]
+["bob", "cy", "ann"]
+[{key: "two
+lines", count: 1}, {key: "x", count: 1}, {key: "y", count: 1}]
+1
+["name", "age", "note"]
+from("csv"): line 3: 1 fields where the first line has 2
+from("csv"): line 2: a quoted field is not closed
+from("csv"): line 1: two fields are named "a"
+from("csv"): types must be true or false
+from("csv"): unknown option "nope"; there is `types`
+from("json") takes no options
+{id: 1, name: "ann"}
+{id: 2, name: null}
