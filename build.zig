@@ -41,6 +41,8 @@ pub fn build(b: *std.Build) void {
     // copies profile.dksh to /etc/dksh/ and adds /usr/bin/dksh to /etc/shells.
     b.installFile("data/profile.dksh", "share/dksh/profile.dksh");
     b.installFile("data/dkshrc.dksh", "share/dksh/dkshrc.dksh");
+    b.installFile("data/dkshrc.d/README", "share/dksh/dkshrc.d/README");
+    b.installFile("data/dkshrc.d/example.dksh.disabled", "share/dksh/dkshrc.d/example.dksh.disabled");
     b.installFile("docs/dksh.1", "share/man/man1/dksh.1");
 
     const run = b.addRunArtifact(exe);

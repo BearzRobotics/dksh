@@ -810,7 +810,10 @@ pub fn spawnSource(ip: *Interp, cl: *const ast.CommandList, env: *Env, input: sy
         if (desc) |d| if (d.json_args == null) {
             desc = null;
         };
-        if (desc) |d| last.argv = structured.withJson(d, last.argv);
+        if (desc) |d| {
+            const bare = structured.withoutFormatting(last.argv[0], d, last.argv[1..]);
+            last.argv = structured.withJson(d, std.mem.concat(mem.gpa, []const u8, &.{ last.argv[0..1], bare }) catch @panic("out of memory"));
+        }
     }
 
     var in = input;

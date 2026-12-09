@@ -1,0 +1,3 @@
+# Rename this file to 10-colors.dksh to use it.
+# "+" changes only the entries given; the user's own "+" lines go on top.
+env.DKSH_COLORS = "+command=36:error=1;35"

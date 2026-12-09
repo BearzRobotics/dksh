@@ -1059,10 +1059,10 @@ fn complete_deploy(words, word) {
 .fi
 .SS Suggestions and colors
 .PP
-A grey suggestion from history follows the cursor. Command words are green when they resolve to a function, builtin or executable and red when they do not; stages after |> are magenta; keywords are blue, quoted text yellow, $variables cyan and comments grey. Both are off when NO_COLOR is set or TERM is dumb. DKSH_COLORS changes the colors.
+A grey suggestion from history follows the cursor. Command words are green when they resolve to a function, builtin or executable and red when they do not; stages after |> are magenta; keywords are blue, quoted text yellow, $variables cyan and comments grey. Both are off when NO_COLOR is set or TERM is dumb. DKSH_COLORS changes the colors; a value that starts with + changes or adds only the entries named.
 .SS The prompt
 .PP
-There are two ways to set the prompt, and they can be mixed. If a function named \fBprompt\fR is defined it wins; otherwise \fBPS1\fR is used; otherwise the default is user@host dir > (# instead of > for root).
+There are two ways to set the prompt, and they can be mixed. Whichever of a function named \fBprompt\fR and \fBPS1\fR was set last wins, so a system file sets a baseline and the user's own file overrides it; if neither is set otherwise the default is user@host dir > (# instead of > for root).
 .PP
 \fBPS1\fR and \fBPS2\fR are read from a global variable or from env, so a PS1 exported by a parent shell is honored. PS2 is the continuation prompt shown while a brace, quote or parenthesis is open (default "... "). Use single quotes so backslashes and $ reach the prompt code unchanged. Backslash escapes are expanded first, as in bash:
 .TP
@@ -1110,7 +1110,7 @@ env.PS1 = '[\e?] ${env.USER}@\eh $(git branch \-\-show\-current 2>/dev/null) > '
 .RE
 .fi
 .PP
-\fBterm.expandPrompt(template)\fR returns what PS1 would show for a template; use it inside a prompt function or to preview a prompt. A function named \fBprecmd\fR, if defined, runs before every prompt, like bash's PROMPT_COMMAND. A function named \fBpreexec\fR(cmd), if defined, runs right after Enter and before the command starts, with the exact line typed (a multi\-line command is one string); it does not run for empty lines or for commands run inside scripts or functions, and an error in it is reported without stopping the command. Together they can time commands:
+\fBterm.expandPrompt(template)\fR returns what PS1 would show for a template; use it inside a prompt function or to preview a prompt. A function named \fBprecmd\fR, if defined, runs before every prompt, like bash's PROMPT_COMMAND; so do all functions named precmd_... in name order (precmd_10_title, precmd_50_timer), which lets a system file and the user each have one. A function with the same name replaces the earlier one. preexec_... likewise. A function named \fBpreexec\fR(cmd), if defined, runs right after Enter and before the command starts, with the exact line typed (a multi\-line command is one string); it does not run for empty lines or for commands run inside scripts or functions, and an error in it is reported without stopping the command. Together they can time commands:
 .PP
 .nf
 .RS 4
@@ -1142,7 +1142,7 @@ Read by login shells.
 \fB/etc/dksh/dkshrc.dksh, $XDG_CONFIG_HOME/dksh/dkshrc.dksh\fR
 Read by interactive shells.
 .PP
-Scripts read none of these. dksh never reads /etc/profile, which is sh syntax. XDG_CONFIG_HOME defaults to ~/.config. There are no aliases; define functions instead (fn ll(dir = ".") { ls \-la $dir }).
+The order is the system's profile and the user's profile (login shells), then /etc/dksh/dkshrc.dksh, every *.dksh file in /etc/dksh/dkshrc.d/ in name order (a file with a mistake is reported and skipped), and the user's dkshrc.dksh, so the user's settings win. DKSH_SYSCONFDIR names another directory in place of /etc/dksh. Scripts read none of these. dksh never reads /etc/profile, which is sh syntax. XDG_CONFIG_HOME defaults to ~/.config. There are no aliases; define functions instead (fn ll(dir = ".") { ls \-la $dir }).
 .SH JOB CONTROL
 .PP
 Every pipeline runs in its own process group and the foreground job owns the terminal. Ctrl\-C ends the command typed at the prompt, with any loop or function around the running program, not the shell; defer and finally run, catch does not take it, and a trap on INT takes it instead. Ctrl\-Z stops the foreground job; inside a loop that is only the program then running, and the loop goes on. jobs lists jobs, fg and bg resume one (the most recent, or %n), wait waits, disown forgets one, and kill %n signals one. When a background job finishes the shell reports it before the next prompt. In scripts job control is off: Ctrl\-C ends the script, and & just runs in the background.
@@ -1202,6 +1202,9 @@ Login startup files.
 \fB/etc/dksh/dkshrc.dksh, $XDG_CONFIG_HOME/dksh/dkshrc.dksh\fR
 Interactive startup files.
 .TP
+\fB/etc/dksh/dkshrc.d/*.dksh\fR
+Run in name order by /etc/dksh/dkshrc.dksh, before the user's own file.
+.TP
 \fB$XDG_STATE_HOME/dksh/history\fR
 Command history, shared between sessions (default ~/.local/state/dksh/history).
 .TP
@@ -1225,7 +1228,10 @@ The prompt templates and the number of directories \ew keeps; see The prompt.
 Colors are disabled everywhere (the prompt line, messages, tables) if NO_COLOR is set and not empty, or if TERM is dumb; an empty NO_COLOR counts as unset. Colors in error messages are also disabled if standard error is not a terminal.
 .TP
 \fBDKSH_COLORS\fR
-Colors to use, like LS_COLORS: name=numbers items separated by colons, such as command=32:stage=35:error=1;31. Names: command, stage, missing, keyword, string, variable, comment, suggestion, error, warning, location, heading, directory, link. Only digits and ; are accepted; an empty value means no color. NO_COLOR turns all of it off.
+Colors to use, like LS_COLORS: name=numbers items separated by colons, such as command=32:stage=35:error=1;31. Names: command, stage, missing, keyword, string, variable, comment, suggestion, error, warning, location, heading, directory, link. Only digits and ; are accepted; an empty value means no color. A value that starts with + keeps the entries already set and changes or adds the ones named (env.DKSH_COLORS = "+command=33"); any other value replaces them. NO_COLOR turns all of it off.
+.TP
+\fBDKSH_SYSCONFDIR\fR
+The directory of the system startup files, instead of /etc/dksh.
 .TP
 \fBDKSH_TERM_LEVEL\fR
 screen or text: do no more than that with the terminal.

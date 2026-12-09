@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The system sets a baseline, your files tune it:** your settings win over `/etc/dksh`, in every case. Whichever of `PS1` and `fn prompt()` was set last is the prompt (before, `prompt()` always won, so a system `prompt()` could not be overridden by a user's `PS1`); `PS2` likewise. `DKSH_COLORS = "+command=33"` changes or adds only the entries named, a plain value replaces them all. `precmd` and `preexec` also run every `precmd_...` and `preexec_...` function in name order, so a system file and your own can each have one. Documented in docs/shell.md, "System baseline, your tuning".
+- **`/etc/dksh/dkshrc.d/`:** the installed `dkshrc.dksh` runs every `*.dksh` there in name order, before your own file. A file with a mistake is named and skipped. `DKSH_SYSCONFDIR` points the system files somewhere else. The folder installs to `share/dksh/dkshrc.d/` with a README and an example.
+- **`df -h |> ...` in a script works with util-core's `df`:** a command that starts a `|>` chain now drops the pure formatting options (`-h`, `--human-readable`, and `-H -k -m -P -B` where a description lists them to drop), as the prompt does. `-T`, `-i` and `--output`, which change the fields, are never dropped: the program's own error is right.
+- Wording: util-core 0.5.0 (23 descriptions) and util-unix 0.7.0 (6) are released; they install to `PREFIX/share/structured/`.
+
 - **A variable that hides a group is reported before anything runs (E0123):** `var path = "x"` followed by `path.base(...)` gave an error only when that line ran, after earlier commands had. It is now a warning where `path.base` is written, in a run, `-n` and the language server. A warning, not an error: names such as `path`, `time` and `json` are natural names for variables, and a variable that is a map may have that field.
 - **Three messages say what is wrong:** a map as a switch arm (`1 => {a: 1}`, E0124: write `({a: 1})`), several statements in `$( )` (`$(a; b)`, E0125: put them in a function), and a bare number as a command (`{ 5 }` in a block arm: "`5` is a number, not a command").
 

@@ -13,6 +13,8 @@ const signals = @import("signals.zig");
 const prompts = @import("prompt.zig");
 const interp_mod = @import("interp.zig");
 const Interp = interp_mod.Interp;
+const value_mod = @import("value.zig");
+const Value = value_mod.Value;
 
 fn envStr(ip: *Interp, name: []const u8) ?[]const u8 {
     const v = ip.env_map.get(name) orelse return null;
@@ -22,6 +24,39 @@ fn envStr(ip: *Interp, name: []const u8) ?[]const u8 {
 fn configDir(ip: *Interp) []const u8 {
     if (envStr(ip, "XDG_CONFIG_HOME")) |d| return mem.print("{s}/dksh", .{d});
     return mem.print("{s}/.config/dksh", .{envStr(ip, "HOME") orelse ""});
+}
+
+/// Where the system's files are: `/etc/dksh`, or `DKSH_SYSCONFDIR` (for tests
+/// and for a packager who keeps them elsewhere).
+/// Run the hook `name` and then every function called `name_...`, in name order,
+/// so that a system file and the user's own file can each have one: the system's
+/// `precmd_10_title`, the user's `precmd_50_timer`, or just `precmd`. Errors
+/// are reported and never stop the rest.
+fn runHooks(ip: *Interp, name: []const u8, args: []const Value) void {
+    var chained: std.ArrayList([]const u8) = .empty;
+    for (ip.globals.entries()) |e| {
+        if (e.slot.value != .func) continue;
+        if (e.name.len > name.len + 1 and std.mem.startsWith(u8, e.name, name) and e.name[name.len] == '_') chained.append(mem.gpa, e.name) catch return;
+    }
+    std.mem.sort([]const u8, chained.items, {}, struct {
+        fn less(_: void, a: []const u8, b: []const u8) bool {
+            return std.mem.lessThan(u8, a, b);
+        }
+    }.less);
+    if (ip.globals.lookup(name)) |slot| if (slot.value == .func) callHook(ip, slot.value.func, args);
+    for (chained.items) |n| {
+        if (ip.globals.lookup(n)) |slot| if (slot.value == .func) callHook(ip, slot.value.func, args);
+    }
+}
+
+fn callHook(ip: *Interp, f: *value_mod.Func, args: []const Value) void {
+    _ = ip.callFunc(f, null, args, .{}) catch |e| {
+        if (e == error.Raise) ip.report();
+    };
+}
+
+fn systemDir(ip: *Interp) []const u8 {
+    return envStr(ip, "DKSH_SYSCONFDIR") orelse "/etc/dksh";
 }
 
 fn stateDir(ip: *Interp) []const u8 {
@@ -46,18 +81,19 @@ fn defaultPrompt(ip: *Interp) []const u8 {
     return mem.print("{s}@{s} {s} {c} ", .{ user, host, shown, @as(u8, if (uid == 0) '#' else '>') });
 }
 
-/// The text of the `prompt` function, or the default.
+/// The prompt: the `prompt` function, `PS1` or the default, whichever was set last.
 fn promptText(ip: *Interp) []const u8 {
-    if (ip.globals.lookup("prompt")) |slot| {
-        if (slot.value == .func) {
-            const r = ip.callFunc(slot.value.func, null, &.{}, .{}) catch |e| {
+    switch (prompts.choice(ip)) {
+        .function => |f| {
+            const r = ip.callFunc(f, null, &.{}, .{}) catch |e| {
                 if (e == error.Raise) ip.report();
                 return defaultPrompt(ip);
             };
             if (r == .str) return r.str;
-        }
+        },
+        .template => |t| return prompts.render(ip, t),
+        .none => {},
     }
-    if (prompts.template(ip, "PS1")) |t| return prompts.render(ip, t);
     return defaultPrompt(ip);
 }
 
@@ -226,7 +262,7 @@ fn completeHook(ctx: *anyopaque, text: []const u8, cursor: usize) ?editor.Comple
 /// Login shells read the profile files first, whether they then run a
 /// command, a script or the prompt (`su - user -c cmd`, `sudo -i cmd`).
 pub fn sourceProfiles(ip: *Interp) void {
-    sourceIfExists(ip, "/etc/dksh/profile.dksh");
+    sourceIfExists(ip, mem.print("{s}/profile.dksh", .{systemDir(ip)}));
     sourceIfExists(ip, mem.print("{s}/profile.dksh", .{configDir(ip)}));
 }
 
@@ -245,7 +281,7 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
 
     // Login profiles were already read by main (for every mode).
     _ = login;
-    sourceIfExists(ip, "/etc/dksh/dkshrc.dksh");
+    sourceIfExists(ip, mem.print("{s}/dkshrc.dksh", .{systemDir(ip)}));
     sourceIfExists(ip, mem.print("{s}/dkshrc.dksh", .{configDir(ip)}));
 
     editor.loadHistory(mem.print("{s}/history", .{stateDir(ip)}));
@@ -265,13 +301,7 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         jobs.reapAndReport();
         ctx.known = .empty; // PATH may have changed since the last command
         // `precmd()` runs before every prompt, like bash's PROMPT_COMMAND.
-        if (ip.globals.lookup("precmd")) |slot| {
-            if (slot.value == .func) {
-                _ = ip.callFunc(slot.value.func, null, &.{}, .{}) catch |e| {
-                    if (e == error.Raise) ip.report();
-                };
-            }
-        }
+        runHooks(ip, "precmd", &.{});
         const prompt = promptText(ip);
         // A Ctrl-C from before this line is not about it.
         signals.clearInterrupt();
@@ -286,13 +316,7 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         ip.cmd_number += 1;
         // `preexec(cmd)` sees the line just before it runs. Its errors are
         // reported but never stop the command.
-        if (ip.globals.lookup("preexec")) |slot| {
-            if (slot.value == .func) {
-                _ = ip.callFunc(slot.value.func, null, &.{.{ .str = mem.dupe(line) }}, .{}) catch |e| {
-                    if (e == error.Raise) ip.report();
-                };
-            }
-        }
+        runHooks(ip, "preexec", &.{.{ .str = mem.dupe(line) }});
         signals.clearInterrupt();
         ip.interrupting = false;
         const st = ip.runSource("<stdin>", mem.dupe(line), ip.globals);

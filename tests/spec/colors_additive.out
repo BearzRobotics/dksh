@@ -1,0 +1,4 @@
+command=32:stage=35:command=33
+command=32:stage=35:command=33:missing=31:error=1;35
+keyword=34
+string=33

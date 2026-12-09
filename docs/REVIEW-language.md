@@ -20,7 +20,7 @@ The owner confirmed it the same day: a program with `--json` gives
 nushell/pwsh formatting. The programs are known from description files, which
 carry the `--json` and `--json-in` options, and this is to be documented.
 
-util-core has built these (`features` worktree, unreleased;
+util-core 0.5.0 (and util-unix 0.7.0) ship these, installed to `PREFIX/share/structured/` (was the `features` worktree;
 `data/structured/README.md` is the reference). It differs from the shape in
 `PLAN-structured-pipeline.md`:
 

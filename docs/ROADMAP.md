@@ -58,8 +58,9 @@ Second wave of stages.
 
 - kitty-zig: dksh uses 0.2.0, which covers the whole protocol.
 - terminfo and `term.level()` were added after phase 12 as well.
-- Description files: util-core has them on an unreleased branch; util-unix has
-  none yet. dksh reads format version 1, with optional keys added after 0.5.0
+- Description files: util-core 0.5.0 ships 23 and util-unix 0.7.0 ships 6
+  (`chgrp chmod chown id uname who`), installed to `PREFIX/share/structured/`.
+  dksh reads format version 1, with optional keys added after 0.5.0
   (`records_key`, `subcommands`, `value_options`, `no_json_options`,
   `table_operands`, `prompt`), and ships its own for some system tools.
 
@@ -117,5 +118,7 @@ found in the shell itself, seven things. All are fixed on branch `seven`:
 - A variable that hides a group is reported where the group's function is used,
   before anything runs (E0123). Not an error: `path`, `time` and `json` are
   natural names, and a map may have such a field.
+- Layering (also on branch `seven`): the last of `PS1` and `prompt()` wins, `DKSH_COLORS` takes a `+` form, `/etc/dksh/dkshrc.d/`, chained `precmd_...`/`preexec_...` hooks, and the pure formatting options dropped before `|>`.
+  Not done: `complete_NAME` functions still replace each other (a user's takes the system's place).
 - A map as a switch arm (E0124), several statements in `$( )` (E0125) and a bare
   number as a command now say what is wrong.

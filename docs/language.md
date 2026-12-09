@@ -1188,6 +1188,13 @@ You get the program's own output instead:
 description lists `table_options` or `table_drop_options`. A program shown as a table cannot be
 stopped with Ctrl-Z.
 
+A command that starts a `|>` chain (`df -h |> where(...)`, in a script too) drops
+the pure formatting options on that list (`-h`, `--human-readable`, and `-H`, `-k`,
+`-m`, `-P`, `-B` where a description lists them) before it asks for JSON, because a
+program such as util-core's `df` refuses `--json` together with them and the chain
+sees plain numbers anyway. Options that change which fields or rows there are, such
+as `-i`, `-T` and `--output`, are never dropped: the program's own error is right.
+
 In a table, sizes are in K, M, G (powers of 1024) and times are local; the
 values given to `|>` are the plain numbers. A missing value is `-`, control
 characters are escaped, `"total": true` rows come last under a line, and
@@ -1249,8 +1256,8 @@ described. A file that identifies the program and gives no `json_args`,
 
 Other keys are ignored. The program must write one JSON object per line or one
 array, or an object holding the array (`records_key`). Relative directories are
-skipped, so a file in the current directory is never used. util-core installs
-descriptions for its commands.
+skipped, so a file in the current directory is never used. util-core (0.5.0 and later) and
+util-unix (0.7.0 and later) install descriptions for their commands.
 
 #### Descriptions that come with dksh
 
