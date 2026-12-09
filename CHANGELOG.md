@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: names from a `source`d file could not be used in expressions or
+  assigned to by a script, only at the prompt.
 - **Changed: a function whose failure is looked at ends at the failing
   command.** In `f || x`, `f && x`, `! f`, `if f { }`, `while f { }`,
   `status(f)` and `capture(f)`, a command failing inside `f` ends `f` with that

@@ -515,7 +515,7 @@ Change directory. No argument means $HOME; \- means the previous directory. Sets
 Exit with status n (default: the last status).
 .TP
 \fBsource file\fR
-Run a file in the current global scope.
+Run a file in the current global scope; also written . file. Its functions, variables and classes can be used afterwards. The check before a script runs cannot see them, so after a source, and in the functions of a script that has one, an undeclared name is reported only when it runs.
 .TP
 \fBjobs, fg [%n], bg [%n], wait [%n], disown [%n]\fR
 Job control; see JOB CONTROL.

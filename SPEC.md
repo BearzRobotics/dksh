@@ -678,6 +678,10 @@ These run inside the shell process, because they change its state:
 `command` (`command NAME ...` skips functions; `-v` and `-V` say what NAME is),
 `umask`, `ulimit`, `edit` and `help`.
 
+`source FILE` (or `. FILE`) runs a file in the global scope. In a program that
+uses it, an undeclared name or assignment after a `source`, or inside a
+function, is left to be reported when it runs.
+
 Before `|>`, `jobs`, `history` and `type` give records: `id`, `pid`, `state`,
 `status`, `command`; `index`, `command`, `time`, `dir`, `status`; and `name`,
 `kind`, `path`. The history file keeps each command's time, folder and exit

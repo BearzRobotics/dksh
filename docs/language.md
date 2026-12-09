@@ -1358,6 +1358,21 @@ type ls cd greet           # ls is /usr/bin/ls ; cd is a builtin ; greet is a fu
 umask 027
 ```
 
+What `source` reads becomes part of the script, as with `. .\file` in pwsh:
+its functions, variables and classes can be used afterwards.
+
+```dksh
+writeFile("lib.dksh", "var count = 1\nfn add(a, b) { return a + b }")
+source lib.dksh
+count += 1
+print(add(count, 1))       # 3
+```
+
+The check before a script runs cannot know what the file holds. So after a
+`source`, and inside the functions of a script that has one, a name the script
+never declares is only reported when the line runs. Use `import` and `pub` to
+keep names apart and checked.
+
 Resolution order for the first word: user function, then built-in command,
 then an executable found in `PATH` (or the path given if it contains `/`).
 `command` skips the first step, so a function can wrap a command of its own

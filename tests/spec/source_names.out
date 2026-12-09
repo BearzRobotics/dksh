@@ -1,0 +1,6 @@
+3 1
+5 80 9 6
+hi
+C
+undefined variable `nosuch`
+`other` is not declared; use `var other = ...`

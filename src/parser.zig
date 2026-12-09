@@ -54,6 +54,9 @@ pub const Parser = struct {
     /// The function body being parsed.
     func: struct { active: bool = false, yields: bool = false, value_return: ?usize = null } = .{},
     subshells: u32 = 0,
+    /// A `source` command has been passed, so names this file never declares
+    /// may exist when it runs.
+    sourced: bool = false,
     /// Loops around this point, up to the function or `defer` boundary.
     loops: u32 = 0,
     labels: std.ArrayList([]const u8) = .empty,
@@ -489,6 +492,8 @@ pub const Parser = struct {
                 for ([_][]const u8{ "||=", "&&=", "**=", ":=" }) |op| {
                     if (std.mem.startsWith(u8, p.src[q..], op)) return p.fail(q, "dksh has no `{s}` operator", .{op});
                 }
+            } else if (p.sourced and !isKeyword(id) and p.assignsInto(id)) {
+                return p.parseAssignOrCall();
             } else if (!isKeyword(id)) {
                 // `x = 5` with x undeclared must not silently become a command.
                 var q = p.pos + id.len;
@@ -520,6 +525,34 @@ pub const Parser = struct {
         const cl = try p.parseCommandList(false);
         if (p.atValuePipe()) return p.parseShow(start, try p.commandSource(cl, null));
         return .{ .span = cl.span, .kind = .{ .command = cl } };
+    }
+
+    /// Does `name`, here, start an assignment, or a call on a member of it?
+    /// Used after `source`, when `name` need not be declared in this file.
+    fn assignsInto(p: *Parser, name: []const u8) bool {
+        var q = p.pos + name.len;
+        var chained = false;
+        while (q < p.src.len) {
+            if (p.src[q] == '.' and q + 1 < p.src.len and isIdentStart(p.src[q + 1])) {
+                q += 2;
+                while (q < p.src.len and (std.ascii.isAlphanumeric(p.src[q]) or p.src[q] == '_')) q += 1;
+            } else if (p.src[q] == '[') {
+                const end = std.mem.indexOfAnyPos(u8, p.src, q, "]\n") orelse return false;
+                if (p.src[end] != ']') return false;
+                q = end + 1;
+            } else break;
+            chained = true;
+        }
+        if (chained and q < p.src.len and p.src[q] == '(') return true;
+        while (q < p.src.len and (p.src[q] == ' ' or p.src[q] == '\t')) q += 1;
+        if (q + 1 >= p.src.len) return false;
+        const c = p.src[q];
+        const c1 = p.src[q + 1];
+        // `NAME=value command` stays a command.
+        if (!chained and c == '=' and q == p.pos + name.len and std.mem.indexOfScalar(u8, " \t\r\n;", c1) == null) return false;
+        return (c == '=' and c1 != '=' and c1 != '~') or
+            ((c == '+' or c == '-' or c == '*' or c == '/' or c == '%') and c1 == '=') or
+            isBitAssign(p.src[q..]);
     }
 
     /// Is `|>` next, here or at the start of a following line?
@@ -1596,6 +1629,7 @@ pub const Parser = struct {
             if (p.eof()) return p.fail(p.pos, "unexpected end of input, expected a command", .{});
             return p.fail(p.pos, "expected a command", .{});
         }
+        if (words.items.len > 0 and isSourceWord(words.items[0])) p.sourced = true;
         return .{ .span = p.span(start), .words = words.items, .redirs = redirs.items, .assigns = assigns.items };
     }
 
@@ -1647,6 +1681,12 @@ pub const Parser = struct {
         }
         out.append(mem.gpa, .{ .kind = kind, .target = target, .span = p.span(start) }) catch oom();
         return true;
+    }
+
+    pub fn isSourceWord(w: ast.Word) bool {
+        if (w.parts.len != 1 or w.parts[0] != .text) return false;
+        const t = w.parts[0].text.s;
+        return std.mem.eql(u8, t, "source") or std.mem.eql(u8, t, ".");
     }
 
     fn isWordEnd(c: u8) bool {

@@ -50,6 +50,11 @@ const Resolver = struct {
     in_method: bool = false,
     /// Names assigned anywhere, found by a first pass: their type is not known.
     assigned: *std.StringHashMapUnmanaged(void),
+    /// The program runs `source` somewhere (also found by the first pass), and
+    /// whether this pass has gone by one. From there on, and in any function
+    /// of such a program, an unknown name may come from the file read.
+    sources: *bool,
+    source_seen: bool = false,
 
     fn oom() noreturn {
         @panic("out of memory");
@@ -419,6 +424,10 @@ const Resolver = struct {
 
     fn pipeline(r: *Resolver, p: ast.Pipeline) void {
         for (p.cmds) |c| {
+            if (c.words.len > 0 and @import("parser.zig").Parser.isSourceWord(c.words[0])) {
+                r.sources.* = true;
+                r.source_seen = true;
+            }
             r.habits(c);
             for (c.words) |w| r.word(w);
             for (c.redirs) |rd| if (rd.target) |t| r.word(t);
@@ -445,7 +454,7 @@ const Resolver = struct {
             .ident => |name| {
                 if (std.mem.eql(u8, name, "super") or std.mem.eql(u8, name, "self")) {
                     if (!r.in_method) r.err(e.span, "`{s}` is only valid inside a method", .{name});
-                } else if (!r.known(name)) {
+                } else if (!r.known(name) and !(r.sources.* and (r.source_seen or r.fn_depth > 0))) {
                     if (builtins.renamed(name)) |new| {
                         r.err(e.span, "`{s}` is now `{s}`", .{ name, new });
                         r.mark(.renamed_function, mem.print("write `{s}`", .{new}));
@@ -531,12 +540,13 @@ const Resolver = struct {
 pub fn resolve(stmts: []const Stmt) []const Diag {
     // The first pass only finds which names are assigned.
     var assigned: std.StringHashMapUnmanaged(void) = .empty;
-    _ = pass(stmts, &assigned);
-    return pass(stmts, &assigned);
+    var sources = false;
+    _ = pass(stmts, &assigned, &sources);
+    return pass(stmts, &assigned, &sources);
 }
 
-fn pass(stmts: []const Stmt, assigned: *std.StringHashMapUnmanaged(void)) []const Diag {
-    var r: Resolver = .{ .assigned = assigned };
+fn pass(stmts: []const Stmt, assigned: *std.StringHashMapUnmanaged(void), sources: *bool) []const Diag {
+    var r: Resolver = .{ .assigned = assigned, .sources = sources };
     // The implicit globals every program starts with.
     var base: Scope = .{};
     base.visible.put(mem.gpa, "env", {}) catch @panic("out of memory");

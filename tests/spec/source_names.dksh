@@ -1,0 +1,20 @@
+# Names from a sourced file are usable by a script that sources it.
+var dir = $(mktemp -d)
+cd $dir
+writeFile("lib.dksh", "var count = 1\nvar cfg = {\"port\": 1}\nvar items = [1]\nfn add(a, b) { return a + b }\nclass Base { fn hi() { print(\"hi\") } }\n")
+
+# Used inside a function declared before the file is read.
+fn later() { return add(count, 1) }
+
+source lib.dksh
+print(add(1, 2), count)
+count = 2
+count += 3
+cfg.port = 80
+items[0] = 9
+print(count, cfg.port, items[0], later())
+Base().hi()
+LANG=C printenv LANG
+try { print(nosuch) } catch (e) { print(e.message) }
+try { other = 1 } catch (e) { print(e.message) }
+rm -r $dir
