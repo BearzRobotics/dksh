@@ -306,8 +306,9 @@ follows the cursor in grey; Right, End or Ctrl-E accepts it.
 | `$variables` | cyan |
 | comments | grey |
 
-Error messages, warnings and tables are colored too. `NO_COLOR` (any value)
-or `TERM=dumb` turns every color off, and `NO_COLOR` wins over `DKSH_COLORS`.
+Error messages, warnings and tables are colored too. `NO_COLOR` set to
+something (at the prompt, to anything at all) or `TERM=dumb` turns every color
+off, and `NO_COLOR` wins over `DKSH_COLORS`.
 
 `DKSH_COLORS` changes the colors, the way `LS_COLORS` does for `ls`:
 
@@ -632,11 +633,11 @@ and the example fixed. These habits are caught, with the fix:
 | `x=1` | declare it: `var x = 1` |
 | `read x` | `var x = input("prompt")` |
 | `echo $((1 + 2))` | use `${1 + 2}` |
-| `cmd >&2` | `printErr` or `2>&1` |
+| `cmd >&2` | `printErr("...")`; `2>&1` is the only descriptor copy |
 | `cat <<EOF` | a multi-line string and `<<<` |
 | `if ...; then` | braces: `if (...) { }` |
 | `// comment` | comments start with `#` |
-| `cmd \|\| error("x")` | `\|\|` takes a command, not a call |
+| `make \|\| ok = false` | an assignment cannot follow `\|\|`; write `if ! make { ok = false }` |
 | `if n > 3 {` | a warning: this writes a file named `3`; write `if (n > 3) {` |
 
 **Warnings** do not stop anything. Backticks, an unquoted `$1`, and
@@ -945,7 +946,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `TZ` | the time zone for `time` functions (otherwise `/etc/localtime`) |
 | `PWD`, `OLDPWD` | set by `cd`; `cd -` uses `OLDPWD` |
 | `PS1`, `PS2`, `PROMPT_DIRTRIM` | the prompt (see [The prompt](#the-prompt)) |
-| `NO_COLOR` | any value: no colors anywhere |
+| `NO_COLOR` | no colors anywhere. At the prompt any value does it, even an empty one; in messages and tables an empty value is ignored |
 | `DKSH_COLORS` | colors, as `name=SGR:name=SGR` |
 | `DKSH_TABLES` | `off`: no tables at the prompt |
 | `DKSH_TERM_LEVEL` | `screen` or `text`: lower the terminal level |
@@ -1038,7 +1039,7 @@ work in dksh. These do not, because they are `sh`-only syntax:
 | Written by a tool or by habit | In dksh |
 |---|---|
 | `export VAR=value` | `env.VAR = "value"` |
-| `cmd >&2` | `cmd 2>&1`, or `printErr(...)` |
+| `echo msg >&2` | `printErr("msg")`; for a program, `sh -c 'cmd >&2'`. The only descriptor copy is `2>&1` |
 | `$((1 + 2))` | `${1 + 2}` |
 | `${var:-default}` | `${env.var orelse "default"}` |
 | `[[ ... ]]` | `[ ... ]`, `test`, or an expression such as `isFile("x")` |

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Documentation read through by hand and corrected:** the list of names a variable may not take, `print (x)`, the error texts, division by zero on floats, `trap` signals, `$( )` limits, `NO_COLOR`, `>&2`, nesting limits, and a complete example in `docs/language.md` that failed because a loop variable hid the `path` group.
 - **Arrow functions can have a `{ }` block as their body:** `trap("INT", sig => { cleanup() })`. A `{` after `=>` is a map when it is empty or starts with a key and a colon, as before; anything else is a block, which gives a value with `return`.
 - **`identify` is optional in a description file.** Without it nothing is checked against `--help`; the files shipped with dksh keep it (a test checks). A description file that cannot be read now says so, once, like one with a mistake in it.
 - **A line that starts with a variable now says so:** `x + 1`, `x == 1`, `x * 2` and `x` alone say that `x` is a variable and what to write (`print(x + 1)`, `x = x + 1`); `x[0]` and `x.a` as statements say to use `print`.

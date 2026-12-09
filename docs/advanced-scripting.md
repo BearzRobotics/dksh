@@ -1546,9 +1546,9 @@ error[E0116]: `var` cannot follow `&&` or `||`, which join commands and calls; w
 | `var out = ls \| wc -l` | the right side is an expression | `var out = $(ls \| wc -l)` |
 | `a \|\| b` for a default | `\|\|` is for bools | `a orelse b` |
 | `echo $list` | a list is not one word | `echo @list` |
-| `cmd \|\| print("x")` | the right side is a command | `cmd \|\| echo x` |
+| `make \|\| ok = false` | an assignment cannot follow `\|\|` (E0116) | `if ! make { ok = false }` |
 | `x + 1` as a statement | a name first means a command | `var y = x + 1` |
-| `print (x)` with a space | a command named `print` | `print(x)` |
+| `print (x)` with a space | `print` is read as a command: a syntax error | `print(x)` |
 | `export X=1` | no such command | `env.X = "1"` |
 | `$?`, `$1`, `$@` | not in dksh | `status(cmd)`, `args[0]`, `args` |
 | `a \|> f \| sort` | a `\|>` chain cannot continue with `\|` | `a \|> f \|> sort` |

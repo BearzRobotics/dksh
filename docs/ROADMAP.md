@@ -100,3 +100,26 @@ assignment to a constant before anything runs; `x + 1` as a statement has a
 hint; `identify` is optional in a description file; arrow functions may have a
 `{ }` block body (`sig => { ... }`). `docs/language.md` was checked against the
 built binary: every example runs and every function in its tables has a help entry.
+
+## After reading language.md by hand
+
+The prose of `docs/language.md` was read line by line on 2026-12-09, every
+statement of behaviour tried against the shell, and `shell.md` and
+`advanced-scripting.md` checked against it. The text is corrected. What it
+found in the shell itself, left for the owner:
+
+- `var if = 1` and `var true = 1` are accepted; only a use of the name fails.
+  A declaration with a keyword as its name should be an error.
+- `print (x)` (a space before the parenthesis) says "unexpected ')'" with no
+  hint about the space.
+- `print(obj)` and `"${obj}"` ignore a class's `toString()`; only `str(obj)`
+  calls it.
+- `trap(15, fn)` rejects an int (`"15"` works), while `kill(pid, 15)` takes one.
+- An empty `NO_COLOR` turns colors off at the prompt but not in messages and
+  tables; the convention is to ignore an empty one.
+- `for (path in ...)` hides the `path` group: `-n` warns, but the script only
+  fails when it first uses `path.base`, after earlier commands have run. It could
+  be an error at check time.
+- A `{a: 1}` as a `switch` arm gives "unclosed '{'", a block arm that ends in a
+  value gives "command not found: 5", and `$(a; b)` gives "expected ')'", none
+  saying what is wrong.

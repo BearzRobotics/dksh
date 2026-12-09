@@ -108,10 +108,11 @@ if (a < b) { print("block") } print("no separator needed after }")
   `while`, `for`, `fn`, `class`, `enum`, `switch`, `try`) needs no separator
   before the next.
 - Names are letters, digits and `_`, not starting with a digit.
-- Reserved words: `var const if else while for in fn class extends return
-  break continue try catch finally import as subshell yield enum switch defer
-  true false null`. (`pub`, `test` and `orelse` are special only where the
-  grammar expects them.)
+- Keywords that cannot be used as a name: `var const if while for fn class
+  return break continue try import subshell yield enum switch defer`. `true`,
+  `false` and `null` are literals. The words `else in extends catch finally as
+  pub test orelse` are special only where the grammar expects them, so they
+  are allowed as names.
 - Source is UTF-8. A NUL byte in a script is an error.
 
 ---
@@ -156,15 +157,16 @@ Because scoping is lexical, dksh knows which names are variables. Assigning
 to a name that was never declared is an error, never a command named `x`:
 
 ```
-error: `total` is not declared; use `var total = 5`
+error[E0003]: `total` is not declared; use `var total = 5`
  --> script.dksh:2:1
   |
 2 | total = 5
   | ^
+more: dksh --explain E0003
 ```
 
-A function call must have **no space** before the `(`. `print (x)` is a
-command named `print` with the argument `(x)`.
+A function call must have **no space** before the `(`. `print (x)` is read as
+the command `print` followed by a `(`, which is a syntax error.
 
 ### Moving between the modes
 
@@ -214,9 +216,9 @@ for (i in [1, 2, 3]) {
     test $i -eq 3 && break
     print(i)                                  # 1
 }
-fn first_line(path) {
-    test -f $path || return null              # a failed test leaves the function
-    return readLines(path)
+fn first_line(file) {
+    test -f $file || return null              # a failed test leaves the function
+    return readLines(file)
 }
 test -d /nowhere || print("no such folder")   # a call handles the failure
 ```
@@ -249,7 +251,7 @@ print(count_of)                           # 2
 | `var out = ls \| wc -l` | error: `ls` is not a variable | `var out = $(ls \| wc -l)` |
 | `var d = a \|\| "vi"` | error: `\|\|` needs bools | `var d = a orelse "vi"` |
 | `make \|\| ok = false` | error: an assignment cannot follow `\|\|` | `if ! make { ok = false }` |
-| `print (x)` | runs a command named `print` | `print(x)` |
+| `print (x)` | syntax error: `print` is read as a command | `print(x)` |
 | `a \|> f \| sort` | error: a `\|>` chain cannot continue with `\|` | `a \|> f \|> sort` |
 
 ---
@@ -297,11 +299,13 @@ print(bool(""), bool("x"), bool(0), bool([]))   # false true false false
 `bool(v)` or a comparison:
 
 ```
-error: condition must be a bool, got int
+error[E0009]: condition must be a bool, got int
  --> script.dksh:1:5
   |
 1 | if (1) { print("yes") }
   |     ^
+help: compare it, such as `!= 0`
+more: dksh --explain E0009
 ```
 
 **Equality:** `==` compares numbers by value (`1 == 1.0`), strings by
@@ -499,8 +503,9 @@ print("x" in ["x", "y"], "k" in {k: 1}, "ell" in "hello")  # true true true
 ```
 
 - `+` joins strings and arrays, and adds numbers.
-- `/` on two ints is integer division (truncating); dividing by zero is an
-  error. `%` is the remainder with the sign of the left side.
+- `/` on two ints is integer division (truncating); `/` and `%` by integer
+  zero are errors. With a float, dividing by zero gives `inf`, `-inf` or `nan`.
+  `%` is the remainder with the sign of the left side.
 - `&&` and `||` short-circuit and need bools.
 - `in` tests membership in an array, a key in a map, a substring in a string.
 - `=~` matches a string against a regex: `line =~ '^\s*#'`. The right side
@@ -576,11 +581,12 @@ elements.
 Index errors are loud:
 
 ```
-error: index 3 out of range (length 3)
+error[E0013]: index 3 out of range (length 3)
  --> script.dksh:2:9
   |
 2 | print(a[3])
   |         ^
+more: dksh --explain E0013
 ```
 
 ---
@@ -625,6 +631,8 @@ error[E0004]: command not found: grpe
   |
 1 | if grpe -q x /etc/passwd { print("x") }
   |    ^^^^
+help: there is a command with a similar name: `grep`
+more: dksh --explain E0004
 ```
 
 `2>/dev/null` on the command silences it. To ask whether a program is there,
@@ -795,7 +803,7 @@ var label = n => {
 ```
 
 **A `{` after `=>` is a map if it is empty or starts with a key and a colon**
-(`{a: 1}`, `{"a": 1}`, `{1: 2}`): `x => {name: x}` returns a map, and so does
+(`{a: 1}`, `{"a": 1}`): `x => {name: x}` returns a map, and so does
 `x => {}`. Anything else is a block, including one that starts with a loop
 label. A block gives a value only with `return`; without it the arrow gives
 `null`, and a lone `x + 1` in a block is an error that says to write
@@ -900,11 +908,11 @@ print(upTo(10) |> filter(x => x % 2 == 0) |> map(x => x * x) |> collect())   # [
   in a `|` pipeline.
 
 ```dksh
-fn lines(path) {
+fn lines(file) {
     try {
-        for (line in readLines(path)) { yield trim(line) }
+        for (line in readLines(file)) { yield trim(line) }
     } finally {
-        print("done with ${path}")
+        print("done with ${file}")
     }
 }
 
@@ -1028,7 +1036,7 @@ how to ask the program for JSON, and lines of text otherwise.
 
 ```text
 ls /etc |> where(.size > 4096) |> sortBy(.size) |> select(.name, .size)
-journalctl -f |> where(line => "error" in line)
+journalctl -f |> where(.MESSAGE =~ "error")     # journalctl has a description that comes with dksh
 var big = $(ls -l |> where(.size > 1024))       # the result as a value
 $big |> map(.name) |> command wc -l             # a variable starts with $
 ```
@@ -1330,8 +1338,8 @@ if (status(test -d /tmp) == 0) { print("tmp exists") }
 print(status(no-such-command-xyz))           # 127   (status() never raises)
 ```
 
-`$( )` and `@( )` hold one command list (pipelines with `|`, `&&`, `||`).
-If the captured command fails, the failure is an error (except inside
+`$( )` and `@( )` hold one command, or commands joined with `|`, `&&` or `||`.
+A `;` or a new line inside is a syntax error. If the captured command fails, the failure is an error (except inside
 `status()`, an `if`/`while` condition, or the left of `&&`/`||`).
 
 `capture(cmd)` gives all three results at once, as a map with `out`, `err` and
@@ -1541,7 +1549,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0106` | ${name:-value} |
 | `E0107` | Here-documents |
 | `E0108` | >&2 |
-| `E0109` | export, unset, local, set, alias |
+| `E0109` | export, unset, local, alias, and `set` with an option it does not take |
 | `E0110` | Backticks |
 | `E0111` | $1, $@, $? and the like |
 | `E0112` | echo name where $name was meant |
@@ -1674,8 +1682,9 @@ kill(sys.pid(), "USR1")                                # got USR1
 trap("USR1")                                       # reset to the default
 ```
 
-- Signals: `HUP INT QUIT USR1 USR2 PIPE ALRM TERM CHLD CONT TSTP WINCH`, by
-  name (with or without `SIG`) or by number. `KILL` and `STOP` cannot be trapped.
+- Signals: `EXIT`, and any signal that `kill -l` lists (`HUP`, `INT`, `USR1`,
+  `TERM`, `CHLD`, `WINCH` and so on), by name with or without `SIG`, or by number
+  written as a string (`"15"`). `KILL` and `STOP` cannot be trapped.
 - The handler receives the signal name as a string.
 - `trap(sig)` or `trap(sig, null)` restores the default.
 
@@ -1688,7 +1697,8 @@ kill %1
 if ! wait %1 { print("stopped it") }   # stopped it; plain `wait` is always 0
 kill -l 143                            # TERM
 ```
- `sleep(seconds)`, `time.now()` and `time.measure(fn)` help with timing:
+
+`sleep(seconds)`, `time.now()` and `time.measure(fn)` help with timing:
 
 ```dksh
 var secs = time.measure(fn() { sleep(0.25) })
@@ -1779,7 +1789,8 @@ print(str(usb))                      # Mount(/dev/sdb1)
 - Fields not declared in the class cannot be added later; assigning to or
   reading an unknown field is an error.
 - Objects are reference values compared by identity.
-- `str(obj)` calls `obj.toString()` if the class defines it.
+- `str(obj)` calls `obj.toString()` if the class defines it. `print(obj)` and
+  `"${obj}"` do not: they show `<Mount object>`, so write `str(obj)`.
 
 ### Inheritance
 
@@ -2288,7 +2299,7 @@ print(due.weekday, due - 86400)            # Thursday 2026-12-30
 var start = time.now()
 sleep(0.2)
 print(time.now() - start >= 0.2)           # true
-print(time.format("%A, %B %-d %Y"))        # Monday, December 7 2026
+print(time.format("%A, %B %-d %Y"))        # today, such as Monday, December 7 2026
 ```
 
 `time.format` accepts `%Y %y %C %m %d %e %H %I %k %l %M %S %p %P %A %a %B %b %h
@@ -2512,13 +2523,13 @@ class Report {
 var report = Report()
 var old = @(find $logDir -name '*.log' -mtime +${days})
 
-for (path in old) {
-    var size = int($(stat -c %s $path))
+for (file in old) {
+    var size = int($(stat -c %s $file))
     try {
-        gzip -f $path
-        report.add(path.base(path), size)
+        gzip -f $file
+        report.add(path.base(file), size)
     } catch (e) {
-        report.fail(path.base(path), e.message)
+        report.fail(path.base(file), e.message)
     }
 }
 
@@ -2537,15 +2548,17 @@ dksh -x rotate.dksh /var/log/myapp 14
 
 ## Known limits
 
-- Source nested more than 500 levels deep, or a statement chaining more than
-  2000 operators, members, calls, stages or `else if`s, is refused.
+- Source nested more than 500 levels deep is refused (a block counts one level,
+  each `(` or `[` two), and so is a statement chaining more than 2000
+  operators, members, calls, stages or `else if`s.
 - A standalone `}` word always ends a command (`echo }` needs quotes).
 - Functions used as commands run in-process; inside a pipeline or as a
   background job they run in a forked child, so their variable changes do not
   persist.
 - Memory is reclaimed by a conservative tracing collector, not reference
   counting; reference cycles are collected.
-- `$( )` and `@( )` hold one command list, not several statements.
+- `$( )` and `@( )` hold one command, or commands joined with `|`, `&&` or `||`,
+  not several statements.
 - A trap handler runs between statements; it cannot interrupt a command that
   is already running.
 - `readLines` reads the whole input before giving the first line. To read as
