@@ -1189,6 +1189,9 @@ A syntax or name error, a bad option, or a non\-dksh script given to \-n.
 .TP
 \fB126, 127\fR
 A file could not be executed; a command or script interpreter was not found.
+.TP
+\fB130\fR
+Ended by Ctrl\-C.
 .PP
 exit(n) and exit n end a script with status n. An uncaught failed command ends it with that command's status; other uncaught errors end it with 1. A command killed by a signal has status 128 plus the signal number.
 .SH FILES
@@ -1276,4 +1279,4 @@ This project was written by an AI under human direction and has had little real\
 Report problems at the project's source repository.
 .SH SEE ALSO
 .PP
-sh(1), bash(1), docs/language.md, docs/grammar.ebnf and SPEC.md in the source tree.
+sh(1), bash(1). In the source tree: docs/README.md (the index), docs/shell.md (using the shell), docs/language.md (the language), docs/advanced\-scripting.md, docs/manpages/dksh\-descriptions.md, docs/grammar.ebnf and SPEC.md.

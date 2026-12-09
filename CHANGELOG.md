@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Documentation rewritten for use:** `docs/README.md` is an index;
+  `docs/shell.md` is the guide to the shell (starting, startup files, prompt,
+  keys, colors, history, completion, jobs, records and tables at the prompt,
+  help and errors, debugging, terminals, environment, exit statuses, login
+  shell, "Coming from bash" and "Coming from Python", troubleshooting);
+  `docs/advanced-scripting.md` is a new guide with worked scripts; the language
+  reference lost the sections that moved to the shell guide and gained a table
+  of every error code. `docs/manpages/dksh-descriptions.md` documents the
+  description file format.
+- `tests/docs.py` now runs the examples of the shell guide and the advanced
+  guide in a sandbox and compares their output with the page, checks that every
+  error code, function, stage, command and shipped description is mentioned,
+  and has `--record` to write the outputs of new examples.
+- Fixed: `help from` and `help to` did not list `zsv`.
 - Fixed (found by stress testing):
   - a file that sources itself crashed the shell;
   - `s += text` in a loop copied the whole string every time (seconds for a

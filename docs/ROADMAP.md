@@ -92,3 +92,22 @@ For the owner to decide:
 - `wait` with no job gives the status of a job that failed or was killed, so
   `kill %1; wait` stops a script. bash's plain `wait` succeeds.
 
+## After the stress test: documentation
+
+`docs/README.md` is the index. `docs/shell.md` (using the shell),
+`docs/language.md` (the language), `docs/advanced-scripting.md` and
+`docs/manpages/dksh-descriptions.md` were written or rewritten on 2026-12-08 for
+the owner to test drive, and `tests/docs.py` runs their examples.
+
+Found while writing them, left for the owner:
+
+- `dksh -n` does not find an assignment to a constant (E0006 comes when the
+  line runs).
+- A statement such as `x + 1` says "command not found: x", with no hint that `x`
+  is a variable.
+- `identify` is required in a description file; a file without it is ignored
+  with a message, and the format's documentation did not say so until now.
+- `cmd || print("x")` and `wait` after `kill`: see the two owner questions
+  above; the guides describe today's behaviour and mark both places with
+  `owner-question` comments in `docs/advanced-scripting.md`.
+

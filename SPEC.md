@@ -813,7 +813,7 @@ keep these promises:
 build.zig, build.zig.zon
 README.md, SPEC.md, CHANGELOG.md, LICENSE
 data/               default startup files, installed to share/dksh
-docs/               grammar.ebnf, language.md, dksh.1, ROADMAP.md, plans,
+docs/               README.md, shell.md, language.md, advanced-scripting.md, grammar.ebnf, dksh.1, ROADMAP.md, plans,
                     decisions/, manpages/
 editors/            editor support
 examples/           small scripts

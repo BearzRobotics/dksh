@@ -5,7 +5,9 @@ behaves like any shell: pipelines, redirection, globs, job control, tab
 completion. In scripts you get declared variables, real types, braces,
 functions, classes and errors that stop the script instead of being ignored.
 
-This guide is the user-facing reference. `SPEC.md` has the design rationale,
+This is the reference for the language. Using the shell is in
+[shell.md](shell.md), larger scripts in [advanced-scripting.md](advanced-scripting.md).
+It is the user-facing reference. `SPEC.md` has the design rationale,
 `docs/grammar.ebnf` the exact syntax, and `man dksh` a condensed version of
 this page.
 
@@ -31,12 +33,7 @@ something show their output as comments.
 - [Regular expressions](#regular-expressions)
 - [Formatted output](#formatted-output)
 - [Standard library reference](#standard-library-reference)
-- [Interactive use](#interactive-use)
-- [Using dksh as your login shell](#using-dksh-as-your-login-shell)
-- [Testing a script](#testing-a-script)
-- [Debugging a script](#debugging-a-script)
-- [Editors](#editors)
-- [Coming from bash](#coming-from-bash)
+- [The shell around the language](#the-shell-around-the-language)
 - [A complete example](#a-complete-example)
 - [Known limits](#known-limits)
 
@@ -83,87 +80,11 @@ Things to notice:
 
 ## Running dksh
 
-| Invocation | Meaning |
-|---|---|
-| `dksh` | interactive shell (when stdin is a terminal) |
-| `dksh script.dksh a b` | run a script; `args` is `["a", "b"]` |
-| `dksh -c 'source' a b` | run a string; `args` is `["a", "b"]` |
+`dksh` starts the shell, `dksh script.dksh a b` runs a script (`args` is
+`["a", "b"]`), and `dksh -c 'source' a b` runs a string. The options, the
+shebang line, startup files and exit statuses are in
+[the shell guide](shell.md#starting-dksh).
 
-| Option | Meaning |
-|---|---|
-| `-c source` | run the string |
-| `-l` | login shell: read `profile.dksh` first (also when argv[0] starts with `-`) |
-| `-i` | interactive even if standard input is not a terminal |
-| `-n` | parse and resolve only; report errors and warnings (including shadowed variables), run nothing |
-| `-x` | trace: print each command to stderr as `+ file:line function: cmd arg ...` after expansion, before it runs; arguments are quoted so word boundaries are visible |
-| `-e` / `+e` | failed commands stop the script (the default) / do not |
-| `--dump-ast` | parse and resolve, then print the syntax tree (S-expressions with `line:col`) instead of running |
-| `--test` | run the script's `test` blocks (see Testing a script) |
-| `--debug` | run under the debugger (see Debugging a script) |
-| `--explain CODE` | explain an error code such as `E0001` |
-| `--lsp` | serve editors (see Editors) |
-| `--flowchart[=svg]` | draw the control flow instead of running (see Flowcharts); `--function=NAME` for one function |
-| `--tree` | like `--dump-ast`, but drawn as an ASCII tree (`\|--`, `` `-- ``), with `[line:col]` on statements |
-| `-v`, `--version` | print the version |
-| `-h`, `--help` | print usage |
-| `--` | end of options |
-
-Short flags combine: `-nx`, `-xc 'echo hi'`, `+e`.
-
-```sh
-dksh -c 'print("sum:", 1 + 2)'            # sum: 3
-dksh -c 'print(args)' one two             # ["one", "two"]
-dksh -n deploy.dksh && echo "syntax ok"   # check without running
-dksh -x deploy.dksh 2> trace.log          # record exactly what ran
-```
-
-**Exit status of dksh itself:** `0` success, the status of a command whose
-failure ended the script, `1` any other runtime error, `2` a syntax or name
-error or a bad option, `127` script or command not found. `exit(n)` or `exit n`
-ends a script with status `n`.
-
-### Shebang
-
-The first line of an executable script names the interpreter. dksh needs no
-special handling: the kernel reads the `#!` line and starts dksh, and dksh
-treats that line as an ordinary comment.
-
-```sh
-#!/usr/bin/dksh
-print("hello from", args)
-```
-
-```sh
-chmod +x deploy.dksh
-./deploy.dksh staging          # args == ["staging"]
-```
-
-- `#!/usr/bin/env dksh` also works if `dksh` is on `PATH`.
-- Options may follow on the same line, e.g. `#!/usr/bin/dksh -x` to trace the
-  script (Linux passes everything after the interpreter as a single argument,
-  so use at most one option group such as `-xe`).
-- The line is only special as line 1; later `#!` lines are plain comments.
-
-**Scripts for other interpreters.** dksh never tries to run `sh` or bash
-syntax. If a file's `#!` line names something other than dksh, then
-`dksh file` hands the file to that interpreter (like the kernel would), with
-the same arguments, instead of trying to parse it:
-
-```sh
-$ cat backup.sh
-#!/usr/bin/bash
-files=(a b c); echo "${#files[@]} files"
-$ dksh backup.sh          # runs under bash
-3 files
-$ dksh -n backup.sh       # checking is refused, never executed
-dksh: backup.sh is a bash script, not a dksh script; not checked
-```
-
-This works for `/usr/bin/bash`, `#!/bin/sh -e`, `#!/usr/bin/env python3`, and
-so on. Executing such a script as a command (`./backup.sh`, or
-`backup.sh` from `PATH`) works the same way, because dksh asks the kernel to
-run it. Options like `-x` apply to dksh scripts only. If the interpreter does
-not exist you get `cannot run /no/such/interp` and status 127.
 
 ---
 
@@ -1255,7 +1176,7 @@ gives lines of text, and the examples above that use `.size` need it.
 |---|---|
 | `version` | must be `1` |
 | `command` | the program's name, as in the file name |
-| `identify` | text that `NAME --help` must contain, so that another program of the same name is not given options it does not know |
+| `identify` | **required:** text that `NAME --help` must contain, so that another program of the same name is not given options it does not know |
 | `json_args` | the arguments that turn JSON on |
 | `json_in_args` | the arguments that make it take records on standard input |
 | `json_in_needs` | options that must then be given, such as `-t` for `cp` |
@@ -1396,7 +1317,7 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 | `exit [n]` | exit with status `n` (default: last status) |
 | `source file` | run a file in the current global scope |
 | `set -e` `set +e` `set -x` `set +x` | stop at a failed command (the default) or go on; trace commands |
-| `jobs` `fg [%n]` `bg [%n]` `wait [%n]` `disown [%n]` | job control (see Interactive use) |
+| `jobs` `fg [%n]` `bg [%n]` `wait [%n]` `disown [%n]` | job control (see [Job control and signals](shell.md#job-control-and-signals)) |
 | `kill [-s sig \| -sig] pid\|%n...`, `kill -l [n]` | send a signal (`TERM` unless given) to processes or jobs; `-0` only asks whether it is there |
 | `exec cmd args...` | replace the shell with `cmd` |
 | `history` | print the command history (records before `\|>`, with time, folder and status) |
@@ -1555,6 +1476,49 @@ Coming from bash, these are caught and answered:
 | `>&2` | `printErr("...")` |
 | `` `cmd` `` (warning) | `$(cmd)` |
 | `$1`, `$@`, `$#` (warning) | `${args[0]}`, `@args`, `${len(args)}` |
+
+### All error codes
+
+Every code, with what it means. `dksh --explain CODE` gives the cause and an
+example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
+
+| Code | Meaning |
+|---|---|
+| `E0001` | A name that was never declared |
+| `E0002` | A function that moved or was removed |
+| `E0003` | Assigning to a name that was never declared |
+| `E0004` | A command that does not exist |
+| `E0005` | Declaring a name twice in one block |
+| `E0006` | Changing a const |
+| `E0007` | Too many or too few arguments |
+| `E0008` | An operator given the wrong types |
+| `E0009` | A condition that is not true or false |
+| `E0010` | A list used as one argument |
+| `E0011` | A field that is not there |
+| `E0012` | A value that has no fields or methods |
+| `E0013` | An index past the end |
+| `E0014` | Text that is not a number |
+| `E0015` | break or continue outside a loop |
+| `E0101` | then, do, fi and done |
+| `E0102` | for without parentheses |
+| `E0103` | bash or Python function syntax |
+| `E0104` | = where == was meant |
+| `E0105` | $(( )) |
+| `E0106` | ${name:-value} |
+| `E0107` | Here-documents |
+| `E0108` | >&2 |
+| `E0109` | export, unset, local, set, alias |
+| `E0110` | Backticks |
+| `E0111` | $1, $@, $? and the like |
+| `E0112` | echo name where $name was meant |
+| `E0113` | case and esac |
+| `E0114` | $( ) at the start of a line |
+| `E0115` | A command in the ( ) of if or while |
+| `E0116` | A statement or a call after && or || |
+| `E0117` | A comparison without parentheses |
+| `E0118` | Braces without spaces, or a lone block |
+| `E0119` | Reading input with read |
+| `E0120` | A // comment |
 
 ### try / catch / finally
 
@@ -2175,7 +2139,7 @@ The programs `test` and `[` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
 | `error(message)`, `error(obj)` | raise an error (see Errors) |
 | `pipeStatus()` | status of each step of the last pipeline |
 | `assert(cond, message = null)` | raise an error unless `cond` is `true` |
-| `breakpoint()` | stop in the debugger here (see Debugging a script) |
+| `breakpoint()` | stop in the debugger here (see [Testing and debugging](shell.md#testing-and-debugging)) |
 | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `trap(sig, fn)` | see Signals above |
 | `term.expandPrompt(template)` | what `PS1` would show for a template (see The prompt) |
 | `status(cmd)`, `capture(cmd)` | (special forms) run a command; see Capturing output and status |
@@ -2234,6 +2198,17 @@ if (term.level() == "text") {
     print("plain output")
 }
 ```
+
+Functions not used above: `term.size()` gives the terminal's size,
+`term.style(text, style)` wraps text in colors, `term.clear()` empties the
+screen, `term.cursor(visible)` shows or hides the cursor, `term.moveTo(column,
+row)` puts it somewhere. `ui.text(settings)` draws scrollable text,
+`ui.list(settings)` a list with one item marked, `ui.status(text)` a bar on the
+bottom line, `ui.input(prompt)` asks for a line in a box, `ui.view(text)` shows
+text full screen until q, `ui.progress(settings)` draws a progress bar and
+`ui.confirm(question)` asks yes or no. For pictures `term.placeImage`, `term.deleteImage`, `term.deleteImages`,
+`term.addFrame`, `term.animate` and `term.composeFrames` (see
+[dksh-terminal](manpages/dksh-terminal.md)).
 
 Strings given to `ui` and `term.write` cannot control the terminal, so file
 names and other people's text are safe to draw. `print` does not filter them.
@@ -2297,6 +2272,8 @@ The four groups work the same way.
 | `toml.stringify(map)` | a TOML document; a `null` entry is left out |
 | `json.load(path)`, `toml.load(path)` | read a file |
 | `json.save(path, v, indent = 2)`, `toml.save(path, map)` | write a file |
+| `yaml.parse`, `yaml.stringify`, `yaml.load(path)`, `yaml.save(path, v)` | the same for YAML; `save` keeps comments |
+| `xml.parse`, `xml.stringify`, `xml.load(path)`, `xml.save(path, v)` | the same for XML |
 
 ```dksh
 var cfg = json.parse('{"name": "dksh", "tags": ["shell", "zig"], "port": 8080}')
@@ -2448,669 +2425,16 @@ Run as `clean.dksh -n 30 --dry-run -x a -x b /var/log`.
 
 ---
 
-## Interactive use
+## The shell around the language
+
+Using the prompt, the line editor, history, completion, job control, tables
+and records at the prompt, help and error codes, the debugger, `--test`,
+flowcharts, editors, terminals, environment variables, exit statuses and
+login shells are described in [the shell guide](shell.md). Moving from other
+languages is in [Coming from bash](shell.md#coming-from-bash) and
+[Coming from Python](shell.md#coming-from-python). Larger scripts are in
+[Advanced scripting](advanced-scripting.md).
 
-Run `dksh` in a terminal. The prompt, line editor, history and completion
-are built in; there is no readline dependency.
-
-### Editing keys
-
-| Keys | Action |
-|---|---|
-| Ctrl-A / Ctrl-E, Home / End | start / end of line (End at the end accepts the suggestion) |
-| Ctrl-B / Ctrl-F, Left / Right | back / forward one character (Right at the end accepts the suggestion) |
-| Alt-B / Alt-F, Ctrl-Left / Ctrl-Right | back / forward one word |
-| Ctrl-D | delete the character under the cursor; **on an empty line, exit** |
-| Backspace, Ctrl-H, Delete | delete backwards / forwards |
-| Ctrl-K | kill to end of line |
-| Ctrl-U | kill to start of line |
-| Ctrl-W, Alt-Backspace | kill the previous word |
-| Alt-D | kill the next word |
-| Ctrl-Y | paste the last killed text |
-| Ctrl-T | swap the characters around the cursor |
-| Ctrl-L | clear the screen |
-| Ctrl-C | cancel the current line |
-| Up / Down, Ctrl-P / Ctrl-N | previous / next history entry; with text already typed, only entries that **start with it**; each command once |
-| Ctrl-R | search the history (see History) |
-| Tab | complete; again to choose from a list |
-| Enter | run the line; if a brace, quote or parenthesis is unclosed, continue on the next line |
-
-Multi-line input just works:
-
-```
-u@host ~ > if (true) {
-...   print("multi-line")
-... }
-multi-line
-```
-
-### Tab completion
-
-When several things fit, Tab adds what they share and a second Tab lists them
-under the line. Tab and the arrow keys move through the list, Enter takes the
-marked one, Escape leaves the line as it was, and typing on takes it and goes on.
-
-- **Command position:** keywords, builtins, functions, variables, standard
-  library functions and executables in `PATH`.
-- **Argument position:** files and directories, quoted correctly when they
-  contain spaces; `~/` is understood.
-- **After `$` or inside `${`:** variable names.
-- **After a dot on a variable:** fields and methods of maps and objects, and
-  the methods of regexes.
-- **Common commands:** `mount` (devices and fstab entries, types after `-t`),
-  `umount` (what is mounted), `systemctl` (commands, then unit names), `kill`
-  (jobs, your processes by number or name, signals after `-`), `ssh` (hosts from
-  `~/.ssh/config` and `known_hosts`, not hashed ones) and `git` (commands, then
-  branches and tags). These also work after `sudo`.
-- **Options and subcommands** of other programs come from their `--help`.
-- **Per-command completion:** define `fn complete_<command>(words, word)` that
-  returns an array of candidate strings. `words` holds the command's words
-  typed so far and `word` the one being completed. Return `null` to fall back
-  to file names. Characters in the command name other than letters, digits
-  and `_` become `_`.
-
-```dksh
-fn complete_deploy(words, word) {
-    if (len(words) == 1) { return ["staging", "production", "preview"] }
-    if (words[1] == "staging") { return ["--dry-run", "--force"] }
-    return null
-}
-# Now:  deploy st<Tab>  ->  deploy staging
-#       deploy staging -<Tab><Tab>  lists --dry-run --force
-```
-
-**Reading `--help` runs the program** when you press Tab, so dksh does that only
-for a compiled program (and `pip` and `npm`) in `/usr/bin`, `/bin`, `/usr/sbin`,
-`/sbin`, `/usr/local/bin` or `/usr/local/sbin` that only root can change. It
-gets no input, terminal or display and one second, and `shutdown`, `reboot`,
-`mkfs` and the like are never run. `env.DKSH_COMPLETE_HELP = "off"` turns it off.
-
-### Suggestions and colors
-
-A grey **suggestion** from your history follows the cursor; Right, End or
-Ctrl-E accepts it. Syntax colors: command words are green when they resolve
-to a function, builtin or executable and red when they do not; stages after
-`|>` are magenta; keywords are blue, quoted text yellow, `$variables` cyan,
-comments grey. Set `NO_COLOR` (or use `TERM=dumb`) to turn both off.
-
-`DKSH_COLORS` changes the colors, the way `LS_COLORS` does for `ls`:
-
-```dksh
-env.DKSH_COLORS = "command=32:stage=35:missing=31:keyword=34:string=33"
-```
-
-| Name | Colors | Usually |
-|---|---|---|
-| `command`, `missing` | a command word that resolves, or does not | `32`, `31` |
-| `stage` | a stage after `|>` | `35` |
-| `keyword`, `string`, `variable`, `comment` | as named | `34`, `33`, `36`, `90` |
-| `suggestion` | the history suggestion | `90` |
-| `error`, `warning`, `location` | messages | `1;31`, `1;33`, `1;34` |
-| `heading`, `directory`, `link` | tables | `1`, `1;34`, `36` |
-
-A value is the numbers of an SGR sequence, such as `1;31` or `38;5;208`; an
-empty value means no color. Anything else is ignored, so the variable cannot
-send the terminal other sequences. `NO_COLOR` turns all of it off.
-
-### The prompt
-
-dksh offers two ways to set the prompt, and you can mix them.
-
-**1. `PS1` and `PS2` with bash escapes.** Set `env.PS1` (or `var PS1`) in your
-`dkshrc.dksh`. `PS2` is the continuation prompt shown while a brace, quote or
-parenthesis is open (default `... `). A `PS1` exported by a parent shell is
-honored too.
-
-```dksh
-env.PS1 = '\[\e[32m\]\u@\h\[\e[0m\]:\[\e[34m\]\w\[\e[0m\]\$ '
-env.PS2 = '> '
-env.PROMPT_DIRTRIM = "3"       # show at most the last 3 directories in \w
-```
-
-Use **single quotes** so the backslashes and `$` reach the prompt code
-unchanged.
-
-| Escape | Expands to |
-|---|---|
-| `\u` | user name |
-| `\h`, `\H` | host name up to the first dot / the full host name |
-| `\w` | working directory, with the home directory as `~` (see `PROMPT_DIRTRIM`) |
-| `\W` | basename of the working directory (`~` in your home) |
-| `\$` | `#` for root, `$` otherwise |
-| `\t`, `\T` | time `HH:MM:SS`, 24-hour / 12-hour |
-| `\@`, `\A` | time `HH:MM AM/PM` / `HH:MM` |
-| `\d` | date, like `Sat Oct 31` |
-| `\D{format}` | time with any `time.format()` format: `\D{%Y-%m-%d %H:%M}` (empty braces: `%H:%M:%S`) |
-| `\j` | number of jobs the shell is managing |
-| `\!` | history number of this command |
-| `\#` | command number of this command in the session |
-| `\?` | **dksh extension:** exit status of the previous command |
-| `\s`, `\v`, `\V` | `dksh`, the version as `major.minor`, the full version |
-| `\l` | name of the terminal device |
-| `\n`, `\r`, `\a`, `\e` | newline, carriage return, bell, escape character |
-| `\nnn` | the character with that octal code |
-| `\\` | a backslash |
-| `\[`, `\]` | start/end of a run of non-printing characters (colors); they take no width on the line |
-
-After the escapes are expanded, dksh string interpolation runs, so a prompt
-can compute anything:
-
-```dksh
-env.PS1 = '\w ${status(test -w .) == 0 ? "" : "[ro] "}$(git branch --show-current 2>/dev/null) \$ '
-env.PS1 = '[\?] ${env.USER}@\h > '
-```
-
-`${expr}` is any dksh expression, `$name` a variable, `$(cmd)` command
-output. If the template cannot be evaluated (an undefined name, a syntax
-error), dksh prints one error and shows the template as it is, so you always
-get a prompt.
-
-**2. A `prompt()` function.** If you define `fn prompt()`, it wins over `PS1`.
-It returns the whole prompt string and may use any code. Escape sequences in
-the returned string take no width. Use `term.expandPrompt()` inside it to reuse the
-escapes:
-
-```dksh
-fn prompt() {
-    var branch = $(git branch --show-current 2>/dev/null)
-    var tag = branch == "" ? "" : " (${branch})"
-    return term.expandPrompt('\[\e[36m\]\w\[\e[0m\]') + tag + " > "
-}
-```
-
-`term.expandPrompt(template)` returns what `PS1` would show for a template, which
-also makes a prompt easy to preview:
-
-```dksh
-print(term.expandPrompt('\u@\h:\w\$ '))      # dakota@box:~/src$
-```
-
-**`precmd()`.** If you define `fn precmd()`, it runs before every prompt,
-like bash's `PROMPT_COMMAND`. Use it to set the window title or refresh data
-the prompt shows:
-
-```dksh
-fn precmd() {
-    write("\e]0;${path.short(cwd())}\e\\")          # terminal title (OSC 0, ST-terminated)
-}
-```
-
-**`preexec(cmd)`.** If you define `fn preexec(cmd)`, it runs right after you
-press Enter and before the command starts; `cmd` is the exact line you typed
-(a multi-line command arrives as one string with newlines). It does not run
-for empty lines, for commands inside scripts or functions, or for commands
-run by other hooks. If it raises an error, the error is reported and the
-command still runs. Together with `precmd` it makes timing a command easy:
-
-```dksh
-var started = null
-fn preexec(cmd) { started = time.now() }
-fn precmd() {
-    if (started != null) {
-        var secs = time.now() - started
-        started = null
-        if (secs > 2.0) { printErr("took ${secs:.1f}s") }
-    }
-}
-```
-
-Or show the running command in the terminal title:
-
-```dksh
-fn preexec(cmd) { write("\e]0;${cmd}\e\\") }
-```
-
-If no `PS1` or `prompt` is defined, the default is `user@host dir > `
-(`#` instead of `>` for root).
-
-### Startup files
-
-| File | Read by |
-|---|---|
-| `/etc/dksh/profile.dksh` | login shells |
-| `$XDG_CONFIG_HOME/dksh/profile.dksh` (default `~/.config/dksh/`) | login shells |
-| `/etc/dksh/dkshrc.dksh` | interactive shells |
-| `$XDG_CONFIG_HOME/dksh/dkshrc.dksh` | interactive shells |
-
-Scripts read none of these. dksh never reads `/etc/profile` (it is `sh`
-syntax); systems that use dksh as a login shell ship `/etc/dksh/profile.dksh`
-instead. Example `~/.config/dksh/dkshrc.dksh`:
-
-```dksh
-env.EDITOR = "vi"
-env.PATH = "${env.HOME}/bin:${env.PATH}"
-
-fn ll(dir = ".") { ls -la $dir }
-fn mkcd(dir) { mkdir -p $dir; cd $dir }
-fn up(n = 1) {
-    var p = ""
-    for (var i = 0; i < n; i++) { p = p + "../" }
-    cd $p
-}
-
-fn prompt() { return "${path.short(cwd())} > " }
-```
-
-There are no aliases; functions do the same job and take arguments:
-`ll /etc`, `mkcd a/b/c`, `up 2`. What an alias such as `ls='ls --color=auto'`
-does is written `fn ls(...args) { command ls --color=auto @args }`.
-
-### History
-
-Every command is appended to `$XDG_STATE_HOME/dksh/history` (default
-`~/.local/state/dksh/history`) as it runs, so sessions share it. The
-`history` command prints it, and `history git push` only the lines holding both
-words. Each command is saved with its time, folder and exit status, which
-`history |> ...` gives as `time`, `dir` and `status`.
-
-**Ctrl-R** lists matches under the prompt, newest first, each command once.
-Type words in any order; scattered letters (`gco` for `git checkout`) match
-too, after whole words.
-
-| Key | Action |
-|---|---|
-| Up / Down, Ctrl-R | choose |
-| Enter | run the line |
-| Tab | put it on the prompt to edit |
-| Ctrl-D | only commands run in this folder |
-| Ctrl-S | only this session's |
-| Ctrl-O | only those that succeeded |
-| Esc, Ctrl-G, Ctrl-C | cancel |
-
-### Job control
-
-- Every pipeline runs in its own process group; the foreground job owns the
-  terminal.
-- **Ctrl-C** ends the command you typed, not the shell: the program running
-  and any loop or function around it. `defer` and `finally` still run, `catch`
-  does not take it, and the status is 130. A `trap("INT", ...)` takes it
-  instead.
-- **Ctrl-Z** stops the foreground job. Inside a loop or function that stops
-  only the program running at that moment (`fg` brings it back); the loop goes
-  on to its next step. Ctrl-C ends the loop.
-- `jobs` lists jobs; `fg [%n]` and `bg [%n]` resume one in the foreground or
-  background; `wait [%n]` waits; `disown [%n]` forgets one; `kill %n` signals
-  one.
-- When a background job finishes, the shell reports it before the next prompt.
-- In scripts job control is off: Ctrl-C ends the script, and `&` just runs the
-  command in the background.
-
-```
-u@host ~ > sleep 100
-^Z
-[1]+  Stopped    sleep 100
-u@host ~ > bg
-[1]+  Running    sleep 100
-u@host ~ > jobs
-[1]+  Running    sleep 100
-u@host ~ > fg
-sleep 100
-^C
-u@host ~ >
-```
-
----
-
-## Using dksh as your login shell
-
-dksh is a single static binary, so it can be a login shell even when
-`/usr/lib` is damaged. To try it safely:
-
-```sh
-# 1. install the binary and the default startup files
-sudo install -m 755 zig-out/bin/dksh /usr/bin/dksh
-sudo mkdir -p /etc/dksh
-sudo cp zig-out/share/dksh/profile.dksh /etc/dksh/profile.dksh
-sudo cp zig-out/share/dksh/dkshrc.dksh  /etc/dksh/dkshrc.dksh   # optional
-
-# 2. register it as a valid login shell
-echo /usr/bin/dksh | sudo tee -a /etc/shells
-
-# 3. test BEFORE changing your shell: a login session as a throwaway user
-sudo useradd -m -s /usr/bin/dksh dkshtest
-sudo su - dkshtest                    # interactive login
-sudo su - dkshtest -c 'echo $PATH'    # non-interactive login
-ssh dkshtest@localhost 'echo ok'      # remote command
-
-# 4. only then
-chsh -s /usr/bin/dksh
-```
-
-Keep a second root session (or a root account with bash) open while you test,
-and note `chsh -s /bin/bash` is the way back.
-
-**What runs when:**
-
-| How it starts | Reads |
-|---|---|
-| console login, `su -`, `sudo -i`, `ssh host` (interactive) | profile files, then the rc files |
-| `su - user -c cmd`, `sudo -i cmd` (login, non-interactive) | profile files, then runs `cmd` |
-| `ssh host cmd`, `scp`, `rsync`, `sftp`, `su user -c cmd` | nothing: runs `$SHELL -c cmd` |
-| `dksh script.dksh` | nothing |
-
-dksh never reads `/etc/profile` or `~/.profile` (they are `sh` syntax). Put
-what they would set up in `/etc/dksh/profile.dksh` or
-`~/.config/dksh/profile.dksh`: `PATH`, `umask`, `ulimit`, `EDITOR`, and so on.
-When the terminal hangs up, dksh sends SIGHUP to its jobs and exits.
-
-```dksh
-# /etc/dksh/profile.dksh
-if (!("PATH" in env)) {
-    env.PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-}
-umask 022
-ulimit -c 0          # no core files
-```
-
-**The catch: tools that send POSIX shell syntax to `$SHELL -c`.** `ssh host
-'cmd'` hands the string to your login shell. Plain commands, `&&`, `;`, `|`,
-`$(...)`, `2>&1`, `~`, `$HOME`, `NAME=value cmd` and the `[ ... ]` program all
-work in dksh. These do not, because they are `sh`-only syntax:
-
-| Written by a tool or by habit | In dksh |
-|---|---|
-| `export VAR=value` | `env.VAR = "value"` |
-| `cmd >&2` | `cmd 2>&1`, or `printErr(...)` |
-| `$((1 + 2))` | `${1 + 2}` |
-| `${var:-default}` | `${env.var orelse "default"}` |
-| `[[ ... ]]` | `[ ... ]`, `test`, or an expression such as `isFile("x")` |
-| `if ...; then ...; fi`, `for ...; do ...; done` | dksh's `if` and `for` |
-
-Most tools are fine (Ansible, make, git hooks and cron all use `/bin/sh`
-explicitly). If one breaks, make it call `sh -c '...'` itself, or run the
-command as `ssh host sh -c '...'` / `ssh host bash -c '...'`. Executable
-scripts with a `#!/usr/bin/bash` line always run under bash, whatever your
-login shell is (see Shebang).
-
----
-
-## Testing a script
-
-`test` blocks sit beside the code they test and are skipped when the script runs
-normally:
-
-```dksh
-fn double(n) { return n * 2 }
-
-test "doubles" {
-    assert(double(2) == 4)
-    assert(double(0) == 0, "zero stays zero")
-}
-
-echo "this runs only without --test"
-```
-
-```
-$ dksh --test script.dksh
-ok   doubles
-1 passed, 0 failed
-```
-
-- `--test` makes the file's functions, classes, enums, imports and variables,
-  **skips its other statements**, then runs each block in order. A variable's
-  value is still computed, commands in it included.
-- A test fails when it raises an error (a failed `assert`, a failed command) or
-  calls `exit`. The exit status is 1 if any test failed.
-- Tests share the file's variables.
-- `assert(cond, message = null)` works anywhere, not only in tests.
-- The block is recognised only as `test "name" {` on one line at the top level,
-  with no `$` in the name. `test -d dir` and `test "$a" = b` are the program
-  `test`, as always.
-- Tests in imported files are not run.
-
----
-
-## Debugging a script
-
-### The debugger
-
-`dksh --debug script.dksh` stops before the first statement. A call to
-`breakpoint()` in a script stops at that line, with or without `--debug`. The
-commands are the ones gdb and lldb use, so practice carries over.
-
-The line shown at a stop is the one **about to run**.
-
-A worked session. This script should print 20, and prints 16:
-
-```dksh
-# average.dksh
-fn total(numbers) {
-    var sum = 0
-    for (i in 1..len(numbers)) {
-        sum += numbers[i]
-    }
-    return sum
-}
-
-fn average(numbers) {
-    var t = total(numbers)
-    return t / len(numbers)
-}
-
-print(average([10, 20, 30]))
-```
-
-```
-$ dksh --debug average.dksh
-dksh debugger. "help" lists the commands, "q" quits.
-top level at average.dksh:15
-15	print(average([10, 20, 30]))
-(dksh) b total                     break when total() is called
-Breakpoint 1 at average.dksh:3
-(dksh) c                           continue to it
-
-Breakpoint 1, total() at average.dksh:3
-3	    var sum = 0
-(dksh) bt                          how did we get here?
-*#0   total() at average.dksh:3
- #1   average() at average.dksh:11
- #2   top level at average.dksh:15
-(dksh) n                           run this line
-4	    for (i in 1..len(numbers)) {
-(dksh) n
-5	        sum += numbers[i]
-(dksh) p i                         the first index should be 0
-1
-(dksh) p numbers[0]                so this 10 is never added
-10
-(dksh) finish                      run the rest of total()
-average() at average.dksh:12
-12	    return t / len(numbers)
-(dksh) p t                         50, not 60
-50
-(dksh) q
-```
-
-| Command | Long form | Does |
-|---|---|---|
-| `s [N]` | `step` | run to the next line, going into calls |
-| `n [N]` | `next` | run to the next line, stepping over calls |
-| `finish` | | run until the current function has returned |
-| `c` | `continue` | run until a breakpoint |
-| `b 12`, `b lib.dksh:3`, `b load`, `b Disk.free` | `break` | set a breakpoint on a line or a function |
-| `d [N]` | `delete`, `breakpoint delete` | delete one breakpoint, or all |
-| `info breakpoints` | `i b`, `breakpoint list` | list them |
-| `bt` | `backtrace`, `where` | the calls that led here; `#0` is the current one |
-| `f N`, `up`, `down` | `frame N`, `frame select N` | choose which call to look at |
-| `p EXPR` | `print` | show a value; `p x = 5` changes a variable |
-| `info locals` | `frame variable` | the variables of the chosen call |
-| `l`, `list 40`, `list load` | `list` | show source; `->` marks the current line |
-| `shell CMD` | | run a command, with the call's variables |
-| `help` | `h` | list the commands |
-| `q` | `quit`, Ctrl-D | end the script at once |
-
-An empty line repeats the last command, so after one `n`, Enter steps on.
-
-- `p` and `shell` see the variables of the frame chosen with `frame`.
-- `q` ends the script as killing it would: no `defer`, `finally` or `trap`
-  runs. At the shell prompt it abandons the command and keeps the shell; the
-  command's `defer` and `finally` do run.
-- Ctrl-C while the script runs stops it where it is. A program it is waiting
-  for is interrupted as usual.
-- Under `--debug`, an error that nothing catches stops the debugger before dksh
-  exits, so `bt`, `frame` and `p` show the variables as they were. `defer` and
-  `finally` have already run by then. `c` or `q` leaves.
-- The debugger reads and writes the terminal, so redirecting the script's input
-  or output does not disturb it. Without a terminal, `--debug` is an error and
-  `breakpoint()` does nothing; so does a `breakpoint()` in a script whose
-  standard input and standard error are both redirected.
-- `$( )`, the steps of a `|` pipeline, `subshell` and `&` run in separate
-  processes. The debugger does not stop in them, and says so when it would
-  have.
-- `--debug` before the script name is the debugger. After it, it is the
-  script's own option (`cli.parse` gives every script `--debug`).
-
-Differences from gdb and lldb: the script is already started at the first
-prompt (there is no `run`), a loop's `for` or `while` line is stopped at once
-and not on every pass, and `n` or `finish` stop at the next line that runs, even
-if that is further up than the caller.
-
-### Flowcharts
-
-`dksh --flowchart script.dksh` draws what a script can do, without running it:
-one chart for the top level, and one for each function, method and `test`
-block. `--flowchart=svg` writes the same charts as one SVG picture, and
-`--function=NAME` (or `Class.method`) draws just one.
-
-```dksh
-# deploy.dksh
-fn deploy(dir) {
-    if (!isDir(dir)) {
-        error("missing ${dir}")
-    }
-    cp -r $dir /srv
-}
-```
-
-```
-$ dksh --flowchart --function=deploy deploy.dksh
-== fn deploy(dir)    line 2
-   ( start )
-        |
-3  < if (!isDir(dir)) >- no -------+
-        | yes                      |
-4    [ error("missing ${dir}") ]---|--+
-                                   |  |
-        v<-------------------------+  |
-6  [ cp -r $dir /srv ]                |
-        |                             |
-   ( return )                         |
-                                      |
-        v<----------------------------+
-   ( error, to the caller )
-```
-
-How to read it:
-
-- Boxes are in source order, indented by nesting, with their line numbers.
-  `[ ]` is a step, `< >` a choice, `( )` a start or end, `{ }` a boundary such
-  as `try`, `finally` or deferred cleanup.
-- A `|` under a box leads straight on to the next one. A line to the right is a
-  jump: follow it up or down to the `v<` where it arrives, as with the jump
-  arrows beside a disassembly. `^` marks one that goes back up. Lines that only
-  cross do not connect.
-- `try` has an `error` way out because anything inside it can fail. Elsewhere
-  only `error()`, `exit` and `catch` blocks are drawn: every command can also
-  fail and stop the script.
-- `finally` and `defer` are on every way out of their block, and then lead on
-  to where each way was going.
-- Long text is cut with `...`. Anonymous functions, expressions such as
-  `a ? b : c`, and imported files are not opened up.
-
-```
-$ dksh --flowchart=svg script.dksh > script.svg
-```
-
-### Other tools
-
-**Syntax and names:** `dksh -n script.dksh` parses and resolves without
-running anything. It catches syntax errors, undefined variables, `super.init`
-omissions and warns about shadowed variables.
-
-**What actually ran:** `dksh -x script.dksh` prints each command to stderr
-after expansion, with arguments quoted so word boundaries are visible:
-
-```dksh
-# trace.dksh
-var f = "a b"
-echo $f "it's" | tr a-z A-Z
-```
-
-```
-$ dksh -x trace.dksh
-+ trace.dksh:3: echo 'a b' 'it'\''s'
-+ trace.dksh:3: tr a-z A-Z
-A B IT'S
-```
-
-Inside a function the line also names it: `+ trace.dksh:2 backup: ls /nope`.
-
-**How it was parsed:** `dksh --tree script.dksh` draws the syntax tree, with
-`[line:col]` on statements:
-
-```
-$ dksh --tree -c 'var x = 1 + 2'
-Program
-`-- var x   [1:1]
-    `-- +
-        |-- 1
-        `-- 2
-```
-
-`--dump-ast` prints the same thing as compact S-expressions. Neither format is
-stable; they are for debugging the language itself.
-
-## Editors
-
-`dksh --lsp` is a language server: errors and warnings as you type, completion,
-hover and signature help, go to definition and document symbols. It never runs
-anything in the file. Setup for Neovim, Helix and VS Code, and highlighting for
-Microsoft Edit, are in [editors/](../editors/README.md).
-
----
-
-## Coming from bash
-
-| bash | dksh |
-|---|---|
-| `x=5` | `var x = 5` |
-| `readonly x=5` | `const x = 5` |
-| `echo "$x"` | `echo $x` (never splits) or `print(x)` |
-| `export X=1` | `env.X = "1"` |
-| `unset X` | `env.X = null` |
-| `LANG=C sort f` | `LANG=C sort f` |
-| `case $x in ... esac` | `switch (x) { ... }` |
-| `${PIPESTATUS[@]}` | `pipeStatus()` |
-| `${X:-default}` | `env.X orelse "default"` (only when unset, not when empty) |
-| `$((a + b))` | `a + b` in expression mode: `var s = a + b` |
-| `${#arr[@]}` | `len(arr)` |
-| `"${arr[@]}"` | `@arr` |
-| `arr+=(x)` | `push(arr, x)` |
-| `for f in *.txt; do ...; done` | `for (f in glob("*.txt")) { ... }` or `for (f in @(ls *.txt)) { ... }` |
-| `if [ -f x ]; then ...; fi` | `if (isFile("x")) { ... }` |
-| `if [ "$a" = "b" ]` | `if (a == "b")` |
-| `[[ $s =~ ^a ]]` | `if (s =~ '^a') { ... }` |
-| `x=$(cmd)` | `var x = $(cmd)` |
-| `mapfile -t a < <(cmd)` | `var a = @(cmd)` |
-| `cmd; echo $?` | `var rc = status(cmd)` |
-| `set -e`, `set +e`, `set -x` | the same; `-e` is the default for scripts. Other `set` options do not exist |
-| `cmd \|\| true` | `try { cmd } catch (e) { }` or `status(cmd)` |
-| `if ! cmd; then` | `if ! cmd { ... }` |
-| `f() { echo $1; }` | `fn f(a) { print(a) }` |
-| `trap 'rm $f' EXIT` | `trap("EXIT", fn(s) { rm -f $f })` |
-| `(cd /tmp; ls)` | `subshell { cd /tmp; ls }` |
-| `alias ll='ls -l'` | `fn ll(...args) { ls -l @args }` |
-| `cat <<EOF ... EOF` | `cat <<< "..."` with a multi-line string |
-| `echo foo >&2` | `printErr("foo")` |
-| `a{1,2}.txt` | not supported; build the list: `["a1.txt", "a2.txt"]` |
-| `eval "$s"` | not supported |
-| `source f` | `source f` (runs in the global scope) |
-| `$RANDOM`, `$$`, `$?` | `math.random(n)`, `sys.pid()`, `status(cmd)` |
-
-Not supported (and not planned): POSIX `sh`/bash syntax of any kind,
-here-documents, `eval`, aliases, brace expansion,
-process substitution (`<(cmd)`), `>&2`-style descriptor duplication other than
-`2>&1`.
 
 ---
 

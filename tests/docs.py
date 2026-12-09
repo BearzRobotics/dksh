@@ -128,6 +128,160 @@ def guide():
         fail(f"docs/language.md: only {count} dksh blocks found")
 
 
+# ---- runnable examples ----------------------------------------------------
+#
+# In docs/shell.md and docs/advanced-scripting.md a fenced block says what it is:
+#
+#   ```dksh            parsed and resolved (-n), nothing more
+#   ```dksh run        run as a script; a following ```output block is its output
+#   ```dksh file=a/b   written to that name for the blocks after it (and parsed);
+#                      any kind (`sh`, `json`, `text`) may have file=, and `exec` makes it executable
+#   ```sh run          run with `dksh` on PATH; a following ```output block is its output
+#   ```... skip=WHY    not run (and not parsed): needs root, a terminal, the network...
+#
+# Output is standard output and standard error together. `status=N` after `run`
+# says the example ends with that status (default 0). Files from `file=` blocks
+# last until the next `##` heading. Without bwrap the blocks are only parsed.
+
+RUNNABLE = ["docs/shell.md", "docs/advanced-scripting.md"]
+SKIPPED = []
+
+
+def blocks(text):
+    """(line, info, body) of every fenced block."""
+    lines, i = text.split("\n"), 0
+    while i < len(lines):
+        m = re.match(r"^```(.*)$", lines[i])
+        if not m:
+            i += 1
+            continue
+        start, body = i, []
+        i += 1
+        while i < len(lines) and not lines[i].startswith("```"):
+            body.append(lines[i])
+            i += 1
+        i += 1
+        yield start + 1, m.group(1).strip(), "\n".join(body) + "\n", len(body)
+
+
+def boxed(box, work, argv, timeout=30):
+    command = box + ["--ro-bind", DKSH, "/tmp/bin/dksh", "--bind", work, "/tmp/w",
+                     "--setenv", "PATH", "/tmp/w/bin:/tmp/bin:/usr/bin:/bin",
+                     "--setenv", "XDG_DATA_HOME", "/tmp/w/data", "--chdir", "/tmp/w"] + argv
+    return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                          errors="replace", timeout=timeout, stdin=subprocess.DEVNULL)
+
+
+def runnable(page, record=False):
+    text = read(page)
+    replace = []
+    box = sandbox()
+    parsed = list(blocks(text))
+    work = tempfile.mkdtemp()
+    count = 0
+    ran = 0
+    heading = re.compile(r"^## ", re.M)
+    lines = text.split("\n")
+    for n, (line, info, body, _) in enumerate(parsed):
+        words = info.split()
+        kind = words[0] if words else ""
+        if kind not in ("dksh", "sh", "json", "text"):
+            continue
+        attrs = dict(w.split("=", 1) if "=" in w else (w, "") for w in words[1:])
+        where = f"{page}:{line}"
+        count += 1
+        if "skip" in attrs:
+            SKIPPED.append(f"{where}: {attrs['skip'] or 'skipped'}")
+            continue
+        # A new `##` heading between the last block and this one clears the files.
+        prefix = [l for l in lines[:line - 1] if heading.match(l)]
+        if getattr(runnable, "mark", None) != (page, len(prefix)):
+            runnable.mark = (page, len(prefix))
+            shutil.rmtree(work, ignore_errors=True)
+            os.makedirs(work)
+        if "file" in attrs:
+            target = os.path.join(work, attrs["file"])
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "w", encoding="utf-8") as f:
+                f.write(body)
+            if "exec" in attrs:
+                os.chmod(target, 0o755)
+            if kind == "json":
+                try:
+                    json.loads(body)
+                except ValueError as e:
+                    fail(f"{where}: bad JSON: {e}")
+            elif kind == "dksh":
+                r = check(body)
+                if r.returncode:
+                    fail(f"{where}: does not parse: {r.stderr.splitlines()[0] if r.stderr else r.returncode}")
+            continue
+        if kind in ("json", "text"):
+            if kind == "json":
+                try:
+                    json.loads(body)
+                except ValueError as e:
+                    fail(f"{where}: bad JSON: {e}")
+            continue
+        if kind == "dksh" and "run" not in attrs:
+            r = check(body)
+            if r.returncode:
+                fail(f"{where}: does not parse: {r.stderr.splitlines()[0] if r.stderr else r.returncode}")
+            continue
+        if "run" not in attrs:
+            continue
+        if box is None:
+            if kind == "dksh":
+                r = check(body)
+                if r.returncode:
+                    fail(f"{where}: does not parse: {r.stderr.splitlines()[0]}")
+            continue
+        if kind == "dksh":
+            with open(os.path.join(work, "_example.dksh"), "w", encoding="utf-8") as f:
+                f.write(body)
+            argv = ["/tmp/bin/dksh", "_example.dksh"]
+        else:
+            argv = ["/bin/sh", "-c", body]
+        try:
+            p = boxed(box, work, argv)
+        except subprocess.TimeoutExpired:
+            fail(f"{where}: did not finish")
+            continue
+        ran += 1
+        want_status = int(attrs.get("status", "0"))
+        if p.returncode != want_status:
+            fail(f"{where}: status {p.returncode}, wanted {want_status}: {p.stdout.strip().splitlines()[-1:] }")
+            continue
+        nxt = parsed[n + 1] if n + 1 < len(parsed) else None
+        if nxt and nxt[1] == "output":
+            got = "\n".join(l.rstrip() for l in p.stdout.rstrip("\n").split("\n"))
+            want = "\n".join(l.rstrip() for l in nxt[2].rstrip("\n").split("\n"))
+            if got != want and record:
+                replace.append((nxt[0], nxt[3], got))
+            elif got != want:
+                fail(f"{page}:{nxt[0]}: output differs\n--- wanted\n{want}\n--- got\n{got}")
+    if count < 5:
+        fail(f"{page}: only {count} dksh or sh blocks found")
+    shutil.rmtree(work, ignore_errors=True)
+    if record and replace:
+        out = text.split("\n")
+        for start, n, got in sorted(replace, reverse=True):
+            out[start:start + n] = got.split("\n")
+        with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
+            f.write("\n".join(out))
+    return ran
+
+
+def runnable_pages():
+    ran = sum(runnable(page) for page in RUNNABLE)
+    if sandbox() is None:
+        print("docs: no usable bwrap, so the new documents' examples are parsed but not run")
+    else:
+        print(f"docs: ran {ran} examples; {len(SKIPPED)} skipped")
+    for s in SKIPPED:
+        print("  skipped", s)
+
+
 # ---- other examples ------------------------------------------------------
 
 def man_blocks():
@@ -156,6 +310,18 @@ def other_examples():
     r = check(code)
     if r.returncode:
         fail(f"docs/manpages/dksh-terminal.md: examples do not parse: {r.stderr}")
+    page = read("docs/manpages/dksh-descriptions.md")
+    for line, info, body, _ in blocks(page):
+        if info == "json":
+            try:
+                json.loads(body)
+            except ValueError as e:
+                fail(f"docs/manpages/dksh-descriptions.md:{line}: bad JSON: {e}")
+    table = read("docs/language.md")
+    table = table[table.index("| Key | Meaning |"):table.index("The longest entry of `subcommands`")]
+    for key in re.findall(r"^\| `(\w+)` \|", table, re.M):
+        if key != "version" and f"`{key}`" not in page:
+            fail(f"docs/manpages/dksh-descriptions.md does not describe `{key}`")
     listed = read("examples/README.md")
     for name in sorted(os.listdir(os.path.join(ROOT, "examples"))):
         if not name.endswith(".dksh"):
@@ -293,6 +459,14 @@ def grammar():
     if real != set(groups):
         fail(f"grammar: groups differ from the shell: {sorted(real ^ set(groups))}")
 
+    guide_text = read("docs/language.md")
+    for e in entries:
+        if e["name"] in ("from", "to") and "zsv" not in e["summary"]:
+            fail(f"help {e['name']} does not list zsv")
+        if e["kind"] in ("code", "function", "stage", "command") and not re.search(
+                r"\b" + re.escape(e["name"]) + r"\b", guide_text + read("docs/shell.md")):
+            fail(f"docs/language.md and docs/shell.md do not mention {e['kind']} {e['name']}")
+
     spec = read("SPEC.md")
     library = spec[spec.index("### 7.2"):spec.index("### 7.3")]
     for e in entries:
@@ -318,8 +492,8 @@ def facts():
     for option in set(re.findall(r"^  (-[-\w]+)", usage, re.M)):
         if option not in man:
             fail(f"docs/dksh.1 does not mention {option}")
-        if option not in guide_text:
-            fail(f"docs/language.md does not mention {option}")
+        if option not in guide_text and option not in read("docs/shell.md"):
+            fail(f"docs/language.md and docs/shell.md do not mention {option}")
 
     if shutil.which("groff"):
         r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/dksh.1")],
@@ -327,6 +501,10 @@ def facts():
         if r.stderr:
             fail(f"docs/dksh.1: groff: {r.stderr}")
 
+    for name in sorted(os.listdir(os.path.join(ROOT, "src/descriptions"))):
+        program = name[:-5]
+        if not re.search(r"`(?:[\w-]+ )?" + re.escape(program) + r"\b", read("docs/language.md")):
+            fail(f"docs/language.md does not name the shipped description for {program}")
     pages = ["README.md", "SPEC.md", "CHANGELOG.md", "examples/README.md",
              "editors/README.md", "editors/msedit/README.md"]
     for folder, _, files in os.walk(os.path.join(ROOT, "docs")):
@@ -358,7 +536,15 @@ def facts():
                     fail("editors/msedit/dksh-syntax.patch is stale; run make-patch.sh")
 
 
+if "--record" in sys.argv:
+    # tests/docs.py DKSH --record: write what the examples print into their
+    # ```output blocks, for the author to read before committing.
+    for page in RUNNABLE:
+        runnable(page, record=True)
+    sys.exit(0)
+
 guide()
+runnable_pages()
 other_examples()
 grammar()
 facts()

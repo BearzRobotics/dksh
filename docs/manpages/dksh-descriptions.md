@@ -1,0 +1,211 @@
+# NAME
+
+dksh-descriptions - the files that tell dksh how to get records from a program
+
+# SYNOPSIS
+
+    $XDG_DATA_HOME/structured/NAME.json
+    $XDG_DATA_DIRS/structured/NAME.json
+
+# DESCRIPTION
+
+A description is a small JSON file named after a program. It says which
+options make the program print JSON. When a command line is followed by `|>`,
+dksh looks for a description of the program, runs the program with those
+options, and passes the result on as records. Without a description, `|>` gets
+the program's text, one line per item.
+
+A description can also name the fields to show, so that the shell prints a
+table when you type the program at the prompt and nothing follows.
+
+Descriptions are written by the people who write the program or its
+package, or by you. The same files are read by util-core, util-unix and any
+other program that adopts the format.
+
+This page describes format version 1. It does not describe how to get records
+from a program that has no JSON output: such a program has no description.
+
+# CONVENTIONS
+
+Bold represents literal keys and values; names in capitals stand for values
+you supply.
+
+A key marked required must be present. Keys that are not listed are ignored,
+so a later version can add keys without breaking this one.
+
+Paths are searched in the order given under FILES. Relative directories in
+`XDG_DATA_DIRS` are skipped, so a description in the current directory is never
+used.
+
+# FILES
+
+`$XDG_DATA_HOME/structured/NAME.json`
+: Your own. `XDG_DATA_HOME` defaults to `~/.local/share`. Searched first.
+
+`$XDG_DATA_DIRS/structured/NAME.json`
+: The system's, one per directory of `XDG_DATA_DIRS` in order. The default is
+`/usr/local/share:/usr/share`.
+
+dksh's own descriptions
+: Built into the binary, used only when no file is found.
+
+`NAME` is the program's name as typed, without a path. The file's `command`
+must equal it.
+
+# OPTIONS
+
+Required keys: `version` (always `1`), `command`, `identify`, and at least one
+of `json_args`, `json_in_args` or `subcommands`. A file that identifies the
+program and gives none of those three turns description off for the program.
+
+| Key | Meaning |
+|---|---|
+| `version` | must be `1` |
+| `command` | the program's name, as in the file name |
+| `identify` | text that `NAME --help` must contain, so that another program of the same name is not given options it does not know |
+| `json_args` | the arguments that turn JSON on |
+| `json_in_args` | the arguments that make it take records on standard input |
+| `json_in_needs` | options that must then be given, such as `-t` for `cp` |
+| `path_key` | the field of its records that names the file (default `path`) |
+| `shape` | `"map"` when its whole output is one record |
+| `json_args_at` | `"end"` to add them after your arguments instead of before |
+| `columns` | which fields to show, and in what order, on a terminal; needed for a table at the prompt, unless `shape` is `"map"` |
+| `types` | fields that are `"bytes"`, `"epoch_seconds"` or `"percent"`, for display |
+| `table_options` | options that still give a table at the prompt: `"-a"`; `"-x="` or `"--name="` when it takes a value |
+| `table_drop_options` | options that also keep the table but are left off the command line, such as `"-h"`, written the same way |
+| `table_operands` | `true` when naming things still gives a table (`systemctl list-units 'ssh*'`) |
+| `prompt` | `false` to give records to `\|>` but never replace the program's own output at the prompt |
+| `records_key` | the output is an object and the list is under this key, as in `lsblk`'s `{"blockdevices": [...]}`; a path such as `"report.0.lv"`; or `"*"` for the only list in the object |
+| `subcommands` | an object of entries named by subcommand words, `"list-units"` or `"volume ls"`; `""` is for none. An entry may have `json_args`, `json_args_at`, `records_key`, `path_key`, `shape`, `columns`, `types`, `table_options`, `table_drop_options`, `table_operands` and `prompt`, each in place of the outer one |
+| `value_options` | options whose value is the next word, so that it is not taken for a subcommand: `"-H"`, `"--host"` |
+| `no_json_options` | with one of these the program is left alone and `\|>` gets its lines: `"--format"`, `"--help"` |
+| `only_options` | JSON is asked for only when every option given is in this list (`[]` for none at all). For a program whose other options act, or take no JSON |
+
+The longest entry of `subcommands` that the words begin with applies. When none
+does, the outer keys apply; without outer `json_args` the program is not
+described.
+
+# INPUT
+
+dksh runs the program with `json_args` added (before your arguments, or after
+them with `json_args_at: "end"`). The program must write one JSON object per
+line, one array, or an object holding the array (`records_key`).
+
+`identify` is checked first. dksh runs `NAME --help` and looks for each text in
+its output, so that a program of the same name that is not the
+one described is never given options it does not know.
+
+# OUTPUT
+
+Records are maps, in the order the program wrote them. At the prompt, a program
+with `columns` and nothing after it is shown as a table of those fields.
+`types` say how to show them: `bytes` as a size, `epoch_seconds` as a date and
+time, `percent` as a percentage.
+
+# EXIT STATUS
+
+The program's own.
+
+# ENVIRONMENT
+
+XDG_DATA_HOME, XDG_DATA_DIRS
+: Where to look.
+
+DKSH_TABLES
+: `off` turns the tables at the prompt off. Records for `|>` are not affected.
+
+# EXAMPLES
+
+A program that prints text, and JSON when given `--json`:
+
+    #!/bin/sh
+    case "$1" in
+    --help) echo "usage: fruit [--json]" ;;
+    --json) echo '{"name":"apple","kg":1.5}' ;;
+    *) echo "apple 1.5" ;;
+    esac
+
+Its description, saved as `~/.local/share/structured/fruit.json`:
+
+```json
+{
+  "version": 1,
+  "command": "fruit",
+  "identify": ["--json"],
+  "json_args": ["--json"],
+  "columns": ["name", "kg"],
+  "types": {"kg": "bytes"}
+}
+```
+
+A program with subcommands, where only some give a list:
+
+```json
+{
+  "version": 1,
+  "command": "tool",
+  "identify": ["tool [OPTIONS]"],
+  "value_options": ["--host"],
+  "subcommands": {
+    "list": {"json_args": ["--json"], "columns": ["id", "name"]},
+    "show": {"json_args": ["--json"], "shape": "map"}
+  }
+}
+```
+
+A program whose list is inside an object:
+
+```json
+{
+  "version": 1,
+  "command": "lsx",
+  "identify": ["--json"],
+  "json_args": ["--json"],
+  "records_key": "items"
+}
+```
+
+# DIAGNOSTICS
+
+dksh: ignoring FILE: MESSAGE
+: The file is not valid, so it is skipped. The message says which key is wrong.
+
+# SECURITY CONSIDERATIONS
+
+A description decides which options a program is run with. Treat the
+directories like `PATH`: anyone who can write in one can change what runs when
+you type a program name followed by `|>`. A relative directory is never
+searched, so the current directory is safe.
+
+# COMPATIBILITY
+
+Standards
+: JSON as in RFC 8259; XDG Base Directory Specification.
+
+Stability guarantees
+: Format version 1 keeps its meaning. New optional keys may be added without
+a new version; programs must ignore keys they do not know. A change of meaning
+gets version 2.
+
+# SEE ALSO
+
+dksh(1), dksh-terminal(7)
+
+The shell guide, [Structured data at the prompt](../shell.md#structured-data-at-the-prompt),
+and the language reference, [Descriptions that come with dksh](../language.md#descriptions-that-come-with-dksh).
+
+# AUTHOR
+
+Project contributors.
+
+# COPYRIGHT
+
+Copyright 2026 Dakota James Owen Keeler. SPDX-License-Identifier: GPL-2.0-or-later.
+
+# AVAILABILITY
+
+Source code: https://github.com/BearzRobotics/dksh
+
+# VERSION
+
+This manual describes dksh 0.5.0 and description format version 1.

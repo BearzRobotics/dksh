@@ -56,7 +56,7 @@ sudo useradd -m -s /usr/bin/dksh dkshtest && sudo su - dkshtest    # try it on a
 chsh -s /usr/bin/dksh                                              # only then
 ```
 
-See "Using dksh as your login shell" in [docs/language.md](docs/language.md)
+See "Using dksh as your login shell" in [docs/shell.md](docs/shell.md#using-dksh-as-your-login-shell)
 for what runs when, and the one real catch: tools that send POSIX shell syntax
 to `$SHELL -c`.
 
@@ -125,8 +125,12 @@ dksh --tree script.dksh    draw the syntax tree as ASCII art
 dksh --help                all options
 ```
 
-Documentation: [language guide](docs/language.md), [grammar](docs/grammar.ebnf),
-[man page](docs/dksh.1), and the full design in [SPEC.md](SPEC.md).
+Documentation: start at [docs/README.md](docs/README.md). The
+[shell guide](docs/shell.md) is for using dksh, the
+[language reference](docs/language.md) for writing it,
+[advanced scripting](docs/advanced-scripting.md) for larger scripts, and there
+are the [grammar](docs/grammar.ebnf), the [man page](docs/dksh.1) and the full
+design in [SPEC.md](SPEC.md).
 
 ## A note on AI
 
