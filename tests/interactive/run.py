@@ -233,6 +233,26 @@ try:
     raw = diag(["-c", 'env.NO_COLOR = "1"\nerror("boom")'])
     check("a script can set NO_COLOR", "boom" in raw and "\x1b" not in raw, raw)
 
+    # NO_COLOR counts when it is not empty: at the prompt line as in messages
+    def typed(unset=False, **env):
+        e = {"HOME": home, "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.state",
+             "TERM": "xterm", "NO_COLOR": ""}
+        e.update(env)
+        if unset:
+            del e["NO_COLOR"]
+        t = Session([DKSH], cwd=home, env=e)
+        t.read(0.6)
+        t.send("echo hi")
+        t.read(0.6)
+        raw = t.buf.decode(errors="replace")
+        t.send("\x03")
+        t.close()
+        return raw
+    check("an empty NO_COLOR leaves the prompt line colored", "\x1b[32mecho" in typed(), typed())
+    check("an unset NO_COLOR leaves the prompt line colored", "\x1b[32mecho" in typed(unset=True))
+    raw = typed(NO_COLOR="1")
+    check("NO_COLOR=1 turns the prompt line colors off", "echo hi" in raw and "\x1b[32m" not in raw, raw)
+
     # producers at the prompt: defined over several lines, survive errors
     s = start(home, 'fn prompt() { return "PS> " }\n')
     run(s, "fn gen() {\rtry { yield 1\ryield 2 } finally { print(\"clean\" + \"ed\") }\r}\r")

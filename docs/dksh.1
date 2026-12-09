@@ -1222,7 +1222,7 @@ Locations of the files above.
 The prompt templates and the number of directories \ew keeps; see The prompt.
 .TP
 \fBNO_COLOR, TERM\fR
-Colors and suggestions at the prompt are disabled if NO_COLOR is set or TERM is dumb. Colors in error messages are disabled if NO_COLOR is set and not empty, if TERM is dumb, or if standard error is not a terminal.
+Colors are disabled everywhere (the prompt line, messages, tables) if NO_COLOR is set and not empty, or if TERM is dumb; an empty NO_COLOR counts as unset. Colors in error messages are also disabled if standard error is not a terminal.
 .TP
 \fBDKSH_COLORS\fR
 Colors to use, like LS_COLORS: name=numbers items separated by colons, such as command=32:stage=35:error=1;31. Names: command, stage, missing, keyword, string, variable, comment, suggestion, error, warning, location, heading, directory, link. Only digits and ; are accepted; an empty value means no color. NO_COLOR turns all of it off.

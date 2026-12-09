@@ -321,9 +321,10 @@ follows the cursor in grey; Right, End or Ctrl-E accepts it.
 | `$variables` | cyan |
 | comments | grey |
 
-Error messages, warnings and tables are colored too. `NO_COLOR` set to
-something (at the prompt, to anything at all) or `TERM=dumb` turns every color
-off, and `NO_COLOR` wins over `DKSH_COLORS`.
+Error messages, warnings and tables are colored too. `NO_COLOR` set to a
+value that is not empty, or `TERM=dumb`, turns every color off, at the prompt
+and in messages, tables and `term.style` alike. An empty `NO_COLOR` counts as
+unset, as no-color.org says. `NO_COLOR` wins over `DKSH_COLORS`.
 
 `DKSH_COLORS` changes the colors, the way `LS_COLORS` does for `ls`:
 
@@ -961,7 +962,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `TZ` | the time zone for `time` functions (otherwise `/etc/localtime`) |
 | `PWD`, `OLDPWD` | set by `cd`; `cd -` uses `OLDPWD` |
 | `PS1`, `PS2`, `PROMPT_DIRTRIM` | the prompt (see [The prompt](#the-prompt)) |
-| `NO_COLOR` | no colors anywhere. At the prompt any value does it, even an empty one; in messages and tables an empty value is ignored |
+| `NO_COLOR` | no colors anywhere, when it is not empty; an empty value counts as unset |
 | `DKSH_COLORS` | colors, as `name=SGR:name=SGR` |
 | `DKSH_TABLES` | `off`: no tables at the prompt |
 | `DKSH_TERM_LEVEL` | `screen` or `text`: lower the terminal level |

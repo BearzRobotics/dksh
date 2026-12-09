@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **An empty `NO_COLOR` counts as unset everywhere**, as no-color.org says; a non-empty one turns colors off at the prompt line, in messages, tables and `term.style` alike. This was already how the shell behaved; the documentation said the prompt treated an empty one differently, and now a test keeps all of it the same.
+
 - **`trap(15, fn)` takes a signal number** as `kill(pid, 15)` does, not only a name or a number written as a string.
 
 - **`print(obj)`, `printErr`, `write` and `"${obj}"` call a class's `toString()`**, as `str(obj)` did. Objects inside a list or map still show as `<Name object>`.
