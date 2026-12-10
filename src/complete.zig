@@ -330,7 +330,10 @@ pub fn complete(ip: *Interp, text: []const u8, cursor: usize) ?editor.Completion
         var words = std.mem.tokenizeAny(u8, text[info.cmd_start..info.start], " \t\n");
         const own = if (ip.globals.lookup("help")) |v| v.value == .func else false;
         if (!own and std.mem.eql(u8, words.next() orelse "", "help")) {
+            var slug_buf: [48]u8 = undefined;
             for (help.entries) |e| c.addName(raw, e.name, " ");
+            c.addName(raw, "categories", " ");
+            for (help.categories) |cat| c.addName(raw, mem.dupe(help.slug(&slug_buf, cat.name)), " ");
             std.mem.sort(Item, c.items.items, {}, lessItem);
             return .{ .start = info.start, .end = cursor, .items = c.items.items };
         }

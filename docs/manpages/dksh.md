@@ -25,7 +25,8 @@ This page is the short reference. The language is in **dksh-language**(7), a
 guide with common tasks is in **dksh-scripting**(7), startup files and the
 prompt are in **dksh-config**(5). The full guides are `docs/language.md`,
 `docs/advanced-scripting.md` and `docs/shell.md` in the source. Inside the
-shell, `help NAME` explains one thing and `help search WORD` finds it.
+shell, `help NAME` explains one thing, `help categories` lists the groups of
+the topic list (`help CATEGORY` shows one) and `help search WORD` finds it.
 
 # OPTIONS
 

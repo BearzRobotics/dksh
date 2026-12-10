@@ -758,8 +758,9 @@ u@host ~ > history |> where(.status != 0) |> last(3) |> select(.command, .dir)
 
 ## Help, errors and hints
 
-**`help`** lists everything dksh documents: commands, functions, stages, error
-codes and topics. `help NAME` shows one entry with an example and its output.
+**`help`** lists everything dksh documents, grouped under categories: commands,
+functions, stages, error codes and topics. `help NAME` shows one entry with an
+example and its output.
 `help` follows the three terminal levels (`term.level()`; `DKSH_TERM_LEVEL`
 lowers it): on a terminal that can place the cursor, the **graphics** and
 **screen** levels (a Linux console, xterm, tmux, kitty and the like), `help`
@@ -772,14 +773,32 @@ as it is when it is not, when the page fits, or when the output is not a
 terminal. `help --json` gives one JSON entry per line, for tools. `help search WORD...` finds entries, error codes and the how-to chapters
 of the guide that hold every word: `help search symlink`.
 
+**Categories.** Every entry is in one of fourteen categories (Getting started,
+Language, Shell builtins, Input and output, Text and strings, Lists and records,
+Pipelines and stages, Files and paths, Data formats, Time and dates, Terminal
+and UI, System and processes, Errors and debugging, Modules and tools).
+`help categories` lists them with the number of entries in each. `help CATEGORY`
+shows the page of one: what it covers, every entry with its summary, and related
+categories. The name is matched ignoring case; a dash stands for a space
+(`help files-and-paths`, which Tab completes); and three letters are enough when
+they start only one name (`help dat`). A name that is also an entry means the
+entry (`help time` is the group `time`, `help errors` the topic): write more of
+the category's name (`help time-and`, `help errors-and`) or use
+`help categories`. A name nothing matches, but that is close to a category,
+says which one it may have been. In the plain text form, `help` prints a heading
+for each category with its entries indented under it, name and summary in
+columns; the members of a group (`json.parse`) are on the group's page.
+
 **The full screen** has the topics on the left and the page of one on the
 right. Code in a page is colored as the prompt colors it, and `DKSH_COLORS`
 changes those colors. `NO_COLOR` (when not empty), `TERM=dumb` and
 `help --no-color` turn the colors off. `help --text` colors the page too when
 it goes to a terminal, never into a pipe or a file.
 
-In the list, Up and Down choose, Enter or Right reads, `/` searches the
-topics and `q` or Esc quits. In a page, the keys are those of `less`:
+In the list, the topics are under a heading for each category (the heading
+is a topic too: it shows the category's page). Up and Down choose, `]` and `[`
+go to the next and the previous category, Enter or Right reads, `/` searches the
+topics (only the categories that hold a match are shown) and `q` or Esc quits. In a page, the keys are those of `less`:
 
 | Key | What it does |
 |---|---|
