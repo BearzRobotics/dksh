@@ -208,6 +208,13 @@ fn bashBuiltin(argv: []const []const u8) ?Hint {
         const text = if (one and eq != null) mem.print("write `env.{s} = {s}`", .{ left, quoted(right) }) else "set environment variables with `env.NAME = \"value\"`";
         return .{ .code = .bash_builtin, .text = text };
     }
+    if (std.mem.eql(u8, name, "type")) {
+        const text = if (argv.len > 1 and argv[1].len > 0 and argv[1][0] != '-')
+            mem.print("`type NAME` is `which {s}`: where a command comes from; `type(x)` is the kind of a value", .{argv[1]})
+        else
+            "`which NAME` says where a command comes from; `type(x)` is the kind of a value";
+        return .{ .code = .bash_builtin, .text = text };
+    }
     if (std.mem.eql(u8, name, "unset")) {
         const text = if (one and eq == null) mem.print("write `env.{s} = null`", .{left}) else "remove an environment variable with `env.NAME = null`";
         return .{ .code = .bash_builtin, .text = text };
@@ -606,6 +613,7 @@ test "codes are never reused" {
         .{ "E0123", "group_hidden" },
         .{ "E0124", "map_in_arm" },          .{ "E0125", "substitution_statements" },
         .{ "E0126", "not_executable" },
+        .{ "E0127", "bad_escape" },
     };
     for (given, 0..) |g, i| {
         for (given[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, g[0], other[0]));

@@ -1,5 +1,6 @@
-error: unknown escape '\q'
+error[E0127]: unknown escape `\q`; the escapes are \n \t \r \0 \e \\ \" \$ \xHH and \u{...}
  --> err_bad_escape.dksh:1:12
   |
 1 | print("bad \q escape")
   |            ^
+more: dksh --explain E0127

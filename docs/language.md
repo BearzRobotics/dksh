@@ -397,7 +397,7 @@ strings, `$name` and `${expr}` are interpolation (see below).
 | `'single'` | no | no (a `'` cannot appear inside) |
 | `"""triple"""` | yes | yes; multi-line, common indentation removed |
 
-Escapes in double quotes: `\n \t \r \0 \e \\ \" \$ \u{263A}`.
+Escapes in double quotes: `\n \t \r \0 \e \\ \" \$ \x41 \u{263A}`. `\xHH` takes exactly two hex digits and gives an ASCII character (00 to 7F); a byte above 7F is not text by itself, so `\xE9` is an error (E0127) and `\u{e9}` is the way to write é.
 
 **Escapes in `print`, `echo` and strings.** The parser turns the escapes of a
 double-quoted string into characters before any command sees it, and single
@@ -406,8 +406,7 @@ quotes never do. So `print("a\tb")` and `echo "a\tb"` both write a tab, while
 its values as they are and adds nothing. `echo` follows bash: `echo -e 'a\tb'`
 reads the escapes itself (`\a \b \c \e \f \n \r \t \v \\ \0NNN \xHH \uHHHH
 \UHHHHHHHH`), which matters for single-quoted text and for text that comes from
-a variable or a file. `\xHH` is an escape for `echo -e` and for regex literals,
-not inside double quotes. `--` is printed like any word.
+a variable or a file. `\xHH` also works inside double quotes, for ASCII values only (`"\x41"` is `A`); `echo -e` and `fromAscii` accept every byte, since they write bytes, and a string value must stay valid UTF-8. `--` is printed like any word.
 
 ```dksh
 var name = "world"
@@ -1201,12 +1200,12 @@ Before another `|>`, or inside `$( )`, its output becomes items.
 
 #### Shell state
 
-`jobs`, `history` and `type name...` give records before `|>`:
+`jobs`, `history` and `which name...` give records before `|>`:
 
 ```text
 history |> where(.status != 0) |> last(5) |> select(.command, .dir)
 jobs |> where(.state == "stopped")
-type ls cd |> select(.name, .kind)
+which ls cd |> select(.name, .kind)
 ```
 
 #### What is printed
@@ -1449,7 +1448,7 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 | `kill [-s sig \| -sig] pid\|%n...`, `kill -l [n]` | send a signal (`TERM` unless given) to processes or jobs; `-0` only asks whether it is there |
 | `exec cmd args...` | replace the shell with `cmd` |
 | `history [-n] [RANGE] [WORD...]`, `history --pick` | print the command history, a range of it (`20..30`, `100..`, `..10`, or a count for the last N) without numbers with `-n`; `--pick` opens the full screen picker (records before `\|>`, with time, folder and status) |
-| `type name...` | say whether a name is a function, builtin or file |
+| `which [-a] name...` | say where each name comes from: a function, a builtin or a program on `PATH`; `-a` lists every match; status 0 only when all were found. (`type(x)` is the type of a value; there is no `type name`) |
 | `command name args...` | run the built-in or program, skipping functions; `command -v name` prints what would run (status 1 if nothing), `-V` describes it |
 | `umask [mode]` | show or set the file creation mask (octal) |
 | `ulimit [-HS] [-a] [-cdflmnstuv] [n\|unlimited]` | show or set resource limits (units as in bash; no flag sets both soft and hard) |
@@ -1459,7 +1458,7 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 cd /tmp
 cd -                       # prints and returns to the previous directory
 fn greet() { }
-type ls cd greet           # ls is /usr/bin/ls ; cd is a builtin ; greet is a function
+which ls cd greet          # ls is /usr/bin/ls ; cd is a builtin ; greet is a function
 umask 027
 ```
 
@@ -1687,6 +1686,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0124` | A map as a switch arm |
 | `E0125` | Several statements inside $( ) |
 | `E0126` | A file that cannot be run |
+| `E0127` | A string escape that does not exist |
 
 ### try / catch / finally
 

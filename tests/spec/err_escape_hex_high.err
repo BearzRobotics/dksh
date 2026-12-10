@@ -1,0 +1,6 @@
+error[E0127]: `\xE9` is a byte above 0x7F, which is not valid UTF-8 by itself; write the character as `\u{e9}`
+ --> err_escape_hex_high.dksh:1:11
+  |
+1 | print("caf\xE9")
+  |           ^
+more: dksh --explain E0127

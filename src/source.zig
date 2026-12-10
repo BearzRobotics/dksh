@@ -256,6 +256,25 @@ pub fn renderHint(severity: []const u8, message: []const u8, span: ast.Span, cod
     return out.items;
 }
 
+/// A failed command typed at the prompt: one line in the error color, then the
+/// hint if there is one. No source box: the program has just said what it said.
+pub fn renderShort(message: []const u8, hint: []const u8) []u8 {
+    const paint: Paint = .{ .on = useColor() };
+    var out: std.ArrayList(u8) = .empty;
+    paint.put(&out, colorOf(.@"error"));
+    printable(&out, message, true);
+    paint.end(&out);
+    out.append(mem.gpa, '\n') catch {};
+    if (hint.len > 0) {
+        paint.put(&out, bold);
+        out.appendSlice(mem.gpa, "help: ") catch {};
+        paint.end(&out);
+        printable(&out, hint, false);
+        out.append(mem.gpa, '\n') catch {};
+    }
+    return out.items;
+}
+
 // ---------------------------------------------------------------- call stack
 
 /// One active call. Names are borrowed, so pushing a frame allocates nothing.

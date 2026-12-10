@@ -1,0 +1,12 @@
+cd is a builtin
+greet is a function
+0
+not found 1
+cd is a builtin
+one missing 1
+builtin
+{"name":"cd","kind":"builtin"}
+{"name":"greet","kind":"function"}
+1
+bad option 2
+no name 2

@@ -57,7 +57,7 @@ let s:literals = ['true', 'false', 'null']
 " Built-in commands: only at the start of a command.
 " BEGIN commands
 let s:commands = ['cd', 'exit', 'source', 'set', 'jobs', 'fg', 'bg', 'wait',
-      \ 'disown', 'kill', 'exec', 'history', 'type', 'command', 'umask',
+      \ 'disown', 'kill', 'exec', 'history', 'which', 'command', 'umask',
       \ 'ulimit', 'help', 'pwd', 'hash', 'echo', 'status']
 " END commands
 

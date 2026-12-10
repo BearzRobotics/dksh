@@ -749,7 +749,7 @@ c
 
 ### The shell's own records
 
-`jobs`, `history` and `type NAME...` give records after `|>` and text
+`jobs`, `history` and `which NAME...` give records after `|>` and text
 otherwise. `help "shell records"` lists the fields.
 
 ```
@@ -880,6 +880,15 @@ error: command failed with status 3: sh -c 'exit 3'
 1 | sh -c "exit 3"
   | ^^^^^^^^^^^^^^
 ```
+
+At the prompt a failed command does not stop the shell, and the program's own
+message is all you see. With `set -e` at the prompt (failures stop) the failure is
+reported as **one line**, since the program has just said what went wrong, and no
+source box repeats the line you typed: `status 1: cat nosuchfile`, or
+`status 2: ls /nosuch (in f())` when it happened inside a function you typed. A
+script, a `-c` string and a file you `source` keep the full report above, with the
+place in the file. `DKSH_ERROR_STYLE=full` gives the full report at the prompt
+too.
 
 The line also says what a status usually means, when it is one of these:
 
@@ -1301,6 +1310,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `DKSH_TABLES` | `off`: no tables at the prompt |
 | `DKSH_TERM_LEVEL` | `screen` or `text`: lower the terminal level |
 | `DKSH_COMPLETE_HELP` | `off`: Tab never runs a program's `--help` |
+| `DKSH_ERROR_STYLE` | `full`: at the prompt, a failed command prints the full report with the source box (the default is one line) |
 | `DKSH_HISTORY_WARNING` | `off`: no one-time warning when the history file cannot be written |
 | `DKSH_JOB_WARNING` | `off`: no one-time warning when the system refuses `setpgid` (job control is then limited) |
 | `TERM`, `TERMINFO`, `TERMINFO_DIRS` | which terminal, and where its database is |
@@ -1514,7 +1524,7 @@ What is new to a Python programmer:
 ## Troubleshooting
 
 **A command word is red.** dksh found no function, builtin or program of that
-name in `PATH`. `type NAME` says what it finds.
+name in `PATH`. `which NAME` says what it finds.
 
 **`|>` gives text, not records.** The program has no description. `help
 descriptions` says how dksh looks. Check that the file is

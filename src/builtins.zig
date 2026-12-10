@@ -56,7 +56,7 @@ const commands = [_]Command{
     .{ .name = "exec", .run = cmdExec },
     .{ .name = "history", .run = cmdHistory },
     .{ .name = "hash", .run = cmdHash },
-    .{ .name = "type", .run = cmdType },
+    .{ .name = "which", .run = cmdWhich },
     .{ .name = "command", .run = cmdCommand },
     .{ .name = "umask", .run = cmdUmask },
     .{ .name = "status", .run = cmdStatus },
@@ -695,22 +695,73 @@ fn cmdUmask(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     return 0;
 }
 
-fn cmdType(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    _ = span;
+const which_usage = "which [-a] NAME...";
+
+/// `which [-a] NAME...`: where each name comes from, a function, a builtin or a program.
+/// Without -a the first match is shown; -a lists every one (function, builtin, then each
+/// PATH hit), like bash's `type -a`. Status 0 only when every name was found.
+fn cmdWhich(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    var all = false;
+    var i: usize = 1;
+    while (i < argv.len) : (i += 1) {
+        const a = argv[i];
+        if (std.mem.eql(u8, a, "--help")) return builtinHelp(ip, "which", span);
+        if (std.mem.eql(u8, a, "--")) {
+            i += 1;
+            break;
+        }
+        if (a.len > 1 and a[0] == '-') {
+            for (a[1..]) |f| {
+                if (f != 'a') {
+                    errOut("which: {s}: invalid option\nwhich: usage: {s}\n", .{ a, which_usage });
+                    return 2;
+                }
+                all = true;
+            }
+            continue;
+        }
+        break;
+    }
+    if (i >= argv.len) {
+        errOut("which: expected a name\nwhich: usage: {s}\n", .{which_usage});
+        return 2;
+    }
     var status: u8 = 0;
-    for (argv[1..]) |name| {
+    for (argv[i..]) |name| {
+        var found = false;
         if (ip.globals.lookup(name)) |v| {
             if (v.value == .func) {
                 sys.write(1, mem.print("{s} is a function\n", .{name}));
-                continue;
+                found = true;
             }
         }
-        if (findCommand(name) != null) {
+        if ((all or !found) and findCommand(name) != null) {
             sys.write(1, mem.print("{s} is a builtin\n", .{name}));
-        } else if (findExecutable(ip, name)) |p| {
-            sys.write(1, mem.print("{s} is {s}\n", .{ name, p }));
-        } else {
-            errOut("type: {s}: not found\n", .{name});
+            found = true;
+        }
+        if (all or !found) {
+            if (std.mem.indexOfScalar(u8, name, '/') != null) {
+                if (sys.isExecutable(mem.gpa, name)) {
+                    sys.write(1, mem.print("{s} is {s}\n", .{ name, name }));
+                    found = true;
+                }
+            } else if (all) {
+                const path: []const u8 = if (ip.env_map.get("PATH")) |v| (if (v == .str) v.str else "") else "";
+                var dirs = std.mem.splitScalar(u8, path, ':');
+                while (dirs.next()) |dir| {
+                    const cand = mem.print("{s}/{s}", .{ if (dir.len == 0) "." else std.mem.trimEnd(u8, dir, "/"), name });
+                    if (sys.isExecutable(mem.gpa, cand)) {
+                        sys.write(1, mem.print("{s} is {s}\n", .{ name, cand }));
+                        found = true;
+                    }
+                }
+            } else if (findExecutable(ip, name)) |p| {
+                sys.write(1, mem.print("{s} is {s}\n", .{ name, p }));
+                found = true;
+            }
+        }
+        if (!found) {
+            errOut("which: {s}: not found\n", .{name});
             status = 1;
         }
     }

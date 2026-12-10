@@ -668,7 +668,7 @@ fn text_(s: []const u8) Value {
     return .{ .str = s };
 }
 
-/// `jobs`, `history` and `type NAME` before `|>` are asked of the shell
+/// `jobs`, `history` and `which NAME` before `|>` are asked of the shell
 /// itself, since only it knows.
 fn shellRecords(ip: *Interp, p: *Proc) Error!bool {
     if (p.list.first.cmds.len != 1) return false;
@@ -677,7 +677,7 @@ fn shellRecords(ip: *Interp, p: *Proc) Error!bool {
     const first_part = cmd.words[0].parts[0];
     if (first_part != .text or first_part.text.quoted) return false;
     const name = first_part.text.s;
-    const Which = enum { jobs, history, type };
+    const Which = enum { jobs, history, which };
     const which = std.meta.stringToEnum(Which, name) orelse return false;
     const out = Value.newArray();
     const add = struct {
@@ -713,23 +713,51 @@ fn shellRecords(ip: *Interp, p: *Proc) Error!bool {
                 .{ "status", if (all[number - 1].status) |st| .{ .int = st } else .null_ },
             }));
         },
-        .type => {
+        .which => {
             out.columns = &.{ "name", "kind", "path" };
             var argv: std.ArrayList([]const u8) = .empty;
             for (cmd.words[1..]) |w| try exec.expandWord(ip, w, p.env, &argv);
-            for (argv.items) |n| {
-                var kind: []const u8 = "";
-                var path: Value = .null_;
+            var all = false;
+            var first_name: usize = 0;
+            while (first_name < argv.items.len and std.mem.startsWith(u8, argv.items[first_name], "-") and argv.items[first_name].len > 1) : (first_name += 1) {
+                if (std.mem.eql(u8, argv.items[first_name], "--")) {
+                    first_name += 1;
+                    break;
+                }
+                for (argv.items[first_name][1..]) |f| {
+                    if (f != 'a') return ip.raise(cmd.span, "which: {s}: invalid option; usage: which [-a] NAME...", .{argv.items[first_name]});
+                    all = true;
+                }
+            }
+            if (first_name >= argv.items.len) return ip.raise(cmd.span, "which: expected a name; usage: which [-a] NAME...", .{});
+            for (argv.items[first_name..]) |n| {
+                var found = false;
                 const own = if (ip.globals.lookup(n)) |v| v.value == .func else false;
                 if (own) {
-                    kind = "function";
-                } else if (builtins.findCommand(n) != null) {
-                    kind = "builtin";
-                } else if (builtins.findExecutable(ip, n)) |found| {
-                    kind = "program";
-                    path = text_(found);
-                } else return ip.raiseCommand(cmd.span, 1, argv.items, "type: {s}: not found", .{n});
-                add(out, record1(&.{ .{ "name", text_(n) }, .{ "kind", text_(kind) }, .{ "path", path } }));
+                    add(out, record1(&.{ .{ "name", text_(n) }, .{ "kind", text_("function") }, .{ "path", .null_ } }));
+                    found = true;
+                }
+                if ((all or !found) and builtins.findCommand(n) != null) {
+                    add(out, record1(&.{ .{ "name", text_(n) }, .{ "kind", text_("builtin") }, .{ "path", .null_ } }));
+                    found = true;
+                }
+                if (all or !found) {
+                    if (all and std.mem.indexOfScalar(u8, n, '/') == null) {
+                        const path_env: []const u8 = if (ip.env_map.get("PATH")) |v| (if (v == .str) v.str else "") else "";
+                        var dirs = std.mem.splitScalar(u8, path_env, ':');
+                        while (dirs.next()) |dir| {
+                            const cand = mem.print("{s}/{s}", .{ if (dir.len == 0) "." else std.mem.trimEnd(u8, dir, "/"), n });
+                            if (sys.isExecutable(mem.gpa, cand)) {
+                                add(out, record1(&.{ .{ "name", text_(n) }, .{ "kind", text_("program") }, .{ "path", text_(cand) } }));
+                                found = true;
+                            }
+                        }
+                    } else if (builtins.findExecutable(ip, n)) |hit| {
+                        add(out, record1(&.{ .{ "name", text_(n) }, .{ "kind", text_("program") }, .{ "path", text_(hit) } }));
+                        found = true;
+                    }
+                }
+                if (!found) return ip.raiseCommand(cmd.span, 1, argv.items, "which: {s}: not found", .{n});
             }
         },
     }

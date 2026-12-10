@@ -157,7 +157,7 @@ from Zig's standard library or from dksh's own code:
 |---|---|
 | System calls (`fork`, `execve`, `pipe`, `dup2`, `setpgid`, `waitpid`, signals) | `std.os.linux` / `std.posix` |
 | Terminal control (`tcgetattr`, `tcsetpgrp`, window size) | termios ioctls through `std.posix` |
-| `~user` expansion, `type`, prompt user name | parsing `/etc/passwd` and `/etc/group` directly |
+| `~user` expansion, `which`, prompt user name | parsing `/etc/passwd` and `/etc/group` directly |
 | Host name | the `uname` system call |
 | Local time (prompt, `time`) | parsing `/etc/localtime` (TZif) with `std.tz`; `TZ` overrides it |
 | Globbing and `fnmatch` | dksh's own `glob` module |
@@ -295,7 +295,7 @@ bytes.
 - `'single quotes'` are literal.
 - `"""triple quotes"""` are multi-line and interpolate. The common leading
   indentation is removed.
-- Escapes in double quotes: `\n \t \r \0 \e \\ \" \$ \u{…}`, and a `\` at the
+- Escapes in double quotes: `\n \t \r \0 \e \\ \" \$ \xHH` (two hex digits, 00 to 7F) `\u{…}`, and a `\` at the
   end of a line joins it to the next.
 
 **In command mode, the three rules that fix bash:**
@@ -685,7 +685,7 @@ locale-independent defaults). dksh installs a default one from
 These run inside the shell process, because they change its state:
 
 `cd`, `exit`, `set` (only `-e`, `+e`, `-x`, `+x`), `source`, `jobs`, `fg`, `bg`, `wait`, `disown`, `kill`, `exec`,
-`history`, `type` (shows whether a name is a function, builtin or file),
+`history`, `which [-a]` (shows whether a name is a function, builtin or file, and where),
 `command` (`command NAME ...` skips functions; `-v` and `-V` say what NAME is),
 `umask`, `ulimit`, `edit` and `help`.
 
@@ -693,7 +693,7 @@ These run inside the shell process, because they change its state:
 uses it, an undeclared name or assignment after a `source`, or inside a
 function, is left to be reported when it runs.
 
-Before `|>`, `jobs`, `history` and `type` give records: `id`, `pid`, `state`,
+Before `|>`, `jobs`, `history` and `which` give records: `id`, `pid`, `state`,
 `status`, `command`; `index`, `command`, `time`, `dir`, `status`; and `name`,
 `kind`, `path`. The history file keeps each command's time, folder and exit
 status; lines written by an older dksh load without them. Each line is appended
