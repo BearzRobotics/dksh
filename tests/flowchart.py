@@ -294,6 +294,21 @@ with tempfile.TemporaryDirectory() as tmp:
     open(path, "w").write("var x = 0\n" + "if (x == 0) {\n" * 40 + "echo x\n" + "}\n" * 40
                           + "fn f(a) {\n" + "if (a) { return 1 }\n" * 60 + "}\n")
     check_drawing(path)
+    # Shapes and calls.
+    path = os.path.join(tmp, "calls.dksh")
+    open(path, "w").write("fn d(x) { return x }\nfn f(n) { if (n) { return f(n - 1) }\n return d(1) }\nvar g = d\nprint(map([1], d))\nprint(g(2))\nf(3)\n")
+    kinds = [l.split()[2] for l in run("--flowchart=edges", path).stdout.decode().splitlines() if l.startswith("call ")]
+    if sorted(kinds) != ["callback", "callback", "direct", "direct", "direct", "indirect"]:
+        fail(f"call kinds: {kinds}")
+    for extra in (["--calls=off"], ["--calls=numbers"], ["--ratio=16:9"], ["--ratio=1:1", "--calls=numbers"], ["--columns=2"], ["--ratio=slide", "--calls=off"]):
+        r = run("--flowchart=svg", *extra, path)
+        try:
+            xml.dom.minidom.parseString(r.stdout)
+        except Exception as x:
+            fail(f"svg {extra}: {x}")
+    n = run("--flowchart=svg", path).stdout.count(b'class="call"')
+    if n != 6 or b'class="call"' in run("--flowchart=svg", "--calls=off", path).stdout:
+        fail(f"connectors: {n}")
     # Nothing is run.
     path = os.path.join(tmp, "norun.dksh")
     open(path, "w").write(f"touch {tmp}/ran\nvar x = $(touch {tmp}/ran2)\n")

@@ -47,6 +47,15 @@ Draw the control flow instead of running: one chart for the top level and one fo
 \fB\-\-function\fR=\fIname\fR
 With \-\-flowchart, draw only that function or Class.method.
 .TP
+\fB\-\-ratio\fR=\fIW:H\fR
+With \-\-flowchart=svg, lay the functions out in columns so the picture has this shape: 16:9, 4:3, 1:1, a decimal such as 1.6:1, or slide (16:9) or paper (A4 across). Without it the functions are in one column.
+.TP
+\fB\-\-columns\fR=\fIN\fR
+With \-\-flowchart=svg, put the functions in at most N columns instead.
+.TP
+\fB\-\-calls\fR=\fIon|off|numbers\fR
+With \-\-flowchart=svg or edges, show which function calls which: lines from each call to the start of the function called (on, the default), none (off), or lines numbered in the order a run first meets them (numbers).
+.TP
 \fB\-\-lsp\fR
 Serve editors with the Language Server Protocol on standard input and output: the errors and warnings of \-n with their codes, completion, hover and signature help from the text of help, go to definition and document symbols within a file. Nothing in a document is run and imported files are not opened. After a syntax error only that one is reported. There is no formatting. Documents over 512 KiB are not checked.
 .TP

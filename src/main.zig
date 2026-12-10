@@ -32,6 +32,9 @@ const usage =
     \\  --tree        like --dump-ast, but drawn as an ASCII tree
     \\  --flowchart[=ascii|svg|edges]  draw the control flow; nothing is run
     \\  --function=NAME  with --flowchart, only that function or Class.method
+    \\  --ratio=W:H   with --flowchart=svg, fit the picture to a shape: 16:9, 4:3, 1:1, slide, paper
+    \\  --columns=N   with --flowchart=svg, put the functions in N columns
+    \\  --calls=on|off|numbers  with --flowchart=svg or edges, draw the calls between functions (on)
     \\  -v, --version print the version and exit
     \\  -h, --help    print this help and exit
     \\
@@ -81,6 +84,9 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     var draw_tree = false;
     var flow: ?flowchart.Format = null;
     var only: ?[]const u8 = null;
+    var flow_ratio: ?f64 = null;
+    var flow_columns: ?usize = null;
+    var flow_calls: ?flowchart.CallsMode = null;
     var run_tests = false;
     var debugging = false;
     var trace = false;
@@ -127,6 +133,22 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             };
         } else if (!options_done and std.mem.startsWith(u8, a, "--function=")) {
             only = a["--function=".len..];
+        } else if (!options_done and std.mem.startsWith(u8, a, "--ratio=")) {
+            flow_ratio = flowchart.parseRatio(a["--ratio=".len..]) orelse {
+                sys.write(2, "dksh: --ratio is W:H, such as 16:9, or slide or paper\n");
+                return 2;
+            };
+        } else if (!options_done and std.mem.startsWith(u8, a, "--columns=")) {
+            flow_columns = std.fmt.parseInt(usize, a["--columns=".len..], 10) catch 0;
+            if (flow_columns.? == 0 or flow_columns.? > 100) {
+                sys.write(2, "dksh: --columns is a number from 1 to 100\n");
+                return 2;
+            }
+        } else if (!options_done and std.mem.startsWith(u8, a, "--calls=")) {
+            flow_calls = std.meta.stringToEnum(flowchart.CallsMode, a["--calls=".len..]) orelse {
+                sys.write(2, "dksh: --calls is on, off or numbers\n");
+                return 2;
+            };
         } else if (!options_done and a.len > 1 and (a[0] == '-' or a[0] == '+') and a[1] != '-') {
             // Clustered short flags: -nx, -xc 'cmd', +e.
             const on = a[0] == '-';
@@ -172,6 +194,18 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         sys.write(2, "dksh: --function goes with --flowchart\n");
         return 2;
     }
+    if ((flow_ratio != null or flow_columns != null) and (flow == null or flow.? != .svg)) {
+        sys.write(2, "dksh: --ratio and --columns go with --flowchart=svg\n");
+        return 2;
+    }
+    if (flow_calls != null and (flow == null or flow.? == .ascii)) {
+        sys.write(2, "dksh: --calls goes with --flowchart=svg or --flowchart=edges\n");
+        return 2;
+    }
+    if (flow_ratio != null and flow_columns != null) {
+        sys.write(2, "dksh: use --ratio or --columns, not both\n");
+        return 2;
+    }
     if (flow != null and script == null and command == null) {
         sys.write(2, "dksh: --flowchart needs a script\n");
         return 2;
@@ -202,7 +236,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     }
 
     if (command) |src| {
-        const st = if (run_tests and !checking) ip.runTests("-c", src) else runText(ip, "-c", src, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only });
+        const st = if (run_tests and !checking) ip.runTests("-c", src) else runText(ip, "-c", src, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
         ip.runExitTrap();
         if (debugging and !checking) @import("debug.zig").ended(st);
         return st;
@@ -213,7 +247,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             return 127;
         };
         if (foreignShebang(ip, path, text, rest.items, checking or run_tests or debugging)) |st| return st;
-        const st = if (run_tests and !checking) ip.runTests(path, text) else runText(ip, path, text, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only });
+        const st = if (run_tests and !checking) ip.runTests(path, text) else runText(ip, path, text, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
         ip.runExitTrap();
         if (debugging and !checking) @import("debug.zig").ended(st);
         return st;
@@ -275,6 +309,7 @@ const Look = struct {
     draw_tree: bool,
     flow: ?flowchart.Format,
     only: ?[]const u8,
+    flow_options: flowchart.Options = .{},
 };
 
 fn runText(ip: *Interp, name: []const u8, text: []const u8, look: Look) u8 {
@@ -291,7 +326,12 @@ fn runText(ip: *Interp, name: []const u8, text: []const u8, look: Look) u8 {
         }
         if (look.dump_ast and !bad) sys.write(1, @import("dump.zig").program(prog.stmts));
         if (look.draw_tree and !bad) sys.write(1, @import("tree.zig").program(prog.stmts));
-        if (look.flow != null and !bad) switch (flowchart.render(prog.stmts, look.flow.?, look.only)) {
+        if (look.flow != null and !bad) switch (flowchart.render(prog.stmts, look.flow.?, blk: {
+            var o = look.flow_options;
+            o.only = look.only;
+            o.name = name;
+            break :blk o;
+        })) {
             .drawn => |chart| sys.write(1, chart),
             .unknown => |names| {
                 sys.write(2, mem.print("dksh: no function of that name; there are: {s}\n", .{if (names.len > 0) names else "none"}));
