@@ -599,6 +599,59 @@ N-N-N ERROR db timeout after Ns
 The regex engine has no backreferences or lookaround, and cannot run for
 exponential time on any input.
 
+### Save text as ASCII
+
+`toAscii(text)` writes readable ASCII: accents lose their marks, and the
+punctuation and signs people paste into a text have plain forms. `isAscii`
+asks first, and `nonAscii` says where the first other character is.
+
+```dksh run
+var title = "Café — “naïve” €5 ½ ß"
+print(toAscii(title))
+print(isAscii(title), isAscii(toAscii(title)))
+var at = nonAscii(title)
+print("first non-ASCII character: line", at.line, "column", at.column, "is", at.char)
+print(toAscii("日本 😀"), toAscii("日本 😀", {replacement: "_"}), toAscii("é1日2", {mode: "drop"}))
+```
+
+```output
+Cafe -- "naive" EUR5 1/2 ss
+false true
+first non-ASCII character: line 1 column 4 is é
+?? ? __ _ 12
+```
+
+The default mode, `"translit"`, is for reading: some of the text is lost.
+`{mode: "escape"}` loses nothing. A character becomes `\u{e9}`, and `fromAscii`
+reads it back, so a file in this form can be restored exactly. `"drop"`
+removes what is not ASCII, and `"strict"` is an error that names the
+character, its line and its column.
+
+```dksh run
+var text = "Zoë wrote: C:\\temp \u{2014} “ok”"
+var safe = toAscii(text, {mode: "escape"})
+print(safe)
+print(isAscii(safe), fromAscii(safe) == text)
+```
+
+```output
+Zo\u{eb} wrote: C:\\temp \u{2014} \u{201c}ok\u{201d}
+true true
+```
+
+To save a file, convert the text first. For the output of a program, each
+line goes through `map`:
+
+```dksh
+writeFile("notes-ascii.txt", toAscii(readFile("notes.txt")))
+var lines = @(cat notes.txt)       # the lines of a program's output
+var clean = map(lines, toAscii)
+```
+
+`fromAscii` also reads HTML entities when asked (`{form: "html"}`, or `"both"`),
+and `{unknown: "keep"}` leaves text it does not understand as it is, such as a
+Windows path in a file that has no escapes.
+
 ### Work with numbers
 
 ```dksh run

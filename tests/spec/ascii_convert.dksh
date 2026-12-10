@@ -1,0 +1,58 @@
+# toAscii, fromAscii, isAscii, isUtf8, nonAscii: text to ASCII and back.
+print(toAscii("Café — “naïve” €5 ½ ß Æ ø ł œ ﬁ × → … © ® ™ £"))
+print(toAscii("Ελλάδα Привет, мир! Щука"))
+print(toAscii("ÀÉÎÕÜ àéîõü ç ñ Å ů ž č ř ș ơ ư ệ"))
+print(toAscii("a\u{a0}b\u{2003}c\u{200b}d"), "|")
+print(toAscii("e\u{301}x"))
+print(toAscii("┌─┬─┐│█▒"))
+print(toAscii("日本 😀"))
+print(toAscii("日本 😀", {replacement: ""}), "|")
+print(toAscii("日本 😀", {replacement: "[?]"}))
+print(toAscii("é日", {mode: "drop"}), "|")
+print(toAscii("a\\b é 😀", {mode: "escape"}))
+print(toAscii("plain text"), toAscii(""))
+print(fromAscii('\u{e9}é\U0001F600😀 \\ \x41'))
+print(fromAscii('caf&eacute; &amp; AT&T &#169; &#xA9;', {form: "html"}))
+print(fromAscii('caf&eacute; \u{e9}', {form: "both"}))
+print(fromAscii('a\qb &foo;', {unknown: "keep"}))
+print(fromAscii("no escapes here"))
+print(isAscii("abc"), isAscii("é"), isAscii(""), isUtf8("é日"), isUtf8(fromAscii('\xff')))
+print(nonAscii("abc"))
+var w = nonAscii("ab\nc é")
+print(w.index, w.line, w.column, w.codepoint, w.char)
+var bad = nonAscii(fromAscii('ab\xff'))
+print(bad.index, bad.codepoint, bad.char)
+print(["é", "ß", "x"] |> map(toAscii))
+print(toAscii(fromAscii('\xff\xc3'), {mode: "escape"}))
+print(toAscii(fromAscii('a\xffb')), toAscii(fromAscii('a\xffb'), {mode: "drop"}))
+
+# the round trip: fromAscii(toAscii(s, escape)) is s, for any string
+var seed = 12345
+fn next(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed / 65536) % n }
+var pieces = ["a", "Z", " ", "\n", "\\", "u", "{", "}", "&", "é", "日", "😀", "ß", "\u{a0}", "\u{301}", "\u{10ffff}", "\u{7f}", "\u{80}", fromAscii('\xff'), fromAscii('\xc3'), fromAscii('\xe2\x82')]
+var bad_rounds = 0
+for (round in 0..2000) {
+    var s = ""
+    for (k in 0..next(12)) { s += pieces[next(len(pieces))] }
+    if (fromAscii(toAscii(s, {mode: "escape"})) != s) { bad_rounds += 1 }
+    if (!isAscii(toAscii(s))) { bad_rounds += 1 }
+    if (!isAscii(toAscii(s, {mode: "escape"}))) { bad_rounds += 1 }
+    if (isAscii(s) && toAscii(s) != s && !contains(s, "\\")) { bad_rounds += 1 }
+}
+print("round trip failures:", bad_rounds)
+
+# errors
+fn oops(f) {
+    try { f() } catch (e) { print(e) }
+}
+oops(() => toAscii("ab\ncé", {mode: "strict"}))
+oops(() => toAscii(fromAscii('a\xffb'), {mode: "strict"}))
+oops(() => toAscii("x", {mode: "bad"}))
+oops(() => toAscii("x", {replacement: "é"}))
+oops(() => fromAscii("ab\ncd \\q"))
+oops(() => fromAscii("&foo;", {form: "html"}))
+oops(() => fromAscii("\\u{110000} x"))
+oops(() => fromAscii("\\uD83D"))
+oops(() => toAscii(5))
+oops(() => toAscii("x", {nope: 1}))
+oops(() => fromAscii("x", {form: "bad"}))

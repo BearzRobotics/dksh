@@ -2246,6 +2246,10 @@ while (true) {
 | `replace(s, old, new)` | replace every occurrence (`old` must not be empty) |
 | `upper(s)`, `lower(s)` | ASCII case conversion |
 | `shellQuote(s)` | `s` as one word that `sh` and dksh both read back unchanged |
+| `toAscii(s, {mode, replacement})` | `s` as ASCII: `"translit"` (default) writes readable text (é to e, ß to ss, — to --), `"escape"` keeps everything (`\u{e9}`), `"drop"`, `"strict"` (an error with line and column) |
+| `fromAscii(s, {form, unknown})` | reads `\u{e9}`, `\uXXXX`, `\UXXXXXXXX`, `\xHH` and `\\` back; `form: "html"` reads `&eacute;` and `&#233;` |
+| `isAscii(s)`, `isUtf8(s)` | is every byte ASCII; is `s` valid UTF-8 |
+| `nonAscii(s)` | the first character that is not ASCII as `{index, line, column, codepoint, char}`, or `null` |
 
 ```dksh
 print(split("a,b,c", ","), join(["x", 1, true], "-"), trim("  pad \n"))

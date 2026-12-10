@@ -43,6 +43,7 @@ CASES = [
     ('if ("") { }', "E0009", '`!= ""`', 'if ("" != "") { }'),
     ('var a = [1, 2]\necho $a', "E0010", "`@a`", 'var a = [1, 2]\necho @a'),
     ('var s = "a"\nprint(s.upper())', "E0012", "`upper(s, ...)`", 'var s = "a"\nprint(upper(s))'),
+    ('var s = "é"\nprint(s.toAscii())', "E0012", "`toAscii(s, ...)`", 'var s = "é"\nprint(toAscii(s))'),
     ('var a = [1]\na.push(2)', "E0012", "`push(a, ...)`", 'var a = [1]\npush(a, 2)'),
     ('var a = [1]\nprint(a.length)', "E0012", "`len(a)`", 'var a = [1]\nprint(len(a))'),
     # jumps and conditions

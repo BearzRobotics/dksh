@@ -1,0 +1,36 @@
+Cafe -- "naive" EUR5 1/2 ss AE o l oe fi x -> ... (c) (R) TM GBP
+Ellada Privet, mir! Shchuka
+AEIOU aeiou c n A u z c r s o u e
+a b cd |
+ex
++-+-+|#:
+?? ?
+  |
+[?][?] [?]
+ |
+a\\b \u{e9} \u{1f600}
+plain text 
+éé😀😀 \ A
+café & AT&T © ©
+café é
+a\qb &foo;
+no escapes here
+true false true true false
+null
+5 2 3 233 é
+2 null null
+["e", "ss", "x"]
+\xff\xc3
+a?b ab
+round trip failures: 0
+toAscii: non-ASCII character U+00E9 ("é") at line 2, column 2 (byte 4)
+toAscii: invalid UTF-8 byte 0xFF at line 1, column 2 (byte 1)
+toAscii: mode is "translit", "escape", "drop" or "strict", not "bad"
+toAscii: the replacement must be ASCII, got "é"
+fromAscii: `\q` is not a known escape at line 2, column 4 (byte 6); use {unknown: "keep"} to leave such text as it is
+fromAscii: `&foo;` is not a known entity at line 1, column 1 (byte 0); use {unknown: "keep"} to leave such text as it is
+fromAscii: `\u{110000}` is not a known escape at line 1, column 1 (byte 0); use {unknown: "keep"} to leave such text as it is
+fromAscii: `\uD83D` is not a known escape at line 1, column 1 (byte 0); use {unknown: "keep"} to leave such text as it is
+toAscii: the text must be a string, got int
+toAscii: unknown setting `nope`
+fromAscii: form is "escape", "html" or "both", not "bad"
