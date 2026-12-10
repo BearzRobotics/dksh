@@ -950,15 +950,53 @@ t.send("q")
 t.wait()
 t.close()
 
-for label, text, kw in (("--text", "help --text\nhelp --text cd", {}), ("no graphics", "help\nhelp cd", {"graphics": "no"}),
-                        ("silent terminal", "help\nhelp cd", {"graphics": "silent"})):
-    t = start(text, env={"PATH": NOBIN}, **kw)
+# The text level: plain pages, no full screen
+for label, text, kw, env in (("--text", "help --text\nhelp --text cd", {}, {}),
+                             ("TERM=dumb", "help\nhelp cd", {}, {"TERM": "dumb"}),
+                             ("DKSH_TERM_LEVEL=text", "help\nhelp cd", {}, {"DKSH_TERM_LEVEL": "text"})):
+    t = start(text, env=dict({"PATH": NOBIN}, **env), **kw)
     code = t.wait()
     check("help is text with %s" % label, code == 0 and b"\x1b[?1049h" not in t.raw
           and b"cd [DIR]" in re.sub(rb"\x1b\[[0-9;]*m", b"", t.raw), state(t))
     if label == "--text":
         check("help --text asks the terminal nothing", QUERY not in t.raw, t.raw[:200])
     t.close()
+
+# The screen level (no Kitty graphics): the same full screen, and the terminal is not asked about pictures
+for term_name, kw in (("xterm-256color", {"graphics": "no"}), ("xterm-256color", {"graphics": "silent"}),
+                      ("linux", {}), ("vt100", {}), ("screen", {"graphics": "no"}), ("tmux-256color", {"graphics": "no"})):
+    label = "TERM=%s%s" % (term_name, " (%s)" % kw["graphics"] if kw else "")
+    started = time.time()
+    t = start("help\nprint(\"left\")", env={"TERM": term_name}, **kw)
+    # the Linux console and vt100 have no alternate screen; the others do
+    has_alt = term_name not in ("linux", "vt100")
+    check("help opens full screen at the screen level, " + label, t.expect("Topics") and (t.screen.alt is not None) == has_alt
+          and time.time() - started < 2.5 and QUERY not in t.raw, state(t))
+    t.send("\x1b[B")
+    check("... moves through the topics, " + label, t.expect("exit (command)"), state(t))
+    t.send("/")
+    t.expect("Search")
+    t.send("readKey\r")
+    check("... searches, " + label, t.expect("term.readKey"), state(t))
+    t.send("q")
+    code = t.wait()
+    check("... quits and restores the terminal, " + label, code == 0 and restored(t) and "left" in t.screen.text(), state(t))
+    t.close()
+
+# NO_COLOR at the screen level: still the full screen, no color codes
+t = start("help where", env={"TERM": "xterm-256color", "NO_COLOR": "1"}, graphics="no")
+check("screen level: NO_COLOR keeps the full screen without colors", t.expect("Example:") and t.screen.alt is not None
+      and not has_color(t.screen.pen_of("var") or frozenset()) and "bold" not in (t.screen.pen_of("Example:") or ()), state(t))
+t.send("q"); t.wait(); t.close()
+
+# a page opened by name, and the page keys, at the screen level
+t = start("help term", env={"TERM": "linux"})
+check("screen level: help NAME opens at that topic", t.expect("term (group)") or t.expect("term"), state(t))
+t.send("\x1b[6~")
+t.settle()
+t.send("q")
+check("screen level: Page Down then q leaves help", t.wait() == 0 and restored(t), state(t))
+t.close()
 
 t = start('var topics = 1\nfn help() { print("my own help") }\nhelp')
 t.wait()
@@ -1020,8 +1058,8 @@ t.close()
 
 t = shell(env={"PATH": NOBIN}, graphics="silent")
 t.extra_before_answer = b"print('typed', 'ahead')\r"
-run(t, "help", "typed ahead")
-check("a command typed while help waits for the terminal still runs", "typed ahead" in t.screen.text(), state(t))
+run(t, "print(term.hasGraphics())", "typed ahead")
+check("a command typed while the shell waits for the terminal still runs", "typed ahead" in t.screen.text(), state(t))
 t.close()
 
 # A program started at the prompt is in the foreground from its first moment,
