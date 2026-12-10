@@ -810,7 +810,7 @@ const Scan = struct {
 
     fn expr(s: *const Scan, e: *const ast.Expr) void {
         switch (e.kind) {
-            .null_, .bool_, .int, .float, .shell_var => {},
+            .null_, .bool_, .int, .float, .shell_var, .last_status => {},
             .str => |parts| for (parts) |p| switch (p) {
                 .expr => |x| s.expr(x),
                 .lit => {},
