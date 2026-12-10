@@ -105,10 +105,10 @@ if (opts.json) {
     print(json.stringify({levels: tally.levels, skipped: tally.skipped}))
     exit(0)
 }
-for (level in sort(keys(tally.levels))) {
+for (level in sortBy(keys(tally.levels))) {
     print("${level:-6} ${tally.levels[level]:3}")
 }
-var messages = sort(keys(tally.errors))
+var messages = sortBy(keys(tally.errors))
 for (message in messages[0..math.min(opts.top, len(messages))]) {
     print("  ${tally.errors[message]}x ${message}")
 }
@@ -559,8 +559,8 @@ print(parts)
 print(join(map(parts, p => trim(p)), "|"))
 print(upper("abc"), lower("ABC"), len("héllo"))
 print(replace("a-b-c", "-", "+"))
-print(contains("haystack", "st"), startsWith("haystack", "hay"), endsWith("haystack", "ack"))
-print(substr("haystack", 3, 3))
+print("st" in "haystack", startsWith("haystack", "hay"), endsWith("haystack", "ack"))
+print("haystack"[3..6])
 print(indexOf("haystack", "st"))
 ```
 
@@ -574,8 +574,8 @@ sta
 3
 ```
 
-`len` counts characters, not bytes. A text is addressed by position:
-`substr(text, start, length)`.
+`len` counts characters, not bytes. A text is addressed by position with a slice: `text[start..end]`, where the
+end is not included, and `"st" in text` asks whether it holds a piece.
 
 For patterns, `regex(...)` builds a regular expression and `=~` tests a
 string against it:

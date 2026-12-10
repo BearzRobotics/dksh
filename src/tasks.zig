@@ -20,7 +20,7 @@ pub const tasks = [_]Task{
     .{ .title = "Get a value out of a subshell", .words = "subshell value return child copy" },
     .{ .title = "Set environment variables", .words = "env environment export variable unset NAME=value" },
     .{ .title = "Loop over things", .words = "for while loop range glob list map break continue iterate" },
-    .{ .title = "Work with text", .words = "string text split join trim replace upper lower contains regex substr indexOf pattern" },
+    .{ .title = "Work with text", .words = "string text split join trim replace upper lower regex slice in indexOf pattern" },
     .{ .title = "Save text as ASCII", .words = "ascii utf8 utf-8 toAscii fromAscii isAscii isUtf8 nonAscii transliterate accents unicode escape save encoding convert" },
     .{ .title = "Work with numbers", .words = "number int float math hex octal binary bit round floor integer" },
     .{ .title = "Read and write data files", .words = "json toml yaml xml csv zsv parse load save stringify config file data" },

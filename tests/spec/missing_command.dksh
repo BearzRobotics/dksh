@@ -10,7 +10,7 @@ fn f() { nosuch; echo not-reached }
 f || echo f-handled
 print(status(nosuch), status(f), status(./noexec))
 var r = capture(nosuch)
-print(r.status, contains(r.err, "command not found: nosuch"))
+print(r.status, ("command not found: nosuch" in r.err))
 try { nosuch } catch (e: CommandError) { print("caught", e.status, e.message) }
 try { ./noexec } catch (e: CommandError) { print("caught", e.status, e.message) }
 echo "-- quiet"

@@ -35,6 +35,15 @@ pub fn isStage(name: []const u8) bool {
     return false;
 }
 
+/// The stages that also work as a function with the list first, `where(items, .a > 1)`
+/// being `items |> where(.a > 1)`: the ones that take a field or a function of the item.
+pub const item_stages = [_][]const u8{ "where", "reject", "select", "sortBy", "groupBy", "uniq", "any", "all", "each", "map" };
+
+pub fn isItemStage(name: []const u8) bool {
+    for (item_stages) |s| if (std.mem.eql(u8, s, name)) return true;
+    return false;
+}
+
 fn oom() noreturn {
     @panic("out of memory");
 }
@@ -828,9 +837,20 @@ const Sorter = struct {
 /// last. It reads a sequence straight into the list to sort, with no copy of
 /// the sequence first.
 fn sortBy(ip: *Interp, input: Value, by: []const Value, span: Span) Error!Value {
-    if (by.len == 0) return ip.raise(span, "sortBy needs a field, as in sortBy(.name)", .{});
-    for (by) |f| if (f != .str) try needCall(ip, f, span);
     if (input != .array and input != .seq) return ip.raise(span, "sortBy takes a list or a sequence, got {s}", .{input.typeName()});
+    // No argument: the items themselves in their natural order. A function of
+    // two items (`(a, b) => a - b`) is a comparator that returns a number.
+    const comparator = by.len == 1 and by[0] == .func and by[0].func.decl.params.len == 2;
+    if (by.len == 0 or comparator) {
+        const out = if (input == .seq) listLikeSeq(input.seq) else listLike(input.array);
+        const src: []const Value = if (input == .array) input.array.items.items else (try seq.collect(ip, input.seq, span)).array.items.items;
+        out.items.appendSlice(mem.gpa, src) catch oom();
+        const tmp = mem.gpa.alloc(Value, out.items.items.len) catch oom();
+        defer mem.gpa.free(tmp);
+        try builtins.mergeSort(ip, out.items.items, tmp, if (comparator) by[0] else null, span);
+        return .{ .array = out };
+    }
+    for (by) |f| if (f != .str) try needCall(ip, f, span);
     var c: Sorter = .{ .ip = ip, .span = span, .by = by, .check = Check.create(checkedBy(by), span) };
     if (!try each(ip, "sortBy", input, span, &c, Sorter.visit)) unreachable;
     try done(ip, c.check);

@@ -26,7 +26,7 @@ var ls = null
 var ll = null
 var la = null
 var l = null
-if (env.NO_COLOR == null && !contains(capture(command ls --help).out, "--json")) {
+if (env.NO_COLOR == null && !("--json" in capture(command ls --help).out)) {
     ls = fn(...args) { command ls --color=auto @args }
     ll = fn(...args) { command ls --color=auto -alF @args }
     la = fn(...args) { command ls --color=auto -A @args }
@@ -38,13 +38,13 @@ if (env.NO_COLOR == null && !contains(capture(command ls --help).out, "--json"))
 var grep = null
 var egrep = null
 var fgrep = null
-if (env.NO_COLOR == null && contains(capture(command grep --help).out, "--color")) {
+if (env.NO_COLOR == null && ("--color" in capture(command grep --help).out)) {
     grep = fn(...args) { command grep --color=auto @args }
     egrep = fn(...args) { command grep -E --color=auto @args }
     fgrep = fn(...args) { command grep -F --color=auto @args }
 }
 var diff = null
-if (env.NO_COLOR == null && contains(capture(command diff --help).out, "--color")) {
+if (env.NO_COLOR == null && ("--color" in capture(command diff --help).out)) {
     diff = fn(...args) { command diff --color=auto @args }
 }
 
@@ -58,7 +58,7 @@ if (env.LESS == null) {
 # baseline settings there, one topic per file, such as 10-colors.dksh. They run
 # before the user's own dkshrc.dksh, so a user's settings win. A file with a
 # mistake is reported and skipped; the others still load.
-for (dropin in sort(glob("${env.DKSH_SYSCONFDIR != null && env.DKSH_SYSCONFDIR != "" ? env.DKSH_SYSCONFDIR : "/etc/dksh"}/dkshrc.d/*.dksh"))) {
+for (dropin in sortBy(glob("${env.DKSH_SYSCONFDIR != null && env.DKSH_SYSCONFDIR != "" ? env.DKSH_SYSCONFDIR : "/etc/dksh"}/dkshrc.d/*.dksh"))) {
     if (status(source $dropin) != 0) {
         printErr("dkshrc.d: ${path.base(dropin)} was skipped, see the message above")
     }

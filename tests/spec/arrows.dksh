@@ -8,7 +8,7 @@ var def = (a, b = 10) => a + b
 print(def(1))
 var many = (...xs) => len(xs)
 print(many(1, 2, 3))
-print([1, 2, 3, 4] |> filter(n => n % 2 == 0) |> map(n => n * n))
+print([1, 2, 3, 4] |> where(n => n % 2 == 0) |> map(n => n * n))
 var by = 3
 print(map([1, 2], n =>
     n * by))
@@ -18,4 +18,4 @@ print([5] |> (v => v))
 print((x => {k: x})(1))
 var paren = (by)
 print(paren, (by + 1) * 2)
-print(sort([3, 1, 2], (a, b) => a - b))
+print(sortBy([3, 1, 2], (a, b) => a - b))

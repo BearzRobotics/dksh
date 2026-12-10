@@ -483,7 +483,7 @@ pub fn glyph(g, x, y) {
     for (gh in g.ghosts) {
         if (gh.x == x && gh.y == y) {
             if (gh.state == "eaten") { return "\"" }
-            return gh.scared ? lower(substr(gh.name, 0, 1)) : upper(substr(gh.name, 0, 1))
+            return gh.scared ? lower(gh.name[0..1]) : upper(gh.name[0..1])
         }
     }
     var s = MAZE.solid[cellAt(x, y)]

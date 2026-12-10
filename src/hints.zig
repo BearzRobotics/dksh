@@ -328,7 +328,11 @@ pub fn itemMethod(name: []const u8) []const u8 {
 /// `s.upper()`: functions take the value as their first argument.
 pub fn method(object: []const u8, name: []const u8) []const u8 {
     if (std.mem.eql(u8, name, "length") or std.mem.eql(u8, name, "size")) return mem.print("write `len({s})`", .{object});
-    for ([_][]const u8{ "upper", "lower", "trim", "split", "join", "replace", "contains", "startsWith", "endsWith", "toAscii", "fromAscii", "isAscii", "isUtf8", "nonAscii", "len", "push", "pop", "sort", "map", "filter", "indexOf", "substr", "chars", "insert", "remove", "keys", "values" }) |f| {
+    if (std.mem.eql(u8, name, "contains")) return mem.print("write `x in {s}`: it asks whether text, a list or a map holds x", .{object});
+    if (std.mem.eql(u8, name, "sort")) return mem.print("write `sortBy({s})`", .{object});
+    if (std.mem.eql(u8, name, "filter")) return mem.print("write `where({s}, x => ...)`", .{object});
+    if (std.mem.eql(u8, name, "substr")) return mem.print("cut text with a slice: `{s}[start..end]`", .{object});
+    for ([_][]const u8{ "upper", "lower", "trim", "split", "join", "replace", "startsWith", "endsWith", "toAscii", "fromAscii", "isAscii", "isUtf8", "nonAscii", "len", "push", "pop", "map", "indexOf", "chars", "insert", "remove", "keys", "values" }) |f| {
         if (std.mem.eql(u8, name, f)) return mem.print("functions take the value first: `{s}({s}, ...)`", .{ f, object });
     }
     return "";
@@ -426,9 +430,13 @@ pub fn foreignName(name: []const u8) ?[]const u8 {
         .{ "undefined", "write `null`" },
         .{ "append", "`push(list, x)` adds an item at the end" },
         .{ "strip", "`trim(s)` removes whitespace at both ends" },
-        .{ "substring", "`substr(s, start, length)` cuts out part of the text" },
+        .{ "substring", "cut text with a slice: `s[start..end]`" },
+        .{ "substr", "cut text with a slice: `s[start..end]`; `substr(s, 2, 3)` was `s[2..5]`" },
+        .{ "contains", "`x in s` asks whether text, a list or a map holds x" },
+        .{ "filter", "`where(items, x => ...)` or `items |> where(.age > 30)` keeps the items that match" },
+        .{ "sort", "`sortBy(items)` sorts the items themselves, `sortBy(items, .name)` by a field, `sortBy(items, (a, b) => a - b)` with a comparator" },
         .{ "range", "a range is written `0..n`, as in `for (i in 0..5) { }`" },
-        .{ "sorted", "`sort(list)` gives a new sorted list" },
+        .{ "sorted", "`sortBy(list)` gives a new sorted list" },
         .{ "toUpperCase", "`upper(s)` makes ASCII capitals" },
         .{ "toLowerCase", "`lower(s)` makes ASCII lower case" },
         .{ "isdir", "`isDir(path)` asks whether a path is a folder" },

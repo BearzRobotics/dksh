@@ -770,17 +770,13 @@ const natives = [_]value.Native{
     native("pop", 1, 1, nPop),
     native("keys", 1, 1, nKeys),
     native("values", 1, 1, nValues),
-    native("sort", 1, 2, nSort),
     native("map", 2, 2, nMap),
-    native("filter", 2, 2, nFilter),
     native("collect", 1, 1, nCollect),
-    native("substr", 3, 3, nSubstr),
     native("split", 2, 2, nSplit),
     native("join", 2, 2, nJoin),
     native("trim", 1, 1, nTrim),
     native("startsWith", 2, 2, nStartsWith),
     native("endsWith", 2, 2, nEndsWith),
-    native("contains", 2, 2, nContains),
     native("replace", 3, 3, nReplace),
     native("upper", 1, 1, nUpper),
     native("lower", 1, 1, nLower),
@@ -1253,7 +1249,7 @@ pub fn compare(ip: *Interp, a: Value, b: Value, cmp: ?Value, span: Span) Error!i
     return ip.raise(span, "cannot sort {s} and {s} together without a comparison function", .{ a.typeName(), b.typeName() });
 }
 
-fn mergeSort(ip: *Interp, items: []Value, tmp: []Value, cmp: ?Value, span: Span) Error!void {
+pub fn mergeSort(ip: *Interp, items: []Value, tmp: []Value, cmp: ?Value, span: Span) Error!void {
     if (items.len < 2) return;
     const mid = items.len / 2;
     try mergeSort(ip, items[0..mid], tmp[0..mid], cmp, span);
@@ -1279,16 +1275,6 @@ fn mergeSort(ip: *Interp, items: []Value, tmp: []Value, cmp: ?Value, span: Span)
         k += 1;
     }) tmp[k] = items[j];
     @memcpy(items, tmp[0..items.len]);
-}
-
-fn nSort(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const a = try needArray(ip, args[0], span, "first argument");
-    const cmp: ?Value = if (args.len > 1 and args[1] != .null_) args[1] else null;
-    const out = Value.newArray();
-    out.items.appendSlice(mem.gpa, a.items.items) catch @panic("out of memory");
-    const tmp = mem.gpa.alloc(Value, out.items.items.len) catch @panic("out of memory");
-    try mergeSort(ip, out.items.items, tmp, cmp, span);
-    return .{ .array = out };
 }
 
 fn needCallable(ip: *Interp, f: Value, span: Span) Error!void {
@@ -1317,21 +1303,6 @@ fn nMap(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .array = out };
 }
 
-fn nFilter(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args[0] == .seq) {
-        try needCallable(ip, args[1], span);
-        return seq.layer(ip, .filter, args[0].seq, args[1], span);
-    }
-    const a = try needArray(ip, args[0], span, "first argument");
-    const out = Value.newArray();
-    for (a.items.items) |item| {
-        const keep = try ip.callValue(args[1], &.{item}, span);
-        if (keep != .bool_) return ip.raise(span, "filter function must return a bool, got {s}", .{keep.typeName()});
-        if (keep.bool_) out.items.append(mem.gpa, item) catch @panic("out of memory");
-    }
-    return .{ .array = out };
-}
-
 // ----------------------------------------------------------------- strings
 
 /// `substr(s, start, length)`: the same as `s[start..][0..length]`.
@@ -1343,12 +1314,6 @@ fn startLength(ip: *Interp, args: []const Value, len: usize, span: Span, name: [
     const n = args[2].int;
     if (n < 0 or n > len - start) return ip.raise(span, "{s}() length {d} out of range ({d} left after the start)", .{ name, n, len - start });
     return .{ start, @intCast(n) };
-}
-
-fn nSubstr(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "first argument");
-    const r = try startLength(ip, args, chars.count(s), span, "substr");
-    return .{ .str = s[chars.offset(s, r[0])..chars.offset(s, r[0] + r[1])] };
 }
 
 fn nByteSlice(ip: *Interp, args: []const Value, span: Span) Error!Value {
@@ -1401,10 +1366,6 @@ fn nStartsWith(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nEndsWith(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .bool_ = std.mem.endsWith(u8, try needStr(ip, args[0], span, "first argument"), try needStr(ip, args[1], span, "suffix")) };
-}
-
-fn nContains(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .bool_ = std.mem.indexOf(u8, try needStr(ip, args[0], span, "first argument"), try needStr(ip, args[1], span, "substring")) != null };
 }
 
 fn nReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {

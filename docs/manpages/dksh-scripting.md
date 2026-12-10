@@ -215,8 +215,8 @@ command only.
     print(join(map(parts, p => trim(p)), "|"))
     print(upper("abc"), lower("ABC"), len("héllo"))
     print(replace("a-b-c", "-", "+"))
-    print(contains("haystack", "st"), startsWith("haystack", "hay"), endsWith("haystack", "ack"))
-    print(substr("haystack", 3, 3))
+    print("st" in "haystack", startsWith("haystack", "hay"), endsWith("haystack", "ack"))
+    print("haystack"[3..6])
     print(indexOf("haystack", "st"))
 
     var log = "2026-12-09 ERROR db timeout after 30s"

@@ -14,7 +14,7 @@ print(len(s), s[len(s)-1..len(s)], other[len(other)-1..len(other)], len(kept))
 # A file that sources itself is an error, not a crash.
 writeFile("loop.dksh", "source loop.dksh\n")
 var r = capture(source loop.dksh)
-print(r.status, contains(r.err, "nested more than 64 deep"))
+print(r.status, ("nested more than 64 deep" in r.err))
 
 # Output that cannot be written is an error.
 for (path in ["/dev/full"]) {
@@ -24,7 +24,7 @@ for (path in ["/dev/full"]) {
 var self = $(readlink /proc/${sys.pid()}/exe)
 for (code in ["print(1)", "write(1)", 'var a = [1]; $a |> map(x => x)']) {
     var full = capture(sh -c '"$0" -c "$1" > /dev/full' $self $code)
-    print(full.status, contains(full.err, "cannot write to standard output"))
+    print(full.status, ("cannot write to standard output" in full.err))
 }
 
 # With standard error closed, messages do not turn up on standard output.
@@ -38,7 +38,7 @@ print(len(zsv.parse(as_zsv)), len($($as_csv |> from("csv"))))
 
 # A builtin's message does not pass a control character on to the terminal.
 var bad = capture(cd "/no\u{1b}[31mwhere")
-print(bad.status, contains(bad.err, "\u{1b}"), contains(bad.err, "\\x1b"))
+print(bad.status, ("\u{1b}" in bad.err), ("\\x1b" in bad.err))
 
 # A caught failure of a subshell does not become the script's exit status.
 try { subshell { exit 3 } } catch (e) { print("caught", e.status) }
