@@ -1,0 +1,13 @@
+1
+1
+0
+7
+1 7
+1
+0
+4
+1
+[1, 0]
+3
+0
+error: status takes no arguments; to run a command and get its status write `status(1)`

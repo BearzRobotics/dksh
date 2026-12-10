@@ -924,6 +924,7 @@ pub fn runHandled(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
 }
 
 fn runList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool, handled: bool) Error!u8 {
+    if (strict) ip.status_read = false;
     if (cl.background) return runBackground(ip, cl, env);
     // What `||` or `&&` follows is handled too.
     var res = try runPipeline(ip, cl.first, env, strict and cl.rest.len == 0, cl.at_prompt and cl.rest.len == 0, handled or cl.rest.len > 0);
@@ -932,6 +933,8 @@ fn runList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool, han
     for (cl.rest, 0..) |ch, i| {
         const run = if (ch.and_) status == 0 else status != 0;
         if (!run) continue;
+        // `false || status` sees the status of `false`.
+        if (strict) ip.last_status = status;
         if (ch.stmt) |tail| {
             // A call, `break`, `continue` or `return`: it ran, so the list succeeded.
             try ip.execStmt(tail, env);
@@ -956,7 +959,8 @@ fn runList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool, han
         }
     }
     // Only statements update `$?`-style state; conditions and status() do not.
-    if (strict) ip.last_status = status;
+    // A bare `status` only reads it.
+    if (strict and !ip.status_read) ip.last_status = status;
     return status;
 }
 

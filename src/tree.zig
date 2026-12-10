@@ -173,6 +173,7 @@ fn exprNode(e: *const ast.Expr) *Node {
             n.add(listNode(c));
             return n;
         },
+        .last_status => return node("status( )", .{}),
         .status => |c| {
             const n = node("status( )", .{});
             n.add(listNode(c));

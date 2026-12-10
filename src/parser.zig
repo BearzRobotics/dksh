@@ -2612,6 +2612,14 @@ pub const Parser = struct {
             }
             if (std.mem.eql(u8, id, "status") and p.peekc() == '(') {
                 p.pos += 1;
+                // `status()`: no command, the status of the last one.
+                const save = p.pos;
+                p.skipWs();
+                if (p.peekc() == ')') {
+                    p.pos += 1;
+                    return p.newExpr(start, .{ .last_status = {} });
+                }
+                p.pos = save;
                 const list = try p.parseSubCommand();
                 return p.newExpr(start, .{ .status = list });
             }

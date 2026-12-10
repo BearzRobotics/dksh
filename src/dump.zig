@@ -169,6 +169,7 @@ fn expr(o: *Out, e: *const ast.Expr) void {
             commandList(o, c);
             w(o, ")", .{});
         },
+        .last_status => w(o, "(status)", .{}),
         .status => |c| {
             w(o, "(status ", .{});
             commandList(o, c);

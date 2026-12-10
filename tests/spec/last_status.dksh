@@ -1,0 +1,31 @@
+# `status` shows the exit status of the last command, like $? in bash.
+set +e
+false
+status
+status
+true
+status
+sh -c 'exit 7'
+var rc = status()
+print(rc)
+if (status() != 7) { print("wrong") }
+# status(cmd) runs a command and leaves the last status alone
+print(status(false), status())
+# after || and &&
+false || status
+true && status
+sh -c 'exit 4' || status
+# a pipeline fails if any step fails
+false | true
+status
+print(pipeStatus())
+# capture does not change it
+true
+var o = capture(sh -c 'exit 3')
+print(o.status)
+status
+# it takes no arguments
+fn tryArgs() {
+    status 1
+}
+try { tryArgs() } catch (e) { print("error:", e.message) }

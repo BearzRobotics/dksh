@@ -1380,6 +1380,22 @@ if (status(test -d /tmp) == 0) { print("tmp exists") }
 print(status(no-such-command-xyz))           # 127   (status() never raises)
 ```
 
+A bare `status` (a command) or `status()` (in an expression) is the exit status
+of the last command, as `$?` is in bash. Reading it does not change it. After
+a pipeline it is the pipeline's status; `pipeStatus()` has each step.
+
+```dksh
+set +e
+sh -c 'exit 3'
+status                     # 3
+var rc = status()          # 3 too
+print(status(true), rc)    # 0 3
+true
+```
+
+`status(cmd)` leaves the last status alone: above, `status(true)` ran `true`,
+yet `status` still says 3.
+
 `$( )` and `@( )` hold one command, or commands joined with `|`, `&&` or `||`.
 A `;` or a new line inside is a syntax error. If the captured command fails, the failure is an error (except inside
 `status()`, an `if`/`while` condition, or the left of `&&`/`||`).

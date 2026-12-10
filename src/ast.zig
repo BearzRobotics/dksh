@@ -69,6 +69,8 @@ pub const Expr = struct {
         cmd_sub: struct { list: *CommandList, lines: bool },
         /// `status(cmd)`.
         status: *CommandList,
+        /// `status()`: the status of the last command.
+        last_status: void,
         /// `capture(cmd)`.
         capture: *CommandList,
         switch_: *Switch,
