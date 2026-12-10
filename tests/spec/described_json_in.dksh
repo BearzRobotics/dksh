@@ -1,0 +1,17 @@
+# Every key of a description, as util-core and util-unix write them: records
+# fed to a program that takes them, a program whose output is one object, and a
+# key this dksh does not know.
+const here = cwd() + "/structured.d"
+env.PATH = here + "/bin:" + env.PATH
+env.XDG_DATA_HOME = here + "/data"
+env.XDG_DATA_DIRS = here + "/none"
+
+echo "-- one object, not records"
+dkt-in |> to("json")
+dkt-in |> map(m => m.B)
+
+echo "-- records are given as JSON lines when json_in_args says so"
+dkt-recs |> first(2) |> map(r => {path: r.name}) |> dkt-in -t out
+
+echo "-- nothing to feed: it does not run"
+dkt-recs |> where(.size > 1000000000000) |> map(r => {path: r.name}) |> dkt-in -t out

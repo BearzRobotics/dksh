@@ -42,7 +42,7 @@ check("range and a word", "    4  echo four" in out and "    7  echo seven" in o
 out = run(s, "history 4..2\r")
 check("a backwards range is an error", "not a range" in out, out)
 out = run(s, "history -x\r")
-check("an unknown option is an error", "unknown option -x" in out, out)
+check("an unknown option is an error", "history: -x: invalid option" in out, out)
 out = run(s, "history -n 1..2 > cmd.txt; cat cmd.txt\r")
 check("history -n to a file", "echo one" in out and "ls /tmp" in out, out)
 out = run(s, "history 1..3 |> select(.index) |> collect()\r")

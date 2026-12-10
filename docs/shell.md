@@ -571,9 +571,9 @@ gets no input, terminal or display and one second, and `shutdown`, `reboot`,
 - **Ctrl-Z** stops the foreground job. Inside a loop or function that stops
   only the program running at that moment (`fg` brings it back); the loop goes
   on to its next step. Ctrl-C ends the loop.
-- `jobs` lists jobs; `fg [%n]` and `bg [%n]` resume one in the foreground or
+- `jobs` lists jobs (`jobs -l` adds process ids, `jobs -p` prints only them); `fg [%n]` and `bg [%n]` resume one in the foreground or
   background; `wait` waits for every job and is 0 however they ended, `wait %n`
-  waits for one and gives its status; `disown [%n]` forgets one; `kill %n` signals
+  waits for one and gives its status; `wait -n` waits for whichever ends first; `disown [%n]` forgets one; `kill %n` signals
   one.
 - When a background job finishes, the shell reports it before the next prompt.
 - **`exit` and Ctrl-D leave background jobs running**, as bash does: a job
@@ -724,9 +724,12 @@ that print JSON, for `pip`, `npm`, `docker`, `ffprobe`, `sensors`, `ethtool`,
 says which give a table at the prompt and which were written from the manual
 without being run.
 
-util-core (0.5.0 and later, 23 descriptions: `ls`, `df`, `du`, `stat`, `find`,
-`cp` and more) and util-unix (0.7.0 and later, 6: `chgrp`, `chmod`, `chown`,
-`id`, `uname`, `who`) ship descriptions for their own commands. They install to
+util-core (0.6.0 and later, 71 descriptions: `ls`, `df`, `du`, `stat`, `find`,
+`cp`, `wc`, `sum` and more) and util-unix (0.8.0 and later, 11: `chgrp`,
+`chmod`, `chown`, `chcon`, `id`, `uname`, `who`, `groups`, `getent`, `pinky`,
+`stty`) ship descriptions for their own commands. dksh reads them and has no
+copy of them: none of its 54 shares a name with theirs. A command that takes
+file names has `--json-in`, which dksh uses when you pipe records into it. They install to
 `PREFIX/share/structured/`, which dksh reads through `XDG_DATA_DIRS`. Until you
 install those versions, the commands give lines, and examples such as
 `ls |> where(.size > 1024)` do not work.
@@ -758,8 +761,9 @@ u@host ~ > history |> where(.status != 0) |> last(3) |> select(.command, .dir)
 
 ## Help, errors and hints
 
-**`help`** lists everything dksh documents: commands, functions, stages, error
-codes and topics. `help NAME` shows one entry with an example and its output.
+**`help`** lists everything dksh documents, grouped under categories: commands,
+functions, stages, error codes and topics. `help NAME` shows one entry with an
+example and its output.
 `help` follows the three terminal levels (`term.level()`; `DKSH_TERM_LEVEL`
 lowers it): on a terminal that can place the cursor, the **graphics** and
 **screen** levels (a Linux console, xterm, tmux, kitty and the like), `help`
@@ -772,14 +776,32 @@ as it is when it is not, when the page fits, or when the output is not a
 terminal. `help --json` gives one JSON entry per line, for tools. `help search WORD...` finds entries, error codes and the how-to chapters
 of the guide that hold every word: `help search symlink`.
 
+**Categories.** Every entry is in one of fourteen categories (Getting started,
+Language, Shell builtins, Input and output, Text and strings, Lists and records,
+Pipelines and stages, Files and paths, Data formats, Time and dates, Terminal
+and UI, System and processes, Errors and debugging, Modules and tools).
+`help categories` lists them with the number of entries in each. `help CATEGORY`
+shows the page of one: what it covers, every entry with its summary, and related
+categories. The name is matched ignoring case; a dash stands for a space
+(`help files-and-paths`, which Tab completes); and three letters are enough when
+they start only one name (`help dat`). A name that is also an entry means the
+entry (`help time` is the group `time`, `help errors` the topic): write more of
+the category's name (`help time-and`, `help errors-and`) or use
+`help categories`. A name nothing matches, but that is close to a category,
+says which one it may have been. In the plain text form, `help` prints a heading
+for each category with its entries indented under it, name and summary in
+columns; the members of a group (`json.parse`) are on the group's page.
+
 **The full screen** has the topics on the left and the page of one on the
 right. Code in a page is colored as the prompt colors it, and `DKSH_COLORS`
 changes those colors. `NO_COLOR` (when not empty), `TERM=dumb` and
 `help --no-color` turn the colors off. `help --text` colors the page too when
 it goes to a terminal, never into a pipe or a file.
 
-In the list, Up and Down choose, Enter or Right reads, `/` searches the
-topics and `q` or Esc quits. In a page, the keys are those of `less`:
+In the list, the topics are under a heading for each category (the heading
+is a topic too: it shows the category's page). Up and Down choose, `]` and `[`
+go to the next and the previous category, Enter or Right reads, `/` searches the
+topics (only the categories that hold a match are shown) and `q` or Esc quits. In a page, the keys are those of `less`:
 
 | Key | What it does |
 |---|---|

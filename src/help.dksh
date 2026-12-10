@@ -3,18 +3,57 @@
 # into the shell and run by help.zig, which passes the topics ({name, text,
 # styled}: the text plain, and with colors) and the name to start at.
 #
-# In the list, / searches the topics. In the page, the keys of `less` scroll
+# The list is grouped under headings, one for each category; a heading is a
+# topic too, and shows the category's page. In the list, [ and ] go to the
+# previous and the next category, and / searches the topics. In the page, the keys of `less` scroll
 # it, / and ? search it, and n and N go to the next and the previous match.
 # In a search line every character is text; Enter searches, and Esc, Ctrl-G or
 # Ctrl-C cancel it and stay in the help. Outside it, q and Esc leave.
 
+# The topics under their headings, a heading only where something is under it.
+# Every topic gets the "label" it is shown by.
+fn arrange(headings, items) {
+    var rows = []
+    for (h in headings) {
+        var mine = where(items, t => t.category == h.name)
+        if (len(mine) == 0) { continue }
+        push(rows, {name: h.name, text: h.text, styled: h.styled, category: h.name, heading: true,
+            label: h.name})
+        for (t in mine) { push(rows, {name: t.name, text: t.text, styled: t.styled, category: t.category,
+            heading: false, label: "  ${t.name}"}) }
+    }
+    return rows
+}
+
+# The topics that hold the query, under their headings: those with it in the
+# name first, then those with it in the text.
 fn matching(topics, query) {
-    if (query == "") { return topics }
+    var headings = where(topics, t => t.heading)
+    var items = where(topics, t => !t.heading)
+    if (query == "") { return arrange(headings, items) }
     var q = lower(query)
-    var byName = where(topics, t => q in lower(t.name))
-    var byText = where(topics, t => !(q in lower(t.name)) && (q in lower(t.text)))
+    var byName = where(items, t => q in lower(t.name))
+    var byText = where(items, t => !(q in lower(t.name)) && (q in lower(t.text)))
     for (t in byText) { push(byName, t) }
-    return byName
+    return arrange(headings, byName)
+}
+
+# The row of the next heading after row `from`, or the last row; or, going
+# back, the heading before the one `from` is under.
+fn headingFrom(rows, from, forward) {
+    if (forward) {
+        for (var i = from + 1; i < len(rows); i++) {
+            if (rows[i].heading) { return i }
+        }
+        return from
+    }
+    var here = from
+    while (here > 0 && !rows[here].heading) { here = here - 1 }
+    if (here < from) { return here }
+    for (var i = from - 1; i >= 0; i = i - 1) {
+        if (rows[i].heading) { return i }
+    }
+    return from
 }
 
 fn positionOf(topics, name) {
@@ -49,8 +88,8 @@ fn position(page, top) {
 
 fn browse(topics, start) {
     var query = ""
-    var shown = topics
-    var names = map(shown, t => t.name)
+    var shown = matching(topics, "")
+    var names = map(shown, t => t.label)
     var at = positionOf(shown, start) orelse 0
     var listTop = 0
     var textTop = 0
@@ -106,7 +145,7 @@ fn browse(topics, start) {
             }
         }
 
-        var hint = "Up/Down choose   Enter read   / search   q/Esc quit"
+        var hint = "Up/Down choose   [ ] category   Enter read   / search   q/Esc quit"
         if (inText) {
             hint = "${position(page, textTop)}j/k line  space/b page  / ? search  n/N next  q/Esc quit"
         }
@@ -128,7 +167,7 @@ fn browse(topics, start) {
             if (asked != null) {
                 query = asked
                 shown = matching(topics, query)
-                names = map(shown, t => t.name)
+                names = map(shown, t => t.label)
                 at = 0
                 listTop = 0
                 textTop = 0
@@ -169,6 +208,11 @@ fn browse(topics, start) {
         if (key == "down" || key == "j") { step = 1 }
         if (key == "pageup" || key == "b" || key == "ctrl-b") { step = -far }
         if (key == "pagedown" || key == " " || key == "f" || key == "ctrl-f") { step = far }
+        if (!inText && (key == "[" || key == "]") && len(shown) > 0) {
+            at = headingFrom(shown, at, key == "]")
+            textTop = 0
+            return null
+        }
         if (inText && key == "u") { step = -half }
         if (inText && key == "d") { step = half }
         if (key == "home" || key == "g") { step = -1000000 }

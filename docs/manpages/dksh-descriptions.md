@@ -81,6 +81,14 @@ gives none of those three turns description off for the program.
 | `no_json_options` | with one of these the program is left alone and `\|>` gets its lines: `"--format"`, `"--help"` |
 | `only_options` | JSON is asked for only when every option given is in this list (`[]` for none at all). For a program whose other options act, or take no JSON |
 
+util-core (0.6.0 and later) and util-unix (0.8.0 and later) write their files
+in this format and install them to `share/structured`. dksh reads them as they
+are and does not carry copies. A command of theirs that takes file names has
+`--json-in`: given records, dksh runs it with `json_in_args` and sends them on
+standard input, one JSON object per line, instead of putting names on the
+command line. If `json_in_needs` lists options (`-t` for `cp`), dksh stops with
+an error before running anything when they are missing.
+
 The longest entry of `subcommands` that the words begin with applies. When none
 does, the outer keys apply; without outer `json_args` the program is not
 described.

@@ -83,7 +83,7 @@ check "plain -c does not read the profile" "null" "$(lenv "$d" -c 'print(env.FRO
 check "-l -n does not execute the profile" "" "$(printf 'echo PROFILE-RAN\n' > "$lh/.config/dksh/profile.dksh"; lenv "$d" -l -n -c 'print(1)')"
 check "ulimit sets and shows a soft limit" "256" "$("$d" -c 'ulimit -Sn 256
 ulimit -Sn')"
-"$d" -c 'ulimit -z' >/dev/null 2>&1; check "ulimit rejects unknown options (status)" "1" "$?"
+"$d" -c 'ulimit -z' >/dev/null 2>&1; check "ulimit rejects unknown options (status)" "2" "$?"
 # --test runs the test blocks and the declarations, not the script.
 cat > "$tmp/t.dksh" <<'DKSH'
 fn two() { return 2 }

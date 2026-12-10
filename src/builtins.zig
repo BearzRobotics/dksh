@@ -97,6 +97,79 @@ fn builtinHelp(ip: *Interp, name: []const u8, span: Span) Error!u8 {
     return help.run(ip, &.{ "help", name }, span);
 }
 
+/// `NAME --help` (and a lone `-h`, where the builtin has no option of that name) shows
+/// the page `help NAME` shows, before the builtin runs, so it works in a pipeline too.
+pub fn helpRequested(name: []const u8, argv: []const []const u8) bool {
+    if (argv.len < 2) return false;
+    if (std.mem.eql(u8, argv[1], "--help")) return true;
+    if (argv.len == 2 and std.mem.eql(u8, argv[1], "-h")) {
+        for ([_][]const u8{ "set", "echo" }) |w| if (std.mem.eql(u8, name, w)) return false;
+        return true;
+    }
+    return false;
+}
+
+pub fn helpPage(ip: *Interp, name: []const u8, span: Span) Error!u8 {
+    return builtinHelp(ip, name, span);
+}
+
+/// The usage line of a builtin, from the help data.
+pub fn usageOf(name: []const u8) []const u8 {
+    for (help.entries) |e| if (e.kind == .command and std.mem.eql(u8, e.name, name)) return e.usage;
+    return name;
+}
+
+/// The one error for an option a builtin does not have: status 2, as in bash.
+pub fn badOption(name: []const u8, opt: []const u8) u8 {
+    errOut("{s}: {s}: invalid option\n{s}: usage: {s}\n{s}: `help {s}` lists the options\n", .{ name, opt, name, usageOf(name), name, name });
+    return 2;
+}
+
+/// The one error for the wrong number of operands: `what` is "too many arguments" or "missing argument".
+fn badCount(name: []const u8, what: []const u8) u8 {
+    errOut("{s}: {s}\n{s}: usage: {s}\n{s}: `help {s}` lists the options\n", .{ name, what, name, usageOf(name), name, name });
+    return 2;
+}
+
+/// Leading options of a builtin: letters from `allowed`, each argument one or more
+/// (`-lp`); `--` ends them. `first` is where the operands start.
+const Opts = struct {
+    seen: [128]bool = @splat(false),
+    first: usize = 1,
+    bad: ?[]const u8 = null,
+
+    fn has(o: Opts, c: u8) bool {
+        return o.seen[c];
+    }
+};
+
+fn scanOpts(argv: []const []const u8, allowed: []const u8) Opts {
+    var o: Opts = .{};
+    while (o.first < argv.len) : (o.first += 1) {
+        const a = argv[o.first];
+        if (std.mem.eql(u8, a, "--")) {
+            o.first += 1;
+            break;
+        }
+        if (a.len < 2 or a[0] != '-') break;
+        for (a[1..]) |c| {
+            if (c >= 128 or std.mem.indexOfScalar(u8, allowed, c) == null) {
+                o.bad = a;
+                return o;
+            }
+            o.seen[c] = true;
+        }
+    }
+    return o;
+}
+
+/// For a builtin whose only operand is an optional job spec or one word.
+fn oneOperand(name: []const u8, argv: []const []const u8, o: Opts) ?u8 {
+    if (o.bad) |b| return badOption(name, b);
+    if (argv.len - o.first > 1) return badCount(name, "too many arguments");
+    return null;
+}
+
 /// The working directory as the user knows it: PWD while it still names ".", else the physical path.
 fn logicalCwd(ip: *Interp) []const u8 {
     const pwd: ?[]const u8 = if (ip.env_map.get("PWD")) |v| (if (v == .str) v.str else null) else null;
@@ -318,7 +391,6 @@ fn cdFail(target: []const u8) u8 {
     return 1;
 }
 
-const pwd_usage = "pwd [-L|-P]";
 
 /// `pwd`: the working directory, links kept (-L, the default) or resolved (-P).
 fn cmdPwd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
@@ -331,14 +403,12 @@ fn cmdPwd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
                 'L' => physical = false,
                 'P' => physical = true,
                 else => {
-                    errOut("pwd: {s}: invalid option\npwd: usage: {s}\n", .{ arg, pwd_usage });
-                    return 2;
+                    return badOption("pwd", arg);
                 },
             };
             continue;
         }
-        errOut("pwd: too many arguments\npwd: usage: {s}\n", .{pwd_usage});
-        return 2;
+        return badCount("pwd", "too many arguments");
     }
     const dir = if (physical) (sys.getcwd(mem.gpa) catch {
         errOut("pwd: cannot read the current directory: {s}\n", .{sys.errnoText()});
@@ -351,8 +421,10 @@ fn cmdPwd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 /// `status`: the exit status of the last command, as `$?` is in bash. Reading
 /// it does not change it, so `status` twice gives the same number.
 fn cmdStatus(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    if (argv.len > 1) {
-        return ip.raise(span, "status takes no arguments; to run a command and get its status write `status({s})`", .{argv[1]});
+    const o = scanOpts(argv, "");
+    if (o.bad) |b| return badOption("status", b);
+    if (argv.len > o.first) {
+        return ip.raise(span, "status takes no arguments; to run a command and get its status write `status({s})`", .{argv[o.first]});
     }
     sys.write(1, mem.print("{d}\n", .{ip.last_status}));
     ip.status_read = true;
@@ -361,8 +433,13 @@ fn cmdStatus(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 
 fn cmdExit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     var code: u8 = ip.last_status;
-    if (argv.len > 1) {
-        const n = std.fmt.parseInt(i64, argv[1], 10) catch return ip.raiseHint(.bad_number, "the status is a whole number from 0 to 255, such as `exit 3`; 0 means success", span, "exit: numeric argument required, got `{s}`", .{argv[1]});
+    var first: usize = 1;
+    if (first < argv.len and std.mem.eql(u8, argv[first], "--")) first += 1;
+    if (argv.len - first > 1) return badCount("exit", "too many arguments");
+    if (first < argv.len) {
+        const a = argv[first];
+        if (a.len > 1 and a[0] == '-' and !std.ascii.isDigit(a[1])) return badOption("exit", a);
+        const n = std.fmt.parseInt(i64, a, 10) catch return ip.raiseHint(.bad_number, "the status is a whole number from 0 to 255, such as `exit 3`; 0 means success", span, "exit: numeric argument required, got `{s}`", .{argv[1]});
         code = @truncate(@as(u64, @bitCast(n)));
     }
     ip.exit_code = code;
@@ -389,16 +466,20 @@ fn cmdSet(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 }
 
 fn cmdSource(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    if (argv.len < 2) return ip.raise(span, "source: expected a file name", .{});
-    const text = sys.readFile(mem.gpa, argv[1]) catch {
-        errOut("source: {s}: {s}\n", .{ argv[1], sys.errnoText() });
+    const o = scanOpts(argv, "");
+    if (o.bad) |b| return badOption("source", b);
+    if (argv.len == o.first) return badCount("source", "missing argument");
+    if (argv.len - o.first > 1) return badCount("source", "too many arguments");
+    const file = argv[o.first];
+    const text = sys.readFile(mem.gpa, file) catch {
+        errOut("source: {s}: {s}\n", .{ file, sys.errnoText() });
         return 1;
     };
     // A file that sources itself would otherwise run out of stack.
     if (ip.source_depth >= 64) return ip.raise(span, "source: files nested more than 64 deep", .{});
     ip.source_depth += 1;
     defer ip.source_depth -= 1;
-    const status = ip.runSource(argv[1], text, ip.globals);
+    const status = ip.runSource(file, text, ip.globals);
     // `exit` in the file leaves the shell, not only the file.
     if (ip.interrupting or ip.exit_requested) return error.Exit;
     return status;
@@ -406,26 +487,44 @@ fn cmdSource(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 
 fn cmdJobs(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     _ = ip;
-    _ = argv;
     _ = span;
-    jobs.printJobs();
+    const o = scanOpts(argv, "lp");
+    if (o.bad) |b| return badOption("jobs", b);
+    if (argv.len > o.first) return badCount("jobs", "too many arguments");
+    jobs.printJobs(if (o.has('p')) .pids else if (o.has('l')) .long else .short);
     return 0;
 }
 
+fn jobSpec(argv: []const []const u8, o: Opts) ?[]const u8 {
+    return if (argv.len > o.first) argv[o.first] else null;
+}
+
 fn cmdFg(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    return jobs.foregroundCmd(ip, if (argv.len > 1) argv[1] else null, span);
+    const o = scanOpts(argv, "");
+    if (oneOperand("fg", argv, o)) |st| return st;
+    return jobs.foregroundCmd(ip, jobSpec(argv, o), span);
 }
 
 fn cmdBg(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    return jobs.backgroundCmd(ip, if (argv.len > 1) argv[1] else null, span);
+    const o = scanOpts(argv, "");
+    if (oneOperand("bg", argv, o)) |st| return st;
+    return jobs.backgroundCmd(ip, jobSpec(argv, o), span);
 }
 
 fn cmdWait(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    return jobs.waitCmd(ip, if (argv.len > 1) argv[1] else null, span);
+    const o = scanOpts(argv, "n");
+    if (oneOperand("wait", argv, o)) |st| return st;
+    if (o.has('n')) {
+        if (argv.len > o.first) return badCount("wait", "too many arguments");
+        return jobs.waitAny(ip);
+    }
+    return jobs.waitCmd(ip, jobSpec(argv, o), span);
 }
 
 fn cmdDisown(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    return jobs.disownCmd(ip, if (argv.len > 1) argv[1] else null, span);
+    const o = scanOpts(argv, "");
+    if (oneOperand("disown", argv, o)) |st| return st;
+    return jobs.disownCmd(ip, jobSpec(argv, o), span);
 }
 
 /// A signal as `kill` takes it: 9, TERM, SIGTERM or term; 0 only asks.
@@ -471,7 +570,6 @@ fn killList(args: []const []const u8) u8 {
 fn cmdKill(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     _ = ip;
     _ = span;
-    const usage = "kill: usage: kill [-s SIGNAL | -SIGNAL] PID|%JOB... or kill -l\n";
     var sig: std.os.linux.SIG = .TERM;
     var i: usize = 1;
     if (i < argv.len and argv[i].len > 1 and argv[i][0] == '-' and !std.mem.eql(u8, argv[i], "--")) {
@@ -479,10 +577,7 @@ fn cmdKill(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
         if (std.mem.eql(u8, opt, "l") or std.mem.eql(u8, opt, "L")) return killList(argv[i + 1 ..]);
         const name = if (std.mem.eql(u8, opt, "s") or std.mem.eql(u8, opt, "n")) blk: {
             i += 1;
-            if (i >= argv.len) {
-                errOut(usage, .{});
-                return 2;
-            }
+            if (i >= argv.len) return badCount("kill", "missing argument");
             break :blk argv[i];
         } else opt;
         sig = killSignal(name) orelse {
@@ -492,10 +587,7 @@ fn cmdKill(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
         i += 1;
     }
     if (i < argv.len and std.mem.eql(u8, argv[i], "--")) i += 1;
-    if (i >= argv.len) {
-        errOut(usage, .{});
-        return 2;
-    }
+    if (i >= argv.len) return badCount("kill", "missing argument");
     var status: u8 = 0;
     for (argv[i..]) |target| {
         const result: std.os.linux.E = if (target.len > 0 and target[0] == '%')
@@ -521,6 +613,11 @@ fn cmdKill(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 
 fn cmdHistory(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     const req = editor.parseRequest(argv[1..]);
+    if (req.bad_option) |b| return badOption("history", b);
+    if (req.clear) {
+        editor.clearHistory();
+        return 0;
+    }
     if (req.problem) |why| return ip.raise(span, "history: {s}", .{why});
     if (req.pick) return historypick.run(ip, req, span);
     editor.printHistory(req);
@@ -531,41 +628,46 @@ fn cmdHistory(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 /// forgets them all, `hash NAME...` looks names up now, `hash -d NAME...`
 /// forgets some.
 fn cmdHash(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    if (argv.len == 1) {
-        if (!cmdhash.enabled) sys.write(1, "hash: off (set -h turns it on)\n");
-        if (cmdhash.count() == 0) {
-            sys.write(1, "hash: nothing is remembered yet\n");
-            return 0;
-        }
-        sys.write(1, " hits  program\n");
-        sys.write(1, cmdhash.list());
-        return 0;
-    }
-    const flag = argv[1];
-    if (std.mem.eql(u8, flag, "-r")) {
-        if (argv.len > 2) return ip.raise(span, "hash: -r takes no names", .{});
+    _ = span;
+    const o = scanOpts(argv, "rd");
+    if (o.bad) |b| return badOption("hash", b);
+    if (o.has('r') and o.has('d')) return badCount("hash", "too many arguments");
+    if (o.has('r')) {
+        if (argv.len > o.first) return badCount("hash", "-r takes no names");
         cmdhash.clear();
         return 0;
     }
     var status: u8 = 0;
-    if (std.mem.eql(u8, flag, "-d")) {
-        if (argv.len < 3) return ip.raise(span, "hash: -d needs a name", .{});
-        for (argv[2..]) |n| if (!cmdhash.remove(n)) {
+    if (o.has('d')) {
+        if (argv.len == o.first) return badCount("hash", "missing argument");
+        for (argv[o.first..]) |n| if (!cmdhash.remove(n)) {
             errOut("hash: {s}: not remembered\n", .{n});
             status = 1;
         };
         return status;
     }
-    if (flag.len > 1 and flag[0] == '-') return ip.raise(span, "hash: unknown option {s} (use -r, -d NAME, or NAME...)", .{flag});
-    for (argv[1..]) |n| if (!cmdhash.add(ip, n)) {
-        errOut("hash: {s}: not found\n", .{n});
-        status = 1;
-    };
-    return status;
+    if (argv.len > o.first) {
+        for (argv[o.first..]) |n| if (!cmdhash.add(ip, n)) {
+            errOut("hash: {s}: not found\n", .{n});
+            status = 1;
+        };
+        return status;
+    }
+    if (!cmdhash.enabled) sys.write(1, "hash: off (set -h turns it on)\n");
+    if (cmdhash.count() == 0) {
+        sys.write(1, "hash: nothing is remembered yet\n");
+        return 0;
+    }
+    sys.write(1, " hits  program\n");
+    sys.write(1, cmdhash.list());
+    return 0;
 }
 
-fn cmdExec(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    if (argv.len < 2) return 0;
+fn cmdExec(ip: *Interp, full: []const []const u8, span: Span) Error!u8 {
+    const o = scanOpts(full, "");
+    if (o.bad) |b| return badOption("exec", b);
+    if (full.len == o.first) return 0;
+    const argv = full[o.first - 1 ..];
     const path = findExecutable(ip, argv[1]) orelse {
         ip.raiseCommand(span, 127, argv[1..], "exec: command not found: {s}", .{argv[1]}) catch {};
         ip.err.not_found = true;
@@ -631,8 +733,13 @@ fn cmdUlimit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     var soft = false;
     var all = false;
     var value_arg: ?[]const u8 = null;
+    var done = false;
     for (argv[1..]) |a| {
-        if (a.len > 1 and a[0] == '-') {
+        if (!done and std.mem.eql(u8, a, "--")) {
+            done = true;
+            continue;
+        }
+        if (!done and a.len > 1 and a[0] == '-') {
             for (a[1..]) |f| {
                 switch (f) {
                     'H' => hard = true,
@@ -646,11 +753,14 @@ fn cmdUlimit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
                                 found = true;
                             }
                         }
-                        if (!found) return ip.raise(span, "ulimit: unknown option -{c}", .{f});
+                        if (!found) return badOption("ulimit", a);
                     },
                 }
             }
-        } else value_arg = a;
+        } else {
+            if (value_arg != null) return badCount("ulimit", "too many arguments");
+            value_arg = a;
+        }
     }
     if (all) {
         for (limits) |l| {
@@ -684,19 +794,48 @@ fn cmdUlimit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 }
 
 fn cmdUmask(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    if (argv.len == 1) {
+    const o = scanOpts(argv, "S");
+    if (o.bad) |b| return badOption("umask", b);
+    if (argv.len - o.first > 1) return badCount("umask", "too many arguments");
+    if (argv.len == o.first) {
         const old = linux.syscall1(.umask, 0o022);
         _ = linux.syscall1(.umask, old);
-        sys.write(1, mem.print("{o:0>4}\n", .{old}));
+        if (o.has('S')) {
+            // The permissions the mask leaves: u=rwx,g=rx,o=rx.
+            var buf: [24]u8 = undefined;
+            var n: usize = 0;
+            for ([_]u8{ 'u', 'g', 'o' }, 0..) |who, k| {
+                const left: u3 = @truncate(~(old >> @intCast(6 - 3 * k)));
+                if (k > 0) {
+                    buf[n] = ',';
+                    n += 1;
+                }
+                buf[n] = who;
+                buf[n + 1] = '=';
+                n += 2;
+                if (left & 4 != 0) {
+                    buf[n] = 'r';
+                    n += 1;
+                }
+                if (left & 2 != 0) {
+                    buf[n] = 'w';
+                    n += 1;
+                }
+                if (left & 1 != 0) {
+                    buf[n] = 'x';
+                    n += 1;
+                }
+            }
+            sys.write(1, mem.print("{s}\n", .{buf[0..n]}));
+        } else sys.write(1, mem.print("{o:0>4}\n", .{old}));
         return 0;
     }
-    const m = std.fmt.parseInt(u32, argv[1], 8) catch return ip.raise(span, "umask: expected an octal mode, got {s}", .{argv[1]});
-    if (m > 0o777) return ip.raise(span, "umask: mode out of range: {s}", .{argv[1]});
+    const arg = argv[o.first];
+    const m = std.fmt.parseInt(u32, arg, 8) catch return ip.raise(span, "umask: expected an octal mode, got {s}", .{arg});
+    if (m > 0o777) return ip.raise(span, "umask: mode out of range: {s}", .{arg});
     _ = linux.syscall1(.umask, m);
     return 0;
 }
-
-const which_usage = "which [-a] NAME...";
 
 /// `which [-a] NAME...`: where each name comes from, a function, a builtin or a program.
 /// Without -a the first match is shown; -a lists every one (function, builtin, then each
@@ -713,20 +852,14 @@ fn cmdWhich(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
         }
         if (a.len > 1 and a[0] == '-') {
             for (a[1..]) |f| {
-                if (f != 'a') {
-                    errOut("which: {s}: invalid option\nwhich: usage: {s}\n", .{ a, which_usage });
-                    return 2;
-                }
+                if (f != 'a') return badOption("which", a);
                 all = true;
             }
             continue;
         }
         break;
     }
-    if (i >= argv.len) {
-        errOut("which: expected a name\nwhich: usage: {s}\n", .{which_usage});
-        return 2;
-    }
+    if (i >= argv.len) return badCount("which", "missing argument");
     var status: u8 = 0;
     for (argv[i..]) |name| {
         var found = false;
@@ -772,11 +905,11 @@ fn cmdWhich(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 /// `command -v NAME` and `-V NAME`. Running a command (`command NAME ...`) is
 /// handled when the command is resolved (exec.zig), so it never gets here.
 fn cmdCommand(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    _ = span;
     if (argv.len < 2) return 0;
     const verbose = std.mem.eql(u8, argv[1], "-V");
-    if (!verbose and !std.mem.eql(u8, argv[1], "-v")) {
-        return ip.raise(span, "command: unknown option {s} (use -v, -V or --)", .{argv[1]});
-    }
+    if (!verbose and !std.mem.eql(u8, argv[1], "-v")) return badOption("command", argv[1]);
+    if (argv.len == 2) return badCount("command", "missing argument");
     var status: u8 = 0;
     for (argv[2..]) |name| {
         const is_func = if (ip.globals.lookup(name)) |v| v.value == .func else false;

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "command": "dkt-in",
+  "identify": ["--json-in", "(not in GNU)"],
+  "json_args": ["--json"],
+  "json_args_at": "end",
+  "json_in_args": ["--json-in"],
+  "json_in_needs": ["-t"],
+  "path_key": "path",
+  "columns": ["A", "B"],
+  "types": {"A": "bytes"},
+  "shape": "map",
+  "a_key_from_a_later_version": {"anything": [1, 2]}
+}

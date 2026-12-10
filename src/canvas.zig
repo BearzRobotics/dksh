@@ -40,6 +40,9 @@ const Style = struct {
     attrs: u8 = 0,
 };
 
+/// Marks a cell under a picture, in the composed grid at the graphics level.
+const covered: u16 = 0xFFFF;
+
 /// One place on the grid. `cp` 0 in a layer is "nothing here: show what is
 /// below"; in the composed grid it is a blank.
 const Cell = struct {
@@ -591,6 +594,23 @@ fn compose(c: *Canvas) void {
             cell.oy = 0;
         }
     }
+    // With pictures the cells a picture covers need no text of their own:
+    // mark them, so a picture that moves costs one placement and no blanks.
+    if (c.level == .graphics) {
+        for (0..c.want.len) |i| {
+            const head = c.want[i];
+            if (head.sprite == 0 or head.sprite == covered) continue;
+            const sp = c.sprites.items[head.sprite - 1];
+            const x0 = i % c.w;
+            const y0 = i / c.w;
+            for (0..sp.rows) |r| {
+                for (0..sp.columns) |k| {
+                    if (r == 0 and k == 0) continue;
+                    c.want[(y0 + r) * c.w + x0 + k] = .{ .cp = ' ', .sprite = covered };
+                }
+            }
+        }
+    }
     // A half of a wide character that lost the other half becomes a blank.
     for (0..c.h) |y| {
         const row = c.want[y * c.w ..][0..c.w];
@@ -668,20 +688,26 @@ pub fn flush(ip: *Interp, args: []const Value, span: Span) Error!Value {
             const wide = width.ofCodepoint(want.cp) == 2 and x + 1 < c.w;
             if (want.eql(had) and !(wide and !c.want[i + 1].eql(c.shown[i + 1]))) continue;
             changed += 1;
-            // The same picture in the same cell is placed again over itself.
-            if (had.sprite != 0 and had.sprite != want.sprite) {
+            // A picture that goes, or is replaced by another, is taken off.
+            if (had.sprite != 0 and had.sprite != covered and had.sprite != want.sprite) {
                 if (c.level == .graphics) unplace(c, i, had, out);
             }
-            cursorTo(out, &cx, &cy, x, y);
-            styleTo(c, out, &current, want.style);
-            emit(out, want.cp);
-            cx += width.ofCodepoint(want.cp);
-            if (cx >= c.w) {
-                // After the last column the cursor waits where it is.
-                cx = std.math.maxInt(usize);
-                cy = std.math.maxInt(usize);
+            // Under a picture there is nothing to write unless a blank must
+            // clear what was there: text, or a background.
+            const pictured = want.sprite != 0;
+            const clean = had.sprite != 0 or had.cp == ' ' or had.cp == 0;
+            if (!pictured or !clean) {
+                cursorTo(out, &cx, &cy, x, y);
+                styleTo(c, out, &current, want.style);
+                emit(out, want.cp);
+                cx += width.ofCodepoint(want.cp);
+                if (cx >= c.w) {
+                    // After the last column the cursor waits where it is.
+                    cx = std.math.maxInt(usize);
+                    cy = std.math.maxInt(usize);
+                }
             }
-            if (want.sprite != 0 and c.level == .graphics) {
+            if (want.sprite != 0 and want.sprite != covered and c.level == .graphics) {
                 cursorTo(out, &cx, &cy, x, y);
                 placement(c, i, want, out);
             }
@@ -716,7 +742,14 @@ fn cursorTo(out: *Out, cx: *usize, cy: *usize, x: usize, y: usize) void {
 
 fn styleTo(c: *Canvas, out: *Out, current: *i32, id: u16) void {
     if (current.* == id) return;
-    put_(out, sgrFor(c, id));
+    const sgr = sgrFor(c, id);
+    // From the default style (where every flush starts) the reset is implied.
+    if (current.* < 0 and std.mem.startsWith(u8, sgr, "\x1b[0;")) {
+        put_(out, "\x1b[");
+        put_(out, sgr[4..]);
+    } else {
+        put_(out, sgr);
+    }
     current.* = id;
 }
 

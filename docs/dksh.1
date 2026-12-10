@@ -573,8 +573,8 @@ Stop at a failed command (the default) or go on; trace commands to standard erro
 \fBsource file\fR
 Run a file in the current global scope; also written . file. Its functions, variables and classes can be used afterwards. The check before a script runs cannot see them, so after a source, and in the functions of a script that has one, an undeclared name is reported only when it runs.
 .TP
-\fBjobs, fg [%n], bg [%n], wait [%n], disown [%n]\fR
-Job control; see JOB CONTROL.
+\fBjobs [\-lp], fg [%n], bg [%n], wait [\-n | %n], disown [%n]\fR
+Job control; see JOB CONTROL. jobs \-l adds process ids and \-p prints only them; wait \-n waits for one job to end (127 when there is none).
 .TP
 \fBkill [\-s sig | \-sig] pid|%n...,  kill \-l [n]\fR
 Send a signal, TERM unless given, to processes or jobs (%% is the current one).
@@ -583,14 +583,11 @@ Send a signal, TERM unless given, to processes or jobs (%% is the current one).
 \fBexec cmd args...\fR
 Replace the shell with cmd.
 .TP
-\fBhistory [\-n] [\-\-pick] [range] [word...]\fR
-Print the command history, or the lines holding every word. A range is N (the last N), A..B, A.. or ..B, with the numbers the list shows; \-n (\-\-no\-numbers) drops the numbers, so history \-n 20..30 > cmd.txt keeps what you did. \-\- ends the options. \-\-pick, or Alt\-R at the prompt, opens a full screen list with search as you type (Ctrl\-D this folder, Ctrl\-O commands that succeeded); Enter puts the command on the next prompt without running it. Each command is saved with its time, folder and exit status.
+\fBhistory [\-n] [\-c] [\-\-pick] [range] [word...]\fR
+Print the command history, or the lines holding every word; \-c forgets the history this shell holds (the file stays). A range is N (the last N), A..B, A.. or ..B, with the numbers the list shows; \-n (\-\-no\-numbers) drops the numbers, so history \-n 20..30 > cmd.txt keeps what you did. \-\- ends the options. \-\-pick, or Alt\-R at the prompt, opens a full screen list with search as you type (Ctrl\-D this folder, Ctrl\-O commands that succeeded); Enter puts the command on the next prompt without running it. Each command is saved with its time, folder and exit status.
 .TP
 \fBhash [\-r | \-d name... | name...]\fR
 Show the programs whose place on PATH is remembered, with how often each ran; \-r forgets all, name looks it up now, \-d forgets one. The table is cleared when PATH changes; set +h turns it off.
-.TP
-\fBtype name...\fR
-Say whether each name is a function, a builtin or a file.
 .TP
 \fBcommand name args...\fR
 Run the builtin or program name, skipping functions. command \-v name prints what would run and fails if nothing would; \-V describes it.
@@ -601,8 +598,9 @@ Show or set the file creation mask (octal).
 \fBulimit [\-HS] [\-a] [\-cdflmnstuv] [n|unlimited]\fR
 Show or set resource limits. Units are as in bash (blocks for \-c and \-f, kilobytes for \-d \-l \-m \-s \-v). With neither \-H nor \-S both the soft and hard limit are set.
 .TP
-\fBhelp [\-\-text] [\-\-no\-color] [name...]\fR
-Show the documentation of builtins, functions, methods and language topics. On a terminal that can place the cursor (the graphics and screen levels), help and help name open a full screen: arrows choose, Enter reads, / searches the topics, q or Esc quits. In a page the keys of less scroll it (j k space b d u g G), / and ? search it, and n and N go to the next and the previous match. In a search line every character is text; Enter searches, Esc, Ctrl\-G or Ctrl\-C cancel it. Code is colored like the prompt; NO_COLOR, TERM=dumb and \-\-no\-color turn that off. With \-\-text, at the text level (TERM=dumb, DKSH_TERM_LEVEL=text) and when output is not a terminal, they print it, in color only on a terminal, through less \-R when it is long and less is installed; without a name, the list. help \-\-json prints every entry as JSON lines.
+\fBhelp [\-\-text] [\-\-no\-color] [name...]\fR, \fBhelp categories\fR
+Show the documentation of builtins, functions, methods and language topics. On a terminal that can place the cursor (the graphics and screen levels), help and help name open a full screen: arrows choose, Enter reads, / searches the topics, q or Esc quits. In a page the keys of less scroll it (j k space b d u g G), / and ? search it, and n and N go to the next and the previous match. In a search line every character is text; Enter searches, Esc, Ctrl\-G or Ctrl\-C cancel it. Code is colored like the prompt; NO_COLOR, TERM=dumb and \-\-no\-color turn that off. With \-\-text, at the text level (TERM=dumb, DKSH_TERM_LEVEL=text) and when output is not a terminal, they print it, in color only on a terminal, through less \-R when it is long and less is installed; without a name, the list, grouped under a heading for each category (in the full screen, \fB[\fR and \fB]\fR go to the previous and the next category). help categories lists the categories with the number of entries in each; help category shows the page of one (case is ignored, a dash stands for a space as in files\-and\-paths, and a unique start of three letters is enough; an entry of the same name wins). help \-\-json prints every entry as JSON lines, each with its category.
+Every builtin takes \-\-help, and a lone \-h where \-h is not an option; it prints what help name prints and runs nothing. An option a builtin does not have gives "name: \-x: invalid option", its usage line and a hint, with status 2; the wrong number of operands is reported the same way. \-\- ends the options of a builtin that takes operands. In the shell, cd \-<Tab> offers the options of cd.
 .SH TESTING
 .PP
 test "name" { ... } at the top level of a file runs only under \fBdksh \-\-test\fR. assert(cond, message) raises an error when cond is false, anywhere. test followed by anything else is the program test(1).

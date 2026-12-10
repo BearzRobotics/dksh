@@ -196,7 +196,10 @@ fn blockPixels(kind) {
 # The sprites: a block of each piece, white for a flash, and a ghost of each
 # piece. Without pictures a sprite is two characters.
 fn defineSprites(c, pictures) {
-    ui.sprite(c, "s0", {glyph: " .", fg: 238, bg: 234, columns: 2})
+    # Empty cells are dotted without pictures and plain with them, as they were.
+    var empty = {glyph: " .", fg: 238, bg: 234, columns: 2}
+    if (pictures) { empty = {glyph: "  ", bg: 234, columns: 2} }
+    ui.sprite(c, "s0", empty)
     for (kind in 1..16) {
         var look = {glyph: "  ", bg: 255, columns: 2}
         if (kind > GHOST) {

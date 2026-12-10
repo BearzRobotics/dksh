@@ -493,7 +493,10 @@ fn runLocal(ip: *Interp, st: Stage) Error!u8 {
             _ = try ip.callFunc(f, f.self_obj, strArgs(st.argv[1..]), st.span);
             return 0;
         },
-        .builtin => |b| return b(ip, st.argv, st.span),
+        .builtin => |b| {
+            if (builtins.helpRequested(st.argv[0], st.argv)) return builtins.helpPage(ip, st.argv[0], st.span);
+            return b(ip, st.argv, st.span);
+        },
         else => unreachable,
     }
 }

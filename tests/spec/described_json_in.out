@@ -1,0 +1,8 @@
+-- one object, not records
+[{"A":"1","B":"2"}]
+2
+-- records are given as JSON lines when json_in_args says so
+args: -t out
+got: {"path":"b.txt"}
+got: {"path":"a\u001b[31m"}
+-- nothing to feed: it does not run
