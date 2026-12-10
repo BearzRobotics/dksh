@@ -1,5 +1,7 @@
-error: cannot find module "lib/nothing.dksh"
+error[E0021]: cannot find module "lib/nothing.dksh"
  --> err_import_missing.dksh:1:1
   |
 1 | import "lib/nothing.dksh" as nothing
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: looked for `lib/nothing.dksh` in `.`, `/nonexistent/.local/share/dksh/lib`, `/usr/local/share/dksh/lib` and `/usr/share/dksh/lib`
+more: dksh --explain E0021

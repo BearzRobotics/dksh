@@ -8,6 +8,7 @@ const mem = @import("mem.zig");
 const value = @import("value.zig");
 const builtins = @import("builtins.zig");
 const json = @import("json.zig");
+const hints = @import("hints.zig");
 const csv = @import("csv.zig");
 const zsv = @import("zsv.zig");
 const formats = @import("formats.zig");
@@ -414,6 +415,11 @@ fn readerLine(ip: *Interp, o: *Op, r: *Reader, quoting: bool) Error!?[]const u8 
 }
 
 /// The next record of `from("csv")` and its kin over a stream of lines.
+fn badJsonRecord(ip: *Interp, o: *Op, text: []const u8, failure: json.Failure) Error {
+    const at = hints.lineColumn(text, failure.offset);
+    return ip.raiseHint(.bad_data, hints.dataHint("JSON", text, 1, at.col, failure.message), o.span, "from(\"jsonl\"): record {d} is not valid JSON, at column {d}: {s}", .{ o.n, at.col, failure.message });
+}
+
 fn readerStep(ip: *Interp, o: *Op) Error!?Value {
     const r = o.rd.?;
     const name = @tagName(r.kind);
@@ -440,7 +446,7 @@ fn readerStep(ip: *Interp, o: *Op) Error!?Value {
             var pos: usize = 0;
             var line = at;
             const cells = (csv.row(sep, quoting, text, &pos, &line, null, &failure) catch
-                return ip.raise(o.span, "from(\"{s}\"): line {d}: {s}", .{ name, failure.line, failure.message })) orelse &[_][]const u8{""};
+                return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", failure.line, 1, failure.message), o.span, "from(\"{s}\"): line {d}: {s}", .{ name, failure.line, failure.message })) orelse &[_][]const u8{""};
             for (cells, 0..) |c, i| {
                 for (cells[0..i]) |other| if (std.mem.eql(u8, c, other))
                     return ip.raise(o.span, "from(\"{s}\"): line 1: two fields are named \"{s}\"", .{ name, c });
@@ -458,12 +464,12 @@ fn readerStep(ip: *Interp, o: *Op) Error!?Value {
             var pos: usize = 0;
             var line = at;
             fields = (csv.row(sep, quoting, text, &pos, &line, &r.quoted, &failure) catch
-                return ip.raise(o.span, "from(\"{s}\"): line {d}: {s}", .{ name, failure.line, failure.message })) orelse &blank;
+                return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", failure.line, 1, failure.message), o.span, "from(\"{s}\"): line {d}: {s}", .{ name, failure.line, failure.message })) orelse &blank;
         }
         const quoted = r.quoted.items;
         // A blank line is no record (unless there is only one column).
         if (fields.len == 1 and fields[0].len == 0 and cols.len > 1 and (r.kind != .zsv or !quoted[0])) continue;
-        if (fields.len != cols.len) return ip.raise(o.span, "from(\"{s}\"): line {d}: {d} fields where the first line has {d}", .{ name, at, fields.len, cols.len });
+        if (fields.len != cols.len) return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", at, 1, "fields"), o.span, "from(\"{s}\"): line {d}: {d} fields where the first line has {d}", .{ name, at, fields.len, cols.len });
         if (r.zh) |h| return .{ .map = try zsv.record(ip, h, fields, quoted, at, false, o.span) };
         const m = Value.newMap();
         for (cols, fields, quoted) |n, f, q| m.put(n, if (r.types and !q) csv.convert(f) else .{ .str = f });
@@ -614,7 +620,7 @@ pub fn step(ip: *Interp, o: *Op) Error!?Value {
                 if (std.mem.trim(u8, item.str, " \t\r").len == 0) continue;
                 o.n += 1;
                 var failure: json.Failure = undefined;
-                return json.parse(item.str, &failure) orelse ip.raise(o.span, "from(\"jsonl\"): {s} in record {d}", .{ failure.message, o.n });
+                return json.parse(item.str, &failure) orelse badJsonRecord(ip, o, item.str, failure);
             },
         }
     }
@@ -1039,7 +1045,7 @@ fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value 
         .json => {
             const text = try textOf(ip, input, "from(\"json\")", span);
             var failure: json.Failure = undefined;
-            return json.parse(text, &failure) orelse ip.raise(span, "from(\"json\"): {s} at byte {d}", .{ failure.message, failure.offset });
+            return json.parse(text, &failure) orelse formats.badJson(ip, text, failure, span, "");
         },
         .jsonl => {
             const source: Value = if (input == .str) .{ .array = linesOf(input.str) } else input;
@@ -1052,7 +1058,7 @@ fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value 
             const text = try textOf(ip, input, "from", span);
             var failure: csv.Failure = undefined;
             const out = csv.parse(if (f == .csv) .csv else .tsv, text, types, &failure) orelse
-                return ip.raise(span, "from(\"{s}\"): line {d}: {s}", .{ @tagName(f), failure.line, failure.message });
+                return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", failure.line, 1, failure.message), span, "from(\"{s}\"): line {d}: {s}", .{ @tagName(f), failure.line, failure.message });
             return .{ .array = out };
         },
         .zsv => {

@@ -3,3 +3,4 @@ error: no matches for glob pattern: /nonexistent-dir/*.zzz
   |
 2 | echo /nonexistent-dir/*.zzz
   |      ^^^^^^^^^^^^^^^^^^^^^^
+help: nothing matches; `glob("pattern")` gives an empty list instead of an error, and a quoted pattern is passed on as text

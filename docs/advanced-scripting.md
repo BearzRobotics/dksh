@@ -1684,7 +1684,7 @@ zig 8081
   ],
   "port": 8080
 }
-invalid JSON at character 1: expected a string key
+invalid JSON at line 1, column 2: expected a string key
 ```
 
 CSV and TSV give records (`from("csv")`); a field that looks like a number or a

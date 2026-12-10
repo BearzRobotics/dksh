@@ -788,6 +788,22 @@ error: command failed with status 3: sh -c 'exit 3'
   | ^^^^^^^^^^^^^^
 ```
 
+The line also says what a status usually means, when it is one of these:
+
+| Status | Shown as |
+|---|---|
+| 126 | found, but it cannot run: not executable, or the wrong kind of file |
+| 127 | command not found |
+| 130 | interrupted: Ctrl-C, SIGINT |
+| 134 | aborted: SIGABRT, usually a failed internal check |
+| 137 | killed: SIGKILL; often the system ran out of memory |
+| 139 | crashed: segmentation fault, SIGSEGV |
+| 141 | wrote to a closed pipe: SIGPIPE |
+| 143 | terminated: SIGTERM |
+
+(128 plus N is a program ended by signal N; a few other signals are named
+too.) Any other status is shown as the number alone.
+
 See [Exit statuses](#exit-statuses) for the full list.
 
 ## Testing and debugging

@@ -15,6 +15,7 @@ const sys = @import("sys.zig");
 const chars = @import("text.zig");
 const value = @import("value.zig");
 const json = @import("json.zig");
+const hints = @import("hints.zig");
 const datetime = @import("datetime.zig");
 const Interp = @import("interp.zig").Interp;
 
@@ -45,9 +46,15 @@ fn writeText(ip: *Interp, path: []const u8, data: []const u8, span: Span) Error!
 
 // -------------------------------------------------------------------- JSON
 
+/// The error for text that is not JSON: where it stopped, and what JSON wants there.
+pub fn badJson(ip: *Interp, text: []const u8, failure: json.Failure, span: Span, what: []const u8) Error {
+    const at = hints.lineColumn(text, failure.offset);
+    return ip.raiseHint(.bad_data, hints.dataHint("JSON", text, at.line, at.col, failure.message), span, "invalid JSON{s} at line {d}, column {d}: {s}", .{ what, at.line, at.col, failure.message });
+}
+
 fn fromJson(ip: *Interp, text: []const u8, span: Span, what: []const u8) Error!Value {
     var failure: json.Failure = undefined;
-    return json.parse(text, &failure) orelse ip.raise(span, "invalid JSON{s} at character {d}: {s}", .{ what, chars.scan(text[0..@min(failure.offset, text.len)]), failure.message });
+    return json.parse(text, &failure) orelse badJson(ip, text, failure, span, what);
 }
 
 pub fn jsonParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
@@ -91,7 +98,7 @@ pub fn jsonSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
 fn parseDocument(ip: *Interp, text: []const u8, span: Span, what: []const u8) Error!toml.Document {
     var diag: toml.Diagnostic = .{};
     return toml.Document.parse(mem.gpa, text, .{}, &diag) catch
-        ip.raise(span, "invalid TOML{s} at line {d}, column {d}: {s}", .{ what, diag.line, diag.column, diag.message });
+        ip.raiseHint(.bad_data, hints.dataHint("TOML", text, diag.line, diag.column, diag.message), span, "invalid TOML{s} at line {d}, column {d}: {s}", .{ what, diag.line, diag.column, diag.message });
 }
 
 fn fromToml(v: toml.Value) Value {
@@ -339,7 +346,7 @@ fn parseYaml(ip: *Interp, text: []const u8, span: Span, what: []const u8) Error!
     var diag: yaml.Diagnostic = .{};
     return yaml.Document.parse(mem.gpa, text, .{}, &diag) catch |e| switch (e) {
         error.Unsupported => ip.raise(span, "YAML{s}: several documents or a form dksh cannot hold", .{what}),
-        else => ip.raise(span, "invalid YAML{s} at line {d}, column {d}: {s}", .{ what, diag.line, diag.column, diag.message }),
+        else => ip.raiseHint(.bad_data, hints.dataHint("YAML", text, diag.line, diag.column, diag.message), span, "invalid YAML{s} at line {d}, column {d}: {s}", .{ what, diag.line, diag.column, diag.message }),
     };
 }
 
@@ -619,7 +626,7 @@ fn element(el: *const xml.Element) Value {
 fn fromXml(ip: *Interp, text: []const u8, span: Span, what: []const u8) Error!Value {
     var diag: xml.Diagnostic = .{};
     var doc = xml.Document.parse(mem.gpa, text, xml_options, &diag) catch
-        return ip.raise(span, "invalid XML{s} at line {d}, column {d}: {s}", .{ what, diag.line, diag.column, diag.message });
+        return ip.raiseHint(.bad_data, hints.dataHint("XML", text, diag.line, diag.column, diag.message), span, "invalid XML{s} at line {d}, column {d}: {s}", .{ what, diag.line, diag.column, diag.message });
     defer doc.deinit();
     return element(doc.root);
 }

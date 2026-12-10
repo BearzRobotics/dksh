@@ -42,7 +42,18 @@ pub fn errnoText() []const u8 {
         .LOOP => "Too many levels of symbolic links",
         .ROFS => "Read-only file system",
         .NOSPC => "No space left on device",
-        else => "System error",
+        .AGAIN => "Resource temporarily unavailable (too many processes?)",
+        .PERM => "Operation not permitted",
+        .NAMETOOLONG => "File name too long",
+        .BUSY => "Device or resource busy",
+        .XDEV => "Cross-device link",
+        .IO => "Input/output error",
+        .NFILE => "Too many open files in the system",
+        .TXTBSY => "Text file busy",
+        .FBIG => "File too large",
+        .DQUOT => "Disk quota exceeded",
+        .NODEV, .NXIO => "No such device",
+        else => std.fmt.allocPrint(std.heap.page_allocator, "System error ({s})", .{@tagName(last_errno)}) catch "System error",
     };
 }
 

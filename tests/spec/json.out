@@ -14,15 +14,15 @@
 "q\"uote\ttab 😀" 1.5 null 7
 😀 [1, 2] -5.0 12345678901234567000.0
 true
-invalid JSON at character 6: unexpected character
-invalid JSON at character 3: unexpected character
-invalid JSON at character 2: leading zero in number
-invalid JSON at character 4: unterminated string
-invalid JSON at character 5: expected ':'
-invalid JSON at character 4: unexpected data after the value
-invalid JSON at character 0: unexpected end of input
-invalid JSON at character 7: unpaired surrogate
-invalid JSON at character 1: expected a string key
-invalid JSON at character 0: invalid literal
+invalid JSON at line 1, column 7: unexpected character
+invalid JSON at line 1, column 4: unexpected character
+invalid JSON at line 1, column 3: leading zero in number
+invalid JSON at line 1, column 5: unterminated string
+invalid JSON at line 1, column 6: expected ':'
+invalid JSON at line 1, column 5: unexpected data after the value
+invalid JSON at line 1, column 1: unexpected end of input
+invalid JSON at line 1, column 8: unpaired surrogate
+invalid JSON at line 1, column 2: expected a string key
+invalid JSON at line 1, column 1: invalid literal
 cannot convert fn to JSON
 cannot convert nan or inf to JSON

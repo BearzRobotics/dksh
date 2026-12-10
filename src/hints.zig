@@ -8,6 +8,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const builtins = @import("builtins.zig");
 const data = @import("helpdata.zig");
+const chars = @import("text.zig");
 
 pub const Code = data.Code;
 
@@ -333,6 +334,229 @@ pub fn method(object: []const u8, name: []const u8) []const u8 {
     return "";
 }
 
+// ----------------------------------------------------- statuses and files
+
+/// What an exit status usually means, as ` (text)` for the "command failed"
+/// line; empty for the ordinary ones. 128 + N is a program ended by signal N.
+pub fn statusMeaning(status: i64) []const u8 {
+    return switch (status) {
+        126 => " (found, but it cannot run: not executable, or the wrong kind of file)",
+        127 => " (command not found)",
+        129 => " (hung up: SIGHUP)",
+        130 => " (interrupted: Ctrl-C, SIGINT)",
+        131 => " (quit: SIGQUIT)",
+        132 => " (illegal instruction: SIGILL)",
+        134 => " (aborted: SIGABRT, usually a failed internal check)",
+        135 => " (bus error: SIGBUS)",
+        136 => " (arithmetic error: SIGFPE)",
+        137 => " (killed: SIGKILL; often the system ran out of memory)",
+        139 => " (crashed: segmentation fault, SIGSEGV)",
+        141 => " (wrote to a closed pipe: SIGPIPE)",
+        143 => " (terminated: SIGTERM)",
+        else => "",
+    };
+}
+
+/// A `help:` line for a file that could not be opened. `writing` is true for
+/// a file the program tried to create or change.
+pub fn fileHint(path: []const u8, e: std.os.linux.E, writing: bool) []const u8 {
+    return switch (e) {
+        .NOENT => noEntry(path, writing),
+        .ACCES, .PERM => if (writing)
+            "you may not write there; `ls -ld` on the file or its folder shows who owns it and who may write, and `chmod` or running as the owner changes that"
+        else
+            "you may not read it; `ls -l` shows who owns the file and who may read it, and `chmod` or running as the owner changes that",
+        .ISDIR => mem.print("`{s}` is a folder; name a file inside it, such as `{s}/name`", .{ path, std.mem.trimEnd(u8, path, "/") }),
+        .NOTDIR => "a part of the path is a file, not a folder",
+        .ROFS => "the disk is mounted read-only",
+        .NOSPC => "the disk is full; `df -h` shows how much room is left",
+        .MFILE => "this shell has too many files open; `ulimit -n` shows the limit",
+        .LOOP => "symbolic links lead back to themselves; `ls -l` shows where each one points",
+        .NAMETOOLONG => "a name in the path is too long (most systems allow 255 bytes per name)",
+        else => "",
+    };
+}
+
+fn noEntry(path: []const u8, writing: bool) []const u8 {
+    const dir = std.fs.path.dirname(path) orelse ".";
+    const base = std.fs.path.basename(path);
+    const names = sys.listDir(mem.gpa, dir) catch {
+        if (writing) return mem.print("the folder `{s}` does not exist; make it first with `mkdir -p {s}`", .{ dir, dir });
+        return mem.print("the folder `{s}` does not exist or cannot be listed", .{dir});
+    };
+    var near: Nearest = .{ .name = base };
+    for (names) |n| near.add(n);
+    if (near.get()) |n| return mem.print("there is no `{s}` in `{s}`; there is a similar name: `{s}`", .{ base, dir, n });
+    if (writing) return mem.print("the folder `{s}` exists but is not writable here, or part of the path is missing", .{dir});
+    return mem.print("there is no `{s}` in `{s}`; `ls {s}` shows what is there", .{ base, dir, dir });
+}
+
+/// A `help:` line for a name another language or shell would use.
+pub fn foreignName(name: []const u8) ?[]const u8 {
+    // HOME, PATH, USER: the name of an environment variable, written as in a shell.
+    if (name.len >= 2 and std.ascii.isUpper(name[0])) {
+        var caps = true;
+        for (name) |c| caps = caps and (std.ascii.isUpper(c) or std.ascii.isDigit(c) or c == '_');
+        if (caps) return mem.print("an environment variable is read as `env.{s}`, or as `${{env.{s}}}` in text", .{ name, name });
+    }
+    const table = [_][2][]const u8{
+        .{ "toInt", "`int(x)` turns text into a whole number" },
+        .{ "parseInt", "`int(x)` turns text into a whole number" },
+        .{ "atoi", "`int(x)` turns text into a whole number" },
+        .{ "Integer", "`int(x)` turns text into a whole number" },
+        .{ "toFloat", "`float(x)` turns text into a number with a fraction" },
+        .{ "parseFloat", "`float(x)` turns text into a number with a fraction" },
+        .{ "atof", "`float(x)` turns text into a number with a fraction" },
+        .{ "length", "`len(x)` is the length of text, a list or a map" },
+        .{ "size", "`len(x)` is the length of text, a list or a map" },
+        .{ "count", "`len(x)` is the length of text, a list or a map" },
+        .{ "strlen", "`len(x)` is the length of text, a list or a map" },
+        .{ "toString", "`str(x)` is the text form of a value; inside text write `\"${x}\"`" },
+        .{ "tostring", "`str(x)` is the text form of a value; inside text write `\"${x}\"`" },
+        .{ "String", "`str(x)` is the text form of a value; inside text write `\"${x}\"`" },
+        .{ "puts", "`print(x)` shows a value" },
+        .{ "println", "`print(x)` shows a value" },
+        .{ "console", "`print(x)` shows a value" },
+        .{ "True", "write `true`" },
+        .{ "False", "write `false`" },
+        .{ "None", "write `null`" },
+        .{ "nil", "write `null`" },
+        .{ "NULL", "write `null`" },
+        .{ "Null", "write `null`" },
+        .{ "undefined", "write `null`" },
+        .{ "append", "`push(list, x)` adds an item at the end" },
+        .{ "strip", "`trim(s)` removes whitespace at both ends" },
+        .{ "substring", "`substr(s, start, length)` cuts out part of the text" },
+        .{ "range", "a range is written `0..n`, as in `for (i in 0..5) { }`" },
+        .{ "sorted", "`sort(list)` gives a new sorted list" },
+        .{ "toUpperCase", "`upper(s)` makes ASCII capitals" },
+        .{ "toLowerCase", "`lower(s)` makes ASCII lower case" },
+        .{ "isdir", "`isDir(path)` asks whether a path is a folder" },
+        .{ "is_dir", "`isDir(path)` asks whether a path is a folder" },
+        .{ "isfile", "`isFile(path)` asks whether a path is a file" },
+        .{ "is_file", "`isFile(path)` asks whether a path is a file" },
+        .{ "getenv", "environment variables are read as `env.NAME`" },
+        .{ "raw_input", "`input()` reads a line from standard input" },
+        .{ "open", "`readFile(path)` reads a file, `writeFile(path, text)` writes one" },
+    };
+    for (table) |t| if (std.mem.eql(u8, t[0], name)) return t[1];
+    return null;
+}
+
+// --------------------------------------------------- wrong types, bad data
+
+fn firstWord(s: []const u8) []const u8 {
+    var end: usize = 0;
+    while (end < s.len and (std.ascii.isAlphanumeric(s[end]) or s[end] == '_')) end += 1;
+    return s[0..end];
+}
+
+/// A hint for the many "X needs Y, got Z" messages, found from the message
+/// itself. Null when it is not that kind of message.
+pub fn typeMismatch(message: []const u8) ?Hint {
+    const at = std.mem.lastIndexOf(u8, message, " got ") orelse return null;
+    const head = message[0..at];
+    const got = firstWord(message[at + 5 ..]);
+    const wanted = struct {
+        fn has(h: []const u8, w: []const u8) bool {
+            return std.mem.indexOf(u8, h, w) != null;
+        }
+    };
+    const orelse_hint = "it is null: a name that was never set or a key that is missing; check it, or give a fallback such as `x orelse \"default\"`";
+    if (std.mem.eql(u8, got, "null")) return .{ .code = .argument_type, .text = orelse_hint };
+    const scalar = std.mem.eql(u8, got, "int") or std.mem.eql(u8, got, "float") or std.mem.eql(u8, got, "bool");
+    const text_got = std.mem.eql(u8, got, "string");
+    if (wanted.has(head, "map keys must be strings")) {
+        if (scalar) return .{ .code = .argument_type, .text = "turn the key into text with `str(x)`" };
+    }
+    if (wanted.has(head, "must be a string") or wanted.has(head, "needs text") or wanted.has(head, "needs lines of text")) {
+        if (scalar) return .{ .code = .argument_type, .text = "turn it into text with `str(x)`, or write `\"${x}\"`" };
+    }
+    if (wanted.has(head, "must be an int") or wanted.has(head, "needs a number") or wanted.has(head, "needs numbers") or wanted.has(head, "must be an number")) {
+        if (text_got) return .{ .code = .argument_type, .text = "turn text into a number with `int(x)` or `float(x)`" };
+    }
+    if (wanted.has(head, "list or a sequence") or wanted.has(head, "must be an array") or wanted.has(head, "needs a sequence")) {
+        if (text_got) return .{ .code = .argument_type, .text = "cut the text into a list first, such as `split(s, \",\")`" };
+        if (scalar) return .{ .code = .argument_type, .text = "put it in a list: `[x]`" };
+        if (std.mem.eql(u8, got, "map")) return .{ .code = .argument_type, .text = "a map is not a list; `values(m)` or `keys(m)` are lists" };
+    }
+    if (wanted.has(head, "needs records") or wanted.has(head, "needs a record")) {
+        if (text_got) return .{ .code = .argument_type, .text = "text becomes records with `from(\"json\")`, `from(\"csv\")` and the other formats" };
+        return .{ .code = .argument_type, .text = "records are maps such as `{name: \"a\", size: 1}`" };
+    }
+    if (wanted.has(head, "true or false") or wanted.has(head, "must be a bool") or wanted.has(head, "needs a bool")) {
+        return .{ .code = .argument_type, .text = "compare it, such as `x != 0` or `x != \"\"`" };
+    }
+    if (wanted.has(head, "map keys must be strings") or wanted.has(head, "must be a map") or wanted.has(head, "needs a map") or wanted.has(head, "options must be a map")) {
+        return .{ .code = .argument_type, .text = "a map is written `{key: value}`" };
+    }
+    return .{ .code = .argument_type };
+}
+
+/// 1-based line and column (counted in characters) of `offset` in `text`.
+pub fn lineColumn(text: []const u8, offset: usize) struct { line: usize, col: usize } {
+    var line: usize = 1;
+    var start: usize = 0;
+    const end = @min(offset, text.len);
+    for (text[0..end], 0..) |c, i| if (c == '\n') {
+        line += 1;
+        start = i + 1;
+    };
+    return .{ .line = line, .col = chars.scan(text[start..end]) + 1 };
+}
+
+/// What the line `line` of `text` says, cut to fit and shown in backticks.
+fn excerpt(text: []const u8, line: usize, col: usize) []const u8 {
+    var it = std.mem.splitScalar(u8, text, '\n');
+    var n: usize = 1;
+    var row: []const u8 = "";
+    while (it.next()) |l| : (n += 1) if (n == line) {
+        row = std.mem.trimEnd(u8, l, "\r");
+        break;
+    };
+    if (row.len == 0) return "";
+    const from = if (col > 30) col - 30 else 0;
+    const to = @min(row.len, col + 30);
+    if (from >= to) return "";
+    return mem.print("{s}{s}{s}", .{ if (from > 0) "..." else "", row[from..to], if (to < row.len) "..." else "" });
+}
+
+/// A `help:` line for text that is not valid in `format`: the line of the
+/// input and what that format wants.
+pub fn dataHint(format: []const u8, text: []const u8, line: usize, col: usize, why: []const u8) []const u8 {
+    const shown = excerpt(text, line, col);
+    const has = struct {
+        fn in(h: []const u8, w: []const u8) bool {
+            return std.mem.indexOf(u8, h, w) != null;
+        }
+    }.in;
+    var tip: []const u8 = "";
+    const end = lineColumn(text, text.len);
+    if (std.mem.eql(u8, format, "JSON") and text.len > 0 and end.line == line and end.col == col) {
+        tip = "the text stops early: a closing `}`, `]` or `\"` is missing";
+    } else if (std.mem.eql(u8, format, "JSON")) {
+        const at = if (line == 1) @min(col - 1, text.len -| 1) else 0;
+        if (has(why, "string key")) tip = "JSON keys are in double quotes: `{\"name\": 1}`";
+        if (has(why, "unexpected character") and line == 1 and text.len > at and text[at] == '\'') tip = "JSON text uses double quotes, never single quotes";
+        if (tip.len == 0 and has(why, "unexpected character")) tip = "this is not JSON here; if the text is another format, name it in `from(\"yaml\")`, `from(\"toml\")` and so on";
+        if (has(why, "expected ','")) tip = "a comma separates items and the last one has none; a missing comma gives this too";
+        if (has(why, "expected ':'")) tip = "a key is followed by a colon: `\"name\": value`";
+        if (has(why, "end of input")) tip = "the text stops early: a closing `}`, `]` or `\"` is missing";
+        if (has(why, "after the value")) tip = "one value per text; for one value per line use `from(\"jsonl\")`";
+    } else if (std.mem.eql(u8, format, "YAML")) {
+        tip = if (has(why, "flow")) "a `[` or `{` is not closed" else "indent with spaces, not tabs, and put a space after the `:` in `key: value`";
+    } else if (std.mem.eql(u8, format, "TOML")) {
+        tip = if (has(why, "expected value")) "a value follows `=`: text in quotes, a number, true or false, a `[list]` or `{table}`" else "a TOML line is `key = value`; tables are `[name]`; text is in quotes";
+    } else if (std.mem.eql(u8, format, "XML")) {
+        tip = if (has(why, "end tag")) "close tags in the opposite order they were opened" else "every `<tag>` needs a `</tag>` (or ends with `/>`), and a `&` in text is written `&amp;`";
+    } else if (std.mem.eql(u8, format, "CSV")) {
+        tip = "a field that holds a comma, a quote or a line end is in double quotes, and every line needs the same number of fields";
+    }
+    if (shown.len == 0) return tip;
+    if (tip.len == 0) return mem.print("line {d} of the text reads `{s}`", .{ line, shown });
+    return mem.print("line {d} of the text reads `{s}`; {s}", .{ line, shown, tip });
+}
+
 test "similar names" {
     var n: Nearest = .{ .name = "ehco" };
     n.add("cd");
@@ -355,6 +579,10 @@ test "codes are never reused" {
         .{ "E0009", "condition_not_bool" },   .{ "E0010", "array_argument" },
         .{ "E0011", "missing_field" },        .{ "E0012", "no_members" },
         .{ "E0013", "index_range" },          .{ "E0014", "conversion" },
+        .{ "E0016", "division_by_zero" },     .{ "E0017", "not_callable" },
+        .{ "E0018", "argument_type" },        .{ "E0019", "not_iterable" },
+        .{ "E0020", "file_access" },          .{ "E0021", "module_not_found" },
+        .{ "E0022", "bad_data" },             .{ "E0023", "bad_number" },
         .{ "E0101", "bash_blocks" },          .{ "E0102", "for_parentheses" },
         .{ "E0103", "function_keyword" },     .{ "E0104", "assign_in_condition" },
         .{ "E0105", "arithmetic" },           .{ "E0106", "default_value" },

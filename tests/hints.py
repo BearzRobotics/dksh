@@ -142,6 +142,54 @@ CASES = [
     ('var x = 1\nx', "E0004", "`print(x)`", 'var x = 1\nprint(x)'),
     ('var x = [1]\nx[0]', "", "`print(x[0])`", 'var x = [1]\nprint(x[0])'),
     ('var x = {a: 1}\nx.a', "", "`print(x.a)`", 'var x = {a: 1}\nprint(x.a)'),
+    # names from other languages
+    ('print(toInt("5"))', "E0001", "`int(x)`", 'print(int("5"))'),
+    ('print(parseInt("5"))', "E0001", "`int(x)`", 'print(int("5"))'),
+    ('print(length([1]))', "E0001", "`len(x)`", 'print(len([1]))'),
+    ('print(toString(1))', "E0001", "`str(x)`", 'print(str(1))'),
+    ('print(True)', "E0001", "`true`", 'print(true)'),
+    ('print(False)', "E0001", "`false`", 'print(false)'),
+    ('var x = None', "E0001", "`null`", 'var x = null'),
+    ('puts("a")', "E0001", "`print(x)`", 'print("a")'),
+    ('var a = ["x"]\nappend(a, "y")', "E0001", "`push(list, x)`", 'var a = ["x"]\npush(a, "y")'),
+    ('print(strip(" a "))', "E0001", "`trim(s)`", 'print(trim(" a "))'),
+    ('print(range(3))', "E0001", "`0..n`", 'for (i in 0..3) { print(i) }'),
+    ('print(getenv("HOME"))', "E0001", "`env.NAME`", 'print(env.HOME)'),
+    ('print(HOME)', "E0001", "`env.HOME`", 'print(env.HOME)'),
+    ('echo ${HOME}', "E0001", "`env.HOME`", 'echo ${env.HOME}'),
+    # runtime errors that now explain themselves
+    ('var n = 0\nprint(10 / n)', "E0016", "`d != 0 ? a / d : 0`", 'var n = 0\nprint(n != 0 ? 10 / n : 0)'),
+    ('print(10 % 0)', "E0016", "if (d != 0) { ... }", 'print(10 % 3)'),
+    ('var x = 1\nx()', "E0017", "leave out the `( )`", 'var x = 1\nprint(x)'),
+    ('var x = null\nx()', "E0017", "never set", 'var x = 1\nprint(x)'),
+    ('for (i in 3) { }', "E0019", "`0..n`", 'for (i in 0..3) { }'),
+    ('for (c in "a,b") { }', "E0019", "`split(s", 'for (c in split("a,b", ",")) { }'),
+    ('var x = null\nfor (i in x) { }', "E0019", "orelse", 'var x = null\nfor (i in x orelse []) { }'),
+    ('print(len(5))', "E0018", "`len(str(n))`", 'print(len(str(5)))'),
+    ('print(len(null))', "E0018", "orelse", 'print(len(null orelse ""))'),
+    ('print(upper(5))', "E0018", "`str(x)`", 'print(upper(str(5)))'),
+    ('print(replace("a", 1, "b"))', "E0018", "`str(x)`", 'print(replace("a", "1", "b"))'),
+    ('var v = null\nprint(upper(v))', "E0018", "orelse", 'var v = null\nprint(upper(v orelse ""))'),
+    ('exit abc', "E0023", "`exit 3`", 'exit 0'),
+    ('import "./nosuch" as n', "E0021", "`/usr/share/dksh/lib`", 'var n = 1'),
+    ('import "nosuch" as n', "E0021", "`nosuch/main.dksh`", 'var n = 1'),
+    ('var t = readFile("nosuch.txt")', "E0020", "`ls .`", 'var t = ""'),
+    ('writeFile("report.txt", "x")\nvar t = readFile("reprot.txt")', "E0020", "`report.txt`", 'writeFile("report.txt", "x")\nvar t = readFile("report.txt")'),
+    ('var t = readFile("/nosuch/dir/a.txt")', "E0020", "`/nosuch/dir`", 'var t = ""'),
+    ('writeFile("/nosuch/dir/a.txt", "x")', "E0020", "`mkdir -p /nosuch/dir`", 'writeFile("a.txt", "x")'),
+    ('var t = readFile("/etc")', "E0020", "is a folder", 'var t = ""'),
+    ('echo hi > /proc/nosuch/x', "E0020", "`mkdir -p /proc/nosuch`", 'echo hi > x.txt'),
+    # text that is not in the format it was read as
+    ('var x = json.parse("{a: 1}")', "E0022", "JSON keys are in double quotes", 'var x = json.parse("{\\"a\\": 1}")'),
+    ('var x = json.parse("{\\"a\\": \'b\'}")', "E0022", "double quotes, never single", 'var x = json.parse("{\\"a\\": 1}")'),
+    ('var x = json.parse("[1, 2")', "E0022", "closing `}`, `]` or", 'var x = json.parse("[1, 2]")'),
+    ('var x = json.parse("[1 2]")', "E0022", "a comma separates items", 'var x = json.parse("[1, 2]")'),
+    ('var x = "{bad" |> from("json")', "E0022", "line 1 of the text reads `{bad`", 'var x = "{\\"a\\": 1}" |> from("json")'),
+    ('var x = yaml.parse("a: [1")', "E0022", "is not closed", 'var x = yaml.parse("a: [1]")'),
+    ('var x = toml.parse("a = ")', "E0022", "a value follows `=`", 'var x = toml.parse("a = 1")'),
+    ('var x = xml.parse("<a><b></a>")', "E0022", "opposite order", 'var x = xml.parse("<a><b></b></a>")'),
+    ('var x = "a,b\\n1" |> from("csv")', "E0022", "the same number of fields", 'var x = "a,b\\n1,2" |> from("csv")'),
+    ('var x = "{\\"a\\": 1}\\n{bad" |> from("jsonl")', "E0022", "line 1 of the text reads `{bad`", 'var x = "{\\"a\\": 1}" |> from("jsonl")'),
 ]
 
 # Mistakes that must not get a hint, and ordinary code that must stay quiet.
@@ -193,6 +241,32 @@ for text in NO_HINT:
     r = run(text)
     if r.returncode == 0 or "\nhelp:" in r.stderr:
         fail("should fail without a hint", text, r)
+
+# The exit status of a failed command is explained, and cd names a missing user.
+for status, words in ((126, "not executable"), (127, "command not found"), (130, "Ctrl-C"), (137, "SIGKILL"), (139, "segmentation fault"), (143, "SIGTERM")):
+    r = run(f"sh -c 'exit {status}'")
+    if f"command failed with status {status} (" not in r.stderr or words not in r.stderr:
+        fail(f"status {status} is explained as {words}", status, r)
+r = run("sh -c 'exit 1'")
+if "command failed with status 1:" not in r.stderr:
+    fail("an ordinary status has no explanation", "1", r)
+r = run("cd ~nosuchuser")
+if "there is no user named `nosuchuser`" not in r.stderr:
+    fail("cd ~nosuchuser names the missing user", "cd", r)
+r = run("mkdir work\ncd wrk")
+if "did you mean `work`" not in r.stderr:
+    fail("cd suggests a folder of nearly the same name", "cd", r)
+r = run("writeFile(\"a.txt\", \"x\")\ncd a.txt")
+if "a file; `cd` takes a folder" not in r.stderr:
+    fail("cd says a file is not a folder", "cd", r)
+for text, words in (('var x = null\nprint(x[0])', "check it, or give a fallback"), ('switch (3) { 1 => print(1) }', None), ('echo *.nomatch', "an empty list instead of an error"), ('env.X = 5', "`env.NAME = str(x)`"), ('echo ${NOPE}', None)):
+    r = run(text)
+    if r.returncode == 0 or (words and words not in r.stderr):
+        fail("a tip is shown", text, r)
+# error("...") with a message that looks like a type error keeps its text and gets no code
+r = run('error("wanted a list, got int")')
+if codes(r) or "help:" in r.stderr:
+    fail("a script's own error message is left alone", "error", r)
 
 # A script can read the code.
 r = run('try { var a = [1]\nprint(a[5]) } catch (e) { print(e.errorCode) }\ntry { error("x") } catch (e) { print(e.errorCode) }')

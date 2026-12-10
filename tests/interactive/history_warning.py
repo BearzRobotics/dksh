@@ -15,7 +15,7 @@ def session(extra=None, broken=True):
     home = tempfile.mkdtemp()
     if broken:   # the history "file" is a folder: it can never be opened for writing
         os.makedirs(home + "/s/dksh/history")
-    env = {"HOME": home, "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",
+    env = {"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",
            "XDG_DATA_HOME": home + "/d", "XDG_DATA_DIRS": home + "/nodata", "NO_COLOR": "", "TERM": "xterm"}
     env.update(extra or {})
     s = Session([DKSH], cwd=home, env=env)

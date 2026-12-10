@@ -1,5 +1,7 @@
-error: int is not callable
+error[E0017]: int is not callable
  --> err_not_callable.dksh:2:1
   |
 2 | x()
   | ^^^
+help: only functions, methods and classes can be called; to use the value leave out the `( )`
+more: dksh --explain E0017

@@ -15,7 +15,7 @@ def check(name, cond, detail=""):
         failures.append(name)
 
 home = tempfile.mkdtemp()
-ENV = {"HOME": home, "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.state",
+ENV = {"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.state",
        "XDG_DATA_HOME": home + "/.local/share", "TERM": "xterm", "NO_COLOR": "1"}
 
 def write(name, text):

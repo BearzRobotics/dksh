@@ -1561,6 +1561,33 @@ Coming from bash, these are caught and answered:
 | `` `cmd` `` (warning) | `$(cmd)` |
 | `$1`, `$@`, `$#` (warning) | `${args[0]}`, `@args`, `${len(args)}` |
 
+### What an error tells you
+
+An error says what happened, where, and (in the `help:` line) what to try. A few
+examples of the kinds you will meet:
+
+```
+error[E0020]: cannot read reprot.txt: No such file or directory
+help: there is no `reprot.txt` in `.`; there is a similar name: `report.txt`
+
+error[E0019]: cannot iterate over int
+help: a number is not a range; to count up write `0..n`, as in `for (i in 0..5) { }`
+
+error[E0021]: cannot find module "./util"
+help: looked for `util.dksh` and `util/main.dksh` in `.`, `~/.local/share/dksh/lib`, `/usr/local/share/dksh/lib` and `/usr/share/dksh/lib`
+
+error[E0022]: invalid JSON at line 1, column 2: expected a string key
+help: line 1 of the text reads `{a: 1}`; JSON keys are in double quotes: `{"name": 1}`
+```
+
+File errors (E0020) explain the system's reason: a missing file offers a file of
+nearly the same name, a missing folder says to `mkdir -p` it, a refused read or
+write says to look at `ls -l` and `chmod`. Names other languages use (`toInt`,
+`length`, `True`, `None`, `range`, `HOME`) get the dksh spelling in the `help:`
+line. The messages for errors that have no code of their own still carry a
+`help:` line when the fix is plain, such as an `else` arm missing from a
+`switch` or a glob that matched nothing.
+
 ### All error codes
 
 Every code, with what it means. `dksh --explain CODE` gives the cause and an
@@ -1583,6 +1610,14 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0013` | An index past the end |
 | `E0014` | Text that is not a number |
 | `E0015` | break or continue outside a loop |
+| `E0016` | Dividing by zero |
+| `E0017` | Calling a value that is not a function |
+| `E0018` | A value of the wrong type (what it wanted, what it got, the conversion) |
+| `E0019` | A `for` loop over something that is not a collection |
+| `E0020` | A file that cannot be read or written (the reason, and what to do) |
+| `E0021` | A module that `import` cannot find (the places it looked) |
+| `E0022` | Text that is not in the format it was read as (line, column, the input) |
+| `E0023` | A number was expected (`exit abc`) |
 | `E0101` | then, do, fi and done |
 | `E0102` | for without parentheses |
 | `E0103` | bash or Python function syntax |
@@ -2382,7 +2417,7 @@ cfg.debug = true
 print(json.stringify(cfg))
 # {"name":"dksh","tags":["shell","zig"],"port":8080,"debug":true}
 try { json.parse('{"a": }') } catch (e) { print(e.message) }
-# invalid JSON at character 6: unexpected character
+# invalid JSON at line 1, column 7: unexpected character
 ```
 
 ```dksh
