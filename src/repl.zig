@@ -4,6 +4,7 @@
 const std = @import("std");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
+const cdpath = @import("cdpath.zig");
 const parser = @import("parser.zig");
 const structured = @import("structured.zig");
 const editor = @import("editor.zig");
@@ -303,8 +304,11 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
     ip.interactive = true;
     ip.errexit = false;
     jobs.initInteractive();
-    if (ip.env_map.get("PWD") == null) {
-        if (sys.getcwd(mem.gpa)) |cwd| ip.env_map.put("PWD", .{ .str = cwd }) else |_| {}
+    // Inherit PWD while it names this directory (so a shell started inside a link
+    // keeps the link's name), else the real path.
+    {
+        const inherited: ?[]const u8 = if (ip.env_map.get("PWD")) |v| (if (v == .str) v.str else null) else null;
+        if (cdpath.logical(mem.gpa, inherited)) |cwd| ip.env_map.put("PWD", .{ .str = cwd }) else |_| {}
     }
 
     // Login profiles were already read by main (for every mode).

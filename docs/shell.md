@@ -219,6 +219,40 @@ fn precmd_50_timer() {
 }
 ```
 
+## Moving around
+
+`cd DIR` changes the working directory; `cd` alone goes to `$HOME`, and `cd -`
+goes back to the previous directory and prints where it went. `pwd` prints the
+directory, and `cwd()` gives it as a value. `PWD` and `OLDPWD` are kept up to
+date.
+
+Symbolic links are kept in the name by default (`-L`), as in bash: after
+`cd link`, the prompt and `cwd()` say `link`, and `cd ..` goes back to where the
+link is, not to the real parent. `cd -P link` resolves the link first and lands
+in the real directory; the last of `-L` and `-P` wins, and `-e` with `-P` fails
+if the real directory cannot be read.
+
+```sh
+cd /var/run          # a link to /run on many systems
+pwd                  # /var/run
+pwd -P               # /run
+cd -P /var/run       # now in /run itself
+```
+
+`--` ends the options, for a directory whose name starts with a dash: `cd -- -odd`
+(or `cd ./-odd`). `cd --help` shows the help page, as `help cd` does; an option
+it does not know is an error that shows the usage line.
+
+`CDPATH` is a colon-separated list of directories. A relative name that does not
+start with `./` or `../` is looked up in each of them, in order (an empty entry
+means the current directory), and `cd` prints the directory when it found it
+this way:
+
+```sh
+env.CDPATH = "${env.HOME}/src"
+cd dksh              # goes to ~/src/dksh and prints it
+```
+
 ## The prompt
 
 dksh offers two ways to set the prompt, and you can mix them.
@@ -1148,7 +1182,8 @@ dksh reads these. Anything else is for the programs it starts.
 |---|---|
 | `HOME`, `USER`, `PATH` | as usual; `PATH` finds programs and completes command names |
 | `TZ` | the time zone for `time` functions (otherwise `/etc/localtime`) |
-| `PWD`, `OLDPWD` | set by `cd`; `cd -` uses `OLDPWD` |
+| `PWD`, `OLDPWD` | set by `cd` (with symbolic links kept unless `-P`); `cd -` uses `OLDPWD` |
+| `CDPATH` | directories `cd` searches for a relative name |
 | `PS1`, `PS2`, `PROMPT_DIRTRIM` | the prompt (see [The prompt](#the-prompt)) |
 | `NO_COLOR` | no colors anywhere, when it is not empty; an empty value counts as unset |
 | `DKSH_COLORS` | colors, as `name=SGR:name=SGR`; a leading `+` adds to the ones set |

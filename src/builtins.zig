@@ -16,6 +16,7 @@ const jobs = @import("jobs.zig");
 const lib = @import("lib.zig");
 const formats = @import("formats.zig");
 const help = @import("help.zig");
+const cdpath = @import("cdpath.zig");
 const datetime = @import("datetime.zig");
 const signals = @import("signals.zig");
 const term = @import("term.zig");
@@ -40,6 +41,7 @@ const Command = struct { name: []const u8, run: CommandFn };
 
 const commands = [_]Command{
     .{ .name = "cd", .run = cmdCd },
+    .{ .name = "pwd", .run = cmdPwd },
     .{ .name = "exit", .run = cmdExit },
     .{ .name = "source", .run = cmdSource },
     .{ .name = "set", .run = cmdSet },
@@ -84,28 +86,103 @@ fn setEnv(ip: *Interp, key: []const u8, v: []const u8) void {
     ip.env_map.put(mem.dupe(key), .{ .str = mem.dupe(v) });
 }
 
+const cd_usage = "cd [-L|-P [-e]] [DIR]";
+
+/// `NAME --help`: the same page as `help NAME`. Other builtins can call this too.
+fn builtinHelp(ip: *Interp, name: []const u8, span: Span) Error!u8 {
+    return help.run(ip, &.{ "help", name }, span);
+}
+
+/// The working directory as the user knows it: PWD while it still names ".", else the physical path.
+fn logicalCwd(ip: *Interp) []const u8 {
+    const pwd: ?[]const u8 = if (ip.env_map.get("PWD")) |v| (if (v == .str) v.str else null) else null;
+    return cdpath.logical(mem.gpa, pwd) catch "/";
+}
+
+fn isDirPath(path: []const u8) bool {
+    return sys.kindOf(mem.gpa, path) == .dir;
+}
+
 fn cmdCd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    if (argv.len > 2) return ip.raise(span, "cd: too many arguments", .{});
+    var physical = false;
+    var strict = false; // -e
+    var operand: ?[]const u8 = null;
+    var operands: usize = 0;
+    var options_done = false;
+    for (argv[1..]) |arg| {
+        if (!options_done and std.mem.eql(u8, arg, "--help")) return builtinHelp(ip, "cd", span);
+        if (!options_done and std.mem.eql(u8, arg, "--")) {
+            options_done = true;
+            continue;
+        }
+        if (!options_done and arg.len > 1 and arg[0] == '-') {
+            for (arg[1..]) |f| switch (f) {
+                'L' => physical = false,
+                'P' => physical = true,
+                'e' => strict = true,
+                else => {
+                    errOut("cd: {s}: invalid option\ncd: usage: {s}\ncd: `help cd` lists the options; a directory whose name starts with - is written `cd -- -name` or `cd ./-name`\n", .{ arg, cd_usage });
+                    return 2;
+                },
+            };
+            continue;
+        }
+        operands += 1;
+        operand = arg;
+    }
+    if (operands > 1) return ip.raiseHint(.bash_builtin, "`cd` takes one directory; quote a name with spaces: `cd \"my dir\"`", span, "cd: too many arguments (usage: {s})", .{cd_usage});
     const home: []const u8 = if (ip.env_map.get("HOME")) |h| (if (h == .str) h.str else "/") else "/";
-    var target: []const u8 = if (argv.len == 2) argv[1] else home;
+    var target: []const u8 = operand orelse home;
     var print_it = false;
-    if (std.mem.eql(u8, target, "-")) {
+    if (operand != null and std.mem.eql(u8, target, "-")) {
         const old = ip.env_map.get("OLDPWD") orelse return ip.raise(span, "cd: OLDPWD is not set", .{});
         target = value.toDisplayString(old);
         print_it = true;
     }
-    const before = sys.getcwd(mem.gpa) catch "";
-    sys.chdir(mem.gpa, target) catch {
-        // `~name` is left as typed when there is no such user.
-        if (target.len > 1 and target[0] == '~' and sys.homeOf(if (std.mem.indexOfScalar(u8, target, '/')) |i| target[1..i] else target[1..]) == null) {
-            const user = if (std.mem.indexOfScalar(u8, target, '/')) |i| target[1..i] else target[1..];
-            errOut("cd: {s}: there is no user named `{s}`; `~` alone is your home folder\n", .{ target, user });
+    // CDPATH: a relative name that does not start with ./ or ../ is looked up in each entry.
+    if (!print_it and target.len > 0 and target[0] != '/' and !std.mem.startsWith(u8, target, "./") and !std.mem.startsWith(u8, target, "../") and !std.mem.eql(u8, target, ".") and !std.mem.eql(u8, target, "..")) {
+        if (ip.env_map.get("CDPATH")) |cp| {
+            if (cp == .str and cp.str.len > 0) {
+                var it = std.mem.splitScalar(u8, cp.str, ':');
+                while (it.next()) |entry| {
+                    const cand = if (entry.len == 0) target else mem.print("{s}/{s}", .{ std.mem.trimEnd(u8, entry, "/"), target });
+                    if (isDirPath(cand)) {
+                        target = cand;
+                        print_it = entry.len != 0 and !std.mem.eql(u8, entry, ".");
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    const before = logicalCwd(ip);
+    var now: []const u8 = undefined;
+    if (physical) {
+        sys.chdir(mem.gpa, target) catch {
+            return cdFail(target);
+        };
+        // -e: fail when the physical directory cannot be read afterwards
+        const phys: ?[]const u8 = sys.getcwd(mem.gpa) catch null;
+        if (phys == null and strict) {
+            errOut("cd: cannot determine the current directory: {s}\n", .{sys.errnoText()});
             return 1;
         }
-        errOut("cd: {s}: {s}{s}\n", .{ target, sys.errnoText(), cdHint(target) });
-        return 1;
-    };
-    const now = sys.getcwd(mem.gpa) catch target;
+        now = phys orelse target;
+    } else {
+        // Logical: the name is worked out from the text, so `..` after a link goes back
+        // to where the link is. If that path cannot be entered, go by the real one.
+        const joined = if (target.len > 0 and target[0] == '/') target else mem.print("{s}/{s}", .{ before, target });
+        const lexical = cdpath.canonical(mem.gpa, joined);
+        if (target.len == 0) {
+            return cdFail(target);
+        }
+        if (sys.chdir(mem.gpa, lexical)) |_| {
+            now = lexical;
+        } else |_| {
+            sys.chdir(mem.gpa, target) catch return cdFail(target);
+            now = sys.getcwd(mem.gpa) catch target;
+        }
+    }
     setEnv(ip, "OLDPWD", before);
     setEnv(ip, "PWD", now);
     if (print_it) sys.write(1, mem.print("{s}\n", .{now}));
@@ -121,6 +198,48 @@ fn cdHint(target: []const u8) []const u8 {
     for (names) |n| near.add(n);
     if (near.get()) |n| return mem.print("; did you mean `{s}`?", .{n});
     return "";
+}
+
+/// A failed `cd`: names a missing `~user`, otherwise the reason and what to try.
+fn cdFail(target: []const u8) u8 {
+    // `~name` is left as typed when there is no such user.
+    if (target.len > 1 and target[0] == '~' and sys.homeOf(if (std.mem.indexOfScalar(u8, target, '/')) |i| target[1..i] else target[1..]) == null) {
+        const user = if (std.mem.indexOfScalar(u8, target, '/')) |i| target[1..i] else target[1..];
+        errOut("cd: {s}: there is no user named `{s}`; `~` alone is your home folder\n", .{ target, user });
+        return 1;
+    }
+    errOut("cd: {s}: {s}{s}\n", .{ target, sys.errnoText(), cdHint(target) });
+    return 1;
+}
+
+const pwd_usage = "pwd [-L|-P]";
+
+/// `pwd`: the working directory, links kept (-L, the default) or resolved (-P).
+fn cmdPwd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    var physical = false;
+    for (argv[1..]) |arg| {
+        if (std.mem.eql(u8, arg, "--help")) return builtinHelp(ip, "pwd", span);
+        if (std.mem.eql(u8, arg, "--")) continue;
+        if (arg.len > 1 and arg[0] == '-') {
+            for (arg[1..]) |f| switch (f) {
+                'L' => physical = false,
+                'P' => physical = true,
+                else => {
+                    errOut("pwd: {s}: invalid option\npwd: usage: {s}\n", .{ arg, pwd_usage });
+                    return 2;
+                },
+            };
+            continue;
+        }
+        errOut("pwd: too many arguments\npwd: usage: {s}\n", .{pwd_usage});
+        return 2;
+    }
+    const dir = if (physical) (sys.getcwd(mem.gpa) catch {
+        errOut("pwd: cannot read the current directory: {s}\n", .{sys.errnoText()});
+        return 1;
+    }) else logicalCwd(ip);
+    sys.write(1, mem.print("{s}\n", .{dir}));
+    return 0;
 }
 
 fn cmdExit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
@@ -1259,7 +1378,9 @@ fn nGlob(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nCwd(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
-    return .{ .str = sys.getcwd(mem.gpa) catch return ip.raise(span, "cannot read the current directory: {s}", .{sys.errnoText()}) };
+    // the logical name (links kept) while PWD still names this directory
+    const pwd: ?[]const u8 = if (ip.env_map.get("PWD")) |v| (if (v == .str) v.str else null) else null;
+    return .{ .str = cdpath.logical(mem.gpa, pwd) catch return ip.raise(span, "cannot read the current directory: {s}", .{sys.errnoText()}) };
 }
 
 fn nHostName(ip: *Interp, args: []const Value, span: Span) Error!Value {

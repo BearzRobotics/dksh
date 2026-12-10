@@ -92,6 +92,25 @@ try:
     out = run(s, "print(1 + 1)\r")
     check("PS1 still shown after commands", "2" in out and "tester [" in out, out)
     s.close()
+    # cd keeps a symbolic link in the name (the prompt shows it); -P shows the real directory
+    os.makedirs(home + "/cdreal/sub", exist_ok=True)
+    if not os.path.islink(home + "/cdlink"):
+        os.symlink(home + "/cdreal", home + "/cdlink")
+    cdetc = home + "/etc-cd"
+    os.makedirs(cdetc, exist_ok=True)
+    shutil.copy(root + "/data/dkshrc.dksh", cdetc + "/dkshrc.dksh")
+    s = start_rc("", {"DKSH_SYSCONFDIR": cdetc, "USER": "tester", "NO_COLOR": "1"})
+    out = run(s, "cd cdlink\r")
+    check("the prompt shows the link's name after cd", "~/cdlink >" in out and "cdreal" not in out, out)
+    out = run(s, "pwd -P\r")
+    check("pwd -P shows the real directory", "/cdreal" in out, out)
+    out = run(s, "cd ..\r")
+    check("cd .. after a link goes back to where the link is", "tester@" in out and "~ >" in out, out)
+    out = run(s, "cd -P cdlink\r")
+    check("cd -P shows the real directory in the prompt", "~/cdreal >" in out, out)
+    out = run(s, "cd -x\r")
+    check("an unknown cd option shows the usage", "invalid option" in out and "usage: cd [-L|-P [-e]] [DIR]" in out, out)
+    s.close()
     # whichever of PS1 and prompt() was set last wins, also at the prompt
     s = start_rc("fn prompt() { return 'FN> ' }\nenv.PS1 = 'ENV> '\nvar PS2 = '..2 '\n")
     check("PS1 set after prompt() wins", "ENV> " in s.text() and "FN> " not in s.text(), s.text())

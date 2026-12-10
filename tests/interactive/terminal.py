@@ -100,7 +100,7 @@ for call in ['term.screen(fn() { })', 'ui.menu(["a"])', 'ui.confirm("?")', 'ui.i
 p = piped('term.image(readFile("dot.png"))')
 check("piped: term.image refuses", p.returncode != 0 and b"no Kitty graphics" in p.stderr and p.stdout == b"", p.stderr)
 p = piped("help\nhelp cd")
-check("piped: help is text", p.returncode == 0 and b"\x1b" not in p.stdout and b"cd [DIR]" in p.stdout, p.stdout[:300])
+check("piped: help is text", p.returncode == 0 and b"\x1b" not in p.stdout and b"cd [-L|-P [-e]] [DIR]" in p.stdout, p.stdout[:300])
 
 # ------------------------------------------------------------------ detection
 
@@ -738,11 +738,11 @@ t = start('help\nprint("left")')
 check("help opens full screen with graphics", t.expect("Esc quit") and t.screen.alt is not None
       and "Topics" in t.screen.text(), state(t))
 t.send("\x1b[B")
-check("help moves through the topics", t.expect("exit (command)"), state(t))
+check("help moves through the topics", t.expect("pwd (command)"), state(t))
 t.settle()
 t.resize(30, 100)
 check("help redraws after a resize", t.expect("Esc quit") and len(t.screen.text().split("\n")) == 30
-      and "exit (command)" in t.screen.text(), state(t))
+      and "pwd (command)" in t.screen.text(), state(t))
 t.send("/")
 t.expect("Search")
 t.send("readKey\r")
@@ -957,7 +957,7 @@ for label, text, kw, env in (("--text", "help --text\nhelp --text cd", {}, {}),
     t = start(text, env=dict({"PATH": NOBIN}, **env), **kw)
     code = t.wait()
     check("help is text with %s" % label, code == 0 and b"\x1b[?1049h" not in t.raw
-          and b"cd [DIR]" in re.sub(rb"\x1b\[[0-9;]*m", b"", t.raw), state(t))
+          and b"cd [-L|-P [-e]] [DIR]" in re.sub(rb"\x1b\[[0-9;]*m", b"", t.raw), state(t))
     if label == "--text":
         check("help --text asks the terminal nothing", QUERY not in t.raw, t.raw[:200])
     t.close()

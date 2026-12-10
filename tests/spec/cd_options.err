@@ -1,0 +1,6 @@
+cd: -x: invalid option
+cd: usage: cd [-L|-P [-e]] [DIR]
+cd: `help cd` lists the options; a directory whose name starts with - is written `cd -- -name` or `cd ./-name`
+cd: no-such-dir-here: No such file or directory
+pwd: -x: invalid option
+pwd: usage: pwd [-L|-P]
