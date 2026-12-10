@@ -207,8 +207,8 @@ ui.run({
 next tick, and calls `key` and `tick`. A resize redraws everything; the
 program does not handle it unless it wants to move things. The terminal is put
 back however the loop ends: a quit, an error, Ctrl-C, SIGHUP. At the text
-level there is no loop: `text` is called, or else `draw` once and the canvas
-is printed as lines.
+level there is no loop: `text` is called, or else `start` and `draw` once and
+the canvas is printed as lines.
 
 Esc: a program with layers goes back one layer on Esc and leaves only from the
 first one. `ui.run` leaves the choice to `key`; the shipped programs do this.

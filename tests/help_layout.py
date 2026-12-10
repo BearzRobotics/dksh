@@ -13,8 +13,7 @@ Read from `help --json` (src/helpdata.zig). The rules:
   - a usage line and an example line are at most 100 columns;
   - the backticks of a line are paired: a code span is never cut by a line end,
     because the colors of the rest of the page depend on it.
-The ui.* and term.* entries are not held to this yet (their page is still
-being written); EXEMPT lists the prefixes.
+Every entry is held to it, the ui.* and term.* ones too.
 """
 import json
 import os
@@ -25,7 +24,6 @@ import tempfile
 dksh = os.path.abspath(sys.argv[1])
 home = tempfile.mkdtemp()
 env = {"PATH": os.environ["PATH"], "HOME": home, "DKSH_SYSCONFDIR": home, "NO_COLOR": "1"}
-EXEMPT = ("ui.", "term.")
 PROSE_MAX = 450
 LIST_MAX = 300
 CODE_MAX = 100
@@ -34,7 +32,6 @@ out = subprocess.run([dksh, "-c", "help --json"], capture_output=True, text=True
 entries = [json.loads(l) for l in out.splitlines() if l.startswith("{")]
 failed = []
 checked = 0
-skipped = 0
 
 
 def bad(name, why):
@@ -43,9 +40,6 @@ def bad(name, why):
 
 for e in entries:
     name = e["name"]
-    if name.startswith(EXEMPT) or name in ("ui", "term"):
-        skipped += 1
-        continue
     checked += 1
     details = e.get("details") or ""
     for para in details.split("\n\n"):
@@ -67,5 +61,5 @@ for e in entries:
 
 for f in failed:
     print("FAIL", f)
-print(f"help layout: {checked} entries checked, {skipped} ui/term entries not yet, {len(failed)} failed")
+print(f"help layout: {checked} entries checked, {len(failed)} failed")
 sys.exit(1 if failed else 0)
