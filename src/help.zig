@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The `help` builtin (docs/PLAN-terminal.md section 5): a full screen on a
-//! terminal with Kitty graphics, text otherwise or with `--text`.
+//! terminal that can address the cursor (the graphics and screen levels), text
+//! otherwise or with `--text`.
 
 const std = @import("std");
 const ast = @import("ast.zig");
@@ -14,6 +15,7 @@ const interp = @import("interp.zig");
 const data = @import("helpdata.zig");
 const tasks = @import("tasks.zig").tasks;
 const term = @import("term.zig");
+const terminfo = @import("terminfo.zig");
 const resolver = @import("resolver.zig");
 const source = @import("source.zig");
 const colors = @import("colors.zig");
@@ -376,7 +378,9 @@ fn paintFor(ip: *Interp, argv: []const []const u8, screen: bool) Paint {
 }
 
 /// Full screen when one plain name or none was asked for, and the terminal
-/// can show it and speaks Kitty graphics.
+/// can draw one: the graphics and screen levels (cursor addressing, the
+/// alternate screen, colors), not text. The browser draws no pictures, so
+/// Kitty graphics are not needed and the terminal is not asked about them.
 fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
     var start: []const u8 = "";
     var names: usize = 0;
@@ -399,7 +403,8 @@ fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
         }
     }
     const name = ip.env_map.get("TERM") orelse return null;
-    if (name != .str or !term.hasGraphics(name.str, ip.env_map.get("TMUX") != null, ip.interactive)) return null;
+    if (name != .str or name.str.len == 0 or std.mem.eql(u8, name.str, "dumb")) return null;
+    if (!term.hasScreen() or !terminfo.drawable()) return null;
     return start;
 }
 

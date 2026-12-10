@@ -44,6 +44,11 @@ line editing: no colors in place, completion, suggestions or history search.
 The user lowers the level with `DKSH_TERM_LEVEL=screen` or `text`; it cannot
 raise it.
 
+The shell's own tools follow the levels too. `help` opens its full screen at
+`"graphics"` and at `"screen"` (it draws no pictures); at `"text"`, with
+`help --text`, or into a pipe it prints plain text, through `less -R` when the
+page is taller than the window and `less` is installed.
+
 ## terminfo
 
 The cursor, clearing, the alternate screen, the number of colors and the key

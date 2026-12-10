@@ -725,11 +725,16 @@ u@host ~ > history |> where(.status != 0) |> last(3) |> select(.command, .dir)
 
 **`help`** lists everything dksh documents: commands, functions, stages, error
 codes and topics. `help NAME` shows one entry with an example and its output.
-On a terminal with Kitty graphics, `help` opens a full screen; `help --text`
-or a pipe gives plain text. On a terminal without graphics a page taller than
-the window is shown through `less -R` when `less` is in `PATH`, and printed as it is
-when it is not, when the page fits, or when the output is not a terminal. `help --json` gives one JSON entry per line, for
-tools. `help search WORD...` finds entries, error codes and the how-to chapters
+`help` follows the three terminal levels (`term.level()`; `DKSH_TERM_LEVEL`
+lowers it): on a terminal that can place the cursor, the **graphics** and
+**screen** levels (a Linux console, xterm, tmux, kitty and the like), `help`
+and `help NAME` open the full screen below, the same on both (it draws no
+pictures, so it does not ask the terminal about Kitty graphics). At the **text**
+level (`TERM=dumb`, `DKSH_TERM_LEVEL=text`, `help --text`, or output that is a
+pipe or a file) `help` prints plain text; a page taller than the window is shown
+through `less -R` when output is a terminal and `less` is in `PATH`, and printed
+as it is when it is not, when the page fits, or when the output is not a
+terminal. `help --json` gives one JSON entry per line, for tools. `help search WORD...` finds entries, error codes and the how-to chapters
 of the guide that hold every word: `help search symlink`.
 
 **The full screen** has the topics on the left and the page of one on the
