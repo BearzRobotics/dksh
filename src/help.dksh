@@ -76,11 +76,11 @@ fn browse(topics, start) {
                 redraw = false
             }
             var list = ui.list({x: 1, y: 2, width: side - 2, height: height - 2,
-                                items: names, selected: at, scroll: listTop, focused: !inText})
+                items: names, selected: at, scroll: listTop, focused: !inText})
             listTop = list.scroll
             var body = len(shown) > 0 ? shown[at].styled : "Nothing matches. Press / to search again."
             var settings = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2,
-                            text: body, styled: true, find: pattern, scroll: textTop}
+                text: body, styled: true, find: pattern, scroll: textTop}
             # After a resize the lines wrap differently: keep the same text on top.
             if (anchor != null) {
                 settings.line = anchor

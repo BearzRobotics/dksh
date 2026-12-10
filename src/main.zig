@@ -16,6 +16,7 @@ const version = @import("build_options").version;
 const usage =
     \\usage: dksh [options] [script.dksh args...]
     \\       dksh [options] -c 'source' [args...]
+    \\       dksh fmt [--check | --diff] FILE...   format scripts (dksh fmt --help)
     \\
     \\options (short flags may be combined, e.g. -nx):
     \\  -c source     run the string
@@ -76,6 +77,16 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         if (std.mem.startsWith(u8, s, "DKSH_GC_STRESS=")) {
             @import("gc.zig").stress = std.fmt.parseInt(usize, s["DKSH_GC_STRESS=".len..], 10) catch 0;
         }
+    }
+
+    // `dksh fmt ...`: the formatter. (A script named `fmt` is `dksh ./fmt`.)
+    if (argv.len > 1 and std.mem.eql(u8, std.mem.span(argv[1]), "fmt")) {
+        var fmt_args: std.ArrayList([]const u8) = .empty;
+        for (argv[2..]) |a| fmt_args.append(mem.gpa, std.mem.span(a)) catch return 2;
+        for (environ) |e| {
+            if (std.mem.startsWith(u8, std.mem.span(e), "DKSH_FMT_UNCHECKED=")) @import("fmt.zig").unchecked = true;
+        }
+        return @import("fmt.zig").run(fmt_args.items);
     }
 
     var login = argv.len > 0 and std.mem.span(argv[0])[0] == '-';
@@ -356,6 +367,7 @@ fn runText(ip: *Interp, name: []const u8, text: []const u8, look: Look) u8 {
 test {
     _ = @import("argcomplete.zig");
     _ = @import("cdpath.zig");
+    _ = @import("fmt.zig");
     _ = @import("colors.zig");
     _ = @import("terminfo.zig");
     _ = @import("term.zig");

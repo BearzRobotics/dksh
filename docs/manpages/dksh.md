@@ -6,6 +6,8 @@ dksh - a Unix shell with a C-style scripting language
 
     dksh [options] [script [args...]]
     dksh [options] -c source [args...]
+    dksh fmt [--check | --diff] file...
+    dksh fmt -
 
 # DESCRIPTION
 
@@ -101,6 +103,33 @@ the `args` list.
 
 --
 : End of options.
+
+# FORMATTING SCRIPTS
+
+`dksh fmt` rewrites scripts in the dksh style: four-space indentation, the
+opening brace on the line of what opens it, one space around binary operators,
+no trailing space, at most one blank line in a row. It changes layout only.
+Commands (their words, pipes, redirections, quoting and spacing), strings and
+comments are left as written, and so are your line breaks.
+
+fmt file...
+: Rewrite each file in place. Prints nothing.
+
+fmt -
+: Read standard input and write the result to standard output.
+
+--check
+: With `fmt`, change nothing; print the name of each file that would change and
+  exit 1 if there is one.
+
+--diff
+: With `fmt`, change nothing; print what would change as a unified diff.
+
+Status 2 is a syntax error (reported as `-n` reports it; the file is not
+changed) or a file that cannot be read or written. Status 3 means the result
+would not have the same meaning, which is a bug in `dksh fmt`; the file is not
+changed. A script named `fmt` is run as `dksh ./fmt`. The style is described in
+`docs/style.md`; **dksh --lsp** also formats a document.
 
 # EXIT STATUS
 

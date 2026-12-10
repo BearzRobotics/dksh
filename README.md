@@ -103,6 +103,9 @@ b.installArtifact(dksh.artifact("dksh"));
 - Built-in `help` for every function and language feature, and `test` blocks
   run by `dksh --test`.
 - Scripts whose `#!` line names another interpreter (bash, sh, python) run under it.
+- A formatter (`dksh fmt script.dksh`: layout only, your commands, strings and
+  comments stay as written; `--check` for CI, `--diff`; in Vim, `setlocal
+  formatprg=dksh\ fmt\ -`), described in [docs/style.md](docs/style.md).
 - A built-in language server (`dksh --lsp`), Vim and Neovim syntax, indent and
   filetype files, and highlighting for Microsoft Edit; see [editors](editors/README.md).
 
@@ -110,7 +113,7 @@ b.installArtifact(dksh.artifact("dksh"));
 
 ```
 zig build test                 # unit tests (parser, regex, glob, time, GC)
-zig build spec                 # golden tests, help examples, documents, hints, flowcharts, language server
+zig build spec                 # golden tests, help examples, documents, hints, flowcharts, language server, formatter
 zig build cli                  # command-line option tests
 python3 tests/interactive/run.py zig-out/bin/dksh       # line editor and job control through a pty
 python3 tests/interactive/debugger.py zig-out/bin/dksh  # the debugger

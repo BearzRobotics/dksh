@@ -14,6 +14,7 @@ has no such client, [syntax highlighting](msedit/README.md).
 | Hover and signature help | from the same text as `help` |
 | Go to definition | names declared in the same file |
 | Document symbols | top-level declarations, with class and enum members |
+| Formatting | `textDocument/formatting`: the same as `dksh fmt` (see [the style](../docs/style.md)); a document with a syntax error gets no edit. Range formatting is not offered |
 
 It reads the text the editor sends and nothing else: nothing in a document is
 run, and imported files are not opened.
@@ -23,8 +24,6 @@ Limits:
 - A file with a syntax error shows that one error. The other features still
   work as far as the rest of the file can be read.
 - Definitions, hover and completion do not follow `import`.
-- There is no formatting: the parser does not keep comments or layout, so
-  rewriting a file from it would lose them.
 - Files over 512 KiB are not checked.
 
 ## Neovim (0.11 or later)

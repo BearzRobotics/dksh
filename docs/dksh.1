@@ -7,6 +7,11 @@ dksh \- a Unix shell with a C\-style scripting language
 .br
 .B dksh
 [\fIoptions\fR] \fB\-c\fR \fIsource\fR [\fIargs\fR...]
+.br
+.B dksh fmt
+[\fB\-\-check\fR | \fB\-\-diff\fR] \fIfile\fR...
+.br
+.B dksh fmt \-
 .SH DESCRIPTION
 .PP
 dksh is an interactive shell with pipelines, redirection, job control, tab completion, history and a programmable prompt, and a scripting language that reads like C instead of sh: declared variables, real types, braces, functions with named parameters, classes, regular expressions and errors that stop the script instead of being ignored.
@@ -57,7 +62,7 @@ With \-\-flowchart=svg, put the functions in at most N columns instead.
 With \-\-flowchart=svg or edges, show which function calls which: lines from each call to the start of the function called (on, the default), none (off), or lines numbered in the order a run first meets them (numbers).
 .TP
 \fB\-\-lsp\fR
-Serve editors with the Language Server Protocol on standard input and output: the errors and warnings of \-n with their codes, completion, hover and signature help from the text of help, go to definition and document symbols within a file. Nothing in a document is run and imported files are not opened. After a syntax error only that one is reported. There is no formatting. Documents over 512 KiB are not checked.
+Serve editors with the Language Server Protocol on standard input and output: the errors and warnings of \-n with their codes, completion, hover and signature help from the text of help, go to definition and document symbols within a file. Nothing in a document is run and imported files are not opened. After a syntax error only that one is reported. It formats a document (see FORMATTING SCRIPTS). Documents over 512 KiB are not checked.
 .TP
 \fB\-\-test\fR
 Run the script's test blocks: make its functions, classes, enums, imports and variables, skip its other statements, run each test "name" { } and exit 1 if any raised an error or called exit.
@@ -85,6 +90,23 @@ dksh \-n deploy.dksh           # check only
 dksh \-x deploy.dksh 2> t.log  # record what ran
 .RE
 .fi
+.SH FORMATTING SCRIPTS
+.PP
+\fBdksh fmt\fR rewrites scripts in the dksh style: four\-space indentation, the opening brace on the line of what opens it, one space around binary operators, no trailing space, at most one blank line in a row. It changes layout only. Commands (their words, pipes, redirections, quoting and spacing), strings and comments are left as written, and so are your line breaks.
+.TP
+\fBfmt\fR \fIfile\fR...
+Rewrite each file in place. Prints nothing.
+.TP
+\fBfmt \-\fR
+Read standard input and write the result to standard output.
+.TP
+\fB\-\-check\fR
+With fmt, change nothing; print the name of each file that would change and exit 1 if there is one.
+.TP
+\fB\-\-diff\fR
+With fmt, change nothing; print what would change as a unified diff.
+.PP
+Status 2 is a syntax error (reported as \-n reports it; the file is not changed) or a file that cannot be read or written. Status 3 means the result would not have the same meaning, which is a bug in dksh fmt; the file is not changed. A script named fmt is run as dksh ./fmt. The style is described in docs/style.md.
 .SH SHEBANG
 .PP
 An executable script begins with an interpreter line. The kernel reads it and starts dksh; dksh treats the line as a comment.

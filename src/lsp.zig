@@ -771,6 +771,36 @@ fn symbols(d: *const Document) Value {
     return list.val();
 }
 
+/// `textDocument/formatting`: one edit that replaces the whole document with
+/// what `dksh fmt` writes, or none when it is formatted already or does not parse.
+fn formatting(d: *const Document) Value {
+    const list = List.init();
+    const name = source.get(d.file).name;
+    const result = @import("fmt.zig").format(name, d.text) catch return list.val();
+    if (std.mem.eql(u8, result, d.text)) return list.val();
+    // The end of the document, in UTF-16 units as announced: the last line and its length.
+    var line: usize = 0;
+    var from: usize = 0;
+    for (d.text, 0..) |c, i| {
+        if (c == '\n') {
+            line += 1;
+            from = i + 1;
+        }
+    }
+    var units: usize = 0;
+    var view = std.unicode.Utf8View.initUnchecked(d.text[from..]);
+    var it = view.iterator();
+    while (it.nextCodepoint()) |cp| units += if (cp >= 0x10000) 2 else 1;
+    list.add(object(.{
+        .range = object(.{
+            .start = object(.{ .line = int(0), .character = int(0) }),
+            .end = object(.{ .line = int(line), .character = int(units) }),
+        }),
+        .newText = str(result),
+    }));
+    return list.val();
+}
+
 // ------------------------------------------------------------------ protocol
 
 var shut_down = false;
@@ -787,6 +817,7 @@ fn initializeResult() Value {
             .hoverProvider = Value{ .bool_ = true },
             .definitionProvider = Value{ .bool_ = true },
             .documentSymbolProvider = Value{ .bool_ = true },
+            .documentFormattingProvider = Value{ .bool_ = true },
             .completionProvider = object(.{ .triggerCharacters = dots.val() }),
             .signatureHelpProvider = object(.{ .triggerCharacters = parens.val() }),
         }),
@@ -844,6 +875,15 @@ fn handle(body: []const u8) ?u8 {
     if (std.mem.eql(u8, method, "shutdown")) {
         shut_down = true;
         reply(request, .null_);
+        return null;
+    }
+
+    if (std.mem.eql(u8, method, "textDocument/formatting")) {
+        const d = documents.get(uri) orelse {
+            reply(request, .null_);
+            return null;
+        };
+        reply(request, formatting(d));
         return null;
     }
 

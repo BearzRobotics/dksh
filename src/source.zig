@@ -36,6 +36,11 @@ pub fn set(id: u16, text: []const u8) void {
     files.items[id].text = text;
 }
 
+/// Give a file already registered another name and text (the formatter reuses two).
+pub fn replace(id: u16, name: []const u8, text: []const u8) void {
+    files.items[id] = .{ .name = name, .text = text, .dir = directoryOf(name) };
+}
+
 fn directoryOf(name: []const u8) ?[]const u8 {
     if (std.mem.eql(u8, name, "-c") or std.mem.startsWith(u8, name, "<")) return null;
     if (sys.kindOf(mem.gpa, name) != .file) return null;
