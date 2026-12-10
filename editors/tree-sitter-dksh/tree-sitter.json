@@ -1,0 +1,21 @@
+{
+  "grammars": [
+    {
+      "name": "dksh",
+      "camelcase": "Dksh",
+      "scope": "source.dksh",
+      "path": ".",
+      "file-types": ["dksh"],
+      "first-line-regex": "^#!.*\\bdksh\\b",
+      "highlights": "queries/highlights.scm",
+      "injections": "queries/injections.scm",
+      "locals": "queries/locals.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "GPL-2.0-or-later",
+    "description": "Tree-sitter grammar for dksh",
+    "links": { "repository": "https://github.com/BearzRobotics/dksh" }
+  }
+}

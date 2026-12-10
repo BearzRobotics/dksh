@@ -91,6 +91,13 @@ pub fn build(b: *std.Build) void {
     const doc_tests = b.addSystemCommand(&.{"tests/docs.py"});
     doc_tests.addArtifactArg(exe);
     doc_tests.has_side_effects = true; // reads documents the build does not track
+    // The drift rule: the formatter, documents, highlighting and language server know what the compiler knows.
+    const toolsync_tests = b.addSystemCommand(&.{"tests/toolsync.py"});
+    toolsync_tests.addArtifactArg(exe);
+    toolsync_tests.has_side_effects = true; // reads files the build does not track
+    // The tree-sitter grammar, generated, tested and run in Neovim (skipped where those are missing).
+    const treesitter_tests = b.addSystemCommand(&.{"tests/treesitter.py"});
+    treesitter_tests.has_side_effects = true;
     // Nothing dksh ships may need what Ghostty lacks.
     const ghostty_tests = b.addSystemCommand(&.{"tests/ghostty.py"});
     ghostty_tests.has_side_effects = true;
@@ -103,6 +110,8 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&lsp_tests.step);
     spec_step.dependOn(&fmt_tests.step);
     spec_step.dependOn(&doc_tests.step);
+    spec_step.dependOn(&toolsync_tests.step);
+    spec_step.dependOn(&treesitter_tests.step);
     const cli = b.addSystemCommand(&.{"tests/cli_options.sh"});
     cli.addArtifactArg(exe);
     cli.step.dependOn(b.getInstallStep());

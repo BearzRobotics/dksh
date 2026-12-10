@@ -1,0 +1,156 @@
+==================
+var and const
+==================
+var x = 1
+const name = "dksh"
+var [a, b] = pair
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (number))
+  (variable_declaration
+    (identifier)
+    (string
+      (string_content)))
+  (unpack_declaration
+    (identifier)
+    (identifier)
+    (identifier)))
+
+==================
+function
+==================
+fn add(a, b = 2, ...rest) {
+    return a + b
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier))
+      (parameter
+        (identifier)
+        (number))
+      (rest_parameter
+        (identifier)))
+    (block
+      (return_statement
+        (binary_expression
+          (identifier)
+          (identifier))))))
+
+==================
+pub declarations
+==================
+pub const LIMIT = 10
+pub fn helper() { return 1 }
+
+---
+
+(source_file
+  (pub_declaration
+    (variable_declaration
+      (identifier)
+      (number)))
+  (pub_declaration
+    (function_declaration
+      (identifier)
+      (parameters)
+      (block
+        (return_statement
+          (number))))))
+
+==================
+class
+==================
+class Dog extends Animal {
+    var name = "rex"
+    fn init(n) { self.name = n }
+}
+
+---
+
+(source_file
+  (class_declaration
+    (type_identifier
+      (identifier))
+    (type_identifier
+      (identifier))
+    (field_declaration
+      (identifier)
+      (string
+        (string_content)))
+    (function_declaration
+      (identifier)
+      (parameters
+        (parameter
+          (identifier)))
+      (block
+        (assignment
+          (lvalue
+            (identifier)
+            (property))
+          (assignment_operator)
+          (identifier))))))
+
+==================
+enum
+==================
+enum Color { red, green, blue }
+
+---
+
+(source_file
+  (enum_declaration
+    (type_identifier
+      (identifier))
+    (enum_member
+      (identifier))
+    (enum_member
+      (identifier))
+    (enum_member
+      (identifier))))
+
+==================
+import
+==================
+import "lib.dksh" as lib
+
+---
+
+(source_file
+  (import_statement
+    (string
+      (string_content))
+    (identifier)))
+
+==================
+test block
+==================
+test "adds" {
+    assert(1 + 1 == 2)
+}
+
+---
+
+(source_file
+  (test_block
+    (string
+      (string_content))
+    (block
+      (call_statement
+        (call_expression
+          (identifier)
+          (arguments
+            (binary_expression
+              (binary_expression
+                (number)
+                (number))
+              (number))))))))

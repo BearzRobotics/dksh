@@ -1,0 +1,176 @@
+==================
+value pipe
+==================
+items |> where(.age > 30) |> count()
+
+---
+
+(source_file
+  (chain_statement
+    (pipeline
+      (command
+        (command_name
+          (identifier))))
+    (pipe_tail
+      (stage
+        (stage_name)
+        (arguments
+          (binary_expression
+            (field_ref
+              (identifier))
+            (number)))))
+    (pipe_tail
+      (stage
+        (stage_name)))))
+
+==================
+pipe from variable
+==================
+$rows |> select(.name, .size) |> to("json")
+
+---
+
+(source_file
+  (chain_statement
+    (variable_expansion
+      (identifier))
+    (pipe_tail
+      (stage
+        (stage_name)
+        (arguments
+          (field_ref
+            (identifier))
+          (field_ref
+            (identifier)))))
+    (pipe_tail
+      (stage
+        (stage_name)
+        (arguments
+          (string
+            (string_content)))))))
+
+==================
+pipe from command
+==================
+ls -l |> from("csv") |> map(.name)
+
+---
+
+(source_file
+  (chain_statement
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (bare_text))))
+    (pipe_tail
+      (stage
+        (stage_name)
+        (arguments
+          (string
+            (string_content)))))
+    (pipe_tail
+      (stage
+        (stage_name)
+        (arguments
+          (field_ref
+            (identifier)))))))
+
+==================
+pipe to program
+==================
+$rows |> sort -r
+
+---
+
+(source_file
+  (chain_statement
+    (variable_expansion
+      (identifier))
+    (pipe_tail
+      (stage
+        (pipeline
+          (command
+            (command_name
+              (identifier))
+            (word
+              (bare_text))))))))
+
+==================
+pipe continued on the next line
+==================
+var r = readFile("a.csv")
+    |> from("csv")
+    |> map(r => r.id)
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (call_expression
+      (identifier)
+      (arguments
+        (string
+          (string_content))))
+    (pipe_tail
+      (stage
+        (stage_name)
+        (arguments
+          (string
+            (string_content)))))
+    (pipe_tail
+      (stage
+        (stage_name)
+        (arguments
+          (arrow_function
+            (identifier)
+            (member_expression
+              (identifier)
+              (property))))))))
+
+==================
+stages in calls
+==================
+print([1, 2, 3] |> where(x => x > 1) |> count())
+print(3 |> double() |> add(10))
+
+---
+
+(source_file
+  (call_statement
+    (call_expression
+      (identifier)
+      (arguments
+        (array
+          (number)
+          (number)
+          (number))
+        (pipe_tail
+          (stage
+            (stage_name)
+            (arguments
+              (arrow_function
+                (identifier)
+                (binary_expression
+                  (identifier)
+                  (number))))))
+        (pipe_tail
+          (stage
+            (stage_name))))))
+  (call_statement
+    (call_expression
+      (identifier)
+      (arguments
+        (number)
+        (pipe_tail
+          (stage
+            (call_expression
+              (identifier))))
+        (pipe_tail
+          (stage
+            (call_expression
+              (identifier)
+              (arguments
+                (number)))))))))

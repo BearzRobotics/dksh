@@ -1,0 +1,87 @@
+==================
+double with interpolation
+==================
+print("hi ${name} and $other and ${n:05d} and \u{1F600} \x41 \n")
+
+---
+
+(source_file
+  (call_statement
+    (call_expression
+      (identifier)
+      (arguments
+        (string
+          (string_content)
+          (variable_expansion
+            (interpolation
+              (identifier)))
+          (string_content)
+          (variable_expansion
+            (identifier))
+          (string_content)
+          (variable_expansion
+            (interpolation
+              (identifier)
+              (format)))
+          (string_content)
+          (escape_sequence)
+          (string_content)
+          (escape_sequence)
+          (string_content)
+          (escape_sequence))))))
+
+==================
+single quoted
+==================
+print('no ${interp} here')
+
+---
+
+(source_file
+  (call_statement
+    (call_expression
+      (identifier)
+      (arguments
+        (string
+          (string_content_single))))))
+
+==================
+triple
+==================
+var s = """
+  hello ${x}
+  world
+"""
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (string
+      (string_content_triple)
+      (variable_expansion
+        (interpolation
+          (identifier)))
+      (string_content_triple))))
+
+==================
+command substitution in string
+==================
+print("today is $(date)")
+
+---
+
+(source_file
+  (call_statement
+    (call_expression
+      (identifier)
+      (arguments
+        (string
+          (string_content)
+          (command_substitution
+            (command_list
+              (pipeline
+                (command
+                  (command_name
+                    (identifier)))))))))))

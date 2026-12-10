@@ -1,0 +1,302 @@
+==================
+operators
+==================
+var a = 1 + 2 * 3 - 4 / 2 % 3
+var b = x << 2 | y & 3 ^ 1
+var c = a == b && c != d || !e
+var d = "k" in m
+var e = x orelse y
+var f = a =~ b
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (binary_expression
+        (number)
+        (binary_expression
+          (number)
+          (number)))
+      (binary_expression
+        (binary_expression
+          (number)
+          (number))
+        (number))))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (binary_expression
+        (binary_expression
+          (binary_expression
+            (identifier)
+            (number))
+          (identifier))
+        (number))
+      (number)))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (binary_expression
+        (binary_expression
+          (identifier)
+          (identifier))
+        (binary_expression
+          (identifier)
+          (identifier)))
+      (unary_expression
+        (identifier))))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (string
+        (string_content))
+      (identifier)))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (identifier)
+      (identifier)))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      (identifier)
+      (identifier))))
+
+==================
+ternary and unary
+==================
+var v = ok ? -1 : ~mask
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (ternary_expression
+      (identifier)
+      (unary_expression
+        (number))
+      (unary_expression
+        (identifier)))))
+
+==================
+literals
+==================
+var a = [1, 0x1f, 0b101, 0o7, 1_000, 2.5, 1e3]
+var b = {name: "x", "k": true, n: null}
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (array
+      (number)
+      (number)
+      (number)
+      (number)
+      (number)
+      (number)
+      (number)))
+  (variable_declaration
+    (identifier)
+    (map
+      (map_entry
+        (identifier)
+        (string
+          (string_content)))
+      (map_entry
+        (string
+          (string_content))
+        (boolean))
+      (map_entry
+        (identifier)
+        (null)))))
+
+==================
+multi-line literals
+==================
+var m = {
+    a: 1,
+    b: [
+        1,
+        2,
+    ],
+}
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (map
+      (map_entry
+        (identifier)
+        (number))
+      (map_entry
+        (identifier)
+        (array
+          (number)
+          (number))))))
+
+==================
+index slice member
+==================
+var a = xs[0]
+var b = xs[1..3]
+var c = xs[..2]
+var d = m.key.inner
+var e = f()[0].x
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (index_expression
+      (identifier)
+      (number)))
+  (variable_declaration
+    (identifier)
+    (slice_expression
+      (identifier)
+      (number)
+      (number)))
+  (variable_declaration
+    (identifier)
+    (slice_expression
+      (identifier)
+      (number)))
+  (variable_declaration
+    (identifier)
+    (member_expression
+      (member_expression
+        (identifier)
+        (property))
+      (property)))
+  (variable_declaration
+    (identifier)
+    (member_expression
+      (index_expression
+        (call_expression
+          (identifier))
+        (number))
+      (property))))
+
+==================
+arrow functions
+==================
+var f = x => x * 2
+var g = (a, b) => {
+    return a + b
+}
+var h = fn(x) { return x }
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (arrow_function
+      (identifier)
+      (binary_expression
+        (identifier)
+        (number))))
+  (variable_declaration
+    (identifier)
+    (arrow_function
+      (parameters
+        (parameter
+          (identifier))
+        (parameter
+          (identifier)))
+      (block
+        (return_statement
+          (binary_expression
+            (identifier)
+            (identifier))))))
+  (variable_declaration
+    (identifier)
+    (function_expression
+      (parameters
+        (parameter
+          (identifier)))
+      (block
+        (return_statement
+          (identifier))))))
+
+==================
+assignments
+==================
+x = 1
+x += 2
+x <<= 1
+x++
+m.a.b = 3
+xs[0] = 4
+
+---
+
+(source_file
+  (assignment
+    (lvalue
+      (identifier))
+    (assignment_operator)
+    (number))
+  (assignment
+    (lvalue
+      (identifier))
+    (assignment_operator)
+    (number))
+  (assignment
+    (lvalue
+      (identifier))
+    (assignment_operator)
+    (number))
+  (assignment
+    (lvalue
+      (identifier))
+    (assignment_operator))
+  (assignment
+    (lvalue
+      (identifier)
+      (property)
+      (property))
+    (assignment_operator)
+    (number))
+  (assignment
+    (lvalue
+      (identifier)
+      (number))
+    (assignment_operator)
+    (number)))
+
+==================
+status and capture
+==================
+var s = status(ls /nope)
+var c = capture(date)
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (status_expression
+      (command_list
+        (pipeline
+          (command
+            (command_name
+              (identifier))
+            (word
+              (bare_text)))))))
+  (variable_declaration
+    (identifier)
+    (status_expression
+      (command_list
+        (pipeline
+          (command
+            (command_name
+              (identifier))))))))

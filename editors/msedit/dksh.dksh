@@ -38,3 +38,21 @@ try {
 test "adds" {
     assert(1 + 1 == 2)
 }
+
+# More of the language, so every keyword and form is in this sample.
+fn tail_demo(xs) {
+    var n = 0
+    var lines = @(ls)
+    while (n < len(xs)) {
+        n++
+        if (xs[n] == null) { break }
+    }
+    try {
+        var out = subshell { return true }
+    } catch (e) {
+        print(false)
+    } finally {
+        print("done")
+    }
+    return n
+}

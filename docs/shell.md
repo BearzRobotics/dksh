@@ -1234,10 +1234,12 @@ statuses and editor setup are in [The dksh style](style.md).
 ## Editors
 
 `dksh --lsp` is a language server: errors and warnings as you type, completion,
-hover and signature help, go to definition, document symbols and formatting (the
-same as [`dksh fmt`](#formatting-scripts)). It never runs
+hover and signature help, go to definition, document symbols, formatting (the
+same as [`dksh fmt`](#formatting-scripts)) and quick fixes for the names the
+language dropped (`$?`, `filter`, `contains`, `substr`). It never runs
 anything in the file. Setup for Neovim, Helix and VS Code, syntax, indent and
-filetype files for Vim and Neovim (installed to `share/vim/vimfiles`), and
+filetype files for Vim and Neovim (installed to `share/vim/vimfiles`), a
+tree-sitter grammar with queries for Neovim's nvim-treesitter, and
 highlighting for Microsoft Edit, are in [editors/](../editors/README.md).
 
 ## Terminals, levels and pictures

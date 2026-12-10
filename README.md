@@ -107,7 +107,7 @@ b.installArtifact(dksh.artifact("dksh"));
   comments stay as written; `--check` for CI, `--diff`; in Vim, `setlocal
   formatprg=dksh\ fmt\ -`), described in [docs/style.md](docs/style.md).
 - A built-in language server (`dksh --lsp`), Vim and Neovim syntax, indent and
-  filetype files, and highlighting for Microsoft Edit; see [editors](editors/README.md).
+  filetype files, a tree-sitter grammar for Neovim, and highlighting for Microsoft Edit; see [editors](editors/README.md).
 
 ## Test
 
@@ -121,6 +121,8 @@ python3 tests/interactive/terminal.py zig-out/bin/dksh  # term, ui, help screen,
 python3 tests/fuzz_parser.py zig-out/bin/dksh 2000   # parser fuzzing
 python3 tests/lsp.py zig-out/bin/dksh --fuzz 500       # language server fuzzing
 python3 tests/vim.py                                    # the Vim syntax file, against the language (needs vim or nvim)
+python3 tests/toolsync.py zig-out/bin/dksh              # fmt, docs, Vim, Edit, tree-sitter and the language server against the compiler's lists
+python3 tests/treesitter.py                             # the tree-sitter grammar, generated and run in Neovim (needs tree-sitter and nvim)
 DKSH_GC_STRESS=3 tests/run_spec.sh zig-out/bin/dksh   # golden tests with a GC every 3 allocations
 ```
 

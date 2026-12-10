@@ -174,3 +174,16 @@ A change that gives dksh a second way to do something has to pass these:
 5. **Do the examples use the native form?** The guide, the man pages and the
    shipped scripts show the native form; a migration aid appears only where it
    is explained.
+6. **Do the tools know it?** A new keyword, operator, built-in, function, stage,
+   option or error code is not finished until each tool that reads dksh knows
+   it: update **fmt** (`src/fmt.zig`, and a case in `tests/toolsync.py` for new
+   syntax), the **docs** (`docs/language.md`, `docs/shell.md`, the man pages
+   `docs/dksh.1` and `docs/manpages/`, the help text), the **highlighting**
+   (Vim in `editors/vim`, Microsoft Edit in `editors/msedit` followed by
+   `make-patch.sh`, tree-sitter in `editors/tree-sitter-dksh` followed by
+   `python3 gen.py`) and the **language server** (`src/lsp.zig`; most of it is
+   read from `src/helpdata.zig` and `src/parser.zig`, so listing the thing there
+   covers it). `tests/toolsync.py` reads the compiler's own lists and fails
+   `zig build test spec` when one of them lags, so this step cannot be
+   forgotten; `tests/treesitter.py` checks the grammar when `tree-sitter` and
+   `nvim` are installed.

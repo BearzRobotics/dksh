@@ -366,5 +366,49 @@ else:
     # A little of it every time, and the features again with the collector busy.
     fuzz(4, 1)
     features(env={"DKSH_GC_STRESS": "53"})
+
+# ---- keywords that only appear in certain places, and quick fixes for the dropped names
+if True:
+    results, _ = ask("var x = 1\n", at("completion", 0, 0, 20))
+    labels = {i["label"] for i in results[20]}
+    check("completion offers else, catch, finally, extends, in, orelse, as, pub, true, false, null",
+          {"else", "catch", "finally", "extends", "in", "orelse", "as", "pub", "true", "false", "null"} <= labels, None)
+    code, out, err = session(message("initialize", {}, 0) + END)
+    caps = [m for m in out if m.get("id") == 0][0]["result"]["capabilities"]
+    check("the server announces code actions as quick fixes", "quickfix" in caps.get("codeActionProvider", {}).get("codeActionKinds", []), caps)
+
+    def actions(text, line=0, end_line=None):
+        r = message("textDocument/codeAction", {"textDocument": {"uri": URI}, "range": {"start": {"line": line, "character": 0}, "end": {"line": line if end_line is None else end_line, "character": 0}}, "context": {"diagnostics": []}}, 30)
+        results, _ = ask(text, r)
+        return results[30]
+
+    def edit_of(action):
+        change = action["edit"]["documentChanges"][0]
+        return change["edits"][0]
+
+    def apply(text, action):
+        e = edit_of(action)["range"]
+        lines = text.split("\n")
+        s, f = e["start"], e["end"]
+        assert s["line"] == f["line"]
+        line = lines[s["line"]]
+        lines[s["line"]] = line[:s["character"]] + edit_of(action)["newText"] + line[f["character"]:]
+        return "\n".join(lines)
+
+    a = actions("echo $?\n")
+    check("quick fix: $? becomes status", len(a) == 1 and apply("echo $?\n", a[0]) == "echo status\n" and a[0]["kind"] == "quickfix", a)
+    a = actions("var big = filter(xs, x => x > 1)\n")
+    check("quick fix: filter becomes where", len(a) == 1 and apply("var big = filter(xs, x => x > 1)\n", a[0]) == "var big = where(xs, x => x > 1)\n", a)
+    a = actions("if (contains(names, who)) { print(1) }\n")
+    check("quick fix: contains(a, b) becomes b in a", len(a) == 1 and apply("if (contains(names, who)) { print(1) }\n", a[0]) == "if (who in names) { print(1) }\n", a)
+    a = actions("var t = substr(word, 2, 3)\n")
+    check("quick fix: substr(s, 2, 3) becomes s[2..5]", len(a) == 1 and apply("var t = substr(word, 2, 3)\n", a[0]) == "var t = word[2..5]\n", a)
+    check("no quick fix for a call it cannot rewrite for certain", actions("var t = substr(word, n, 3)\n") == [], None)
+    check("no quick fix for a method called filter", actions("var t = list.filter(1)\n") == [], None)
+    check("no quick fix inside a comment", actions("# $? and filter(a, b)\n") == [], None)
+    check("quick fixes only for the lines asked", actions("echo $?\nvar a = 1\n", 1) == [], None)
+    check("quick fixes for each line of a range", len(actions("echo $?\nvar a = filter(x, f)\n", 0, 1)) == 2, None)
+    check("code action on an unknown document is null", ask("var x = 1\n", message("textDocument/codeAction", {"textDocument": {"uri": "file:///w/none.dksh"}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}}}, 31))[0][31] is None, None)
+
 print(f"language server: {checks - len(failed)} of {checks} checks passed")
 sys.exit(1 if failed else 0)

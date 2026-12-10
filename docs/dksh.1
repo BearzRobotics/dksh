@@ -877,8 +877,8 @@ Array of the characters.
 \fBwidth(s)\fR
 Terminal columns the string takes: wide characters two, combining marks none.
 .TP
-\fBsubstr(s, start, length)\fR
-length characters from start; a negative start counts from the end.
+\fBs[from..to]\fR
+The characters from from up to to; a negative index counts from the end. substr is gone: this is the one way.
 .TP
 \fBbytes.len(s), bytes.slice(s, start, length)\fR
 The length in bytes, and length bytes from start.

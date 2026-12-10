@@ -215,6 +215,9 @@ syn region dkshString start=/"""/ skip=/\\./ end=/"""/ contains=@dkshInString,@S
 
 " --- operators ---------------------------------------------------------------------
 
+" `..` is the range and slice operator after a value or a bracket; in command mode `..` is a path (cd ..)
+syn match dkshOperator /\%(\w\|[)\]]\)\@<=\.\.\%(\.\)\@!/
+syn match dkshOperator /\%([\[(,]\s*\)\@<=\.\.\%(\.\)\@!/
 syn match dkshOperator /||\|&&\||>\|==\|!=\|=\~\|!\~\|<=\|>=\|=>\|\.\.\.\|++\|--\|<<<\|<<=\|>>=/
 syn match dkshOperator /\s\zs\%([-+*/%&|^<>=~?]\|<<\|>>\|[-+*/%&|^]=\)\ze\s/
 syn match dkshOperator /\%(^\|[^[:alnum:]_$]\)\zs!\ze[[:alpha:]_(]/

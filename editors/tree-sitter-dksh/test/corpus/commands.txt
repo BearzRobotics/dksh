@@ -1,0 +1,248 @@
+==================
+command with options
+==================
+ls -la /etc
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (bare_text))
+        (word
+          (bare_text))))))
+
+==================
+pipe and redirect
+==================
+cat a.txt | grep x > out.txt 2>&1
+sort < in.txt >> out.txt
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (bare_text)))
+      (command
+        (command_name
+          (identifier))
+        (word
+          (identifier))
+        (redirect
+          (word
+            (bare_text)))
+        (redirect))))
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (redirect
+          (word
+            (bare_text)))
+        (redirect
+          (word
+            (bare_text)))))))
+
+==================
+lists and background
+==================
+make && echo ok || echo no
+sleep 1 &
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (identifier))))
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (identifier))))
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (identifier)))))
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (bare_text))))))
+
+==================
+negation
+==================
+! false
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (bare_text))))))
+
+==================
+env prefix
+==================
+DEBUG=1 PATH="/x" run
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (assign_word
+          (assign_name)
+          (word
+            (bare_text)))
+        (assign_word
+          (assign_name)
+          (word
+            (string
+              (string_content))))
+        (command_name
+          (identifier))))))
+
+==================
+substitutions
+==================
+var lines = @(ls)
+var now = $(date)
+cp @files dest/
+echo $HOME ~ ~root
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (line_splice
+      (command_list
+        (pipeline
+          (command
+            (command_name
+              (identifier)))))))
+  (variable_declaration
+    (identifier)
+    (command_substitution
+      (command_list
+        (pipeline
+          (command
+            (command_name
+              (identifier)))))))
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (line_splice
+            (identifier)))
+        (word
+          (bare_text)))))
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (variable_expansion
+            (identifier)))
+        (word
+          (home))
+        (word
+          (home))))))
+
+==================
+globs and dots
+==================
+ls *.txt [ab].c ./run ../up .hidden file.tar.gz
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (bare_text))
+        (word
+          (bare_text))
+        (word
+          (bare_text))
+        (word
+          (bare_text))
+        (word
+          (bare_text))
+        (word
+          (bare_text))))))
+
+==================
+bare status
+==================
+status
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (bare_text))))))
+
+==================
+calls as statements
+==================
+print("x")
+obj.method(1, 2)
+f(x)(y)
+
+---
+
+(source_file
+  (call_statement
+    (call_expression
+      (identifier)
+      (arguments
+        (string
+          (string_content)))))
+  (call_statement
+    (call_expression
+      (member_expression
+        (identifier)
+        (property))
+      (arguments
+        (number)
+        (number))))
+  (call_statement
+    (call_expression
+      (call_expression
+        (identifier)
+        (arguments
+          (identifier)))
+      (arguments
+        (identifier)))))

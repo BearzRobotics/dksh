@@ -628,6 +628,8 @@ fn completion(d: *const Document, offset: usize) Value {
     } else {
         addDecls(list, d, at, false);
         for (parser.keywords) |k| completionItem(list, k, 14, "", "");
+        // read only where the grammar expects them, but worth offering
+        for ([_][]const u8{ "else", "catch", "finally", "extends", "in", "orelse", "as", "pub", "true", "false", "null" }) |k| completionItem(list, k, 14, "", "");
         for (help.entries) |e| {
             if (std.mem.indexOfScalar(u8, e.name, '.') != null) continue;
             const kind: usize = switch (e.kind) {
@@ -801,6 +803,109 @@ fn formatting(d: *const Document) Value {
     return list.val();
 }
 
+// ------------------------------------------------------------------ code actions
+
+/// The text of the call `name(...)` starting at `at` (the name's first byte): the
+/// arguments split at top-level commas and the offset after the closing `)`.
+/// Null when the parentheses do not close on the same line.
+fn callArgs(text: []const u8, at: usize, name_len: usize, out: *[3][]const u8) ?struct { count: usize, end: usize } {
+    var i = at + name_len;
+    if (i >= text.len or text[i] != '(') return null;
+    i += 1;
+    var depth: usize = 0;
+    var count: usize = 0;
+    var from = i;
+    var quote: u8 = 0;
+    while (i < text.len and text[i] != '\n') : (i += 1) {
+        const c = text[i];
+        if (quote != 0) {
+            if (c == '\\') i += 1 else if (c == quote) quote = 0;
+            continue;
+        }
+        switch (c) {
+            '"', '\'' => quote = c,
+            '(', '[', '{' => depth += 1,
+            ')', ']', '}' => {
+                if (depth == 0) {
+                    if (c != ')') return null;
+                    if (count >= 3) return null;
+                    out[count] = std.mem.trim(u8, text[from..i], " \t");
+                    return .{ .count = count + 1, .end = i + 1 };
+                }
+                depth -= 1;
+            },
+            ',' => if (depth == 0) {
+                if (count >= 3) return null;
+                out[count] = std.mem.trim(u8, text[from..i], " \t");
+                count += 1;
+                from = i + 1;
+            },
+            else => {},
+        }
+    }
+    return null;
+}
+
+fn simpleOperand(s: []const u8) bool {
+    if (s.len == 0) return false;
+    for (s) |c| if (!(isWord(c) or c == '.' or c == '$' or c == '"' or c == '\'' or c == '-' or c == ' ')) return false;
+    return true;
+}
+
+fn allDigits(s: []const u8) bool {
+    if (s.len == 0) return false;
+    for (s) |c| if (!std.ascii.isDigit(c)) return false;
+    return true;
+}
+
+fn addFix(d: *const Document, list: List, uri: []const u8, title: []const u8, start: usize, end: usize, new_text: []const u8) void {
+    const edit = object(.{ .range = spanRange(d, start, end), .newText = str(new_text) });
+    const edits = List.init();
+    edits.add(edit);
+    const change = object(.{ .textDocument = object(.{ .uri = str(uri), .version = .null_ }), .edits = edits.val() });
+    const changes = List.init();
+    changes.add(change);
+    list.add(object(.{ .title = str(title), .kind = str("quickfix"), .edit = object(.{ .documentChanges = changes.val() }) }));
+}
+
+/// Quick fixes for the names the language dropped, on the lines of the range:
+/// `$?` is `status`, `filter(` is `where(`, `contains(a, b)` is `b in a` and
+/// `substr(s, 2, 3)` is `s[2..5]`. Only where the rewrite is certain.
+fn codeActions(uri: []const u8, d: *const Document, first_line: usize, last_line: usize) Value {
+    const list = List.init();
+    const text = d.text;
+    var from = offsetOf(text, d.marks, first_line, 0);
+    const to = offsetOf(text, d.marks, last_line + 1, 0);
+    while (from < to and from < text.len) : (from += 1) {
+        const c = text[from];
+        if (c == '#' and (from == 0 or text[from - 1] != '$')) {
+            // the rest of a comment line is not code
+            while (from < text.len and text[from] != '\n') from += 1;
+            continue;
+        }
+        if (c == '$' and from + 1 < text.len and text[from + 1] == '?') {
+            addFix(d, list, uri, "Replace `$?` with `status`", from, from + 2, "status");
+            continue;
+        }
+        if (from > 0 and (isWord(text[from - 1]) or text[from - 1] == '.')) continue;
+        var args: [3][]const u8 = undefined;
+        if (std.mem.startsWith(u8, text[from..], "filter(")) {
+            addFix(d, list, uri, "Replace `filter` with `where`", from, from + 6, "where");
+        } else if (std.mem.startsWith(u8, text[from..], "contains(")) {
+            const call = callArgs(text, from, 8, &args) orelse continue;
+            if (call.count != 2 or !simpleOperand(args[0]) or !simpleOperand(args[1])) continue;
+            addFix(d, list, uri, "Replace `contains(a, b)` with `b in a`", from, call.end, mem.print("{s} in {s}", .{ args[1], args[0] }));
+        } else if (std.mem.startsWith(u8, text[from..], "substr(")) {
+            const call = callArgs(text, from, 6, &args) orelse continue;
+            if (call.count != 3 or !simpleOperand(args[0]) or !allDigits(args[1]) or !allDigits(args[2])) continue;
+            const a = std.fmt.parseInt(u64, args[1], 10) catch continue;
+            const n = std.fmt.parseInt(u64, args[2], 10) catch continue;
+            addFix(d, list, uri, "Replace `substr(s, a, n)` with a slice", from, call.end, mem.print("{s}[{d}..{d}]", .{ args[0], a, a + n }));
+        }
+    }
+    return list.val();
+}
+
 // ------------------------------------------------------------------ protocol
 
 var shut_down = false;
@@ -810,6 +915,8 @@ fn initializeResult() Value {
     for ([_][]const u8{ ".", "$", ">" }) |c| dots.add(str(c));
     const parens = List.init();
     for ([_][]const u8{ "(", "," }) |c| parens.add(str(c));
+    const quickfix = List.init();
+    quickfix.add(str("quickfix"));
     return object(.{
         .capabilities = object(.{
             .positionEncoding = str("utf-16"),
@@ -818,6 +925,7 @@ fn initializeResult() Value {
             .definitionProvider = Value{ .bool_ = true },
             .documentSymbolProvider = Value{ .bool_ = true },
             .documentFormattingProvider = Value{ .bool_ = true },
+            .codeActionProvider = object(.{ .codeActionKinds = quickfix.val() }),
             .completionProvider = object(.{ .triggerCharacters = dots.val() }),
             .signatureHelpProvider = object(.{ .triggerCharacters = parens.val() }),
         }),
@@ -884,6 +992,18 @@ fn handle(body: []const u8) ?u8 {
             return null;
         };
         reply(request, formatting(d));
+        return null;
+    }
+
+    if (std.mem.eql(u8, method, "textDocument/codeAction")) {
+        const d = documents.get(uri) orelse {
+            reply(request, .null_);
+            return null;
+        };
+        const r = field(params, "range");
+        const a = number(field(field(r, "start"), "line"));
+        const b = number(field(field(r, "end"), "line"));
+        reply(request, codeActions(uri, d, @min(a, b), @max(a, b)));
         return null;
     }
 

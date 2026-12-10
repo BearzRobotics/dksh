@@ -2,8 +2,9 @@
 
 `dksh --lsp` is a language server (Language Server Protocol, on standard input
 and output), built into the shell. For Vim and Neovim there are
-[syntax, indent and filetype files](vim/README.md); for Microsoft Edit, which
-has no such client, [syntax highlighting](msedit/README.md).
+[syntax, indent and filetype files](vim/README.md); for Neovim's tree-sitter
+(and Helix and others) a [tree-sitter grammar with queries](tree-sitter-dksh/README.md);
+for Microsoft Edit, which has no such client, [syntax highlighting](msedit/README.md).
 
 ## What the server does
 
@@ -14,6 +15,7 @@ has no such client, [syntax highlighting](msedit/README.md).
 | Hover and signature help | from the same text as `help` |
 | Go to definition | names declared in the same file |
 | Document symbols | top-level declarations, with class and enum members |
+| Quick fixes | `textDocument/codeAction`: `$?` to `status`, `filter(` to `where(`, `contains(a, b)` to `b in a`, `substr(s, 2, 3)` to `s[2..5]`, where the rewrite is certain |
 | Formatting | `textDocument/formatting`: the same as `dksh fmt` (see [the style](../docs/style.md)); a document with a syntax error gets no edit. Range formatting is not offered |
 
 It reads the text the editor sends and nothing else: nothing in a document is

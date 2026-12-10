@@ -1,0 +1,10 @@
+# written by `tree-sitter generate`; large, and every install flow regenerates it
+src/parser.c
+src/grammar.json
+src/node-types.json
+src/tree_sitter/
+node_modules/
+build/
+*.so
+*.dylib
+*.wasm

@@ -1,0 +1,17 @@
+{
+  "name": "tree-sitter-dksh",
+  "version": "0.1.0",
+  "description": "Tree-sitter grammar for dksh, the shell with its own scripting language",
+  "license": "GPL-2.0-or-later",
+  "repository": "https://github.com/BearzRobotics/dksh",
+  "keywords": ["tree-sitter", "parser", "dksh", "shell"],
+  "files": ["grammar.js", "tree-sitter.json", "queries", "src/scanner.c"],
+  "devDependencies": {
+    "tree-sitter-cli": "^0.25.0"
+  },
+  "scripts": {
+    "generate": "tree-sitter generate",
+    "test": "tree-sitter test",
+    "parse": "tree-sitter parse"
+  }
+}

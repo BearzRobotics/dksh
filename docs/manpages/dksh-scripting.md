@@ -230,7 +230,7 @@ command only.
 
     var title = "Café — “naïve” €5 ½ ß"
     print(toAscii(title))
-    print(isAscii(title), isAscii(toAscii(title)))
+    print(isAscii(title), isAscii(toAscii(title)), isUtf8(title))
     var at = nonAscii(title)
     print("first non-ASCII character: line", at.line, "column", at.column, "is", at.char)
     print(toAscii("日本 😀"), toAscii("日本 😀", {replacement: "_"}), toAscii("é1日2", {mode: "drop"}))

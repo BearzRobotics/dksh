@@ -1,0 +1,294 @@
+==================
+if else
+==================
+if (x > 1) {
+    print("big")
+}
+else if (x == 1) {
+    print("one")
+} else {
+    print("small")
+}
+
+---
+
+(source_file
+  (if_statement
+    (condition
+      (binary_expression
+        (identifier)
+        (number)))
+    (block
+      (call_statement
+        (call_expression
+          (identifier)
+          (arguments
+            (string
+              (string_content))))))
+    (condition
+      (binary_expression
+        (identifier)
+        (number)))
+    (block
+      (call_statement
+        (call_expression
+          (identifier)
+          (arguments
+            (string
+              (string_content))))))
+    (block
+      (call_statement
+        (call_expression
+          (identifier)
+          (arguments
+            (string
+              (string_content))))))))
+
+==================
+command condition
+==================
+if test -d /tmp { print(1) }
+while true { break }
+
+---
+
+(source_file
+  (if_statement
+    (condition
+      (command_list
+        (pipeline
+          (command
+            (command_name
+              (bare_text))
+            (word
+              (bare_text))
+            (word
+              (bare_text))))))
+    (block
+      (call_statement
+        (call_expression
+          (identifier)
+          (arguments
+            (number))))))
+  (while_statement
+    (condition
+      (command_list
+        (pipeline
+          (command
+            (command_name
+              (bare_text))))))
+    (block
+      (break_statement))))
+
+==================
+for in
+==================
+for (i in 0..3) { print(i) }
+for (item in items) { print(item) }
+
+---
+
+(source_file
+  (for_statement
+    (identifier)
+    (number)
+    (number)
+    (block
+      (call_statement
+        (call_expression
+          (identifier)
+          (arguments
+            (identifier))))))
+  (for_statement
+    (identifier)
+    (identifier)
+    (block
+      (call_statement
+        (call_expression
+          (identifier)
+          (arguments
+            (identifier)))))))
+
+==================
+for c style
+==================
+for (var i = 0; i < 3; i++) { print(i) }
+
+---
+
+(source_file
+  (for_statement
+    (variable_declaration
+      (identifier)
+      (number))
+    (binary_expression
+      (identifier)
+      (number))
+    (assignment
+      (lvalue
+        (identifier))
+      (assignment_operator))
+    (block
+      (call_statement
+        (call_expression
+          (identifier)
+          (arguments
+            (identifier)))))))
+
+==================
+labels
+==================
+outer: for (a in xs) {
+    for (b in ys) { continue :outer }
+}
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (bare_text)))))
+  (for_statement
+    (identifier)
+    (identifier)
+    (block
+      (for_statement
+        (identifier)
+        (identifier)
+        (block
+          (continue_statement
+            (identifier)))))))
+
+==================
+switch
+==================
+var s = switch (n) {
+    1, 2 => "low"
+    3..9 => "mid"
+    else => "high"
+}
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (switch_expression
+      (identifier)
+      (switch_arm
+        (pattern
+          (number))
+        (pattern
+          (number))
+        (string
+          (string_content)))
+      (switch_arm
+        (pattern
+          (number)
+          (number))
+        (string
+          (string_content)))
+      (switch_arm
+        (string
+          (string_content))))))
+
+==================
+try catch finally
+==================
+try {
+    risky()
+} catch (e: CommandError) {
+    print(e.status)
+} catch (e) {
+    print(e)
+} finally {
+    cleanup()
+}
+
+---
+
+(source_file
+  (try_statement
+    (block
+      (call_statement
+        (call_expression
+          (identifier))))
+    (catch_clause
+      (identifier)
+      (identifier)
+      (block
+        (call_statement
+          (call_expression
+            (identifier)
+            (arguments
+              (member_expression
+                (identifier)
+                (property)))))))
+    (catch_clause
+      (identifier)
+      (block
+        (call_statement
+          (call_expression
+            (identifier)
+            (arguments
+              (identifier))))))
+    (block
+      (call_statement
+        (call_expression
+          (identifier))))))
+
+==================
+defer and subshell
+==================
+fn f() {
+    defer { cd / }
+    subshell { cd /tmp }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (defer_statement
+        (block
+          (command_list
+            (pipeline
+              (command
+                (command_name
+                  (identifier))
+                (word
+                  (bare_text)))))))
+      (subshell_statement
+        (block
+          (command_list
+            (pipeline
+              (command
+                (command_name
+                  (identifier))
+                (word
+                  (bare_text))))))))))
+
+==================
+producer
+==================
+fn gen() {
+    yield 1
+    yield 2
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (block
+      (yield_statement
+        (number))
+      (yield_statement
+        (number)))))
