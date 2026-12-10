@@ -123,7 +123,8 @@ if (x > 3) { echo big } # '>' is "greater than"
 A condition without parentheses is a command (if grep \-q x file { }); with
 parentheses it is an expression (if (n > 3) { }). Inside an expression,
 $(cmd) is a command's output, @(cmd) its lines, status(cmd) its status and
-capture(cmd) all of them.
+capture(cmd) all of them. A bare status (or status() in an expression) is the exit
+status of the last command, as $? is in bash.
 .SS The same symbols in the two modes
 .TP
 \fB|\fR
@@ -901,6 +902,9 @@ Status of each step of the last pipeline.
 .TP
 \fBassert(cond, message = null), breakpoint()\fR
 See TESTING and DEBUGGER.
+.TP
+\fBstatus\fR, \fBstatus()\fR
+The exit status of the last command (what $? is in bash).
 .TP
 \fBstatus(cmd)\fR
 Run a command and return its exit status.

@@ -164,6 +164,8 @@ pub const Interp = struct {
     in_trap: bool = false,
     /// Nesting of `status(...)`: inside it a missing command is status 127, not an error.
     status_depth: u32 = 0,
+    /// `status` just read the last status: the statement that ran it must not replace it.
+    status_read: bool = false,
     source_depth: u32 = 0,
     /// Commands entered at the prompt so far (`\\#` in a prompt).
     cmd_number: usize = 0,
@@ -232,6 +234,7 @@ pub const Interp = struct {
     pub fn raiseUndefined(ip: *Interp, name: []const u8, env: *Env, span: Span) Error {
         if (builtins.removed(name)) |hint| return ip.raiseHint(.renamed_function, hint, span, "`{s}` was removed", .{name});
         if (builtins.renamed(name)) |new| return ip.raiseHint(.renamed_function, mem.print("write `{s}`", .{new}), span, "`{s}` is now `{s}`", .{ name, new });
+        if (std.mem.eql(u8, name, "status")) return ip.raiseHint(.positional_parameter, "the last command's status is the command `status`, or `status()` in an expression; `status(cmd)` runs a command and gives its status", span, "`status` is not a variable", .{});
         var near: hints.Nearest = .{ .name = name };
         var at: ?*Env = env;
         while (at) |e| : (at = e.parent) {
@@ -735,7 +738,7 @@ pub const Interp = struct {
             .show => |sh| try ip.execShow(sh.e, sh.redirs, env),
             .command => |cl| {
                 const st = try exec.runCommandList(ip, cl, env, true);
-                ip.last_status = st;
+                if (!ip.status_read) ip.last_status = st;
             },
             .block => |b| try ip.execBlock(b, env),
         }
@@ -1324,6 +1327,7 @@ pub const Interp = struct {
                 const v = try ip.eval(inner, env);
                 return if (v == .seq) seq.collect(ip, v.seq, e.span) else v;
             },
+            .last_status => return .{ .int = ip.last_status },
             .status => |cl| {
                 ip.status_depth += 1;
                 defer ip.status_depth -= 1;

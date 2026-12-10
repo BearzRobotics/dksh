@@ -1110,8 +1110,19 @@ to remove, `"NAME" in env`. `NAME=value cmd` sets one for one command.
 | 130 | ended by Ctrl-C |
 | N | `exit(N)` or `exit N` |
 
-There is no `$?`. `status(cmd)` runs a command and gives its status without
-raising; `capture(cmd)` gives `out`, `err` and `status`.
+There is no `$?` variable. A bare `status` shows the exit status of the last
+command, and reading it does not change it, so `status` twice gives the same
+number. In an expression write `status()`. After a pipeline it is the
+pipeline's status (it fails if any step fails; `pipeStatus()` has every step).
+`status(cmd)` runs a command and gives its status without raising;
+`capture(cmd)` gives `out`, `err` and `status`.
+
+```dksh
+set +e
+sh -c 'exit 3'
+status                 # 3
+var rc = status()      # the same number, in an expression
+```
 
 ## Using dksh as your login shell
 
@@ -1205,7 +1216,7 @@ login shell is (see [Shebang](#shebang)).
 | `[[ $s =~ ^a ]]` | `if (s =~ '^a') { ... }` |
 | `x=$(cmd)` | `var x = $(cmd)` |
 | `mapfile -t a < <(cmd)` | `var a = @(cmd)` |
-| `cmd; echo $?` | `var rc = status(cmd)` |
+| `cmd; echo $?` | `cmd` then `status` (a number), or `var rc = status(cmd)` |
 | `set -e`, `set +e`, `set -x` | the same; `-e` is the default for scripts. Other `set` options do not exist |
 | `cmd \|\| true` | `cmd \|\| true` (a failed command is handled by `\|\|`, `if`, `!`, `status(cmd)`) |
 | `read -p "Name? " n` | `var n = input("Name? ")` |
@@ -1221,7 +1232,7 @@ login shell is (see [Shebang](#shebang)).
 | `a{1,2}.txt` | not supported; build the list: `["a1.txt", "a2.txt"]` |
 | `eval "$s"` | not supported |
 | `source f` | `source f` (runs in the global scope) |
-| `$RANDOM`, `$$`, `$?` | `math.random(n)`, `sys.pid()`, `status(cmd)` |
+| `$RANDOM`, `$$`, `$?` | `math.random(n)`, `sys.pid()`, `status` or `status(cmd)` |
 
 Not supported (and not planned): POSIX `sh`/bash syntax of any kind,
 here-documents, `eval`, aliases, brace expansion,

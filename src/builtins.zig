@@ -51,6 +51,7 @@ const commands = [_]Command{
     .{ .name = "type", .run = cmdType },
     .{ .name = "command", .run = cmdCommand },
     .{ .name = "umask", .run = cmdUmask },
+    .{ .name = "status", .run = cmdStatus },
     .{ .name = "ulimit", .run = cmdUlimit },
     .{ .name = "edit", .run = cmdEdit },
     .{ .name = "help", .run = help.run },
@@ -100,6 +101,17 @@ fn cmdCd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     setEnv(ip, "OLDPWD", before);
     setEnv(ip, "PWD", now);
     if (print_it) sys.write(1, mem.print("{s}\n", .{now}));
+    return 0;
+}
+
+/// `status`: the exit status of the last command, as `$?` is in bash. Reading
+/// it does not change it, so `status` twice gives the same number.
+fn cmdStatus(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    if (argv.len > 1) {
+        return ip.raise(span, "status takes no arguments; to run a command and get its status write `status({s})`", .{argv[1]});
+    }
+    sys.write(1, mem.print("{d}\n", .{ip.last_status}));
+    ip.status_read = true;
     return 0;
 }
 

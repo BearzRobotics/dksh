@@ -176,11 +176,12 @@ const Resolver = struct {
                 '1'...'9' => mem.print("a script's arguments are `args`: `${{args[{d}]}}`", .{c - '1'}),
                 '@', '*' => "all of a script's arguments are `@args`",
                 '#' => "the number of arguments is `${len(args)}`",
-                '?' => "a command's status is `status(cmd)`; a failed command also raises CommandError",
+                '?' => "the last command's status is `status`, or `status()` in an expression; `status(cmd)` runs a command and gives its status",
                 '$' => "the shell's process id is `${sys.pid()}`",
                 else => continue,
             };
-            r.warn(w.span, "`${c}` is not a variable in dksh", .{c});
+            // `$?` is a glob pattern too: running it would only say "no matches".
+            if (c == '?') r.err(w.span, "`${c}` is not a variable in dksh", .{c}) else r.warn(w.span, "`${c}` is not a variable in dksh", .{c});
             r.mark(.positional_parameter, hint);
         };
         r.comparison(cmd);
@@ -551,6 +552,9 @@ const Resolver = struct {
                     } else if (builtins.renamed(name)) |new| {
                         r.err(e.span, "`{s}` is now `{s}`", .{ name, new });
                         r.mark(.renamed_function, mem.print("write `{s}`", .{new}));
+                    } else if (std.mem.eql(u8, name, "status")) {
+                        r.err(e.span, "`status` is not a variable", .{});
+                        r.mark(.positional_parameter, "the last command's status is the command `status`, or `status()` in an expression; `status(cmd)` runs a command and gives its status");
                     } else {
                         r.err(e.span, "undefined variable `{s}`", .{name});
                         var near: hints.Nearest = .{ .name = name };
@@ -601,7 +605,7 @@ const Resolver = struct {
             .fn_ => |d| r.function(d, false),
             .cmd_sub => |c| r.commandList(c.list),
             .status, .capture => |cl| r.commandList(cl),
-            .shell_var => {},
+            .shell_var, .last_status => {},
             .source => |src| {
                 if (src.input) |in| r.expr(in);
                 r.commandList(src.list);

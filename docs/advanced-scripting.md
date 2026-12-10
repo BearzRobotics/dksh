@@ -2418,7 +2418,7 @@ error[E0116]: `var` cannot follow `&&` or `||`, which join commands and calls; w
 | `x + 1` as a statement | a name first means a command | `var y = x + 1` |
 | `print (x)` with a space | `print` is read as a command (E0122) | `print(x)` |
 | `export X=1` | no such command | `env.X = "1"` |
-| `$?`, `$1`, `$@` | not in dksh | `status(cmd)`, `args[0]`, `args` |
+| `$?`, `$1`, `$@` | not in dksh | `status` (or `status()`), `status(cmd)`, `args[0]`, `args` |
 | `a \|> f \| sort` | a `\|>` chain cannot continue with `\|` | `a \|> f \|> sort` |
 | `==` on text and numbers | `"5" == 5` is false | convert: `int("5") == 5` |
 | catching everything | hides mistakes in your own code | `catch (e: FileError)` |

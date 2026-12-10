@@ -41,7 +41,8 @@ b = 1, ...rest) { return a }`. Arrow functions: `x => x * 2`.
 
 A command that fails stops the script (`set +e` changes that). `$(cmd)` is
 its output, `@(cmd)` its lines, `status(cmd)` its status and `capture(cmd)`
-a record with `out`, `err` and `status`. `cmd |> stage ...` passes records
+a record with `out`, `err` and `status`. A bare `status` (or `status()` in an expression) is the exit status of the last
+command, as `$?` is in bash. `cmd |> stage ...` passes records
 through stages such as `where`, `sortBy`, `select`, `groupBy` and `count`.
 
 ## Data

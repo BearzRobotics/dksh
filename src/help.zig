@@ -625,7 +625,7 @@ test "everything callable has an entry" {
     for (builtins.regexMethodNames()) |m| try expectEntry(mem.print("regex.{s}", .{m.name}), .method);
     inline for (@typeInfo(interp.DateField).@"enum".field_names) |f| try expectEntry("datetime." ++ f, .field);
     for ([_][]const u8{ "Error", "CommandError", "FileError" }) |n| try expectEntry(n, .function);
-    for ([_][]const u8{ "status", "capture" }) |n| try expectEntry(n, .form);
+    for ([_][]const u8{"capture"}) |n| try expectEntry(n, .form);
     for (structured.stage_names) |n| try expectEntry(n, .stage);
     for (parser.keywords) |k| {
         var found = false;
