@@ -25,6 +25,13 @@ const Interp = interp.Interp;
 
 const Entry = data.Entry;
 pub const entries = &data.entries;
+pub const categories = &data.categories;
+
+/// The category name as `help` takes it: lower case, a dash for each space.
+pub fn slug(buf: []u8, name: []const u8) []const u8 {
+    for (name, 0..) |ch, i| buf[i] = if (ch == ' ') '-' else std.ascii.toLower(ch);
+    return buf[0..name.len];
+}
 
 const Out = std.ArrayList(u8);
 
@@ -201,23 +208,133 @@ fn show(o: *Out, e: Entry, p: Paint) void {
     }
 }
 
-fn section(o: *Out, title: []const u8, kind: data.Kind, grouped: bool) void {
-    put(o, "\n{s}\n", .{title});
+/// Does the overview list this entry? Members of a group (`json.parse`),
+/// methods and fields are found through their group's own page.
+fn listed(e: Entry) bool {
+    return e.kind != .method and e.kind != .field and std.mem.indexOfScalar(u8, e.name, '.') == null;
+}
+
+fn inCategory(e: Entry, c: data.Category) bool {
+    return std.mem.eql(u8, e.category, c.name);
+}
+
+fn count(c: data.Category) usize {
+    var n: usize = 0;
     for (entries) |e| {
-        if (e.kind != kind) continue;
-        if (!grouped and std.mem.indexOfScalar(u8, e.name, '.') != null) continue;
-        put(o, "  {s: <12} {s}\n", .{ e.name, e.summary });
+        if (inCategory(e, c)) n += 1;
     }
+    return n;
 }
 
 fn overview(o: *Out) void {
-    put(o, "help NAME shows one entry; help search WORD finds entries and how-tos. Programs have their own manuals: man NAME.\n", .{});
-    section(o, "Commands", .command, false);
-    section(o, "Functions", .function, false);
-    section(o, "Special forms", .form, false);
-    section(o, "Stages, after |>", .stage, false);
-    section(o, "Groups (help NAME lists the members)", .group, false);
-    section(o, "Language", .topic, false);
+    put(o, "help NAME shows one entry; help CATEGORY lists a category (help categories lists them); help search WORD finds entries and how-tos.\n", .{});
+    put(o, "A name that is a group (json, path, term...) lists its members. Programs have their own manuals: man NAME.\n", .{});
+    var wide: usize = 0;
+    for (entries) |e| {
+        if (listed(e)) wide = @max(wide, e.name.len);
+    }
+    for (data.categories) |c| {
+        put(o, "\n{s}\n", .{c.name});
+        for (entries) |e| {
+            if (!listed(e) or !inCategory(e, c)) continue;
+            put(o, "  {s}", .{e.name});
+            for (e.name.len..wide + 2) |_| put(o, " ", .{});
+            put(o, "{s}\n", .{e.summary});
+        }
+    }
+}
+
+fn showCategory(o: *Out, c: data.Category, p: Paint) void {
+    if (o.items.len > 0) put(o, "\n", .{});
+    p.word(o, "1", c.name);
+    put(o, " ", .{});
+    p.word(o, "2", "(category)");
+    put(o, "\n\n", .{});
+    p.prose(o, c.summary);
+    put(o, "\n\n", .{});
+    p.word(o, "1", mem.print("Entries ({d})", .{count(c)}));
+    put(o, "\n", .{});
+    var wide: usize = 0;
+    for (entries) |e| {
+        if (inCategory(e, c)) wide = @max(wide, e.name.len);
+    }
+    for (entries) |e| {
+        if (!inCategory(e, c)) continue;
+        put(o, "  {s}", .{e.name});
+        for (e.name.len..wide + 2) |_| put(o, " ", .{});
+        put(o, "{s}\n", .{e.summary});
+    }
+    if (c.see.len > 0) {
+        put(o, "\n", .{});
+        p.word(o, "1", "See also");
+        put(o, "\n", .{});
+        for (c.see) |other| {
+            var buf: [48]u8 = undefined;
+            put(o, "  help {s}\n", .{slug(&buf, other)});
+        }
+    }
+}
+
+fn listCategories(o: *Out) void {
+    put(o, "help CATEGORY lists one; a unique start of the name is enough, and a dash stands for a space: help files-and-paths.\n\n", .{});
+    var wide: usize = 0;
+    for (data.categories) |c| wide = @max(wide, c.name.len);
+    for (data.categories) |c| {
+        put(o, "  {s}", .{c.name});
+        for (c.name.len..wide + 2) |_| put(o, " ", .{});
+        put(o, "{d: >3}  {s}\n", .{ count(c), c.summary });
+    }
+}
+
+const Lookup = struct { index: ?usize = null, ambiguous: bool = false };
+
+/// A category by its name, ignoring case, with a dash for a space; or, from
+/// three letters on, by the start of its name when only one fits.
+fn lookupCategory(query: []const u8) Lookup {
+    var buf: [64]u8 = undefined;
+    if (query.len == 0 or query.len > buf.len) return .{};
+    for (query, 0..) |ch, i| buf[i] = if (ch == '-') ' ' else ch;
+    const q = buf[0..query.len];
+    for (data.categories, 0..) |c, i| {
+        if (std.ascii.eqlIgnoreCase(c.name, q)) return .{ .index = i };
+    }
+    if (q.len < 3) return .{};
+    var found: Lookup = .{};
+    for (data.categories, 0..) |c, i| {
+        if (!std.ascii.startsWithIgnoreCase(c.name, q)) continue;
+        if (found.index != null) found.ambiguous = true;
+        found.index = i;
+    }
+    if (found.ambiguous) found.index = null;
+    return found;
+}
+
+fn distance(a: []const u8, b: []const u8) usize {
+    var row: [40]usize = undefined;
+    if (b.len >= row.len) return 99;
+    for (0..b.len + 1) |j| row[j] = j;
+    for (a, 1..) |ca, i| {
+        var diag = row[0];
+        row[0] = i;
+        for (b, 1..) |cb, j| {
+            const up = row[j];
+            row[j] = @min(@min(row[j] + 1, row[j - 1] + 1), diag + @intFromBool(std.ascii.toLower(ca) != std.ascii.toLower(cb)));
+            diag = up;
+        }
+    }
+    return row[b.len];
+}
+
+/// The category a mistyped word was probably meant for.
+fn nearCategory(query: []const u8) ?usize {
+    if (query.len < 3) return null;
+    for (data.categories, 0..) |c, i| {
+        var words = std.mem.tokenizeScalar(u8, c.name, ' ');
+        while (words.next()) |w| {
+            if (w.len >= 4 and distance(query, w) <= (if (w.len >= 6) @as(usize, 2) else 1)) return i;
+        }
+    }
+    return null;
 }
 
 fn jsonString(o: *Out, s: []const u8) void {
@@ -237,7 +354,7 @@ fn asJson(o: *Out) void {
     for (entries) |e| {
         put(o, "{{\"name\":", .{});
         jsonString(o, e.name);
-        put(o, ",\"kind\":\"{s}\",\"usage\":", .{@tagName(e.kind)});
+        put(o, ",\"kind\":\"{s}\",\"category\":\"{s}\",\"usage\":", .{ @tagName(e.kind), e.category });
         jsonString(o, e.usage);
         put(o, ",\"summary\":", .{});
         jsonString(o, e.summary);
@@ -305,9 +422,14 @@ pub fn explain(name: []const u8, no_color: bool, environ: []const [*:0]const u8)
 
 const browser = @embedFile("help.dksh");
 
+/// The browser files the error codes under a heading of their own.
+const codes_heading = "Error codes";
+
 /// A topic of the browser: its text without colors (for searching), and with.
-fn topic(list: *value.Array, name: []const u8, text: []const u8, styled: []const u8) void {
+fn topic(list: *value.Array, name: []const u8, text: []const u8, styled: []const u8, category: []const u8, heading: bool) void {
     const m = value.Value.newMap();
+    m.put("category", .{ .str = category });
+    m.put("heading", .{ .bool_ = heading });
     m.put("name", .{ .str = name });
     m.put("text", .{ .str = text });
     m.put("styled", .{ .str = styled });
@@ -317,27 +439,38 @@ fn topic(list: *value.Array, name: []const u8, text: []const u8, styled: []const
 /// Run the embedded browser, opened at `start`.
 fn browse(ip: *Interp, start: []const u8, span: ast.Span, paint: Paint) value.Error!u8 {
     const topics = value.Value.newArray();
+    // The headings come first, in the order of the list; each one's page is
+    // the category's.
+    for (data.categories) |c| {
+        var o: Out = .empty;
+        showCategory(&o, c, .{});
+        var colored: Out = .empty;
+        if (paint.on) showCategory(&colored, c, paint);
+        topic(topics, c.name, o.items, if (paint.on) colored.items else o.items, c.name, true);
+    }
+    const codes_page = "Every error the shell reports has a code, E followed by four digits. help E0115 shows what one means, how it comes about and how to fix it.\n";
+    topic(topics, codes_heading, codes_page, codes_page, codes_heading, true);
     for (entries) |e| {
         var o: Out = .empty;
         show(&o, e, .{});
         if (!paint.on) {
-            topic(topics, e.name, o.items, o.items);
+            topic(topics, e.name, o.items, o.items, e.category, false);
             continue;
         }
         var colored: Out = .empty;
         show(&colored, e, paint);
-        topic(topics, e.name, o.items, colored.items);
+        topic(topics, e.name, o.items, colored.items, e.category, false);
     }
     for (data.codes) |c| {
         var o: Out = .empty;
         showCode(&o, c, .{});
         if (!paint.on) {
-            topic(topics, c.code, o.items, o.items);
+            topic(topics, c.code, o.items, o.items, codes_heading, false);
             continue;
         }
         var colored: Out = .empty;
         showCode(&colored, c, paint);
-        topic(topics, c.code, o.items, colored.items);
+        topic(topics, c.code, o.items, colored.items, codes_heading, false);
     }
     // Our own script: not stepped through, traced, or affected by the
     // names a user has defined.
@@ -381,6 +514,17 @@ fn paintFor(ip: *Interp, argv: []const []const u8, screen: bool) Paint {
 /// can draw one: the graphics and screen levels (cursor addressing, the
 /// alternate screen, colors), not text. The browser draws no pictures, so
 /// Kitty graphics are not needed and the terminal is not asked about them.
+/// The words after `help` as one name: `help files and paths`.
+fn joinNames(argv: []const []const u8) ?[]const u8 {
+    var o: Out = .empty;
+    for (argv[1..]) |a| {
+        if (std.mem.startsWith(u8, a, "-")) return null;
+        if (o.items.len > 0) o.append(mem.gpa, ' ') catch @panic("out of memory");
+        o.appendSlice(mem.gpa, a) catch @panic("out of memory");
+    }
+    return o.items;
+}
+
 fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
     var start: []const u8 = "";
     var names: usize = 0;
@@ -390,8 +534,11 @@ fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
         names += 1;
         start = a;
     }
-    if (names > 1) return null;
-    if (names == 1) {
+    if (names > 1) {
+        const joined = joinNames(argv) orelse return null;
+        const found = lookupCategory(joined);
+        start = data.categories[found.index orelse return null].name;
+    } else if (names == 1) {
         if (codeEntry(start)) |c| {
             start = c.code;
         } else {
@@ -399,6 +546,8 @@ fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
                 if (!matches(e, start)) continue;
                 start = e.name;
                 break;
+            } else if (lookupCategory(start).index) |i| {
+                start = data.categories[i].name;
             } else return null;
         }
     }
@@ -569,6 +718,21 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         emit(ip, found.items);
         return 0;
     }
+    if (argv.len == 2 and std.mem.eql(u8, argv[1], "categories")) {
+        var o: Out = .empty;
+        listCategories(&o);
+        emit(ip, o.items);
+        return 0;
+    }
+    if (argv.len > 2) joined: {
+        const name = joinNames(argv) orelse break :joined;
+        const found = lookupCategory(name);
+        const index = found.index orelse break :joined;
+        var o: Out = .empty;
+        showCategory(&o, data.categories[index], paintFor(ip, argv, false));
+        emit(ip, o.items);
+        return 0;
+    }
     if (wantsScreen(ip, argv)) |start| return browse(ip, start, span, paintFor(ip, argv, true));
     const paint = paintFor(ip, argv, false);
     var o: Out = .empty;
@@ -596,6 +760,25 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
             }
         }
         if (found) continue;
+        const category = lookupCategory(name);
+        if (category.index) |i| {
+            showCategory(&o, data.categories[i], paint);
+            continue;
+        }
+        if (category.ambiguous) {
+            var shown: std.ArrayList(u8) = .empty;
+            @import("source.zig").printable(&shown, name, false);
+            sys.write(2, mem.print("help: {s} starts the name of several categories:", .{shown.items}));
+            var buf: [48]u8 = undefined;
+            var typed: [64]u8 = undefined;
+            for (name, 0..) |ch, i| typed[i] = if (ch == '-') ' ' else ch;
+            for (data.categories) |c| {
+                if (std.ascii.startsWithIgnoreCase(c.name, typed[0..name.len])) sys.write(2, mem.print(" {s}", .{slug(&buf, c.name)}));
+            }
+            sys.write(2, "\n");
+            status = 1;
+            continue;
+        }
         const own = if (ip.globals.lookup(name)) |v| v.value == .func else false;
         if (own) {
             put(&o, "{s} is a function defined in this shell; dksh has no help for it.\n", .{name});
@@ -607,6 +790,10 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
             var shown: std.ArrayList(u8) = .empty;
             @import("source.zig").printable(&shown, name, false);
             sys.write(2, mem.print("help: nothing about {s}\n", .{shown.items}));
+            if (nearCategory(name)) |i| {
+                var buf: [48]u8 = undefined;
+                sys.write(2, mem.print("did you mean the category {s}? help {s}\n", .{ data.categories[i].name, slug(&buf, data.categories[i].name) }));
+            }
             status = 1;
         }
     }
@@ -704,5 +891,51 @@ test "every common task names a chapter heading" {
     for (tasks, 0..) |t, i| {
         try std.testing.expect(t.title.len > 0 and t.words.len > 0);
         for (tasks[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, other.title, t.title));
+    }
+}
+
+test "every entry is in a category, every category has entries, and no category is named like an entry" {
+    for (entries) |e| {
+        if (data.categoryIndex(e.category) == null) {
+            std.debug.print("{s} is in the category \"{s}\", which does not exist\n", .{ e.name, e.category });
+            return error.NoCategory;
+        }
+    }
+    for (data.categories, 0..) |c, i| {
+        if (count(c) < 3) {
+            std.debug.print("the category {s} has fewer than three entries\n", .{c.name});
+            return error.SmallCategory;
+        }
+        for (data.categories[0..i]) |other| try std.testing.expect(!std.ascii.eqlIgnoreCase(other.name, c.name));
+        for (entries) |e| {
+            if (std.ascii.eqlIgnoreCase(e.name, c.name)) {
+                std.debug.print("the category {s} has the name of an entry\n", .{c.name});
+                return error.CategoryClash;
+            }
+        }
+        for (c.see) |name| try std.testing.expect(data.categoryIndex(name) != null);
+    }
+    try std.testing.expect(data.categories.len >= 10 and data.categories.len <= 14);
+}
+
+test "a category is found by name, dashes, case or a unique start" {
+    try std.testing.expectEqual(@as(?usize, data.categoryIndex("Files and paths")), lookupCategory("files-and-paths").index);
+    try std.testing.expectEqual(@as(?usize, data.categoryIndex("Time and dates")), lookupCategory("TIME AND DATES").index);
+    try std.testing.expectEqual(@as(?usize, data.categoryIndex("Data formats")), lookupCategory("dat").index);
+    try std.testing.expect(lookupCategory("s").index == null);
+    try std.testing.expect(lookupCategory("sy").index == null);
+    const several = lookupCategory("sh");
+    try std.testing.expect(several.index == null and !several.ambiguous);
+    try std.testing.expect(nearCategory("pipline") != null);
+}
+
+test "the overview groups the entries under the categories" {
+    var o: Out = .empty;
+    overview(&o);
+    var last: usize = 0;
+    for (data.categories) |c| {
+        const at = std.mem.indexOf(u8, o.items, mem.print("\n{s}\n  ", .{c.name})) orelse return error.NoHeading;
+        try std.testing.expect(at >= last);
+        last = at;
     }
 }
