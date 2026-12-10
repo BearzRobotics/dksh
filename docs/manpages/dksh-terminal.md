@@ -320,7 +320,9 @@ A signal the script traps is left to its `trap`.
 
 # SEE ALSO
 
-dksh(1), `help term`, `help ui`, https://sw.kovidgoyal.net/kitty/graphics-protocol/
+dksh(1), `help term`, `help ui`, `docs/ui-toolkit.md` in the source (the widgets and the
+canvas that work at all three levels, written once),
+https://sw.kovidgoyal.net/kitty/graphics-protocol/
 
 # COPYRIGHT
 

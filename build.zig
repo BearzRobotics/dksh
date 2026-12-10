@@ -83,6 +83,13 @@ pub fn build(b: *std.Build) void {
     // Every builtin's options: the usage lines are true, `--help` and invalid options behave alike.
     const option_tests = b.addSystemCommand(&.{"tests/builtin_options.py"});
     option_tests.addArtifactArg(exe);
+    // Every help entry is laid out to be read: short paragraphs, short list lines.
+    const layout_tests = b.addSystemCommand(&.{"tests/help_layout.py"});
+    layout_tests.addArtifactArg(exe);
+    // The manual pages say what the shell does: builtins, variables, options, keywords, escapes.
+    const manpage_tests = b.addSystemCommand(&.{"tests/manpages.py"});
+    manpage_tests.addArtifactArg(exe);
+    manpage_tests.has_side_effects = true; // reads files the build does not track
     // The language server, as an editor would use it and worse.
     const lsp_tests = b.addSystemCommand(&.{"tests/lsp.py"});
     lsp_tests.addArtifactArg(exe);
@@ -111,6 +118,8 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&hint_tests.step);
     spec_step.dependOn(&flow_tests.step);
     spec_step.dependOn(&option_tests.step);
+    spec_step.dependOn(&layout_tests.step);
+    spec_step.dependOn(&manpage_tests.step);
     spec_step.dependOn(&lsp_tests.step);
     spec_step.dependOn(&fmt_tests.step);
     spec_step.dependOn(&doc_tests.step);
