@@ -11,6 +11,9 @@ class Session:
             # Tests do not read the system's /etc/dksh, which a developer may have installed.
             e["DKSH_SYSCONFDIR"] = "/nonexistent-dksh-sysconfdir"
             e.update(env or {})
+            # A test does not read the machine's own /etc/dksh (a developer may
+            # have installed one): unless the test names a directory, there is none.
+            e.setdefault("DKSH_SYSCONFDIR", "/nonexistent-dksh-sysconfdir")
             os.execve(argv[0], argv, e)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, cols, 0, 0))
         self.buf = b""

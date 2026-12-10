@@ -1174,6 +1174,14 @@ whole game written with these functions. Run `dksh examples/tetris/tetris.dksh`.
 It draws pictures at `"graphics"`, colored cells at `"screen"` and a line at a
 time at `"text"`. `--keys` shows the keys; `--demo` lets a computer player play.
 
+**Pacman** (`examples/pacman`, installed to `share/dksh/examples/pacman`) is the
+second: a maze read from `maze.txt`, four ghosts with their own rules whose way
+is found by a breadth-first search, and, at `"graphics"`, pictures that glide
+between cells (`term.placeImage` with `cellX` and `cellY`). Run
+`dksh examples/pacman/pacman.dksh`. In both games `Esc` goes back one screen (the
+pause screen back to the game) and quits only from the game itself, the game-over
+screen or a "terminal too small" page; the screen names the keys.
+
 ## Environment variables
 
 dksh reads these. Anything else is for the programs it starts.

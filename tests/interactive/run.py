@@ -275,8 +275,11 @@ try:
 
     # SIGHUP (terminal closed) hangs up background and stopped jobs
     import signal, subprocess, time
-    def sleeping(): return subprocess.run(["pgrep", "-f", "^sleep 987"], capture_output=True).returncode == 0
-    for label, keys, stop in (("background job", "sleep 987 &\r", False), ("background pipeline", "sleep 987 | cat &\r", False), ("stopped job", "sleep 987\r", True)):
+    # a number of seconds of this run's own, so that another run of these tests
+    # (or any other sleep) on the machine is not mistaken for ours
+    nap = 5000000 + os.getpid()
+    def sleeping(): return subprocess.run(["pgrep", "-f", f"^sleep {nap}$|^sleep {nap} "], capture_output=True).returncode == 0
+    for label, keys, stop in (("background job", f"sleep {nap} &\r", False), ("background pipeline", f"sleep {nap} | cat &\r", False), ("stopped job", f"sleep {nap}\r", True)):
         s = start(home)
         s.send(keys); s.read(0.6)
         if stop:
@@ -284,7 +287,7 @@ try:
         was = sleeping()
         os.kill(s.pid, signal.SIGHUP); time.sleep(1.0)
         check(f"SIGHUP hangs up a {label}", was and not sleeping())
-        subprocess.run(["pkill", "-f", "^sleep 987"])
+        subprocess.run(["pkill", "-f", f"^sleep {nap}"])
         try: os.waitpid(s.pid, 0)
         except ChildProcessError: pass
         s.close()

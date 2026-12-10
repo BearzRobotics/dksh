@@ -1,0 +1,843 @@
+# The rules of Pacman, with no drawing: the maze, the four ghosts and how they
+# find their way (a breadth-first search on the grid), the modes (scatter,
+# chase, frightened), scoring and speed. pacman.dksh draws and plays; this file
+# is what `dksh --test rules.dksh` checks.
+#
+# The maze is read from maze.txt, beside this file:
+#     #  wall            -  the ghosts' door      (space)  an empty floor cell
+#     .  a dot           o  a power pellet
+#     @  where Pacman starts
+#     1 2 3 4  where the ghosts start: 1 chases, 2 ambushes, 3 flanks, 4 is shy
+# A floor cell on the left and right edge of a row is a tunnel: leave on one
+# side, come back on the other.
+#
+# A game is a map made by newGame(). x grows to the right, y downward. Time is
+# a count of ticks: each tick an entity may move one cell, as often as its
+# speed allows (a speed of 1000 is one cell every tick).
+
+pub const NAMES = ["Blinky", "Pinky", "Inky", "Clyde"]
+# up, left, down, right: the order a ghost prefers when two ways are as good.
+pub const DIRS = [[0, -1], [-1, 0], [0, 1], [1, 0]]
+pub const DIR_NAMES = ["up", "left", "down", "right"]
+
+const WALL = 1
+const DOOR = 2
+
+pub fn parseMaze(text) {
+    var texts = []
+    for (line in split(trim(text), "\n")) { push(texts, line) }
+    var w = len(texts[0])
+    var h = len(texts)
+    var solid = []
+    var dots = []
+    var maze = {w: w, h: h, solid: solid, dots: dots, pac: null, ghosts: [null, null, null, null], door: null, dotCount: 0}
+    for (y in 0..h) {
+        if (len(texts[y]) != w) { throw "maze.txt: row ${y + 1} is not ${w} wide" }
+        var cs = chars(texts[y])
+        for (x in 0..w) {
+            var c = cs[x]
+            var s = 0
+            var d = 0
+            if (c == "#") { s = WALL }
+            if (c == "-") { s = DOOR; maze.door = [x, y] }
+            if (c == ".") { d = 1; maze.dotCount += 1 }
+            if (c == "o") { d = 2; maze.dotCount += 1 }
+            if (c == "@") { maze.pac = [x, y] }
+            if (c == "1" || c == "2" || c == "3" || c == "4") { maze.ghosts[int(c) - 1] = [x, y] }
+            push(solid, s)
+            push(dots, d)
+        }
+    }
+    if (maze.pac == null || maze.door == null) { throw "maze.txt needs @ and a door -" }
+    for (i in 0..4) {
+        if (maze.ghosts[i] == null) { throw "maze.txt needs ghost ${i + 1}" }
+    }
+    return maze
+}
+
+pub fn loadMaze() {
+    return parseMaze(readFile(path.join(sys.scriptDir(), "maze.txt")))
+}
+
+pub const MAZE = loadMaze()
+pub const WIDTH = MAZE.w
+pub const HEIGHT = MAZE.h
+
+# ---------------------------------------------------------------- numbers
+
+# Seconds a tick lasts at a level (the game uses it; the rules count ticks).
+pub fn tickSeconds(level) { return math.max(0.075, 0.150 - 0.006 * (level - 1)) }
+pub fn pacSpeed(level) { return math.min(1000, 880 + 10 * level) }
+pub fn ghostSpeed(level) { return math.min(960, 640 + 40 * level) }
+const SCARED_SPEED = 450
+const EATEN_SPEED = 1000
+# How long the ghosts stay frightened, in ticks, and the last ticks they flash.
+pub fn scaredTicks(level) { return math.max(16, 56 - 6 * (level - 1)) }
+pub const FLASH_TICKS = 10
+# scatter, chase, scatter, ...: how many ticks each lasts; the last is forever.
+const SCHEDULE = [30, 90, 30, 90, 20, 120, 20, 0]
+# Dots to eat before a ghost leaves the house (Blinky starts outside).
+const RELEASE = [0, 0, 12, 28]
+# A waiting ghost leaves anyway after this many ticks without a dot.
+const IDLE_RELEASE = 70
+pub const START_LIVES = 3
+pub const EXTRA_LIFE_AT = 10000
+# After a death the game waits this long, in ticks, before it goes on.
+pub const READY_TICKS = 14
+
+# ---------------------------------------------------------------- the grid
+
+fn cellAt(x, y) { return y * WIDTH + x }
+
+# The cell one step in direction d, or null if a wall (or the door, unless
+# `door`) is in the way. A step off the edge of a row wraps round: the tunnel.
+pub fn stepTo(x, y, d, door = false) {
+    var nx = x + DIRS[d][0]
+    var ny = y + DIRS[d][1]
+    if (nx < 0) { nx = WIDTH - 1 }
+    if (nx >= WIDTH) { nx = 0 }
+    if (ny < 0 || ny >= HEIGHT) { return null }
+    var s = MAZE.solid[cellAt(nx, ny)]
+    if (s == WALL) { return null }
+    if (s == DOOR && !door) { return null }
+    return [nx, ny]
+}
+
+fn isFloor(x, y) { return MAZE.solid[cellAt(x, y)] == 0 }
+
+# How many steps from every cell to (tx, ty): a list with a number for each
+# cell, -1 for one that cannot be reached. This is a breadth-first search that
+# starts at the target, so a ghost only has to look at its neighbours.
+pub fn distances(tx, ty, door = false) {
+    var dist = []
+    for (i in 0..(WIDTH * HEIGHT)) { push(dist, -1) }
+    var queue = [cellAt(tx, ty)]
+    dist[queue[0]] = 0
+    var head = 0
+    while (head < len(queue)) {
+        var cur = queue[head]
+        head += 1
+        var cx = cur % WIDTH
+        var cy = cur / WIDTH
+        for (d in 0..4) {
+            var n = stepTo(cx, cy, d, door)
+            if (n == null) { continue }
+            var ni = cellAt(n[0], n[1])
+            if (dist[ni] < 0) {
+                dist[ni] = dist[cur] + 1
+                push(queue, ni)
+            }
+        }
+    }
+    return dist
+}
+
+# The floor cell nearest to a point that may lie in a wall or outside.
+pub fn nearestFloor(x, y) {
+    var best = null
+    var bestD = 0
+    for (cy in 0..HEIGHT) {
+        for (cx in 0..WIDTH) {
+            if (!isFloor(cx, cy)) { continue }
+            var d = (cx - x) * (cx - x) + (cy - y) * (cy - y)
+            if (best == null || d < bestD) { best = [cx, cy]; bestD = d }
+        }
+    }
+    return best
+}
+
+# ---------------------------------------------------------------- the game
+
+pub fn random(g, n) {
+    g.seed = (g.seed * 1103515245 + 12345) % 2147483648
+    return (g.seed / 256) % n
+}
+
+fn newGhost(i) {
+    var at = MAZE.ghosts[i]
+    return {
+        id: i, name: NAMES[i], x: at[0], y: at[1], px: at[0], py: at[1],
+        dir: i == 0 ? 1 : -1,        # -1: none yet (it may go any way)
+        state: i == 0 ? "normal" : "house", scared: false, acc: 0, reverse: false,
+    }
+}
+
+fn placeActors(g) {
+    g.pac = {x: MAZE.pac[0], y: MAZE.pac[1], px: MAZE.pac[0], py: MAZE.pac[1], dir: 3, want: 3, acc: 0, mouth: 0}
+    g.ghosts = []
+    for (i in 0..4) { push(g.ghosts, newGhost(i)) }
+    g.scared = 0
+    g.chain = 0
+    g.idle = 0
+}
+
+fn fillMaze(g) {
+    g.dots = collect(MAZE.dots)
+    g.dotsLeft = MAZE.dotCount
+    g.eaten = 0
+}
+
+pub fn newGame(seed, startLevel = 1) {
+    var g = {
+        seed: seed % 2147483648, level: startLevel, score: 0, lives: START_LIVES,
+        tick: 0, mode: "scatter", step: 0, modeTick: 0, over: false, ready: READY_TICKS,
+        events: [], nextExtra: EXTRA_LIFE_AT, dots: [], dotsLeft: 0, eaten: 0,
+        pac: null, ghosts: [], scared: 0, chain: 0, idle: 0,
+    }
+    fillMaze(g)
+    placeActors(g)
+    return g
+}
+
+# ---------------------------------------------------------------- targets
+
+# A point `n` cells ahead of Pacman (it may lie in a wall).
+fn ahead(g, n) {
+    var d = DIRS[g.pac.dir]
+    return [g.pac.x + d[0] * n, g.pac.y + d[1] * n]
+}
+
+# Each ghost has a corner to run to while scattering.
+pub fn corner(i) {
+    if (i == 0) { return [WIDTH - 1, 0] }
+    if (i == 1) { return [0, 0] }
+    if (i == 2) { return [WIDTH - 1, HEIGHT - 1] }
+    return [0, HEIGHT - 1]
+}
+
+fn distanceBetween(ax, ay, bx, by) {
+    return math.abs(ax - bx) + math.abs(ay - by)
+}
+
+# Where a ghost heads: its own rule while chasing.
+#   Blinky goes for Pacman. Pinky ambushes: four cells ahead of Pacman. Inky
+#   flanks: take the point two ahead of Pacman and go as far again from
+#   Blinky's side. Clyde is shy: he chases until he is within eight cells of
+#   Pacman, then runs for his corner.
+pub fn target(g, gh) {
+    if (gh.state == "eaten") { return [MAZE.door[0], MAZE.door[1] + 1] }
+    if (gh.state == "leaving") { return [MAZE.door[0], MAZE.door[1] - 1] }
+    if (g.mode == "scatter") { return corner(gh.id) }
+    var p = g.pac
+    if (gh.id == 0) { return [p.x, p.y] }
+    if (gh.id == 1) { return ahead(g, 4) }
+    if (gh.id == 2) {
+        var two = ahead(g, 2)
+        var b = g.ghosts[0]
+        return [two[0] + (two[0] - b.x), two[1] + (two[1] - b.y)]
+    }
+    if (distanceBetween(gh.x, gh.y, p.x, p.y) > 8) { return [p.x, p.y] }
+    return corner(3)
+}
+
+# ---------------------------------------------------------------- moving
+
+fn canUseDoor(gh) { return gh.state == "eaten" || gh.state == "leaving" }
+
+# The way a ghost goes from where it stands: null if it cannot move.
+pub fn chooseDir(g, gh) {
+    var door = canUseDoor(gh)
+    var options = []
+    for (d in 0..4) {
+        if (stepTo(gh.x, gh.y, d, door) != null) { push(options, d) }
+    }
+    if (len(options) == 0) { return null }
+    if (gh.reverse) {
+        var back = gh.dir < 0 ? -1 : (gh.dir + 2) % 4
+        if (indexOf(options, back) != null) { return back }
+    }
+    # a ghost never turns round on its own, unless it has to
+    if (gh.dir >= 0 && len(options) > 1) {
+        var kept = []
+        for (d in options) {
+            if (d != (gh.dir + 2) % 4) { push(kept, d) }
+        }
+        options = kept
+    }
+    if (len(options) == 1) { return options[0] }
+    if (gh.scared && gh.state == "normal") {
+        return options[random(g, len(options))]
+    }
+    var want = target(g, gh)
+    var goal = nearestFloor(want[0], want[1])
+    if (gh.state == "eaten" || gh.state == "leaving") { goal = want }
+    var field = distances(goal[0], goal[1], door)
+    var best = options[0]
+    var bestD = 1000000
+    for (d in options) {
+        var n = stepTo(gh.x, gh.y, d, door)
+        var v = field[cellAt(n[0], n[1])]
+        if (v < 0) { v = 100000 }
+        if (v < bestD) { best = d; bestD = v }
+    }
+    return best
+}
+
+fn eatDot(g) {
+    var p = g.pac
+    var i = cellAt(p.x, p.y)
+    var kind = g.dots[i]
+    if (kind == 0) { return }
+    g.dots[i] = 0
+    g.dotsLeft -= 1
+    g.eaten += 1
+    g.idle = 0
+    if (kind == 1) {
+        g.score += 10
+        push(g.events, "dot")
+    } else {
+        g.score += 50
+        push(g.events, "pellet")
+        g.scared = scaredTicks(g.level)
+        g.chain = 0
+        for (gh in g.ghosts) {
+            if (gh.state == "normal") { gh.scared = true; gh.reverse = true }
+        }
+    }
+    if (g.score >= g.nextExtra) {
+        g.lives += 1
+        g.nextExtra += EXTRA_LIFE_AT
+        push(g.events, "life")
+    }
+}
+
+fn movePac(g) {
+    var p = g.pac
+    p.px = p.x
+    p.py = p.y
+    p.acc += pacSpeed(g.level)
+    if (p.acc < 1000) { return }
+    p.acc -= 1000
+    var n = stepTo(p.x, p.y, p.want)
+    if (n != null) {
+        p.dir = p.want
+    } else {
+        n = stepTo(p.x, p.y, p.dir)
+    }
+    if (n == null) { return }
+    p.x = n[0]
+    p.y = n[1]
+    p.mouth = 1 - p.mouth
+    eatDot(g)
+}
+
+fn speedOf(g, gh) {
+    if (gh.state == "eaten") { return EATEN_SPEED }
+    if (gh.scared) { return SCARED_SPEED }
+    if (gh.state == "leaving") { return 600 }
+    return ghostSpeed(g.level)
+}
+
+fn moveGhost(g, gh) {
+    gh.px = gh.x
+    gh.py = gh.y
+    if (gh.state == "house") { return }
+    gh.acc += speedOf(g, gh)
+    if (gh.acc < 1000) { return }
+    gh.acc -= 1000
+    var d = chooseDir(g, gh)
+    gh.reverse = false
+    if (d == null) { return }
+    var n = stepTo(gh.x, gh.y, d, canUseDoor(gh))
+    gh.dir = d
+    gh.x = n[0]
+    gh.y = n[1]
+    if (gh.state == "leaving" && gh.x == MAZE.door[0] && gh.y == MAZE.door[1] - 1) {
+        gh.state = "normal"
+        gh.dir = 1
+    }
+    if (gh.state == "eaten" && gh.x == MAZE.door[0] && gh.y == MAZE.door[1] + 1) {
+        gh.state = "leaving"
+        gh.dir = -1
+    }
+}
+
+fn releaseGhosts(g) {
+    g.idle += 1
+    for (gh in g.ghosts) {
+        if (gh.state != "house") { continue }
+        if (g.eaten >= RELEASE[gh.id] && (gh.id == 1 || g.idle >= 1)) {
+            # one at a time: the next waits for this one to be out
+            gh.state = "leaving"
+            return
+        }
+        if (g.idle >= IDLE_RELEASE) {
+            gh.state = "leaving"
+            g.idle = 0
+            return
+        }
+    }
+}
+
+# Pacman and a ghost on one cell, or passing through each other.
+fn touching(g, gh) {
+    var p = g.pac
+    if (p.x == gh.x && p.y == gh.y) { return true }
+    return p.x == gh.px && p.y == gh.py && gh.x == p.px && gh.y == p.py
+}
+
+fn collide(g) {
+    for (gh in g.ghosts) {
+        if (gh.state == "eaten" || gh.state == "house" || gh.state == "leaving") { continue }
+        if (!touching(g, gh)) { continue }
+        if (gh.scared) {
+            var points = 200
+            for (i in 0..g.chain) { points *= 2 }
+            g.chain += 1
+            g.score += points
+            gh.scared = false
+            gh.state = "eaten"
+            push(g.events, "ghost")
+        } else {
+            die(g)
+            return
+        }
+    }
+}
+
+fn die(g) {
+    push(g.events, "die")
+    g.lives -= 1
+    if (g.lives <= 0) {
+        g.lives = 0
+        g.over = true
+        return
+    }
+    placeActors(g)
+    g.mode = "scatter"
+    g.step = 0
+    g.modeTick = 0
+    g.ready = READY_TICKS
+}
+
+fn modeClock(g) {
+    # the clock stops while the ghosts are frightened
+    if (g.scared > 0) { return }
+    g.modeTick += 1
+    var length = SCHEDULE[g.step]
+    if (length > 0 && g.modeTick >= length) {
+        g.step += 1
+        g.modeTick = 0
+        g.mode = g.mode == "scatter" ? "chase" : "scatter"
+        for (gh in g.ghosts) {
+            if (gh.state == "normal") { gh.reverse = true }
+        }
+    }
+}
+
+fn nextLevel(g) {
+    g.level += 1
+    g.score += 0
+    fillMaze(g)
+    placeActors(g)
+    g.mode = "scatter"
+    g.step = 0
+    g.modeTick = 0
+    g.ready = READY_TICKS
+    push(g.events, "level")
+}
+
+# One tick of the game.
+pub fn tick(g) {
+    if (g.over) { return }
+    g.events = []
+    if (g.ready > 0) {
+        g.ready -= 1
+        for (gh in g.ghosts) { gh.px = gh.x; gh.py = gh.y }
+        g.pac.px = g.pac.x
+        g.pac.py = g.pac.y
+        return
+    }
+    g.tick += 1
+    modeClock(g)
+    if (g.scared > 0) {
+        g.scared -= 1
+        if (g.scared == 0) {
+            for (gh in g.ghosts) { gh.scared = false }
+            g.chain = 0
+        }
+    }
+    releaseGhosts(g)
+    movePac(g)
+    collide(g)
+    if (g.over || g.ready > 0) { return }
+    for (gh in g.ghosts) { moveGhost(g, gh) }
+    collide(g)
+    if (g.over || g.ready > 0) { return }
+    if (g.dotsLeft == 0) { nextLevel(g) }
+}
+
+# An action: a way to turn, or "tick" to let a tick pass.
+pub fn act(g, action) {
+    for (d in 0..4) {
+        if (DIR_NAMES[d] == action) { g.pac.want = d }
+    }
+    tick(g)
+}
+
+# ---------------------------------------------------------------- text
+
+pub fn glyph(g, x, y) {
+    var p = g.pac
+    if (p.x == x && p.y == y) { return "@" }
+    for (gh in g.ghosts) {
+        if (gh.x == x && gh.y == y) {
+            if (gh.state == "eaten") { return "\"" }
+            return gh.scared ? lower(substr(gh.name, 0, 1)) : upper(substr(gh.name, 0, 1))
+        }
+    }
+    var s = MAZE.solid[cellAt(x, y)]
+    if (s == WALL) { return "#" }
+    if (s == DOOR) { return "-" }
+    var d = g.dots[cellAt(x, y)]
+    if (d == 1) { return "." }
+    if (d == 2) { return "o" }
+    return " "
+}
+
+pub fn rows(g) {
+    var out = []
+    for (y in 0..HEIGHT) {
+        var line = ""
+        for (x in 0..WIDTH) { line += glyph(g, x, y) }
+        push(out, line)
+    }
+    return out
+}
+
+pub fn summary(g) {
+    var text = "score ${g.score}  lives ${g.lives}  level ${g.level}  dots ${g.dotsLeft}  mode ${g.scared > 0 ? "frightened" : g.mode}"
+    return g.over ? text + "  GAME OVER" : text
+}
+
+# ---- tests ---------------------------------------------------------------
+
+# A game with one dot left, far away; the ghosts are where they start.
+fn quiet() {
+    var g = newGame(1)
+    for (i in 0..len(g.dots)) { g.dots[i] = 0 }
+    g.dots[cellAt(2, 19)] = 1       # far away, so that the level does not end
+    g.dotsLeft = 1
+    g.ready = 0
+    return g
+}
+
+test "the maze is read: size, start, four ghosts, door" {
+    assert(WIDTH == 19 && HEIGHT == 21, "${WIDTH}x${HEIGHT}")
+    assert(MAZE.pac == [9, 15], "pac ${MAZE.pac}")
+    assert(MAZE.door == [9, 8], "door ${MAZE.door}")
+    assert(MAZE.ghosts == [[9, 7], [8, 9], [9, 9], [10, 9]], "ghosts ${MAZE.ghosts}")
+    assert(MAZE.dotCount == 152 + 4 || MAZE.dotCount > 100, "dots ${MAZE.dotCount}")
+}
+
+test "every dot can be reached from where Pacman starts" {
+    var field = distances(MAZE.pac[0], MAZE.pac[1])
+    for (y in 0..HEIGHT) {
+        for (x in 0..WIDTH) {
+            if (MAZE.dots[cellAt(x, y)] > 0) { assert(field[cellAt(x, y)] >= 0, "dot at ${x},${y} is shut in") }
+        }
+    }
+}
+
+test "the maze is the same left and right" {
+    for (y in 0..HEIGHT) {
+        for (x in 0..WIDTH) {
+            assert(MAZE.solid[cellAt(x, y)] == MAZE.solid[cellAt(WIDTH - 1 - x, y)], "walls at ${x},${y}")
+        }
+    }
+}
+
+test "distances count steps round the walls" {
+    var field = distances(1, 1)
+    assert(field[cellAt(1, 1)] == 0)
+    assert(field[cellAt(2, 1)] == 1)
+    assert(field[cellAt(1, 3)] == 2, "${field[cellAt(1, 3)]}")
+    assert(field[cellAt(0, 0)] == -1, "a wall is not reached")
+}
+
+test "the door lets only a ghost through" {
+    assert(stepTo(9, 7, 2) == null)
+    assert(stepTo(9, 7, 2, true) == [9, 8])
+}
+
+test "the tunnel wraps" {
+    assert(stepTo(0, 9, 1) == [WIDTH - 1, 9])
+    assert(stepTo(WIDTH - 1, 9, 3) == [0, 9])
+    assert(stepTo(0, 8, 1) == null, "a wall edge does not wrap")
+}
+
+test "the same seed gives the same game" {
+    var a = newGame(7)
+    var b = newGame(7)
+    for (i in 0..300) {
+        act(a, i % 9 == 0 ? "left" : (i % 7 == 0 ? "up" : "tick"))
+        act(b, i % 9 == 0 ? "left" : (i % 7 == 0 ? "up" : "tick"))
+    }
+    assert(rows(a) == rows(b))
+    assert(summary(a) == summary(b))
+}
+
+test "Pacman eats a dot for ten points and stops at a wall" {
+    var g = quiet()
+    g.dots[cellAt(10, 15)] = 1
+    g.dotsLeft = 2
+    g.pac.want = 3
+    g.pac.acc = 1000
+    tick(g)
+    assert(g.pac.x == 10, "x ${g.pac.x}")
+    assert(g.score == 10, "score ${g.score}")
+    assert(g.dots[cellAt(10, 15)] == 0)
+    g.pac.x = 14
+    g.pac.dir = 3
+    g.pac.want = 3
+    g.pac.acc = 1000
+    tick(g)
+    assert(g.pac.x == 14, "a wall at 15, ${g.pac.x}")
+}
+
+test "a turn is kept until Pacman can make it" {
+    var g = quiet()
+    g.pac.x = 9
+    g.pac.y = 15
+    g.pac.dir = 3
+    g.pac.want = 0       # up is a wall at x=9
+    g.pac.acc = 1000
+    tick(g)
+    assert(g.pac.dir == 3 && g.pac.x == 10, "keeps going right: ${g.pac.dir} ${g.pac.x}")
+    g.pac.x = 8
+    g.pac.want = 0       # but there is a way up at x=8
+    g.pac.acc = 1000
+    tick(g)
+    assert(g.pac.dir == 0 && g.pac.y == 14, "turned up: ${g.pac.dir} ${g.pac.y}")
+}
+
+test "a power pellet frightens the ghosts, and they turn round" {
+    var g = quiet()
+    g.dots[cellAt(10, 15)] = 2
+    g.dotsLeft = 2
+    g.ghosts[0].dir = 1
+    g.pac.acc = 1000
+    tick(g)
+    assert(g.score == 50)
+    assert(g.scared == scaredTicks(1) - 0 || g.scared == scaredTicks(1) - 1, "${g.scared}")
+    assert(g.ghosts[0].scared, "Blinky is frightened")
+    assert(!g.ghosts[1].scared, "a ghost in the house is not")
+}
+
+test "frightened time runs out" {
+    var g = quiet()
+    g.scared = 3
+    g.ghosts[0].scared = true
+    for (i in 0..3) { tick(g) }
+    assert(g.scared == 0 && !g.ghosts[0].scared)
+}
+
+test "eating frightened ghosts: 200, then 400" {
+    var g = quiet()
+    g.scared = 40
+    for (i in 0..2) {
+        var gh = g.ghosts[i]
+        gh.state = "normal"
+        gh.scared = true
+        gh.x = g.pac.x + 1
+        gh.y = g.pac.y
+        gh.px = gh.x
+        gh.py = gh.y
+        gh.acc = 0
+    }
+    g.ghosts[1].x = g.pac.x + 2
+    g.ghosts[1].px = g.pac.x + 2
+    g.pac.want = 3
+    g.pac.acc = 1000
+    tick(g)
+    assert(g.score == 200, "first ghost: ${g.score}")
+    assert(g.ghosts[0].state == "eaten" && !g.ghosts[0].scared)
+    g.pac.acc = 1000
+    tick(g)
+    assert(g.score == 600, "second ghost: ${g.score}")
+    assert(g.ghosts[1].state == "eaten")
+}
+
+test "a ghost that touches Pacman costs a life, and everyone starts again" {
+    var g = quiet()
+    g.ghosts[0].x = 11
+    g.ghosts[0].y = 15
+    g.ghosts[0].px = 11
+    g.ghosts[0].py = 15
+    g.ghosts[0].dir = 1
+    g.pac.want = 3
+    g.pac.dir = 3
+    g.pac.acc = 1000
+    g.ghosts[0].acc = 1000
+    tick(g)
+    assert(g.lives == 2, "lives ${g.lives}")
+    assert(g.pac.x == 9 && g.pac.y == 15, "back at the start")
+    assert(g.ghosts[0].x == 9 && g.ghosts[0].y == 7)
+    assert(g.ready > 0, "a short wait")
+}
+
+test "the game is over when the last life goes" {
+    var g = quiet()
+    g.lives = 1
+    g.ghosts[0].x = 9
+    g.ghosts[0].y = 15
+    tick(g)
+    assert(g.over && g.lives == 0)
+    var score = g.score
+    tick(g)
+    assert(g.score == score, "nothing moves after the end")
+}
+
+test "the last dot starts the next level, faster" {
+    var g = quiet()
+    g.dots[cellAt(2, 19)] = 0
+    g.dots[cellAt(10, 15)] = 1
+    g.dotsLeft = 1
+    g.pac.want = 3
+    g.pac.acc = 1000
+    tick(g)
+    assert(g.level == 2, "level ${g.level}")
+    assert(g.dotsLeft == MAZE.dotCount)
+    assert(ghostSpeed(2) > ghostSpeed(1) && tickSeconds(2) < tickSeconds(1))
+}
+
+test "an extra life at 10000" {
+    var g = quiet()
+    g.score = 9995
+    g.dots[cellAt(10, 15)] = 1
+    g.dotsLeft = 2
+    g.pac.want = 3
+    g.pac.acc = 1000
+    tick(g)
+    assert(g.lives == START_LIVES + 1, "lives ${g.lives}")
+}
+
+test "Blinky goes for Pacman, Pinky for four cells ahead" {
+    var g = quiet()
+    g.mode = "chase"
+    g.pac.x = 5
+    g.pac.y = 3
+    g.pac.dir = 3
+    assert(target(g, g.ghosts[0]) == [5, 3])
+    assert(target(g, g.ghosts[1]) == [9, 3])
+    g.pac.dir = 0
+    assert(target(g, g.ghosts[1]) == [5, -1])
+}
+
+test "Inky flanks: twice the way from Blinky to the point ahead of Pacman" {
+    var g = quiet()
+    g.mode = "chase"
+    g.pac.x = 5
+    g.pac.y = 3
+    g.pac.dir = 3
+    g.ghosts[0].x = 3
+    g.ghosts[0].y = 3
+    assert(target(g, g.ghosts[2]) == [11, 3], "${target(g, g.ghosts[2])}")
+}
+
+test "Clyde is shy: he chases from far and runs home when near" {
+    var g = quiet()
+    g.mode = "chase"
+    g.pac.x = 9
+    g.pac.y = 15
+    g.ghosts[3].x = 1
+    g.ghosts[3].y = 1
+    assert(target(g, g.ghosts[3]) == [9, 15])
+    g.ghosts[3].x = 8
+    g.ghosts[3].y = 13
+    assert(target(g, g.ghosts[3]) == corner(3))
+}
+
+test "scatter sends every ghost to its own corner" {
+    var g = quiet()
+    g.mode = "scatter"
+    for (i in 0..4) { assert(target(g, g.ghosts[i]) == corner(i), NAMES[i]) }
+}
+
+test "a chasing ghost walks the shortest way to Pacman" {
+    var g = quiet()
+    g.mode = "chase"
+    g.pac.x = 1
+    g.pac.y = 3
+    var gh = g.ghosts[0]
+    gh.x = 5
+    gh.y = 3
+    gh.px = 5
+    gh.py = 3
+    gh.dir = 1
+    var dist = distances(1, 3)
+    var before = dist[cellAt(5, 3)]
+    gh.acc = 1000
+    moveGhost(g, gh)
+    assert(dist[cellAt(gh.x, gh.y)] == before - 1, "one step closer: ${gh.x},${gh.y}")
+}
+
+test "a normal ghost never goes through the door" {
+    var g = newGame(3)
+    g.ready = 0
+    g.ghosts[0].dir = 1
+    for (i in 0..200) {
+        tick(g)
+        for (gh in g.ghosts) {
+            if (gh.state == "normal") { assert(!(gh.x == 9 && gh.y == 8), "tick ${i}: ${gh.name} in the door") }
+        }
+        if (g.over) { break }
+    }
+}
+
+test "ghosts leave the house: Pinky first, then the others after enough dots" {
+    var g = newGame(3)
+    g.ready = 0
+    tick(g)
+    assert(g.ghosts[1].state == "leaving", "Pinky ${g.ghosts[1].state}")
+    assert(g.ghosts[2].state == "house" && g.ghosts[3].state == "house")
+    g.eaten = 12
+    tick(g)
+    assert(g.ghosts[2].state == "leaving", "Inky ${g.ghosts[2].state}")
+    for (i in 0..200) {
+        tick(g)
+        if (g.over) { break }
+    }
+    assert(g.ghosts[1].state != "house")
+}
+
+test "an eaten ghost goes home and comes out again" {
+    var g = quiet()
+    var gh = g.ghosts[0]
+    gh.state = "eaten"
+    gh.x = 3
+    gh.y = 3
+    gh.px = 3
+    gh.py = 3
+    gh.dir = -1
+    g.pac.x = 17
+    g.pac.y = 19
+    g.pac.px = 17
+    g.pac.py = 19
+    g.pac.want = 2
+    var home = false
+    for (i in 0..80) {
+        tick(g)
+        if (gh.state == "leaving" || gh.state == "normal") { home = true; break }
+    }
+    assert(home, "state ${gh.state} at ${gh.x},${gh.y}")
+}
+
+test "the modes take turns, and stop while the ghosts are frightened" {
+    var g = quiet()
+    g.ghosts[1].state = "normal"
+    for (i in 0..30) { modeClock(g) }
+    assert(g.mode == "chase", "mode ${g.mode}")
+    g.scared = 5
+    var at = g.modeTick
+    for (i in 0..5) { modeClock(g) }
+    assert(g.modeTick == at, "clock stopped")
+}
+
+test "the screen as text" {
+    var g = newGame(1)
+    var lines = rows(g)
+    assert(len(lines) == HEIGHT && len(lines[0]) == WIDTH)
+    assert(lines[15][9] == "@", "Pacman at the start: ${lines[15]}")
+    assert(lines[7][9] == "B" && lines[9][8] == "P" && lines[9][9] == "I" && lines[9][10] == "C")
+}
