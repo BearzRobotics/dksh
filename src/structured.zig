@@ -699,13 +699,15 @@ fn shellRecords(ip: *Interp, p: *Proc) Error!bool {
             const tz = lib.tzOf(ip);
             var words: std.ArrayList([]const u8) = .empty;
             for (cmd.words[1..]) |w| try exec.expandWord(ip, w, p.env, &words);
-            const query = std.mem.join(mem.gpa, " ", words.items) catch "";
-            for (editor.entries(), 0..) |e, i| if (editor.match(e.command, query) == .exact) add(out, record1(&.{
-                .{ "index", .{ .int = @intCast(i + 1) } },
-                .{ "command", text_(e.command) },
-                .{ "time", if (e.time) |t| (if (datetime.fromUnix(t, 0, tz)) |d| .{ .datetime = datetime.create(d) } else .null_) else .null_ },
-                .{ "dir", if (e.dir) |d| text_(d) else .null_ },
-                .{ "status", if (e.status) |st| .{ .int = st } else .null_ },
+            const req = editor.parseRequest(words.items);
+            if (req.problem) |why| return ip.raise(cmd.span, "history: {s}", .{why});
+            const all = editor.entries();
+            for (editor.selectedNumbers(req)) |number| add(out, record1(&.{
+                .{ "index", .{ .int = @intCast(number) } },
+                .{ "command", text_(all[number - 1].command) },
+                .{ "time", if (all[number - 1].time) |t| (if (datetime.fromUnix(t, 0, tz)) |d| .{ .datetime = datetime.create(d) } else .null_) else .null_ },
+                .{ "dir", if (all[number - 1].dir) |d| text_(d) else .null_ },
+                .{ "status", if (all[number - 1].status) |st| .{ .int = st } else .null_ },
             }));
         },
         .type => {

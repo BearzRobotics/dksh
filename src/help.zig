@@ -282,14 +282,21 @@ fn showCode(o: *Out, c: data.Explain, p: Paint) void {
     p.block(o, c.good, true);
 }
 
-/// `dksh --explain CODE`.
-pub fn explain(name: []const u8) u8 {
+/// `dksh --explain CODE [--no-color]`: colored like the prompt when it goes to
+/// a terminal, and plain with `--no-color`, a non-empty `NO_COLOR`, TERM=dumb
+/// or a pipe.
+pub fn explain(name: []const u8, no_color: bool, environ: []const [*:0]const u8) u8 {
     const c = codeEntry(name) orelse {
         sys.write(2, if (name.len == 0) "dksh: --explain needs a code, such as E0001\n" else mem.print("dksh: no error code {s}\n", .{name}));
         return 1;
     };
+    var paint: Paint = .{};
+    if (!no_color and sys.isatty(1)) {
+        const ip = Interp.init(&.{}, environ);
+        paint = paintFor(ip, &.{"explain"}, false);
+    }
     var o: Out = .empty;
-    showCode(&o, c, .{});
+    showCode(&o, c, paint);
     sys.write(1, o.items);
     return 0;
 }

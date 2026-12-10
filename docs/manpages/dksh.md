@@ -74,9 +74,11 @@ the `args` list.
 --debug
 : Run the script, or the `-c` string, under the debugger.
 
---explain code
+--explain code [--no-color]
 : Explain an error code such as E0001: the cause, a failing example and the
-  fixed one.
+  fixed one. The code in it is colored like the prompt when the output is a
+  terminal; `--no-color`, a non-empty `NO_COLOR`, `TERM=dumb` and a pipe turn
+  that off.
 
 -v, --version
 : Print the version.

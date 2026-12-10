@@ -103,6 +103,8 @@ CASES = [
     # a map in a switch arm, several statements in $( ), a number as a command
     ('print(switch (1) { 1 => {a: 1}, else => null })', "E0124", "`({a: 1})`", 'print(switch (1) { 1 => ({a: 1}), else => null })'),
     ('print(switch (1) { 1 => {"a": 1}, else => null })', "E0124", '`({"a": 1})`', 'print(switch (1) { 1 => ({"a": 1}), else => null })'),
+    ('/etc/passwd', "E0126", "`chmod +x /etc/passwd`", 'cat /etc/passwd'),
+    ('/tmp', "E0126", "`ls /tmp`", 'ls /tmp'),
     ('var s = $(echo a; echo b)', "E0125", "`$(name)`", 'fn both() { echo a; echo b }\nvar s = $(both)'),
     ('var s = $(echo a\necho b)', "E0125", "`$(name)`", 'fn both() { echo a; echo b }\nvar s = $(both)'),
     ('print(switch (1) { 1 => { 5 }, else => 0 })', "E0004", "`pattern => 5`", 'print(switch (1) { 1 => 5, else => 0 })'),

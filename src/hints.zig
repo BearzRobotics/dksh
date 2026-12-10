@@ -369,6 +369,7 @@ test "codes are never reused" {
         .{ "E0122", "space_before_paren" },
         .{ "E0123", "group_hidden" },
         .{ "E0124", "map_in_arm" },          .{ "E0125", "substitution_statements" },
+        .{ "E0126", "not_executable" },
     };
     for (given, 0..) |g, i| {
         for (given[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, g[0], other[0]));

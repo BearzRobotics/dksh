@@ -100,8 +100,8 @@ b.installArtifact(dksh.artifact("dksh"));
 - `-x` tracing, `-n` checking, `--tree` to draw the syntax tree.
 - Full screens, widgets and Kitty graphics from scripts (`term`, `ui`),
   following terminfo, with a text level for plain terminals.
-- Built-in `help` for every function and language feature, `edit` to open your
-  editor, and `test` blocks run by `dksh --test`.
+- Built-in `help` for every function and language feature, and `test` blocks
+  run by `dksh --test`.
 - Scripts whose `#!` line names another interpreter (bash, sh, python) run under it.
 - A built-in language server (`dksh --lsp`) and highlighting for Microsoft Edit;
   see [editors](editors/README.md).

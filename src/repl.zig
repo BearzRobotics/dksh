@@ -7,6 +7,7 @@ const sys = @import("sys.zig");
 const parser = @import("parser.zig");
 const structured = @import("structured.zig");
 const editor = @import("editor.zig");
+const historypick = @import("historypick.zig");
 const complete = @import("complete.zig");
 const jobs = @import("jobs.zig");
 const signals = @import("signals.zig");
@@ -338,6 +339,11 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
             sys.write(1, "exit\n");
             return ip.last_status;
         };
+        if (editor.takePick()) |typed| {
+            const query = std.mem.trim(u8, typed, " \t\n");
+            _ = historypick.run(ip, editor.parseRequest(if (query.len > 0) &.{query} else &.{}), .{}) catch {};
+            continue;
+        }
         if (std.mem.trim(u8, line, " \t\n").len == 0) continue;
         editor.addHistory(line);
         warnHistory(ip);

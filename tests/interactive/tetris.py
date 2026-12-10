@@ -17,7 +17,7 @@ def check(name, cond, detail=""):
 home = tempfile.mkdtemp()
 def start(extra, term="xterm-kitty", rows=30, cols=80):
     env = {"PATH": "/usr/bin:/bin", "HOME": home, "TERM": term, "LANG": "C.UTF-8",
-           "XDG_STATE_HOME": home + "/state", "XDG_CONFIG_HOME": home + "/config"}
+           "XDG_STATE_HOME": home + "/state", "XDG_CONFIG_HOME": home + "/config", "DKSH_SYSCONFDIR": home + "/no-sysconf"}
     return Terminal([DKSH, GAME, "--seed=7"] + extra, env=env, rows=rows, cols=cols)
 
 try:

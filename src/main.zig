@@ -22,7 +22,7 @@ const usage =
     \\  -l            login shell: read the login profile (also when argv[0] starts with '-')
     \\  -i            interactive even if standard input is not a terminal
     \\  -n            parse and resolve only; report errors and warnings, run nothing
-    \\  --explain CODE explain an error code, such as E0001
+    \\  --explain CODE explain an error code, such as E0001 (colored on a terminal)
     \\  --lsp         serve editors (Language Server Protocol) on stdin and stdout
     \\  --test        run the script's `test` blocks (declarations only otherwise)
     \\  --debug       run under the debugger, stopping before the first statement
@@ -102,9 +102,18 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             sys.write(1, usage);
             return 0;
         } else if (!options_done and std.mem.eql(u8, a, "--explain")) {
-            i += 1;
-            const code: []const u8 = if (i < argv.len) std.mem.span(argv[i]) else "";
-            return help.explain(code);
+            var code: []const u8 = "";
+            var no_color = false;
+            while (i + 1 < argv.len) {
+                const w: []const u8 = std.mem.span(argv[i + 1]);
+                if (std.mem.eql(u8, w, "--no-color")) {
+                    no_color = true;
+                } else if (code.len == 0) {
+                    code = w;
+                } else break;
+                i += 1;
+            }
+            return help.explain(code, no_color, environ);
         } else if (!options_done and std.mem.eql(u8, a, "--lsp")) {
             return @import("lsp.zig").run();
         } else if (!options_done and std.mem.eql(u8, a, "--version")) {

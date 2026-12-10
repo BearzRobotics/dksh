@@ -23,6 +23,8 @@ const graphics = @import("graphics.zig");
 const screen = @import("screen.zig");
 const prompts = @import("prompt.zig");
 const editor = @import("editor.zig");
+const historypick = @import("historypick.zig");
+const cmdhash = @import("cmdhash.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -48,11 +50,11 @@ const commands = [_]Command{
     .{ .name = "kill", .run = cmdKill },
     .{ .name = "exec", .run = cmdExec },
     .{ .name = "history", .run = cmdHistory },
+    .{ .name = "hash", .run = cmdHash },
     .{ .name = "type", .run = cmdType },
     .{ .name = "command", .run = cmdCommand },
     .{ .name = "umask", .run = cmdUmask },
     .{ .name = "ulimit", .run = cmdUlimit },
-    .{ .name = "edit", .run = cmdEdit },
     .{ .name = "help", .run = help.run },
 };
 
@@ -115,18 +117,18 @@ fn cmdExit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 
 /// `set -e`, `set +e`, `set -x`, `set +x`: the options a script may change.
 fn cmdSet(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    const takes = "`set` takes -e and +e (stop at a failed command, or go on) and -x and +x (trace)";
+    const takes = "`set` takes -e and +e (stop at a failed command, or go on), -x and +x (trace) and -h and +h (remember where programs were found, or not)";
     if (argv.len < 2) return ip.raiseHint(.bash_builtin, takes, span, "set: nothing to set", .{});
     // All are checked before any is applied.
     for (argv[1..]) |a| {
         const flags = if (a.len > 1 and (a[0] == '-' or a[0] == '+')) a[1..] else "?";
         for (flags) |f| {
-            if (f != 'e' and f != 'x') return ip.raiseHint(.bash_builtin, takes, span, "set: unknown option {s}", .{a});
+            if (f != 'e' and f != 'x' and f != 'h') return ip.raiseHint(.bash_builtin, takes, span, "set: unknown option {s}", .{a});
         }
     }
     for (argv[1..]) |a| {
         for (a[1..]) |f| {
-            if (f == 'e') ip.errexit = a[0] == '-' else ip.trace = a[0] == '-';
+            if (f == 'e') ip.errexit = a[0] == '-' else if (f == 'h') cmdhash.enabled = a[0] == '-' else ip.trace = a[0] == '-';
         }
     }
     return 0;
@@ -264,10 +266,48 @@ fn cmdKill(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 }
 
 fn cmdHistory(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    _ = ip;
-    _ = span;
-    editor.printHistory(std.mem.join(mem.gpa, " ", argv[1..]) catch "");
+    const req = editor.parseRequest(argv[1..]);
+    if (req.problem) |why| return ip.raise(span, "history: {s}", .{why});
+    if (req.pick) return historypick.run(ip, req, span);
+    editor.printHistory(req);
     return 0;
+}
+
+/// `hash`: the programs found so far and how often each ran. `hash -r`
+/// forgets them all, `hash NAME...` looks names up now, `hash -d NAME...`
+/// forgets some.
+fn cmdHash(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    if (argv.len == 1) {
+        if (!cmdhash.enabled) sys.write(1, "hash: off (set -h turns it on)\n");
+        if (cmdhash.count() == 0) {
+            sys.write(1, "hash: nothing is remembered yet\n");
+            return 0;
+        }
+        sys.write(1, " hits  program\n");
+        sys.write(1, cmdhash.list());
+        return 0;
+    }
+    const flag = argv[1];
+    if (std.mem.eql(u8, flag, "-r")) {
+        if (argv.len > 2) return ip.raise(span, "hash: -r takes no names", .{});
+        cmdhash.clear();
+        return 0;
+    }
+    var status: u8 = 0;
+    if (std.mem.eql(u8, flag, "-d")) {
+        if (argv.len < 3) return ip.raise(span, "hash: -d needs a name", .{});
+        for (argv[2..]) |n| if (!cmdhash.remove(n)) {
+            errOut("hash: {s}: not remembered\n", .{n});
+            status = 1;
+        };
+        return status;
+    }
+    if (flag.len > 1 and flag[0] == '-') return ip.raise(span, "hash: unknown option {s} (use -r, -d NAME, or NAME...)", .{flag});
+    for (argv[1..]) |n| if (!cmdhash.add(ip, n)) {
+        errOut("hash: {s}: not found\n", .{n});
+        status = 1;
+    };
+    return status;
 }
 
 fn cmdExec(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
@@ -302,18 +342,7 @@ pub fn envBlock(ip: *Interp) [*:null]const ?[*:0]const u8 {
 }
 
 pub fn findExecutable(ip: *Interp, name: []const u8) ?[:0]const u8 {
-    if (std.mem.indexOfScalar(u8, name, '/') != null) {
-        if (sys.isExecutable(mem.gpa, name)) return sys.dupeZ(mem.gpa, name) catch null;
-        return null;
-    }
-    const pv = ip.env_map.get("PATH");
-    const path = if (pv) |p| (if (p == .str) p.str else "/usr/bin:/bin") else "/usr/bin:/bin";
-    var it = std.mem.splitScalar(u8, path, ':');
-    while (it.next()) |dir| {
-        const full = std.fs.path.join(mem.gpa, &.{ if (dir.len == 0) "." else dir, name }) catch continue;
-        if (sys.isExecutable(mem.gpa, full)) return sys.dupeZ(mem.gpa, full) catch null;
-    }
-    return null;
+    return cmdhash.find(ip, name, false);
 }
 
 const Limit = struct { flag: u8, res: std.os.linux.rlimit_resource, unit: u64, what: []const u8 };
@@ -433,55 +462,6 @@ fn cmdType(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
         }
     }
     return status;
-}
-
-/// Never called: exec.zig turns `edit` into the editor's own command, so that
-/// it runs as any program does (job control, redirection, exit status).
-fn cmdEdit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
-    _ = argv;
-    return ip.raise(span, "edit: cannot run the editor here", .{});
-}
-
-/// The command `edit` stands for: `$VISUAL`, then `$EDITOR` (split on spaces),
-/// then Microsoft Edit as `msedit` or `edit`. Null: there is no editor.
-pub fn editorCommand(ip: *Interp) ?[]const []const u8 {
-    var words: std.ArrayList([]const u8) = .empty;
-    for ([_][]const u8{ "VISUAL", "EDITOR" }) |key| {
-        const v = ip.env_map.get(key) orelse continue;
-        if (v != .str) continue;
-        var it = std.mem.tokenizeAny(u8, v.str, " \t");
-        while (it.next()) |w| words.append(mem.gpa, w) catch @panic("out of memory");
-        if (words.items.len > 0) return words.items;
-    }
-    const pv = ip.env_map.get("PATH");
-    const path = if (pv) |p| (if (p == .str) p.str else "/usr/bin:/bin") else "/usr/bin:/bin";
-    for ([_][]const u8{ "msedit", "edit" }) |name| {
-        var dirs = std.mem.splitScalar(u8, path, ':');
-        while (dirs.next()) |dir| {
-            const full = std.fs.path.join(mem.gpa, &.{ if (dir.len == 0) "." else dir, name }) catch continue;
-            // Debian's /usr/bin/edit is run-mailcap, not an editor of its own.
-            if (!sys.isExecutable(mem.gpa, full) or isMailcap(full)) continue;
-            words.append(mem.gpa, full) catch @panic("out of memory");
-            return words.items;
-        }
-    }
-    return null;
-}
-
-/// Does `path`, following symbolic links, end at `run-mailcap`?
-fn isMailcap(path: []const u8) bool {
-    var current = path;
-    var hops: usize = 0;
-    while (hops < 16) : (hops += 1) {
-        if (std.mem.eql(u8, std.fs.path.basename(current), "run-mailcap")) return true;
-        var buf: [4096]u8 = undefined;
-        const z = sys.dupeZ(mem.gpa, current) catch return false;
-        const rc = linux.readlink(z.ptr, &buf, buf.len);
-        if (linux.errno(rc) != .SUCCESS) return false;
-        const target = mem.dupe(buf[0..rc]);
-        current = if (std.fs.path.isAbsolute(target)) target else std.fs.path.join(mem.gpa, &.{ std.fs.path.dirname(current) orelse ".", target }) catch return false;
-    }
-    return false;
 }
 
 /// `command -v NAME` and `-V NAME`. Running a command (`command NAME ...`) is

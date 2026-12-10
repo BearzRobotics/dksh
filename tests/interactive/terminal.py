@@ -17,6 +17,8 @@ HOME = tempfile.mkdtemp(prefix="dksh-term-")
 ENV = {
     "PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",
     "XDG_STATE_HOME": HOME + "/state", "XDG_CONFIG_HOME": HOME + "/config",
+    # not the /etc/dksh a developer may have installed
+    "DKSH_SYSCONFDIR": HOME + "/no-sysconf",
 }
 # A PATH with no `less`: a long help page is then printed, not paged.
 NOBIN = HOME + "/nobin"
@@ -1352,6 +1354,57 @@ run(t, "echo plain-vt", "plain-vt")
 t.send("echo")
 t.settle()
 check("vt100 prompt uses no colors", b"[32m" not in t.raw and b"[90m" not in t.raw and "plain-vt" in t.screen.text(), t.raw[-500:])
+t.close()
+
+# ---------------------------------------------------------- history picker
+
+SEEDED = "echo one\nls /tmp\ngit status\necho four\ncd /\nls -l\necho seven\n"
+for label, env, gfx in (("screen level", {"DKSH_TERM_LEVEL": "screen"}, "no"), ("graphics level", {"DKSH_TERM_LEVEL": "graphics"}, "yes")):
+    shutil.rmtree(HOME + "/state", ignore_errors=True)
+    os.makedirs(HOME + "/state/dksh", exist_ok=True)
+    open(HOME + "/state/dksh/history", "w").write(SEEDED)
+    t = Terminal([DKSH], env=dict(ENV, **env), cwd=HOME, graphics=gfx)
+    t.expect("$")
+    t.settle()
+    t.send("\x1br")
+    opened = t.expect("dksh history")
+    t.settle()
+    check("%s: Alt-R opens the picker" % label, opened and "git status" in t.screen.text() and t.screen.alt is not None, state(t))
+    check("%s: the picker shows when, status and folder of the selected command" % label, "number 7" in t.screen.text() and "echo seven" in t.screen.text(), state(t))
+    t.send("git")
+    t.settle()
+    check("%s: typing filters" % label, "git status" in t.screen.text() and "echo seven" not in t.screen.text() and "(1 of 7)" in t.screen.text(), state(t))
+    t.send("\r")
+    t.settle()
+    text = t.screen.text()
+    check("%s: Enter puts the command on the prompt, leaves the picker, does not run it" % label,
+          t.screen.alt is None and text.rstrip().endswith("git status") and "On branch" not in text, state(t))
+    t.send("\x15\x1br")
+    t.settle()
+    t.send("\x0f")
+    t.settle()
+    check("%s: Ctrl-O keeps commands that succeeded (none recorded a status)" % label, "[succeeded]" in t.screen.text() and "(0 of 7)" in t.screen.text(), state(t))
+    t.send("\x0f\x1b")
+    t.settle()
+    check("%s: Esc leaves and the prompt is back" % label, t.screen.alt is None and ">" in t.screen.text(), state(t))
+    t.send("echo after-picker\r")
+    check("%s: the shell works after the picker" % label, t.expect("\nafter-picker"), state(t))
+    t.close()
+
+shutil.rmtree(HOME + "/state", ignore_errors=True)
+os.makedirs(HOME + "/state/dksh", exist_ok=True)
+open(HOME + "/state/dksh/history", "w").write(SEEDED)
+t = shell({"DKSH_TERM_LEVEL": "screen"})
+run(t, "echo ran-here")
+t.send("\x1br")
+t.settle()
+t.send("ran-here\x1b")
+t.settle()
+t.send("\x1b[A")
+t.settle()
+check("the picker does not add itself to the history", "history --pick" not in open(HOME + "/state/dksh/history").read(), open(HOME + "/state/dksh/history").read())
+t.send("\x04")
+t.wait()
 t.close()
 
 shutil.rmtree(HOME, ignore_errors=True)

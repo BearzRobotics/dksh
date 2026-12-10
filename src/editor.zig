@@ -223,12 +223,125 @@ pub fn historyCount() usize {
     return history.items.len;
 }
 
-/// `history`, or `history WORD...` for the lines that match them.
-pub fn printHistory(query: []const u8) void {
-    for (history.items, 0..) |l, i| {
-        if (match(l, query) != .exact) continue;
-        sys.write(1, mem.print("{d: >5}  {s}\n", .{ i + 1, l }));
+/// A command chosen in the history picker, to start the next prompt with.
+var pending_text: ?[]const u8 = null;
+/// Set when Alt-R asks for the picker; holds what was typed so far.
+var pick_wanted: ?[]const u8 = null;
+
+pub fn setPending(text: []const u8) void {
+    pending_text = mem.dupe(text);
+}
+
+/// The text typed when Alt-R was pressed, once.
+pub fn takePick() ?[]const u8 {
+    const q = pick_wanted;
+    pick_wanted = null;
+    return q;
+}
+
+/// What `history` was asked for: `history [-n] [RANGE] [WORD...]`.
+pub const Request = struct {
+    /// First and last number (counting from 1) to show, inclusive.
+    from: usize = 1,
+    to: usize = std.math.maxInt(usize),
+    numbers: bool = true,
+    pick: bool = false,
+    query: []const u8 = "",
+    /// What was wrong with the arguments, if anything.
+    problem: ?[]const u8 = null,
+};
+
+fn digits(s: []const u8) ?usize {
+    if (s.len == 0 or s.len > 15) return null;
+    for (s) |c| if (c < '0' or c > '9') return null;
+    return std.fmt.parseInt(usize, s, 10) catch null;
+}
+
+/// Read the arguments of `history`: `-n` or `--no-numbers`, `--pick`, then
+/// one range (`30` the last 30, `20..30`, `20..`, `..30`; numbers as printed)
+/// and words that every shown command must hold. `--` ends the options, and
+/// what follows is words only, so `history -- 404` searches for 404.
+pub fn parseRequest(args: []const []const u8) Request {
+    var r: Request = .{};
+    var words: std.ArrayList([]const u8) = .empty;
+    var options = true;
+    var ranged = false;
+    const total = history.items.len;
+    for (args) |a| {
+        if (options and std.mem.eql(u8, a, "--")) {
+            options = false;
+            continue;
+        }
+        if (options and (std.mem.eql(u8, a, "-n") or std.mem.eql(u8, a, "--no-numbers"))) {
+            r.numbers = false;
+            continue;
+        }
+        if (options and std.mem.eql(u8, a, "--pick")) {
+            r.pick = true;
+            continue;
+        }
+        if (options and a.len > 1 and a[0] == '-' and digits(a[1..]) == null) {
+            r.problem = mem.print("unknown option {s} (use -n, --no-numbers, --pick, or -- before a word that starts with -)", .{a});
+            return r;
+        }
+        if (options and !ranged and words.items.len == 0) {
+            if (std.mem.indexOf(u8, a, "..")) |dots| {
+                const lo = a[0..dots];
+                const hi = a[dots + 2 ..];
+                const from: ?usize = if (lo.len == 0) 1 else digits(lo);
+                const to: ?usize = if (hi.len == 0) std.math.maxInt(usize) else digits(hi);
+                if (from != null and to != null) {
+                    if (from.? > to.? or from.? == 0) {
+                        r.problem = mem.print("{s} is not a range of numbers (they start at 1, and the first comes first)", .{a});
+                        return r;
+                    }
+                    r.from = from.?;
+                    r.to = to.?;
+                    ranged = true;
+                    continue;
+                }
+            } else if (digits(a)) |n| {
+                // The last n commands.
+                r.from = if (n >= total) 1 else total - n + 1;
+                ranged = true;
+                continue;
+            }
+        }
+        words.append(mem.gpa, a) catch {};
     }
+    r.query = std.mem.join(mem.gpa, " ", words.items) catch "";
+    return r;
+}
+
+/// The numbers (from 1) of the commands `r` asks for.
+pub fn selectedNumbers(r: Request) []const usize {
+    var out: std.ArrayList(usize) = .empty;
+    for (history.items, 0..) |l, i| {
+        const number = i + 1;
+        if (number < r.from or number > r.to) continue;
+        if (match(l, r.query) != .exact) continue;
+        out.append(mem.gpa, number) catch break;
+    }
+    return out.items;
+}
+
+/// `history`: the numbered lines, or only the commands with `-n`.
+pub fn printHistory(r: Request) void {
+    var out: std.ArrayList(u8) = .empty;
+    for (selectedNumbers(r)) |number| {
+        const l = history.items[number - 1];
+        if (r.numbers) {
+            out.appendSlice(mem.gpa, mem.print("{d: >5}  {s}\n", .{ number, l })) catch {};
+        } else {
+            out.appendSlice(mem.gpa, l) catch {};
+            out.append(mem.gpa, '\n') catch {};
+        }
+        if (out.items.len > 32768) {
+            sys.write(1, out.items);
+            out.clearRetainingCapacity();
+        }
+    }
+    if (out.items.len > 0) sys.write(1, out.items);
 }
 
 // ================================================================= terminal
@@ -1179,6 +1292,10 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
     defer leaveRaw();
     var st: State = .{ .prompt = prompt, .cont = cont_prompt, .hooks = hooks };
     st.hist_idx = history.items.len;
+    if (pending_text) |t| {
+        pending_text = null;
+        setBuffer(&st, t);
+    }
     refresh(&st);
 
     var pending: ?Key = null;
@@ -1241,6 +1358,16 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
                 'f' => st.cursor = wordRight(st.buf.items, st.cursor),
                 'd' => killRange(&st, st.cursor, wordRight(st.buf.items, st.cursor)),
                 127 => killRange(&st, wordLeft(st.buf.items, st.cursor), st.cursor),
+                // The history picker: the shell opens it, and the next
+                // prompt holds what is chosen.
+                'r' => {
+                    pick_wanted = mem.dupe(st.buf.items);
+                    st.cursor = st.buf.items.len;
+                    st.show_ghost = false;
+                    refresh(&st);
+                    sys.write(1, "\r\n");
+                    return "";
+                },
                 else => {},
             },
             .ctrl => |c| switch (c) {

@@ -8,6 +8,8 @@ class Session:
             if cwd:
                 os.chdir(cwd)
             e = dict(os.environ)
+            # Tests do not read the system's /etc/dksh, which a developer may have installed.
+            e["DKSH_SYSCONFDIR"] = "/nonexistent-dksh-sysconfdir"
             e.update(env or {})
             os.execve(argv[0], argv, e)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, cols, 0, 0))

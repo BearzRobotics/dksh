@@ -12,6 +12,7 @@ const source = @import("source.zig");
 const signals = @import("signals.zig");
 const value = @import("value.zig");
 const builtins = @import("builtins.zig");
+const cmdhash = @import("cmdhash.zig");
 const hints = @import("hints.zig");
 const jobs = @import("jobs.zig");
 const structured = @import("structured.zig");
@@ -230,19 +231,7 @@ fn restoreEnv(ip: *Interp, sets: []const Set, old: []const ?Value) void {
 }
 
 fn searchPath(ip: *Interp, name: []const u8) ?[:0]const u8 {
-    if (std.mem.indexOfScalar(u8, name, '/') != null) {
-        if (sys.isExecutable(mem.gpa, name)) return sys.dupeZ(mem.gpa, name) catch null;
-        return null;
-    }
-    const path_v = ip.env_map.get("PATH");
-    const path = if (path_v) |p| (if (p == .str) p.str else "/usr/bin:/bin") else "/usr/bin:/bin";
-    var it = std.mem.splitScalar(u8, path, ':');
-    while (it.next()) |dir| {
-        const d = if (dir.len == 0) "." else dir;
-        const full = std.fs.path.join(mem.gpa, &.{ d, name }) catch continue;
-        if (sys.isExecutable(mem.gpa, full)) return sys.dupeZ(mem.gpa, full) catch null;
-    }
-    return null;
+    return cmdhash.find(ip, name, true);
 }
 
 /// `-x`: `+ file:line function: command`, the command as it will run.
@@ -387,11 +376,10 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
         } else args = args[1..];
         skip_funcs = true;
     }
-    var name = args[0];
+    const name = args[0];
     if (name.len == 0) return ip.raise(cmd.words[0].span, "empty command name", .{});
 
     var target: Target = .missing;
-    var no_editor = false;
     if (!skip_funcs) {
         if (env.lookup(name)) |v| {
             if (v.value == .func) target = .{ .func = v.value.func };
@@ -400,23 +388,7 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
     if (target == .missing) {
         if (builtins.findCommand(name)) |b| target = .{ .builtin = b };
     }
-    // `edit` runs the editor as an ordinary program.
-    if (target == .builtin and std.mem.eql(u8, name, "edit")) {
-        const old = applySets(ip, sets);
-        defer restoreEnv(ip, sets, old);
-        target = .missing;
-        if (builtins.editorCommand(ip)) |editor| {
-            const full = std.mem.concat(mem.gpa, []const u8, &.{ editor, args[1..] }) catch @panic("out of memory");
-            args = full;
-            name = full[0];
-        } else {
-            no_editor = true;
-            name = "";
-        }
-        if (name.len > 0) {
-            if (searchPath(ip, name)) |p| target = .{ .external = p };
-        }
-    } else if (target == .missing) {
+    if (target == .missing) {
         // `PATH=dir command` looks the command up in that PATH.
         const old = applySets(ip, sets);
         defer restoreEnv(ip, sets, old);
@@ -430,10 +402,11 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
     var missing: ?Missing = null;
     if (target == .missing) {
         const at = cmd.words[0].span;
-        missing = if (no_editor)
-            .{ .span = at, .status = 127, .message = "edit: no editor; set VISUAL or EDITOR, or install Microsoft Edit" }
-        else if (std.mem.indexOfScalar(u8, name, '/') != null and sys.kindOf(mem.gpa, name) != .none)
-            .{ .span = at, .status = 126, .message = mem.print("permission denied: {s}", .{name}) }
+        const kind = if (std.mem.indexOfScalar(u8, name, '/') != null) sys.kindOf(mem.gpa, name) else .none;
+        missing = if (kind == .dir)
+            .{ .span = at, .status = 126, .message = mem.print("{s} is a directory", .{name}), .hint = .{ .code = .not_executable, .text = mem.print("a directory cannot run; to look inside it use `ls {s}`, to go there `cd {s}`", .{ name, name }) } }
+        else if (kind != .none)
+            .{ .span = at, .status = 126, .message = mem.print("{s} is not executable", .{name}), .hint = .{ .code = .not_executable, .text = mem.print("make it executable with `chmod +x {s}`, or run it as `dksh {s}`", .{ name, name }) } }
         else
             .{ .span = at, .status = 127, .message = mem.print("command not found: {s}", .{name}), .hint = missingHint(ip, cmd, argv.items, env) };
     }
@@ -547,16 +520,40 @@ fn execExternal(ip: *Interp, st: Stage) noreturn {
     }
     argv[st.argv.len] = null;
     const e = sys.execve(st.target.external, @ptrCast(argv.ptr), buildEnvp(ip));
+    var shown: std.ArrayList(u8) = .empty;
+    source.printable(&shown, st.argv[0], false);
+    // A script whose `#!` line names an interpreter that is missing or cannot
+    // run fails the same way as the script itself: say which one.
+    if (shebangInterpreter(st.target.external)) |interp_path| {
+        if (e == .NOENT or e == .ACCES) {
+            var named: std.ArrayList(u8) = .empty;
+            source.printable(&named, interp_path, false);
+            const why = if (e == .NOENT) "was not found" else "is not executable";
+            sys.write(2, mem.print("dksh: {s}: the interpreter {s} named on its #! line {s}\n", .{ shown.items, named.items, why }));
+            sys.exit(126);
+        }
+    }
     const msg = switch (e) {
         .NOENT => "No such file or directory",
         .ACCES => "Permission denied",
         .NOEXEC => "Exec format error",
         else => "cannot execute",
     };
-    var shown: std.ArrayList(u8) = .empty;
-    source.printable(&shown, st.argv[0], false);
     sys.write(2, mem.print("dksh: {s}: {s}\n", .{ shown.items, msg }));
     sys.exit(if (e == .NOENT) 127 else 126);
+}
+
+/// The program named on the `#!` line of the file, if it has one.
+fn shebangInterpreter(path: []const u8) ?[]const u8 {
+    const fd = sys.open(mem.gpa, path, .{ .CLOEXEC = true }, 0) catch return null;
+    defer sys.close(fd);
+    var buf: [256]u8 = undefined;
+    const n = sys.read(fd, &buf) catch return null;
+    if (n < 3 or buf[0] != '#' or buf[1] != '!') return null;
+    var rest = std.mem.trimStart(u8, buf[2..n], " \t");
+    const end = std.mem.indexOfAny(u8, rest, " \t\r\n") orelse rest.len;
+    rest = rest[0..end];
+    return if (rest.len == 0) null else mem.dupe(rest);
 }
 
 /// Body of a forked child: never returns.
@@ -781,7 +778,7 @@ fn hintSource(ip: *Interp, cmd: ast.Command, env: *Env) Error!void {
     if (part != .text or part.text.quoted) return;
     const name = part.text.s;
     const v = env.lookup(name) orelse return;
-    if (builtins.findCommand(name) != null or searchPath(ip, name) != null) return;
+    if (builtins.findCommand(name) != null or cmdhash.find(ip, name, false) != null) return;
     if (v.value == .func) return ip.raiseCommand(cmd.words[0].span, 127, &.{name}, "command not found: {s}; for your function's result write {s}()", .{ name, name });
     if (v.value != .native) return ip.raiseCommand(cmd.words[0].span, 127, &.{name}, "command not found: {s}; for the variable write ${s}", .{ name, name });
 }

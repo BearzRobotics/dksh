@@ -92,17 +92,21 @@ check "--test says where" "1" "$("$d" --test "$tmp/t.dksh" 2>&1 >/dev/null | gre
 "$d" --test >/dev/null 2>&1; check "--test needs a script (status)" "2" "$?"
 check "a normal run skips test blocks" "SCRIPT-RAN" "$("$d" "$tmp/t.dksh")"
 
-# edit: $VISUAL, then $EDITOR, then Microsoft Edit, never run-mailcap.
-echo hello > "$tmp/f"
-check "edit uses VISUAL first" "v $tmp/f" "$(VISUAL='echo v' EDITOR=false "$d" -c "edit $tmp/f")"
-check "edit uses EDITOR" "hello" "$(VISUAL= EDITOR=cat "$d" -c "edit $tmp/f")"
-mkdir -p "$tmp/a" "$tmp/b"
-printf '#!/bin/sh\necho mailcap\n' > "$tmp/a/run-mailcap"; ln -s run-mailcap "$tmp/a/edit"
-printf '#!/bin/sh\necho edit "$@"\n' > "$tmp/b/edit"; chmod +x "$tmp/a/run-mailcap" "$tmp/b/edit"
-check "edit skips run-mailcap" "edit x" "$(VISUAL= EDITOR= PATH="$tmp/a:$tmp/b" "$d" -c 'edit x')"
-printf '#!/bin/sh\necho msedit "$@"\n' > "$tmp/b/msedit"; chmod +x "$tmp/b/msedit"
-check "edit prefers msedit" "msedit x" "$(VISUAL= EDITOR= PATH="$tmp/a:$tmp/b" "$d" -c 'edit x')"
-VISUAL= EDITOR= PATH="$tmp/a" "$d" -c 'edit x' >/dev/null 2>&1; check "edit without an editor (status)" "127" "$?"
+# `edit` is not a builtin any more: it is an ordinary (missing) command.
+PATH="$tmp/none" "$d" -c 'edit x' >/dev/null 2>&1; check "edit is not a builtin (status)" "127" "$?"
+check "edit runs a program of that name" "edit x" "$(mkdir -p "$tmp/b"; printf '#!/bin/sh\necho edit "$@"\n' > "$tmp/b/edit"; chmod +x "$tmp/b/edit"; PATH="$tmp/b:/usr/bin:/bin" "$d" -c 'edit x')"
+
+# a file that cannot be run says why (status 126)
+: > "$tmp/plain"
+"$d" -c "$tmp/plain" 2>&1 | grep -q 'plain is not executable'; check "not executable: message" "0" "$?"
+"$d" -c "$tmp/plain" >/dev/null 2>&1; check "not executable: status" "126" "$?"
+"$d" -c "$tmp/plain" 2>&1 | grep -q 'chmod +x' ; check "not executable: names chmod" "0" "$?"
+"$d" -c "$tmp" 2>&1 | grep -q 'is a directory'; check "a directory says so" "0" "$?"
+printf '#!/no/such/interpreter\necho hi\n' > "$tmp/badi"; chmod +x "$tmp/badi"
+"$d" -c "$tmp/badi" 2>&1 | grep -q 'interpreter /no/such/interpreter named on its #! line was not found'; check "missing interpreter is named" "0" "$?"
+"$d" -c "$tmp/badi" >/dev/null 2>&1; check "missing interpreter: status" "126" "$?"
+printf '#!%s\necho hi\n' "$tmp/plain" > "$tmp/badj"; chmod +x "$tmp/badj"
+"$d" -c "$tmp/badj" 2>&1 | grep -q 'is not executable'; check "interpreter without x bit is named" "0" "$?"
 
 check "help is plain text through a pipe" "path.base (function)" "$("$d" -c 'help --text path.base' | head -1)"
 check "help points to man for a program" "See its manual: man ls" "$("$d" -c 'help ls' | tail -1)"

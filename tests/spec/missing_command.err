@@ -49,11 +49,13 @@ error[E0004]: command not found: nosuch
 help: there is a command with a similar name: `touch`
 more: dksh --explain E0004
   in f()   called at missing_command.dksh:11   print(status(nosuch), status(f), status(./noexec))
-error: permission denied: ./noexec
+error[E0126]: ./noexec is not executable
   --> missing_command.dksh:11:41
    |
 11 | print(status(nosuch), status(f), status(./noexec))
    |                                         ^^^^^^^^
+help: make it executable with `chmod +x ./noexec`, or run it as `dksh ./noexec`
+more: dksh --explain E0126
 error[E0004]: command not found: nosuch
   --> missing_command.dksh:26:1
    |

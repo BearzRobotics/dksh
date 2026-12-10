@@ -431,6 +431,59 @@ too, after whole words.
 | Ctrl-O | only those that succeeded |
 | Esc, Ctrl-G, Ctrl-C | cancel |
 
+### A range of the history, without the numbers
+
+`history` takes a range, written with the numbers it prints, and `-n`
+(`--no-numbers`) drops the numbers, so what you did can be kept in a file:
+
+```dksh
+history 20..30                  # entries 20 to 30, numbered
+history 100..                   # from 100 to the end
+history ..10                    # the first ten
+history 15                      # the last 15
+history -n 20..30 > cmd.txt     # the commands only, one per line
+history -n 20..30 docker        # the lines in that range that hold "docker"
+history -- 404                  # the lines holding 404 (after `--` everything is a word)
+```
+
+A number alone means "the last N". The same range works before `|>`:
+`history 20..30 |> select(.command)`. A range written backwards, or an unknown
+option, is an error that says so.
+
+### The history picker
+
+`history --pick` (and **Alt-R** at the prompt, which starts it with what you
+typed so far) opens a full screen list of your commands, newest first, each
+once, with how long ago it ran, its exit status when it was not 0, and below
+it the full text, time, folder and status of the one marked. Type to search
+(every word must appear; lower case ignores case). Up, Down, PageUp, PageDown,
+Home and End move. Ctrl-D keeps the commands run in this folder, Ctrl-O those
+that succeeded, Ctrl-U clears the search. **Enter puts the command on the next
+prompt, without running it**, so you can edit it first; Esc, Ctrl-G and Ctrl-C
+leave. The picker draws on the terminal levels `graphics` and `screen`; on
+`text` (a dumb terminal, or output that is not a terminal) `history --pick`
+prints the plain numbered list, as `history` does. Ctrl-R, Up and Down are
+unchanged.
+
+## Remembering where programs are
+
+dksh remembers where each program it ran was found on `PATH`, so the next run
+costs one check, not one per directory (with a 300 directory PATH, 3000 runs
+took 2.0 s instead of 4.7 s). The `hash` builtin shows and manages it:
+
+```
+hash            # the programs remembered and how often each ran
+hash -r         # forget them all
+hash NAME       # look NAME up now and remember it
+hash -d NAME    # forget NAME
+set +h          # do not remember, look every time (set -h turns it back on)
+```
+
+The table starts empty. It is cleared when `PATH` changes, and a program that
+was removed or is no longer executable is looked up again, so a new `ls`
+earlier on the `PATH` is found after `hash -r` (or any change of `PATH`).
+Functions, builtins and names with a slash never use the table.
+
 ## Tab completion
 
 When several things fit, Tab adds what they share and a second Tab lists them
@@ -1091,7 +1144,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `XDG_CONFIG_HOME` | startup files (default `~/.config`) |
 | `XDG_STATE_HOME` | the history (default `~/.local/state`) |
 | `XDG_DATA_HOME`, `XDG_DATA_DIRS` | descriptions and modules |
-| `VISUAL`, `EDITOR` | what `edit` opens, before Microsoft Edit |
+| `VISUAL`, `EDITOR` | read by other programs (git, crontab, ...); `profile.dksh` sets `EDITOR=vi` when it is unset |
 
 In a script, `env` is a map: `env.HOME`, `env.NAME = "x"`, `env.NAME = null`
 to remove, `"NAME" in env`. `NAME=value cmd` sets one for one command.
@@ -1104,7 +1157,7 @@ to remove, `"NAME" in env`. `NAME=value cmd` sets one for one command.
 | 1 | a runtime error, such as `error("...")`, a failed `assert`, a failed test |
 | 2 | a syntax or name error, or a bad option |
 | the command's status | a command failed and stopped the script |
-| 126 | a program was found and cannot be run |
+| 126 | a program was found and cannot be run: `./tool` says `./tool is not executable` (E0126) and names `chmod +x ./tool` or `dksh ./tool`; a directory says `is a directory`; a script whose `#!` line names an interpreter that is missing or not executable says which one |
 | 127 | a command, or the script file, was not found |
 | 128 + N | a program was ended by signal N (137 is `kill -9`) |
 | 130 | ended by Ctrl-C |
@@ -1208,7 +1261,7 @@ login shell is (see [Shebang](#shebang)).
 | `x=$(cmd)` | `var x = $(cmd)` |
 | `mapfile -t a < <(cmd)` | `var a = @(cmd)` |
 | `cmd; echo $?` | `var rc = status(cmd)` |
-| `set -e`, `set +e`, `set -x` | the same; `-e` is the default for scripts. Other `set` options do not exist |
+| `set -e`, `set +e`, `set -x`, `set -h` | the same; `-e` is the default for scripts; `-h` remembers where programs were found. Other `set` options do not exist |
 | `cmd \|\| true` | `cmd \|\| true` (a failed command is handled by `\|\|`, `if`, `!`, `status(cmd)`) |
 | `read -p "Name? " n` | `var n = input("Name? ")` |
 | `printf '%.2f\n' $x` | `print("${x:.2f}")` |

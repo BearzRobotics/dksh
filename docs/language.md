@@ -1400,16 +1400,16 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 | `cd [dir]` | change directory; no argument = `$HOME`; `cd -` = previous; sets `env.PWD`/`OLDPWD` |
 | `exit [n]` | exit with status `n` (default: last status) |
 | `source file` | run a file in the current global scope |
-| `set -e` `set +e` `set -x` `set +x` | stop at a failed command (the default) or go on; trace commands |
+| `set -e` `set +e` `set -x` `set +x` `set -h` `set +h` | stop at a failed command (the default) or go on; trace commands; remember where programs were found (the default) or look every time |
+| `hash`, `hash -r`, `hash NAME`, `hash -d NAME` | show, clear, add or drop the remembered places of programs (see `docs/shell.md`) |
 | `jobs` `fg [%n]` `bg [%n]` `wait [%n]` `disown [%n]` | job control (see [Job control and signals](shell.md#job-control-and-signals)) |
 | `kill [-s sig \| -sig] pid\|%n...`, `kill -l [n]` | send a signal (`TERM` unless given) to processes or jobs; `-0` only asks whether it is there |
 | `exec cmd args...` | replace the shell with `cmd` |
-| `history` | print the command history (records before `\|>`, with time, folder and status) |
+| `history [-n] [RANGE] [WORD...]`, `history --pick` | print the command history, a range of it (`20..30`, `100..`, `..10`, or a count for the last N) without numbers with `-n`; `--pick` opens the full screen picker (records before `\|>`, with time, folder and status) |
 | `type name...` | say whether a name is a function, builtin or file |
 | `command name args...` | run the built-in or program, skipping functions; `command -v name` prints what would run (status 1 if nothing), `-V` describes it |
 | `umask [mode]` | show or set the file creation mask (octal) |
 | `ulimit [-HS] [-a] [-cdflmnstuv] [n\|unlimited]` | show or set resource limits (units as in bash; no flag sets both soft and hard) |
-| `edit [file...]` | open files in `$VISUAL`, else `$EDITOR`, else Microsoft Edit (`msedit` or `edit`) |
 | `help [name]` | documentation; a full screen on terminals with Kitty graphics (colored, scrolls like `less`, `/` searches), `--text` for plain text, `--no-color` for no colors |
 
 ```dksh
@@ -1608,6 +1608,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0123` | A variable that hides a built-in group |
 | `E0124` | A map as a switch arm |
 | `E0125` | Several statements inside $( ) |
+| `E0126` | A file that cannot be run |
 
 ### try / catch / finally
 
@@ -1701,8 +1702,10 @@ replaces the pending one.
 - `exit(3)` or `exit 3` ends the script with status 3.
 - An uncaught failed command ends it with **that command's status**.
 - Any other uncaught error ends it with status 1 (syntax and name errors: 2).
-- A command that cannot be found fails with status 127 (`permission denied`
-  for a file that cannot be executed: 126), like any other failed command.
+- A command that cannot be found fails with status 127; a file that cannot
+  be run (no execute permission, a directory, a `#!` interpreter that is
+  missing) fails with 126 and says which (E0126). Both are ordinary failed
+  commands.
 
 ```dksh
 exit(0)                       # explicit success

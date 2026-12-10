@@ -5,7 +5,7 @@ f-handled
 127 127 126
 127 true
 caught 127 command not found: nosuch
-caught 126 permission denied: ./noexec
+caught 126 ./noexec is not executable
 -- quiet
 quiet
 quiet-f
