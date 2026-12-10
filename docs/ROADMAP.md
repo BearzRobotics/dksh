@@ -135,3 +135,21 @@ because `term.readKey` reports no mouse events (that needs mouse reporting in
 Final documentation pass, 2026-12-09 (branch `docs-final`, not merged): the
 "Common tasks" chapter, `help search`, and the Markdown man pages for dksh,
 dksh-language, dksh-scripting and dksh-config, installed with the others.
+
+## After 0.6.0 (released in 0.7.0)
+
+Asked for by the owner on 2026-12-09 and 2026-12-10 and done: the stress-test
+fixes, the system configuration under `etc/dksh` (profile, dkshrc, dkshrc.d)
+with the FenrirOS prompt colors, the error message audit, `dksh fmt`, `which`,
+`echo` and `\xHH`, history ranges and the picker, `hash`, the builtin options
+pass (`--help` and one error form for every builtin), help grouped by category
+and written in short paragraphs, the manual pages brought up to date, the UI
+toolkit (widgets that work at graphics, screen and text level, the canvas, the
+mouse and animation) with Tetris, Pacman, the help browser and the history
+picker rewritten on it, and the tree-sitter grammar, Vim and language server
+brought in step with the compiler. Breaking changes are listed in the
+changelog under 0.7.0.
+
+Left for later: the mouse in games, pixel mouse coordinates, an indeterminate
+progress widget, animation in the Tetris and Pacman effects, resending
+pictures only when a terminal loses them.
