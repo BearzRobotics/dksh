@@ -21,6 +21,7 @@ documents, in the order most people need them.
 |---|---|
 | [language.md](language.md) | the language reference, with every standard library function |
 | [grammar.ebnf](grammar.ebnf) | the exact syntax; tested against the shell |
+| [style.md](style.md) | the dksh style and `dksh fmt`, the formatter |
 | [dksh.1](dksh.1) | the manual page: `man dksh` (roff) |
 | [manpages/dksh.md](manpages/dksh.md) | the same page in Markdown (`dksh.1.md`), for `dkman` |
 | [manpages/dksh-language.md](manpages/dksh-language.md) | the language on one page: `man dksh-language` |

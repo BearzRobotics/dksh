@@ -78,6 +78,10 @@ pub fn build(b: *std.Build) void {
     // The language server, as an editor would use it and worse.
     const lsp_tests = b.addSystemCommand(&.{"tests/lsp.py"});
     lsp_tests.addArtifactArg(exe);
+    // The formatter: golden files, the whole corpus, the spec suite on formatted copies, the command line.
+    const fmt_tests = b.addSystemCommand(&.{"tests/fmt.py"});
+    fmt_tests.addArtifactArg(exe);
+    fmt_tests.has_side_effects = true; // reads files the build does not track
     // Examples in the documents, the grammar, names and links.
     const doc_tests = b.addSystemCommand(&.{"tests/docs.py"});
     doc_tests.addArtifactArg(exe);
@@ -85,13 +89,14 @@ pub fn build(b: *std.Build) void {
     // Nothing dksh ships may need what Ghostty lacks.
     const ghostty_tests = b.addSystemCommand(&.{"tests/ghostty.py"});
     ghostty_tests.has_side_effects = true;
-    const spec_step = b.step("spec", "Run the golden tests, the help examples, and the document, hint, flowchart, language server and Ghostty tests");
+    const spec_step = b.step("spec", "Run the golden tests, the help examples, and the document, hint, flowchart, language server, formatter and Ghostty tests");
     spec_step.dependOn(&ghostty_tests.step);
     spec_step.dependOn(&spec.step);
     spec_step.dependOn(&examples.step);
     spec_step.dependOn(&hint_tests.step);
     spec_step.dependOn(&flow_tests.step);
     spec_step.dependOn(&lsp_tests.step);
+    spec_step.dependOn(&fmt_tests.step);
     spec_step.dependOn(&doc_tests.step);
     const cli = b.addSystemCommand(&.{"tests/cli_options.sh"});
     cli.addArtifactArg(exe);

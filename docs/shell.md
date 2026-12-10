@@ -54,6 +54,7 @@ the source and listed by `tests/docs.py`.
 | `--debug` | run under the debugger (see [The debugger](#the-debugger)) |
 | `--explain CODE` | explain an error code such as `E0001` |
 | `--lsp` | serve editors (see [Editors](#editors)) |
+| `fmt [--check \| --diff] FILE...` | not an option but a command of `dksh`: format scripts (see [Formatting](#formatting-scripts)) |
 | `--flowchart[=svg]` | draw the control flow instead of running (see [Flowcharts](#flowcharts)); `--function=NAME` for one function |
 | `--tree` | like `--dump-ast`, but drawn as an ASCII tree (`\|--`, `` `-- ``), with `[line:col]` on statements |
 | `-v`, `--version` | print the version |
@@ -1025,10 +1026,60 @@ Program
 `--dump-ast` prints the same thing as compact S-expressions. Neither format is
 stable; they are for debugging the language itself.
 
+## Formatting scripts
+
+`dksh fmt script.dksh` rewrites a script in the dksh style: four-space
+indentation, the opening brace on the line of what opens it, one space around
+binary operators, no trailing space. It changes layout only. **Commands,
+strings and comments are left exactly as you wrote them**, and so are your line
+breaks, so formatting an existing script changes little.
+
+```dksh file=messy.dksh
+fn pick(x)
+{
+if (x==1) {return "one"}
+else
+{
+return "many"   # keep this
+}
+}
+ls   -la  |  grep  x   > out.txt
+```
+
+```sh run
+dksh fmt --diff messy.dksh
+```
+
+```output
+--- messy.dksh
++++ messy.dksh (formatted)
+@@ -1,9 +1,6 @@
+-fn pick(x)
+-{
+-if (x==1) {return "one"}
+-else
+-{
+-return "many"   # keep this
+-}
++fn pick(x) {
++    if (x == 1) { return "one" } else {
++        return "many"   # keep this
++    }
+ }
+ ls   -la  |  grep  x   > out.txt
+```
+
+`dksh fmt FILE...` rewrites the files and prints nothing. `dksh fmt -` filters
+standard input to standard output. `--check` changes nothing and names the files
+that would change (exit status 1), for a build; `--diff` prints what would
+change. A syntax error exits 2 and leaves the file alone. The rules, the exit
+statuses and editor setup are in [The dksh style](style.md).
+
 ## Editors
 
 `dksh --lsp` is a language server: errors and warnings as you type, completion,
-hover and signature help, go to definition and document symbols. It never runs
+hover and signature help, go to definition, document symbols and formatting (the
+same as [`dksh fmt`](#formatting-scripts)). It never runs
 anything in the file. Setup for Neovim, Helix and VS Code, and highlighting for
 Microsoft Edit, are in [editors/](../editors/README.md).
 

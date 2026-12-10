@@ -263,6 +263,34 @@ def hostile():
     check("many documents", code == 0, (code, err[:300]))
 
 
+def formatting():
+    """textDocument/formatting gives one edit over the whole document, the same as `dksh fmt`."""
+    def fmt_request(id, uri=URI):
+        return message("textDocument/formatting", {"textDocument": {"uri": uri}, "options": {"tabSize": 4, "insertSpaces": True}}, id)
+
+    messy = "if (x==1)\n{\nprint( 1 )\n}\n"
+    tidy = "if (x == 1) {\n    print(1)\n}\n"
+    r, _ = ask(messy, fmt_request(1))
+    edits = r[1]
+    check("formatting: one edit", isinstance(edits, list) and len(edits) == 1, edits)
+    if isinstance(edits, list) and len(edits) == 1:
+        check("formatting: it replaces the whole document", span(edits[0]["range"]) == (0, 0, 4, 0), edits[0]["range"])
+        check("formatting: with what dksh fmt writes", edits[0]["newText"] == tidy, edits[0]["newText"])
+    r, _ = ask(tidy, fmt_request(1))
+    check("formatting: a formatted document needs no edit", r[1] == [], r[1])
+    r, _ = ask("if (x {\n", fmt_request(1))
+    check("formatting: a document with a syntax error needs no edit, and is not an error", r[1] == [], r[1])
+    # the end position counts UTF-16 units: an astral character is two
+    r, _ = ask('var s = "\U0001F600"   # \u00e9\nvar  y=1', fmt_request(1))
+    edits = r[1]
+    check("formatting: the end is in UTF-16 units", isinstance(edits, list) and edits and span(edits[0]["range"]) == (0, 0, 1, 8), edits)
+    r, _ = ask(messy, fmt_request(1, uri="file:///w/unknown.dksh"))
+    check("formatting: an unknown document gives null", r[1] is None, r[1])
+    code, out, err = session(message("initialize", {}, 0) + message("initialized", {}) + END)
+    caps = out[0]["result"]["capabilities"]
+    check("formatting: announced", caps.get("documentFormattingProvider") is True, caps)
+
+
 def fuzz(rounds, seed):
     """Random edits of real scripts, random requests, and damaged framing."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -330,6 +358,7 @@ diagnostics()
 never_runs()
 protocol()
 hostile()
+formatting()
 if "--fuzz" in sys.argv:
     seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 1
     fuzz(int(sys.argv[sys.argv.index("--fuzz") + 1]), seed)

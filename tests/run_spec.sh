@@ -10,7 +10,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 dksh="$(readlink -f "${1:-$root/zig-out/bin/dksh}")"
 bless=0
 [ "${2:-}" = "--bless" ] && bless=1
-cd "$root/tests/spec" || exit 1
+cd "${SPEC_DIR:-$root/tests/spec}" || exit 1
 export HOME=/nonexistent PATH=/usr/bin:/bin TZ=UTC LC_ALL=C
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

@@ -36,6 +36,16 @@ fn oom() noreturn {
     @panic("out of memory");
 }
 
+/// What `dksh fmt` needs to know that the text alone does not say: which source
+/// ranges the parser read as commands (their words, spacing and quoting are the
+/// user's), and where the `{` of a block is (as opposed to a map's). Set only
+/// while the formatter parses.
+pub const Record = struct {
+    commands: std.ArrayList(Span) = .empty,
+    blocks: std.ArrayList(u32) = .empty,
+};
+pub var record: ?*Record = null;
+
 /// Names already declared in the global scope by earlier input (interactive
 /// lines and `source`), so a later line can assign to them.
 pub var global_names: std.StringHashMapUnmanaged(void) = .empty;
@@ -368,6 +378,7 @@ pub const Parser = struct {
             return err;
         }
         try p.expect('{');
+        if (record) |r| r.blocks.append(mem.gpa, @intCast(open)) catch oom();
         p.pushScope();
         defer p.popScope();
         return p.parseBlockBody(open);
@@ -718,7 +729,9 @@ pub const Parser = struct {
         while (true) {
             p.skipWs();
             if (p.peekc() != '>') break;
+            const redirect_at = p.pos;
             _ = try p.tryRedirect(&redirs);
+            if (record) |r| r.commands.append(mem.gpa, p.span(redirect_at)) catch oom();
         }
         if (p.peekc() == '|' and p.at(1) != '|') return p.fail(p.pos, "a `|>` chain cannot continue with `|`", .{});
         if (p.startsWith("&&") or p.startsWith("||") or p.peekc() == '&') return p.fail(p.pos, "`&&`, `||` and `&` cannot follow a `|>` chain", .{});
@@ -1199,6 +1212,8 @@ pub const Parser = struct {
         }
         p.skipNewlines();
         const open = p.pos;
+        p.skipWs();
+        if (record) |r| r.blocks.append(mem.gpa, @intCast(p.pos)) catch oom();
         try p.expect('{');
         p.pushScope();
         defer p.popScope();
@@ -1240,6 +1255,8 @@ pub const Parser = struct {
         p.declare(name);
         p.skipNewlines();
         const open = p.pos;
+        p.skipWs();
+        if (record) |r| r.blocks.append(mem.gpa, @intCast(p.pos)) catch oom();
         try p.expect('{');
         var members: std.ArrayList([]const u8) = .empty;
         var listed: std.StringHashMapUnmanaged(void) = .empty;
@@ -1318,6 +1335,8 @@ pub const Parser = struct {
         try p.expect(')');
         p.skipNewlines();
         const open = p.pos;
+        p.skipWs();
+        if (record) |r| r.blocks.append(mem.gpa, @intCast(p.pos)) catch oom();
         try p.expect('{');
         // Newlines separate arms, even when the switch is inside parentheses.
         const saved_nest = p.nest;
@@ -1757,6 +1776,7 @@ pub const Parser = struct {
         }
         const cl = mem.gpa.create(ast.CommandList) catch oom();
         cl.* = .{ .span = p.span(start), .first = first, .rest = rest.items, .background = background };
+        if (record) |r| r.commands.append(mem.gpa, cl.span) catch oom();
         return cl;
     }
 
@@ -1785,6 +1805,7 @@ pub const Parser = struct {
                 }
             } else break;
         }
+        if (record) |r| r.commands.append(mem.gpa, p.span(start)) catch oom();
         return .{ .span = p.span(start), .cmds = cmds.items, .negate = negate };
     }
 
