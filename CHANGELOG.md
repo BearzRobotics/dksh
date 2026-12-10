@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`docs/design.md`: one way to do it.** The rule that dksh keeps one native way per task, with a "which one do I use" table, the deliberate migration aids for bash users (`echo`, `source`, `PS1`, `test`, ...), and a checklist for features that overlap old ones. Its examples are run by `tests/docs.py`.
 - **The default prompt uses FenrirOS's colors** (from dkbuild's `base-files/files/shrc`): bold cyan user, magenta `@`, yellow host, blue path and sign. Left out when `NO_COLOR` is set and not empty, or `TERM=dumb`. Existing user copies of `dkshrc` are not touched.
 - **The system configuration installs to `zig-out/etc/dksh/`** (`profile.dksh`, `dkshrc.dksh`, `dkshrc.d/`), not `share/dksh/`: these are the defaults, so a distribution copies the `etc/` tree to `/etc`. README and `docs/shell.md` say so.
 - **The default `dkshrc` gives the usual distro shortcuts:** `ll`, `la` and `l` (with `ls`, GNU only, so util-core's table stays), colored `grep`, `egrep`, `fgrep` and `diff` (only when the program knows `--color`), and `LESS=-R` when unset. All except `LESS` are left out when `NO_COLOR` is set. Existing user copies of `dkshrc` are not touched.
