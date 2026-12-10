@@ -99,6 +99,26 @@ the like, `resize`, `eof`.
 `resize` means the screen must be drawn again: the size changed, or the script
 was suspended and resumed, or the debugger had the terminal.
 
+### The mouse
+
+`term.mouse(mode)` asks the terminal to report the mouse, inside `term.screen`
+or `ui.run` (anywhere else it is an error): `true` or `"drag"` for presses,
+releases and drags, `"motion"` for every movement too, `false` to stop. After
+that `term.readKey` gives a map for each report and a string for each key:
+
+    {type: "mouse", action: "press", button: "left", x: 12, y: 4, mods: ["ctrl"]}
+
+`action` is `press`, `release`, `drag`, `move`, `wheel-up`, `wheel-down`,
+`wheel-left` or `wheel-right`; `button` is `left`, `middle`, `right` or `none`;
+`x` and `y` are the cell counted from 0 (the cells of `ui` rects); `mods` lists
+`shift`, `alt` and `ctrl`. `term.mouse` gives `true` when it asked, and `false`
+for `TERM=dumb` and the Linux console, which report no mouse (nothing is
+written then). The screen gives the mouse back when it ends, however it ends
+(Ctrl-C, SIGHUP, an error), and while a program line is being read or the
+debugger has the terminal. A report cut short or garbled is dropped. Mouse
+reports are only given after `term.mouse`, so a script that never asks reads
+keys as before.
+
 ## ui
 
 Widgets, which draw on a screen and write plain lines at the text level:
@@ -118,7 +138,11 @@ the one already open. With no input to read at the text level they give
 | `put(c, layer, x, y, text, style)`, `fill(...)`, `frame(...)` | draw on a layer |
 | `sprite(c, name, settings)`, `putSprite(c, layer, x, y, name)` | a picture with a character fallback |
 | `flush(c)`, `redraw(c)`, `fit(c)`, `lines(c)`, `stats(c)` | draw what changed; draw all; follow the terminal's size; as text; bytes written |
-| `run(app)` | the loop: `draw`, `key`, `tick`, `resize`, `text`; puts the terminal back however it ends |
+| `run(app)` | the loop: `draw`, `key`, `tick`, `resize`, `text`, `mouse`, `hover`, `animations`; puts the terminal back however it ends |
+| `hit(rect, x, y)`, `rowAt(rect, scroll, x, y)` | is a cell in a rect; which list item is under it |
+| `clicks(settings)`, `drag()` | `feed(event)`: count clicks (a double click is 2); follow a drag |
+| `animation(frames, settings)`, `advance(a, seconds)`, `frameOf(a)` | frames over time; `run` moves them by itself |
+| `spinner(text, settings)` | a turning character on the current line while work goes on (a line at the text level) |
 | `plain(text)`, `wrap(text, width)`, `active()`, `textLevel()` | helpers |
 | `drawBox`, `drawLabel`, `drawText`, `drawList`, `drawStatus`, `drawProgress` | the screen halves of the widgets |
 

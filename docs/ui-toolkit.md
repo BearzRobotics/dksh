@@ -25,7 +25,7 @@ broken, against what a user may want to read and change.
   writes only the cells that changed, in one `write`;
 - escape codes and what the terminal can do (terminfo, the level, colors,
   the width of characters, `ui.caps`);
-- keys, resizes and timeouts (`term.readKey`);
+- keys, the mouse, resizes and timeouts (`term.readKey`, `term.mouse`);
 - picture placement bookkeeping (which picture sits in which cell);
 - putting the terminal back on exit, Ctrl-C, SIGHUP and errors. This never
   depends on script code running.
@@ -36,6 +36,8 @@ of `ui.box`, `ui.menu` and the like, so starting the shell costs nothing):
 - the widgets: `ui.box`, `label`, `text`, `list`, `status`, `progress`,
   `menu`, `confirm`, `input`, `view`, `frame`;
 - layout: `ui.split`, `ui.center`, `ui.margin`;
+- the mouse helpers (`ui.hit`, `ui.rowAt`, `ui.clicks`, `ui.drag`) and animation
+  (`ui.animation`, `ui.advance`, `ui.frameOf`, `ui.spinner`);
 - the text-level fallbacks (numbered prompts, `less -R`);
 - `ui.level` and `ui.run`, the event loop.
 
@@ -78,8 +80,12 @@ var i = ui.menu(["start", "stop", "status"], {title: "Service"})
 ```
 
 `colors` is `none` (`NO_COLOR`, `TERM=dumb`, the text level), `16`, `256` or
-`truecolor`. `unicode` is `unicode` or `ascii`, from the locale. Mouse
-reporting is not offered yet, so `mouse` is false.
+`truecolor`. `unicode` is `unicode` or `ascii`, from the locale. `mouse` is
+true on a terminal that reports the mouse when asked (xterm, Ghostty, kitty,
+tmux...: its terminfo entry has a mouse key) and false at the text level, for
+`TERM=dumb` and on the Linux console, which reports no mouse. A program does
+not need to look: asking for the mouse where it is not reported does nothing,
+and a program whose keys do everything its mouse does loses nothing.
 
 `ui.level(option)` is the helper for the standard `--level=` option of a
 program: it gives the terminal's level, or the lower one asked for, and an
@@ -151,6 +157,9 @@ ui.run({
     tick: fn() { ... },
     resize: fn(size) { ... },
     text: fn() { ... },           # the text-level version of the whole program
+    mouse: fn(event) { ... },     # asks for the mouse; "quit" ends, like `key`
+    hover: true,                  # `mouse` also hears movement with no button down
+    animations: [spin],           # ui.animation(...) values moved on at each tick
 })
 ```
 
@@ -163,6 +172,110 @@ is printed as lines.
 
 Esc: a program with layers goes back one layer on Esc and leaves only from the
 first one. `ui.run` leaves the choice to `key`; the shipped programs do this.
+
+## The mouse
+
+A program asks for the mouse, and the terminal then reports presses,
+releases, drags and the wheel. `ui.run` does the asking when the app has a
+`mouse` function; a program with its own loop calls `term.mouse(true)` inside
+`term.screen`. Keys stay strings; each mouse report arrives from `term.readKey`
+(or as the argument of `mouse`) as a map:
+
+```
+{type: "mouse", action: "press", button: "left", x: 12, y: 4, mods: ["ctrl"]}
+```
+
+| field | values |
+|-------|--------|
+| `action` | `press`, `release`, `drag` (moving with a button down), `move` (moving with none: only with `hover` or `term.mouse("motion")`), `wheel-up`, `wheel-down`, `wheel-left`, `wheel-right` |
+| `button` | `left`, `middle`, `right`, `none` (movement, the wheel) |
+| `x`, `y` | the cell, counted from 0 like every rect of `ui` (the terminal counts from 1; the toolkit does not) |
+| `mods` | an array of `"shift"`, `"alt"`, `"ctrl"` |
+
+A few helpers do what every program with a mouse needs:
+
+| call | does |
+|------|------|
+| `ui.hit(rect, x, y)` | is the cell inside the rect? (`null` is the whole screen) |
+| `ui.rowAt(rect, scroll, x, y)` | which item of a list drawn in `rect` from item `scroll` is under the cell |
+| `ui.clicks({interval})` | `feed(event)` gives 1, 2 (a double click), 3... for left presses on the same cell within `interval` seconds (0.4); `null` for other events |
+| `ui.drag()` | `feed(event)` follows the left button: `{state: "start" \| "move" \| "end", x, y, fromX, fromY, dx, dy}` |
+
+```
+var clicks = ui.clicks()
+fn mouse(event) {
+    var row = ui.rowAt(listRect, top, event.x, event.y)
+    if (row != null && event.action == "press") {
+        selected = row
+        if (clicks.feed(event) == 2) { return {quit: row} }    # a double click
+    }
+}
+ui.run({draw: draw, key: key, mouse: mouse})
+```
+
+The widgets use it already: in `ui.menu` the wheel moves, a click chooses an
+item and a double click takes it; `ui.confirm` has clickable Yes and No;
+`ui.view` scrolls with the wheel; the shipped help browser shows a topic or
+a category heading on a click (a double click reads it) and scrolls the pane
+under the wheel; the history picker picks the line you click. Games stay on
+the keyboard.
+
+**Rules the toolkit keeps:**
+
+- The mouse is only on while a screen is open and the program asked. A
+  program that did not ask never sees a report, and the shell never does: the
+  terminal is told to stop when the screen ends, on a quit, an error, Ctrl-C,
+  SIGHUP and Ctrl-Z, and told again when a stopped program continues. A screen
+  inside another (a menu in a program that has the mouse) gives the mouse back
+  as it found it.
+- A report that is cut short or garbled is dropped. It is never delivered as
+  keys and never swallows the keys after it.
+- A run of movements arrives as its last place, so a slow `draw` does not fall
+  behind the pointer.
+- There is no mouse at the text level, and the keyboard does everything. Write
+  the keys first; the mouse is a second way to the same actions.
+
+Pixel coordinates (mode 1016) are not offered: cells are enough for the toolkit
+and not every terminal has them.
+
+## Animation
+
+An animation here is another frame at the next moment, chosen by the program,
+so it works at every level: a picture at the graphics level, a glyph at the
+screen level, one still frame at the text level. It does not use the
+animation of the Kitty protocol (`term.animate`, in the advanced part of
+`term`): Ghostty does not have it, and shipped programs keep to what Ghostty
+does.
+
+```
+for (way in 0..4) {
+    ui.sprite(c, "spin${way}", {glyph: ["-", "\\", "|", "/"][way], columns: 1,
+        pixels: spinnerPixels(way), width: 16, height: 16})    # pixels at the graphics level
+}
+var spin = ui.animation(["spin0", "spin1", "spin2", "spin3"], {fps: 8})
+fn draw(full) { ui.putSprite(c, "main", 0, 0, ui.frameOf(spin)) }
+ui.run({canvas: c, fps: 30, draw: draw, key: key, animations: [spin]})
+```
+
+`ui.animation(frames, {fps, loop})` is a value over time: the frames can be
+anything (sprite names, text). `ui.advance(a, seconds)` lets time pass and
+`ui.frameOf(a)` is the frame to show now. `ui.run` advances the animations in
+its `animations` list by `1 / fps` at each tick: a fixed step, whatever the
+speed of the drawing. An animation with `loop: false` stops on its last frame
+and has `done: true`.
+
+Outside a full screen there is `ui.spinner(text)`: call it in the loop of the
+work and it shows a frame of the moment on the current line; `ui.spinner(text,
+{done: true})` ends it with a check mark. At the text level it writes `text...`
+once and `text: done` at the end: no animation, one line each.
+
+```
+for (file in files) {
+    ui.spinner("Checking ${file}")
+    check(file)
+}
+ui.spinner("Checking", {done: "all good"})
+```
 
 ## A program written once
 
@@ -193,6 +306,7 @@ ui.run({canvas: c, draw: draw, key: key, text: fn() {
 
 ## What is not there
 
-- Mouse input. Ghostty reports it, but `term.readKey` does not decode it yet.
-- Animated pictures and relative placements: Ghostty does not have them, so
-  shipped programs do not use them (`tests/ghostty.py`).
+- Mouse pixel coordinates, and the mouse at the text level.
+- Animated pictures and relative placements of the Kitty protocol: Ghostty does
+  not have them, so shipped programs do not use them (`tests/ghostty.py`); the
+  animation above does the same in the toolkit.

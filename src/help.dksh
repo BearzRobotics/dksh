@@ -8,7 +8,9 @@
 # previous and the next category, and / searches the topics. In the page, the keys of `less` scroll
 # it, / and ? search it, and n and N go to the next and the previous match.
 # In a search line every character is text; Enter searches, and Esc, Ctrl-G or
-# Ctrl-C cancel it and stay in the help. Outside it, q and Esc leave.
+# Ctrl-C cancel it and stay in the help. Outside it, q and Esc leave. With a
+# mouse: the wheel scrolls the pane it is over, a click shows a topic or a
+# heading, a double click reads it.
 
 # The topics under their headings, a heading only where something is under it.
 # Every topic gets the "label" it is shown by.
@@ -101,6 +103,10 @@ fn browse(topics, start) {
     var anchor = null
     var redraw = false
     var page = {scroll: 0, lines: 0, rows: 0, line: 0, hits: [], matches: 0}
+    # where the list and the page are, for the mouse
+    var listRect = null
+    var pageRect = null
+    var clicks = ui.clicks()
 
     # The screen: the frames when `full`, then the list, the page, the status.
     fn draw(full) {
@@ -114,6 +120,8 @@ fn browse(topics, start) {
             ui.box({x: side, y: 1, width: size.columns - side, height: height})
             redraw = false
         }
+        listRect = {x: 1, y: 2, width: side - 2, height: height - 2}
+        pageRect = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2}
         var list = ui.list({x: 1, y: 2, width: side - 2, height: height - 2,
             items: names, selected: at, scroll: listTop, focused: !inText})
         listTop = list.scroll
@@ -227,5 +235,33 @@ fn browse(topics, start) {
         return null
     }
 
-    ui.run({draw: draw, key: key, resize: size => { anchor = page.line }})
+    # The mouse: the wheel scrolls the pane it is over; a click on a topic or
+    # a heading shows it (a double click reads it), a click on the page reads.
+    fn mouse(event) {
+        if (event.action == "wheel-up" || event.action == "wheel-down") {
+            var way = event.action == "wheel-up" ? -3 : 3
+            if (ui.hit(listRect, event.x, event.y) || (!inText && !ui.hit(pageRect, event.x, event.y))) {
+                if (len(shown) > 0) {
+                    at = math.max(0, math.min(len(shown) - 1, at + way))
+                    textTop = 0
+                }
+            } else {
+                textTop = math.max(0, textTop + way)
+            }
+            return null
+        }
+        if (event.action != "press" || event.button != "left") { return null }
+        var count = clicks.feed(event)
+        var row = ui.rowAt(listRect, listTop, event.x, event.y)
+        if (row != null && row < len(shown)) {
+            if (at != row) { textTop = 0 }
+            at = row
+            inText = count == 2
+        } else if (ui.hit(pageRect, event.x, event.y)) {
+            inText = true
+        }
+        return null
+    }
+
+    ui.run({draw: draw, key: key, mouse: mouse, resize: size => { anchor = page.line }})
 }

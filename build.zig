@@ -63,6 +63,7 @@ pub fn build(b: *std.Build) void {
     }
     b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
     b.installDirectory(.{ .source_dir = b.path("examples/pacman"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/pacman" });
+    b.installDirectory(.{ .source_dir = b.path("examples/ui-mouse"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/ui-mouse" });
 
     const run = b.addRunArtifact(exe);
     b.step("run", "Build and run dksh").dependOn(&run.step);

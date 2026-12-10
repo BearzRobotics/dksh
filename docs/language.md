@@ -2448,7 +2448,11 @@ terminal can do, `ui.level(opts.level)` handles the standard `--level=` option,
 `ui.split`, `ui.center` and `ui.margin` lay out rects. The canvas is
 `ui.canvas`, `ui.layer`, `ui.dropLayer`, `ui.clearLayer`, `ui.put`, `ui.fill`,
 `ui.frame`, `ui.sprite`, `ui.putSprite`, `ui.flush`, `ui.redraw`, `ui.fit`,
-`ui.lines` and `ui.stats`; `ui.run` is its loop. `ui.plain`, `ui.wrap`,
+`ui.lines` and `ui.stats`; `ui.run` is its loop (with `mouse`, `hover` and
+`animations`). The mouse: `term.mouse` asks for it, `term.readKey` gives each
+report as a map, and `ui.hit`, `ui.rowAt`, `ui.clicks` and `ui.drag` find what
+was clicked, count double clicks and follow drags. Animation: `ui.animation`,
+`ui.advance`, `ui.frameOf` and `ui.spinner`. `ui.plain`, `ui.wrap`,
 `ui.active`, `ui.textLevel` and the screen halves of the widgets (`ui.drawBox`,
 `ui.drawLabel`, `ui.drawText`, `ui.drawList`, `ui.drawStatus`,
 `ui.drawProgress`) are what the widgets are made of. For pictures `term.placeImage`, `term.deleteImage`, `term.deleteImages`,

@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The mouse in `ui`: finding what a click is over, counting clicks and
+# following a drag. The events themselves come from term.readKey (or the
+# `mouse` function of ui.run) once the mouse was asked for with term.mouse:
+#
+#   {type: "mouse", action, button, x, y, mods}
+#
+#   action  "press", "release", "drag" (moving with a button down), "move"
+#           (moving with none: only with ui.run's `hover`), "wheel-up",
+#           "wheel-down", "wheel-left", "wheel-right"
+#   button  "left", "middle", "right" or "none"
+#   x, y    the cell, counted from 0 like the rects of ui
+#   mods    an array of "shift", "alt", "ctrl"
+#
+# Part of the standard library of `ui`, written in dksh and built into the
+# shell: copy it and edit it if you want other behavior.
+
+# ui.hit(rect, x, y): is the cell (x, y) inside the rect {x, y, width,
+# height}? A null rect is the whole screen.
+fn uiHit(rect, x, y) {
+    if (rect == null) { return true }
+    return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
+}
+
+# ui.rowAt(rect, scroll, x, y): which item of a list drawn in `rect` from item
+# `scroll` is under the cell (x, y); null when the cell is outside the rect.
+# The caller checks that the item exists.
+fn uiRowAt(rect, scroll, x, y) {
+    if (!uiHit(rect, x, y)) { return null }
+    return scroll + y - rect.y
+}
+
+fn isMouse(event) {
+    return type(event) == "map" && event.type == "mouse"
+}
+
+# ui.clicks({interval}): counts clicks in a row. `feed(event)` takes each
+# event: for a press of the left button it answers 1, 2 (a double click), 3...
+# when the same cell was pressed again within `interval` seconds (0.4); for
+# any other event it answers null.
+#
+#   var clicks = ui.clicks()
+#   if (clicks.feed(event) == 2) { open(item) }
+fn uiClicks(settings = {}) {
+    checkKeys("ui.clicks", settings, ["interval"])
+    var interval = settings.interval orelse 0.4
+    if (type(interval) != "int" && type(interval) != "float") {
+        error("ui.clicks: the interval is a number of seconds, got ${type(interval)}")
+    }
+    var last = {at: null, x: -1, y: -1, count: 0}
+    fn feed(event) {
+        if (!isMouse(event) || event.action != "press" || event.button != "left") { return null }
+        var now = time.now()
+        var again = last.at != null && now - last.at <= interval && event.x == last.x && event.y == last.y
+        last.count = again ? last.count + 1 : 1
+        last.at = now
+        last.x = event.x
+        last.y = event.y
+        return last.count
+    }
+    return {feed: feed}
+}
+
+# ui.drag(): follows a drag with the left button. `feed(event)` answers null
+# for what is no part of a drag, and else
+#
+#   {state: "start" | "move" | "end", x, y, fromX, fromY, dx, dy}
+#
+# where (fromX, fromY) is where the button went down and dx, dy are the
+# distance from there. The terminal must report drags (term.mouse(true) does).
+fn uiDrag() {
+    var from = null
+    fn shape(state, event) {
+        return {state: state, x: event.x, y: event.y, fromX: from.x, fromY: from.y,
+            dx: event.x - from.x, dy: event.y - from.y}
+    }
+    fn feed(event) {
+        if (!isMouse(event) || event.button != "left") { return null }
+        if (event.action == "press") {
+            from = {x: event.x, y: event.y}
+            return shape("start", event)
+        }
+        if (from == null) { return null }
+        if (event.action == "drag") { return shape("move", event) }
+        if (event.action == "release") {
+            var done = shape("end", event)
+            from = null
+            return done
+        }
+        return null
+    }
+    return {feed: feed}
+}

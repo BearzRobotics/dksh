@@ -1,0 +1,191 @@
+#!/usr/bin/env dksh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Paint, in dksh: a grid you color with the mouse or the keyboard, with a
+# spinner that turns by itself. Run it as
+#     dksh examples/ui-mouse/mouse.dksh [--level=graphics|screen|text]
+#
+# It is written once against the ui toolkit (docs/ui-toolkit.md) and shows the
+# three things a program needs beyond drawing: the mouse (ui.run's `mouse`,
+# ui.hit, ui.clicks), animation (ui.animation: a picture that turns where the
+# terminal shows pictures, a character elsewhere) and keys that do everything
+# the mouse does. A terminal that reports no mouse, and the text level, only
+# lose the mouse. It needs 52 columns and 18 rows.
+const opts = cli.parse({
+    level: {default: "", help: "draw with at most this level: graphics, screen or text"},
+}, {about: "Paint.\n\nMouse: the left button paints (drag too), the right erases, the wheel changes\nthe color, a click on a swatch picks it, a double click fills the row.\nKeys: arrows move, space paints, x erases, [ ] or 1 to 8 choose the color,\nf fills the row, c clears, q or Esc quits."})
+
+const COLS = 24                 # the grid, in cells; a cell is two columns wide
+const ROWS = 10
+const GX = 2                    # where the grid is on the screen
+const GY = 2
+const PY = GY + ROWS + 1        # the swatches
+const COLORS = [196, 208, 226, 46, 51, 21, 201, 255]
+
+# The pixels of one frame of the spinner: a bar through the middle that turns.
+# `way` is 0 to 3: straight, and a quarter, a half and three quarters round.
+fn octal(v) {
+    return "\\${v / 64}${(v / 8) % 8}${v % 8}"
+}
+
+fn spinnerPixels(way) {
+    var dx = [1, 1, 0, 1][way]
+    var dy = [0, 1, 1, -1][way]
+    var parts = []
+    for (py in 0..16) {
+        for (px in 0..16) {
+            # twice the distance from the middle, so that it stays whole
+            var u = 2 * px - 15
+            var v = 2 * py - 15
+            var near = math.abs(u * dy - v * dx) <= (dx != 0 && dy != 0 ? 4 : 3) && u * u + v * v <= 196
+            push(parts, near ? octal(255) + octal(200) + octal(40) + octal(255) : octal(0) + octal(0) + octal(0) + octal(0))
+        }
+    }
+    var escapes = join(parts, "")
+    return $(printf $escapes)
+}
+
+fn defineSprites(c) {
+    ui.sprite(c, "empty", {glyph: " .", fg: 238, bg: 234, columns: 2})
+    for (i in 0..len(COLORS)) {
+        ui.sprite(c, "color${i}", {glyph: "  ", bg: COLORS[i], columns: 2})
+    }
+    var glyphs = ["--", "\\ ", "| ", "/ "]
+    for (way in 0..4) {
+        var look = {glyph: glyphs[way], fg: 220, bg: 0, columns: 2}
+        if (c.level == "graphics") {
+            look.pixels = spinnerPixels(way)
+            look.width = 16
+            look.height = 16
+        }
+        ui.sprite(c, "spin${way}", look)
+    }
+}
+
+var c = ui.canvas({level: ui.level(opts.level)})
+defineSprites(c)
+ui.layer(c, "title", {x: 0, y: 0, width: 80, height: 1, z: 1})
+ui.layer(c, "grid", {x: GX, y: GY, width: COLS * 2, height: ROWS, z: 1})
+ui.layer(c, "cursor", {x: GX, y: GY, width: COLS * 2, height: ROWS, z: 2})
+ui.layer(c, "palette", {x: GX, y: PY, width: 8 * 3, height: 2, z: 1})
+ui.layer(c, "help", {x: 0, y: PY + 3, width: 80, height: 2, z: 1})
+ui.layer(c, "spin", {x: GX + COLS * 2 - 2, y: 0, width: 2, height: 1, z: 1})
+
+var grid = []
+for (y in 0..ROWS) {
+    var row = []
+    for (x in 0..COLS) { push(row, -1) }
+    push(grid, row)
+}
+var color = 0
+var cx = COLS / 2
+var cy = ROWS / 2
+var dirty = true
+var note = ""
+var clicks = ui.clicks()
+var spinner = ui.animation(["spin0", "spin1", "spin2", "spin3"], {fps: 8})
+
+fn paint(x, y, value) {
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS || grid[y][x] == value) { return }
+    grid[y][x] = value
+    dirty = true
+}
+
+# The cells on the way from one cell to another. A program that is slow to draw
+# hears only the last place of a run of drags, so a line is drawn between the
+# places it does hear.
+fn paintLine(x0, y0, x1, y1, value) {
+    var steps = math.max(math.abs(x1 - x0), math.abs(y1 - y0))
+    for (i in 0..steps + 1) {
+        var along = steps == 0 ? 0.0 : float(i) / steps
+        paint(int(math.round(x0 + (x1 - x0) * along)), int(math.round(y0 + (y1 - y0) * along)), value)
+    }
+}
+
+fn fillRow(y, value) {
+    for (x in 0..COLS) { paint(x, y, value) }
+}
+
+fn pick(i) {
+    color = (i + len(COLORS)) % len(COLORS)
+}
+
+fn draw(full) {
+    if (dirty || full) {
+        for (y in 0..ROWS) {
+            for (x in 0..COLS) {
+                var at = grid[y][x]
+                ui.putSprite(c, "grid", x * 2, y, at < 0 ? "empty" : "color${at}")
+            }
+        }
+        dirty = false
+    }
+    ui.clearLayer(c, "cursor")
+    ui.put(c, "cursor", cx * 2, cy, "[]", {fg: 15, bg: 0, bold: true})
+    ui.clearLayer(c, "title")
+    ui.put(c, "title", GX, 0, "paint", {bold: true})
+    ui.clearLayer(c, "spin")
+    ui.putSprite(c, "spin", 0, 0, ui.frameOf(spinner))
+    ui.clearLayer(c, "palette")
+    for (i in 0..len(COLORS)) {
+        ui.putSprite(c, "palette", i * 3, 0, "color${i}")
+    }
+    ui.put(c, "palette", color * 3, 1, "^^", {fg: 15, bold: true})
+    ui.clearLayer(c, "help")
+    ui.put(c, "help", GX, 0, note != "" ? note : "color ${color + 1}   arrows move, space paints, x erases, q quits", {dim: true})
+    ui.put(c, "help", GX, 1, "mouse: left paints, right erases, wheel colors, double click fills", {dim: true})
+}
+
+# the cell of the grid under a place on the screen, or null
+fn cellAt(x, y) {
+    if (!ui.hit({x: GX, y: GY, width: COLS * 2, height: ROWS}, x, y)) { return null }
+    return {x: (x - GX) / 2, y: y - GY}
+}
+
+fn key(name) {
+    note = ""
+    if (name == "q" || name == "escape") { return "quit" }
+    if (name == "left" || name == "h") { cx = math.max(cx - 1, 0) }
+    if (name == "right" || name == "l") { cx = math.min(cx + 1, COLS - 1) }
+    if (name == "up" || name == "k") { cy = math.max(cy - 1, 0) }
+    if (name == "down" || name == "j") { cy = math.min(cy + 1, ROWS - 1) }
+    if (name == " ") { paint(cx, cy, color) }
+    if (name == "x") { paint(cx, cy, -1) }
+    if (name == "f") { fillRow(cy, color) }
+    if (name == "[") { pick(color - 1) }
+    if (name == "]") { pick(color + 1) }
+    if (name == "c") {
+        for (y in 0..ROWS) { fillRow(y, -1) }
+    }
+    if (regex("^[1-8]$").test(name)) { pick(int(name) - 1) }
+    return null
+}
+
+fn mouse(event) {
+    if (event.action == "wheel-up") { pick(color - 1) }
+    if (event.action == "wheel-down") { pick(color + 1) }
+    if (event.action == "press" || event.action == "drag") {
+        var at = cellAt(event.x, event.y)
+        if (at != null && event.button != "none") {
+            var value = event.button == "right" ? -1 : color
+            var count = event.action == "press" ? clicks.feed(event) : null
+            note = ""
+            if (event.button == "left" && count == 2) {
+                fillRow(at.y, color)
+                note = "filled row ${at.y + 1}"
+            } else if (event.action == "drag") {
+                paintLine(cx, cy, at.x, at.y, value)
+            } else {
+                paint(at.x, at.y, value)
+            }
+            cx = at.x
+            cy = at.y
+        } else if (event.action == "press" && event.button == "left") {
+            for (i in 0..len(COLORS)) {
+                if (ui.hit({x: GX + i * 3, y: PY, width: 2, height: 1}, event.x, event.y)) { pick(i) }
+            }
+        }
+    }
+    return null
+}
+
+ui.run({canvas: c, fps: 12, draw: draw, key: key, mouse: mouse, animations: [spinner]})

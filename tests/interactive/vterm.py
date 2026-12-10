@@ -25,6 +25,7 @@ class Screen:
         self.pen = frozenset()  # the styles in force: "bold", "reverse", ("fg", 32)...
         self.main_pens = self.blank_pens()
         self.alt_pens = None
+        self.private = {}  # private modes (CSI ? n h / l) and whether each is on
 
     def blank(self):
         return [[" "] * self.cols for _ in range(self.rows)]
@@ -102,6 +103,9 @@ class Screen:
         nums = [int(p) if p.isdigit() else 0 for p in params.lstrip("?").split(";")] if params else []
         n = nums[0] if nums else 0
         if params.startswith("?"):
+            if final in "hl":
+                for mode in nums:
+                    self.private[mode] = final == "h"
             if n == 1049:
                 if final == "h":
                     self.saved = (self.x, self.y)
@@ -179,6 +183,7 @@ class Terminal:
         if (rows, cols) != (self.screen.rows, self.screen.cols):
             old = self.screen
             self.screen = Screen(rows, cols)
+            self.screen.private = old.private
             if old.alt is not None:
                 self.screen.alt = self.screen.blank()
                 self.screen.alt_pens = self.screen.blank_pens()
@@ -292,6 +297,19 @@ class Terminal:
             if time.time() > end:
                 return False
             self.pump(0.05)
+
+    def mouse_modes(self):
+        """The mouse reporting modes the program has on: 1000, 1002, 1003, 1006."""
+        return [m for m in (1000, 1002, 1003, 1006) if self.screen.private.get(m)]
+
+    def find(self, text, columns=None):
+        """(column, row) of `text` on the screen, counted from 0; None if absent.
+        With `columns`, only the first so many columns are searched."""
+        for y, row in enumerate(self.screen.cells):
+            x = "".join(row[:columns]).find(text)
+            if x >= 0:
+                return x, y
+        return None
 
     def modes(self):
         """(canonical, echo) of the pty as the program left it."""

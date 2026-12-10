@@ -1066,6 +1066,7 @@ const group_defs = [_]GroupDef{
         native("term.cursor", 1, 1, screen.cursor),
         native("term.screen", 1, 1, screen.screenOf),
         native("term.readKey", 0, 2, screen.readKey),
+        native("term.mouse", 1, 1, screen.mouse),
         native("term.hasGraphics", 0, 0, graphics.hasGraphics),
         native("term.level", 0, 0, graphics.termLevel),
         native("term.image", 1, 2, graphics.image),

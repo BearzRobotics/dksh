@@ -16,7 +16,7 @@ fn uiLevel(want = "") {
     return order[math.min(have, asked)]
 }
 
-const RUN_KEYS = ["canvas", "fps", "start", "draw", "key", "tick", "resize", "text"]
+const RUN_KEYS = ["canvas", "fps", "start", "draw", "key", "tick", "resize", "text", "mouse", "hover", "animations"]
 
 # ui.run(app): run a program. `app` is a map of the parts it has:
 #
@@ -30,6 +30,14 @@ const RUN_KEYS = ["canvas", "fps", "start", "draw", "key", "tick", "resize", "te
 #   tick    fn(): called `fps` times a second
 #   fps     how often tick is called; without it the program waits for keys
 #   resize  fn(size): the terminal changed size (before the redraw)
+#   mouse   fn(event): the mouse did something (see ui/mouse.dksh for the
+#           event); its presence asks the terminal to report the mouse, and
+#           it answers "quit" like `key`. A run of movements arrives as the
+#           last of them. Without a mouse (the text level, a terminal that
+#           does not report it) it is never called, so a program keeps
+#           keyboard keys for everything.
+#   hover   true: `mouse` hears movements with no button down as well
+#   animations  an array of ui.animation(...): moved on by 1 / fps at each tick
 #   text    fn(): what to do at the text level, where there is no screen at
 #           all. Without it, `draw` is called once and the canvas is printed
 #           as plain lines.
@@ -40,6 +48,12 @@ fn uiRun(app) {
         if (indexOf(RUN_KEYS, k) == null) {
             error("ui.run: unknown setting `${k}`")
         }
+    }
+    if (app.animations != null && type(app.animations) != "array") {
+        error("ui.run: `animations` is an array of ui.animation(...)")
+    }
+    if (len(app.animations orelse []) > 0 && !(app.fps != null && app.fps > 0)) {
+        error("ui.run: `animations` need `fps`, how often to move them on")
     }
     if (ui.textLevel()) {
         if (app.text != null) { return app.text() }
@@ -53,7 +67,18 @@ fn uiRun(app) {
     var result = null
     var canvas = app.canvas
     var step = app.fps != null && app.fps > 0 ? 1.0 / app.fps : 0.0
+    var animations = app.animations orelse []
+    var queued = null
+    fn ended(answer) {
+        if (answer == "quit") { return true }
+        if (type(answer) == "map" && answer.quit != null) {
+            result = answer.quit
+            return true
+        }
+        return false
+    }
     term.screen(fn() {
+        if (app.mouse != null) { term.mouse(app.hover == true ? "motion" : true) }
         if (canvas != null) { ui.redraw(canvas) }
         if (app.start != null) { app.start() }
         var full = true
@@ -62,7 +87,11 @@ fn uiRun(app) {
             if (app.draw != null) { app.draw(full) }
             if (canvas != null) { ui.flush(canvas) }
             full = false
-            var key = term.readKey(step > 0 ? math.max(next - time.now(), 0.0) : null)
+            var key = queued
+            queued = null
+            if (key == null) {
+                key = term.readKey(step > 0 ? math.max(next - time.now(), 0.0) : null)
+            }
             if (key == "resize") {
                 if (canvas != null) {
                     ui.fit(canvas)
@@ -75,15 +104,26 @@ fn uiRun(app) {
                 continue
             }
             if (key == "eof") { break }
-            if (key != null && app.key != null) {
-                var answer = app.key(key)
-                if (answer == "quit") { break }
-                if (type(answer) == "map" && answer.quit != null) {
-                    result = answer.quit
-                    break
+            if (type(key) == "map") {
+                if (key.action == "move" || key.action == "drag") {
+                    # a program that is slow to draw would fall behind the
+                    # mouse: it hears the last place of a run of movements
+                    while (true) {
+                        var more = term.readKey(0)
+                        if (type(more) == "map" && (more.action == "move" || more.action == "drag")) {
+                            key = more
+                        } else {
+                            queued = more
+                            break
+                        }
+                    }
                 }
+                if (app.mouse != null && ended(app.mouse(key))) { break }
+            } else if (key != null && app.key != null) {
+                if (ended(app.key(key))) { break }
             }
             if (step > 0 && time.now() >= next) {
+                for (a in animations) { ui.advance(a, step) }
                 if (app.tick != null) { app.tick() }
                 next += step
                 # after a long pause do not run all the missed ticks

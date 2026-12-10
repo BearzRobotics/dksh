@@ -63,7 +63,7 @@ pub fn caps(ip: *Interp, args: []const Value, span: Span) Error!Value {
     }
     m.put("unicode", str(if (utf8) "unicode" else "ascii"));
     m.put("pictures", .{ .bool_ = std.mem.eql(u8, level, "graphics") });
-    m.put("mouse", .{ .bool_ = false });
+    m.put("mouse", .{ .bool_ = !std.mem.eql(u8, level, "text") and terminfo.canMouse() });
     m.put("size", try screen.size(ip, &.{}, span));
     return .{ .map = m };
 }
@@ -108,6 +108,8 @@ const sources = [_]struct { name: []const u8, text: []const u8 }{
     .{ .name = "ui/layout.dksh", .text = @embedFile("ui/layout.dksh") },
     .{ .name = "ui/canvas.dksh", .text = @embedFile("ui/canvas.dksh") },
     .{ .name = "ui/app.dksh", .text = @embedFile("ui/app.dksh") },
+    .{ .name = "ui/mouse.dksh", .text = @embedFile("ui/mouse.dksh") },
+    .{ .name = "ui/anim.dksh", .text = @embedFile("ui/anim.dksh") },
 };
 
 var library: ?*value.Env = null;
@@ -207,4 +209,12 @@ pub const natives = [_]value.Native{
     scripted("margin"),
     scripted("level"),
     scripted("run"),
+    scripted("hit"),
+    scripted("rowAt"),
+    scripted("clicks"),
+    scripted("drag"),
+    scripted("animation"),
+    scripted("advance"),
+    scripted("frameOf"),
+    scripted("spinner"),
 };

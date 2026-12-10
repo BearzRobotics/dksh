@@ -229,6 +229,46 @@ pub fn screenOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return result;
 }
 
+/// `term.mouse(mode)`: ask the terminal to report the mouse, inside a screen.
+/// true or "drag": presses, releases and drags; "motion": every movement too;
+/// false: stop. The reports come from `term.readKey` as maps.
+pub fn mouse(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const mode: u8 = switch (args[0]) {
+        .bool_ => |b| if (b) 1 else 0,
+        .str => |name| if (std.mem.eql(u8, name, "drag")) 1 else if (std.mem.eql(u8, name, "motion")) 2 else return ip.raise(span, "term.mouse: the mode is true, false, \"drag\" or \"motion\", not \"{s}\"", .{name}),
+        else => return ip.raise(span, "term.mouse needs true, false, \"drag\" or \"motion\", got {s}", .{args[0].typeName()}),
+    };
+    return switch (term.setMouse(mode)) {
+        .no_screen => ip.raise(span, "term.mouse needs a screen: call it inside term.screen or ui.run", .{}),
+        .refused => .{ .bool_ = false },
+        .asked => .{ .bool_ = true },
+    };
+}
+
+fn mouseEvent(m: term.Mouse) Value {
+    const e = Value.newMap();
+    e.put("type", str("mouse"));
+    e.put("action", str(switch (m.action) {
+        .press => "press",
+        .release => "release",
+        .drag => "drag",
+        .move => "move",
+        .wheel_up => "wheel-up",
+        .wheel_down => "wheel-down",
+        .wheel_left => "wheel-left",
+        .wheel_right => "wheel-right",
+    }));
+    e.put("button", str(@tagName(m.button)));
+    e.put("x", .{ .int = m.x });
+    e.put("y", .{ .int = m.y });
+    const mods = Value.newArray();
+    if (m.shift) mods.items.append(mem.gpa, str("shift")) catch @panic("out of memory");
+    if (m.alt) mods.items.append(mem.gpa, str("alt")) catch @panic("out of memory");
+    if (m.ctrl) mods.items.append(mem.gpa, str("ctrl")) catch @panic("out of memory");
+    e.put("mods", .{ .array = mods });
+    return .{ .map = e };
+}
+
 pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
     var timeout: i64 = -1;
     if (args.len > 0 and args[0] != .null_) {
@@ -250,6 +290,7 @@ pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
     while (true) {
         switch (term.readKey(left, !ip.in_trap)) {
             .key => |k| return str(k),
+            .mouse => |m| return mouseEvent(m),
             .timeout => return .null_,
             .eof => return str("eof"),
             .interrupt => {

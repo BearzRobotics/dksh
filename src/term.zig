@@ -33,6 +33,12 @@ var paused: bool = false;
 var interrupted: bool = false;
 var redraw: bool = false;
 var seen_size: Size = .{};
+/// Mouse reporting asked for: 0 off, 1 presses, releases and drags, 2 every
+/// movement too. Only a screen can have it; it is put back with the screen.
+var mouse_mode: u8 = 0;
+/// What it was when each screen opened, so a screen that asked for the mouse
+/// gives it back as it found it (a menu inside a program that has it).
+var mouse_saved: [16]u8 = @splat(0);
 
 const handled = [_]linux.SIG{ .INT, .QUIT, .TERM, .HUP, .PIPE, .ALRM, .USR1, .USR2, .TSTP, .CONT };
 var previous: [handled.len]linux.Sigaction = undefined;
@@ -60,15 +66,58 @@ fn setModes(t: linux.termios) void {
     _ = linux.tcsetattr(tty_in, .NOW, &copy);
 }
 
+const mouse_off = "\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l";
+
+fn mouseOn(mode: u8) []const u8 {
+    return switch (mode) {
+        1 => "\x1b[?1000h\x1b[?1002h\x1b[?1006h",
+        2 => "\x1b[?1000h\x1b[?1003h\x1b[?1006h",
+        else => "",
+    };
+}
+
 /// Put the terminal as it was, keeping the session open.
 fn putBack() void {
-    if (screens > 0) sys.write(tty_out, leave_screen);
+    if (screens > 0) {
+        // The mouse first: a terminal must not go on sending reports that the
+        // shell would read as typing.
+        if (mouse_mode != 0) sys.write(tty_out, mouse_off);
+        sys.write(tty_out, leave_screen);
+    }
     setModes(original);
 }
 
 fn setUpAgain() void {
     setModes(sessionModes());
-    if (screens > 0) sys.write(tty_out, enter_screen);
+    if (screens > 0) {
+        sys.write(tty_out, enter_screen);
+        if (mouse_mode != 0) sys.write(tty_out, mouseOn(mouse_mode));
+    }
+}
+
+/// Ask for the mouse mode now (writing only what changes).
+fn applyMouse(mode: u8) void {
+    if (mode == mouse_mode) return;
+    if (!paused) {
+        if (mouse_mode != 0) sys.write(tty_out, mouse_off);
+        if (mode != 0) sys.write(tty_out, mouseOn(mode));
+    }
+    mouse_mode = mode;
+}
+
+pub const MouseAsk = enum { no_screen, refused, asked };
+
+/// term.mouse. Without a screen nothing is changed; a terminal that cannot
+/// report the mouse is not asked.
+pub fn setMouse(mode: u8) MouseAsk {
+    if (!inScreen()) return .no_screen;
+    if (mode != 0 and !terminfo.mouseAllowed()) return .refused;
+    applyMouse(mode);
+    return .asked;
+}
+
+pub fn mouseWanted() u8 {
+    return mouse_mode;
 }
 
 fn onSignal(sig: linux.SIG) callconv(.c) void {
@@ -172,6 +221,7 @@ pub fn begin(screen: bool, interactive: bool) bool {
         depth = 0;
         screens = 0;
         paused = false;
+        mouse_mode = 0;
     }
     if (screen and (!sys.isatty(1) or !terminfo.drawable())) return false;
     if (depth == 0) {
@@ -188,6 +238,7 @@ pub fn begin(screen: bool, interactive: bool) bool {
     }
     depth += 1;
     if (screen) {
+        if (screens < mouse_saved.len) mouse_saved[screens] = mouse_mode;
         screens += 1;
         if (screens == 1) {
             enter_screen = terminfo.enterScreen();
@@ -202,6 +253,8 @@ pub fn begin(screen: bool, interactive: bool) bool {
 pub fn end(screen: bool) void {
     if (depth == 0 or owner != linux.getpid()) return;
     if (screen and screens > 0) {
+        // The mouse as the screen found it, before the screen is left.
+        applyMouse(if (screens == 1) 0 else if (screens <= mouse_saved.len) mouse_saved[screens - 1] else mouse_mode);
         if (screens == 1) {
             deleteImagesFrom(image_mark);
             sys.write(tty_out, leave_screen);
@@ -231,6 +284,7 @@ pub fn restoreNow() void {
     depth = 0;
     screens = 0;
     paused = false;
+    mouse_mode = 0;
 }
 
 /// Give the terminal back for a while (the debugger).
@@ -251,13 +305,20 @@ pub fn unpause() void {
 pub fn lineModes() void {
     if (!open() or paused) return;
     setModes(original);
-    if (screens > 0) sys.write(tty_out, terminfo.showCursor());
+    if (screens > 0) {
+        sys.write(tty_out, terminfo.showCursor());
+        // Reports would be typed into the line.
+        if (mouse_mode != 0) sys.write(tty_out, mouse_off);
+    }
 }
 
 pub fn keyModes() void {
     if (!open() or paused) return;
     setModes(sessionModes());
-    if (screens > 0) sys.write(tty_out, terminfo.hideCursor());
+    if (screens > 0) {
+        sys.write(tty_out, terminfo.hideCursor());
+        if (mouse_mode != 0) sys.write(tty_out, mouseOn(mouse_mode));
+    }
 }
 
 pub fn inScreen() bool {
@@ -349,9 +410,121 @@ pub fn milliseconds() i64 {
     return @as(i64, ts.sec) * 1000 + @divTrunc(@as(i64, ts.nsec), 1_000_000);
 }
 
+// ============================================================ the mouse
+
+pub const Action = enum { press, release, drag, move, wheel_up, wheel_down, wheel_left, wheel_right };
+pub const Button = enum { left, middle, right, none };
+
+/// One report of the mouse (SGR mode 1006).
+pub const Mouse = struct {
+    action: Action,
+    button: Button,
+    /// The cell, counted from 0 like every rectangle of the toolkit.
+    x: u32,
+    y: u32,
+    shift: bool = false,
+    alt: bool = false,
+    ctrl: bool = false,
+};
+
+fn digits(text: []const u8) ?u32 {
+    if (text.len == 0 or text.len > 6) return null;
+    var n: u32 = 0;
+    for (text) |c| {
+        if (c < '0' or c > '9') return null;
+        n = n * 10 + (c - '0');
+    }
+    return n;
+}
+
+/// The report `ESC [ < PARAMS FINAL` says, with PARAMS as `button;column;row`
+/// and FINAL `M` (press, motion, wheel) or `m` (release). Null for anything
+/// else, so a garbled report is dropped and never taken for typing.
+pub fn parseMouse(params: []const u8, final: u8) ?Mouse {
+    if (final != 'M' and final != 'm') return null;
+    var it = std.mem.splitScalar(u8, params, ';');
+    const code = digits(it.next() orelse return null) orelse return null;
+    const column = digits(it.next() orelse return null) orelse return null;
+    const row = digits(it.next() orelse return null) orelse return null;
+    if (it.next() != null) return null;
+    if (column == 0 or row == 0 or column > 65535 or row > 65535 or code > 127) return null;
+    var m: Mouse = .{
+        .action = .press,
+        .button = .none,
+        .x = column - 1,
+        .y = row - 1,
+        .shift = code & 4 != 0,
+        .alt = code & 8 != 0,
+        .ctrl = code & 16 != 0,
+    };
+    const low = code & 3;
+    if (code & 64 != 0) {
+        m.action = switch (low) {
+            0 => .wheel_up,
+            1 => .wheel_down,
+            2 => .wheel_left,
+            else => .wheel_right,
+        };
+        return m;
+    }
+    m.button = switch (low) {
+        0 => .left,
+        1 => .middle,
+        2 => .right,
+        else => .none,
+    };
+    if (code & 32 != 0) {
+        m.action = if (m.button == .none) .move else .drag;
+    } else if (final == 'm') {
+        m.action = .release;
+    }
+    return m;
+}
+
+/// Set when a report was read; the name of the "key" that stands for it.
+var last_mouse: Mouse = undefined;
+const mouse_key: []const u8 = "\x00mouse";
+
+/// Put bytes back in front of what is to be read next.
+fn unread(bytes: []const u8) void {
+    typed.insertSlice(mem.gpa, typed_at, bytes) catch {};
+}
+
+/// A report that a letter cut short, such as `ESC [ < 0 ; x ; 5 M`, ended at
+/// the letter as far as the escape sequence goes: the rest of it, `;5M`, is
+/// dropped when it is already waiting, and not typed. What follows that stays.
+fn dropRestOfReport() void {
+    var seen: [16]u8 = undefined;
+    var n: usize = 0;
+    while (n < seen.len) {
+        const b = switch (nextByte(0)) {
+            .byte => |b| b,
+            else => break,
+        };
+        seen[n] = b;
+        n += 1;
+        if (b == 'M' or b == 'm') return;
+        if (!(b == ';' or (b >= '0' and b <= '9'))) break;
+    }
+    // It was not the rest of a report: it is typing, and stays.
+    unread(seen[0..n]);
+}
+
+fn mouseKey(params: []const u8, final: u8) ?[]const u8 {
+    // Not asked for: a late or stray report is no key.
+    if (mouse_mode == 0) return null;
+    last_mouse = parseMouse(params, final) orelse {
+        if (final != 'M' and final != 'm' and final >= 'A') dropRestOfReport();
+        return null;
+    };
+    return mouse_key;
+}
+
 pub const Read = union(enum) {
     /// A key by name: a character, or "up", "enter", "ctrl-a"...
     key: []const u8,
+    /// The mouse, only after it was asked for with `setMouse`.
+    mouse: Mouse,
     timeout,
     /// Ctrl-C.
     interrupt,
@@ -387,7 +560,10 @@ pub fn readKey(timeout_ms: i64, traps: bool) Read {
             .signal => continue,
             .eof => return .eof,
         };
-        if (decode(b)) |name| return .{ .key = name };
+        if (decode(b)) |name| {
+            if (name.ptr == mouse_key.ptr) return .{ .mouse = last_mouse };
+            return .{ .key = name };
+        }
     }
 }
 
@@ -476,8 +652,10 @@ fn usualEscape() ?[]const u8 {
         }
     };
     const p = params[0..n];
+    // The mouse, when it was asked for (`ESC [ < b ; x ; y M`).
+    if (p.len > 0 and p[0] == '<') return mouseKey(p[1..], final);
     // Private replies from the terminal are not keys.
-    if (p.len > 0 and (p[0] == '?' or p[0] == '>' or p[0] == '<')) return null;
+    if (p.len > 0 and (p[0] == '?' or p[0] == '>')) return null;
     var it = std.mem.splitScalar(u8, p, ';');
     const first = std.fmt.parseInt(u32, it.first(), 10) catch 1;
     const modifier = std.fmt.parseInt(u32, it.next() orelse "1", 10) catch 1;
@@ -839,4 +1017,31 @@ test "typed keys survive the answers" {
     var got: std.ArrayList(u8) = .empty;
     while (takeTyped()) |b| try got.append(mem.gpa, b);
     try t.expectEqualStrings("abc\x1b[Ad", got.items);
+}
+
+test "an SGR mouse report is read, and a garbled one is not" {
+    const t = std.testing;
+    const press = parseMouse("0;12;5", 'M').?;
+    try t.expectEqual(Action.press, press.action);
+    try t.expectEqual(Button.left, press.button);
+    try t.expectEqual(@as(u32, 11), press.x);
+    try t.expectEqual(@as(u32, 4), press.y);
+    try t.expect(!press.shift and !press.alt and !press.ctrl);
+    try t.expectEqual(Action.release, parseMouse("0;12;5", 'm').?.action);
+    try t.expectEqual(Button.right, parseMouse("2;1;1", 'M').?.button);
+    // 32 is motion with a button held, 35 is motion with none.
+    try t.expectEqual(Action.drag, parseMouse("32;3;3", 'M').?.action);
+    try t.expectEqual(Action.move, parseMouse("35;3;3", 'M').?.action);
+    try t.expectEqual(Button.none, parseMouse("35;3;3", 'M').?.button);
+    try t.expectEqual(Action.wheel_up, parseMouse("64;3;3", 'M').?.action);
+    try t.expectEqual(Action.wheel_down, parseMouse("65;3;3", 'M').?.action);
+    // 4 shift, 8 alt, 16 ctrl.
+    const mods = parseMouse("28;2;2", 'M').?;
+    try t.expect(mods.shift and mods.alt and mods.ctrl);
+    // Garbled: not three numbers, a sign, a zero column, a huge one, a wrong final.
+    for ([_][]const u8{ "", "0", "0;1", "0;1;1;1", "0;x;1", "+0;1;1", "-1;1;1", "0;0;1", "0;1;0", "0;99999;1", "0;1;99999999", "300;1;1", ";;", "0;;1" }) |bad| {
+        try t.expect(parseMouse(bad, 'M') == null);
+    }
+    try t.expect(parseMouse("0;1;1", 'Q') == null);
+    try t.expect(parseMouse("0;1;1", 'H') == null);
 }

@@ -5,7 +5,8 @@
 # returns the chosen command, or null. Type to search (every word must appear;
 # lower case ignores case); Up/Down, PageUp/PageDown, Home/End move; Ctrl-D
 # keeps commands run in this folder, Ctrl-O commands that succeeded; Enter
-# chooses; Esc, Ctrl-G and Ctrl-C leave.
+# chooses; Esc, Ctrl-G and Ctrl-C leave. With a mouse, the wheel moves and a
+# click on a line picks it.
 
 fn holds(text, words) {
     var low = lower(text)
@@ -24,6 +25,7 @@ fn pick(entries, start, here) {
     var chosen = null
     var shown = entries
     var height = 3
+    var listRect = null
 
     fn draw(full) {
         var size = term.size()
@@ -40,6 +42,7 @@ fn pick(entries, start, here) {
         }
         var flags = (folderOnly ? "  [this folder]" : "") + (okOnly ? "  [succeeded]" : "")
         ui.label({y: 1, width: size.columns, text: "search> ${query}${flags}   (${len(shown)} of ${len(entries)})"})
+        listRect = {x: 1, y: 3, width: size.columns - 2, height: height}
         var names = map(shown, e => "${e.ago:5}  ${e.status == null || e.status == 0 ? "  " : "${e.status:2}"}  ${e.command}")
         var list = ui.list({x: 1, y: 3, width: size.columns - 2, height: height,
             items: names, selected: at, scroll: top, focused: true})
@@ -80,6 +83,20 @@ fn pick(entries, start, here) {
         return null
     }
 
-    ui.run({draw: draw, key: key})
+    # The wheel moves three lines; a click on a line picks it.
+    fn mouse(event) {
+        if (event.action == "wheel-up") { at = math.max(0, at - 3) }
+        if (event.action == "wheel-down") { at += 3 }
+        if (event.action == "press" && event.button == "left") {
+            var row = ui.rowAt(listRect, top, event.x, event.y)
+            if (row != null && row < len(shown)) {
+                chosen = shown[row].command
+                return "quit"
+            }
+        }
+        return null
+    }
+
+    ui.run({draw: draw, key: key, mouse: mouse})
     return chosen
 }

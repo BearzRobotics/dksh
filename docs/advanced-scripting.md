@@ -258,6 +258,64 @@ if (i == null) {
 print("chose ${i}")
 ```
 
+### React to a click
+
+Ask for the mouse with a `mouse` function in `ui.run`; it is called with a map
+for each press, release, drag and turn of the wheel, and the terminal is told to
+stop reporting however the program ends. Cells are counted from 0, like every
+rect of `ui`, so `ui.hit` finds what was clicked. Keep keys for everything the
+mouse does: the text level, `TERM=dumb` and the Linux console have no mouse, and
+the program must still work there.
+
+```dksh skip=needs a terminal
+var c = ui.canvas({level: ui.level("")})
+ui.layer(c, "main", {x: 2, y: 1, width: 30, height: 3})
+var button = {x: 2, y: 2, width: 10, height: 1}
+var clicks = ui.clicks()
+var count = 0
+
+fn draw(full) {
+    ui.put(c, "main", 0, 0, "clicked ${count} times", {bold: true})
+    ui.put(c, "main", 0, 1, "[ click me ]", {reverse: true})
+}
+
+fn mouse(event) {
+    if (event.action == "press" && event.button == "left" && ui.hit(button, event.x, event.y)) {
+        count += clicks.feed(event) == 2 ? 10 : 1      # a double click counts ten
+    }
+}
+
+fn key(name) {
+    if (name == " ") { count += 1 }                  # the keyboard does it too
+    if (name == "q" || name == "escape") { return "quit" }
+}
+
+ui.run({canvas: c, draw: draw, key: key, mouse: mouse,
+    text: fn() { print("use a terminal to click") }})
+```
+
+A report is a map, so a click can be tried without a mouse:
+
+```dksh run
+var button = {x: 2, y: 1, width: 10, height: 1}
+var clicks = ui.clicks()
+var press = {type: "mouse", action: "press", button: "left", x: 4, y: 1, mods: []}
+print(ui.hit(button, press.x, press.y))
+print(clicks.feed(press), clicks.feed(press))
+print(ui.hit(button, 20, 1))
+```
+
+```output
+true
+1 2
+false
+```
+
+`ui.drag()` follows the left button (`start`, `move`, `end`), `ui.rowAt` finds
+the item of a list under the pointer, and `ui.run`'s `hover: true` also reports
+movement with no button down. See [the ui toolkit](ui-toolkit.md) and
+`examples/ui-mouse/mouse.dksh`, a small paint program that also animates.
+
 ### Read the lines of a file, or of standard input
 
 `readLines(path)` gives the lines of a file as a list. `readLines()` with no

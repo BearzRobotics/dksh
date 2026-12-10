@@ -57,6 +57,7 @@ pub const Cap = enum(u16) {
     kend = 164,
     kf11 = 216,
     kf12 = 217,
+    kmous = 355,
     setaf = 359,
 };
 
@@ -456,6 +457,29 @@ pub fn colorCount() u32 {
     // Only ANSI color sequences are written.
     if (!std.mem.startsWith(u8, e.get(.setaf), "\x1b[")) return 0;
     return if (e.colors >= 256) 256 else if (e.colors >= 16) 16 else if (e.colors >= 8) 8 else 0;
+}
+
+/// Whether it is worth asking the terminal for the mouse: not `dumb`, not the
+/// Linux console. An unknown terminal is asked; one that cannot ignores it.
+pub fn mouseAllowed() bool {
+    const name = source.envText("TERM");
+    return !(name.len == 0 or std.mem.eql(u8, name, "dumb") or std.mem.startsWith(u8, name, "linux"));
+}
+
+/// Whether the terminal reports the mouse when asked for it (xterm's modes
+/// 1000, 1002, 1003 and 1006, which Ghostty, kitty and xterm have). The Linux
+/// console lists a mouse key but only the gpm daemon reports it, so it does
+/// not count; a terminal that ignores the request is harmless to ask.
+pub fn canMouse() bool {
+    if (!mouseAllowed()) return false;
+    const name = source.envText("TERM");
+    const e = entry() orelse {
+        for ([_][]const u8{ "xterm", "kitty", "ghostty", "foot", "alacritty", "wezterm", "tmux", "screen" }) |known| {
+            if (std.mem.indexOf(u8, name, known) != null) return true;
+        }
+        return false;
+    };
+    return e.get(.kmous).len > 0;
 }
 
 /// The name of the key that sends `sequence`, as the database has it.

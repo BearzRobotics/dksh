@@ -1315,6 +1315,15 @@ between cells (`term.placeImage` with `cellX` and `cellY`). Run
 pause screen back to the game) and quits only from the game itself, the game-over
 screen or a "terminal too small" page; the screen names the keys.
 
+**Paint** (`examples/ui-mouse`, installed to `share/dksh/examples/ui-mouse`) is
+a small program for the mouse and animation: a grid you color with the mouse
+(left paints and drags, right erases, the wheel changes the color, a double
+click fills a row) or the keyboard, and a spinner that turns by itself (a
+picture at `"graphics"`, a character at `"screen"`). Run
+`dksh examples/ui-mouse/mouse.dksh`. The same file works at every level; the
+mouse is a second way to what the keys do, so a terminal without one loses
+nothing.
+
 ## Environment variables
 
 dksh reads these. Anything else is for the programs it starts.
