@@ -1435,22 +1435,32 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 
 ### Built-in commands
 
+Every builtin takes `--help` (and a lone `-h`, where `-h` is not an option), which
+prints the page `help NAME` prints and runs nothing, even in a pipeline. An option a
+builtin does not have is one error for all of them, status 2:
+`NAME: -x: invalid option`, then `NAME: usage: ...` from the same text `help`
+shows, then a line pointing at `help NAME`. Too many or too few operands read
+the same way (`NAME: too many arguments`). `--` ends the options of a builtin
+that takes operands. `echo` and `kill` read what follows them as words and
+signals, so only `--help` is special there. In the shell, `cd -<Tab>` offers
+the options of `cd`, taken from the same text.
+
 | Command | Meaning |
 |---|---|
 | `echo [-neE] [word...]` | write the words with one space between and a newline; `-n` no newline, `-e` reads backslash escapes (`\n \t \e \xHH \uHHHH \0NNN \c`), as in bash |
 | `cd [-L\|-P [-e]] [dir]` | change directory; no argument = `$HOME`; `cd -` = previous; sets `env.PWD`/`OLDPWD`. `-L` (default) keeps symbolic links in the name, `-P` resolves them; `--` ends the options; `$CDPATH` is searched for a relative name; `cd --help` shows the help page |
 | `pwd [-L\|-P]` | print the working directory, links kept (default) or resolved |
-| `exit [n]` | exit with status `n` (default: last status) |
-| `source file` | run a file in the current global scope |
+| `exit [n]` | exit with status `n` (default: last status); `--` ends the options |
+| `source file` | run a file in the current global scope; one file, no more |
 | `set -e` `set +e` `set -x` `set +x` `set -h` `set +h` | stop at a failed command (the default) or go on; trace commands; remember where programs were found (the default) or look every time |
 | `hash`, `hash -r`, `hash NAME`, `hash -d NAME` | show, clear, add or drop the remembered places of programs (see `docs/shell.md`) |
-| `jobs` `fg [%n]` `bg [%n]` `wait [%n]` `disown [%n]` | job control (see [Job control and signals](shell.md#job-control-and-signals)) |
+| `jobs [-lp]` `fg [%n]` `bg [%n]` `wait [-n \| %n]` `disown [%n]` | job control: `jobs -l` adds process ids, `-p` prints only them; `wait -n` waits for one job to end (127 when there is none) (see [Job control and signals](shell.md#job-control-and-signals)) |
 | `kill [-s sig \| -sig] pid\|%n...`, `kill -l [n]` | send a signal (`TERM` unless given) to processes or jobs; `-0` only asks whether it is there |
 | `exec cmd args...` | replace the shell with `cmd` |
-| `history [-n] [RANGE] [WORD...]`, `history --pick` | print the command history, a range of it (`20..30`, `100..`, `..10`, or a count for the last N) without numbers with `-n`; `--pick` opens the full screen picker (records before `\|>`, with time, folder and status) |
+| `history [-n] [-c] [RANGE] [WORD...]`, `history --pick` | `-c` forgets the history this shell holds (the file stays); print the command history, a range of it (`20..30`, `100..`, `..10`, or a count for the last N) without numbers with `-n`; `--pick` opens the full screen picker (records before `\|>`, with time, folder and status) |
 | `which [-a] name...` | say where each name comes from: a function, a builtin or a program on `PATH`; `-a` lists every match; status 0 only when all were found. (`type(x)` is the type of a value; there is no `type name`) |
 | `command name args...` | run the built-in or program, skipping functions; `command -v name` prints what would run (status 1 if nothing), `-V` describes it |
-| `umask [mode]` | show or set the file creation mask (octal) |
+| `umask [-S] [mode]` | show or set the file creation mask (octal); `-S` shows it as `u=rwx,g=rx,o=rx` |
 | `ulimit [-HS] [-a] [-cdflmnstuv] [n\|unlimited]` | show or set resource limits (units as in bash; no flag sets both soft and hard) |
 | `help [name]` | documentation; a full screen on terminals that can place the cursor, graphics and screen levels (colored, scrolls like `less`, `/` searches), `--text` or the text level for plain text (through `less -R` when long), `--no-color` for no colors |
 

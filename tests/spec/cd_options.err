@@ -4,3 +4,4 @@ cd: `help cd` lists the options; a directory whose name starts with - is written
 cd: no-such-dir-here: No such file or directory
 pwd: -x: invalid option
 pwd: usage: pwd [-L|-P]
+pwd: `help pwd` lists the options

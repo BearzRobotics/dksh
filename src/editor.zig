@@ -249,7 +249,19 @@ pub const Request = struct {
     query: []const u8 = "",
     /// What was wrong with the arguments, if anything.
     problem: ?[]const u8 = null,
+    /// An option that does not exist.
+    bad_option: ?[]const u8 = null,
+    /// `-c`: forget the history this shell holds.
+    clear: bool = false,
 };
+
+/// `history -c`: forget what this shell holds. The file is left alone, so a new shell reads it again.
+pub fn clearHistory() void {
+    history.clearRetainingCapacity();
+    meta.clearRetainingCapacity();
+    session_start = 0;
+    current = null;
+}
 
 fn digits(s: []const u8) ?usize {
     if (s.len == 0 or s.len > 15) return null;
@@ -276,12 +288,16 @@ pub fn parseRequest(args: []const []const u8) Request {
             r.numbers = false;
             continue;
         }
+        if (options and std.mem.eql(u8, a, "-c")) {
+            r.clear = true;
+            continue;
+        }
         if (options and std.mem.eql(u8, a, "--pick")) {
             r.pick = true;
             continue;
         }
         if (options and a.len > 1 and a[0] == '-' and digits(a[1..]) == null) {
-            r.problem = mem.print("unknown option {s} (use -n, --no-numbers, --pick, or -- before a word that starts with -)", .{a});
+            r.bad_option = a;
             return r;
         }
         if (options and !ranged and words.items.len == 0) {

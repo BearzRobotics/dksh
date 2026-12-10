@@ -80,6 +80,9 @@ pub fn build(b: *std.Build) void {
     // Flowcharts: the drawing, the graph and real runs must agree.
     const flow_tests = b.addSystemCommand(&.{"tests/flowchart.py"});
     flow_tests.addArtifactArg(exe);
+    // Every builtin's options: the usage lines are true, `--help` and invalid options behave alike.
+    const option_tests = b.addSystemCommand(&.{"tests/builtin_options.py"});
+    option_tests.addArtifactArg(exe);
     // The language server, as an editor would use it and worse.
     const lsp_tests = b.addSystemCommand(&.{"tests/lsp.py"});
     lsp_tests.addArtifactArg(exe);
@@ -107,6 +110,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&examples.step);
     spec_step.dependOn(&hint_tests.step);
     spec_step.dependOn(&flow_tests.step);
+    spec_step.dependOn(&option_tests.step);
     spec_step.dependOn(&lsp_tests.step);
     spec_step.dependOn(&fmt_tests.step);
     spec_step.dependOn(&doc_tests.step);
