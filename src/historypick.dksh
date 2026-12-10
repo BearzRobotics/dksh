@@ -22,63 +22,64 @@ fn pick(entries, start, here) {
     var at = 0
     var top = 0
     var chosen = null
+    var shown = entries
+    var height = 3
 
-    term.screen(fn() {
-        var redraw = true
-        while (true) {
-            var size = term.size()
-            var words = where(split(trim(query), " "), w => w != "")
-            var shown = where(entries, e => holds(e.command, words)
-                && (!folderOnly || e.dir == here) && (!okOnly || e.status == 0))
-            if (len(shown) == 0) { at = 0 } else { at = math.min(at, len(shown) - 1) }
-            var height = math.max(3, size.rows - 7)
-            if (redraw) {
-                term.clear()
-                ui.label({width: size.columns, text: "dksh history", align: "center", reverse: true})
-                ui.box({y: 2, width: size.columns, height: height + 2})
-                ui.box({y: size.rows - 5, width: size.columns, height: 4, title: "Selected"})
-                redraw = false
-            }
-            var flags = (folderOnly ? "  [this folder]" : "") + (okOnly ? "  [succeeded]" : "")
-            ui.label({y: 1, width: size.columns, text: "search> ${query}${flags}   (${len(shown)} of ${len(entries)})"})
-            var names = map(shown, e => "${e.ago:5}  ${e.status == null || e.status == 0 ? "  " : "${e.status:2}"}  ${e.command}")
-            var list = ui.list({x: 1, y: 3, width: size.columns - 2, height: height,
-                items: names, selected: at, scroll: top, focused: true})
-            top = list.scroll
-            var detail = len(shown) == 0 ? "Nothing matches." : shown[at].command
-            var facts = len(shown) == 0 ? "" : "${shown[at].when}   ${shown[at].dir orelse "?"}   status ${shown[at].status orelse "?"}   number ${shown[at].n}"
-            ui.label({x: 1, y: size.rows - 4, width: size.columns - 2, text: facts})
-            ui.text({x: 1, y: size.rows - 3, width: size.columns - 2, height: 2, text: detail})
-            ui.status("Enter choose   Esc cancel   Up/Down   Ctrl-D folder   Ctrl-O succeeded")
-
-            var key = term.readKey()
-            if (key == "resize") { redraw = true; continue }
-            if (key == "escape" || key == "ctrl-g" || key == "ctrl-c" || key == "eof") { break }
-            if (key == "enter") {
-                if (len(shown) > 0) { chosen = shown[at].command }
-                break
-            }
-            if (key == "up" || key == "ctrl-p") { at = math.max(0, at - 1); continue }
-            if (key == "down" || key == "ctrl-n") { at += 1; continue }
-            if (key == "pageup") { at = math.max(0, at - height); continue }
-            if (key == "pagedown") { at += height; continue }
-            if (key == "home") { at = 0; continue }
-            if (key == "end") { at = 1000000; continue }
-            if (key == "ctrl-d") { folderOnly = !folderOnly; at = 0; top = 0; continue }
-            if (key == "ctrl-o") { okOnly = !okOnly; at = 0; top = 0; continue }
-            if (key == "ctrl-u") { query = ""; at = 0; top = 0; continue }
-            if (key == "backspace") {
-                if (len(query) > 0) { query = query[0..len(query) - 1] }
-                at = 0
-                top = 0
-                continue
-            }
-            if (len(key) == 1) {
-                query += key
-                at = 0
-                top = 0
-            }
+    fn draw(full) {
+        var size = term.size()
+        var words = where(split(trim(query), " "), w => w != "")
+        shown = where(entries, e => holds(e.command, words)
+            && (!folderOnly || e.dir == here) && (!okOnly || e.status == 0))
+        if (len(shown) == 0) { at = 0 } else { at = math.min(at, len(shown) - 1) }
+        height = math.max(3, size.rows - 7)
+        if (full) {
+            term.clear()
+            ui.label({width: size.columns, text: "dksh history", align: "center", reverse: true})
+            ui.box({y: 2, width: size.columns, height: height + 2})
+            ui.box({y: size.rows - 5, width: size.columns, height: 4, title: "Selected"})
         }
-    })
+        var flags = (folderOnly ? "  [this folder]" : "") + (okOnly ? "  [succeeded]" : "")
+        ui.label({y: 1, width: size.columns, text: "search> ${query}${flags}   (${len(shown)} of ${len(entries)})"})
+        var names = map(shown, e => "${e.ago:5}  ${e.status == null || e.status == 0 ? "  " : "${e.status:2}"}  ${e.command}")
+        var list = ui.list({x: 1, y: 3, width: size.columns - 2, height: height,
+            items: names, selected: at, scroll: top, focused: true})
+        top = list.scroll
+        var detail = len(shown) == 0 ? "Nothing matches." : shown[at].command
+        var facts = len(shown) == 0 ? "" : "${shown[at].when}   ${shown[at].dir orelse "?"}   status ${shown[at].status orelse "?"}   number ${shown[at].n}"
+        ui.label({x: 1, y: size.rows - 4, width: size.columns - 2, text: facts})
+        ui.text({x: 1, y: size.rows - 3, width: size.columns - 2, height: 2, text: detail})
+        ui.status("Enter choose   Esc cancel   Up/Down   Ctrl-D folder   Ctrl-O succeeded")
+    }
+
+    fn key(key) {
+        if (key == "escape" || key == "ctrl-g" || key == "ctrl-c") { return "quit" }
+        if (key == "enter") {
+            if (len(shown) > 0) { chosen = shown[at].command }
+            return "quit"
+        }
+        if (key == "up" || key == "ctrl-p") { at = math.max(0, at - 1); return null }
+        if (key == "down" || key == "ctrl-n") { at += 1; return null }
+        if (key == "pageup") { at = math.max(0, at - height); return null }
+        if (key == "pagedown") { at += height; return null }
+        if (key == "home") { at = 0; return null }
+        if (key == "end") { at = 1000000; return null }
+        if (key == "ctrl-d") { folderOnly = !folderOnly; at = 0; top = 0; return null }
+        if (key == "ctrl-o") { okOnly = !okOnly; at = 0; top = 0; return null }
+        if (key == "ctrl-u") { query = ""; at = 0; top = 0; return null }
+        if (key == "backspace") {
+            if (len(query) > 0) { query = query[0..len(query) - 1] }
+            at = 0
+            top = 0
+            return null
+        }
+        if (len(key) == 1) {
+            query += key
+            at = 0
+            top = 0
+        }
+        return null
+    }
+
+    ui.run({draw: draw, key: key})
     return chosen
 }

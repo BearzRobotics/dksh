@@ -23,6 +23,7 @@ const signals = @import("signals.zig");
 const term = @import("term.zig");
 const graphics = @import("graphics.zig");
 const screen = @import("screen.zig");
+const ui = @import("ui.zig");
 const prompts = @import("prompt.zig");
 const editor = @import("editor.zig");
 const historypick = @import("historypick.zig");
@@ -931,7 +932,7 @@ const group_defs = [_]GroupDef{
         native("term.clear", 0, 0, screen.clear),
         native("term.cursor", 1, 1, screen.cursor),
         native("term.screen", 1, 1, screen.screenOf),
-        native("term.readKey", 0, 1, screen.readKey),
+        native("term.readKey", 0, 2, screen.readKey),
         native("term.hasGraphics", 0, 0, graphics.hasGraphics),
         native("term.level", 0, 0, graphics.termLevel),
         native("term.image", 1, 2, graphics.image),
@@ -943,18 +944,7 @@ const group_defs = [_]GroupDef{
         native("term.animate", 2, 2, graphics.animate),
         native("term.composeFrames", 3, 4, graphics.composeFrames),
     } },
-    .{ .name = "ui", .members = &.{
-        native("ui.box", 1, 1, screen.box),
-        native("ui.label", 1, 1, screen.label),
-        native("ui.text", 1, 1, screen.textView),
-        native("ui.list", 1, 1, screen.list),
-        native("ui.status", 1, 2, screen.status),
-        native("ui.progress", 1, 1, screen.progress),
-        native("ui.menu", 1, 2, screen.menu),
-        native("ui.confirm", 1, 1, screen.confirm),
-        native("ui.input", 1, 2, screen.input),
-        native("ui.view", 1, 2, screen.view),
-    } },
+    .{ .name = "ui", .members = &ui.natives },
     .{ .name = "math", .members = &.{
         native("math.min", 1, many, lib.min),
         native("math.max", 1, many, lib.max),

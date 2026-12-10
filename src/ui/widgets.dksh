@@ -1,0 +1,335 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The widgets of `ui`: ui.box, label, text, list, status, progress, menu,
+# confirm, input and view. Each works at all three terminal levels: with
+# graphics or a screen it draws (the ui.draw* functions put cells on the
+# screen), and at the text level it writes plain lines and asks questions on
+# lines, so a script is written once. This file is part of the standard
+# library of `ui`, written in dksh and built into the shell: copy it and edit it
+# if you want other behavior.
+
+fn plainly() {
+    return term.level() == "text"
+}
+
+fn checkKeys(name, settings, allowed) {
+    if (settings == null) { return }
+    if (type(settings) != "map") {
+        error("${name}: the settings must be a map, got ${type(settings)}")
+    }
+    for (k in keys(settings)) {
+        if (indexOf(allowed, k) == null) {
+            error("${name}: unknown setting `${k}`")
+        }
+    }
+}
+
+# The note for input that ended: only when it is not a person who left.
+fn noInput(name) {
+    if (!term.isTerminal()) { printErr("${name}: no input to answer with") }
+}
+
+# ------------------------------------------------------------ display only
+
+fn uiBox(settings) {
+    ui.drawBox(settings)
+    if (plainly()) {
+        var title = ui.plain(settings.title orelse "", false)
+        if (title != "") { print("-- ${title} --") }
+    }
+}
+
+fn uiLabel(settings) {
+    ui.drawLabel(settings)
+    if (plainly()) { print(ui.plain(settings.text orelse "", false)) }
+}
+
+fn uiText(settings) {
+    var page = ui.drawText(settings)
+    if (plainly()) { print(ui.plain(settings.text orelse "")) }
+    return page
+}
+
+fn uiList(settings) {
+    var shown = ui.drawList(settings)
+    if (plainly()) {
+        var items = settings.items orelse []
+        for (var i = 0; i < len(items); i++) {
+            print((i == shown.selected ? "> " : "  ") + ui.plain(str(items[i]), false))
+        }
+    }
+    return shown
+}
+
+fn uiStatus(message, settings = null) {
+    ui.drawStatus(message, settings)
+    if (plainly()) { print(ui.plain(str(message), false)) }
+}
+
+# What the last text-level progress line said, so that a long job writes about
+# every tenth of it and not a line for each call.
+var lastProgress = {label: "", percent: -1}
+
+fn uiProgress(settings) {
+    ui.drawProgress(settings)
+    if (!plainly()) { return }
+    var part = math.max(0.0, math.min(1.0, float(settings.value orelse 0)))
+    var percent = int(math.round(part * 100))
+    var name = ui.plain(settings.label orelse "", false)
+    var same = lastProgress.label == name
+    var tenth = percent / 10
+    if (same && tenth <= lastProgress.percent / 10 && !(percent == 100 && lastProgress.percent < 100)) {
+        return
+    }
+    lastProgress = {label: name, percent: percent}
+    print(name == "" ? "${percent}%" : "${name}: ${percent}%")
+}
+
+# ------------------------------------------------------------ dialogs
+
+# The position a key moves to in `n` items shown `page` at a time; null when the
+# key moves nothing.
+fn moved(key, now, n, page) {
+    var last = math.max(n - 1, 0)
+    if (key == "up" || key == "k") { return math.max(now - 1, 0) }
+    if (key == "down" || key == "j") { return math.min(now + 1, last) }
+    if (key == "pageup") { return math.max(now - page, 0) }
+    if (key == "pagedown" || key == " ") { return math.min(now + page, last) }
+    if (key == "home") { return 0 }
+    if (key == "end") { return last }
+    return null
+}
+
+# The screen without its last row: dialogs are put in the middle of it.
+fn room() {
+    var size = term.size()
+    return {x: 0, y: 0, width: size.columns, height: math.max(size.rows - 1, 0)}
+}
+
+# The rect inside a frame.
+fn inside(r) {
+    return {x: r.x + 2, y: r.y + 1, width: math.max(r.width - 4, 0), height: math.max(r.height - 2, 0)}
+}
+
+# Clear the screen when the size changed since the last frame.
+fn fresh(seen) {
+    var size = term.size()
+    if (seen.columns == size.columns && seen.rows == size.rows) { return }
+    seen.columns = size.columns
+    seen.rows = size.rows
+    term.clear()
+}
+
+fn menuText(items, title, selected) {
+    if (title != "") { print(ui.plain(title, false)) }
+    for (var i = 0; i < len(items); i++) {
+        print("${i + 1}) ${ui.plain(str(items[i]), false)}")
+    }
+    while (true) {
+        var line = input("Choose [${selected + 1}]: ")
+        if (line == null) {
+            noInput("ui.menu")
+            return null
+        }
+        var answer = trim(line)
+        if (answer == "") { return selected }
+        if (regex("^[0-9]+$").test(answer)) {
+            var n = int(answer)
+            if (n >= 1 && n <= len(items)) { return n - 1 }
+        } else {
+            # the name in full, or the start of one name only
+            var found = null
+            var many = false
+            for (var i = 0; i < len(items); i++) {
+                var name = lower(ui.plain(str(items[i]), false))
+                if (name == lower(answer)) {
+                    found = i
+                    many = false
+                    break
+                }
+                if (len(name) >= len(answer) && name[0..len(answer)] == lower(answer)) {
+                    if (found != null) { many = true } else { found = i }
+                }
+            }
+            if (found != null && !many) { return found }
+        }
+        printErr("ui.menu: `${ui.plain(answer, false)}` is not one of the choices")
+    }
+}
+
+# ui.menu(items, {title, selected}): choose one of the items; the index, or null
+# when cancelled (Esc, q).
+fn uiMenu(items, settings = {}) {
+    checkKeys("ui.menu", settings, ["title", "selected"])
+    if (type(items) != "array") {
+        error("ui.menu: the items must be an array, got ${type(items)}")
+    }
+    if (len(items) == 0) { return null }
+    var title = ui.plain(str(settings.title orelse ""), false)
+    var at = math.min(settings.selected orelse 0, len(items) - 1)
+    if (plainly()) { return menuText(items, title, at) }
+    var widest = width(title) + 2
+    for (item in items) {
+        widest = math.max(widest, width(ui.plain(str(item), false)) + 2)
+    }
+    var chosen = null
+    var top = 0
+    var seen = {columns: 0, rows: 0}
+    term.screen(fn() {
+        while (true) {
+            fresh(seen)
+            var frame = uiCenter(room(), widest + 4, len(items) + 2)
+            var inner = inside(frame)
+            ui.drawBox({x: frame.x, y: frame.y, width: frame.width, height: frame.height, title: title})
+            var shown = ui.drawList({x: inner.x, y: inner.y, width: inner.width, height: inner.height, items: items, selected: at, scroll: top, focused: true})
+            top = shown.scroll
+            var key = term.readKey()
+            if (key == "enter") {
+                chosen = at
+                break
+            }
+            if (key == "escape" || key == "q" || key == "eof") { break }
+            var to = moved(key, at, len(items), math.max(inner.height, 1))
+            if (to != null) { at = to }
+        }
+    })
+    return chosen
+}
+
+# ui.confirm(question): true for yes. At the text level it asks `question [y/N]`.
+fn uiConfirm(question) {
+    var q = str(question)
+    if (plainly()) {
+        while (true) {
+            var line = input("${ui.plain(q, false)} [y/N] ")
+            if (line == null) {
+                noInput("ui.confirm")
+                return false
+            }
+            var answer = lower(trim(line))
+            if (answer == "" || answer == "n" || answer == "no") { return false }
+            if (answer == "y" || answer == "yes") { return true }
+            printErr("answer y or n")
+        }
+    }
+    var yes = false
+    var seen = {columns: 0, rows: 0}
+    term.screen(fn() {
+        while (true) {
+            fresh(seen)
+            var size = term.size()
+            var w = math.max(math.min(width(ui.plain(q, false)), size.columns - 6), 16)
+            var lines = ui.wrap(q, w)
+            var frame = uiCenter(room(), w + 4, len(lines) + 4)
+            var inner = inside(frame)
+            ui.drawBox({x: frame.x, y: frame.y, width: frame.width, height: frame.height})
+            ui.drawText({x: inner.x, y: inner.y, width: inner.width, height: math.max(inner.height - 2, 0), text: q})
+            var row = inner.y + math.max(inner.height - 1, 0)
+            ui.drawLabel({x: inner.x, y: row, width: 7, text: "  Yes  ", reverse: yes})
+            ui.drawLabel({x: inner.x + 8, y: row, width: 6, text: "  No  ", reverse: !yes})
+            var key = term.readKey()
+            if (key == "y" || key == "Y") {
+                yes = true
+                break
+            }
+            if (key == "n" || key == "N" || key == "escape" || key == "eof") {
+                yes = false
+                break
+            }
+            if (key == "enter") { break }
+            if (key == "left" || key == "right" || key == "tab") { yes = !yes }
+        }
+    })
+    return yes
+}
+
+# ui.input(prompt, {value, secret, ctrlC}): a line of text; null when
+# cancelled (Esc, Ctrl-G, and Ctrl-C with ctrlC: true).
+fn uiInput(prompt, settings = {}) {
+    checkKeys("ui.input", settings, ["value", "secret", "ctrlC"])
+    var secret = settings.secret orelse false
+    var typed = ui.plain(str(settings.value orelse ""), false)
+    var shownPrompt = ui.plain(str(prompt), false)
+    if (plainly()) {
+        var line = null
+        if (secret) {
+            line = term.readPassword("${shownPrompt}: ")
+        } else {
+            line = input(typed != "" ? "${shownPrompt} [${typed}]: " : "${shownPrompt}: ")
+        }
+        if (line == null) {
+            noInput("ui.input")
+            return null
+        }
+        return line == "" && typed != "" && !secret ? typed : line
+    }
+    var done = false
+    var seen = {columns: 0, rows: 0}
+    term.screen(fn() {
+        while (true) {
+            fresh(seen)
+            var size = term.size()
+            var frame = uiCenter(room(), math.max(math.min(size.columns - 6, 60), 4) + 4, 3)
+            var inner = inside(frame)
+            # show the end of what is typed, where the next character goes
+            var shown = typed
+            if (secret) {
+                shown = ""
+                for (c in chars(typed)) { shown += "•" }
+            }
+            while (width(shown) > inner.width - 1 && len(shown) > 0) { shown = shown[1..len(shown)] }
+            ui.drawBox({x: frame.x, y: frame.y, width: frame.width, height: frame.height, title: shownPrompt})
+            ui.drawLabel({x: inner.x, y: inner.y, width: inner.width, text: shown})
+            ui.drawLabel({x: inner.x + width(shown), y: inner.y, width: 1, text: " ", reverse: true})
+            var key = term.readKey(null, {ctrlC: settings.ctrlC orelse false})
+            if (key == "enter") {
+                done = true
+                break
+            }
+            if (key == "escape" || key == "ctrl-g" || key == "ctrl-c" || key == "eof") { break }
+            if (key == "backspace") {
+                if (len(typed) > 0) { typed = typed[0..len(typed) - 1] }
+            } else if (key == "ctrl-u") {
+                typed = ""
+            } else if (len(key) == 1) {
+                typed += ui.plain(key, false)
+            }
+        }
+    })
+    return done ? typed : null
+}
+
+# ui.view(text, {title}): read a long text, with arrows and PageUp/PageDown. At
+# the text level the text is written, through `less -R` when it is taller than
+# the terminal and less is there.
+fn uiView(text, settings = {}) {
+    checkKeys("ui.view", settings, ["title"])
+    var title = ui.plain(str(settings.title orelse ""), false)
+    if (plainly()) {
+        var page = (title != "" ? "${title}\n\n" : "") + ui.plain(str(text))
+        if (len(page) == 0 || page[len(page) - 1] != "\n") { page += "\n" }
+        var tall = len(split(page, "\n")) > term.size().rows
+        if (tall && term.isTerminal() && status(which less > /dev/null) == 0) {
+            less -R <<< $page
+        } else {
+            write(page)
+        }
+        return
+    }
+    var top = 0
+    var seen = {columns: 0, rows: 0}
+    term.screen(fn() {
+        while (true) {
+            fresh(seen)
+            var size = term.size()
+            ui.drawBox({x: 0, y: 0, width: size.columns, height: math.max(size.rows - 1, 0), title: title})
+            var shown = ui.drawText({x: 2, y: 1, width: math.max(size.columns - 4, 0), height: math.max(size.rows - 3, 0), text: str(text), scroll: top})
+            top = shown.scroll
+            ui.drawStatus("↑↓ PgUp PgDn scroll   q close")
+            var key = term.readKey()
+            if (key == "q" || key == "escape" || key == "eof") { break }
+            var most = math.max(shown.lines - shown.rows, 0)
+            var to = moved(key, top, most + 1, math.max(shown.rows - 1, 1))
+            if (to != null) { top = to }
+        }
+    })
+}

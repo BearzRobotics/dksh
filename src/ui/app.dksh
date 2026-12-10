@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# ui.level and ui.run: the part of the toolkit that finds out how to draw and
+# runs a program's loop. Part of the standard library of `ui`, written in dksh
+# and built into the shell: copy it and edit it if you want other behavior.
+
+# ui.level(option = ""): the level to draw at. It is the terminal's, or the
+# lower one the user asked for with --level=. An unknown name is an error.
+fn uiLevel(want = "") {
+    var order = ["text", "screen", "graphics"]
+    var have = indexOf(order, term.level())
+    if (want == null || want == "") { return order[have] }
+    var asked = indexOf(order, want)
+    if (asked == null) {
+        error("--level is graphics, screen or text, not `${want}`")
+    }
+    return order[math.min(have, asked)]
+}
+
+const RUN_KEYS = ["canvas", "fps", "start", "draw", "key", "tick", "resize", "text"]
+
+# ui.run(app): run a program. `app` is a map of the parts it has:
+#
+#   canvas  a canvas from ui.canvas(); it is flushed after every draw and
+#           follows the size of the terminal
+#   start   fn(): called once when the screen is open
+#   draw    fn(full): draw the frame; `full` is true the first time and after a
+#           resize, when everything must be drawn again
+#   key     fn(name): a key was pressed; return "quit" to end, or
+#           {quit: value} to end and give value back
+#   tick    fn(): called `fps` times a second
+#   fps     how often tick is called; without it the program waits for keys
+#   resize  fn(size): the terminal changed size (before the redraw)
+#   text    fn(): what to do at the text level, where there is no screen at
+#           all. Without it, `draw` is called once and the canvas is printed
+#           as plain lines.
+#
+# The terminal is put back however the program ends: quit, an error, Ctrl-C.
+fn uiRun(app) {
+    for (k in keys(app)) {
+        if (indexOf(RUN_KEYS, k) == null) {
+            error("ui.run: unknown setting `${k}`")
+        }
+    }
+    if (term.level() == "text") {
+        if (app.text != null) { return app.text() }
+        if (app.start != null) { app.start() }
+        if (app.draw != null) { app.draw(true) }
+        if (app.canvas != null) {
+            for (line in ui.lines(app.canvas)) { print(line) }
+        }
+        return null
+    }
+    var result = null
+    var canvas = app.canvas
+    var step = app.fps != null && app.fps > 0 ? 1.0 / app.fps : 0.0
+    term.screen(fn() {
+        if (canvas != null) { ui.redraw(canvas) }
+        if (app.start != null) { app.start() }
+        var full = true
+        var next = time.now() + step
+        while (true) {
+            if (app.draw != null) { app.draw(full) }
+            if (canvas != null) { ui.flush(canvas) }
+            full = false
+            var key = term.readKey(step > 0 ? math.max(next - time.now(), 0.0) : null)
+            if (key == "resize") {
+                if (canvas != null) {
+                    ui.fit(canvas)
+                    ui.redraw(canvas)
+                } else {
+                    term.clear()
+                }
+                if (app.resize != null) { app.resize(term.size()) }
+                full = true
+                continue
+            }
+            if (key == "eof") { break }
+            if (key != null && app.key != null) {
+                var answer = app.key(key)
+                if (answer == "quit") { break }
+                if (type(answer) == "map" && answer.quit != null) {
+                    result = answer.quit
+                    break
+                }
+            }
+            if (step > 0 && time.now() >= next) {
+                if (app.tick != null) { app.tick() }
+                next += step
+                # after a long pause do not run all the missed ticks
+                if (next < time.now()) { next = time.now() }
+            }
+        }
+    })
+    return result
+}

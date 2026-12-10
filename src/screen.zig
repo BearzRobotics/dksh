@@ -240,6 +240,8 @@ pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
         if (!(seconds >= 0)) return ip.raise(span, "term.readKey needs a time of 0 or more", .{});
         timeout = @intFromFloat(@min(seconds * 1000, 1e12));
     }
+    const o = try Options.of(ip, "term.readKey", if (args.len > 1) args[1] else null, &.{"ctrlC"}, span);
+    const ctrl_c_is_a_key = try o.flag("ctrlC", false);
     // Without a terminal there are no keys to name.
     if (!term.begin(false, ip.interactive)) return .null_;
     defer term.end(false);
@@ -252,6 +254,7 @@ pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
             .eof => return str("eof"),
             .interrupt => {
                 _ = term.takeInterrupt();
+                if (ctrl_c_is_a_key) return str("ctrl-c");
                 return ip.interrupted();
             },
             // Run the script's trap, then carry on waiting.
@@ -409,6 +412,13 @@ fn wrapped(text: []const u8, w: usize, wrap: bool) []const []const u8 {
     const lines = mem.gpa.alloc([]const u8, pieces.len) catch @panic("out of memory");
     for (pieces, lines) |p, *l| l.* = plain[p.start..p.end];
     return lines;
+}
+
+/// `wrapped` as an array, for scripts.
+pub fn wrapLines(text: []const u8, w: usize) Value {
+    const a = Value.newArray();
+    for (wrapped(text, w, true)) |l| a.items.append(mem.gpa, .{ .str = l }) catch @panic("out of memory");
+    return .{ .array = a };
 }
 
 fn drawText(o: *Out, r: Rect, lines: []const []const u8, scroll: usize, on: []const u8) void {
@@ -683,6 +693,8 @@ pub fn progress(ip: *Interp, args: []const Value, span: Span) Error!Value {
     };
     const part = if (std.math.isNan(v)) 0 else std.math.clamp(v, 0, 1);
     const name = term.clean(try o.text("label", ""), false);
+    // On a terminal but outside a screen it is one line that updates in place.
+    const alone = !term.inScreen() and o.get("x") == null and o.get("y") == null;
     const tail = mem.print(" {d}%", .{@as(u32, @intFromFloat(@round(part * 100)))});
     const head: []const u8 = if (name.len > 0) mem.print("{s} ", .{name}) else "";
     const bar = r.w -| (width.of(head) + 5);
@@ -693,219 +705,15 @@ pub fn progress(ip: *Interp, args: []const Value, span: Span) Error!Value {
     repeat(&line, "░", bar - full);
     put(&line, tail);
     var out: Out = .empty;
-    drawLine(&out, r.x, r.y, r.w, line.items, try sgr(o));
+    if (alone) {
+        const on = try sgr(o);
+        put(&out, "\r");
+        put(&out, on);
+        put(&out, term.fit(line.items, r.w -| 1));
+        put(&out, if (on.len > 0) "\x1b[0m\x1b[K" else "\x1b[K");
+        if (part >= 1) put(&out, "\n");
+    } else drawLine(&out, r.x, r.y, r.w, line.items, try sgr(o));
     emit(&out);
-    return .null_;
-}
-
-// ----------------------------------------------- widgets that wait for keys
-
-fn waitKey(ip: *Interp) Error![]const u8 {
-    return waitKeyOr(ip, false);
-}
-
-/// `waitKey`; with `cancel`, Ctrl-C is the key "escape" instead of the end of
-/// the script.
-fn waitKeyOr(ip: *Interp, cancel: bool) Error![]const u8 {
-    while (true) {
-        switch (term.readKey(-1, !ip.in_trap)) {
-            .key => |k| return k,
-            .eof => return "escape",
-            .interrupt => {
-                _ = term.takeInterrupt();
-                if (cancel) return "escape";
-                return ip.interrupted();
-            },
-            .timeout => {},
-            // Run the trap, then carry on.
-            .signal => try ip.runTraps(),
-        }
-    }
-}
-
-/// The key moves a position in `n` items shown `page` at a time.
-fn move(k: []const u8, now: usize, n: usize, page: usize) ?usize {
-    const last = n -| 1;
-    if (std.mem.eql(u8, k, "up") or std.mem.eql(u8, k, "k")) return now -| 1;
-    if (std.mem.eql(u8, k, "down") or std.mem.eql(u8, k, "j")) return @min(now + 1, last);
-    if (std.mem.eql(u8, k, "pageup")) return now -| page;
-    if (std.mem.eql(u8, k, "pagedown") or std.mem.eql(u8, k, " ")) return @min(now + page, last);
-    if (std.mem.eql(u8, k, "home")) return 0;
-    if (std.mem.eql(u8, k, "end")) return last;
-    return null;
-}
-
-fn is(k: []const u8, name: []const u8) bool {
-    return std.mem.eql(u8, k, name);
-}
-
-/// A box in the middle of the screen with room for `w` by `h` inside.
-fn centered(w: usize, h: usize) Rect {
-    const s = screenSize();
-    const bw = @min(w + 4, s.columns);
-    const bh = @min(h + 2, s.rows -| 1);
-    return .{ .x = (s.columns - bw) / 2, .y = (s.rows -| 1 -| bh) / 2, .w = bw, .h = bh };
-}
-
-fn inside(r: Rect) Rect {
-    return .{ .x = r.x + 2, .y = r.y + 1, .w = r.w -| 4, .h = r.h -| 2 };
-}
-
-pub fn menu(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const o = try Options.of(ip, "ui.menu", if (args.len > 1) args[1] else null, &.{ "title", "selected" }, span);
-    const items = try itemsOf(o, args[0]);
-    if (items.len == 0) return .null_;
-    const title = try o.text("title", "");
-    var selected = @min(try o.count("selected", 0), items.len - 1);
-    var scroll: usize = 0;
-    var widest = width.of(term.clean(title, false)) + 2;
-    for (items) |item| widest = @max(widest, width.of(term.clean(value.toDisplayString(item), false)) + 2);
-    try within(ip, true, "ui.menu", span);
-    var showing = true;
-    errdefer if (showing) term.end(true);
-    const chosen: ?usize = while (true) {
-        const r = centered(widest, items.len);
-        const in = inside(r);
-        scroll = scrollFor(items.len, in.h, selected, scroll);
-        var out: Out = .empty;
-        put(&out, terminfo.clear());
-        drawBox(&out, r, title, "");
-        drawList(&out, in, items, selected, scroll, "", true);
-        emit(&out);
-        const k = try waitKey(ip);
-        if (is(k, "enter")) break selected;
-        if (is(k, "escape") or is(k, "q")) break null;
-        if (move(k, selected, items.len, @max(in.h, 1))) |n| selected = n;
-    };
-    showing = false;
-    try finish(ip, true);
-    return if (chosen) |i| int(i) else .null_;
-}
-
-pub fn confirm(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const question = value.toDisplayString(args[0]);
-    try within(ip, true, "ui.confirm", span);
-    var showing = true;
-    errdefer if (showing) term.end(true);
-    var yes = false;
-    while (true) {
-        const s = screenSize();
-        const w = @max(@min(width.of(term.clean(question, false)), s.columns -| 6), 16);
-        const lines = wrapped(question, w, true);
-        const r = centered(w, lines.len + 2);
-        const in = inside(r);
-        var out: Out = .empty;
-        put(&out, terminfo.clear());
-        drawBox(&out, r, "", "");
-        drawText(&out, .{ .x = in.x, .y = in.y, .w = in.w, .h = in.h -| 2 }, lines, 0, "");
-        const row = in.y + in.h -| 1;
-        drawLine(&out, in.x, row, 7, "  Yes  ", if (yes) terminfo.reverse() else "");
-        drawLine(&out, in.x + 8, row, 6, "  No  ", if (yes) "" else terminfo.reverse());
-        emit(&out);
-        const k = try waitKey(ip);
-        if (is(k, "y") or is(k, "Y")) {
-            yes = true;
-            break;
-        }
-        if (is(k, "n") or is(k, "N") or is(k, "escape")) {
-            yes = false;
-            break;
-        }
-        if (is(k, "enter")) break;
-        if (is(k, "left") or is(k, "right") or is(k, "tab")) yes = !yes;
-    }
-    showing = false;
-    try finish(ip, true);
-    return .{ .bool_ = yes };
-}
-
-pub fn input(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const o = try Options.of(ip, "ui.input", if (args.len > 1) args[1] else null, &.{ "value", "secret", "ctrlC" }, span);
-    const prompt = value.toDisplayString(args[0]);
-    const secret = try o.flag("secret", false);
-    const ctrl_c_cancels = try o.flag("ctrlC", false);
-    var text: Out = .empty;
-    put(&text, term.clean(try o.text("value", ""), false));
-    try within(ip, true, "ui.input", span);
-    var showing = true;
-    errdefer if (showing) term.end(true);
-    const done = while (true) {
-        const s = screenSize();
-        const w = @max(@min(s.columns -| 6, 60), 4);
-        const r = centered(w, 1);
-        const in = inside(r);
-        // Show the end of what is typed, where the next character goes.
-        var shown: Out = .empty;
-        if (secret) {
-            var n: usize = 0;
-            for (text.items) |c| if (c & 0xC0 != 0x80) {
-                n += 1;
-            };
-            repeat(&shown, "•", n);
-        } else put(&shown, text.items);
-        var from: usize = 0;
-        while (width.of(shown.items[from..]) > in.w -| 1 and from < shown.items.len) {
-            from += std.unicode.utf8ByteSequenceLength(shown.items[from]) catch 1;
-        }
-        var out: Out = .empty;
-        put(&out, terminfo.clear());
-        drawBox(&out, r, prompt, "");
-        drawLine(&out, in.x, in.y, in.w, shown.items[from..], "");
-        drawLine(&out, in.x + width.of(shown.items[from..]), in.y, 1, " ", terminfo.reverse());
-        emit(&out);
-        const k = try waitKeyOr(ip, ctrl_c_cancels);
-        if (is(k, "enter")) break true;
-        if (is(k, "escape") or is(k, "ctrl-g") or (ctrl_c_cancels and is(k, "ctrl-c"))) break false;
-        if (is(k, "backspace")) {
-            var n = text.items.len;
-            while (n > 0) {
-                n -= 1;
-                if (text.items[n] & 0xC0 != 0x80) break;
-            }
-            text.items.len = n;
-        } else if (is(k, "ctrl-u")) {
-            text.items.len = 0;
-        } else if (isCharacter(k)) put(&text, term.clean(k, false));
-    };
-    showing = false;
-    try finish(ip, true);
-    return if (done) str(text.items) else .null_;
-}
-
-/// A key that stands for itself rather than a name such as "up".
-fn isCharacter(k: []const u8) bool {
-    if (k.len == 0) return false;
-    const n = std.unicode.utf8ByteSequenceLength(k[0]) catch return false;
-    return n == k.len;
-}
-
-pub fn view(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const o = try Options.of(ip, "ui.view", if (args.len > 1) args[1] else null, &.{"title"}, span);
-    const text = value.toDisplayString(args[0]);
-    const title = try o.text("title", "");
-    try within(ip, true, "ui.view", span);
-    var showing = true;
-    errdefer if (showing) term.end(true);
-    var scroll: usize = 0;
-    while (true) {
-        const s = screenSize();
-        const r: Rect = .{ .x = 0, .y = 0, .w = s.columns, .h = s.rows -| 1 };
-        const in = inside(r);
-        const lines = wrapped(text, in.w, true);
-        const most = lines.len -| in.h;
-        scroll = @min(scroll, most);
-        var out: Out = .empty;
-        put(&out, terminfo.clear());
-        drawBox(&out, r, title, "");
-        drawText(&out, in, lines, scroll, "");
-        drawLine(&out, 0, s.rows -| 1, s.columns -| 1, " ↑↓ PgUp PgDn scroll   q close", terminfo.reverse());
-        emit(&out);
-        const k = try waitKey(ip);
-        if (is(k, "q") or is(k, "escape")) break;
-        if (move(k, scroll, most + 1, @max(in.h -| 1, 1))) |n| scroll = n;
-    }
-    showing = false;
-    try finish(ip, true);
     return .null_;
 }
 

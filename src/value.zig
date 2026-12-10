@@ -479,3 +479,16 @@ test "equality: numbers compare across int and float, containers structurally" {
     const b = arrayOf(&.{ .{ .int = 1 }, .{ .str = "x" } });
     try std.testing.expect(equal(a, b));
 }
+
+test "a scope with many names finds each, however they were added" {
+    const e = Env.create(null);
+    var names: [30][]const u8 = undefined;
+    for (&names, 0..) |*n, i| n.* = mem.print("name{d}", .{i});
+    // in two runs, as when several files are run in one scope
+    for (names[0..19], 0..) |n, i| e.declare(n, .{ .int = @intCast(i) }, true);
+    for (names[19..], 19..) |n, i| e.declare(n, .{ .int = @intCast(i) }, true);
+    for (names, 0..) |n, i| {
+        const slot = e.lookup(mem.print("{s}", .{n})) orelse return error.TestUnexpectedResult;
+        try std.testing.expectEqual(@as(i64, @intCast(i)), slot.value.int);
+    }
+}

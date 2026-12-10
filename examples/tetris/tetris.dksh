@@ -2,9 +2,10 @@
 # Tetris, in dksh. Run it as
 #     dksh examples/tetris/tetris.dksh [options]
 #
-# It draws with pictures where the terminal shows them (the Kitty graphics
+# It is written once against the ui toolkit (docs/ui-toolkit.md): the canvas
+# draws with pictures where the terminal shows them (the Kitty graphics
 # protocol), with colored cells on any terminal that can place the cursor, and
-# with lines of text where it cannot. rules.dksh holds the rules and their
+# the text level plays a line at a time. rules.dksh holds the rules and their
 # tests, ai.dksh the player used by --demo.
 import "./rules" as rules
 import "./ai" as ai
@@ -192,97 +193,27 @@ fn blockPixels(kind) {
     return $(printf $escapes)
 }
 
-const FIRST_ID = 700    # picture ids this game uses: 700 to 715
-
-# The pixels of the 15 pictures, made once.
-fn makePictures() {
-    var all = [null]
-    for (kind in 1..16) { push(all, blockPixels(kind)) }
-    return all
-}
-
-# Send them to the terminal. Placing one later costs a short command. Kitty
-# forgets what it was sent when the screen is cleared, so this is done again
-# after each clear.
-fn sendPictures(r) {
+# The sprites: a block of each piece, white for a flash, and a ghost of each
+# piece. Without pictures a sprite is two characters.
+fn defineSprites(c, pictures) {
+    ui.sprite(c, "s0", {glyph: " .", fg: 238, bg: 234, columns: 2})
     for (kind in 1..16) {
-        term.image(r.pixels[kind], {format: "rgba", width: SIZE, height: SIZE, id: r.ids[kind], show: false})
+        var look = {glyph: "  ", bg: 255, columns: 2}
+        if (kind > GHOST) {
+            look = {glyph: "[]", fg: COLORS[kind - GHOST], bg: 234, columns: 2}
+        } else if (kind != FLASH) {
+            look = {glyph: "  ", bg: COLORS[kind], columns: 2}
+        }
+        if (pictures) {
+            look.pixels = blockPixels(kind)
+            look.width = SIZE
+            look.height = SIZE
+        }
+        ui.sprite(c, "s${kind}", look)
     }
 }
 
 # ---------------------------------------------------------------- the screen
-
-# A layer is a grid of cells in one place on the screen. It remembers what it
-# shows, so that a frame only draws the cells that changed.
-fn newLayer(x, y, w, h, base) {
-    var shown = []
-    for (i in 0..(w * h)) { push(shown, -1) }
-    return {x: x, y: y, w: w, h: h, base: base, shown: shown}
-}
-
-fn forget(layer) {
-    for (i in 0..len(layer.shown)) { layer.shown[i] = -1 }
-}
-
-fn newScreen(graphics) {
-    var r = {
-        graphics: graphics,
-        ids: [],
-        pixels: [],
-        board: newLayer(BOARD_X + 1, BOARD_Y + 1, W, H, 0),
-        hold: newLayer(HOLD_X + 2, BOARD_Y + 2, 4, 2, 1000),
-        next: newLayer(NEXT_X + 2, BOARD_Y + 1, 4, 8, 2000),
-        text: {},
-        frameMs: 0.0,
-    }
-    if (graphics) {
-        r.pixels = makePictures()
-        for (kind in 0..16) { push(r.ids, FIRST_ID + kind) }
-    }
-    return r
-}
-
-# What a cell looks like without pictures.
-fn plain(kind) {
-    if (kind == 0) { return {text: " .", style: {fg: 238, bg: 234}} }
-    if (kind == FLASH) { return {text: "  ", style: {bg: 255}} }
-    if (kind > GHOST) { return {text: "[]", style: {fg: COLORS[kind - GHOST], bg: 234}} }
-    return {text: "  ", style: {bg: COLORS[kind]}}
-}
-
-fn paint(r, layer, i, old, kind) {
-    var x = i % layer.w
-    var y = i / layer.w
-    if (r.graphics) {
-        if (old > 0) {
-            term.deleteImages({image: r.ids[old], placement: layer.base + i + 1, keep: true})
-        }
-        if (kind > 0) {
-            term.moveTo(layer.x + x * COLUMN_WIDTH, layer.y + y)
-            term.placeImage(r.ids[kind], {columns: COLUMN_WIDTH, rows: 1, placement: layer.base + i + 1, keepCursor: true, z: -1, check: false})
-        } else if (old != 0) {
-            # an empty cell is the board's own color
-            term.moveTo(layer.x + x * COLUMN_WIDTH, layer.y + y)
-            term.write("  ", {bg: 234})
-        }
-    } else {
-        var look = plain(kind)
-        term.moveTo(layer.x + x * COLUMN_WIDTH, layer.y + y)
-        term.write(look.text, look.style)
-    }
-}
-
-# Draw what differs between the layer and `want`, a list of kinds.
-fn draw(r, layer, want) {
-    for (i in 0..len(want)) {
-        var kind = want[i]
-        var old = layer.shown[i]
-        if (kind != old) {
-            paint(r, layer, i, old, kind)
-            layer.shown[i] = kind
-        }
-    }
-}
 
 fn emptyCells(n) {
     var cells = []
@@ -343,84 +274,80 @@ fn nextCells(g) {
     return cells
 }
 
-# Text that changes: only drawn again when it does.
-fn say(r, name, x, y, width, text, style = {}) {
-    if (r.text[name] == text) { return }
-    r.text[name] = text
-    ui.label({x: x, y: y, width: width, text: text, fg: style.fg, bold: style.bold, dim: style.dim})
+fn repeat(s, n) {
+    var out = []
+    for (i in 0..n) { push(out, s) }
+    return out
 }
 
-fn stats(g, r, high) {
-    say(r, "score", HOLD_X + 1, 9, 10, "${g.score}", {bold: true})
-    say(r, "lines", HOLD_X + 1, 12, 10, "${g.lines}", {bold: true})
-    say(r, "level", HOLD_X + 1, 15, 10, "${g.level}", {bold: true})
-    say(r, "best", HOLD_X + 1, 18, 10, "${math.max(high, g.score)}", {bold: true})
+# One game's screen: a canvas with a layer for each part of it.
+fn newView() {
+    var c = ui.canvas({level: ui.level(opts.level)})
+    defineSprites(c, c.level == "graphics")
+    ui.layer(c, "static", {z: 0})
+    ui.layer(c, "board", {x: BOARD_X + 1, y: BOARD_Y + 1, width: W * COLUMN_WIDTH, height: H, z: 1})
+    ui.layer(c, "hold", {x: HOLD_X + 2, y: BOARD_Y + 2, width: 8, height: 2, z: 1})
+    ui.layer(c, "next", {x: NEXT_X + 2, y: BOARD_Y + 1, width: 8, height: 8, z: 1})
+    ui.layer(c, "stats", {z: 1})
+    ui.layer(c, "popup", {z: 10})
+    ui.layer(c, "small", {z: 20})
+    return c
 }
 
-# Everything that stays: frames, titles, the keys. Draw it again after a resize.
-fn drawStatic(r) {
-    term.clear()
-    if (r.graphics) { sendPictures(r) }
-    ui.label({x: BOARD_X, y: 0, width: W * 2 + 2, text: "T E T R I S", align: "center", bold: true})
-    ui.box({x: BOARD_X, y: BOARD_Y, width: W * 2 + 2, height: H + 2})
-    # the board's own color, which pictures lie on
-    for (y in 0..H) {
-        term.moveTo(BOARD_X + 1, BOARD_Y + 1 + y)
-        term.write(join(repeat(r.graphics ? "  " : " .", W), ""), {fg: 238, bg: 234})
+# A grid of sprites, one cell each, in a layer.
+fn putCells(c, layer, cells, columns) {
+    for (i in 0..len(cells)) {
+        ui.putSprite(c, layer, (i % columns) * COLUMN_WIDTH, i / columns, "s${cells[i]}")
     }
-    ui.box({x: HOLD_X, y: BOARD_Y, width: 12, height: 5, title: "Hold"})
-    ui.box({x: NEXT_X, y: BOARD_Y, width: 12, height: 10, title: "Next"})
-    ui.label({x: HOLD_X + 1, y: 8, width: 10, text: "SCORE", dim: true})
-    ui.label({x: HOLD_X + 1, y: 11, width: 10, text: "LINES", dim: true})
-    ui.label({x: HOLD_X + 1, y: 14, width: 10, text: "LEVEL", dim: true})
-    ui.label({x: HOLD_X + 1, y: 17, width: 10, text: "BEST", dim: true})
+}
+
+# Everything that stays: frames, titles, the keys.
+fn drawStatic(c) {
+    ui.clearLayer(c, "static")
+    ui.put(c, "static", BOARD_X, 0, "T E T R I S", {bold: true})
+    ui.frame(c, "static", {x: BOARD_X, y: BOARD_Y, width: W * 2 + 2, height: H + 2})
+    ui.frame(c, "static", {x: HOLD_X, y: BOARD_Y, width: 12, height: 5}, "Hold")
+    ui.frame(c, "static", {x: NEXT_X, y: BOARD_Y, width: 12, height: 10}, "Next")
+    ui.put(c, "static", HOLD_X + 1, 8, "SCORE", {dim: true})
+    ui.put(c, "static", HOLD_X + 1, 11, "LINES", {dim: true})
+    ui.put(c, "static", HOLD_X + 1, 14, "LEVEL", {dim: true})
+    ui.put(c, "static", HOLD_X + 1, 17, "BEST", {dim: true})
     var hints = ["a d  move", "w z  turn", "s  soft drop", "space  drop", "c  hold", "p  pause", "q  quit"]
     for (i in 0..len(hints)) {
-        ui.label({x: NEXT_X, y: 13 + i, width: 14, text: hints[i], dim: true})
+        ui.put(c, "static", NEXT_X, 13 + i, hints[i], {dim: true})
     }
-    forget(r.board)
-    forget(r.hold)
-    forget(r.next)
-    r.text = {}
 }
 
-# Draw one frame: only what changed.
-fn render(g, r, high, flash = null) {
-    draw(r, r.board, boardCells(g, flash))
-    draw(r, r.hold, holdCells(g))
-    draw(r, r.next, nextCells(g))
-    stats(g, r, high)
+fn drawStats(c, g, high) {
+    ui.clearLayer(c, "stats")
+    ui.put(c, "stats", HOLD_X + 1, 9, "${g.score}", {bold: true})
+    ui.put(c, "stats", HOLD_X + 1, 12, "${g.lines}", {bold: true})
+    ui.put(c, "stats", HOLD_X + 1, 15, "${g.level}", {bold: true})
+    ui.put(c, "stats", HOLD_X + 1, 18, "${math.max(high, g.score)}", {bold: true})
 }
 
-# A message in a box over the board. Pictures are taken off first.
-fn message(r, lines) {
-    if (r.graphics) { term.deleteImages({all: true, keep: true}) }
-    var width = 18
-    var height = len(lines) + 2
-    var x = BOARD_X + 2
-    var y = BOARD_Y + 7
-    ui.box({x: x, y: y, width: width, height: height})
+fn drawBoard(c, g, flash = null) {
+    putCells(c, "board", boardCells(g, flash), W)
+    putCells(c, "hold", holdCells(g), 4)
+    putCells(c, "next", nextCells(g), 4)
+}
+
+# A message in a box over the board; null takes it away.
+fn message(c, lines) {
+    ui.clearLayer(c, "popup")
+    if (lines == null) { return }
+    var inner = 16
+    var rect = {x: BOARD_X + 2, y: BOARD_Y + 7, width: inner + 2, height: len(lines) + 2}
+    ui.fill(c, "popup", " ", {}, rect)
+    ui.frame(c, "popup", rect)
     for (i in 0..len(lines)) {
-        ui.label({x: x + 1, y: y + 1 + i, width: width - 2, text: lines[i], align: "center"})
+        var pad = (inner - width(lines[i])) / 2
+        ui.put(c, "popup", rect.x + 1 + pad, rect.y + 1 + i, lines[i])
     }
-    forget(r.board)
-    # the cells under the box are drawn again after it
 }
 
 fn tooSmall(size) {
     return size.columns < MIN_COLUMNS || size.rows < MIN_ROWS
-}
-
-# Wait for a key, until the screen is big enough.
-fn waitForRoom(r) {
-    while (tooSmall(term.size())) {
-        term.clear()
-        term.moveTo(0, 0)
-        term.write("Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.")
-        var key = term.readKey()
-        if (key == "q" || key == "escape") { return false }
-    }
-    return true
 }
 
 # ---------------------------------------------------------------- playing
@@ -439,101 +366,115 @@ fn keyAction(key) {
     return null
 }
 
-# Lock the piece. Full rows flash, then go and the next piece comes.
-fn land(g, r, high) {
-    rules.lockPiece(g)
-    var rows = rules.fullRows(g)
-    if (len(rows) > 0) {
-        for (i in 0..2) {
-            render(g, r, high, rows)
-            sleep(0.07)
-            render(g, r, high, null)
-            sleep(0.05)
-        }
-        render(g, r, high, rows)
-        sleep(0.09)
-    }
-    rules.removeRows(g, rows)
-    rules.spawn(g)
-}
-
-# One game. Returns "again" or "quit".
-fn game(r, high) {
+# The game on a screen: keys and ticks come from ui.run.
+fn play() {
+    var high = loadHigh()
+    var c = newView()
     var g = rules.newGame(newSeed(), opts.start)
-    drawStatic(r)
-    var paused = false
+    var mode = "play"           # play, paused or over
+    var small = false
+    var dirty = true
+    var newBest = false
     var delay = rules.gravityDelay(g.level)
     var nextDrop = time.now() + delay
     var lockAt = null
     var resets = 0
-    while (true) {
-        var started = time.now()
-        if (!paused) { render(g, r, high) }
-        if (opts.debug) {
-            say(r, "debug", 0, 23, 40, "frame ${math.round(r.frameMs * 10) / 10.0} ms  pieces ${g.pieces}", {dim: true})
-        }
-        r.frameMs = (time.now() - started) * 1000.0
-        if (g.over) { break }
-        var wait = 0.5
-        if (!paused) {
-            wait = nextDrop - time.now()
-            if (lockAt != null) { wait = math.min(wait, lockAt - time.now()) }
-        }
-        var key = term.readKey(math.max(wait, 0.0))
-        var now = time.now()
-        if (key == "resize") {
-            if (!waitForRoom(r)) { return "quit" }
-            drawStatic(r)
-            if (paused) { message(r, ["PAUSED", "", "p or Esc resumes"]) }
-            continue
-        }
-        var action = key == null ? null : keyAction(key)
-        if (action == "quit") { break }
-        # Esc goes back one layer: off the pause page, else out of the game
-        if (action == "back") {
-            if (!paused) { break }
-            action = "pause"
-        }
-        if (action == "pause") {
-            paused = !paused
-            if (paused) {
-                message(r, ["PAUSED", "", "p or Esc resumes"])
-            } else {
-                drawStatic(r)
-                nextDrop = time.now() + delay
+
+    # Lock the piece. Full rows flash, then go and the next piece comes.
+    fn land() {
+        rules.lockPiece(g)
+        var rows = rules.fullRows(g)
+        if (len(rows) > 0) {
+            for (i in 0..2) {
+                drawBoard(c, g, rows)
+                ui.flush(c)
+                sleep(0.07)
+                drawBoard(c, g, null)
+                ui.flush(c)
+                sleep(0.05)
             }
-            continue
+            drawBoard(c, g, rows)
+            ui.flush(c)
+            sleep(0.09)
         }
-        if (paused) { continue }
+        rules.removeRows(g, rows)
+        rules.spawn(g)
+        lockAt = null
+        resets = 0
+        delay = rules.gravityDelay(g.level)
+        nextDrop = time.now() + delay
+        dirty = true
+    }
+
+    fn finish() {
+        dirty = true
+        mode = "over"
+        if (g.score > high) {
+            high = g.score
+            newBest = true
+            saveHigh(high)
+        }
+    }
+
+    fn shout() {
+        if (mode == "paused") {
+            message(c, ["PAUSED", "", "p or Esc resumes"])
+        } else if (mode == "over") {
+            message(c, ["GAME OVER", "", "score ${g.score}", newBest ? "a new best!" : "", "", "r again   q or Esc quit"])
+        } else {
+            message(c, null)
+        }
+    }
+
+    fn draw(full) {
+        small = tooSmall(term.size())
+        ui.clearLayer(c, "small")
+        if (small) {
+            ui.fill(c, "small", " ")
+            ui.put(c, "small", 0, 0, "Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.")
+            return
+        }
+        if (full) {
+            drawStatic(c)
+            dirty = true
+        }
+        if (!dirty) { return }
+        dirty = false
+        drawBoard(c, g)
+        drawStats(c, g, high)
+        shout()
+    }
+
+    fn act(action, now) {
         var moved = false
         if (action == "left") { moved = rules.move(g, -1, 0) }
         if (action == "right") { moved = rules.move(g, 1, 0) }
         if (action == "cw") { moved = rules.rotate(g, true) }
         if (action == "ccw") { moved = rules.rotate(g, false) }
         if (action == "hold") {
-            if (rules.holdPiece(g)) { lockAt = null; resets = 0; nextDrop = now + delay }
+            if (rules.holdPiece(g)) {
+                lockAt = null
+                resets = 0
+                nextDrop = now + delay
+            }
         }
         if (action == "down") {
             if (rules.softDrop(g)) {
                 nextDrop = now + delay
             } else {
-                land(g, r, high)
-                lockAt = null
-                resets = 0
-                nextDrop = time.now() + delay
+                land()
             }
         }
         if (action == "hard") {
             var d = rules.dropDistance(g)
             g.piece.y += d
             g.score += 2 * d
-            land(g, r, high)
-            lockAt = null
-            resets = 0
-            delay = rules.gravityDelay(g.level)
-            nextDrop = time.now() + delay
+            land()
         }
-        if (g.over) { continue }
+        if (g.over) {
+            finish()
+            return
+        }
         # a move that leaves the piece resting starts or restarts its wait to lock
         if (moved && rules.touchingFloor(g)) {
             if (resets < MAX_RESETS) {
@@ -543,65 +484,59 @@ fn game(r, high) {
         } else if (moved) {
             lockAt = null
         }
-        # time: gravity, or the lock
-        now = time.now()
-        if (rules.touchingFloor(g)) {
-            if (lockAt == null) { lockAt = now + LOCK_DELAY }
-            if (now >= lockAt) {
-                land(g, r, high)
+    }
+
+    fn key(name) {
+        dirty = true
+        var action = keyAction(name)
+        if (small) { return action == "quit" || action == "back" ? "quit" : null }
+        if (mode == "over") {
+            if (name == "r") {
+                newBest = false
+                g = rules.newGame(newSeed(), opts.start)
+                mode = "play"
                 lockAt = null
                 resets = 0
                 delay = rules.gravityDelay(g.level)
                 nextDrop = time.now() + delay
             }
+            return action == "quit" || action == "back" ? "quit" : null
+        }
+        if (action == "quit") { return "quit" }
+        # Esc goes back one layer: off the pause page, else out of the game
+        if (action == "back") {
+            if (mode == "play") { return "quit" }
+            action = "pause"
+        }
+        if (action == "pause") {
+            mode = mode == "paused" ? "play" : "paused"
+            nextDrop = time.now() + delay
+            return null
+        }
+        if (mode == "paused" || action == null) { return null }
+        act(action, time.now())
+        return null
+    }
+
+    # time: gravity, or the lock
+    fn tick() {
+        if (small || mode != "play") { return }
+        var now = time.now()
+        if (rules.touchingFloor(g)) {
+            if (lockAt == null) { lockAt = now + LOCK_DELAY }
+            if (now >= lockAt) { land() }
         } else {
             lockAt = null
             if (now >= nextDrop) {
                 rules.move(g, 0, 1)
                 nextDrop = now + delay
+                dirty = true
             }
         }
+        if (g.over) { finish() }
     }
-    # the end: the game is over, or the player quit
-    var final = g.score
-    if (g.over) {
-        message(r, ["GAME OVER", "", "score ${g.score}", final > high ? "a new best!" : "", "", "r again   q or Esc quit"])
-        while (true) {
-            var key = term.readKey()
-            if (key == "r") { return "again" + (final > high ? ":${final}" : "") }
-            if (key == "q" || key == "escape") { return "quit" + (final > high ? ":${final}" : "") }
-            if (key == "resize") {
-                if (!waitForRoom(r)) { return "quit" }
-                drawStatic(r)
-                render(g, r, high)
-                message(r, ["GAME OVER", "", "score ${g.score}"])
-            }
-        }
-    }
-    return "quit" + (final > high ? ":${final}" : "")
-}
 
-fn play(level) {
-    var high = loadHigh()
-    term.screen(fn() {
-        if (!waitForRoom(null)) { return null }
-        var graphics = level == "graphics"
-        var r = null
-        if (graphics) {
-            r = newScreen(true)
-        }
-        if (r == null) { r = newScreen(false) }
-        while (true) {
-            var result = game(r, high)
-            var parts = split(result, ":")
-            if (len(parts) > 1) {
-                high = int(parts[1])
-                saveHigh(high)
-            }
-            if (parts[0] != "again") { break }
-            r.text = {}
-        }
-    })
+    ui.run({canvas: c, fps: 60, draw: draw, key: key, tick: tick, text: playText})
 }
 
 # One line at a time, for a terminal that cannot place the cursor: each line of
@@ -623,17 +558,6 @@ fn playText() {
 
 # ---------------------------------------------------------------- start
 
-fn chooseLevel() {
-    var order = ["text", "screen", "graphics"]
-    var have = indexOf(order, term.level())
-    var want = opts.level == "" ? have : indexOf(order, opts.level)
-    if (want == null) {
-        printErr("tetris: --level is graphics, screen or text")
-        exit(2)
-    }
-    return order[math.min(have, want)]
-}
-
 if (opts.start < 1 || opts.start > 15) {
     printErr("tetris: --start is 1 to 15")
     exit(2)
@@ -652,13 +576,4 @@ if (opts.keys != "") {
     exit(0)
 }
 
-var level = chooseLevel()
-if (level == "text") {
-    if (term.isTerminal()) {
-        playText()
-    } else {
-        playText()
-    }
-} else {
-    play(level)
-}
+play()
