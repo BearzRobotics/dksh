@@ -32,7 +32,8 @@ GRAMMAR = os.path.join(ROOT, "editors/tree-sitter-dksh")
 failures = []
 
 # scripts that are wrong on purpose: tree-sitter must report an error there
-INVALID = {"err_bad_escape.dksh", "err_slice_assign.dksh", "err_syntax_unclosed.dksh"}
+INVALID = {"err_bad_escape.dksh", "err_slice_assign.dksh", "err_syntax_unclosed.dksh",
+           "err_escape_hex_digits.dksh", "err_escape_hex_short.dksh"}
 
 
 def check(name, ok, detail=None):

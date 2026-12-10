@@ -84,7 +84,7 @@
 (command_name (identifier) @function.builtin
   (#any-of? @function.builtin
     "bg" "cd" "command" "disown" "echo" "exec" "exit" "fg" "hash" "help" "history" "jobs" "kill"
-    "pwd" "set" "source" "status" "type" "ulimit" "umask" "wait"))
+    "pwd" "set" "source" "status" "ulimit" "umask" "wait" "which"))
 ; END commands
 
 ; BEGIN groups
