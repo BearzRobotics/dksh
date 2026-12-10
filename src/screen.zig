@@ -414,15 +414,40 @@ pub fn label(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 /// One line of laid-out text: a range of the plain text, and the line of the
 /// text it came from.
-const Piece = struct { start: usize, end: usize, line: usize };
+const Piece = struct {
+    start: usize,
+    end: usize,
+    line: usize,
+    /// Cells of blank space before the text: a line that wrapped goes on under
+    /// the text of an indented line or of a list item.
+    indent: usize = 0,
+};
+
+/// How far a wrapped line of text goes on from the left: the indentation of a
+/// line that starts with spaces, and for a list item (`  -L   text`, `  - text`)
+/// the column its text starts at, so the text stays under itself.
+pub fn hangOf(line: []const u8) usize {
+    var lead: usize = 0;
+    while (lead < line.len and line[lead] == ' ') lead += 1;
+    if (lead == 0 or lead >= line.len) return 0;
+    var word_end = lead;
+    while (word_end < line.len and line[word_end] != ' ') word_end += 1;
+    var text = word_end;
+    while (text < line.len and line[text] == ' ') text += 1;
+    if (text >= line.len) return lead;
+    const gap = text - word_end;
+    if (gap >= 2) return width.of(line[0..text]);
+    if (gap == 1 and word_end - lead == 1 and (line[lead] == '-' or line[lead] == '*')) return width.of(line[0..text]);
+    return lead;
+}
 
 /// `plain` (already clean) as pieces of at most `w` cells, broken at spaces
 /// where it can be.
 fn layout(plain: []const u8, w: usize, wrap: bool) []const Piece {
     var pieces: std.ArrayList(Piece) = .empty;
     const add = struct {
-        fn add(l: *std.ArrayList(Piece), start: usize, end: usize, line: usize) void {
-            l.append(mem.gpa, .{ .start = start, .end = end, .line = line }) catch @panic("out of memory");
+        fn add(l: *std.ArrayList(Piece), start: usize, end: usize, line: usize, indent: usize) void {
+            l.append(mem.gpa, .{ .start = start, .end = end, .line = line, .indent = indent }) catch @panic("out of memory");
         }
     }.add;
     var line_start: usize = 0;
@@ -430,20 +455,25 @@ fn layout(plain: []const u8, w: usize, wrap: bool) []const Piece {
     while (true) : (line_no += 1) {
         const line_end = std.mem.indexOfScalarPos(u8, plain, line_start, '\n') orelse plain.len;
         var from = line_start;
-        while (wrap and w > 0 and width.of(plain[from..line_end]) > w) {
+        // The lines after the first go on under the text, if there is room for it.
+        var hang = if (wrap) hangOf(plain[line_start..line_end]) else 0;
+        if (hang * 2 > w) hang = 0;
+        var indent: usize = 0;
+        while (wrap and w > 0 and width.of(plain[from..line_end]) + indent > w) {
             const rest = plain[from..line_end];
-            var cut = term.prefix(rest, w);
+            var cut = term.prefix(rest, w - indent);
             if (cut == 0) break; // one character wider than the space
             if (cut < rest.len and rest[cut] != ' ') {
                 if (std.mem.lastIndexOfScalar(u8, rest[0..cut], ' ')) |space| {
                     if (std.mem.trim(u8, rest[0..space], " ").len > 0) cut = space;
                 }
             }
-            add(&pieces, from, from + cut, line_no);
+            add(&pieces, from, from + cut, line_no, indent);
             from += cut;
             while (from < line_end and plain[from] == ' ') from += 1;
+            indent = hang;
         }
-        add(&pieces, from, line_end, line_no);
+        add(&pieces, from, line_end, line_no, indent);
         if (line_end >= plain.len) break;
         line_start = line_end + 1;
     }
@@ -457,8 +487,17 @@ fn wrapped(text: []const u8, w: usize, wrap: bool) []const []const u8 {
     const plain = term.clean(text, true);
     const pieces = layout(plain, w, wrap);
     const lines = mem.gpa.alloc([]const u8, pieces.len) catch @panic("out of memory");
-    for (pieces, lines) |p, *l| l.* = plain[p.start..p.end];
+    for (pieces, lines) |p, *l| l.* = withIndent(plain[p.start..p.end], p.indent);
     return lines;
+}
+
+/// `text` with `indent` spaces before it.
+fn withIndent(text: []const u8, indent: usize) []const u8 {
+    if (indent == 0) return text;
+    const out = mem.gpa.alloc(u8, indent + text.len) catch @panic("out of memory");
+    @memset(out[0..indent], ' ');
+    @memcpy(out[indent..], text);
+    return out;
 }
 
 /// `wrapped` as an array, for scripts.
@@ -583,7 +622,7 @@ fn drawStyledRow(out: *Out, x: usize, y: usize, w: usize, st: Styled, found: Fou
     at(out, x, y);
     var used: usize = 0;
     if (piece) |p| {
-        const to = p.start + term.prefix(st.plain[p.start..p.end], w);
+        const to = p.start + term.prefix(st.plain[p.start..p.end], w -| p.indent);
         // The styles in force where this row starts.
         var active: std.ArrayList([]const u8) = .empty;
         var m: usize = 0;
@@ -595,6 +634,14 @@ fn drawStyledRow(out: *Out, x: usize, y: usize, w: usize, st: Styled, found: Fou
         while (mi < found.ends.len and found.ends[mi] <= p.start) mi += 1;
         var in_match = mi < found.starts.len and found.starts[mi] <= p.start;
         restyle(out, on, active.items, in_match);
+        // A line that wrapped goes on under its text: the spaces are not text.
+        if (p.indent > 0) {
+            put(out, "\x1b[0m");
+            put(out, on);
+            for (0..@min(p.indent, w)) |_| put(out, " ");
+            used += @min(p.indent, w);
+            restyle(out, on, active.items, in_match);
+        }
         var pos = p.start;
         while (pos < to) {
             var next = to;
@@ -652,7 +699,7 @@ pub fn textView(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const on = try sgr(o);
     if (!is_styled and find.len == 0) {
         const lines = mem.gpa.alloc([]const u8, pieces.len) catch @panic("out of memory");
-        for (pieces, lines) |p, *l| l.* = st.plain[p.start..p.end];
+        for (pieces, lines) |p, *l| l.* = withIndent(st.plain[p.start..p.end], p.indent);
         drawText(&out, r, lines, scroll, on);
     } else {
         for (0..r.h) |row| {
@@ -775,4 +822,19 @@ test "wrapping" {
     try t.expectEqualStrings("hij", lines[4]);
     try t.expectEqual(@as(usize, 3), scrollFor(10, 4, 6, 0));
     try t.expectEqual(@as(usize, 2), scrollFor(10, 4, 2, 5));
+}
+
+test "a wrapped line goes on under its text" {
+    const lines = wrapped("  -L   one two three four five six\nplain words wrap flush left here\n", 20, true);
+    try std.testing.expectEqualStrings("  -L   one two three", lines[0]);
+    try std.testing.expectEqualStrings("       four five six", lines[1]);
+    try std.testing.expectEqualStrings("plain words wrap", lines[2]);
+    try std.testing.expectEqualStrings("flush left here", lines[3]);
+}
+
+test "a bullet goes on under its words" {
+    try std.testing.expectEqual(@as(usize, 4), hangOf("  - a bullet of words"));
+    try std.testing.expectEqual(@as(usize, 7), hangOf("  -L   an option"));
+    try std.testing.expectEqual(@as(usize, 4), hangOf("    indented code here"));
+    try std.testing.expectEqual(@as(usize, 0), hangOf("flush text"));
 }

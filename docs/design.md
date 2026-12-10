@@ -32,8 +32,8 @@ three results, three forms.
 |---|---|---|
 | write a line of text | `print(x)` | `echo x` is for bash users. `write(x)` is the same without the newline, `printErr(x)` goes to standard error |
 | build text from values | `"hello ${name}"` | `join(list, sep)` for a list. `str(x)` converts one value |
-| take part of a string or list | a slice, `s[1..3]` | `substr(s, 1, 2)` gives the same string |
-| ask whether something is inside | `x in s` | `contains(s, x)` works on strings only |
+| take part of a string or list | a slice, `s[1..3]` | none: `substr` is gone |
+| ask whether something is inside | `x in s` | none: `contains` is gone |
 | add to a list | `push(list, x)` | `list += [x]` also works |
 | keep a command's output | `$(cmd)` text, `@(cmd)` lines | `capture(cmd)` when you also want the errors and the status |
 | ask whether a command worked | `status(cmd)` | `capture(cmd).status` when you also want its output |
@@ -187,3 +187,12 @@ A change that gives dksh a second way to do something has to pass these:
    `zig build test spec` when one of them lags, so this step cannot be
    forgotten; `tests/treesitter.py` checks the grammar when `tree-sitter` and
    `nvim` are installed.
+7. **Do the manual pages and the help read well?** A new builtin goes into
+   `dksh(1)` (roff and Markdown, with its options), a new environment variable
+   into `src/envvars.zig` (the one list: `help environment` and the pages are
+   made and checked from it) and into `dksh-config(5)`, a new keyword or escape
+   into `dksh-language(7)`. Help text is short paragraphs separated by a blank
+   line, with a list as indented lines, one item to a line (both the text form
+   and the full screen wrap an item under its text);
+   `tests/manpages.py` and `tests/help_layout.py` fail when a page lags or a
+   paragraph runs on.

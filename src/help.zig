@@ -21,6 +21,8 @@ const source = @import("source.zig");
 const colors = @import("colors.zig");
 const editor = @import("editor.zig");
 const repl = @import("repl.zig");
+const width = @import("width.zig");
+const widgets = @import("screen.zig");
 const Interp = interp.Interp;
 
 const Entry = data.Entry;
@@ -192,6 +194,7 @@ fn show(o: *Out, e: Entry, p: Paint) void {
     p.prose(o, e.summary);
     put(o, "\n", .{});
     if (e.details.len > 0) {
+        put(o, "\n", .{});
         p.prose(o, e.details);
         put(o, "\n", .{});
     }
@@ -674,8 +677,120 @@ fn search(o: *Out, words: []const []const u8, p: Paint) u8 {
 /// Write a page to standard output. A page taller than the window goes through
 /// `less -R` when output is a terminal and `less` is in PATH; otherwise it is
 /// written as it is.
-fn emit(ip: *Interp, text: []const u8) void {
-    if (!sys.isatty(1) or text.len == 0) return sys.write(1, text);
+/// How wide a page of text is on this terminal: its width, but not more than
+/// 100 cells, which is as much as is easy to read.
+fn pageWidth() usize {
+    const columns: usize = term.size().columns;
+    if (columns == 0) return 80;
+    return @min(columns, 100);
+}
+
+/// The cells `text` takes on a screen: color codes take none.
+fn visibleWidth(text: []const u8) usize {
+    var plain: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (i < text.len) {
+        if (text[i] == 0x1b and i + 1 < text.len and text[i + 1] == '[') {
+            i += 2;
+            while (i < text.len and (text[i] < 0x40 or text[i] > 0x7e)) i += 1;
+            i += 1;
+            continue;
+        }
+        plain.append(mem.gpa, text[i]) catch @panic("out of memory");
+        i += 1;
+    }
+    return width.of(plain.items);
+}
+
+/// The text of `line` without its color codes.
+fn plainOf(line: []const u8) []const u8 {
+    var plain: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (i < line.len) {
+        if (line[i] == 0x1b and i + 1 < line.len and line[i + 1] == '[') {
+            i += 2;
+            while (i < line.len and (line[i] < 0x40 or line[i] > 0x7e)) i += 1;
+            i += 1;
+            continue;
+        }
+        plain.append(mem.gpa, line[i]) catch @panic("out of memory");
+        i += 1;
+    }
+    return plain.items;
+}
+
+/// The byte of `line` at which `cols` cells have gone by, color codes counting
+/// for none. Only for the blank-and-marker start of a list line.
+fn offsetAt(line: []const u8, cols: usize) usize {
+    var i: usize = 0;
+    var seen: usize = 0;
+    while (i < line.len and seen < cols) {
+        if (line[i] == 0x1b and i + 1 < line.len and line[i + 1] == '[') {
+            i += 2;
+            while (i < line.len and (line[i] < 0x40 or line[i] > 0x7e)) i += 1;
+            i += 1;
+            continue;
+        }
+        seen += 1;
+        i += 1;
+    }
+    return i;
+}
+
+/// `text` with each line of prose broken at spaces so none is wider than
+/// `limit` cells. A list line (two spaces, a marker, a gap, then text) is
+/// broken the same way and goes on under its text, as in the full screen;
+/// usage lines, examples and output (four spaces) are left alone. Color codes
+/// stay where they are and count for nothing.
+pub fn fill(text: []const u8, limit: usize) []const u8 {
+    var out: Out = .empty;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    var first = true;
+    while (lines.next()) |line| {
+        if (!first) out.append(mem.gpa, '\n') catch @panic("out of memory");
+        first = false;
+        const plain = plainOf(line);
+        const lead = plain.len - std.mem.trimStart(u8, plain, " ").len;
+        if (limit == 0 or (lead > 0 and lead != 2) or width.of(plain) <= limit) {
+            out.appendSlice(mem.gpa, line) catch @panic("out of memory");
+            continue;
+        }
+        var hang: usize = 0;
+        var rest = line;
+        var col: usize = 0;
+        if (lead == 2) {
+            hang = widgets.hangOf(plain);
+            if (hang * 2 > limit) hang = 0;
+            const off = offsetAt(line, widgets.hangOf(plain));
+            out.appendSlice(mem.gpa, line[0..off]) catch @panic("out of memory");
+            rest = line[off..];
+            col = widgets.hangOf(plain);
+        }
+        var words = std.mem.tokenizeScalar(u8, rest, ' ');
+        var start = true;
+        while (words.next()) |w| {
+            const cells = visibleWidth(w);
+            if (!start and col + 1 + cells > limit) {
+                out.append(mem.gpa, '\n') catch @panic("out of memory");
+                for (0..hang) |_| out.append(mem.gpa, ' ') catch @panic("out of memory");
+                col = hang;
+                start = true;
+            }
+            if (!start) {
+                out.append(mem.gpa, ' ') catch @panic("out of memory");
+                col += 1;
+            }
+            out.appendSlice(mem.gpa, w) catch @panic("out of memory");
+            col += cells;
+            start = false;
+        }
+    }
+    return out.items;
+}
+
+fn emit(ip: *Interp, raw: []const u8, prose: bool) void {
+    if (!sys.isatty(1) or raw.len == 0) return sys.write(1, raw);
+    const text = if (prose) fill(raw, pageWidth()) else raw;
     const lines = std.mem.count(u8, text, "\n");
     if (lines < term.size().rows) return sys.write(1, text);
     const less = builtins.findExecutable(ip, "less") orelse return sys.write(1, text);
@@ -715,13 +830,13 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
             sys.write(2, "help: nothing found; try fewer or different words, or `help` for the list\n");
             return status;
         }
-        emit(ip, found.items);
+        emit(ip, found.items, true);
         return 0;
     }
     if (argv.len == 2 and std.mem.eql(u8, argv[1], "categories")) {
         var o: Out = .empty;
         listCategories(&o);
-        emit(ip, o.items);
+        emit(ip, o.items, true);
         return 0;
     }
     if (argv.len > 2) joined: {
@@ -730,7 +845,7 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         const index = found.index orelse break :joined;
         var o: Out = .empty;
         showCategory(&o, data.categories[index], paintFor(ip, argv, false));
-        emit(ip, o.items);
+        emit(ip, o.items, true);
         return 0;
     }
     if (wantsScreen(ip, argv)) |start| return browse(ip, start, span, paintFor(ip, argv, true));
@@ -738,12 +853,14 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
     var o: Out = .empty;
     var status: u8 = 0;
     var asked = false;
+    var json = false;
     for (argv[1..]) |name| {
         if (std.mem.eql(u8, name, "--text") or std.mem.eql(u8, name, "--no-color")) continue;
         asked = true;
         if (name.len > 1 and name[0] == '-' and !std.mem.eql(u8, name, "--json") and !std.mem.eql(u8, name, "--help") and !std.mem.eql(u8, name, "-h")) return builtins.badOption("help", name);
         if (std.mem.eql(u8, name, "--json")) {
             asJson(&o);
+            json = true;
             continue;
         }
         if (codeEntry(name)) |c| {
@@ -798,7 +915,7 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         }
     }
     if (!asked) overview(&o);
-    emit(ip, o.items);
+    emit(ip, o.items, !json);
     return status;
 }
 
@@ -938,4 +1055,21 @@ test "the overview groups the entries under the categories" {
         try std.testing.expect(at >= last);
         last = at;
     }
+}
+
+test "fill breaks prose at spaces and leaves indented lines alone" {
+    const text = "one two three four five\n    indented one two three four five\nshort\n";
+    const out = fill(text, 10);
+    try std.testing.expectEqualStrings("one two\nthree four\nfive\n    indented one two three four five\nshort\n", out);
+}
+
+test "fill does not count color codes" {
+    const text = "\x1b[1mone\x1b[0m two three";
+    try std.testing.expectEqualStrings("\x1b[1mone\x1b[0m two\nthree", fill(text, 7));
+}
+
+test "fill breaks a list line and goes on under its text" {
+    const text = "  -L   one two three four five six\n    code stays as it is, however long it goes\n";
+    const out = fill(text, 20);
+    try std.testing.expectEqualStrings("  -L   one two three\n       four five six\n    code stays as it is, however long it goes\n", out);
 }

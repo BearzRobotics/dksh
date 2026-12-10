@@ -773,7 +773,9 @@ def has_color(pen):
 
 
 t = start("help where")
-check("help colors code like the prompt", t.expect("Example:") and ("fg", 34) in (t.screen.pen_of("var") or ())
+ok_ = t.expect("Example:")
+t.settle()
+check("help colors code like the prompt", ok_ and ("fg", 34) in (t.screen.pen_of("var") or ())
       and "bold" in (t.screen.pen_of("Example:") or ()), (t.screen.pen_of("var"), state(t)))
 t.send("q")
 t.wait()
@@ -786,7 +788,9 @@ for label, env, args in (("NO_COLOR", {"NO_COLOR": "1"}, ()), ("--no-color", {},
     t.wait()
     t.close()
 t = start("help where", env={"NO_COLOR": ""})
-check("an empty NO_COLOR leaves the colors on", t.expect("Example:") and ("fg", 34) in (t.screen.pen_of("var") or ()), state(t))
+ok_ = t.expect("Example:")
+t.settle()
+check("an empty NO_COLOR leaves the colors on", ok_ and ("fg", 34) in (t.screen.pen_of("var") or ()), state(t))
 t.send("q")
 t.wait()
 t.close()

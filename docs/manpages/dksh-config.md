@@ -33,6 +33,22 @@ the user's files come after them, so the user's choices win. Full guide:
 `$XDG_CONFIG_HOME`, `$XDG_STATE_HOME` and `$XDG_DATA_HOME` replace the `~/.config`,
 `~/.local/state` and `~/.local/share` parts. `DKSH_SYSCONFDIR` replaces `/etc/dksh`.
 
+# WHAT COMES WITH DKSH
+
+`profile.dksh` sets a default `PATH` when there is none, `EDITOR` to `vi` when it
+is not set, and `umask 022`. dksh never reads `/etc/profile`, which is `sh`
+syntax.
+
+`dkshrc.dksh` defines the prompt (`fn prompt()`, in the FenrirOS colors: bold
+cyan user, magenta `@`, yellow host, blue directory and sign, no colors when
+`NO_COLOR` is set or `TERM` is `dumb`); the usual `ls`, `ll`, `la` and `l`
+shortcuts, and `grep`, `egrep`, `fgrep` and `diff` with `--color=auto`, each only
+when the program supports it (a function named `ls` is left out when `ls` can
+give records, because it would take the table away); `LESS=-R` when `LESS` is not
+set, so that `less` shows colors; and the loader for `dkshrc.d`. Copy the file to
+`~/.config/dksh/dkshrc.dksh` to change it, or put a small file in
+`/etc/dksh/dkshrc.d/`.
+
 # THE PROMPT
 
 Set `PS1` to a template, or define `fn prompt()` that returns the text.
@@ -65,11 +81,59 @@ To color the output of `ls`, define a function (dksh has no aliases):
 
     fn ls(...args) { command ls --color=auto @args }
 
+# FAILURES AT THE PROMPT
+
+At the prompt a failed command does not stop the shell and the program's own
+message is all you see. With `set -e` at the prompt, the failure is reported in
+one line (`status 1: cat nosuchfile`, with what the status means for 126, 127,
+130, 134, 137, 139, 141 and 143). Scripts, `-c` strings and sourced files keep the
+full report with the source box.
+
+`DKSH_ERROR_STYLE`
+: `full` gives the full report at the prompt too.
+
+`DKSH_HISTORY_WARNING`
+: `off`: no one-time warning when the history file cannot be written (the
+  session carries on with its history in memory).
+
+`DKSH_JOB_WARNING`
+: `off`: no one-time warning when the system refuses `setpgid` (perhaps SELinux),
+  and job control is limited.
+
+# TABLES AND COMPLETION
+
+`DKSH_TABLES`
+: `off`: a program with a description file (`ls`, `df`, `du`, ...) prints its own
+  text at the prompt, not a table. See **dksh-descriptions**(5).
+
+`DKSH_COMPLETE_HELP`
+: `off`: Tab never runs a program's `--help` to complete its options.
+
+`DKSH_TERM_LEVEL`
+: `graphics`, `screen` or `text`: use no more of the terminal than that.
+
 # ENVIRONMENT
 
-PS1, PS2, PROMPT_DIRTRIM, DKSH_COLORS, DKSH_SYSCONFDIR, DKSH_TERM_LEVEL, NO_COLOR,
-TERM, XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS
-: As described above and in **dksh**(1).
+PS1, PS2, PROMPT_DIRTRIM
+: The prompt, above.
+
+DKSH_COLORS, NO_COLOR, TERM, COLORTERM
+: Colors, above. `COLORTERM` is `truecolor` or `24bit` on terminals with 24-bit
+  color.
+
+DKSH_SYSCONFDIR
+: The system startup files' directory, instead of `/etc/dksh`.
+
+DKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL
+: As described above.
+
+XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS
+: Where the files above are, instead of `~/.config`, `~/.local/state`,
+  `~/.local/share` and `/usr/local/share:/usr/share`.
+
+CDPATH, HOME, PATH, PWD, OLDPWD, USER, TZ, EDITOR, LESS, COLUMNS, LINES, LANG, LC_ALL, LC_CTYPE, TERMINFO, TERMINFO_DIRS, TMUX
+: As described in **dksh**(1). Inside the shell, `help environment` lists every
+  variable dksh reads or sets.
 
 # SEE ALSO
 

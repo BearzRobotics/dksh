@@ -132,6 +132,93 @@ would not have the same meaning, which is a bug in `dksh fmt`; the file is not
 changed. A script named `fmt` is run as `dksh ./fmt`. The style is described in
 `docs/style.md`; **dksh --lsp** also formats a document.
 
+# BUILTIN COMMANDS
+
+These run inside the shell because they change its state. The first word of a
+command is looked up as a function of yours, then a builtin, then a program in
+`PATH` (or the path given, if it contains a slash).
+
+Every builtin takes `--help` (and a lone `-h` where `-h` is not an option): it
+prints what `help NAME` prints and runs nothing. An option a builtin does not
+have gives `NAME: -x: invalid option`, its usage line and a hint, with status 2;
+the wrong number of operands is reported the same way. `--` ends the options of
+a builtin that takes operands.
+
+echo [-neE] [word...]
+: Write the words with one space between them and a newline. `-n` leaves out
+  the newline; `-e` reads backslash escapes in the words (`\n \t \e \xHH
+  \uHHHH \0NNN`, and `\c` to stop); `-E` (the default) does not. Quoting is done
+  before echo sees the words. `print(...)` is the dksh way for values.
+
+cd [-L|-P [-e]] [dir]
+: Change directory. No argument means `$HOME`; `-` means the previous
+  directory. Sets `env.PWD` and `env.OLDPWD`. `-L` (the default) keeps symbolic
+  links in the name; `-P` resolves them first (with `-e`, it fails when the real
+  directory cannot be read). `$CDPATH` is searched for a relative name.
+
+pwd [-L|-P]
+: Print the working directory: links kept (the default) or resolved.
+
+exit [n]
+: Exit with status n (default: the last status). Background jobs keep running.
+
+set -e, set +e, set -x, set +x, set -h, set +h
+: Stop at a failed command (the default) or go on; trace commands to standard
+  error, or stop; remember where programs were found on `PATH` (the default,
+  `-h`) or look every time (`+h`). It holds for the whole shell from that point.
+
+source file
+: Run a file in the current global scope; also written `. file`.
+
+jobs [-lp], fg [%n], bg [%n], wait [-n | %n], disown [%n]
+: Job control. `jobs -l` adds process ids and `-p` prints only them; `wait -n`
+  waits for one job to end (127 when there is none).
+
+kill [-s sig | -sig] pid|%n..., kill -l [n]
+: Send a signal, TERM unless given, to processes or jobs (`%%` is the current
+  one). `-0` only asks whether the process is there, and `-l` names signals.
+
+exec cmd [arg...]
+: Replace the shell with cmd.
+
+history [-n] [-c] [--pick] [range] [word...]
+: Print the command history, or the lines holding every word. A range is N (the
+  last N), `A..B`, `A..` or `..B`, with the numbers the list shows; `-n` drops
+  the numbers; `-c` forgets the history this shell holds (the file stays);
+  `--pick`, or Alt-R at the prompt, opens a full-screen list with search as you
+  type. Each command is saved with its time, folder and exit status.
+
+hash [-r | -d name... | name...]
+: Show the programs whose place on `PATH` is remembered, with how often each
+  ran; `-r` forgets all, a name looks it up now, `-d` forgets one. `set +h`
+  turns it off.
+
+which [-a] name...
+: Say where a name comes from: a function, a builtin or a program (`-a` lists
+  every match). Status 0 only when every name was found.
+
+command name args... | command -v|-V name
+: Run the builtin or program name, skipping functions. `-v` prints what would
+  run and fails if nothing would; `-V` describes it.
+
+status | status() | status(command)
+: The status of the last command; with a command, run it and give its status
+  without raising an error.
+
+umask [-S] [mode]
+: Show or set the file creation mask (octal); `-S` shows it as `u=rwx,g=rx,o=rx`.
+
+ulimit [-HS] [-a] [-cdflmnstuv] [n|unlimited]
+: Show or set resource limits. With neither `-H` nor `-S` both the soft and hard
+  limit are set.
+
+help [--text] [--no-color | --json] [name... | category | categories | search word...]
+: Show the documentation of builtins, functions, methods and language topics.
+  On a terminal that can place the cursor it opens a full screen; otherwise, with
+  `--text`, in a pipe and in a script it prints text. `help` lists everything
+  under a heading for each category; `help categories` lists the categories and
+  `help files-and-paths` shows one. `--json` prints every entry as JSON lines.
+
 # EXIT STATUS
 
 | Status | Meaning |
@@ -148,8 +235,12 @@ the signal number.
 
 # ENVIRONMENT
 
-HOME, PATH, PWD, OLDPWD, USER, TZ
-: Used as usual.
+The variables the shell itself reads or sets (inside the shell, `help
+environment` lists them from the same table):
+
+HOME, PATH, PWD, OLDPWD, USER, TZ, CDPATH
+: Used as usual. `cd` sets PWD and OLDPWD; CDPATH is searched by `cd`; TZ is the
+  time zone of local times.
 
 XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS
 : Locations of the files below.
@@ -157,8 +248,18 @@ XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS
 PS1, PS2, PROMPT_DIRTRIM
 : The prompt templates. See **dksh-config**(5).
 
-NO_COLOR, TERM
+NO_COLOR, TERM, COLORTERM
 : Colors are off if NO_COLOR is set and not empty, or TERM is `dumb`.
+  COLORTERM `truecolor` or `24bit` says the terminal has 24-bit color.
+
+COLUMNS, LINES
+: The size, when there is no terminal to ask.
+
+LANG, LC_ALL, LC_CTYPE
+: Whether the terminal speaks UTF-8, for the width of characters.
+
+TERMINFO, TERMINFO_DIRS, TMUX
+: Where terminfo entries are; set inside tmux, so pictures pass through it.
 
 DKSH_COLORS
 : Colors of the prompt line and messages. See **dksh-config**(5).
@@ -167,7 +268,44 @@ DKSH_SYSCONFDIR
 : The directory of the system startup files, instead of `/etc/dksh`.
 
 DKSH_TERM_LEVEL
-: `screen` or `text`: do no more than that with the terminal.
+: `graphics`, `screen` or `text`: do no more than that with the terminal.
+
+DKSH_ERROR_STYLE
+: `full`: a failed command at the prompt prints the full report with the source
+  box. The default is one line.
+
+DKSH_TABLES
+: `off`: a program with a description file prints its own text, not a table.
+
+DKSH_COMPLETE_HELP
+: `off`: Tab never runs a program's `--help` to complete its options.
+
+DKSH_HISTORY_WARNING, DKSH_JOB_WARNING
+: `off`: no one-time warning when the history file cannot be written, or when
+  the system refuses `setpgid` and job control is limited.
+
+DKSH_GC_STRESS, DKSH_FMT_UNCHECKED
+: For testing: run the garbage collector every N allocations; make `dksh fmt`
+  skip its own check of the result.
+
+EDITOR, LESS
+: Set by the startup files that come with dksh (`vi`, and `-R` so that `less`
+  shows colors), and only when they are not set already.
+
+# ERRORS
+
+An error stops a script and shows the file, line, column and source line, then
+the calls that led there. At the prompt a failure never ends the shell; with
+`set -e` at the prompt a failed command is reported in one line, such as
+`status 1: cat nosuchfile`, with what the status usually means for 126, 127,
+130, 134, 137, 139, 141 and 143. Scripts, `-c` strings and sourced files keep
+the full report, and `DKSH_ERROR_STYLE=full` gives it at the prompt too.
+
+Common mistakes carry a code, shown as `error[E0004]`: `dksh --explain E0004`
+(or `help E0004`) gives the cause and a failing example with the fix. Codes run
+from E0001 to E0127. E0001 to E0023, E0126 and E0127 are mistakes in the code or
+the files it uses; E0101 to E0125 are habits from other shells. A code never
+changes its meaning.
 
 # FILES
 
