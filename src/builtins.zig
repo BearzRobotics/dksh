@@ -37,6 +37,7 @@ const Command = struct { name: []const u8, run: CommandFn };
 
 const commands = [_]Command{
     .{ .name = "cd", .run = cmdCd },
+    .{ .name = "echo", .run = cmdEcho },
     .{ .name = "exit", .run = cmdExit },
     .{ .name = "source", .run = cmdSource },
     .{ .name = "set", .run = cmdSet },
@@ -79,6 +80,108 @@ fn errOut(comptime fmt: []const u8, args: anytype) void {
 
 fn setEnv(ip: *Interp, key: []const u8, v: []const u8) void {
     ip.env_map.put(mem.dupe(key), .{ .str = mem.dupe(v) });
+}
+
+/// Is `a` an option list of `echo`: `-` and then only n, e and E?
+fn echoOptions(a: []const u8) bool {
+    if (a.len < 2 or a[0] != '-') return false;
+    for (a[1..]) |c| if (c != 'n' and c != 'e' and c != 'E') return false;
+    return true;
+}
+
+/// Append the escapes of `echo -e` in `word`. Returns false at `\c`, which
+/// ends all output. Unknown escapes keep their backslash, as in bash.
+fn echoEscapes(out: *std.ArrayList(u8), word: []const u8) bool {
+    var i: usize = 0;
+    while (i < word.len) : (i += 1) {
+        const c = word[i];
+        if (c != '\\' or i + 1 >= word.len) {
+            out.append(mem.gpa, c) catch @panic("out of memory");
+            continue;
+        }
+        i += 1;
+        const e = word[i];
+        switch (e) {
+            'a' => out.append(mem.gpa, 7) catch @panic("out of memory"),
+            'b' => out.append(mem.gpa, 8) catch @panic("out of memory"),
+            'c' => return false,
+            'e', 'E' => out.append(mem.gpa, 27) catch @panic("out of memory"),
+            'f' => out.append(mem.gpa, 12) catch @panic("out of memory"),
+            'n' => out.append(mem.gpa, 10) catch @panic("out of memory"),
+            'r' => out.append(mem.gpa, 13) catch @panic("out of memory"),
+            't' => out.append(mem.gpa, 9) catch @panic("out of memory"),
+            'v' => out.append(mem.gpa, 11) catch @panic("out of memory"),
+            '\\' => out.append(mem.gpa, '\\') catch @panic("out of memory"),
+            '0' => {
+                // \0 and up to three more octal digits
+                var n: u32 = 0;
+                var k: usize = 0;
+                while (k < 3 and i + 1 < word.len and word[i + 1] >= '0' and word[i + 1] <= '7') : (k += 1) {
+                    i += 1;
+                    n = n * 8 + (word[i] - '0');
+                }
+                out.append(mem.gpa, @truncate(n)) catch @panic("out of memory");
+            },
+            'x', 'u', 'U' => {
+                const max: usize = if (e == 'x') 2 else if (e == 'u') 4 else 8;
+                var n: u32 = 0;
+                var k: usize = 0;
+                while (k < max and i + 1 < word.len) : (k += 1) {
+                    const d = std.fmt.charToDigit(word[i + 1], 16) catch break;
+                    i += 1;
+                    n = n *% 16 +% d;
+                }
+                if (k == 0) {
+                    out.append(mem.gpa, '\\') catch @panic("out of memory");
+                    out.append(mem.gpa, e) catch @panic("out of memory");
+                } else if (e == 'x') {
+                    out.append(mem.gpa, @truncate(n)) catch @panic("out of memory");
+                } else {
+                    var buf: [4]u8 = undefined;
+                    if (n <= 0x10FFFF and !(n >= 0xD800 and n <= 0xDFFF)) {
+                        const len = std.unicode.utf8Encode(@intCast(n), &buf) catch 0;
+                        out.appendSlice(mem.gpa, buf[0..len]) catch @panic("out of memory");
+                    }
+                }
+            },
+            else => {
+                out.append(mem.gpa, '\\') catch @panic("out of memory");
+                out.append(mem.gpa, e) catch @panic("out of memory");
+            },
+        }
+    }
+    return true;
+}
+
+/// `echo [-neE] [WORD...]`: the words, with one space between and a newline
+/// after, as bash does. `--` is printed like any word.
+fn cmdEcho(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
+    _ = ip;
+    _ = span;
+    var newline = true;
+    var escapes = false;
+    var first: usize = 1;
+    while (first < argv.len and echoOptions(argv[first])) : (first += 1) {
+        for (argv[first][1..]) |c| switch (c) {
+            'n' => newline = false,
+            'e' => escapes = true,
+            else => escapes = false,
+        };
+    }
+    var out: std.ArrayList(u8) = .empty;
+    var more = true;
+    for (argv[first..], 0..) |w, i| {
+        if (i > 0) out.append(mem.gpa, ' ') catch @panic("out of memory");
+        if (escapes) {
+            if (!echoEscapes(&out, w)) {
+                more = false;
+                break;
+            }
+        } else out.appendSlice(mem.gpa, w) catch @panic("out of memory");
+    }
+    if (more and newline) out.append(mem.gpa, '\n') catch @panic("out of memory");
+    sys.write(1, out.items);
+    return 0;
 }
 
 fn cmdCd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {

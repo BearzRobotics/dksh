@@ -1,0 +1,23 @@
+a b c  d
+
+no newline|
+tab:	here
+not\tread
+x
+y
+a	b|A|☺|A|[0m|\|\q
+true
+3
+-x
+-- two words
+p
+-nx
+true true true
+true
+true
+redirect failed: /nonexistent/dir/x
+0
+a
+one two
+still the builtin
+program	still works

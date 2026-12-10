@@ -1,0 +1,40 @@
+# echo is a builtin that follows bash: words joined by one space, -n, -e, -E.
+echo a    b "c  d"
+echo
+echo -n no newline; echo "|"
+echo -e 'tab:\there' | head -1
+echo -E 'not\tread'
+echo -ne 'x\n'
+echo -en 'y\n'
+echo -e 'a\tb|\x41|☺|\0101|\e[0m|\\|\q' | head -1
+
+# \c stops all output, the newline too
+print($(echo -e 'one\ctwo') == "one")
+print(len($(echo -e 'abc\c')))
+
+# what is not an option list is printed
+echo -x
+echo -- two words
+echo -n -e 'p\n'
+echo -nx
+
+# double-quoted escapes are made by the parser, single-quoted are not
+print($(echo "a\tb") == "a\tb", $(echo 'a\tb') == "a\\tb", $(echo -e 'a\tb') == "a\tb")
+
+# redirection, pipes, capture
+var f = $(mktemp)
+echo hello > $f
+echo world >> $f
+print(readFile(f) == "hello\nworld\n")
+echo -n "no end" > $f
+print(readFile(f) == "no end")
+try { echo gone > /nonexistent/dir/x } catch (e) { print("redirect failed:", e.path) }
+echo x | head -0
+print(status(echo x | head -0))
+echo a | cat | cat
+var n = $(echo one two)
+print(n)
+
+# command echo is the builtin; the path runs the program
+command echo still the builtin
+/bin/echo -e 'program\tstill works' | head -1

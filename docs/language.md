@@ -399,6 +399,16 @@ strings, `$name` and `${expr}` are interpolation (see below).
 
 Escapes in double quotes: `\n \t \r \0 \e \\ \" \$ \u{263A}`.
 
+**Escapes in `print`, `echo` and strings.** The parser turns the escapes of a
+double-quoted string into characters before any command sees it, and single
+quotes never do. So `print("a\tb")` and `echo "a\tb"` both write a tab, while
+`print('a\tb')` and `echo 'a\tb'` write the four characters `a\tb`. `print` writes
+its values as they are and adds nothing. `echo` follows bash: `echo -e 'a\tb'`
+reads the escapes itself (`\a \b \c \e \f \n \r \t \v \\ \0NNN \xHH \uHHHH
+\UHHHHHHHH`), which matters for single-quoted text and for text that comes from
+a variable or a file. `\xHH` is an escape for `echo -e` and for regex literals,
+not inside double quotes. `--` is printed like any word.
+
 ```dksh
 var name = "world"
 var n = 3
@@ -1397,6 +1407,7 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 
 | Command | Meaning |
 |---|---|
+| `echo [-neE] [word...]` | write the words with one space between and a newline; `-n` no newline, `-e` reads backslash escapes (`\n \t \e \xHH \uHHHH \0NNN \c`), as in bash |
 | `cd [dir]` | change directory; no argument = `$HOME`; `cd -` = previous; sets `env.PWD`/`OLDPWD` |
 | `exit [n]` | exit with status `n` (default: last status) |
 | `source file` | run a file in the current global scope |

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`echo` is a builtin** with bash's rules: `echo [-neE] [word...]`, `-n` no newline, `-e` reads backslash escapes (`\n \t \e \xHH \uHHHH \0NNN \c`), `--` is printed like any word, an option list with another letter (`-x`, `-nx`) is printed as text. It no longer starts `/usr/bin/echo` (100,000 calls took 1.3 s instead of minutes on a busy machine); `command echo` is the builtin and `/usr/bin/echo` is the program; a `fn echo` still wins. `docs/language.md` has a new paragraph "Escapes in `print`, `echo` and strings".
 - **The default prompt uses FenrirOS's colors** (from dkbuild's `base-files/files/shrc`): bold cyan user, magenta `@`, yellow host, blue path and sign. Left out when `NO_COLOR` is set and not empty, or `TERM=dumb`. Existing user copies of `dkshrc` are not touched.
 - **The system configuration installs to `zig-out/etc/dksh/`** (`profile.dksh`, `dkshrc.dksh`, `dkshrc.d/`), not `share/dksh/`: these are the defaults, so a distribution copies the `etc/` tree to `/etc`. README and `docs/shell.md` say so.
 - **The default `dkshrc` gives the usual distro shortcuts:** `ll`, `la` and `l` (with `ls`, GNU only, so util-core's table stays), colored `grep`, `egrep`, `fgrep` and `diff` (only when the program knows `--color`), and `LESS=-R` when unset. All except `LESS` are left out when `NO_COLOR` is set. Existing user copies of `dkshrc` are not touched.
