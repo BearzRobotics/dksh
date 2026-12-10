@@ -327,7 +327,7 @@ pub fn itemMethod(name: []const u8) []const u8 {
 /// `s.upper()`: functions take the value as their first argument.
 pub fn method(object: []const u8, name: []const u8) []const u8 {
     if (std.mem.eql(u8, name, "length") or std.mem.eql(u8, name, "size")) return mem.print("write `len({s})`", .{object});
-    for ([_][]const u8{ "upper", "lower", "trim", "split", "join", "replace", "contains", "startsWith", "endsWith", "len", "push", "pop", "sort", "map", "filter", "indexOf", "substr", "chars", "insert", "remove", "keys", "values" }) |f| {
+    for ([_][]const u8{ "upper", "lower", "trim", "split", "join", "replace", "contains", "startsWith", "endsWith", "toAscii", "fromAscii", "isAscii", "isUtf8", "nonAscii", "len", "push", "pop", "sort", "map", "filter", "indexOf", "substr", "chars", "insert", "remove", "keys", "values" }) |f| {
         if (std.mem.eql(u8, name, f)) return mem.print("functions take the value first: `{s}({s}, ...)`", .{ f, object });
     }
     return "";

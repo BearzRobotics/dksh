@@ -226,6 +226,27 @@ command only.
     print(regex("[0-9]+").replace(log, "N"))
     print(regex(" +").split("a  b   c"))
 
+## Save text as ASCII
+
+    var title = "Café — “naïve” €5 ½ ß"
+    print(toAscii(title))
+    print(isAscii(title), isAscii(toAscii(title)))
+    var at = nonAscii(title)
+    print("first non-ASCII character: line", at.line, "column", at.column, "is", at.char)
+    print(toAscii("日本 😀"), toAscii("日本 😀", {replacement: "_"}), toAscii("é1日2", {mode: "drop"}))
+
+    var text = "Zoë wrote: C:\\temp \u{2014} “ok”"
+    var safe = toAscii(text, {mode: "escape"})
+    print(safe)
+    print(isAscii(safe), fromAscii(safe) == text)
+
+    writeFile("notes-ascii.txt", toAscii(readFile("notes.txt")))
+    var lines = @(cat notes.txt)       # the lines of a program's output
+var clean = map(lines, toAscii)
+
+`toAscii` modes: `"translit"` (the default, readable, lossy), `"escape"` (lossless,
+`fromAscii` reads it back), `"drop"` and `"strict"` (an error with the line and column).
+
 ## Work with numbers
 
     print(int("42") + 1, float("2.5") * 2, 7 / 2, 7 % 2)

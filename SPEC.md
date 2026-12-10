@@ -742,7 +742,7 @@ Global:
 | Output and input | `print(...)`, `printErr(...)`, `write(...)`, `input(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `insert(arr, i, v)`, `remove(arr or map, i or key)`, `indexOf(v, x)`, `keys(map)`, `values(map)`, `sort(arr, cmp = null)`, `map(arr, fn)`, `filter(arr, fn)`, `collect(seq)` |
-| Strings | `substr(s, start, length)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12), `width(s)` |
+| Strings | `substr(s, start, length)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12), `width(s)`, `toAscii(s, options)`, `fromAscii(s, options)`, `isAscii(s)`, `isUtf8(s)`, `nonAscii(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `isLink(p)`, `path.type(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `glob(pattern)`, `cwd()` |
 | Control | `assert(cond, message = null)`, `breakpoint()`, `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `pipeStatus()`, `status(cmd)`, `capture(cmd)` |
 

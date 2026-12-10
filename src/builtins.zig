@@ -14,6 +14,7 @@ const seq = @import("seq.zig");
 const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
 const lib = @import("lib.zig");
+const ascii = @import("ascii.zig");
 const formats = @import("formats.zig");
 const help = @import("help.zig");
 const datetime = @import("datetime.zig");
@@ -573,6 +574,11 @@ const natives = [_]value.Native{
     native("indexOf", 2, 2, lib.indexOf),
     native("chars", 1, 1, lib.charsOf),
     native("width", 1, 1, lib.widthOf),
+    native("toAscii", 1, 2, ascii.toAscii),
+    native("fromAscii", 1, 2, ascii.fromAscii),
+    native("isAscii", 1, 1, ascii.isAscii),
+    native("isUtf8", 1, 1, ascii.isUtf8),
+    native("nonAscii", 1, 1, ascii.nonAscii),
 };
 
 // ------------------------------------------------------------------ groups
