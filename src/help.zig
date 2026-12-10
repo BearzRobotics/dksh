@@ -577,6 +577,7 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
     for (argv[1..]) |name| {
         if (std.mem.eql(u8, name, "--text") or std.mem.eql(u8, name, "--no-color")) continue;
         asked = true;
+        if (name.len > 1 and name[0] == '-' and !std.mem.eql(u8, name, "--json") and !std.mem.eql(u8, name, "--help") and !std.mem.eql(u8, name, "-h")) return builtins.badOption("help", name);
         if (std.mem.eql(u8, name, "--json")) {
             asJson(&o);
             continue;

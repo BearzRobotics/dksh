@@ -571,9 +571,9 @@ gets no input, terminal or display and one second, and `shutdown`, `reboot`,
 - **Ctrl-Z** stops the foreground job. Inside a loop or function that stops
   only the program running at that moment (`fg` brings it back); the loop goes
   on to its next step. Ctrl-C ends the loop.
-- `jobs` lists jobs; `fg [%n]` and `bg [%n]` resume one in the foreground or
+- `jobs` lists jobs (`jobs -l` adds process ids, `jobs -p` prints only them); `fg [%n]` and `bg [%n]` resume one in the foreground or
   background; `wait` waits for every job and is 0 however they ended, `wait %n`
-  waits for one and gives its status; `disown [%n]` forgets one; `kill %n` signals
+  waits for one and gives its status; `wait -n` waits for whichever ends first; `disown [%n]` forgets one; `kill %n` signals
   one.
 - When a background job finishes, the shell reports it before the next prompt.
 - **`exit` and Ctrl-D leave background jobs running**, as bash does: a job

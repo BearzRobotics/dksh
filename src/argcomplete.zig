@@ -9,6 +9,7 @@ const sys = @import("sys.zig");
 const jobs = @import("jobs.zig");
 const signals = @import("signals.zig");
 const exec = @import("exec.zig");
+const builtins = @import("builtins.zig");
 const editor = @import("editor.zig");
 const Interp = @import("interp.zig").Interp;
 
@@ -503,6 +504,36 @@ fn helpOf(ip: *Interp, name: []const u8) ?Help {
     return help;
 }
 
+// ---------------------------------------------------------------- builtins
+
+/// The options of a builtin, read from its usage line in the help data: `cd -<Tab>`
+/// offers `-L -P -e --help`.
+fn builtinOptions(name: []const u8, l: *List) bool {
+    const usage = builtins.usageOf(name);
+    if (!builtins.isCommandName(name) or usage.len == name.len) return false;
+    var i: usize = 0;
+    while (i < usage.len) : (i += 1) {
+        if (usage[i] != '-' and usage[i] != '+') continue;
+        if (i > 0 and (std.ascii.isAlphanumeric(usage[i - 1]) or usage[i - 1] == '-')) continue;
+        const sign = usage[i];
+        var j = i + 1;
+        const long = j < usage.len and usage[j] == '-';
+        if (long) j += 1;
+        const start = j;
+        while (j < usage.len and (std.ascii.isAlphabetic(usage[j]) or (long and usage[j] == '-'))) j += 1;
+        const run = usage[start..j];
+        i = j;
+        if (run.len == 0 or sign == '+') continue;
+        if (long) {
+            l.add(.{ .text = mem.print("--{s}", .{run}) });
+        } else if (run.len > 2 and std.ascii.isUpper(run[1])) {
+            continue; // a placeholder such as -SIGNAL
+        } else for (run) |c| l.add(.{ .text = mem.print("-{c}", .{c}) });
+    }
+    l.add(.{ .text = "--help" });
+    return true;
+}
+
 // ---------------------------------------------------------------- the answer
 
 /// What to offer for `word`, after `words` (the command and what was typed
@@ -519,6 +550,9 @@ pub fn arguments(ip: *Interp, all_words: []const []const u8, word: []const u8) ?
     if (ip.globals.lookup(words[0])) |slot| if (slot.value == .func) return null;
     const name = std.fs.path.basename(words[0]);
     var l: List = .{ .word = word };
+    if (word.len > 0 and word[0] == '-' and words.len == 1 and !std.mem.eql(u8, name, "kill") and builtinOptions(name, &l)) {
+        if (l.items.items.len > 0) return .{ .list = l.items.items, .files = false };
+    }
     const known: ?Answer = if (std.mem.eql(u8, name, "mount"))
         mountArgs(words, &l)
     else if (std.mem.eql(u8, name, "umount"))
@@ -565,4 +599,14 @@ test "options and commands in --help text" {
     for (h.options) |o| got.print(mem.gpa, "{s}{s}|", .{ o.text, o.append }) catch {};
     for (h.commands) |o| got.print(mem.gpa, "{s}|", .{o.text}) catch {};
     try std.testing.expectEqualStrings("-a |--all |-t |--type=|--color |ps|list-units|", got.items);
+}
+
+test "builtin options come from the usage line" {
+    var l: List = .{ .word = "-" };
+    try std.testing.expect(builtinOptions("cd", &l));
+    var got: std.ArrayList(u8) = .empty;
+    for (l.items.items) |c| got.print(mem.gpa, "{s} ", .{c.text}) catch {};
+    try std.testing.expectEqualStrings("-L -P -e --help ", got.items);
+    var none: List = .{ .word = "-" };
+    try std.testing.expect(!builtinOptions("ls", &none));
 }

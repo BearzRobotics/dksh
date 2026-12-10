@@ -298,10 +298,42 @@ pub fn list() []const Listed {
     return out;
 }
 
-pub fn printJobs() void {
+pub const JobsMode = enum { short, long, pids };
+
+pub fn printJobs(mode: JobsMode) void {
     for (table.items) |j| {
         const cur: u8 = if (table.items[table.items.len - 1] == j) '+' else '-';
-        sys.write(1, mem.print("[{d}]{c}  {s: <10} {s}\n", .{ j.id, cur, stateName(j.state), j.cmd }));
+        switch (mode) {
+            .short => sys.write(1, mem.print("[{d}]{c}  {s: <10} {s}\n", .{ j.id, cur, stateName(j.state), j.cmd })),
+            .long => sys.write(1, mem.print("[{d}]{c}  {d} {s: <10} {s}\n", .{ j.id, cur, j.pgid, stateName(j.state), j.cmd })),
+            .pids => sys.write(1, mem.print("{d}\n", .{j.pgid})),
+        }
+    }
+}
+
+/// `wait -n`: wait until one job ends and give its status; 127 when there is none.
+pub fn waitAny(ip: *Interp) u8 {
+    _ = ip;
+    if (table.items.len == 0) return 127;
+    while (true) {
+        const r = (sys.waitpidOrInterrupt(-1, linux.W.UNTRACED) catch return 127) orelse return 130;
+        if (linux.W.IFSTOPPED(r.status)) continue;
+        for (table.items) |j| {
+            for (j.pids, 0..) |pid, i| {
+                if (pid != r.pid) continue;
+                j.done[i] = true;
+                const st = sys.exitStatus(r.status);
+                j.status = st;
+                var all = true;
+                for (j.done) |d| {
+                    if (!d) all = false;
+                }
+                if (all) {
+                    remove(j);
+                    return st;
+                }
+            }
+        }
     }
 }
 
