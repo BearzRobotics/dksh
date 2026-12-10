@@ -761,8 +761,8 @@ name hides it (`-n` warns).
 | `sys` | `hostName`, `pid`, `user`, `scriptDir` |
 | `cli` | `parse` |
 | `bytes` | `len`, `slice` |
-| `term` | `isTerminal`, `level`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
-| `ui` | `box`, `label`, `text`, `list`, `status`, `progress`, `menu`, `confirm`, `input`, `view`, `drawBox`, `drawLabel`, `drawText`, `drawList`, `drawStatus`, `drawProgress`, `plain`, `wrap`, `textLevel`, `active`, `caps`, `level`, `split`, `center`, `margin`, `canvas`, `layer`, `dropLayer`, `clearLayer`, `put`, `fill`, `frame`, `sprite`, `putSprite`, `flush`, `redraw`, `fit`, `lines`, `stats`, `run` |
+| `term` | `isTerminal`, `level`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `mouse`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
+| `ui` | `box`, `label`, `text`, `list`, `status`, `progress`, `menu`, `confirm`, `input`, `view`, `drawBox`, `drawLabel`, `drawText`, `drawList`, `drawStatus`, `drawProgress`, `plain`, `wrap`, `textLevel`, `active`, `caps`, `level`, `split`, `center`, `margin`, `canvas`, `layer`, `dropLayer`, `clearLayer`, `put`, `fill`, `frame`, `sprite`, `putSprite`, `flush`, `redraw`, `fit`, `lines`, `stats`, `run`, `hit`, `rowAt`, `clicks`, `drag`, `animation`, `advance`, `frameOf`, `spinner` |
 
 The `datetime` type is described in `docs/decisions/0002-date-time.md`, the XML
 mapping in `docs/decisions/0004-xml.md`. TOML, YAML and XML are read and written
@@ -775,6 +775,11 @@ keep these promises:
   Ctrl-C, the signals that would end the process, and suspension.
 - Without a terminal nothing is written to one.
 - Strings drawn by widgets cannot send escape sequences.
+- The mouse is reported only after `term.mouse` asked for it, only inside a
+  screen, and is turned off again when the screen ends however it ends (and
+  while a line is read, and for `TERM=dumb` and the Linux console it is not
+  asked for at all). A report cut short or garbled is dropped: it is never
+  typed. Without the request `term.readKey` gives strings only.
 - `term.hasGraphics` waits at most a second and keeps keys typed meanwhile.
 - A graphics command the terminal refuses is an error (unless `check: false`).
 - dksh never has the terminal delete a file a script named: the temporary

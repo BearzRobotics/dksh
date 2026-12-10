@@ -156,7 +156,7 @@ fn key(name) {
     if (name == "c") {
         for (y in 0..ROWS) { fillRow(y, -1) }
     }
-    if (regex("^[1-8]$").test(name)) { pick(int(name) - 1) }
+    if (len(name) == 1 && name in "12345678") { pick(int(name) - 1) }
     return null
 }
 
