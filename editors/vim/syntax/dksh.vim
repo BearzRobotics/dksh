@@ -58,7 +58,7 @@ let s:literals = ['true', 'false', 'null']
 " BEGIN commands
 let s:commands = ['cd', 'exit', 'source', 'set', 'jobs', 'fg', 'bg', 'wait',
       \ 'disown', 'kill', 'exec', 'history', 'type', 'command', 'umask',
-      \ 'ulimit', 'help']
+      \ 'ulimit', 'help', 'pwd', 'hash']
 " END commands
 
 " Built-in functions: only when called, `name(`.
