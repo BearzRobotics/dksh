@@ -64,6 +64,19 @@ the `args` list.
 --function=name
 : With `--flowchart`, draw only that function or `Class.method`.
 
+--ratio=W:H
+: With `--flowchart=svg`, lay the functions out in columns so the picture has
+  this shape: `16:9`, `4:3`, `1:1`, a decimal such as `1.6:1`, or `slide`
+  (16:9) or `paper` (A4 across). Without it the functions are in one column.
+
+--columns=N
+: With `--flowchart=svg`, put the functions in at most N columns instead.
+
+--calls=on|off|numbers
+: With `--flowchart=svg` or `edges`, show which function calls which: lines
+  from each call to the start of the function called (on, the default), none
+  (off), or lines numbered in the order a run first meets them (numbers).
+
 --lsp
 : Serve editors with the Language Server Protocol on standard input and
   output. Nothing in a document is run.

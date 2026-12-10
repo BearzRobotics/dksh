@@ -54,7 +54,7 @@ the source and listed by `tests/docs.py`.
 | `--debug` | run under the debugger (see [The debugger](#the-debugger)) |
 | `--explain CODE` | explain an error code such as `E0001` |
 | `--lsp` | serve editors (see [Editors](#editors)) |
-| `--flowchart[=svg]` | draw the control flow instead of running (see [Flowcharts](#flowcharts)); `--function=NAME` for one function |
+| `--flowchart[=svg]` | draw the control flow instead of running (see [Flowcharts](#flowcharts)); `--function=NAME` for one function; with `svg`, `--ratio=W:H`, `--columns=N` and `--calls=on\|off\|numbers` |
 | `--tree` | like `--dump-ast`, but drawn as an ASCII tree (`\|--`, `` `-- ``), with `[line:col]` on statements |
 | `-v`, `--version` | print the version |
 | `-h`, `--help` | print usage |
@@ -1093,6 +1093,54 @@ How to read it:
 ```
 $ dksh --flowchart=svg script.dksh > script.svg
 ```
+
+#### The SVG picture: shape and calls
+
+The SVG has one framed block for each function, and a line from every call to
+the start of the function it calls, so you can follow a run from the top of the
+script into the functions it uses.
+
+**Shape.** By default the blocks are in one column, which for a big script is a
+very long picture. `--ratio=W:H` lays them out in columns instead, in the
+order they come in the script (down each column, then on to the next), so that
+the picture is as near as it can be to that shape:
+
+```
+$ dksh --flowchart=svg --ratio=16:9 game.dksh > game.svg      # for a slide
+$ dksh --flowchart=svg --ratio=paper game.dksh > game.svg     # A4 across
+$ dksh --flowchart=svg --columns=3 game.dksh > game.svg       # three columns
+```
+
+`16:9`, `4:3`, `1:1` and any `W:H` work, and so do the names `slide` (16:9) and
+`paper` (A4 across). `--ratio` and `--columns` are only for `--flowchart=svg`:
+the text drawing has no shape to fit, and the `edges` form is not a picture.
+
+**Calls.** Each connector leaves the box that makes the call, runs along the
+free lanes between the blocks, and ends with an arrow at the `start` of the
+function called. The colour is the caller's, and the legend at the top names
+them:
+
+- a solid line is a call of a function of the script, by name (`f(x)`, or a
+  command word such as `deploy`);
+- a dashed line passes a function as a value, as a callback: `map(items, double)`;
+- a dotted line is a call through a variable that holds a function (`var f =
+  double`, then `f(1)`) or a method of an object, which can be any class that
+  has one, up to three;
+- a thicker line is recursion: a function calling itself;
+- the top level (the script itself) comes first and has an arrow into its start.
+
+Hover over a line in a browser to see who calls whom, and at which line.
+`--calls=numbers` numbers the connectors in the order a run first meets them,
+going into each function the first time it is called. `--calls=off` draws the
+blocks only.
+
+Programs and built-in commands are not functions of the script, so a call of
+`ls` or `print` has no connector; the box shows the command itself. Calls
+inside an anonymous function are drawn from the box that makes the function.
+`--flowchart=edges` lists the same calls as text, after each chart's own edges:
+`call NODE KIND FUNCTION`, where KIND is `direct`, `callback` or `indirect`
+(with the number before the function when `--calls=numbers`). The ASCII drawing
+shows boxes only.
 
 ### Other tools
 
