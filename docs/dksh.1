@@ -523,8 +523,11 @@ status(cmd) runs a command and returns its exit status as an int without raising
 .PP
 These run inside the shell because they change its state. The first word of a command is looked up as a user function, then a builtin command, then an executable in PATH (or the given path, if it contains a slash).
 .TP
-\fBcd [dir]\fR
-Change directory. No argument means $HOME; \- means the previous directory. Sets env.PWD and env.OLDPWD.
+\fBcd [\-L|\-P [\-e]] [dir]\fR
+Change directory. No argument means $HOME; \- means the previous directory. Sets env.PWD and env.OLDPWD. \-L (the default) keeps symbolic links in the name, so cwd() and the prompt show the link and \.\. goes back to where the link is; \-P resolves links first; \-\- ends the options; $CDPATH is searched for a relative name (cd prints the directory it found); cd \-\-help shows the help page.
+.TP
+\fBpwd [\-L|\-P]\fR
+Print the working directory: links kept (the default) or resolved.
 .TP
 \fBexit [n]\fR
 Exit with status n (default: the last status).

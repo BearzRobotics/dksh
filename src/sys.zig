@@ -198,6 +198,19 @@ pub fn getcwd(gpa: std.mem.Allocator) ![]u8 {
     return gpa.dupe(u8, buf[0 .. n - 1]);
 }
 
+/// True when `a` and `b` name the same file (same device and inode), links followed.
+pub fn sameFile(gpa: std.mem.Allocator, a: []const u8, b: []const u8) bool {
+    const za = dupeZ(gpa, a) catch return false;
+    defer gpa.free(za);
+    const zb = dupeZ(gpa, b) catch return false;
+    defer gpa.free(zb);
+    var sa: linux.Statx = undefined;
+    var sb: linux.Statx = undefined;
+    if (linux.errno(linux.statx(linux.AT.FDCWD, za.ptr, 0, .{ .INO = true }, &sa)) != .SUCCESS) return false;
+    if (linux.errno(linux.statx(linux.AT.FDCWD, zb.ptr, 0, .{ .INO = true }, &sb)) != .SUCCESS) return false;
+    return sa.ino == sb.ino and sa.dev_major == sb.dev_major and sa.dev_minor == sb.dev_minor;
+}
+
 pub const Kind = enum { none, file, dir, other };
 
 pub fn kindOf(gpa: std.mem.Allocator, path: []const u8) Kind {

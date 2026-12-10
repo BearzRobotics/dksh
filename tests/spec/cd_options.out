@@ -1,0 +1,20 @@
+logical: D/link D/link
+dotdot after a link goes back to where the link is: D
+-P resolves the link: D/real
+and .. is then the real parent: D
+cd -P .. from a link, physical parent: D
+pwd: D/link
+pwd -P: D/real
+pwd -L: D/link
+a link inside a link: D/link
+last option wins, -LP: D/real
+last option wins, -PL: D/link
+-e -P: D/real
+link/sub then ../..: D
+-- ends the options: D/-dash
+CDPATH: D/cp/proj
+and cd says where it went: D/cp/proj
+empty CDPATH entry is the current directory: D/real
+2
+1
+2

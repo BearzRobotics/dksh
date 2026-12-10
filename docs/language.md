@@ -1397,7 +1397,8 @@ if (r.status != 0) { print("ls said: ${r.err}") }
 
 | Command | Meaning |
 |---|---|
-| `cd [dir]` | change directory; no argument = `$HOME`; `cd -` = previous; sets `env.PWD`/`OLDPWD` |
+| `cd [-L\|-P [-e]] [dir]` | change directory; no argument = `$HOME`; `cd -` = previous; sets `env.PWD`/`OLDPWD`. `-L` (default) keeps symbolic links in the name, `-P` resolves them; `--` ends the options; `$CDPATH` is searched for a relative name; `cd --help` shows the help page |
+| `pwd [-L\|-P]` | print the working directory, links kept (default) or resolved |
 | `exit [n]` | exit with status `n` (default: last status) |
 | `source file` | run a file in the current global scope |
 | `set -e` `set +e` `set -x` `set +x` | stop at a failed command (the default) or go on; trace commands |
