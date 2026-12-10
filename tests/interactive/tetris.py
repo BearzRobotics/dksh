@@ -17,7 +17,7 @@ def check(name, cond, detail=""):
 home = tempfile.mkdtemp()
 def start(extra, term="xterm-kitty", rows=30, cols=80):
     env = {"PATH": "/usr/bin:/bin", "HOME": home, "TERM": term, "LANG": "C.UTF-8",
-           "XDG_STATE_HOME": home + "/state", "XDG_CONFIG_HOME": home + "/config", "DKSH_SYSCONFDIR": home + "/no-sysconf"}
+           "XDG_STATE_HOME": home + "/state", "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/config"}
     return Terminal([DKSH, GAME, "--seed=7"] + extra, env=env, rows=rows, cols=cols)
 
 try:
@@ -58,6 +58,18 @@ try:
     t.settle(0.8, 4)
     check("a small screen says what size is needed", "needs" in t.screen.text(), t.screen.text()[:100])
     t.send("q"); t.wait(5)
+
+    # Esc goes back one layer: off the pause page, then out of the game
+    for level in ("graphics", "screen"):
+        t = start(["--level=" + level])
+        t.settle(1.0, 6)
+        t.send("p"); t.settle(0.4, 3)
+        check(level + ": the pause page says Esc resumes", "Esc resumes" in t.screen.text())
+        t.send("\x1b"); t.settle(0.8, 3)
+        check(level + ": Esc on the pause page goes back to the game", "PAUSED" not in t.screen.text())
+        t.send("\x1b")
+        code = t.wait(5)
+        check(level + ": Esc in the game quits with status 0", code == 0, code)
 
     # text level: lines in, boards out
     r = subprocess.run([DKSH, GAME, "--seed=2", "--level=text"], input="a\nq\n", capture_output=True, text=True,

@@ -1,20 +1,57 @@
 # Default interactive startup file for dksh.
 # Copy to $XDG_CONFIG_HOME/dksh/dkshrc.dksh (usually ~/.config/dksh/) and edit.
 
-# The prompt is whatever this function returns (SPEC 6.3).
+# The prompt is whatever this function returns (SPEC 6.3). The colors are
+# FenrirOS's: bold cyan user, magenta @, yellow host, blue path and sign. They
+# are left out when NO_COLOR is set (and not empty) or TERM is dumb.
 fn prompt() {
     # USER is not always set (su without -, a bare environment): ask the system.
     const user = env.USER != null && env.USER != "" ? env.USER : sys.user().name
     const sign = sys.user().uid == 0 ? "#" : ">"
-    return "${user}@${sys.hostName()} ${path.short(cwd())} ${sign} "
+    const host = sys.hostName()
+    const dir = path.short(cwd())
+    if ((env.NO_COLOR != null && env.NO_COLOR != "") || env.TERM == "dumb") {
+        return "${user}@${host} ${dir} ${sign} "
+    }
+    return "\e[1;36m${user}\e[1;35m@\e[1;33m${host}\e[1;34m ${dir} ${sign}\e[0m "
 }
 
-# Color for GNU ls. Left out when NO_COLOR is set, and when ls can give records
-# (util-core's does): a function named ls would take the table away from a bare
-# `ls` at the prompt. `command ls` always runs the program itself.
+# The usual distro aliases, written as functions. They are left out when
+# NO_COLOR is set. `command NAME` always runs the program itself.
+#
+# ls: not defined when ls can give records (util-core's does): a function named
+# ls would take the table away from a bare `ls` at the prompt. ll, la and l
+# are the Debian/Fedora shortcuts and follow the same rule.
 var ls = null
+var ll = null
+var la = null
+var l = null
 if (env.NO_COLOR == null && !contains(capture(command ls --help).out, "--json")) {
     ls = fn(...args) { command ls --color=auto @args }
+    ll = fn(...args) { command ls --color=auto -alF @args }
+    la = fn(...args) { command ls --color=auto -A @args }
+    l = fn(...args) { command ls --color=auto -CF @args }
+}
+
+# grep, egrep, fgrep and diff colour their matches and changes. Only GNU's
+# programs know --color, so ask first.
+var grep = null
+var egrep = null
+var fgrep = null
+if (env.NO_COLOR == null && contains(capture(command grep --help).out, "--color")) {
+    grep = fn(...args) { command grep --color=auto @args }
+    egrep = fn(...args) { command grep -E --color=auto @args }
+    fgrep = fn(...args) { command grep -F --color=auto @args }
+}
+var diff = null
+if (env.NO_COLOR == null && contains(capture(command diff --help).out, "--color")) {
+    diff = fn(...args) { command diff --color=auto @args }
+}
+
+# less shows colour escapes only with -R; this reaches every program that
+# starts a pager, not only ours.
+if (env.LESS == null) {
+    env.LESS = "-R"
 }
 
 # Drop-ins: every *.dksh in dkshrc.d next to this file, in name order. Put

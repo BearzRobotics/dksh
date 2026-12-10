@@ -42,7 +42,7 @@ def check(name, cond, detail=""):
 
 home = tempfile.mkdtemp()
 def session(extra):
-    env = {"HOME": home, "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",
+    env = {"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",
            "XDG_DATA_HOME": home + "/d", "XDG_DATA_DIRS": home + "/nodata", "NO_COLOR": "", "TERM": "xterm"}
     env.update(extra)
     s = Session([sys.executable, os.path.abspath(__file__), "--launch", DKSH], cwd=home, env=env)

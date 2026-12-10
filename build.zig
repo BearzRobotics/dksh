@@ -37,12 +37,13 @@ pub fn build(b: *std.Build) void {
 
     const exe = b.addExecutable(.{ .name = "dksh", .root_module = mod });
     b.installArtifact(exe);
-    // Default startup files and the manual page (SPEC S10). A distribution
-    // copies profile.dksh to /etc/dksh/ and adds /usr/bin/dksh to /etc/shells.
-    b.installFile("data/profile.dksh", "share/dksh/profile.dksh");
-    b.installFile("data/dkshrc.dksh", "share/dksh/dkshrc.dksh");
-    b.installFile("data/dkshrc.d/README", "share/dksh/dkshrc.d/README");
-    b.installFile("data/dkshrc.d/example.dksh.disabled", "share/dksh/dkshrc.d/example.dksh.disabled");
+    // The system configuration goes to PREFIX/etc/dksh (zig-out/etc/dksh): the
+    // defaults. A distribution copies that etc/ tree to /etc and adds
+    // /usr/bin/dksh to /etc/shells. The manual pages follow.
+    b.installFile("data/profile.dksh", "etc/dksh/profile.dksh");
+    b.installFile("data/dkshrc.dksh", "etc/dksh/dkshrc.dksh");
+    b.installFile("data/dkshrc.d/README", "etc/dksh/dkshrc.d/README");
+    b.installFile("data/dkshrc.d/example.dksh.disabled", "etc/dksh/dkshrc.d/example.dksh.disabled");
     b.installFile("docs/dksh.1", "share/man/man1/dksh.1");
     // The same pages in Markdown, named NAME.SECTION.md (what dkman reads).
     const md_pages = [_][3][]const u8{

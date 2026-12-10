@@ -7,7 +7,7 @@ terminal shows them, colored cells otherwise, and a text mode (type keys, a
 line at a time) when there is no cursor control. `--level` picks a lower level.
 
 Keys: `a`/`d` or arrows or `h`/`l` move, `w`/`k`/up/`x` turn, `z` turns back,
-`s`/`j`/down drops a row, space drops all the way, `c` holds, `p` pauses, `q` quits.
+`s`/`j`/down drops a row, space drops all the way, `c` holds, `p` pauses, `q` or Esc quits. Esc goes back one step: from the pause page it resumes the game, and from the game (or the game-over page) it quits.
 
 Files: `tetris.dksh` (screen and loop), `rules.dksh` (the rules, with tests),
 `ai.dksh` (the player of `--demo`, with tests). Run the tests with
