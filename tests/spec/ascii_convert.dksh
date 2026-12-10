@@ -37,7 +37,7 @@ for (round in 0..2000) {
     if (fromAscii(toAscii(s, {mode: "escape"})) != s) { bad_rounds += 1 }
     if (!isAscii(toAscii(s))) { bad_rounds += 1 }
     if (!isAscii(toAscii(s, {mode: "escape"}))) { bad_rounds += 1 }
-    if (isAscii(s) && toAscii(s) != s && !contains(s, "\\")) { bad_rounds += 1 }
+    if (isAscii(s) && toAscii(s) != s && !("\\" in s)) { bad_rounds += 1 }
 }
 print("round trip failures:", bad_rounds)
 

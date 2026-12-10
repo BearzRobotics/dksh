@@ -858,11 +858,11 @@ Append; remove and return the last element.
 \fBkeys(map), values(map)\fR
 Arrays, in order.
 .TP
-\fBsort(arr, cmp = null)\fR
-A new sorted array. cmp(a, b) returns a negative, zero or positive int.
+\fBsortBy(arr, cmp = null)\fR
+A new sorted array. With no argument the items themselves are sorted; a function of two parameters is a comparator returning a negative, zero or positive int; a .field sorts records by that field. The same words work in a chain after |>.
 .TP
-\fBmap(arr, fn), filter(arr, fn)\fR
-New arrays.
+\fBmap(arr, fn), where(arr, fn)\fR
+New arrays. where keeps the items for which a function or a .field test is true; the same words work in a chain after |>.
 .TP
 \fBinsert(arr, i, v), remove(arr, i), remove(map, key)\fR
 Put in or take out an item; remove returns it.
@@ -889,8 +889,8 @@ split with "" gives characters.
 \fBtrim(s)\fR
 Strip whitespace at both ends.
 .TP
-\fBstartsWith(s, p), endsWith(s, p), contains(s, sub)\fR
-Tests.
+\fBstartsWith(s, p), endsWith(s, p)\fR
+Tests. To ask whether text, a list or a map holds x, write x in s.
 .TP
 \fBreplace(s, old, new)\fR
 Replace every occurrence.

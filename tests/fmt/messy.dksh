@@ -49,7 +49,7 @@ var call = add(1,
 var t = a>b?a:b
 var neg = -x + -(y*2) - !z
 var parts = names
-|> filter(fn(n) { return n!="b" })
+|> where(fn(n) { return n!="b" })
    |> map(n => n+"!")
 |> len()
 ls   -la   |  grep   foo  >  out.txt   &&   echo   done
