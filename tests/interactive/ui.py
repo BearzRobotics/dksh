@@ -101,7 +101,7 @@ try:
     for level_env in ({}, {"DKSH_TERM_LEVEL": "screen"}):
         label = "graphics" if not level_env else "screen"
         t = start('var i = ui.menu(["apple", "banana", "cherry"], {title: "Fruit"})\nprint("chose", i)', **level_env)
-        check(label + ": menu is drawn", t.expect("Fruit") and "banana" in t.screen.text(), state(t))
+        check(label + ": menu is drawn", t.expect("Fruit") and t.expect("banana"), state(t))
         t.send("\x1b[B\r")
         t.wait()
         check(label + ": menu returns the index", "chose 1" in t.screen.text() and restored(t), state(t))
