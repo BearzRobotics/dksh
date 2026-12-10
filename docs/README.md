@@ -41,6 +41,7 @@ For people who work on dksh, or want to know why it is the way it is.
 | [ROADMAP.md](ROADMAP.md) | the phases, what is done, and what is left |
 | [decisions/](decisions/) | one note per large decision: producers, dates, records, XML, scopes |
 | `PLAN-*.md` | what was planned before each area was built |
+| [design.md](design.md) | the rule that keeps dksh small: one native way to do each thing, and which form to use |
 | [REVIEW-language.md](REVIEW-language.md) | the review of the language that led to its present shape |
 | [../CHANGELOG.md](../CHANGELOG.md) | what changed in each release |
 

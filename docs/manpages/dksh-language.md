@@ -51,4 +51,4 @@ through stages such as `where`, `sortBy`, `select`, `groupBy` and `count`.
 
 # SEE ALSO
 
-**dksh**(1), **dksh-scripting**(7), `docs/language.md`.
+**dksh**(1), **dksh-scripting**(7), `docs/language.md`, `docs/design.md` (which form to use when there are several).

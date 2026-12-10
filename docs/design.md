@@ -1,0 +1,176 @@
+# Design: one way to do it
+
+dksh is meant to be learned from a page or two of examples, by people who may
+know little bash. A language where every simple task has several spellings
+cannot be learned that way: the learner has to read other people's scripts
+before they can write their own. So dksh keeps to this rule.
+
+**Each simple task has one native way.** The guide shows that way and the
+examples use it.
+
+The rule has three parts.
+
+1. **One native form per task.** When two forms do the same job, one is the
+   native one, and the documentation says which. The table below names it.
+2. **A second form is a migration aid, and says so.** A few forms exist only
+   because people arrive from bash or another POSIX shell and type them without
+   thinking. `echo` is the clearest. A migration aid is kept on purpose, is
+   labeled "for bash users" where it is documented, and names the native form.
+   The other half of the same idea is a hint: when a bash habit has no dksh
+   meaning (`export X=1`, `$?`, `$1`, `fi`), the error says what to write
+   instead (codes E0101 to E0125, `dksh --explain CODE`).
+3. **A new feature that overlaps an old one has to say why.** See the checklist
+   at the end.
+
+Two forms with different jobs are not a violation. `$( )` gives a string,
+`@( )` gives lines and `capture()` gives the output, the errors and the status:
+three results, three forms.
+
+## Which one do I use
+
+| To | Use | The other forms |
+|---|---|---|
+| write a line of text | `print(x)` | `echo x` is for bash users. `write(x)` is the same without the newline, `printErr(x)` goes to standard error |
+| build text from values | `"hello ${name}"` | `join(list, sep)` for a list. `str(x)` converts one value |
+| take part of a string or list | a slice, `s[1..3]` | `substr(s, 1, 2)` gives the same string |
+| ask whether something is inside | `x in s` | `contains(s, x)` works on strings only |
+| add to a list | `push(list, x)` | `list += [x]` also works |
+| keep a command's output | `$(cmd)` text, `@(cmd)` lines | `capture(cmd)` when you also want the errors and the status |
+| ask whether a command worked | `status(cmd)` | `capture(cmd).status` when you also want its output |
+| go on after a command fails | `cmd \|\| true` | `try { } catch (e) { }` when you need the error; `set +e` for a whole script |
+| ask about a path | `isFile(p)`, `isDir(p)`, `exists(p)` | `path.type(p)` for a `switch` on every kind. `test -f p` and `[ -f p ]` are for bash users |
+| read a file | `readFile(p)`, or `readLines(p)` for its lines | `cat p` is a program; `p` read in a pipeline is `cat p \|> lines` |
+| write a file | `writeFile(p, text)` | `cmd > p` for what a command prints |
+| read data in text you hold | `json.parse(s)` | `s \|> from("json")` in a chain |
+| read data from a file | `json.load(p)` | `readFile(p) \|> from("json")` |
+| read data from a command | `cmd \|> from("json")` | `json.parse($(cmd))` |
+| repeat | `for (x in list) { }` | `\|> each(f)` inside a chain; `while` for a condition |
+| write a function | `fn name(a) { }` | `x => x + 1` for a one-line function given to another function |
+| set the prompt | `fn prompt() { }` | `PS1` with bash escapes is for bash users |
+| use code in another file | `import "lib" as lib` | `source lib.dksh` is for bash users and shares the global scope |
+| set an environment variable | `env.NAME = "value"` | nothing: `export` is a hint |
+
+```dksh run
+var name = "dksh"
+write("hello, ")
+print(name)
+var words = ["a", "b"]
+push(words, "c")
+print(join(words, "-"), "b" in words, "hello"[1..3])
+```
+
+```output
+hello, dksh
+a-b-c true el
+```
+
+### Commands and their results
+
+```dksh run
+var text = $(printf 'a\nb\n')
+var lines = @(printf 'a\nb\n')
+var all = capture(sh -c 'echo out; echo err >&2; exit 3')
+print(len(text), len(lines), all.out, all.err, all.status)
+```
+
+```output
+3 2 out err 3
+```
+
+### When a command fails
+
+A command that fails and is not handled stops the script. There is one tool for
+each thing you might want to do about it, and they do not overlap:
+
+| You want | Write |
+|---|---|
+| to ignore the failure | `cmd \|\| true` |
+| to branch on it | `if cmd { }` or `if ! cmd { }` |
+| the number | `status(cmd)` |
+| the number and the output | `capture(cmd)` |
+| the error, with its message and place | `try { } catch (e) { }` |
+| every failure ignored from here on | `set +e` |
+
+```dksh run
+false || print("handled with ||")
+print(status(false))
+try { false } catch (e) { print("caught, status", e.status) }
+print(capture(false).status)
+```
+
+```output
+handled with ||
+1
+caught, status 1
+1
+```
+
+### Files and data
+
+```dksh run
+writeFile("t.json", json.stringify({a: 1}))
+print(isFile("t.json"), path.type("t.json"), json.load("t.json").a)
+var rec = $(cat t.json |> from("json"))
+print(rec.a)
+```
+
+```output
+true file 1
+1
+```
+
+### Loops and short functions
+
+```dksh run
+for (n in [1, 2]) { print(n) }
+print(map([1, 2], n => n * 2))
+```
+
+```output
+1
+2
+[2, 4]
+```
+
+## The migration aids
+
+These forms exist for people who come from bash. They are deliberate, and each
+names the native form so that a new script can use it.
+
+| Form | For | Native form |
+|---|---|---|
+| `echo` | writing a line | `print(x)`, and `write(x)` for no newline |
+| `source file` | running a file in this scope | `import "file" as name` |
+| `PS1`, `PS2` with `\u \h \w` | the prompt | `fn prompt() { }` |
+| `test`, `[ ]` | asking about a file | `isFile(p)`, `isDir(p)`, `exists(p)`, `path.type(p)` |
+| `type name` | what a name runs: a function, a built-in or a program | `command -v name` says the same for scripts. `type(v)` with parentheses is a different function: the type of a value |
+| `exit n`, `kill %1`, `sleep 1` | the same as the functions `exit(n)`, `kill(pid, sig)`, `sleep(s)` | the function, in an expression |
+
+Where bash has a form that dksh does not accept, a hint says so and names the
+dksh form instead. `export`, `unset`, `local`, `alias`, here-documents,
+backticks, `$((...))`, `${x:-y}`, `$1`, `$?` and `case` are all in that group.
+
+## Two modes, one function
+
+A name can be called with parentheses in an expression or as a command word in a
+line of shell. `exit(3)` and `exit 3`, `kill(pid, "TERM")` and `kill %1`, `sleep(1)`
+and `sleep 1` do the same thing. That is the two-mode design of the language, not
+a duplicate: a shell line is written as a command, and a program is written with
+calls. Use the form that fits the line you are writing.
+
+## Before adding a feature
+
+A change that gives dksh a second way to do something has to pass these:
+
+1. **Is it a different job?** If the results or the failure rules differ, it is
+   a different tool. Say so in the help page, in one sentence.
+2. **If it is the same job, which is native?** Name the native form in the new
+   help page and in this document's table. If the new form is the native one,
+   say what happens to the old one.
+3. **Is it a migration aid?** Then label it "for bash users" in the guide and the
+   help page, add it to the list above, and name its native form.
+4. **Does a hint do the job?** A bash habit that has no good meaning in dksh gets
+   an error code and a hint, not a second form.
+5. **Do the examples use the native form?** The guide, the man pages and the
+   shipped scripts show the native form; a migration aid appears only where it
+   is explained.

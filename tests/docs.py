@@ -130,7 +130,7 @@ def guide():
 
 # ---- runnable examples ----------------------------------------------------
 #
-# In docs/shell.md and docs/advanced-scripting.md a fenced block says what it is:
+# In docs/shell.md, docs/advanced-scripting.md and docs/design.md a fenced block says what it is:
 #
 #   ```dksh            parsed and resolved (-n), nothing more
 #   ```dksh run        run as a script; a following ```output block is its output
@@ -143,7 +143,7 @@ def guide():
 # says the example ends with that status (default 0). Files from `file=` blocks
 # last until the next `##` heading. Without bwrap the blocks are only parsed.
 
-RUNNABLE = ["docs/shell.md", "docs/advanced-scripting.md"]
+RUNNABLE = ["docs/shell.md", "docs/advanced-scripting.md", "docs/design.md"]
 SKIPPED = []
 
 
