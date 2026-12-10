@@ -416,9 +416,9 @@ fn waitForRoom(r) {
     while (tooSmall(term.size())) {
         term.clear()
         term.moveTo(0, 0)
-        term.write("Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q quits.")
+        term.write("Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.")
         var key = term.readKey()
-        if (key == "q") { return false }
+        if (key == "q" || key == "escape") { return false }
     }
     return true
 }
@@ -435,6 +435,7 @@ fn keyAction(key) {
     if (key == "c") { return "hold" }
     if (key == "p") { return "pause" }
     if (key == "q") { return "quit" }
+    if (key == "escape") { return "back" }
     return null
 }
 
@@ -483,15 +484,20 @@ fn game(r, high) {
         if (key == "resize") {
             if (!waitForRoom(r)) { return "quit" }
             drawStatic(r)
-            if (paused) { message(r, ["PAUSED", "", "p resumes"]) }
+            if (paused) { message(r, ["PAUSED", "", "p or Esc resumes"]) }
             continue
         }
         var action = key == null ? null : keyAction(key)
         if (action == "quit") { break }
+        # Esc goes back one layer: off the pause page, else out of the game
+        if (action == "back") {
+            if (!paused) { break }
+            action = "pause"
+        }
         if (action == "pause") {
             paused = !paused
             if (paused) {
-                message(r, ["PAUSED", "", "p resumes"])
+                message(r, ["PAUSED", "", "p or Esc resumes"])
             } else {
                 drawStatic(r)
                 nextDrop = time.now() + delay
@@ -559,7 +565,7 @@ fn game(r, high) {
     # the end: the game is over, or the player quit
     var final = g.score
     if (g.over) {
-        message(r, ["GAME OVER", "", "score ${g.score}", final > high ? "a new best!" : "", "", "r again   q quit"])
+        message(r, ["GAME OVER", "", "score ${g.score}", final > high ? "a new best!" : "", "", "r again   q or Esc quit"])
         while (true) {
             var key = term.readKey()
             if (key == "r") { return "again" + (final > high ? ":${final}" : "") }

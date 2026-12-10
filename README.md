@@ -47,10 +47,10 @@ sudo install -m 644 zig-out/share/man/man1/dksh.1 /usr/share/man/man1/dksh.1
 for `dkman`, `dksh.1.md`, `dksh-language.7.md`, `dksh-scripting.7.md` (how to do
 common things), `dksh-config.5.md`, `dksh-terminal.7.md` and
 `dksh-descriptions.5.md`, all under `zig-out/share/man/`. The system startup
-files go to `zig-out/share/dksh/`; drop your own `*.dksh` files into
+files (the defaults) go to `zig-out/etc/dksh/`, including the `dkshrc.d/`
+directory; copy that `etc/` tree to `/etc`. Drop your own `*.dksh` files into
 `/etc/dksh/dkshrc.d/` to extend them.
 
-`zig build` also installs the default startup files to `zig-out/share/dksh/`.
 Other targets: `-Dtarget=aarch64-linux-none` (cross-compiled and checked as a
 static ELF, but not yet run on ARM hardware).
 
@@ -58,7 +58,7 @@ static ELF, but not yet run on ARM hardware).
 
 ```
 echo /usr/bin/dksh | sudo tee -a /etc/shells
-sudo mkdir -p /etc/dksh && sudo cp zig-out/share/dksh/profile.dksh /etc/dksh/
+sudo cp -r zig-out/etc/dksh /etc/
 sudo useradd -m -s /usr/bin/dksh dkshtest && sudo su - dkshtest    # try it on a throwaway user first
 chsh -s /usr/bin/dksh                                              # only then
 ```

@@ -1121,9 +1121,7 @@ dksh is a single static binary, so it can be a login shell even when
 ```sh
 # 1. install the binary and the default startup files
 sudo install -m 755 zig-out/bin/dksh /usr/bin/dksh
-sudo mkdir -p /etc/dksh
-sudo cp zig-out/share/dksh/profile.dksh /etc/dksh/profile.dksh
-sudo cp zig-out/share/dksh/dkshrc.dksh  /etc/dksh/dkshrc.dksh   # optional
+sudo cp -r zig-out/etc/dksh /etc/     # profile, dkshrc and dkshrc.d, the defaults
 
 # 2. register it as a valid login shell
 echo /usr/bin/dksh | sudo tee -a /etc/shells

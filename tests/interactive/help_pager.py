@@ -22,7 +22,7 @@ os.chmod(fake + "/less", 0o755)
 bare = home + "/bare"; os.mkdir(bare)       # a PATH with no less (and no other program)
 
 def session(path, extra=None):
-    env = {"HOME": home, "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",
+    env = {"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",
            "XDG_DATA_HOME": home + "/d", "XDG_DATA_DIRS": home + "/nodata",
            "TERM": "xterm-256color", "PATH": path}
     env.pop("NO_COLOR", None)
@@ -58,7 +58,7 @@ s.close()
 
 # output that is not a terminal is never paged
 out = subprocess.run([DKSH, "-c", "help"], env={"PATH": fake + ":/usr/bin:/bin", "TERM": "xterm-256color", "HOME": home,
-                     "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s"}, capture_output=True, text=True, timeout=20)
+                     "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s"}, capture_output=True, text=True, timeout=20)
 check("a pipe is not paged", logged() is None and len(out.stdout.splitlines()) > 24, logged())
 
 # NO_COLOR: still paged, and no color codes written into the pager

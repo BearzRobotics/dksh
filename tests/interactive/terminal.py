@@ -16,7 +16,7 @@ DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
 HOME = tempfile.mkdtemp(prefix="dksh-term-")
 ENV = {
     "PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",
-    "XDG_STATE_HOME": HOME + "/state", "XDG_CONFIG_HOME": HOME + "/config",
+    "XDG_STATE_HOME": HOME + "/state", "DKSH_SYSCONFDIR": HOME + "/no-system-config", "XDG_CONFIG_HOME": HOME + "/config",
 }
 # A PATH with no `less`: a long help page is then printed, not paged.
 NOBIN = HOME + "/nobin"

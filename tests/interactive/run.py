@@ -16,7 +16,7 @@ def check(name, cond, detail=""):
 def start(home, rc=None, cols=100):
     os.makedirs(home + "/.config/dksh", exist_ok=True)
     open(home + "/.config/dksh/dkshrc.dksh", "w").write(rc or 'fn prompt() { return "PS> " }\n')
-    s = Session([DKSH], cwd=home, env={"HOME": home, "XDG_CONFIG_HOME": home + "/.config",
+    s = Session([DKSH], cwd=home, env={"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/.config",
                 "XDG_STATE_HOME": home + "/.state", "XDG_DATA_HOME": home + "/.local/share",
                 "XDG_DATA_DIRS": home + "/nodata", "NO_COLOR": "", "DKSH_TABLES": "",
                 "TERM": "xterm", "USER": "tester"}, cols=cols)
@@ -76,7 +76,7 @@ try:
     check("unknown command is reported", "command not found" in out, out)
 
     # PS1 / PS2 / precmd
-    base_env = {"HOME": home, "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.state", "TERM": "xterm", "USER": "tester"}
+    base_env = {"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.state", "TERM": "xterm", "USER": "tester"}
     def start_rc(rc, extra=None):
         open(home + "/.config/dksh/dkshrc.dksh", "w").write(rc)
         e = dict(base_env); e.update(extra or {})
@@ -282,7 +282,7 @@ try:
 
     # NO_COLOR counts when it is not empty: at the prompt line as in messages
     def typed(unset=False, **env):
-        e = {"HOME": home, "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.state",
+        e = {"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.state",
              "TERM": "xterm", "NO_COLOR": ""}
         e.update(env)
         if unset:
@@ -619,7 +619,7 @@ try:
     out = run(s, "exit 3\r", 0.8)
     s.close()
     open(home + "/.config/dksh/profile.dksh", "w").write('env.FROM_PROFILE = "yes"\n')
-    s = Session([DKSH, "-l"], cwd=home, env={"HOME": home, "XDG_CONFIG_HOME": home + "/.config",
+    s = Session([DKSH, "-l"], cwd=home, env={"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/.config",
                 "XDG_STATE_HOME": home + "/.state", "TERM": "xterm"})
     s.read(0.5)
     out = run(s, "echo $FROM_PROFILE\r")

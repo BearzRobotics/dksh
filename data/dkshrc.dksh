@@ -9,12 +9,42 @@ fn prompt() {
     return "${user}@${sys.hostName()} ${path.short(cwd())} ${sign} "
 }
 
-# Color for GNU ls. Left out when NO_COLOR is set, and when ls can give records
-# (util-core's does): a function named ls would take the table away from a bare
-# `ls` at the prompt. `command ls` always runs the program itself.
+# The usual distro aliases, written as functions. They are left out when
+# NO_COLOR is set. `command NAME` always runs the program itself.
+#
+# ls: not defined when ls can give records (util-core's does): a function named
+# ls would take the table away from a bare `ls` at the prompt. ll, la and l
+# are the Debian/Fedora shortcuts and follow the same rule.
 var ls = null
+var ll = null
+var la = null
+var l = null
 if (env.NO_COLOR == null && !contains(capture(command ls --help).out, "--json")) {
     ls = fn(...args) { command ls --color=auto @args }
+    ll = fn(...args) { command ls --color=auto -alF @args }
+    la = fn(...args) { command ls --color=auto -A @args }
+    l = fn(...args) { command ls --color=auto -CF @args }
+}
+
+# grep, egrep, fgrep and diff colour their matches and changes. Only GNU's
+# programs know --color, so ask first.
+var grep = null
+var egrep = null
+var fgrep = null
+if (env.NO_COLOR == null && contains(capture(command grep --help).out, "--color")) {
+    grep = fn(...args) { command grep --color=auto @args }
+    egrep = fn(...args) { command grep -E --color=auto @args }
+    fgrep = fn(...args) { command grep -F --color=auto @args }
+}
+var diff = null
+if (env.NO_COLOR == null && contains(capture(command diff --help).out, "--color")) {
+    diff = fn(...args) { command diff --color=auto @args }
+}
+
+# less shows colour escapes only with -R; this reaches every program that
+# starts a pager, not only ours.
+if (env.LESS == null) {
+    env.LESS = "-R"
 }
 
 # Drop-ins: every *.dksh in dkshrc.d next to this file, in name order. Put
