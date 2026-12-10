@@ -1,0 +1,28 @@
+-- Report --
+one label
+  a
+> b
+  c
+ready
+job: 5%
+job: 50%
+job: 100%
+alpha
+beta
+2
+Doc
+
+a long text
+of two lines
+bad red
+[{x: 0, y: 0, width: 5, height: 4}, {x: 5, y: 0, width: 10, height: 4}, {x: 15, y: 0, width: 5, height: 4}]
+{x: 7, y: 3, width: 6, height: 4}
+{x: 4, y: 1, width: 14, height: 6}
+text none false false
+text text text
+--level is graphics, screen or text, not `big`
+............
+..ab日()....
+............
+0
+ui.box: unknown setting `colour`

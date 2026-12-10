@@ -91,12 +91,16 @@ print(r.lines)
 term.write(term.style("plain", {fg: "red", bold: true}) + "\\n")
 print(term.size().columns)
 ''')
-check("piped: nothing but the script's own text is written",
-      p.stdout == b"false false null\n2\nplain\n80\n" and p.stderr == b"", (p.stdout, p.stderr))
-for call in ['term.screen(fn() { })', 'ui.menu(["a"])', 'ui.confirm("?")', 'ui.input("?")', 'ui.view("x")']:
+check("piped: the widgets write plain lines and nothing that moves a cursor",
+      p.stdout == b"false false null\n-- x --\nx\n> a\nx\n50%\na\nb\n2\nplain\n80\n" and p.stderr == b"", (p.stdout, p.stderr))
+p = piped('term.screen(fn() { })')
+check("piped: term.screen says it needs a terminal",
+      p.returncode != 0 and b"needs a terminal" in p.stderr and b"\x1b" not in p.stdout, p.stderr)
+for call, out in [('print(ui.menu(["a"]))', b"1) a\nChoose [1]: null\n"), ('print(ui.confirm("?"))', b"? [y/N] false\n"),
+                  ('print(ui.input("?"))', b"?: null\n"), ('ui.view("x")', b"x\n")]:
     p = piped(call)
-    check("piped: %s says it needs a terminal" % call,
-          p.returncode != 0 and b"needs a terminal" in p.stderr and b"\x1b" not in p.stdout, p.stderr)
+    check("piped: %s asks on a line and gives the default" % call, p.returncode == 0 and p.stdout == out
+          and (b"no input to answer with" in p.stderr or call.startswith("ui.view")) and b"\x1b" not in p.stdout, (p.stdout, p.stderr))
 p = piped('term.image(readFile("dot.png"))')
 check("piped: term.image refuses", p.returncode != 0 and b"no Kitty graphics" in p.stderr and p.stdout == b"", p.stderr)
 p = piped("help\nhelp cd")

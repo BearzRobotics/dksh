@@ -644,6 +644,14 @@ pub fn flush(ip: *Interp, args: []const Value, span: Span) Error!Value {
         }
     }
     compose(c);
+    c.flushes += 1;
+    // Without a screen there is nothing to write.
+    if (c.level == .text) {
+        @memcpy(c.shown, c.want);
+        c.last_bytes = 0;
+        c.last_cells = 0;
+        return int(0);
+    }
     c.out.clearRetainingCapacity();
     const out = &c.out;
     var changed: usize = 0;
@@ -660,7 +668,8 @@ pub fn flush(ip: *Interp, args: []const Value, span: Span) Error!Value {
             const wide = width.ofCodepoint(want.cp) == 2 and x + 1 < c.w;
             if (want.eql(had) and !(wide and !c.want[i + 1].eql(c.shown[i + 1]))) continue;
             changed += 1;
-            if (had.sprite != 0 and had.sprite != want.sprite or (had.sprite != 0 and (had.ox != want.ox or had.oy != want.oy))) {
+            // The same picture in the same cell is placed again over itself.
+            if (had.sprite != 0 and had.sprite != want.sprite) {
                 if (c.level == .graphics) unplace(c, i, had, out);
             }
             cursorTo(out, &cx, &cy, x, y);
@@ -681,12 +690,10 @@ pub fn flush(ip: *Interp, args: []const Value, span: Span) Error!Value {
         }
     }
     if (current >= 0) put_(out, "\x1b[0m");
-    c.flushes += 1;
     c.last_cells = changed;
     c.last_bytes = out.items.len;
     c.bytes += out.items.len;
     if (drawable(c) and out.items.len > 0) sys.write(1, out.items);
-    if (c.level == .text) @memcpy(c.shown, c.want);
     return int(c.last_bytes);
 }
 

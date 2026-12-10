@@ -297,6 +297,12 @@ fn emit(o: *Out) void {
     if (sys.isatty(1) and terminfo.drawable()) sys.write(1, o.items);
 }
 
+/// No cursor to place: the level is "text". Unlike asking for the level, this
+/// never asks the terminal whether it shows pictures.
+pub fn textLevel() bool {
+    return !term.hasScreen() or !terminfo.drawable();
+}
+
 fn repeat(o: *Out, text: []const u8, n: usize) void {
     for (0..n) |_| put(o, text);
 }

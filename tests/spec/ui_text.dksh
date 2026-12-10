@@ -1,0 +1,49 @@
+# The ui toolkit at the text level: no terminal, so plain lines. (Questions
+# that read a line are tested in tests/interactive/ui.py.)
+ui.box({title: "Report"})
+ui.label({text: "one label"})
+ui.list({items: ["a", "b", "c"], selected: 1})
+ui.status("ready")
+ui.progress({value: 0.05, label: "job"})
+ui.progress({value: 0.07, label: "job"})
+ui.progress({value: 0.5, label: "job"})
+ui.progress({value: 1, label: "job"})
+var page = ui.text({text: "alpha\nbeta"})
+print(page.lines)
+ui.view("a long text\nof two lines", {title: "Doc"})
+
+# colors and controls are not passed on
+ui.label({text: "bad\x1b[31m red"})
+
+# layout
+print(ui.split({x: 0, y: 0, width: 20, height: 4}, "columns", [5, "fill", 0.25]))
+print(ui.center({x: 0, y: 0, width: 20, height: 10}, 6, 4))
+print(ui.margin({x: 0, y: 0, width: 20, height: 10}, [1, 2, 3, 4]))
+
+# what the terminal can do, and the level
+var caps = ui.caps()
+print(caps.level, caps.colors, caps.pictures, caps.mouse)
+print(ui.level(""), ui.level("graphics"), ui.level("text"))
+try {
+    ui.level("big")
+} catch (e) {
+    print(e.message)
+}
+
+# the canvas keeps its cells in memory at this level
+var c = ui.canvas({width: 12, height: 3})
+ui.layer(c, "back", {z: 0})
+ui.layer(c, "front", {x: 2, y: 1, width: 6, height: 1, z: 1})
+ui.fill(c, "back", ".")
+ui.put(c, "front", 0, 0, "ab日", {bold: true})
+ui.sprite(c, "dot", {glyph: "()", columns: 2, fg: "red"})
+ui.putSprite(c, "front", 4.4, 0, "dot")
+for (line in ui.lines(c)) { print(line) }
+print(ui.flush(c))
+
+# an unknown setting is an error at every level
+try {
+    ui.box({colour: 1})
+} catch (e) {
+    print(e.message)
+}

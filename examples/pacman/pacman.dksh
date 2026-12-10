@@ -468,7 +468,7 @@ fn play() {
         ui.clearLayer(c, "small")
         if (small) {
             ui.fill(c, "small", " ")
-            ui.put(c, "small", 0, 0, "Pacman needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.")
+            ui.put(c, "small", 0, 0, join(ui.wrap("Pacman needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
             return
         }
         if (full) {
@@ -477,7 +477,8 @@ fn play() {
         }
         var f = 1.0
         if (smooth && g.ready == 0 && mode == "play" && delay > 0) {
-            f = math.min(1.0, (time.now() - stepAt) / delay)
+            # in quarters: each move of a picture is a command to the terminal
+            f = math.floor(math.min(1.0, (time.now() - stepAt) / delay) * 4) / 4.0
         }
         if (dirty) {
             drawBoard(c, g)

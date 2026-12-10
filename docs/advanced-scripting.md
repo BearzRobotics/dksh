@@ -241,6 +241,23 @@ if (secret == null) {
 }
 ```
 
+### Make a menu that works everywhere
+
+`ui.menu`, `ui.confirm`, `ui.input`, `ui.progress` and `ui.view` work at every
+terminal level: a full-screen list on a terminal, and plain lines (a numbered
+list, `question [y/N]`, `name: 40%`) in a pipe, over `ssh` without a terminal
+type, or with `NO_COLOR` and `TERM=dumb`. One script serves all of them. With
+no input to read they give `null` (or `false`) and say so on standard error.
+For a game or a dashboard, see `ui.run` and [the ui toolkit](ui-toolkit.md).
+
+```dksh
+var i = ui.menu(["start", "stop"], {title: "Service"})
+if (i == null) {
+    exit(1)
+}
+print("chose ${i}")
+```
+
 ### Read the lines of a file, or of standard input
 
 `readLines(path)` gives the lines of a file as a list. `readLines()` with no

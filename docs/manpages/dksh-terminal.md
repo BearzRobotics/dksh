@@ -7,15 +7,16 @@ pictures from a dksh script
 
     term.level()
     term.screen(fn)
-    term.readKey(seconds = null)
+    term.readKey(seconds = null, settings = {})
     term.hasGraphics()
     term.image(data, settings = {})
     ui.menu(items, settings = {})
 
 # DESCRIPTION
 
-`term` writes to the terminal and reads keys from it. `ui` draws widgets with
-plain text, so they work on any terminal. Pictures use the Kitty graphics
+`term` writes to the terminal and reads keys from it. `ui` is a toolkit with
+widgets, layout, a canvas of layers and an event loop; it works at all three
+levels, so a program is written once (see ui-toolkit.md in the source). Pictures use the Kitty graphics
 protocol; a script asks with `term.hasGraphics()` and gives its own text when
 the answer is no. `help NAME` describes each function.
 
@@ -31,15 +32,14 @@ Columns and rows are counted from 0 at the top left.
 | `"screen"` | full screens: `screen` and `ui` |
 | `"text"` | lines only: no terminal, one that cannot place the cursor (`dumb`), or the user asked for text |
 
-    if (term.level() == "text") {
-        print("1) start  2) stop")
-    } else {
-        var picked = ui.menu(["start", "stop"])
-    }
+    var picked = ui.menu(["start", "stop"])   # a menu, or a numbered list
 
-At `"text"`, `screen` and the widgets that wait raise an error, the drawing
-functions write nothing, and the prompt reads lines with the terminal's own
-line editing: no colors in place, completion, suggestions or history search.
+At `"text"`, `term.screen` raises an error and `term.moveTo`, `term.clear` and
+the like write nothing; the `ui` widgets write plain lines and ask on a line
+(`menu` a numbered list, `confirm` `question [y/N]`, `input` `prompt:`, `view`
+through `less -R`), so the example above needs no `if`. The prompt reads lines
+with the terminal's own line editing: no colors in place, completion,
+suggestions or history search.
 
 The user lowers the level with `DKSH_TERM_LEVEL=screen` or `text`; it cannot
 raise it.
@@ -76,7 +76,7 @@ xterm-like terminals, so a rescue system works.
 | `style(text, style)` | text wrapped in colors and styles |
 | `moveTo(column, row)`, `clear()`, `cursor(visible)` | position, empty, show or hide |
 | `screen(fn)` | run `fn` on the alternate screen and put the terminal back |
-| `readKey(seconds)` | the next key's name, or `null` when the time is up |
+| `readKey(seconds, {ctrlC})` | the next key's name, or `null` when the time is up; `ctrlC: true` gives Ctrl-C as the key `ctrl-c` |
 | `level()` | `"graphics"`, `"screen"` or `"text"` |
 | `hasGraphics()` | the terminal shows pictures |
 | `image(data, settings)` | send a picture, show it, return its id |
@@ -101,12 +101,30 @@ was suspended and resumed, or the debugger had the terminal.
 
 ## ui
 
-Drawn at once: `box`, `label`, `text`, `list`, `status`, `progress`. They take
-`x`, `y`, `width`, `height`; what is left out reaches the edge of the screen.
+Widgets, which draw on a screen and write plain lines at the text level:
+`box`, `label`, `text`, `list`, `status`, `progress` (they take `x`, `y`,
+`width`, `height`; what is left out reaches the edge of the screen) and
+`menu` (index or `null`), `confirm` (bool), `input` (text or `null`), `view`
+(scroll until `q`), which wait for the user. Each uses a screen of its own, or
+the one already open. With no input to read at the text level they give
+`null` or `false` and say so on standard error.
 
-Wait for the user: `menu` (index or `null`), `confirm` (bool), `input` (text or
-`null`), `view` (scroll until `q`). Each uses a screen of its own, or the one
-already open, and clears it.
+| Function | Effect |
+|---|---|
+| `caps()` | `{level, colors, unicode, pictures, mouse, size}` |
+| `level(option)` | the level, lowered by the standard `--level=` option |
+| `split(rect, direction, sizes)`, `center(rect, w, h)`, `margin(rect, n)` | layout of `{x, y, width, height}` rects |
+| `canvas(settings)`, `layer(c, name, settings)`, `dropLayer`, `clearLayer` | a grid made of layers |
+| `put(c, layer, x, y, text, style)`, `fill(...)`, `frame(...)` | draw on a layer |
+| `sprite(c, name, settings)`, `putSprite(c, layer, x, y, name)` | a picture with a character fallback |
+| `flush(c)`, `redraw(c)`, `fit(c)`, `lines(c)`, `stats(c)` | draw what changed; draw all; follow the terminal's size; as text; bytes written |
+| `run(app)` | the loop: `draw`, `key`, `tick`, `resize`, `text`; puts the terminal back however it ends |
+| `plain(text)`, `wrap(text, width)`, `active()`, `textLevel()` | helpers |
+| `drawBox`, `drawLabel`, `drawText`, `drawList`, `drawStatus`, `drawProgress` | the screen halves of the widgets |
+
+The widgets, layout, text-level behavior and `run` are written in dksh
+(`src/ui/*.dksh`, built in and loaded on first use): copy a file to change it.
+The canvas, the cell drawing, keys and restoring the terminal are in Zig.
 
 ## Pictures
 

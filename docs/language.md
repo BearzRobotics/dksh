@@ -2338,16 +2338,52 @@ var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the scrip
 
 ### Terminal screens
 
-`term` writes to the terminal and reads keys; `ui` draws widgets, which work on
-any terminal. `help term`, `help ui` and
-[dksh-terminal](manpages/dksh-terminal.md) describe every function.
+`term` writes to the terminal and reads keys; `ui` is a toolkit whose widgets,
+canvas and event loop work at all three levels (graphics, screen, text), so a
+program is written once. `help term`, `help ui`,
+[ui-toolkit](ui-toolkit.md) and [dksh-terminal](manpages/dksh-terminal.md)
+describe every function.
+
+```dksh
+var i = ui.menu(["start", "stop"], {title: "Service"})   # index, or null
+if (i != null && ui.confirm("Really?")) {
+    print("you chose ${i}")
+}
+```
+
+The menu is a full-screen list on a terminal and a numbered list that reads a
+number or the start of a name at the text level; `confirm` is Yes/No or
+`Really? [y/N]`. With no input to read, they give `null` and `false` and say
+so on standard error.
+
+A program that draws a scene (a game, a dashboard) uses a canvas of layers and
+`ui.run`, which opens the screen, calls your functions and puts the terminal
+back however it ends:
+
+```dksh
+var c = ui.canvas({level: ui.level("")})
+ui.layer(c, "main", {x: 2, y: 1, width: 30, height: 2})
+var count = 0
+ui.run({canvas: c,
+    draw: fn(full) { ui.put(c, "main", 0, 0, "count ${count}", {bold: true}) },
+    key: fn(k) {
+        if (k == "+") { count += 1 }
+        if (k == "q" || k == "escape") { return "quit" }
+    },
+    text: fn() { print("count ${count}: use a terminal to change it") }})
+```
+
+`ui.flush` writes only the cells that changed. A sprite has pixels for the
+graphics level and characters for the rest. See [ui-toolkit](ui-toolkit.md).
+
+To draw by hand on a screen, `term.screen` opens one and the draw functions
+place things on it:
 
 ```dksh
 if (term.isTerminal()) {
-    var i = ui.menu(["start", "stop"], {title: "Service"})   # index, or null
     term.screen(fn() {
         ui.box({width: 30, height: 5, title: "Choice"})
-        ui.label({x: 2, y: 2, width: 26, text: "you chose ${i}"})
+        ui.label({x: 2, y: 2, width: 26, text: "press a key"})
         term.readKey()
     })
 }
@@ -2388,9 +2424,17 @@ Functions not used above: `term.size()` gives the terminal's size,
 screen, `term.cursor(visible)` shows or hides the cursor, `term.moveTo(column,
 row)` puts it somewhere. `ui.text(settings)` draws scrollable text,
 `ui.list(settings)` a list with one item marked, `ui.status(text)` a bar on the
-bottom line, `ui.input(prompt)` asks for a line in a box, `ui.view(text)` shows
-text full screen until q, `ui.progress(settings)` draws a progress bar and
-`ui.confirm(question)` asks yes or no. For pictures `term.placeImage`, `term.deleteImage`, `term.deleteImages`,
+bottom line, `ui.input(prompt)` asks for a line, `ui.view(text)` shows text
+until q, `ui.progress(settings)` draws a progress bar and `ui.confirm(question)`
+asks yes or no; each also works at the text level. `ui.caps()` says what the
+terminal can do, `ui.level(opts.level)` handles the standard `--level=` option,
+`ui.split`, `ui.center` and `ui.margin` lay out rects. The canvas is
+`ui.canvas`, `ui.layer`, `ui.dropLayer`, `ui.clearLayer`, `ui.put`, `ui.fill`,
+`ui.frame`, `ui.sprite`, `ui.putSprite`, `ui.flush`, `ui.redraw`, `ui.fit`,
+`ui.lines` and `ui.stats`; `ui.run` is its loop. `ui.plain`, `ui.wrap`,
+`ui.active`, `ui.textLevel` and the screen halves of the widgets (`ui.drawBox`,
+`ui.drawLabel`, `ui.drawText`, `ui.drawList`, `ui.drawStatus`,
+`ui.drawProgress`) are what the widgets are made of. For pictures `term.placeImage`, `term.deleteImage`, `term.deleteImages`,
 `term.addFrame`, `term.animate` and `term.composeFrames` (see
 [dksh-terminal](manpages/dksh-terminal.md)).
 

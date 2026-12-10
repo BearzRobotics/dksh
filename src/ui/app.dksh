@@ -41,7 +41,7 @@ fn uiRun(app) {
             error("ui.run: unknown setting `${k}`")
         }
     }
-    if (term.level() == "text") {
+    if (ui.textLevel()) {
         if (app.text != null) { return app.text() }
         if (app.start != null) { app.start() }
         if (app.draw != null) { app.draw(true) }

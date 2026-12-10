@@ -84,6 +84,15 @@ pub fn wrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return screen.wrapLines(value.toDisplayString(args[0]), @intCast(std.math.clamp(args[1].int, 1, 10_000)));
 }
 
+/// ui.textLevel(): is this the text level? It does not ask the terminal about
+/// pictures, as term.level() may.
+pub fn textLevel(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = ip;
+    _ = args;
+    _ = span;
+    return .{ .bool_ = screen.textLevel() };
+}
+
 /// ui.active(): is a full screen open (inside `term.screen` or `ui.run`)?
 pub fn active(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = ip;
@@ -166,6 +175,7 @@ pub const natives = [_]value.Native{
     native("plain", 1, 2, plain),
     native("wrap", 2, 2, wrap),
     native("active", 0, 0, active),
+    native("textLevel", 0, 0, textLevel),
     native("caps", 0, 0, caps),
     native("canvas", 0, 1, canvas.canvas),
     native("fit", 1, 1, canvas.fit),

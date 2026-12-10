@@ -12,6 +12,7 @@ pub const Task = struct {
 pub const tasks = [_]Task{
     .{ .title = "Read a line of input", .words = "input read prompt ask question keyboard readline stdin type answer" },
     .{ .title = "Read a password", .words = "password secret hidden term.readPassword" },
+    .{ .title = "Make a menu that works everywhere", .words = "menu choose choice select list confirm yes no ui.menu ui.confirm ui.input tui terminal text level canvas ui.run progress" },
     .{ .title = "Read the lines of a file, or of standard input", .words = "readLines readFile stdin file lines read writeFile appendFile" },
     .{ .title = "Print and format output", .words = "print printf sprintf format width padding decimals hex write printErr stderr echo output" },
     .{ .title = "Test whether a path exists, and what it is", .words = "exists isFile isDir isLink path.type symlink link directory device node pipe socket test -f -d if" },

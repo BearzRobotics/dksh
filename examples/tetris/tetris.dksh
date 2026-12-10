@@ -431,7 +431,7 @@ fn play() {
         ui.clearLayer(c, "small")
         if (small) {
             ui.fill(c, "small", " ")
-            ui.put(c, "small", 0, 0, "Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.")
+            ui.put(c, "small", 0, 0, join(ui.wrap("Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
             return
         }
         if (full) {

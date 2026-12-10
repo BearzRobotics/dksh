@@ -8,7 +8,7 @@
 # if you want other behavior.
 
 fn plainly() {
-    return term.level() == "text"
+    return ui.textLevel()
 }
 
 fn checkKeys(name, settings, allowed) {
@@ -25,7 +25,7 @@ fn checkKeys(name, settings, allowed) {
 
 # The note for input that ended: only when it is not a person who left.
 fn noInput(name) {
-    if (!term.isTerminal()) { printErr("${name}: no input to answer with") }
+    if (!term.isTerminal()) { printErr("\n${name}: no input to answer with") }
 }
 
 # ------------------------------------------------------------ display only
