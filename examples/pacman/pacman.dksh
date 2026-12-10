@@ -1,0 +1,732 @@
+#!/usr/bin/env dksh
+# Pacman, in dksh. Run it as
+#     dksh examples/pacman/pacman.dksh [options]
+#
+# It draws with pictures where the terminal shows them (the Kitty graphics
+# protocol; Pacman and the ghosts glide from cell to cell), with colored cells
+# on any terminal that can place the cursor, and with lines of text where it
+# cannot. rules.dksh holds the rules and their tests, ai.dksh the player used
+# by --demo, maze.txt the maze.
+import "./rules" as rules
+import "./ai" as ai
+
+const opts = cli.parse({
+    level: {default: "", help: "draw with at most this level: graphics, screen or text"},
+    seed: {default: 0, help: "the seed of the random choices (a number); same seed, same game"},
+    start: {default: 1, help: "the level to start at (1 to 20)"},
+    lives: {default: 3, help: "the number of lives (1 to 9)"},
+    smooth: {default: true, help: "glide between cells where pictures are shown (--smooth=false: jump)"},
+    keys: {default: "", help: "play these keys without a terminal and print the maze (see below)"},
+    demo: {default: 0, help: "let the computer play this many ticks, then print the maze"},
+    printKeys: {default: false, help: "with --demo: print the keys it pressed instead of the maze"},
+}, {about: "Pacman.\n\nKeys: arrows or w a s d or h j k l steer, p pauses, q or Esc quits (Esc on the\npause screen goes back to the game). With --keys, each character is a key: a w d s\n(or h k l j) turn and let one tick pass, . lets a tick pass."})
+
+# ---------------------------------------------------------------- numbers
+
+const W = rules.WIDTH
+const H = rules.HEIGHT
+const CELL_COLUMNS = 2          # a cell is two columns wide and one row high
+
+# Where things go on the screen (columns and rows from 0).
+const BOARD_X = 14
+const BOARD_Y = 1
+const LEFT_X = 1
+const HINT_X = 56
+const MIN_COLUMNS = 74
+const MIN_ROWS = 26
+const STATUS_ROW = BOARD_Y + H + 2
+
+# What a board cell shows: 0 empty, 1 wall, 2 dot, 3 power pellet, 4 the door.
+# Without pictures an actor is on the board too: 10 to 17 Pacman (4 ways, mouth
+# closed or open), 20 to 23 a ghost, 24 a frightened ghost, 25 one about to
+# turn back, 26 an eaten one.
+const EMPTY = 0
+const WALL = 1
+const DOT = 2
+const PELLET = 3
+const DOOR = 4
+const PAC = 10
+const GHOST = 20
+const SCARED = 24
+const FLASH = 25
+const EATEN = 26
+
+# Pictures: ids 800 to 826. Walls and dots first, then Pacman, then the ghosts:
+# a picture shown later (higher id) lies over one shown earlier.
+const ID_WALL = 800
+const ID_DOT = 801
+const ID_PELLET = 802
+const ID_DOOR = 803
+const ID_PAC = 810          # 810 mouth closed, 811 to 814 open: up, left, down, right
+const ID_GHOST = 820        # 820 to 823 the four, 824 frightened, 825 flashing, 826 eyes
+const SIZE = 24
+const GHOST_COLORS = [[255, 40, 30], [255, 150, 200], [30, 220, 230], [255, 150, 30]]
+
+# ---------------------------------------------------------------- high score
+
+fn scoreFile() {
+    var base = env.XDG_STATE_HOME
+    if (base == null || base == "") { base = "${env.HOME}/.local/state" }
+    return path.join(base, "dksh", "pacman-score")
+}
+
+fn loadHigh() {
+    var file = scoreFile()
+    if (!isFile(file)) { return 0 }
+    try {
+        return int(trim(readFile(file)))
+    } catch (e) {
+        return 0
+    }
+}
+
+fn saveHigh(score) {
+    var file = scoreFile()
+    try {
+        mkdir -p ${path.dir(file)}
+        writeFile(file, "${score}\n")
+    } catch (e) {
+        printErr("pacman: cannot save the high score: ${e.message}")
+    }
+}
+
+# ---------------------------------------------------------------- text and no terminal
+
+fn describe(g, high) {
+    var lines = rules.rows(g)
+    push(lines, rules.summary(g) + "  best ${high}")
+    return join(lines, "\n")
+}
+
+# One key of --keys or of the text mode, as an action of the rules.
+const KEYS = {a: "left", h: "left", d: "right", l: "right", w: "up", k: "up", s: "down", j: "down", ".": "tick", _: "tick", " ": "tick"}
+
+fn playKeys(g, keys) {
+    for (ch in chars(keys)) {
+        if (g.over) { break }
+        var action = KEYS[ch]
+        if (action != null) { rules.act(g, action) }
+    }
+}
+
+fn newSeed() {
+    if (opts.seed != 0) { return opts.seed }
+    return time.now().unix % 2147483647
+}
+
+fn newGame() {
+    var g = rules.newGame(newSeed(), opts.start)
+    g.lives = opts.lives
+    return g
+}
+
+# ---------------------------------------------------------------- pictures
+
+# One byte of pixel data, kept clear of 0 and of a newline, which a command
+# substitution would lose.
+fn clampByte(v) {
+    if (v < 1) { return 1 }
+    if (v > 255) { return 255 }
+    return v == 10 ? 11 : v
+}
+
+fn octal(v) {
+    v = clampByte(v)
+    return "\\${v / 64}${(v / 8) % 8}${v % 8}"
+}
+
+# A pixel is [r, g, b, a]; pixels are told in a grid of SIZE by SIZE. Points are
+# doubled and moved to the middle, so that a circle needs no fractions: (ix, iy)
+# runs from -23 to 23 in steps of two, and a radius of r pixels is 2r.
+fn clear() { return [1, 1, 1, 1] }
+
+fn wallPixel(px, py) {
+    var tl = math.min(px, py)
+    var br = math.min(SIZE - 1 - px, SIZE - 1 - py)
+    var base = [30, 60, 220]
+    if (tl < 2 && tl <= br) { return [base[0] + 90, base[1] + 90, 255, 255] }
+    if (br < 2) { return [base[0] / 3, base[1] / 3, base[2] / 2, 255] }
+    var shade = 112 - py * 26 / SIZE
+    return [base[0] * shade / 100, base[1] * shade / 100, base[2] * shade / 100, 255]
+}
+
+fn dotPixel(px, py, radius, color) {
+    var ix = 2 * px + 1 - SIZE
+    var iy = 2 * py + 1 - SIZE
+    if (ix * ix + iy * iy <= 4 * radius * radius) { return [color[0], color[1], color[2], 255] }
+    return clear()
+}
+
+fn doorPixel(px, py) {
+    if (py >= 10 && py <= 13) { return [255, 160, 210, 255] }
+    return clear()
+}
+
+# Pacman: a disc, with a wedge cut out towards the way it faces when the mouth
+# is open. `dir` is 0 up, 1 left, 2 down, 3 right; null for a closed mouth.
+fn pacPixel(px, py, dir) {
+    var ix = 2 * px + 1 - SIZE
+    var iy = 2 * py + 1 - SIZE
+    if (ix * ix + iy * iy > 22 * 22) { return clear() }
+    if (dir != null) {
+        var v = rules.DIRS[dir]
+        var along = ix * v[0] + iy * v[1]
+        var across = math.abs(ix * v[1] - iy * v[0])
+        if (along > 0 && across * 10 < along * 8) { return clear() }
+    }
+    return [255, 225, 0, 255]
+}
+
+# A ghost: a dome on a skirt with three points, and eyes. kind is 0 to 3 (the
+# four), 4 frightened, 5 flashing, 6 only the eyes (after it was eaten).
+fn ghostPixel(px, py, kind, color) {
+    var ix = 2 * px + 1 - SIZE
+    var iy = 2 * py + 1 - SIZE
+    var body = false
+    if (kind != 6) {
+        if (py <= 11) {
+            body = ix * ix + iy * iy <= 22 * 22
+        } else {
+            # three feet, with a notch between them, the same on both sides
+            var wave = (px >= 6 && px <= 8) || (px >= 15 && px <= 17) ? 3 : 0
+            body = math.abs(ix) <= 22 && py <= 22 - wave
+        }
+    }
+    # eyes
+    var lx = 2 * 8 + 1 - SIZE
+    var rx = 2 * 15 + 1 - SIZE
+    var ey = 2 * 10 + 1 - SIZE
+    if (kind <= 3 || kind == 6) {
+        for (cx in [lx, rx]) {
+            var dx = ix - cx
+            var dy = iy - ey
+            if (dx * dx * 4 + dy * dy <= 6 * 6 * 4 + 20) {
+                var pdx = ix - (cx + 2)
+                var pdy = iy - ey
+                if (pdx * pdx + pdy * pdy <= 2 * 2 * 2) { return [30, 30, 220, 255] }
+                return [255, 255, 255, 255]
+            }
+        }
+    } else {
+        # a frightened face: two small eyes and a zigzag mouth
+        var face = kind == 5 ? [220, 30, 30] : [255, 200, 180]
+        for (cx in [lx, rx]) {
+            var dx = ix - cx
+            var dy = iy - ey
+            if (dx * dx + dy * dy <= 2 * 2 * 2) { return [face[0], face[1], face[2], 255] }
+        }
+        if (py >= 15 && py <= 16 && px >= 4 && px <= 19) {
+            if (((px / 2) + py) % 2 == 0) { return [face[0], face[1], face[2], 255] }
+        }
+    }
+    if (!body) { return clear() }
+    if (kind == 4) { return [30, 40, 230, 255] }
+    if (kind == 5) { return [245, 245, 245, 255] }
+    return [color[0], color[1], color[2], 255]
+}
+
+fn pixelsOf(id, px, py) {
+    if (id == ID_WALL) { return wallPixel(px, py) }
+    if (id == ID_DOT) { return dotPixel(px, py, 2, [255, 210, 170]) }
+    if (id == ID_PELLET) { return dotPixel(px, py, 6, [255, 225, 190]) }
+    if (id == ID_DOOR) { return doorPixel(px, py) }
+    if (id == ID_PAC) { return pacPixel(px, py, null) }
+    if (id > ID_PAC && id <= ID_PAC + 4) { return pacPixel(px, py, id - ID_PAC - 1) }
+    var k = id - ID_GHOST
+    return ghostPixel(px, py, k, k <= 3 ? GHOST_COLORS[k] : [0, 0, 0])
+}
+
+fn makePicture(id) {
+    var parts = []
+    for (py in 0..SIZE) {
+        for (px in 0..SIZE) {
+            var c = pixelsOf(id, px, py)
+            push(parts, octal(c[0]))
+            push(parts, octal(c[1]))
+            push(parts, octal(c[2]))
+            push(parts, octal(c[3]))
+        }
+    }
+    var escapes = join(parts, "")
+    return $(printf $escapes)
+}
+
+const ALL_IDS = [800, 801, 802, 803, 810, 811, 812, 813, 814, 820, 821, 822, 823, 824, 825, 826]
+
+# Send them to the terminal. Placing one later costs a short command. Kitty
+# forgets what it was sent when the screen is cleared, so this is done again
+# after each clear.
+fn sendPictures(r) {
+    for (id in ALL_IDS) {
+        term.image(r.pixels[id], {format: "rgba", width: SIZE, height: SIZE, id: id, show: false})
+    }
+}
+
+# ---------------------------------------------------------------- the screen
+
+# A layer is a grid of cells in one place on the screen. It remembers what it
+# shows, so that a frame only draws the cells that changed.
+fn newLayer(x, y, w, h, base) {
+    var shown = []
+    for (i in 0..(w * h)) { push(shown, -1) }
+    return {x: x, y: y, w: w, h: h, base: base, shown: shown}
+}
+
+fn forget(layer) {
+    for (i in 0..len(layer.shown)) { layer.shown[i] = -1 }
+}
+
+fn newScreen(graphics) {
+    var r = {
+        graphics: graphics,
+        pixels: {},
+        board: newLayer(BOARD_X + 1, BOARD_Y + 1, W, H, 100),
+        actors: [null, null, null, null, null],
+        text: {},
+        cellW: 0,
+        cellH: 0,
+    }
+    if (graphics) {
+        for (id in ALL_IDS) { r.pixels[id] = makePicture(id) }
+    }
+    return r
+}
+
+fn pictureOf(kind) {
+    if (kind == WALL) { return ID_WALL }
+    if (kind == DOT) { return ID_DOT }
+    if (kind == PELLET) { return ID_PELLET }
+    return ID_DOOR
+}
+
+# What a cell looks like without pictures.
+fn plain(kind) {
+    if (kind == EMPTY) { return {text: "  ", style: {bg: 16}} }
+    if (kind == WALL) { return {text: "  ", style: {bg: 20}} }
+    if (kind == DOT) { return {text: " .", style: {fg: 223, bg: 16}} }
+    if (kind == PELLET) { return {text: " o", style: {fg: 231, bg: 16, bold: true}} }
+    if (kind == DOOR) { return {text: "--", style: {fg: 211, bg: 16}} }
+    if (kind >= PAC && kind < GHOST) {
+        var way = (kind - PAC) / 2
+        var open = (kind - PAC) % 2 == 1
+        var look = ["^^", "< ", "vv", " >"]
+        return {text: open ? look[way] : "()", style: {fg: 0, bg: 226, bold: true}}
+    }
+    if (kind == SCARED) { return {text: "oo", style: {fg: 231, bg: 21}} }
+    if (kind == FLASH) { return {text: "oo", style: {fg: 196, bg: 255}} }
+    if (kind == EATEN) { return {text: "oo", style: {fg: 231, bg: 16}} }
+    var colors = [196, 213, 51, 208]
+    return {text: "oo", style: {fg: 231, bg: colors[kind - GHOST]}}
+}
+
+fn paint(r, layer, i, old, kind) {
+    var x = i % layer.w
+    var y = i / layer.w
+    var at = [layer.x + x * CELL_COLUMNS, layer.y + y]
+    if (r.graphics) {
+        if (old > 0) {
+            term.deleteImages({image: pictureOf(old), placement: layer.base + i, keep: true})
+        }
+        if (kind > 0) {
+            term.moveTo(at[0], at[1])
+            term.placeImage(pictureOf(kind), {columns: CELL_COLUMNS, rows: 1, placement: layer.base + i, keepCursor: true, z: -1, check: false})
+        }
+    } else {
+        var look = plain(kind)
+        term.moveTo(at[0], at[1])
+        term.write(look.text, look.style)
+    }
+}
+
+# Draw what differs between the layer and `want`, a list of kinds.
+fn draw(r, layer, want) {
+    for (i in 0..len(want)) {
+        var kind = want[i]
+        var old = layer.shown[i]
+        if (kind != old) {
+            paint(r, layer, i, old, kind)
+            layer.shown[i] = kind
+        }
+    }
+}
+
+# How a frightened ghost looks: blue, white for the last moments.
+fn scaredKind(g) {
+    return g.scared <= rules.FLASH_TICKS && g.scared % 2 == 0 ? FLASH : SCARED
+}
+
+fn ghostKind(g, gh) {
+    if (gh.state == "eaten") { return EATEN }
+    if (gh.scared) { return scaredKind(g) }
+    return GHOST + gh.id
+}
+
+# The board as the player sees it: walls, dots, and (without pictures) the
+# actors. Power pellets blink.
+fn boardCells(g, r) {
+    var cells = []
+    var blink = (g.tick / 4) % 2 == 0
+    var maze = rules.MAZE
+    for (y in 0..H) {
+        for (x in 0..W) {
+            var i = y * W + x
+            var s = maze.solid[i]
+            var kind = EMPTY
+            if (s == 1) {
+                kind = WALL
+            } else if (s == 2) {
+                kind = DOOR
+            } else if (g.dots[i] == 1) {
+                kind = DOT
+            } else if (g.dots[i] == 2 && blink) {
+                kind = PELLET
+            }
+            push(cells, kind)
+        }
+    }
+    if (!r.graphics) {
+        var p = g.pac
+        cells[p.y * W + p.x] = PAC + p.dir * 2 + (p.mouth == 1 ? 1 : 0)
+        for (gh in g.ghosts) { cells[gh.y * W + gh.x] = ghostKind(g, gh) }
+    }
+    return cells
+}
+
+# Where an actor is, `f` of the way (0 to 1) from where it was to where it is:
+# the column, the row, and how many pixels into that cell.
+fn spot(r, px, py, x, y, f) {
+    var fromX = px
+    var fromY = py
+    if (math.abs(x - px) > 1 || math.abs(y - py) > 1) { fromX = x; fromY = y }    # through the tunnel
+    var cx = (fromX + (x - fromX) * f) * CELL_COLUMNS
+    var cy = fromY + (y - fromY) * f
+    var col = math.floor(cx)
+    var row = math.floor(cy)
+    var offX = 0
+    var offY = 0
+    if (r.cellW > 0) { offX = math.round((cx - col) * r.cellW) }
+    if (r.cellH > 0) {
+        offY = math.round((cy - row) * r.cellH)
+    } else if (cy - row >= 0.5) {
+        row += 1
+    }
+    return {col: BOARD_X + 1 + col, row: BOARD_Y + 1 + row, cellX: offX, cellY: offY}
+}
+
+# Put an actor's picture where it belongs; only if something changed.
+fn place(r, slot, image, at) {
+    var now = "${image},${at.col},${at.row},${at.cellX},${at.cellY}"
+    var old = r.actors[slot]
+    if (old != null && old.key == now) { return }
+    if (old != null) { term.deleteImages({image: old.image, placement: slot + 1, keep: true}) }
+    term.moveTo(at.col, at.row)
+    term.placeImage(image, {columns: CELL_COLUMNS, rows: 1, placement: slot + 1, keepCursor: true, z: -1, check: false, cellX: at.cellX, cellY: at.cellY})
+    r.actors[slot] = {key: now, image: image}
+}
+
+fn drawActors(g, r, f) {
+    var p = g.pac
+    var open = (p.mouth + (f < 1.0 ? 1 : 0)) % 2 == 1
+    place(r, 0, open ? ID_PAC + 1 + p.dir : ID_PAC, spot(r, p.px, p.py, p.x, p.y, f))
+    for (gh in g.ghosts) {
+        var image = ID_GHOST + gh.id
+        if (gh.state == "eaten") {
+            image = ID_GHOST + 6
+        } else if (gh.scared) {
+            image = ID_GHOST + (scaredKind(g) == FLASH ? 5 : 4)
+        }
+        place(r, 1 + gh.id, image, spot(r, gh.px, gh.py, gh.x, gh.y, f))
+    }
+}
+
+# Text that changes: only drawn again when it does.
+fn say(r, name, x, y, width, text, style = {}) {
+    if (r.text[name] == text) { return }
+    r.text[name] = text
+    ui.label({x: x, y: y, width: width, text: text, fg: style.fg, bold: style.bold, dim: style.dim, align: style.align})
+}
+
+fn lives(g) {
+    var out = []
+    for (i in 0..g.lives) { push(out, "@") }
+    return join(out, " ")
+}
+
+fn stats(g, r, high) {
+    say(r, "score", LEFT_X + 1, 4, 10, "${g.score}", {bold: true})
+    say(r, "level", LEFT_X + 1, 7, 10, "${g.level}", {bold: true})
+    say(r, "lives", LEFT_X + 1, 10, 10, lives(g), {bold: true, fg: 226})
+    say(r, "best", LEFT_X + 1, 13, 10, "${math.max(high, g.score)}", {bold: true})
+    var line = ""
+    if (g.over) {
+        line = "GAME OVER"
+    } else if (g.ready > 0) {
+        line = "READY!"
+    } else if (g.scared > 0) {
+        line = "frightened  ${g.scared}"
+    } else {
+        line = g.mode
+    }
+    say(r, "status", BOARD_X, STATUS_ROW, W * 2 + 2, line, {align: "center", dim: true})
+}
+
+# Everything that stays: frames, titles, the keys. Draw it again after a resize.
+fn drawStatic(r) {
+    var size = term.size()
+    r.cellW = size.width > 0 ? size.width / size.columns : 0
+    r.cellH = size.height > 0 ? size.height / size.rows : 0
+    term.clear()
+    if (r.graphics) { sendPictures(r) }
+    ui.label({x: BOARD_X, y: 0, width: W * 2 + 2, text: "P A C M A N", align: "center", bold: true})
+    ui.box({x: BOARD_X, y: BOARD_Y, width: W * 2 + 2, height: H + 2})
+    # the board's own color, which pictures lie on
+    for (y in 0..H) {
+        term.moveTo(BOARD_X + 1, BOARD_Y + 1 + y)
+        term.write(join(repeatText("  ", W), ""), {bg: 16})
+    }
+    ui.label({x: LEFT_X + 1, y: 3, width: 10, text: "SCORE", dim: true})
+    ui.label({x: LEFT_X + 1, y: 6, width: 10, text: "LEVEL", dim: true})
+    ui.label({x: LEFT_X + 1, y: 9, width: 10, text: "LIVES", dim: true})
+    ui.label({x: LEFT_X + 1, y: 12, width: 10, text: "BEST", dim: true})
+    var hints = ["arrows  steer", "w a s d  steer", "h j k l  steer", "p  pause", "q or Esc  quit"]
+    for (i in 0..len(hints)) {
+        ui.label({x: HINT_X, y: 3 + i, width: 18, text: hints[i], dim: true})
+    }
+    forget(r.board)
+    r.actors = [null, null, null, null, null]
+    r.text = {}
+}
+
+fn repeatText(s, n) {
+    var out = []
+    for (i in 0..n) { push(out, s) }
+    return out
+}
+
+# Draw one frame: only what changed. `f` is how far Pacman and the ghosts have
+# moved from where they were, 0 to 1.
+fn render(g, r, high, f) {
+    draw(r, r.board, boardCells(g, r))
+    if (r.graphics) { drawActors(g, r, f) }
+    stats(g, r, high)
+}
+
+# A message in a box over the board. Pictures are taken off first.
+fn message(r, lines) {
+    if (r.graphics) { term.deleteImages({all: true, keep: true}) }
+    var width = 22
+    var height = len(lines) + 2
+    var x = BOARD_X + 9
+    var y = BOARD_Y + 7
+    ui.box({x: x, y: y, width: width, height: height})
+    for (i in 0..len(lines)) {
+        ui.label({x: x + 1, y: y + 1 + i, width: width - 2, text: lines[i], align: "center"})
+    }
+    forget(r.board)
+    r.actors = [null, null, null, null, null]
+}
+
+fn tooSmall(size) {
+    return size.columns < MIN_COLUMNS || size.rows < MIN_ROWS
+}
+
+# Wait for a key, until the screen is big enough. Esc or q gives up.
+fn waitForRoom() {
+    while (tooSmall(term.size())) {
+        term.clear()
+        term.moveTo(0, 0)
+        term.write("Pacman needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.")
+        var key = term.readKey()
+        if (key == "q" || key == "escape") { return false }
+    }
+    return true
+}
+
+# ---------------------------------------------------------------- playing
+
+# The way a key steers: 0 up, 1 left, 2 down, 3 right; or null.
+fn keyDir(key) {
+    if (key == "up" || key == "w" || key == "k") { return 0 }
+    if (key == "left" || key == "a" || key == "h") { return 1 }
+    if (key == "down" || key == "s" || key == "j") { return 2 }
+    if (key == "right" || key == "d" || key == "l") { return 3 }
+    return null
+}
+
+# Read keys until `seconds` have passed, steering as they come. Returns null
+# when the time is up, or "quit", "pause" or "resize". Esc leaves the game
+# itself: the game is the first screen, with no screen behind it.
+fn waitFor(g, seconds) {
+    var until = time.now() + seconds
+    while (true) {
+        var left = until - time.now()
+        if (left <= 0) { return null }
+        var key = term.readKey(left)
+        if (key == null) { return null }
+        if (key == "resize") { return "resize" }
+        if (key == "q" || key == "escape") { return "quit" }
+        if (key == "p") { return "pause" }
+        var d = keyDir(key)
+        if (d != null) { g.pac.want = d }
+    }
+}
+
+fn pauseBox(r) {
+    message(r, ["PAUSED", "", "p or Esc  resume", "q  quit"])
+}
+
+# The pause screen: p or Esc goes back to the game, q quits.
+fn pauseScreen(r, g, high) {
+    pauseBox(r)
+    while (true) {
+        var key = term.readKey()
+        if (key == "p" || key == "escape") {
+            drawStatic(r)
+            render(g, r, high, 1.0)
+            return "resume"
+        }
+        if (key == "q") { return "quit" }
+        if (key == "resize") {
+            if (!waitForRoom()) { return "quit" }
+            drawStatic(r)
+            render(g, r, high, 1.0)
+            pauseBox(r)
+        }
+    }
+}
+
+# Handle what waitFor gave back. Returns "quit", or null to go on.
+fn handle(result, r, g, high) {
+    if (result == "quit") { return "quit" }
+    if (result == "resize") {
+        if (!waitForRoom()) { return "quit" }
+        drawStatic(r)
+        render(g, r, high, 1.0)
+    }
+    if (result == "pause") {
+        if (pauseScreen(r, g, high) == "quit") { return "quit" }
+    }
+    return null
+}
+
+# One game. Returns "again" or "quit", with ":SCORE" when it is a new best.
+fn game(r, high) {
+    var g = newGame()
+    drawStatic(r)
+    var smooth = r.graphics && opts.smooth
+    while (!g.over) {
+        rules.tick(g)
+        var delay = rules.tickSeconds(g.level)
+        var stop = null
+        if (smooth && g.ready == 0) {
+            render(g, r, high, 0.5)
+            stop = handle(waitFor(g, delay / 2), r, g, high)
+            if (stop == null) {
+                render(g, r, high, 1.0)
+                stop = handle(waitFor(g, delay / 2), r, g, high)
+            }
+        } else {
+            render(g, r, high, 1.0)
+            stop = handle(waitFor(g, delay), r, g, high)
+        }
+        if (stop == "quit") { break }
+        if (indexOf(g.events, "die") != null) { sleep(0.6) }
+    }
+    var final = g.score
+    var best = final > high ? ":${final}" : ""
+    if (g.over) {
+        render(g, r, high, 1.0)
+        message(r, ["GAME OVER", "", "score ${g.score}", final > high ? "a new best!" : "", "", "r  again", "q or Esc  quit"])
+        while (true) {
+            var key = term.readKey()
+            if (key == "r") { return "again" + best }
+            if (key == "q" || key == "escape") { return "quit" + best }
+            if (key == "resize") {
+                if (!waitForRoom()) { return "quit" + best }
+                drawStatic(r)
+                render(g, r, high, 1.0)
+                message(r, ["GAME OVER", "", "score ${g.score}", "", "r  again", "q or Esc  quit"])
+            }
+        }
+    }
+    return "quit" + best
+}
+
+fn play(level) {
+    var high = loadHigh()
+    term.screen(fn() {
+        if (!waitForRoom()) { return null }
+        var r = newScreen(level == "graphics")
+        while (true) {
+            var result = game(r, high)
+            var parts = split(result, ":")
+            if (len(parts) > 1) {
+                high = int(parts[1])
+                saveHigh(high)
+            }
+            if (parts[0] != "again") { break }
+            r.text = {}
+        }
+    })
+}
+
+# One line at a time, for a terminal that cannot place the cursor: each line of
+# input is a list of keys, and each key lets one tick pass.
+fn playText() {
+    var high = loadHigh()
+    var g = newGame()
+    g.ready = 0
+    print("Pacman, a line at a time. Keys: a d w s steer (one step each), . waits, q quits.")
+    while (!g.over) {
+        print(describe(g, high))
+        var line = input("keys> ")
+        if (line == null || line == "q") { break }
+        playKeys(g, line)
+    }
+    print(describe(g, high))
+    if (g.score > high) { saveHigh(g.score) }
+}
+
+# ---------------------------------------------------------------- start
+
+fn chooseLevel() {
+    var order = ["text", "screen", "graphics"]
+    var have = indexOf(order, term.level())
+    var want = opts.level == "" ? have : indexOf(order, opts.level)
+    if (want == null) {
+        printErr("pacman: --level is graphics, screen or text")
+        exit(2)
+    }
+    return order[math.min(have, want)]
+}
+
+if (opts.start < 1 || opts.start > 20) {
+    printErr("pacman: --start is 1 to 20")
+    exit(2)
+}
+if (opts.lives < 1 || opts.lives > 9) {
+    printErr("pacman: --lives is 1 to 9")
+    exit(2)
+}
+
+if (opts.demo > 0) {
+    var g = newGame()
+    g.ready = 0
+    var pressed = ai.play(g, opts.demo)
+    print(opts.printKeys ? pressed : describe(g, 0))
+    exit(0)
+}
+if (opts.keys != "") {
+    var g = newGame()
+    g.ready = 0
+    playKeys(g, opts.keys)
+    print(describe(g, 0))
+    exit(0)
+}
+
+var level = chooseLevel()
+if (level == "text") {
+    playText()
+} else {
+    play(level)
+}

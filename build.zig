@@ -57,6 +57,7 @@ pub fn build(b: *std.Build) void {
         b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(pg[0]), .{ .custom = pg[1] }, pg[2]).step);
     }
     b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
+    b.installDirectory(.{ .source_dir = b.path("examples/pacman"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/pacman" });
 
     const run = b.addRunArtifact(exe);
     b.step("run", "Build and run dksh").dependOn(&run.step);

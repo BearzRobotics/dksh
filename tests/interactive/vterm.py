@@ -163,11 +163,15 @@ class Terminal:
         self.owed = b""
         self.refuse = None
         self.pending_command = None
+        # A test does not read the machine's own /etc/dksh (a developer may have
+        # installed one there): unless the test names a directory, there is none.
+        env = dict(env or os.environ)
+        env.setdefault("DKSH_SYSCONFDIR", "/nonexistent-dksh-sysconfdir")
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             if cwd:
                 os.chdir(cwd)
-            os.execve(argv[0], argv, env or dict(os.environ))
+            os.execve(argv[0], argv, env)
         self.resize(rows, cols, signal_child=False)
 
     def resize(self, rows, cols, signal_child=True):
