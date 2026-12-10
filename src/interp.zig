@@ -210,6 +210,18 @@ pub const Interp = struct {
 
     pub fn raise(ip: *Interp, span: Span, comptime fmt: []const u8, args: anytype) Error {
         ip.err = .{ .message = mem.print(fmt, args), .span = span, .stack = ip.stackNow() };
+        // "X needs Y, got Z" in any of its forms gets its code and conversion hint.
+        if (hints.typeMismatch(ip.err.message)) |h| {
+            ip.err.code = h.code;
+            ip.err.hint = h.text;
+        }
+        return error.Raise;
+    }
+
+    /// An error with a `help:` line but no code of its own.
+    pub fn raiseTip(ip: *Interp, tip: []const u8, span: Span, comptime fmt: []const u8, args: anytype) Error {
+        ip.raise(span, fmt, args) catch {};
+        ip.err.hint = tip;
         return error.Raise;
     }
 
@@ -232,6 +244,7 @@ pub const Interp = struct {
     pub fn raiseUndefined(ip: *Interp, name: []const u8, env: *Env, span: Span) Error {
         if (builtins.removed(name)) |hint| return ip.raiseHint(.renamed_function, hint, span, "`{s}` was removed", .{name});
         if (builtins.renamed(name)) |new| return ip.raiseHint(.renamed_function, mem.print("write `{s}`", .{new}), span, "`{s}` is now `{s}`", .{ name, new });
+        if (hints.foreignName(name)) |text| return ip.raiseHint(.undefined_name, text, span, "undefined variable `{s}`", .{name});
         var near: hints.Nearest = .{ .name = name };
         var at: ?*Env = env;
         while (at) |e| : (at = e.parent) {
@@ -240,6 +253,18 @@ pub const Interp = struct {
         for (builtins.nativeNames()) |n| near.add(n.name);
         const hint = if (near.get()) |n| mem.print("there is a similar name: `{s}`", .{n}) else "";
         return ip.raiseHint(.undefined_name, hint, span, "undefined variable `{s}`", .{name});
+    }
+
+    pub fn divideByZero(ip: *Interp, span: Span) Error {
+        return ip.raiseHint(.division_by_zero, "check the divisor first: `d != 0 ? a / d : 0`, or `if (d != 0) { ... }`", span, "division by zero", .{});
+    }
+
+    pub fn notCallable(ip: *Interp, span: Span, v: Value) Error {
+        const hint = if (v == .null_)
+            "the name holds null: it was never set, or a key is missing; check the spelling"
+        else
+            "only functions, methods and classes can be called; to use the value leave out the `( )`";
+        return ip.raiseHint(.not_callable, hint, span, "{s} is not callable", .{v.typeName()});
     }
 
     fn notBool(ip: *Interp, span: Span, v: Value) Error {
@@ -260,12 +285,23 @@ pub const Interp = struct {
     /// A file could not be read, written or opened.
     pub fn raiseFile(ip: *Interp, span: Span, path: []const u8, comptime fmt: []const u8, args: anytype) Error {
         ip.err = .{ .message = mem.print(fmt, args), .span = span, .stack = ip.stackNow(), .kind = .file, .path = path };
+        // The system's reason is in the message when there was one; then say what to do.
+        if (std.mem.indexOf(u8, ip.err.message, sys.errnoText()) != null and sys.last_errno != .SUCCESS) {
+            const m = ip.err.message;
+            const writing = std.mem.indexOf(u8, m, "writing") != null or std.mem.indexOf(u8, m, "cannot write") != null;
+            ip.err.code = .file_access;
+            ip.err.hint = hints.fileHint(path, sys.last_errno, writing);
+        }
         return error.Raise;
     }
 
     /// `error(value)`: a message, or an object of an error class.
     pub fn raiseValue(ip: *Interp, span: Span, v: Value) Error {
-        if (v != .object) return ip.raise(span, "{s}", .{value.toDisplayString(v)});
+        if (v != .object) {
+            // The script's own message: no code and no hint of ours.
+            ip.err = .{ .message = value.toDisplayString(v), .span = span, .stack = ip.stackNow() };
+            return error.Raise;
+        }
         const obj = v.object;
         if (!obj.class.is_error) return ip.raise(span, "error() takes a message or an object of a class that extends Error, got {s}", .{obj.class.name});
         const caught: ?*const ErrInfo = if (obj.origin) |o| @ptrCast(@alignCast(o)) else null;
@@ -932,7 +968,7 @@ pub const Interp = struct {
                 _ = map.m.orderedRemove(key);
                 return;
             }
-            if (v != .str) return ip.raise(span, "environment values must be strings", .{});
+            if (v != .str) return ip.raiseTip("convert it first: `env.NAME = str(x)`", span, "environment values must be strings, got {s}", .{v.typeName()});
             // `DKSH_COLORS = "+command=33"` changes entries on top of the ones
             // there; a plain value replaces them all.
             if (std.mem.eql(u8, key, "DKSH_COLORS") and v.str.len > 0 and v.str[0] == '+') {
@@ -1065,7 +1101,7 @@ pub const Interp = struct {
                 if (try ip.matches(pat, subject, env)) return arm.body;
             }
         }
-        return sw.else_ orelse ip.raise(sw.span, "no switch arm matches {s}", .{value.toDisplayString(subject)});
+        return sw.else_ orelse ip.raiseTip("add a last arm `else => ...` for every other value", sw.span, "no switch arm matches {s}", .{value.toDisplayString(subject)});
     }
 
     // ------------------------------------------------------------ classes
@@ -1127,9 +1163,30 @@ pub const Interp = struct {
 
     // ------------------------------------------------------------- modules
 
+    /// The places `import` looks, for the message that it found nothing.
+    fn moduleSearchHint(ip: *Interp, path: []const u8, span: Span) []const u8 {
+        const data_home: []const u8 = if (ip.env_map.get("XDG_DATA_HOME")) |d| (if (d == .str and d.str.len > 0) d.str else "") else "";
+        const home: []const u8 = if (ip.env_map.get("HOME")) |h| (if (h == .str) h.str else "") else "";
+        const user_lib = if (data_home.len > 0) mem.print("{s}/dksh/lib", .{data_home}) else mem.print("{s}/.local/share/dksh/lib", .{home});
+        const here = std.fs.path.dirname(source.get(span.file).name) orelse ".";
+        const base = if (std.mem.startsWith(u8, path, "./")) path[2..] else path;
+        const next_to = if (std.mem.indexOfScalar(u8, path, '/') != null and !std.fs.path.isAbsolute(path)) mem.print("`{s}`, ", .{here}) else "";
+        const names = if (std.mem.endsWith(u8, base, ".dksh")) mem.print("`{s}`", .{base}) else mem.print("`{s}.dksh` and `{s}/main.dksh`", .{ base, base });
+        return mem.print("looked for {s} in {s}`{s}`, `/usr/local/share/dksh/lib` and `/usr/share/dksh/lib`", .{ names, next_to, user_lib });
+    }
+
+    fn iterHint(v: Value) []const u8 {
+        return switch (v) {
+            .int => "a number is not a range; to count up write `0..n`, as in `for (i in 0..5) { }`",
+            .str => "text is not a list; cut it first, such as `split(s, \",\")`, or read lines with `readLines(path)`",
+            .null_ => "the value is null: a name that was never set or a missing key; check it, or give a fallback with `orelse`",
+            else => "`for` goes over a list, a map, a range such as `0..n`, or a sequence",
+        };
+    }
+
     fn execImport(ip: *Interp, s: *const Stmt, path: []const u8, alias: []const u8, env: *Env) Error!void {
         const resolved = ip.findModule(path, s.span) orelse
-            return ip.raise(s.span, "cannot find module \"{s}\"", .{path});
+            return ip.raiseHint(.module_not_found, moduleSearchHint(ip, path, s.span), s.span, "cannot find module \"{s}\"", .{path});
         if (ip.modules.get(resolved)) |m| {
             ip.declare(env, alias, m, true);
             return;
@@ -1406,7 +1463,7 @@ pub const Interp = struct {
                     };
                 }
             },
-            else => return ip.raise(f.iter.span, "cannot iterate over {s}", .{it.typeName()}),
+            else => return ip.raiseHint(.not_iterable, iterHint(it), f.iter.span, "cannot iterate over {s}", .{it.typeName()}),
         }
     }
 
@@ -1536,7 +1593,7 @@ pub const Interp = struct {
                 return .{ .str = s[i..][0..chars.charLen(s, i)] };
             },
             .map => |m| return m.get(try ip.mapKey(idx, ix.idx.span)) orelse .null_,
-            else => return ip.raise(e.span, "cannot index {s}", .{obj.typeName()}),
+            else => return ip.raiseTip(if (obj == .null_) "the value is null: a name that was never set or a missing key; check it, or give a fallback with `orelse`" else "only a list, text or a map can be indexed with `[ ]`", e.span, "cannot index {s}", .{obj.typeName()}),
         }
     }
 
@@ -1545,7 +1602,7 @@ pub const Interp = struct {
         const len = switch (obj) {
             .array => |arr| arr.items.items.len,
             .str => |s| chars.count(s),
-            else => return ip.raise(e.span, "cannot slice {s}", .{obj.typeName()}),
+            else => return ip.raiseTip(if (obj == .null_) "the value is null: a name that was never set or a missing key; check it, or give a fallback with `orelse`" else "only a list or text can be sliced, as in `x[1..3]`", e.span, "cannot slice {s}", .{obj.typeName()}),
         };
         const lo = if (sl.lo) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else 0;
         const hi = if (sl.hi) |x| try ip.sliceBound(len, try ip.eval(x, env), x.span) else len;
@@ -1706,7 +1763,7 @@ pub const Interp = struct {
     /// `$name` as a command word reads it: a variable, else the environment.
     fn shellVar(ip: *Interp, name: []const u8, fields: []const []const u8, span: Span, env: *Env) Error!Value {
         var v: Value = if (env.lookup(name)) |slot| slot.value else ip.env_map.get(name) orelse
-            return ip.raise(span, "`${s}` is not set", .{name});
+            return ip.raiseTip(mem.print("give it a fallback with `${{env.{s} orelse \"default\"}}`, or set it first with `env.{s} = \"value\"`", .{ name, name }), span, "`${s}` is not set", .{name});
         for (fields) |f| v = try ip.getMember(v, f, span);
         return v;
     }
@@ -1774,7 +1831,7 @@ pub const Interp = struct {
                 if (std.mem.eql(u8, g.name, "time")) return ip.raise(span, "`time(fn)` is now `time.measure(fn)`", .{});
                 return ip.raise(span, "{s} is a {s}, not a function", .{ g.name, f.typeName() });
             },
-            else => return ip.raise(span, "{s} is not callable", .{f.typeName()}),
+            else => return ip.notCallable(span, f),
         }
     }
 
@@ -1817,7 +1874,7 @@ pub const Interp = struct {
             const wanted = if (has_rest) mem.print("at least {d}", .{required}) else if (required == params.len) mem.print("{d}", .{required}) else mem.print("{d} to {d}", .{ required, params.len });
             return ip.raiseHint(.argument_count, signature(name, all), at, "{s} expects {s} argument(s), got {d}", .{ name, wanted, args.len });
         }
-        if (ip.depth >= max_depth) return ip.raise(at, "stack overflow: calls nested more than {d} deep", .{max_depth});
+        if (ip.depth >= max_depth) return ip.raiseTip("a function keeps calling itself or a cycle of functions never stops; check the condition that ends the recursion", at, "stack overflow: calls nested more than {d} deep", .{max_depth});
         if (@frameAddress() < ip.stack_floor) return ip.raise(at, "stack overflow: out of stack space after {d} nested calls", .{ip.depth});
         ip.depth += 1;
         defer ip.depth -= 1;
@@ -1978,12 +2035,12 @@ pub const Interp = struct {
                 .sub => return .{ .int = std.math.sub(i64, a, b) catch return ip.raise(span, "integer overflow", .{}) },
                 .mul => return .{ .int = std.math.mul(i64, a, b) catch return ip.raise(span, "integer overflow", .{}) },
                 .div => {
-                    if (b == 0) return ip.raise(span, "division by zero", .{});
+                    if (b == 0) return ip.divideByZero(span);
                     if (a == std.math.minInt(i64) and b == -1) return ip.raise(span, "integer overflow", .{});
                     return .{ .int = @divTrunc(a, b) };
                 },
                 .mod => {
-                    if (b == 0) return ip.raise(span, "division by zero", .{});
+                    if (b == 0) return ip.divideByZero(span);
                     if (b == -1) return .{ .int = 0 };
                     return .{ .int = @rem(a, b) };
                 },

@@ -1,6 +1,8 @@
-error: division by zero
+error[E0016]: division by zero
  --> err_div_zero.dksh:1:21
   |
 1 | fn half(n) { return 10 / n }
   |                     ^^^^^^^
+help: check the divisor first: `d != 0 ? a / d : 0`, or `if (d != 0) { ... }`
+more: dksh --explain E0016
   in half()   called at err_div_zero.dksh:3   print(half(0))

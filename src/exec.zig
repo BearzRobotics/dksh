@@ -32,8 +32,8 @@ fn argString(ip: *Interp, v: Value, span: Span) Error![]const u8 {
         .str => |s| s,
         .int, .float, .bool_, .datetime => value.toDisplayString(v),
         .array => ip.raiseHint(.array_argument, spliceHint(span), span, "an array cannot be used as one argument; use @name to splice it", .{}),
-        .null_ => ip.raise(span, "null cannot be used as an argument", .{}),
-        else => ip.raise(span, "{s} cannot be used as an argument", .{v.typeName()}),
+        .null_ => ip.raiseTip("the value is null: a name that was never set or a missing key; check it, or give a fallback with `orelse`", span, "null cannot be used as an argument", .{}),
+        else => ip.raiseTip("an argument is text or a number; pass a list with `@name` to give one argument per item", span, "{s} cannot be used as an argument", .{v.typeName()}),
     };
 }
 
@@ -139,7 +139,7 @@ pub fn expandWord(ip: *Interp, w: ast.Word, env: *Env, out: *std.ArrayList([]con
 
     if (has_glob) {
         const matches = glob.expand(pat.items) catch return ip.raise(w.span, "glob failed: {s}", .{sys.errnoText()});
-        if (matches.len == 0) return ip.raise(w.span, "no matches for glob pattern: {s}", .{buf.items});
+        if (matches.len == 0) return ip.raiseTip("nothing matches; `glob(\"pattern\")` gives an empty list instead of an error, and a quoted pattern is passed on as text", w.span, "no matches for glob pattern: {s}", .{buf.items});
         for (matches) |m| out.append(mem.gpa, m) catch @panic("out of memory");
         return;
     }
@@ -908,7 +908,7 @@ pub fn dropRuns(spawned: *Spawned) void {
 /// The error for a source whose command `failed` ended with `status`.
 pub fn raiseSource(ip: *Interp, spawned: Spawned, failed: usize, status: u8) Error {
     const st = spawned.stages[failed];
-    return ip.raiseCommand(st.span, status, st.argv, "command failed with status {d}: {s}", .{ status, commandLine(st) });
+    return ip.raiseCommand(st.span, status, st.argv, "command failed with status {d}{s}: {s}", .{ status, hints.statusMeaning(status), commandLine(st) });
 }
 
 /// Run a command list. `strict` marks a normal statement: a failing last
@@ -947,7 +947,7 @@ fn runList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool, han
     if (strict and ip.errexit and status != 0 and last_ran == cl.rest.len and !res.exempt) {
         const text = if (res.stage) |st| commandLine(st) else commandText(res.span);
         const argv: []const []const u8 = if (res.stage) |st| st.argv else &.{};
-        return ip.raiseCommand(res.span, status, argv, "command failed with status {d}: {s}", .{ status, text });
+        return ip.raiseCommand(res.span, status, argv, "command failed with status {d}{s}: {s}", .{ status, hints.statusMeaning(status), text });
     }
     if (ip.want_failed and status != 0) {
         if (res.stage) |st| {
@@ -1071,7 +1071,7 @@ pub fn capture(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error![]const
             if (parts.peek() != null) argv.append(mem.gpa, a) catch @panic("out of memory");
         }
         const failed = if (line.len > 0) line else commandText(cl.span);
-        return ip.raiseCommand(cl.span, status, argv.items, "command failed with status {d}: {s}", .{ status, failed });
+        return ip.raiseCommand(cl.span, status, argv.items, "command failed with status {d}{s}: {s}", .{ status, hints.statusMeaning(status), failed });
     }
     var text: []const u8 = out;
     if (text.len > 0 and text[text.len - 1] == '\n') text = text[0 .. text.len - 1];

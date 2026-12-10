@@ -11,6 +11,7 @@ const linux = std.os.linux;
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
+const hints = @import("hints.zig");
 const source = @import("source.zig");
 const json = @import("json.zig");
 const value = @import("value.zig");
@@ -365,7 +366,7 @@ fn key(m: *value.Map, sub: ?Value, name: []const u8) ?Value {
 fn readFile(file: []const u8) ?[]const u8 {
     if (sys.kindOf(mem.gpa, file) != .file) return null;
     const fd = sys.open(mem.gpa, file, .{ .CLOEXEC = true }, 0) catch {
-        warn(file, "cannot be read");
+        warn(file, mem.print("cannot be read: {s}", .{sys.errnoText()}));
         return null;
     };
     defer sys.close(fd);
@@ -400,22 +401,23 @@ pub fn describe(ip: *Interp, argv: []const []const u8, path: []const u8) ?Descri
 
         var failure: json.Failure = undefined;
         const doc = json.parse(text, &failure) orelse {
-            warn(file, "not valid JSON");
+            const where = hints.lineColumn(text, failure.offset);
+            warn(file, mem.print("not valid JSON, at line {d}, column {d}: {s}", .{ where.line, where.col, failure.message }));
             continue;
         };
         if (doc != .map) {
-            warn(file, "not a JSON object");
+            warn(file, mem.print("the top level is {s}, but a description is a JSON object: {{\"version\": 1, \"command\": \"name\", ...}}", .{doc.typeName()}));
             continue;
         }
         const m = doc.map;
         const version = m.get("version") orelse Value.null_;
         if (version != .int or version.int != 1) {
-            warn(file, "\"version\" is not 1");
+            warn(file, "\"version\" must be the number 1 (the only format this dksh reads)");
             continue;
         }
         const command = m.get("command") orelse Value.null_;
         if (command != .str or !std.mem.eql(u8, command.str, name)) {
-            warn(file, "\"command\" does not match the file name");
+            warn(file, mem.print("\"command\" must be \"{s}\", the name the file is called after", .{name}));
             continue;
         }
         // Without `identify` nothing is checked: the file says it fits.

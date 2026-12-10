@@ -562,7 +562,7 @@ const Resolver = struct {
                             }
                             for (builtins.nativeNames()) |n| near.add(n.name);
                         }
-                        r.mark(.undefined_name, if (near.get()) |n| mem.print("there is a similar name: `{s}`", .{n}) else "");
+                        r.mark(.undefined_name, if (hints.foreignName(name)) |text| text else if (near.get()) |n| mem.print("there is a similar name: `{s}`", .{n}) else "");
                     }
                 }
             },

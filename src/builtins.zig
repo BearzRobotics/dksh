@@ -25,6 +25,7 @@ const prompts = @import("prompt.zig");
 const editor = @import("editor.zig");
 const historypick = @import("historypick.zig");
 const cmdhash = @import("cmdhash.zig");
+const hints = @import("hints.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -95,7 +96,13 @@ fn cmdCd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     }
     const before = sys.getcwd(mem.gpa) catch "";
     sys.chdir(mem.gpa, target) catch {
-        errOut("cd: {s}: {s}\n", .{ target, sys.errnoText() });
+        // `~name` is left as typed when there is no such user.
+        if (target.len > 1 and target[0] == '~' and sys.homeOf(if (std.mem.indexOfScalar(u8, target, '/')) |i| target[1..i] else target[1..]) == null) {
+            const user = if (std.mem.indexOfScalar(u8, target, '/')) |i| target[1..i] else target[1..];
+            errOut("cd: {s}: there is no user named `{s}`; `~` alone is your home folder\n", .{ target, user });
+            return 1;
+        }
+        errOut("cd: {s}: {s}{s}\n", .{ target, sys.errnoText(), cdHint(target) });
         return 1;
     };
     const now = sys.getcwd(mem.gpa) catch target;
@@ -105,10 +112,21 @@ fn cmdCd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     return 0;
 }
 
+/// What to try after a failed `cd`: a folder of nearly the same name, or that it is a file.
+fn cdHint(target: []const u8) []const u8 {
+    if (sys.kindOf(mem.gpa, target) == .file) return mem.print(" (a file; `cd` takes a folder, and its own folder is `{s}`)", .{std.fs.path.dirname(target) orelse "."});
+    const dir = std.fs.path.dirname(target) orelse ".";
+    const names = sys.listDir(mem.gpa, dir) catch return "";
+    var near: hints.Nearest = .{ .name = std.fs.path.basename(target) };
+    for (names) |n| near.add(n);
+    if (near.get()) |n| return mem.print("; did you mean `{s}`?", .{n});
+    return "";
+}
+
 fn cmdExit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     var code: u8 = ip.last_status;
     if (argv.len > 1) {
-        const n = std.fmt.parseInt(i64, argv[1], 10) catch return ip.raise(span, "exit: numeric argument required", .{});
+        const n = std.fmt.parseInt(i64, argv[1], 10) catch return ip.raiseHint(.bad_number, "the status is a whole number from 0 to 255, such as `exit 3`; 0 means success", span, "exit: numeric argument required, got `{s}`", .{argv[1]});
         code = @truncate(@as(u64, @bitCast(n)));
     }
     ip.exit_code = code;
@@ -922,7 +940,10 @@ fn nLen(ip: *Interp, args: []const Value, span: Span) Error!Value {
         .str => |s| chars.count(s),
         .array => |a| a.items.items.len,
         .map => |m| m.m.count(),
-        else => return ip.raise(span, "len() does not apply to {s}", .{args[0].typeName()}),
+        else => return ip.raiseHint(.argument_type, if (args[0] == .null_)
+            "it is null: a name that was never set or a key that is missing; check it, or give a fallback such as `x orelse \"\"`"
+        else
+            "len() takes text, a list or a map; for the digits of a number use `len(str(n))`", span, "len() does not apply to {s}", .{args[0].typeName()}),
     }) };
 }
 
@@ -1033,7 +1054,7 @@ fn nSort(ip: *Interp, args: []const Value, span: Span) Error!Value {
 fn needCallable(ip: *Interp, f: Value, span: Span) Error!void {
     switch (f) {
         .func, .native, .bound, .class => {},
-        else => return ip.raise(span, "{s} is not callable", .{f.typeName()}),
+        else => return ip.notCallable(span, f),
     }
 }
 

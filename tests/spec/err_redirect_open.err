@@ -1,5 +1,7 @@
-error: cannot open /nonexistent-dir/file for writing: No such file or directory
+error[E0020]: cannot open /nonexistent-dir/file for writing: No such file or directory
  --> err_redirect_open.dksh:1:9
   |
 1 | echo hi > /nonexistent-dir/file
   |         ^^^^^^^^^^^^^^^^^^^^^^^
+help: the folder `/nonexistent-dir` does not exist; make it first with `mkdir -p /nonexistent-dir`
+more: dksh --explain E0020

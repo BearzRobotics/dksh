@@ -2,7 +2,7 @@ one
 unset
 false null
 false
-environment values must be strings
+environment values must be strings, got int
 hello
 false
 a,b c

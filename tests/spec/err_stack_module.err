@@ -1,7 +1,9 @@
-error: division by zero
+error[E0016]: division by zero
  --> lib/fail.dksh:1:25
   |
 1 | pub fn half(x) { return x / 0 }
   |                         ^^^^^^
+help: check the divisor first: `d != 0 ? a / d : 0`, or `if (d != 0) { ... }`
+more: dksh --explain E0016
   in half()       called at err_stack_module.dksh:2   class Box { fn open() { return m.half(1) } }
   in Box.open()   called at err_stack_module.dksh:3   Box().open()
