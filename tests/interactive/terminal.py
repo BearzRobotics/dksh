@@ -973,7 +973,7 @@ for term_name, kw in (("xterm-256color", {"graphics": "no"}), ("xterm-256color",
     check("help opens full screen at the screen level, " + label, t.expect("Topics") and (t.screen.alt is not None) == has_alt
           and time.time() - started < 2.5 and QUERY not in t.raw, state(t))
     t.send("\x1b[B")
-    check("... moves through the topics, " + label, t.expect("exit (command)"), state(t))
+    check("... moves through the topics, " + label, t.expect("pwd (command)"), state(t))
     t.send("/")
     t.expect("Search")
     t.send("readKey\r")
