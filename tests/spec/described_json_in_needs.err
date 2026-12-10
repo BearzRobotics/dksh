@@ -1,0 +1,5 @@
+error: dkt-in given records needs -t; nothing was run
+ --> described_json_in_needs.dksh:7:53
+  |
+7 | dkt-recs |> first(1) |> map(r => {path: r.name}) |> dkt-in
+  |                                                     ^^^^^^

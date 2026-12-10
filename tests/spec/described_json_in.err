@@ -1,0 +1,6 @@
+error: cannot compare null and int
+  --> described_json_in.dksh:17:19
+   |
+17 | dkt-recs |> where(.size > 1000000000000) |> map(r => {path: r.name}) |> dkt-in -t out
+   |                   ^^^^^^^^^^^^^^^^^^^^^
+  in fn()   called at described_json_in.dksh:17   dkt-recs |> where(.size > 1000000000000) |> map(r => {path: ...

@@ -1,0 +1,8 @@
+# json_in_needs: a program that must be given -t is not run without it.
+const here = cwd() + "/structured.d"
+env.PATH = here + "/bin:" + env.PATH
+env.XDG_DATA_HOME = here + "/data"
+env.XDG_DATA_DIRS = here + "/none"
+
+dkt-recs |> first(1) |> map(r => {path: r.name}) |> dkt-in
+echo "not reached"

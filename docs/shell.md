@@ -724,9 +724,12 @@ that print JSON, for `pip`, `npm`, `docker`, `ffprobe`, `sensors`, `ethtool`,
 says which give a table at the prompt and which were written from the manual
 without being run.
 
-util-core (0.5.0 and later, 23 descriptions: `ls`, `df`, `du`, `stat`, `find`,
-`cp` and more) and util-unix (0.7.0 and later, 6: `chgrp`, `chmod`, `chown`,
-`id`, `uname`, `who`) ship descriptions for their own commands. They install to
+util-core (0.6.0 and later, 71 descriptions: `ls`, `df`, `du`, `stat`, `find`,
+`cp`, `wc`, `sum` and more) and util-unix (0.8.0 and later, 11: `chgrp`,
+`chmod`, `chown`, `chcon`, `id`, `uname`, `who`, `groups`, `getent`, `pinky`,
+`stty`) ship descriptions for their own commands. dksh reads them and has no
+copy of them: none of its 54 shares a name with theirs. A command that takes
+file names has `--json-in`, which dksh uses when you pipe records into it. They install to
 `PREFIX/share/structured/`, which dksh reads through `XDG_DATA_DIRS`. Until you
 install those versions, the commands give lines, and examples such as
 `ls |> where(.size > 1024)` do not work.

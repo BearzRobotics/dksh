@@ -1,0 +1,9 @@
+#!/bin/sh
+# Takes records on standard input with --json-in, and needs -t. Its JSON output
+# is one object, as `env` and `stty` give.
+[ "$1" = --help ] && exec echo "dkt-in: --json, --json-in (not in GNU)"
+case "$1" in
+--json-in) shift; echo "args: $*"; while read -r l; do echo "got: $l"; done ;;
+--json) printf '{"A":"1","B":"2"}\n' ;;
+*) echo "plain: $*" ;;
+esac
