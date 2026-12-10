@@ -10,7 +10,7 @@
 fn holds(text, words) {
     var low = lower(text)
     for (w in words) {
-        if (!contains(w == lower(w) ? low : text, w)) { return false }
+        if (!(w in (w == lower(w) ? low : text))) { return false }
     }
     return true
 }
@@ -27,8 +27,8 @@ fn pick(entries, start, here) {
         var redraw = true
         while (true) {
             var size = term.size()
-            var words = filter(split(trim(query), " "), w => w != "")
-            var shown = filter(entries, e => holds(e.command, words)
+            var words = where(split(trim(query), " "), w => w != "")
+            var shown = where(entries, e => holds(e.command, words)
                 && (!folderOnly || e.dir == here) && (!okOnly || e.status == 0))
             if (len(shown) == 0) { at = 0 } else { at = math.min(at, len(shown) - 1) }
             var height = math.max(3, size.rows - 7)
@@ -68,7 +68,7 @@ fn pick(entries, start, here) {
             if (key == "ctrl-o") { okOnly = !okOnly; at = 0; top = 0; continue }
             if (key == "ctrl-u") { query = ""; at = 0; top = 0; continue }
             if (key == "backspace") {
-                if (len(query) > 0) { query = substr(query, 0, len(query) - 1) }
+                if (len(query) > 0) { query = query[0..len(query) - 1] }
                 at = 0
                 top = 0
                 continue

@@ -1,5 +1,0 @@
-error: substr() length 3 out of range (2 left after the start)
- --> err_substr_length.dksh:2:7
-  |
-2 | print(substr(s, 1, 3))
-  |       ^^^^^^^^^^^^^^^

@@ -2,10 +2,10 @@
 # collections.dksh - arrays, maps, map/filter/sort and closures.
 
 var nums = [5, 3, 8, 1, 9, 2]
-print("sorted:  ", sort(nums))
-print("desc:    ", sort(nums, fn(a, b) { return b - a }))
+print("sorted:  ", sortBy(nums))
+print("desc:    ", sortBy(nums, fn(a, b) { return b - a }))
 print("squares: ", map(nums, fn(x) { return x * x }))
-print("evens:   ", filter(nums, fn(x) { return x % 2 == 0 }))
+print("evens:   ", where(nums, fn(x) { return x % 2 == 0 }))
 
 var ages = {alice: 31, bob: 27}
 ages.carol = 45

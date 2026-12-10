@@ -2452,11 +2452,15 @@ pub const Parser = struct {
             if (c == '(') {
                 p.pos += 1;
                 p.nest += 1;
+                // `where(items, .age > 30)` is `items |> where(.age > 30)`: a stage
+                // called by name with the list first, unless the name is the program's own.
+                const as_stage = !stage_call and e.kind == .ident and structured.isItemStage(e.kind.ident) and !p.isDeclared(e.kind.ident);
                 var args: std.ArrayList(*Expr) = .empty;
                 p.skipWs();
                 while (p.peekc() != ')') {
                     if (p.eof()) return p.fail(p.pos, "unexpected end of input in argument list", .{});
-                    args.append(mem.gpa, if (stage_call) try p.parseStageArg() else try p.parseExpr()) catch oom();
+                    const field_arg = stage_call or (as_stage and args.items.len > 0);
+                    args.append(mem.gpa, if (field_arg) try p.parseStageArg() else try p.parseExpr()) catch oom();
                     p.skipWs();
                     if (p.peekc() == ',') {
                         p.pos += 1;
@@ -2466,7 +2470,11 @@ pub const Parser = struct {
                 p.dec();
                 try p.expect(')');
                 stage_call = false;
-                e = p.newExpr(start, .{ .call = .{ .callee = e, .args = args.items } });
+                if (as_stage and args.items.len > 0) {
+                    e = p.newExpr(start, .{ .stage = .{ .input = args.items[0], .name = e.kind.ident, .args = args.items[1..] } });
+                } else {
+                    e = p.newExpr(start, .{ .call = .{ .callee = e, .args = args.items } });
+                }
             } else if (c == '[') {
                 p.pos += 1;
                 p.nest += 1;

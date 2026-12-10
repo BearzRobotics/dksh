@@ -6,7 +6,7 @@ print(len(big.out), len(big.err), big.status)
 print(capture(no-such-cmd-x).status, capture(echo a | tr a b).out, capture(false || echo second).out)
 fn noisy() { echo "in fn"; error("boom") }
 var n = capture(noisy)
-print(n.status, n.out, contains(n.err, "boom"))
+print(n.status, n.out, ("boom" in n.err))
 var inner = 1
 fn change() { inner = 2 }
 print(capture(change).status, inner)

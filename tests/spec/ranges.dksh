@@ -11,7 +11,7 @@ push(copy, "f")
 print(len(a), len(copy))
 var s = "abcde"
 print(s[1..3], s[2..], s[..2], s[1..][0..3])
-print(substr(s, 1, 3), substr(s, -2, 2), substr(s, 5, 0))
+print(s[1..4], s[-2..], s[5..5])
 for (i in 0..3) { print(i) }
 for (i in 2..2) { print("never") }
 for (i in 3..1) { print("never") }

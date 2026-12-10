@@ -433,7 +433,7 @@ print("""
 # Bye.
 ```
 
-Strings are counted in **characters**: `len`, `s[i]`, slices, `substr`,
+Strings are counted in **characters**: `len`, `s[i]`, slices and
 regex match positions all agree. A character is one Unicode
 code point, so an accented letter written as a letter plus a combining mark is
 two, as are many emoji. A byte that is not valid UTF-8 counts as one character
@@ -469,7 +469,7 @@ print(s[2..])                   # cde
 print(s[..2])                   # ab
 print(s[..-1])                  # abcd      (negative counts from the end)
 print(s[1..][0..3])             # bcd       (start 1, length 3)
-print(substr(s, 1, 3))          # bcd       (the same, as a function)
+print(s[-2..])                  # de        (the last two)
 print([10, 20, 30, 40][1..3])   # [20, 30]
 ```
 
@@ -557,10 +557,10 @@ push(a, 4)                         # append
 print(a, len(a), pop(a))           # [3, 1, 2] 4 4  (pop removes and returns the last)
 a[0] = 10                          # assign by index
 print(a[0], a[-1])                 # 10 2           (negative counts from the end)
-print(sort(a))                     # [1, 2, 10]     (returns a new array)
-print(sort(a, fn(x, y) { return y - x }))   # [10, 2, 1]  (comparator returns an int)
+print(sortBy(a))                   # [1, 2, 10]     (returns a new array)
+print(sortBy(a, fn(x, y) { return y - x }))   # [10, 2, 1]  (a comparator returns a number)
 print(map([1, 2, 3], fn(x) { return x * x }))                # [1, 4, 9]
-print(filter([1, 2, 3, 4], fn(x) { return x % 2 == 0 }))     # [2, 4]
+print(where([1, 2, 3, 4], fn(x) { return x % 2 == 0 }))      # [2, 4]
 print([1, 2] + [3], 2 in [1, 2])                             # [1, 2, 3] true
 ```
 
@@ -798,8 +798,8 @@ it returns, or a `{ }` block of statements.
 
 ```dksh
 print(map([1, 2, 3], x => x * x))                   # [1, 4, 9]
-print(filter([1, 2, 3, 4], x => x % 2 == 0))        # [2, 4]
-print(sort([2, 3, 1], (a, b) => b - a))             # [3, 2, 1]
+print(where([1, 2, 3, 4], x => x % 2 == 0))         # [2, 4]
+print(sortBy([2, 3, 1], (a, b) => b - a))           # [3, 2, 1]
 trap("USR1", sig => { print("got", sig); print("cleaning up") })
 var label = n => {
     if (n < 0) { return "negative" }
@@ -894,7 +894,7 @@ for (n in numbers()) {
 fn upTo(n) { for (i in 0..n) { yield i } }
 
 print(collect(upTo(4)))                                          # [0, 1, 2, 3]
-print(upTo(10) |> filter(x => x % 2 == 0) |> map(x => x * x) |> collect())   # [0, 4, 16, 36, 64]
+print(upTo(10) |> where(x => x % 2 == 0) |> map(x => x * x) |> collect())   # [0, 4, 16, 36, 64]
 ```
 
 - A sequence is read with `for` or `collect`. `map` and `filter` on a sequence
@@ -1028,7 +1028,7 @@ is `f(x)`. A chain may continue on the next line when it starts with `|>`.
 ```dksh
 var ifs = json.parse($(ip -j addr))             # external JSON tool into values
 var names = ifs
-  |> filter(fn(i) { return i.operstate == "UP" })
+  |> where(fn(i) { return i.operstate == "UP" })
   |> map(fn(i) { return i.ifname })
 print(names)
 ```
@@ -1060,6 +1060,21 @@ $big |> map(.name) |> command wc -l             # a variable starts with $
 
 These names are stages directly after `|>`. A function of your own with the
 same name wins. `help NAME` shows each with an example.
+
+**One rule for lists and chains.** The stages that take a field or a function of
+the item (`where`, `sortBy`, `groupBy`, `uniq`, `any`, `all`, `each`, `map`,
+`select`, `reject`) also work as a function with the list first. `where(items,
+.age > 30)` is `items |> where(.age > 30)`: the same words, the same arguments
+(`.field` or a function), the same result. There is no separate `filter` or
+`sort` function; `sortBy` with no argument sorts the items themselves.
+
+```dksh
+var people = [{name: "Ann", age: 31}, {name: "Bo", age: 20}]
+print(where(people, .age > 30))                  # [{name: "Ann", age: 31}]
+print(people |> where(.age > 30) |> count())     # 1
+print(sortBy([3, 1, 2]), sortBy(people, .name)[0].name)   # [1, 2, 3] Ann
+print(sortBy([3, 1, 2], (a, b) => b - a))        # [3, 2, 1]
+```
 
 | Stage | Result |
 |---|---|
@@ -2199,23 +2214,22 @@ while (true) {
 | `remove(arr, i)`, `remove(map, key)` | remove and return an item (`null` for a missing key) |
 | `indexOf(v, x)` | position of the first `x` in an array, or of a substring (in characters); `null` if absent |
 | `keys(map)`, `values(map)` | arrays of keys / values, in order |
-| `sort(arr, cmp = null)` | new sorted array; default order for numbers, strings or datetimes; `cmp(a, b)` returns a negative, zero or positive int |
+| `sortBy(arr)`, `sortBy(arr, .field)`, `sortBy(arr, cmp)` | new sorted array: by the items themselves (numbers, strings or datetimes), by a field, or with `cmp(a, b)` returning a negative, zero or positive number |
 | `map(arr, fn)` | new array of `fn(x)` for each element; on a sequence, a lazy sequence |
-| `filter(arr, fn)` | elements for which `fn(x)` is `true`; on a sequence, a lazy sequence |
+| `where(arr, fn)` | elements for which `fn(x)` is `true`; on a sequence, a lazy sequence |
 | `collect(v)` | all items of a sequence as an array (a copy, for an array) |
 
 ### Strings
 
 | Function | Description |
 |---|---|
-| `substr(s, start, length)` | `length` characters from `start`; negative `start` counts from the end |
 | `chars(s)` | array of the characters |
 | `width(s)` | columns the string takes on a terminal |
-| `bytes.len(s)`, `bytes.slice(s, start, length)` | like `len` and `substr`, counting bytes |
+| `bytes.len(s)`, `bytes.slice(s, start, length)` | like `len` and a slice, counting bytes |
 | `split(s, sep)` | array of pieces; `sep = ""` splits into characters |
 | `join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
 | `trim(s)` | strip leading and trailing whitespace |
-| `startsWith(s, p)`, `endsWith(s, p)`, `contains(s, sub)` | tests |
+| `startsWith(s, p)`, `endsWith(s, p)` | tests; `sub in s` asks whether `s` holds `sub` |
 | `replace(s, old, new)` | replace every occurrence (`old` must not be empty) |
 | `upper(s)`, `lower(s)` | ASCII case conversion |
 | `shellQuote(s)` | `s` as one word that `sh` and dksh both read back unchanged |

@@ -1,5 +1,5 @@
 print(split("a,b,c", ","), join(["x", 1, true], "-"), trim("  pad \n"))
-print(startsWith("hello", "he"), endsWith("hello", "lo"), contains("hello", "ell"))
+print(startsWith("hello", "he"), endsWith("hello", "lo"), ("ell" in "hello"))
 print(replace("a.b.c", ".", "/"), upper("MiXed"), lower("MiXed"))
 print(path.base("/usr/lib/libc.so"), path.dir("/usr/lib/libc.so"), path.base("/"), path.dir("file"))
 var d = $(mktemp -d)

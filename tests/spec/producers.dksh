@@ -5,7 +5,7 @@ print(collect(count(4)), type(count(1)), count(2))
 
 # map and filter stay lazy on a sequence, and are unchanged on arrays
 fn natural() { var i = 0; while (true) { print("make", i); yield i; i++ } }
-var odd = natural() |> filter(n => n % 2 == 1) |> map(n => n * 10)
+var odd = natural() |> where(n => n % 2 == 1) |> map(n => n * 10)
 print("nothing made yet")
 for (x in odd) {
     print("got", x)

@@ -156,7 +156,7 @@ only when `NO_COLOR` is unset and `ls` cannot give records:
 
 ```dksh skip=startup-file
 var ls = null
-if (env.NO_COLOR == null && !contains(capture(command ls --help).out, "--json")) {
+if (env.NO_COLOR == null && !("--json" in capture(command ls --help).out)) {
     ls = fn(...args) { command ls --color=auto @args }
 }
 ```

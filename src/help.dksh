@@ -11,8 +11,8 @@
 fn matching(topics, query) {
     if (query == "") { return topics }
     var q = lower(query)
-    var byName = filter(topics, t => contains(lower(t.name), q))
-    var byText = filter(topics, t => !contains(lower(t.name), q) && contains(lower(t.text), q))
+    var byName = where(topics, t => q in lower(t.name))
+    var byText = where(topics, t => !(q in lower(t.name)) && (q in lower(t.text)))
     for (t in byText) { push(byName, t) }
     return byName
 }

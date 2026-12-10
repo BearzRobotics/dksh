@@ -34,6 +34,7 @@ const Error = value.Error;
 
 pub const stage_names = stages.names;
 pub const isStage = stages.isStage;
+pub const isItemStage = stages.isItemStage;
 
 /// The hidden parameter of the function that `.field` makes.
 pub const item_name = "\x00item";

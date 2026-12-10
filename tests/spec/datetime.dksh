@@ -8,7 +8,7 @@ print(time.format("%Y/%m/%d %H:%M %z", t), time.format("%F %T %Z", 0), time.at(0
 var d = time.parse("2026-02-28")
 var clock = time.parse("09:15")
 print(d, d + 86400, d.hour, clock, clock.year, clock.unix)
-print(sort([time.parse("2026-01-01"), time.parse("2025-01-01")]), math.max(d, time.parse("2027-01-01")))
+print(sortBy([time.parse("2026-01-01"), time.parse("2025-01-01")]), math.max(d, time.parse("2027-01-01")))
 print("on ${d}")
 echo $d
 print(json.stringify({when: d}))
