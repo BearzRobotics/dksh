@@ -57,6 +57,10 @@ pub fn build(b: *std.Build) void {
     for (md_pages) |pg| {
         b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(pg[0]), .{ .custom = pg[1] }, pg[2]).step);
     }
+    // Vim and Neovim: the runtime files go where distributions put system-wide ones.
+    for ([_][]const u8{ "syntax", "ftdetect", "ftplugin", "indent" }) |dir| {
+        b.installFile(b.fmt("editors/vim/{s}/dksh.vim", .{dir}), b.fmt("share/vim/vimfiles/{s}/dksh.vim", .{dir}));
+    }
     b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
     b.installDirectory(.{ .source_dir = b.path("examples/pacman"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/pacman" });
 

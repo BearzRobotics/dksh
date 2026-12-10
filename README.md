@@ -103,8 +103,8 @@ b.installArtifact(dksh.artifact("dksh"));
 - Built-in `help` for every function and language feature, and `test` blocks
   run by `dksh --test`.
 - Scripts whose `#!` line names another interpreter (bash, sh, python) run under it.
-- A built-in language server (`dksh --lsp`) and highlighting for Microsoft Edit;
-  see [editors](editors/README.md).
+- A built-in language server (`dksh --lsp`), Vim and Neovim syntax, indent and
+  filetype files, and highlighting for Microsoft Edit; see [editors](editors/README.md).
 
 ## Test
 
@@ -117,6 +117,7 @@ python3 tests/interactive/debugger.py zig-out/bin/dksh  # the debugger
 python3 tests/interactive/terminal.py zig-out/bin/dksh  # term, ui, help screen, history search
 python3 tests/fuzz_parser.py zig-out/bin/dksh 2000   # parser fuzzing
 python3 tests/lsp.py zig-out/bin/dksh --fuzz 500       # language server fuzzing
+python3 tests/vim.py                                    # the Vim syntax file, against the language (needs vim or nvim)
 DKSH_GC_STRESS=3 tests/run_spec.sh zig-out/bin/dksh   # golden tests with a GC every 3 allocations
 ```
 

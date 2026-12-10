@@ -1137,8 +1137,9 @@ stable; they are for debugging the language itself.
 
 `dksh --lsp` is a language server: errors and warnings as you type, completion,
 hover and signature help, go to definition and document symbols. It never runs
-anything in the file. Setup for Neovim, Helix and VS Code, and highlighting for
-Microsoft Edit, are in [editors/](../editors/README.md).
+anything in the file. Setup for Neovim, Helix and VS Code, syntax, indent and
+filetype files for Vim and Neovim (installed to `share/vim/vimfiles`), and
+highlighting for Microsoft Edit, are in [editors/](../editors/README.md).
 
 ## Terminals, levels and pictures
 
