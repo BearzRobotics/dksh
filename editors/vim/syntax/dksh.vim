@@ -58,7 +58,7 @@ let s:literals = ['true', 'false', 'null']
 " BEGIN commands
 let s:commands = ['cd', 'exit', 'source', 'set', 'jobs', 'fg', 'bg', 'wait',
       \ 'disown', 'kill', 'exec', 'history', 'type', 'command', 'umask',
-      \ 'ulimit', 'help', 'pwd', 'hash']
+      \ 'ulimit', 'help', 'pwd', 'hash', 'echo', 'status']
 " END commands
 
 " Built-in functions: only when called, `name(`.
@@ -71,7 +71,8 @@ let s:functions = ['assert', 'breakpoint', 'pipeStatus', 'print', 'printErr',
       \ 'isDir', 'isLink', 'readFile', 'writeFile', 'appendFile', 'glob', 'cwd',
       \ 'exit', 'error', 'trap', 'kill', 'sleep', 'readLines', 'readStdin',
       \ 'shellQuote', 'insert', 'remove', 'indexOf', 'chars', 'width', 'Error',
-      \ 'CommandError', 'FileError', 'status', 'capture']
+      \ 'CommandError', 'FileError', 'capture', 'toAscii', 'fromAscii', 'isAscii',
+      \ 'isUtf8', 'nonAscii']
 " END functions
 
 " Library groups and their members: `path.base`, `json.parse`, ...
@@ -175,6 +176,8 @@ syn match dkshTypeDef /\%(\<\%(class\|enum\|extends\)\s\+\)\@<=\h\w*/
 syn match dkshLabel   /^\s*\zs\h\w*\ze:\s*\%(for\|while\)\>/
 
 execute 'syn match dkshBuiltin /\%(\.\)\@<!\<\%(' . join(s:functions, '\|') . '\)\ze(/'
+" status(cmd) and status() are calls of the command `status`, so it is not in the function list
+syn match dkshBuiltin /\%(\.\)\@<!\<status\ze(/
 for s:m in sort(keys(s:modules))
   execute 'syn match dkshBuiltin /\<' . s:m . '\.\%(' . join(s:modules[s:m], '\|') . '\)\>/'
 endfor

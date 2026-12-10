@@ -234,7 +234,7 @@ CASES = [
     ("var s = 'it ${not} $x'\n", [("dkshString", "'it ${not} $x'")], [("dkshVariable", "$x"), ("dkshInterpDelim", "${")]),
     ('var t = """\n  hello ${name} # not a comment\n"""\nvar u = 1\n',
      [("dkshInterpDelim", "${"), ("dkshStorage", "var")], [("dkshComment", "# not a comment")]),
-    ("echo a#b # a note\n", [("dkshCommand", "echo"), ("dkshComment", "# a note")], [("dkshComment", "#b # a note")]),
+    ("echo a#b # a note\n", [("dkshBuiltinCmd", "echo"), ("dkshComment", "# a note")], [("dkshComment", "#b # a note")]),
     ("#!/usr/bin/env dksh\necho hi\n", [("dkshShebang", "#!/usr/bin/env dksh")], []),
     ("ls -la --color=auto /tmp | grep foo > out 2>&1 &\n",
      [("dkshCommand", "ls"), ("dkshOption", "-la"), ("dkshOption", "--color"), ("dkshOperator", "|"), ("dkshCommand", "grep"),
@@ -244,7 +244,7 @@ CASES = [
     ("[1, 2] |> where(.x > 1) |> first(1) |> custom\n",
      [("dkshOperator", "|>"), ("dkshStage", "where"), ("dkshAccessor", ".x"), ("dkshStage", "first"), ("dkshStageUser", "custom")], []),
     ("var o = $(echo hi | tr a-z A-Z)\nvar l = @(ls)\n",
-     [("dkshInterpDelim", "$("), ("dkshCommand", "echo"), ("dkshCommand", "tr"), ("dkshInterpDelim", "@(")], []),
+     [("dkshInterpDelim", "$("), ("dkshBuiltinCmd", "echo"), ("dkshCommand", "tr"), ("dkshInterpDelim", "@(")], []),
     ("if (a) { b } else if (c) { d } else { e }\nwhile (x) { break }\nfor (i in xs) { continue }\n"
      "switch (v) { }\ntry { f() } catch (e) { g() } finally { h() }\ndefer { x() }\nfn p() { yield 1 }\n"
      'import "./lib" as lib\nsubshell { }\n',
