@@ -1,0 +1,6 @@
+error[E0127]: `\x` needs two hex digits, as in `\x41`
+ --> err_escape_hex_digits.dksh:1:9
+  |
+1 | print("x\xZZ")
+  |         ^
+more: dksh --explain E0127

@@ -25,4 +25,4 @@ kill -NOPE 1 || echo "no signal"
 kill -l TERM
 kill -l 9 143
 command kill -l HUP
-type kill
+which kill

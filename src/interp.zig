@@ -341,8 +341,28 @@ pub const Interp = struct {
             sys.dup2(s, @intCast(fd)) catch {};
             sys.close(s);
         };
+        if (ip.shortFailure()) |line| {
+            sys.write(2, source.renderShort(line, ip.err.hint));
+            return;
+        }
         sys.write(2, source.renderHint("error", ip.err.message, ip.err.span, code, ip.err.hint));
         if (ip.err.stack.len > 0) sys.write(2, source.renderStack(ip.err.stack));
+    }
+
+    /// The one-line form of "command failed with status N: ..." for a command that
+    /// was typed at the prompt (or runs in a function typed there). Scripts and
+    /// sourced files keep the full report; `DKSH_ERROR_STYLE=full` keeps it at the prompt too.
+    fn shortFailure(ip: *Interp) ?[]const u8 {
+        const prefix = "command failed with status ";
+        if (!ip.interactive or ip.err.kind != .command) return null;
+        if (!std.mem.startsWith(u8, ip.err.message, prefix)) return null;
+        if (!std.mem.eql(u8, source.get(ip.err.span.file).name, "<stdin>")) return null;
+        if (ip.env_map.get("DKSH_ERROR_STYLE")) |v| {
+            if (v == .str and std.mem.eql(u8, v.str, "full")) return null;
+        }
+        const rest = ip.err.message[prefix.len - "status ".len ..];
+        if (ip.err.stack.len > 0) return mem.print("{s} (in {s})", .{ rest, ip.err.stack[ip.err.stack.len - 1].label() });
+        return rest;
     }
 
     /// Exit status for an uncaught error: the failed command's, else 1.

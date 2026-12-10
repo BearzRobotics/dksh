@@ -1,0 +1,6 @@
+which: nosuchcmd-xyz: not found
+which: nosuchcmd-xyz: not found
+which: -x: invalid option
+which: usage: which [-a] NAME...
+which: expected a name
+which: usage: which [-a] NAME...

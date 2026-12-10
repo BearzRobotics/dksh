@@ -36,7 +36,7 @@ its name with a program on `PATH`.
 | What is there | `help stages`, `help commands` | `Get-Command` |
 | How to use one | `help where`: synopsis, syntax, examples | `Get-Help` |
 | What is in this data | `... \|> schema` | `Get-Member` |
-| What is this name | `type NAME` | `Get-Command NAME` |
+| What is this name | `which NAME` | `Get-Command NAME` |
 
 Every stage, builtin and library function has a help entry with an example. A
 test fails when an entry is missing and runs the examples. The same text feeds

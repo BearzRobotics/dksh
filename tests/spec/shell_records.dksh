@@ -1,8 +1,8 @@
-type cd |> select(.name, .kind, .path)
+which cd |> select(.name, .kind, .path)
 fn mine() {}
-type mine cat |> map(.kind)
-type sh |> map(.path != null)
-try { type nope-nope |> count } catch (e: CommandError) { print(e.status, e.message) }
+which mine cat |> map(.kind)
+which sh |> map(.path != null)
+try { which nope-nope |> count } catch (e: CommandError) { print(e.status, e.message) }
 sleep 0.3 &
 jobs |> select(.id, .state, .command)
 print($(history |> count))

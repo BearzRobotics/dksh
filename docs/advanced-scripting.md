@@ -2348,7 +2348,7 @@ system, an initramfs, or a container with nothing else in it. dksh needs
 Linux; it has no Windows or macOS build.
 
 Check what a script needs: `dksh -n script.dksh` for the syntax, and
-`type NAME` in the shell for each program you call.
+`which NAME` in the shell for each program you call.
 
 ## Patterns and mistakes
 

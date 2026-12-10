@@ -153,6 +153,13 @@ pub const Parser = struct {
         return error.Parse;
     }
 
+    /// An error inside a string escape: `--explain E0127`.
+    fn failEscape(p: *Parser, where: usize, comptime fmt: []const u8, args: anytype) ParseError {
+        const err = p.fail(where, fmt, args);
+        diag.code = .bad_escape;
+        return err;
+    }
+
     // ----------------------------------------------------------- scanning
 
     /// Leave one level of expression nesting (saturating: errors may unwind early).
@@ -2176,18 +2183,27 @@ pub const Parser = struct {
                         '$' => lit.append(mem.gpa, '$') catch oom(),
                         'e' => lit.append(mem.gpa, 27) catch oom(),
                         'u' => {
-                            if (p.peekc() != '{') return p.fail(p.pos - 2, "expected '{{' after \\u", .{});
+                            if (p.peekc() != '{') return p.failEscape(p.pos - 2, "expected `{{` after `\\u`, as in `\\u{{e9}}`", .{});
                             p.pos += 1;
                             const s = p.pos;
                             while (p.pos < p.src.len and p.src[p.pos] != '}') p.pos += 1;
-                            const cp = std.fmt.parseInt(u21, p.src[s..p.pos], 16) catch return p.fail(s, "invalid unicode escape", .{});
+                            const cp = std.fmt.parseInt(u21, p.src[s..p.pos], 16) catch return p.failEscape(s, "invalid unicode escape; write hex digits, as in `\\u{{e9}}`", .{});
                             p.pos += 1;
                             var buf: [4]u8 = undefined;
-                            const n8 = std.unicode.utf8Encode(cp, &buf) catch return p.fail(s, "invalid unicode code point", .{});
+                            const n8 = std.unicode.utf8Encode(cp, &buf) catch return p.failEscape(s, "invalid unicode code point; it must be at most 10FFFF and not a surrogate (D800 to DFFF)", .{});
                             lit.appendSlice(mem.gpa, buf[0..n8]) catch oom();
                         },
+                        'x' => {
+                            // \xHH: two hex digits, an ASCII byte only (a lone byte above 0x7F is not UTF-8)
+                            const h1 = std.fmt.charToDigit(p.peekc(), 16) catch return p.failEscape(p.pos - 2, "`\\x` needs two hex digits, as in `\\x41`", .{});
+                            const h2 = std.fmt.charToDigit(p.at(1), 16) catch return p.failEscape(p.pos - 2, "`\\x{c}` needs a second hex digit, as in `\\x41`", .{p.peekc()});
+                            const v: u8 = h1 * 16 + h2;
+                            if (v > 0x7F) return p.failEscape(p.pos - 2, "`\\x{c}{c}` is a byte above 0x7F, which is not valid UTF-8 by itself; write the character as `\\u{{{x}}}`", .{ p.peekc(), p.at(1), v });
+                            p.pos += 2;
+                            lit.append(mem.gpa, v) catch oom();
+                        },
                         '\n' => {},
-                        else => return p.fail(p.pos - 2, "unknown escape '\\{c}'", .{n}),
+                        else => return p.failEscape(p.pos - 2, "unknown escape `\\{c}`; the escapes are \\n \\t \\r \\0 \\e \\\\ \\\" \\$ \\xHH and \\u{{...}}", .{n}),
                     }
                 },
                 '$' => {

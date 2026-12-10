@@ -70,3 +70,4 @@ var long = foo(aaaa, bbbb) \
     + 1
 
 print(1)
+print("tab\x09 and \x41")

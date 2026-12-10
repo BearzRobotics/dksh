@@ -143,7 +143,7 @@ names the native form so that a new script can use it.
 | `source file` | running a file in this scope | `import "file" as name` |
 | `PS1`, `PS2` with `\u \h \w` | the prompt | `fn prompt() { }` |
 | `test`, `[ ]` | asking about a file | `isFile(p)`, `isDir(p)`, `exists(p)`, `path.type(p)` |
-| `type name` | what a name runs: a function, a built-in or a program | `command -v name` says the same for scripts. `type(v)` with parentheses is a different function: the type of a value |
+| `which name` | what a name runs: a function, a built-in or a program (`-a`: every match) | the native form. `command -v name` and `command -V name` are kept for bash users and say the same. `type name` does not exist: `type(v)` with parentheses is the one `type`, the type of a value |
 | `exit n`, `kill %1`, `sleep 1` | the same as the functions `exit(n)`, `kill(pid, sig)`, `sleep(s)` | the function, in an expression |
 
 Where bash has a form that dksh does not accept, a hint says so and names the
