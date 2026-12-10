@@ -1,8 +1,9 @@
 # Editor support
 
 `dksh --lsp` is a language server (Language Server Protocol, on standard input
-and output), built into the shell. For Microsoft Edit, which has no such
-client, there is [syntax highlighting](msedit/README.md).
+and output), built into the shell. For Vim and Neovim there are
+[syntax, indent and filetype files](vim/README.md); for Microsoft Edit, which
+has no such client, [syntax highlighting](msedit/README.md).
 
 ## What the server does
 
@@ -28,7 +29,8 @@ Limits:
 
 ## Neovim (0.11 or later)
 
-In `init.lua`:
+For highlighting, indentation and `*.dksh` detection, install the
+[Vim files](vim/README.md) first. Then, for the server, in `init.lua`:
 
 ```lua
 vim.filetype.add({ extension = { dksh = "dksh" } })

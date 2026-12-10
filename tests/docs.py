@@ -509,7 +509,7 @@ def facts():
         if not re.search(r"`(?:[\w-]+ )?" + re.escape(program) + r"\b", read("docs/language.md")):
             fail(f"docs/language.md does not name the shipped description for {program}")
     pages = ["README.md", "SPEC.md", "CHANGELOG.md", "examples/README.md",
-             "editors/README.md", "editors/msedit/README.md"]
+             "editors/README.md", "editors/msedit/README.md", "editors/vim/README.md"]
     for folder, _, files in os.walk(os.path.join(ROOT, "docs")):
         pages += [os.path.relpath(os.path.join(folder, f), ROOT) for f in files
                   if f.endswith(".md") and f != "template.md"]
@@ -563,6 +563,12 @@ def facts():
             fail(f"docs/manpages/{name}.md is missing")
         if f"docs/manpages/{name}.md" not in read("build.zig"):
             fail(f"build.zig does not install docs/manpages/{name}.md")
+
+    for name in ("syntax", "ftdetect", "ftplugin", "indent"):
+        if not os.path.exists(f"editors/vim/{name}/dksh.vim"):
+            fail(f"editors/vim/{name}/dksh.vim is missing")
+    if "share/vim/vimfiles" not in read("build.zig"):
+        fail("build.zig does not install the Vim files to share/vim/vimfiles")
 
     # The patch for Microsoft Edit must be the one its sources give.
     source = os.path.join(ROOT, "editors/msedit")
