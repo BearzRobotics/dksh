@@ -1,0 +1,27 @@
+# Draws a plan of random edits on a canvas, one frame each, and waits for a
+# key after every frame, so that tests/interactive/ui_redraw.py can compare
+# the screen with what the plan says.   dksh ui_redraw_random.dksh PLAN.json
+var plan = json.load(args[0])
+var c = ui.canvas({width: plan.width, height: plan.height, level: plan.level})
+ui.layer(c, "a", {z: 0})
+term.screen(fn() {
+    ui.redraw(c)
+    for (step in plan.steps) {
+        for (op in step.ops) {
+            if (op.kind == "put") {
+                ui.put(c, "a", op.x, op.y, op.text, op.style)
+            } else if (op.kind == "fill") {
+                ui.fill(c, "a", op.text, op.style, {x: op.x, y: op.y, width: op.w, height: op.h})
+            } else if (op.kind == "clear") {
+                ui.clearLayer(c, "a")
+            }
+        }
+        if (step.redraw) {
+            ui.redraw(c)
+        }
+        ui.flush(c)
+        if (term.readKey() == "q") {
+            break
+        }
+    }
+})

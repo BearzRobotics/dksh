@@ -134,6 +134,46 @@ A style is `{fg, bg, bold, dim, underline, reverse}`; colors are 0 to 255 or
 Anything with control characters in it is drawn as the replacement character:
 a string cannot control the terminal.
 
+### What a frame costs
+
+`ui.flush` writes only the cells that changed, in as few bytes as it can:
+
+- A run of cells is written without a cursor move between them; a short hop
+  over unchanged cells is a cursor-forward, or, when it is shorter, the cells
+  themselves again. A move to a column or a row 1 leaves that number out.
+- A change of style writes only what differs (`48;5;234` and not a reset and
+  everything again), or the reset and everything when that is shorter. The
+  terminal starts and ends every flush in the default style.
+- `ui.redraw` clears the screen, so afterwards a blank cell in the default
+  style is known to be there and is not written. A canvas that has never
+  been flushed does not know the screen, and writes every cell once.
+
+The bytes of the Tetris-like scene and the help-like list of
+`tests/interactive/ui_redraw.py` (80 columns; `ui.stats(c).lastBytes`),
+before this encoding and now:
+
+| step | screen, 24 rows | graphics, 24 rows |
+|------|-----------------|-------------------|
+| first frame (nothing known) | 3910 → 3673 | 8586 → 7957 |
+| full redraw (`ui.redraw`, a resize) | 3910 → 2490 | 8586 → 4897 |
+| full redraw, 31 rows | 4519 → 2490 | 9195 → 4897 |
+| nothing changed | 0 | 0 |
+| one number changes | 17 | 17 |
+| sixty moves of a piece | 1998 → 1876 | 6846 → 6439 |
+| a help-like list, first frame | 2567 → 2504 | 2567 → 2504 |
+| twenty moves of the chosen line | 1205 → 1103 | 1205 → 1103 |
+
+A full redraw no longer grows with the size of the screen, only with what is
+on it. At the graphics level a placement is about 49 bytes and a picture that
+moves costs a delete and a placement; `ui.redraw` also sends the pictures
+again, which is most of what a resize costs there (tens of kilobytes for the
+Tetris blocks).
+
+The test replays the bytes through a terminal that keeps every cell's
+character, colors, bold, dim, underline and reverse, after every frame of
+random edits, and a unit test in `src/canvas.zig` does the same for random
+canvases with wide characters, so a shorter encoding cannot drop a style.
+
 A **sprite** is a picture of `columns` by `rows` cells with two looks: RGBA
 `pixels` for the graphics level, and `glyph` (with the style) for every other
 level. The program says what a sprite is; the canvas picks the look. With

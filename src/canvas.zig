@@ -96,6 +96,8 @@ const Canvas = struct {
     next_seq: usize = 0,
     styles: std.ArrayList(Style) = .empty,
     sgrs: std.ArrayList(?[]const u8) = .empty,
+    /// The shortest sequence that takes the terminal from one style to another, by (from << 16 | to).
+    steps: std.AutoHashMapUnmanaged(u32, []const u8) = .empty,
     sprites: std.ArrayList(Sprite) = .empty,
     want: []Cell = &.{},
     shown: []Cell = &.{},
@@ -663,6 +665,14 @@ pub fn flush(ip: *Interp, args: []const Value, span: Span) Error!Value {
             if (sp.id != 0 and !sp.sent) try transmit(ip, sp, span);
         }
     }
+    encode(c);
+    if (c.level != .text and drawable(c) and c.out.items.len > 0) sys.write(1, c.out.items);
+    return int(c.last_bytes);
+}
+
+/// Compose the layers and encode what changed since the last time into
+/// `c.out`, without writing it.
+fn encode(c: *Canvas) void {
     compose(c);
     c.flushes += 1;
     // Without a screen there is nothing to write.
@@ -670,14 +680,15 @@ pub fn flush(ip: *Interp, args: []const Value, span: Span) Error!Value {
         @memcpy(c.shown, c.want);
         c.last_bytes = 0;
         c.last_cells = 0;
-        return int(0);
+        return;
     }
     c.out.clearRetainingCapacity();
     const out = &c.out;
     var changed: usize = 0;
     var cx: usize = std.math.maxInt(usize);
     var cy: usize = std.math.maxInt(usize);
-    var current: i32 = -1;
+    // Every flush starts and ends with the terminal in the default style.
+    var current: u16 = 0;
     for (0..c.h) |y| {
         for (0..c.w) |x| {
             const i = y * c.w + x;
@@ -697,7 +708,7 @@ pub fn flush(ip: *Interp, args: []const Value, span: Span) Error!Value {
             const pictured = want.sprite != 0;
             const clean = had.sprite != 0 or had.cp == ' ' or had.cp == 0;
             if (!pictured or !clean) {
-                cursorTo(out, &cx, &cy, x, y);
+                moveTo(c, out, &cx, &cy, current, x, y);
                 styleTo(c, out, &current, want.style);
                 emit(out, want.cp);
                 cx += width.ofCodepoint(want.cp);
@@ -708,19 +719,17 @@ pub fn flush(ip: *Interp, args: []const Value, span: Span) Error!Value {
                 }
             }
             if (want.sprite != 0 and want.sprite != covered and c.level == .graphics) {
-                cursorTo(out, &cx, &cy, x, y);
+                moveTo(c, out, &cx, &cy, current, x, y);
                 placement(c, i, want, out);
             }
             c.shown[i] = want;
             if (wide) c.shown[i + 1] = c.want[i + 1];
         }
     }
-    if (current >= 0) put_(out, "\x1b[0m");
+    if (current != 0) put_(out, sgrFor(c, 0));
     c.last_cells = changed;
     c.last_bytes = out.items.len;
     c.bytes += out.items.len;
-    if (drawable(c) and out.items.len > 0) sys.write(1, out.items);
-    return int(c.last_bytes);
 }
 
 fn emit(out: *Out, cp: u21) void {
@@ -733,23 +742,121 @@ fn emit(out: *Out, cp: u21) void {
     put_(out, buf[0..n]);
 }
 
-fn cursorTo(out: *Out, cx: *usize, cy: *usize, x: usize, y: usize) void {
+/// The cursor to a column and row, in as few bytes as the usual sequence
+/// allows: a default parameter (1) is left out.
+fn shortMove(x: usize, y: usize) []const u8 {
+    const full = terminfo.moveTo(@intCast(x), @intCast(y));
+    if (!std.mem.eql(u8, full, mem.print("\x1b[{d};{d}H", .{ y + 1, x + 1 }))) return full;
+    if (x == 0 and y == 0) return "\x1b[H";
+    if (x == 0) return mem.print("\x1b[{d}H", .{y + 1});
+    if (y == 0) return mem.print("\x1b[;{d}H", .{x + 1});
+    return full;
+}
+
+/// Whether the cells from `from` up to `to` in row `y` can simply be written
+/// again (they are on the screen already) instead of moving over them: plain
+/// one-column characters in the style the terminal is in.
+fn bridgeable(c: *Canvas, y: usize, from: usize, to: usize, current: u16) bool {
+    for (from..to) |k| {
+        const cell = c.want[y * c.w + k];
+        if (cell.cp == cont or width.ofCodepoint(cell.cp) != 1) return false;
+        // Under a picture the cell shows nothing of its own: a plain blank in
+        // the default style is as good as what is there.
+        if (cell.sprite != 0) {
+            if (current != 0 or cell.cp != ' ') return false;
+        } else if (cell.style != current) return false;
+        if (!cell.eql(c.shown[y * c.w + k])) return false;
+    }
+    return true;
+}
+
+/// Put the cursor at (x, y): with nothing when it is there, by writing the
+/// cells between again or by moving right when that is shorter, else by an
+/// absolute move.
+fn moveTo(c: *Canvas, out: *Out, cx: *usize, cy: *usize, current: u16, x: usize, y: usize) void {
     if (cx.* == x and cy.* == y) return;
-    put_(out, terminfo.moveTo(@intCast(x), @intCast(y)));
+    const far = shortMove(x, y);
+    if (cy.* == y and cx.* < x) {
+        const n = x - cx.*;
+        const near = terminfo.right(n);
+        if (n < @min(near.len, far.len) and bridgeable(c, y, cx.*, x, current)) {
+            for (cx.*..x) |k| emit(out, c.want[y * c.w + k].cp);
+            cx.* = x;
+            return;
+        }
+        if (near.len < far.len) {
+            put_(out, near);
+            cx.* = x;
+            return;
+        }
+    }
+    put_(out, far);
     cx.* = x;
     cy.* = y;
 }
 
-fn styleTo(c: *Canvas, out: *Out, current: *i32, id: u16) void {
-    if (current.* == id) return;
-    const sgr = sgrFor(c, id);
-    // From the default style (where every flush starts) the reset is implied.
-    if (current.* < 0 and std.mem.startsWith(u8, sgr, "\x1b[0;")) {
-        put_(out, "\x1b[");
-        put_(out, sgr[4..]);
+fn addParam(params: *Out, text: []const u8) void {
+    if (params.items.len > 0) params.append(mem.gpa, ';') catch @panic("out of memory");
+    params.appendSlice(mem.gpa, text) catch @panic("out of memory");
+}
+
+fn addColor(params: *Out, n: i16, background: bool) void {
+    if (n < 0) return addParam(params, if (background) "49" else "39");
+    const base: i16 = if (background) 40 else 30;
+    if (n < 8) {
+        addParam(params, mem.print("{d}", .{base + n}));
+    } else if (n < 16) {
+        addParam(params, mem.print("{d}", .{base + 60 + n - 8}));
     } else {
-        put_(out, sgr);
+        addParam(params, mem.print("{d};5;{d}", .{ base + 8, n }));
     }
+}
+
+/// What takes a terminal in style `from` to style `to`: only what differs,
+/// or a reset and everything of `to`, whichever is shorter. Empty when the
+/// terminal (its colors) shows no difference.
+fn buildStep(c: *Canvas, from: u16, to: u16) []const u8 {
+    const a = c.styles.items[from];
+    const b = c.styles.items[to];
+    const whole = sgrFor(c, to);
+    var delta: Out = .empty;
+    var have = a.attrs;
+    const gone = a.attrs & ~b.attrs;
+    if (gone & (bold_bit | dim_bit) != 0) {
+        addParam(&delta, "22");
+        have &= ~(bold_bit | dim_bit);
+    }
+    if (gone & underline_bit != 0) {
+        addParam(&delta, "24");
+        have &= ~underline_bit;
+    }
+    if (gone & reverse_bit != 0) {
+        addParam(&delta, "27");
+        have &= ~reverse_bit;
+    }
+    const added = b.attrs & ~have;
+    if (added & bold_bit != 0) addParam(&delta, "1");
+    if (added & dim_bit != 0) addParam(&delta, "2");
+    if (added & underline_bit != 0) addParam(&delta, "4");
+    if (added & reverse_bit != 0) addParam(&delta, "7");
+    if (a.fg != b.fg) addColor(&delta, b.fg, false);
+    if (a.bg != b.bg) addColor(&delta, b.bg, true);
+    if (delta.items.len == 0) return "";
+    const adapted = terminfo.adapt(delta.items);
+    if (adapted.len == 0) return "";
+    const text = mem.print("\x1b[{s}m", .{adapted});
+    return if (text.len <= whole.len) text else whole;
+}
+
+fn styleTo(c: *Canvas, out: *Out, current: *u16, id: u16) void {
+    if (current.* == id) return;
+    const key = @as(u32, current.*) << 16 | id;
+    const step = c.steps.get(key) orelse blk: {
+        const made = buildStep(c, current.*, id);
+        c.steps.put(mem.gpa, key, made) catch @panic("out of memory");
+        break :blk made;
+    };
+    put_(out, step);
     current.* = id;
 }
 
@@ -764,6 +871,10 @@ pub fn redraw(ip: *Interp, args: []const Value, span: Span) Error!Value {
                 if (s.id != 0) try transmit(ip, s, span);
             }
         }
+        // The screen is blank now: a blank cell needs no writing.
+        forget(c);
+        @memset(c.shown, .{ .cp = ' ' });
+        return .null_;
     }
     forget(c);
     return .null_;
@@ -796,4 +907,259 @@ pub fn stats(ip: *Interp, args: []const Value, span: Span) Error!Value {
     m.put("lastBytes", int(c.last_bytes));
     m.put("lastCells", int(c.last_cells));
     return .{ .map = m };
+}
+
+// ================================================================== tests
+
+const testing = std.testing;
+
+/// What a style looks like on a terminal that reads `params` (the part
+/// between `ESC [` and `m`) with the pen it had.
+fn applySgr(pen: *Style, params: []const u8) !void {
+    var nums: [16]u32 = undefined;
+    var n: usize = 0;
+    var it = std.mem.splitScalar(u8, params, ';');
+    while (it.next()) |text| {
+        if (n == nums.len) return error.Unexpected;
+        nums[n] = if (text.len == 0) 0 else try std.fmt.parseInt(u32, text, 10);
+        n += 1;
+    }
+    var i: usize = 0;
+    while (i < n) : (i += 1) {
+        const v = nums[i];
+        switch (v) {
+            0 => pen.* = .{},
+            1 => pen.attrs |= bold_bit,
+            2 => pen.attrs |= dim_bit,
+            4 => pen.attrs |= underline_bit,
+            7 => pen.attrs |= reverse_bit,
+            22 => pen.attrs &= ~(bold_bit | dim_bit),
+            24 => pen.attrs &= ~underline_bit,
+            27 => pen.attrs &= ~reverse_bit,
+            30...37 => pen.fg = @intCast(v - 30),
+            90...97 => pen.fg = @intCast(v - 90 + 8),
+            39 => pen.fg = -1,
+            40...47 => pen.bg = @intCast(v - 40),
+            100...107 => pen.bg = @intCast(v - 100 + 8),
+            49 => pen.bg = -1,
+            38, 48 => {
+                if (i + 2 >= n or nums[i + 1] != 5) return error.Unexpected;
+                const color: i16 = @intCast(nums[i + 2]);
+                if (v == 38) pen.fg = color else pen.bg = color;
+                i += 2;
+            },
+            else => return error.Unexpected,
+        }
+    }
+}
+
+/// A terminal that understands what the canvas writes at the screen level:
+/// text, cursor addressing (`H`), cursor forward (`C`) and the colors and
+/// attributes (`m`). Anything else, or a character written past the last
+/// column (the cursor waits there), is an error.
+const Sim = struct {
+    w: usize,
+    h: usize,
+    cps: []u21,
+    pens: []Style,
+    x: usize = 0,
+    y: usize = 0,
+    pen: Style = .{},
+
+    fn init(w: usize, h: usize) Sim {
+        const s: Sim = .{
+            .w = w,
+            .h = h,
+            .cps = testing.allocator.alloc(u21, w * h) catch @panic("out of memory"),
+            .pens = testing.allocator.alloc(Style, w * h) catch @panic("out of memory"),
+        };
+        @memset(s.cps, ' ');
+        @memset(s.pens, .{});
+        return s;
+    }
+
+    fn deinit(s: *Sim) void {
+        testing.allocator.free(s.cps);
+        testing.allocator.free(s.pens);
+    }
+
+    /// The screen cleared: blank, in the default style.
+    fn clear(s: *Sim) void {
+        @memset(s.cps, ' ');
+        @memset(s.pens, .{});
+        s.x = 0;
+        s.y = 0;
+        s.pen = .{};
+    }
+
+    fn feed(s: *Sim, bytes: []const u8) !void {
+        var i: usize = 0;
+        while (i < bytes.len) {
+            if (bytes[i] == 0x1b) {
+                if (i + 1 >= bytes.len or bytes[i + 1] != '[') return error.Unexpected;
+                var j = i + 2;
+                while (j < bytes.len and (std.ascii.isDigit(bytes[j]) or bytes[j] == ';')) j += 1;
+                if (j >= bytes.len) return error.Unexpected;
+                const params = bytes[i + 2 .. j];
+                switch (bytes[j]) {
+                    'H' => {
+                        var it = std.mem.splitScalar(u8, params, ';');
+                        const row = it.next() orelse "";
+                        const col = it.next() orelse "";
+                        const r: usize = if (row.len == 0) 1 else try std.fmt.parseInt(usize, row, 10);
+                        const k: usize = if (col.len == 0) 1 else try std.fmt.parseInt(usize, col, 10);
+                        s.y = @min(@max(r, 1) - 1, s.h - 1);
+                        s.x = @min(@max(k, 1) - 1, s.w - 1);
+                    },
+                    'C' => {
+                        if (s.x >= s.w) return error.Unexpected;
+                        const n: usize = if (params.len == 0) 1 else try std.fmt.parseInt(usize, params, 10);
+                        s.x = @min(s.x + @max(n, 1), s.w - 1);
+                    },
+                    'm' => try applySgr(&s.pen, params),
+                    else => return error.Unexpected,
+                }
+                i = j + 1;
+                continue;
+            }
+            const len = try std.unicode.utf8ByteSequenceLength(bytes[i]);
+            const cp = try std.unicode.utf8Decode(bytes[i .. i + len]);
+            i += len;
+            const wd: usize = width.ofCodepoint(cp);
+            if (wd == 0) return error.Unexpected;
+            if (s.x + wd > s.w) return error.Wrapped;
+            const at = s.y * s.w + s.x;
+            s.cps[at] = cp;
+            s.pens[at] = s.pen;
+            if (wd == 2) {
+                s.cps[at + 1] = cont;
+                s.pens[at + 1] = s.pen;
+            }
+            s.x += wd;
+        }
+    }
+};
+
+fn testCanvas(w: usize, h: usize) *Canvas {
+    const c = mem.gpa.create(Canvas) catch @panic("out of memory");
+    c.* = .{ .id = 0, .handle = Value.newMap(), .level = .screen, .colors = true, .w = w, .h = h };
+    _ = styleId(c, .{});
+    allocate(c);
+    return c;
+}
+
+fn testLayer(c: *Canvas, x: i32, y: i32, w: usize, h: usize, z: i32) *Layer {
+    const l = mem.gpa.create(Layer) catch @panic("out of memory");
+    l.* = .{ .name = "t", .x = x, .y = y, .w = w, .h = h, .z = z, .seq = c.next_seq, .cells = mem.gpa.alloc(Cell, w * h) catch @panic("out of memory") };
+    @memset(l.cells, .{});
+    c.next_seq += 1;
+    c.layers.append(mem.gpa, l) catch @panic("out of memory");
+    return l;
+}
+
+/// The pen a terminal has after the whole sequence that sets style `id`.
+fn penOf(c: *Canvas, id: u16) !Style {
+    const text = sgrFor(c, id);
+    var pen: Style = .{};
+    try applySgr(&pen, text[2 .. text.len - 1]);
+    return pen;
+}
+
+fn checkScreen(c: *Canvas, s: *const Sim) !void {
+    for (0..c.h) |y| {
+        for (0..c.w) |x| {
+            const i = y * c.w + x;
+            const want = c.want[i];
+            const cp: u21 = if (want.cp == 0) ' ' else want.cp;
+            try testing.expectEqual(cp, s.cps[i]);
+            try testing.expectEqual(try penOf(c, want.style), s.pens[i]);
+        }
+    }
+}
+
+test "what the canvas writes shows the cells on a terminal, whatever the sequence of changes" {
+    const texts = [_][]const u8{ "hello", "a", "世界", "─│┌┐", "x世y", " ", "  topic 12", "é", "[]", "wide世", "████", "ab cd" };
+    const styles = [_]Style{
+        .{},
+        .{ .attrs = bold_bit },
+        .{ .attrs = dim_bit },
+        .{ .attrs = underline_bit },
+        .{ .attrs = reverse_bit },
+        .{ .fg = 1 },
+        .{ .fg = 9 },
+        .{ .fg = 196 },
+        .{ .bg = 234 },
+        .{ .fg = 238, .bg = 234 },
+        .{ .attrs = bold_bit | underline_bit, .fg = 46, .bg = 21 },
+        .{ .attrs = reverse_bit | dim_bit, .fg = 15 },
+        .{ .attrs = bold_bit | dim_bit, .bg = 3 },
+        .{ .bg = 200 },
+    };
+    var prng = std.Random.DefaultPrng.init(0x5eed_cafe);
+    const rnd = prng.random();
+    for (0..60) |round| {
+        const w = 1 + rnd.uintLessThan(usize, 45);
+        const h = 1 + rnd.uintLessThan(usize, 10);
+        const c = testCanvas(w, h);
+        var sim = Sim.init(w, h);
+        defer sim.deinit();
+        const base = testLayer(c, 0, 0, w, h, 0);
+        const over = testLayer(c, rnd.intRangeAtMost(i32, -3, 5), rnd.intRangeAtMost(i32, -2, 3), 1 + rnd.uintLessThan(usize, w), 1 + rnd.uintLessThan(usize, h), 1);
+        var sid: [styles.len]u16 = undefined;
+        for (styles, 0..) |st, k| sid[k] = styleId(c, st);
+        for (0..25) |step| {
+            for (0..1 + rnd.uintLessThan(usize, 6)) |_| {
+                const l = if (rnd.boolean()) base else over;
+                switch (rnd.uintLessThan(usize, 6)) {
+                    0, 1, 2 => _ = putText(l, rnd.intRangeAtMost(i64, -2, @intCast(w + 1)), rnd.intRangeAtMost(i64, -1, @intCast(h)), texts[rnd.uintLessThan(usize, texts.len)], sid[rnd.uintLessThan(usize, sid.len)]),
+                    3 => {
+                        const st = sid[rnd.uintLessThan(usize, sid.len)];
+                        const x0 = rnd.intRangeAtMost(i64, 0, @intCast(w));
+                        const y0 = rnd.intRangeAtMost(i64, 0, @intCast(h));
+                        for (0..1 + rnd.uintLessThan(usize, 12)) |dx| {
+                            for (0..1 + rnd.uintLessThan(usize, 3)) |dy| setCell(l, x0 + @as(i64, @intCast(dx)), y0 + @as(i64, @intCast(dy)), .{ .cp = ' ', .style = st });
+                        }
+                    },
+                    4 => @memset(l.cells, .{}),
+                    else => setCell(l, rnd.intRangeAtMost(i64, 0, @intCast(w)), rnd.intRangeAtMost(i64, 0, @intCast(h)), .{ .cp = 'x', .style = sid[rnd.uintLessThan(usize, sid.len)] }),
+                }
+            }
+            if (step % 7 == 6) {
+                // ui.redraw: the screen is cleared, and the canvas knows it.
+                sim.clear();
+                forget(c);
+                @memset(c.shown, .{ .cp = ' ' });
+            }
+            encode(c);
+            sim.feed(c.out.items) catch |err| {
+                std.debug.print("round {d} step {d}: {s} in {any}\n", .{ round, step, @errorName(err), c.out.items });
+                return err;
+            };
+            checkScreen(c, &sim) catch |err| {
+                std.debug.print("round {d} step {d} ({d}x{d}): the screen differs from the canvas; bytes {any}\n", .{ round, step, w, h, c.out.items });
+                return err;
+            };
+            // Nothing changed: nothing is written.
+            encode(c);
+            try testing.expectEqual(@as(usize, 0), c.out.items.len);
+        }
+    }
+}
+
+test "a full redraw writes no blank cells and a style change writes only what differs" {
+    const c = testCanvas(20, 3);
+    var sim = Sim.init(20, 3);
+    defer sim.deinit();
+    const l = testLayer(c, 0, 0, 20, 3, 0);
+    const bold = styleId(c, .{ .attrs = bold_bit });
+    const boldred = styleId(c, .{ .attrs = bold_bit, .fg = 1 });
+    _ = putText(l, 2, 1, "ab", bold);
+    _ = putText(l, 4, 1, "cd", boldred);
+    forget(c);
+    @memset(c.shown, .{ .cp = ' ' });
+    encode(c);
+    try sim.feed(c.out.items);
+    try checkScreen(c, &sim);
+    // A move (7 bytes at most), the bold, "ab", the red alone, "cd", the reset.
+    try testing.expect(c.out.items.len <= "\x1b[2;3H\x1b[1mab\x1b[31mcd\x1b[0m".len);
 }
