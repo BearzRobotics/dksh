@@ -83,6 +83,7 @@ let s:modules = {
       \ 'yaml': ['parse', 'stringify', 'load', 'save'],
       \ 'toml': ['parse', 'stringify', 'load', 'save'],
       \ 'xml': ['parse', 'stringify', 'load', 'save'],
+      \ 'ziggy': ['parse', 'stringify', 'load', 'save'],
       \ 'zsv': ['parse', 'stringify', 'load', 'save', 'schema'],
       \ 'time': ['now', 'at', 'parse', 'format', 'measure'],
       \ 'sys': ['hostName', 'pid', 'user', 'scriptDir'],

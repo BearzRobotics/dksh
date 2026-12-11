@@ -84,6 +84,9 @@ pub fn build(b: *std.Build) void {
     // Every builtin's options: the usage lines are true, `--help` and invalid options behave alike.
     const option_tests = b.addSystemCommand(&.{"tests/builtin_options.py"});
     option_tests.addArtifactArg(exe);
+    // Ziggy: parse, stringify, load, save, the stages, error positions and a fuzz.
+    const ziggy_tests = b.addSystemCommand(&.{"tests/ziggy.py"});
+    ziggy_tests.addArtifactArg(exe);
     // --trace, --coverage and --profile.
     const tracing_tests = b.addSystemCommand(&.{"tests/tracing.py"});
     tracing_tests.addArtifactArg(exe);
@@ -126,6 +129,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&flow_tests.step);
     spec_step.dependOn(&option_tests.step);
     spec_step.dependOn(&tracing_tests.step);
+    spec_step.dependOn(&ziggy_tests.step);
     spec_step.dependOn(&debug_tests.step);
     spec_step.dependOn(&layout_tests.step);
     spec_step.dependOn(&manpage_tests.step);

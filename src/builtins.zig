@@ -1018,6 +1018,12 @@ const group_defs = [_]GroupDef{
         native("toml.load", 1, 1, formats.tomlLoad),
         native("toml.save", 2, 2, formats.tomlSave),
     } },
+    .{ .name = "ziggy", .members = &.{
+        native("ziggy.parse", 1, 1, formats.ziggyParse),
+        native("ziggy.stringify", 1, 2, formats.ziggyStringify),
+        native("ziggy.load", 1, 1, formats.ziggyLoad),
+        native("ziggy.save", 2, 3, formats.ziggySave),
+    } },
     .{ .name = "yaml", .members = &.{
         native("yaml.parse", 1, 1, formats.yamlParse),
         native("yaml.stringify", 1, 1, formats.yamlStringify),

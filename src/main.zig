@@ -469,6 +469,7 @@ test {
     _ = @import("help.zig");
     _ = @import("hints.zig");
     _ = @import("lsp.zig");
+    _ = @import("ziggy.zig");
     _ = @import("analysis.zig");
     _ = @import("parser.zig");
     _ = @import("regex.zig");

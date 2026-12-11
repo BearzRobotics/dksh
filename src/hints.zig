@@ -562,6 +562,12 @@ pub fn dataHint(format: []const u8, text: []const u8, line: usize, col: usize, w
         tip = if (has(why, "flow")) "a `[` or `{` is not closed" else "indent with spaces, not tabs, and put a space after the `:` in `key: value`";
     } else if (std.mem.eql(u8, format, "TOML")) {
         tip = if (has(why, "expected value")) "a value follows `=`: text in quotes, a number, true or false, a `[list]` or `{table}`" else "a TOML line is `key = value`; tables are `[name]`; text is in quotes";
+    } else if (std.mem.eql(u8, format, "Ziggy")) {
+        tip = if (has(why, "bare word")) "text is in double quotes, `\"x\"`; `.x` is an enum, and `true`, `false` and `null` are the only plain words"
+        else if (has(why, "is missing")) "the text stops early: a closing `}`, `]`, `)` or `\"` is missing"
+        else if (has(why, "dictionary key") or has(why, "struct field")) "a struct is `.{ .name = value }`; a dictionary is `{ \"name\": value }`"
+        else if (has(why, "expected `,`")) "a comma separates values, and a missing one gives this; the last may have a trailing comma"
+        else "Ziggy is `.name = value,` fields, or one value: \"text\", numbers, true, false, null, [lists], { \"k\": v } and .{ .k = v }";
     } else if (std.mem.eql(u8, format, "XML")) {
         tip = if (has(why, "end tag")) "close tags in the opposite order they were opened" else "every `<tag>` needs a `</tag>` (or ends with `/>`), and a `&` in text is written `&amp;`";
     } else if (std.mem.eql(u8, format, "CSV")) {

@@ -248,7 +248,7 @@ and `capture(cmd)` a record with `out`, `err` and `status`. A bare `status` is
 the status of the last command, as `$?` is in bash. `cmd |> stage ...` passes
 the output on as records through stages such as `where`, `sortBy`, `select`,
 `groupBy` and `count` (`help stages`, `help records`). Data formats `json`,
-`toml`, `yaml`, `xml`, `csv` and `zsv` have `parse`, `load`, `stringify` and
+`toml`, `yaml`, `xml`, `ziggy`, `csv` and `zsv` have `parse`, `load`, `stringify` and
 `save`, or `from("csv")` and `to("json")` as stages.
 
 `subshell { }` runs a block in a child process, so its changes to variables, the

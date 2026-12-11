@@ -1004,12 +1004,13 @@ fn schema(items: []const Value) Value {
 
 // ------------------------------------------------------------------- formats
 
-const Format = enum { json, jsonl, csv, tsv, toml, yaml, xml, zsv };
+const Format = enum { json, jsonl, csv, tsv, toml, yaml, xml, zsv, ziggy };
 
 fn formatArg(ip: *Interp, name: []const u8, args: []const Value, span: Span) Error!Format {
-    const most: usize = if (std.mem.eql(u8, name, "from")) 2 else 1;
+    // `from("csv", {types: false})` and `to("ziggy", {structs: true})` take options.
+    const most: usize = if (std.mem.eql(u8, name, "from") or (args.len > 0 and args[0] == .str and std.mem.eql(u8, args[0].str, "ziggy"))) 2 else 1;
     if (args.len < 1 or args.len > most or args[0] != .str) return ip.raise(span, "{s} takes a format, as in {s}(\"json\")", .{ name, name });
-    return std.meta.stringToEnum(Format, args[0].str) orelse ip.raise(span, "{s} knows json, jsonl, csv, tsv, zsv, toml, yaml and xml, not \"{s}\"", .{ name, args[0].str });
+    return std.meta.stringToEnum(Format, args[0].str) orelse ip.raise(span, "{s} knows json, jsonl, csv, tsv, zsv, toml, yaml, xml and ziggy, not \"{s}\"", .{ name, args[0].str });
 }
 
 /// A string, or lines put back together.
@@ -1058,7 +1059,7 @@ fn readerRows(ip: *Interp, init: Reader, source: *seq.Seq, span: Span) Error!Val
 fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
     const format = try formatArg(ip, "from", args, span);
     switch (format) {
-        .json, .jsonl, .toml, .yaml, .xml => if (args.len > 1) return ip.raise(span, "from(\"{s}\") takes no options", .{@tagName(format)}),
+        .json, .jsonl, .toml, .yaml, .xml, .ziggy => if (args.len > 1) return ip.raise(span, "from(\"{s}\") takes no options", .{@tagName(format)}),
         else => {},
     }
     switch (format) {
@@ -1095,6 +1096,10 @@ fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value 
         .yaml => {
             const text = try textOf(ip, input, "from(\"yaml\")", span);
             return formats.yamlParse(ip, &.{.{ .str = text }}, span);
+        },
+        .ziggy => {
+            const text = try textOf(ip, input, "from(\"ziggy\")", span);
+            return formats.ziggyParse(ip, &.{.{ .str = text }}, span);
         },
         .xml => {
             const text = try textOf(ip, input, "from(\"xml\")", span);
@@ -1152,6 +1157,10 @@ fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
             return .{ .str = std.mem.trimEnd(u8, text.str, "\n") };
         },
         .xml => return formats.xmlStringify(ip, &.{v}, span),
+        .ziggy => {
+            const text = try formats.toZiggy(ip, v, try formats.ziggyOptions(ip, args, 1, "to(\"ziggy\")", span), span);
+            return .{ .str = text };
+        },
     }
     // An empty last row (one column, null) needs its line break.
     if ((format == .csv or format == .tsv) and std.mem.endsWith(u8, out.items, "\n")) out.append(mem.gpa, '\n') catch oom();
