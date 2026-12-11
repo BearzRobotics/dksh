@@ -81,6 +81,12 @@ check "argv[0] starting with - is a login shell" "yes" "$(lenv bash -c "exec -a 
 check "-l runs a script after the profile" "yes" "$(printf 'print(env.FROM_PROFILE)\n' > "$tmp/ls.dksh"; lenv "$d" -l "$tmp/ls.dksh")"
 check "plain -c does not read the profile" "null" "$(lenv "$d" -c 'print(env.FROM_PROFILE)')"
 check "-l -n does not execute the profile" "" "$(printf 'echo PROFILE-RAN\n' > "$lh/.config/dksh/profile.dksh"; lenv "$d" -l -n -c 'print(1)')"
+# The shipped profile completes PATH: what the login gave stays first; the standard directories are added.
+prof="$(dirname "$0")/../data/profile.dksh"
+check "profile.dksh sets the standard PATH when there is none" "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$(env -i "$d" -c "source $prof
+print(env.PATH)")"
+check "profile.dksh adds the missing directories after the login's own" "/opt/x:/usr/bin:/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin" "$(env -i PATH=/opt/x:/usr/bin::/bin "$d" -c "source $prof
+print(env.PATH)")"
 check "ulimit sets and shows a soft limit" "256" "$("$d" -c 'ulimit -Sn 256
 ulimit -Sn')"
 "$d" -c 'ulimit -z' >/dev/null 2>&1; check "ulimit rejects unknown options (status)" "2" "$?"

@@ -1671,6 +1671,11 @@ and note `chsh -s /bin/bash` is the way back.
 | `ssh host cmd`, `scp`, `rsync`, `sftp`, `su user -c cmd` | nothing: runs `$SHELL -c cmd` |
 | `dksh script.dksh` | nothing |
 
+The profile dksh ships keeps the `PATH` the login gave, in its order, and adds
+at the end any of `/usr/local/sbin`, `/usr/local/bin`, `/usr/sbin`, `/usr/bin`,
+`/sbin` and `/bin` that is missing (bash's built-in default path has all six).
+Empty entries, which mean the current directory, are dropped.
+
 dksh never reads `/etc/profile` or `~/.profile` (they are `sh` syntax). Put
 what they would set up in `/etc/dksh/profile.dksh` or
 `~/.config/dksh/profile.dksh`: `PATH`, `umask`, `ulimit`, `EDITOR`, and so on.
@@ -1678,9 +1683,17 @@ When the terminal hangs up, dksh sends SIGHUP to its jobs and exits.
 
 ```dksh
 # /etc/dksh/profile.dksh
-if (!("PATH" in env)) {
-    env.PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+fn completePath(path) {
+    var dirs = []
+    for (d in split(path, ":")) {
+        if (d != "") { push(dirs, d) }
+    }
+    for (d in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]) {
+        if (!(d in dirs)) { push(dirs, d) }
+    }
+    return join(dirs, ":")
 }
+env.PATH = completePath(env.PATH orelse "")
 umask 022
 ulimit -c 0          # no core files
 ```

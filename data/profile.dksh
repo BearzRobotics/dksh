@@ -2,9 +2,21 @@
 # which is `sh` syntax; systems using dksh as a login shell ship their own
 # copy of this file as /etc/dksh/profile.dksh.
 
-if (!("PATH" in env)) {
-    env.PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+# PATH: keep what the login set up, in its order, and add the standard
+# directories that are missing at the end (bash's own default path has them all,
+# and a console or display manager login often hands over only /usr/bin:/bin).
+# Empty entries, which mean the current directory, are dropped.
+fn completePath(path) {
+    var dirs = []
+    for (d in split(path, ":")) {
+        if (d != "") { push(dirs, d) }
+    }
+    for (d in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]) {
+        if (!(d in dirs)) { push(dirs, d) }
+    }
+    return join(dirs, ":")
 }
+env.PATH = completePath(env.PATH orelse "")
 if (!("EDITOR" in env)) {
     env.EDITOR = "vi"
 }
