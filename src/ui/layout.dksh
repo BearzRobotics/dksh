@@ -5,17 +5,17 @@
 # behavior.
 
 fn whole() {
-    var size = term.size()
-    return {x: 0, y: 0, width: size.columns, height: size.rows}
+	var size = term.size()
+	return {x: 0, y: 0, width: size.columns, height: size.rows}
 }
 
 # The cells a size asks for out of `total`: a whole number is that many cells, a
 # fraction below 1 is that share of the total.
 fn cellsFor(size, total) {
-    if (type(size) == "float" || (size > 0 && size < 1)) {
-        return math.floor(total * size)
-    }
-    return size
+	if (type(size) == "float" || (size > 0 && size < 1)) {
+		return math.floor(total * size)
+	}
+	return size
 }
 
 # ui.split(rect, "rows" | "columns", sizes): the rect cut into parts. A size is
@@ -23,63 +23,63 @@ fn cellsFor(size, total) {
 # left. ui.split(null, "columns", [30, "fill"]) is a 30-column side next to a
 # page.
 fn uiSplit(rect, how, sizes) {
-    var area = rect orelse whole()
-    var vertical = how == "rows"
-    if (!vertical && how != "columns") {
-        error("ui.split: the direction is \"rows\" or \"columns\"")
-    }
-    var total = vertical ? area.height : area.width
-    var used = 0
-    var fills = 0
-    for (s in sizes) {
-        if (s == "fill") {
-            fills += 1
-        } else {
-            used += cellsFor(s, total)
-        }
-    }
-    var left = math.max(0, total - used)
-    var parts = []
-    var at = 0
-    var seen = 0
-    for (s in sizes) {
-        var n = 0
-        if (s == "fill") {
-            seen += 1
-            n = math.floor(left / fills)
-            # the last fill takes what the division left over
-            if (seen == fills) { n = left - math.floor(left / fills) * (fills - 1) }
-        } else {
-            n = math.min(cellsFor(s, total), math.max(0, total - at))
-        }
-        if (vertical) {
-            push(parts, {x: area.x, y: area.y + at, width: area.width, height: n})
-        } else {
-            push(parts, {x: area.x + at, y: area.y, width: n, height: area.height})
-        }
-        at += n
-    }
-    return parts
+	var area = rect orelse whole()
+	var vertical = how == "rows"
+	if (!vertical && how != "columns") {
+		error("ui.split: the direction is \"rows\" or \"columns\"")
+	}
+	var total = vertical ? area.height : area.width
+	var used = 0
+	var fills = 0
+	for (s in sizes) {
+		if (s == "fill") {
+			fills += 1
+		} else {
+			used += cellsFor(s, total)
+		}
+	}
+	var left = math.max(0, total - used)
+	var parts = []
+	var at = 0
+	var seen = 0
+	for (s in sizes) {
+		var n = 0
+		if (s == "fill") {
+			seen += 1
+			n = math.floor(left / fills)
+			# the last fill takes what the division left over
+			if (seen == fills) { n = left - math.floor(left / fills) * (fills - 1) }
+		} else {
+			n = math.min(cellsFor(s, total), math.max(0, total - at))
+		}
+		if (vertical) {
+			push(parts, {x: area.x, y: area.y + at, width: area.width, height: n})
+		} else {
+			push(parts, {x: area.x + at, y: area.y, width: n, height: area.height})
+		}
+		at += n
+	}
+	return parts
 }
 
 # ui.center(rect, width, height): a rect of that size in the middle of `rect`,
 # smaller when it does not fit.
 fn uiCenter(rect, w, h) {
-    var area = rect orelse whole()
-    var cw = math.max(0, math.min(w, area.width))
-    var ch = math.max(0, math.min(h, area.height))
-    return {x: area.x + (area.width - cw) / 2, y: area.y + (area.height - ch) / 2, width: cw, height: ch}
+	var area = rect orelse whole()
+	var cw = math.max(0, math.min(w, area.width))
+	var ch = math.max(0, math.min(h, area.height))
+	return {x: area.x + (area.width - cw) / 2, y: area.y + (area.height - ch) / 2, width: cw, height: ch}
 }
 
 # ui.margin(rect, n) | ui.margin(rect, [top, right, bottom, left]): the rect
 # with room around it.
 fn uiMargin(rect, around) {
-    var area = rect orelse whole()
-    var m = type(around) == "array" ? around : [around, around, around, around]
-    return {
-        x: area.x + m[3],
-        y: area.y + m[0],
-        width: math.max(0, area.width - m[1] - m[3]),
-        height: math.max(0, area.height - m[0] - m[2]),
-    }
+	var area = rect orelse whole()
+	var m = type(around) == "array" ? around : [around, around, around, around]
+	return {
+		x: area.x + m[3],
+		y: area.y + m[0],
+		width: math.max(0, area.width - m[1] - m[3]),
+		height: math.max(0, area.height - m[0] - m[2]),
+	}
 }

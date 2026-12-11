@@ -2,15 +2,15 @@
 # hello.dksh [NAME...] - variables, interpolation, args and a function.
 
 fn greet(name, punctuation = "!") {
-    return "Hello, ${name}${punctuation}"
+	return "Hello, ${name}${punctuation}"
 }
 
 if (len(args) == 0) {
-    print(greet("world"))
+	print(greet("world"))
 } else {
-    for (who in args) {
-        print(greet(who))
-    }
+	for (who in args) {
+		print(greet(who))
+	}
 }
 
 const n = len(args)

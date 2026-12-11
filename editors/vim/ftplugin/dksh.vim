@@ -22,10 +22,12 @@ setlocal suffixesadd=.dksh
 setlocal include=^\\s*import\\s\\+[\"']\\zs[^\"']*
 setlocal define=^\\s*\\%(pub\\s\\+\\)\\?\\%(fn\\|var\\|const\\|class\\|enum\\)\\s\\+
 
-" The documentation, the examples and the standard library use four spaces.
-setlocal expandtab shiftwidth=4 softtabstop=4
+" The documentation, the examples and the standard library use one tab per level,
+" shown four columns wide (`dksh fmt --indent=4` writes spaces; use `setlocal expandtab
+" shiftwidth=4` in your own ftplugin after this one if you prefer them).
+setlocal noexpandtab shiftwidth=0 softtabstop=0 tabstop=4
 
-let b:undo_ftplugin = "setlocal comments< commentstring< formatoptions< suffixesadd< include< define< expandtab< shiftwidth< softtabstop<"
+let b:undo_ftplugin = "setlocal comments< commentstring< formatoptions< suffixesadd< include< define< expandtab< shiftwidth< softtabstop< tabstop<"
 
 let &cpo = s:cpo_save
 unlet s:cpo_save

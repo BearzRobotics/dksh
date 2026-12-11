@@ -1,38 +1,38 @@
 enum State { running, stopped, failed }
 enum Color {
-    red
-    green
+	red
+	green
 }
 var s = State.running
 print(s, s.name, type(s), s == State.running, s == Color.red)
 switch (s) {
-    .running => print("up"),
-    .stopped, .failed => { print("down") },
+	.running => print("up"),
+	.stopped, .failed => { print("down") },
 }
 var msg = switch (State.failed) {
-    .running => "up"
-    .stopped => "down"
-    .failed => "broken"
+	.running => "up"
+	.stopped => "down"
+	.failed => "broken"
 }
 print(msg, json.stringify([s]))
 for (m in State) { print(m) }
 for (n in [0, 5, 9, 10, 42]) {
-    print(switch (n) { 0 => "zero", 1..10 => "small", 10, 11 => "ten", else => "big" })
+	print(switch (n) { 0 => "zero", 1..10 => "small", 10, 11 => "ten", else => "big" })
 }
 const limit = 3
 print(switch ("b") { "a" => 1, "b", "c" => 2, else => 3 }, switch (3) { limit => "limit", else => "no" })
 fn pick(c) {
-    switch (c) {
-        Color.red => { return "r" }
-        Color.green => { return "g" }
-    }
-    return "none"
+	switch (c) {
+		Color.red => { return "r" }
+		Color.green => { return "g" }
+	}
+	return "none"
 }
 print(pick(Color.red), pick(Color.green))
 var f = switch (1) { 1 => x => x + 1, else => (a) => a }
 print(f(1), (switch (2) {
-    2 => "two"
-    else => "other"
+	2 => "two"
+	else => "other"
 }))
 fn partial(v) { switch (v) { .running => print("r"), .stopped => print("s") } }
 try { partial(State.running) } catch (e) { print(e.message) }

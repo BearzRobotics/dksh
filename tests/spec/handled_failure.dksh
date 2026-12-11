@@ -1,8 +1,8 @@
 # Where a failure is looked at, a function ends at its failing command.
 fn step() {
-    defer echo cleanup
-    false
-    echo "not reached"
+	defer echo cleanup
+	false
+	echo "not reached"
 }
 step || echo handled
 step && echo "not reached"
@@ -14,33 +14,33 @@ step | cat || echo piped
 
 fn inner() { sh -c "exit 7" }
 fn outer() {
-    try { inner() } catch (e: FileError) { } finally { echo finally }
-    echo "not reached"
+	try { inner() } catch (e: FileError) { } finally { echo finally }
+	echo "not reached"
 }
 print(status(outer))
 
 fn gen() {
-    defer echo "producer closed"
-    yield 1
-    false
+	defer echo "producer closed"
+	yield 1
+	false
 }
 fn consume() {
-    for (x in gen()) { print(x) }
+	for (x in gen()) { print(x) }
 }
 consume || echo handled
 
 # Mistakes still stop the script.
 for (bad in [fn() { error("mine") }, fn() { var x = [1][5] }]) {
-    try {
-        fn run() { bad() }
-        run || echo "not reached"
-    } catch (e) { print("stopped:", e.message) }
+	try {
+		fn run() { bad() }
+		run || echo "not reached"
+	} catch (e) { print("stopped:", e.message) }
 }
 fn typo() { no-such-command-here; echo "not reached" }
 typo 2>/dev/null || echo "a missing command is a failure too"
 print(status(typo))
 fn again() {
-    try { false } catch (e) { error(e) }
+	try { false } catch (e) { error(e) }
 }
 try { again || true } catch (e) { print("stopped:", e.status) }
 

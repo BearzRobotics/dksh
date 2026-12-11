@@ -123,7 +123,8 @@
     },
     "configurationDefaults": {
       "[dksh]": {
-        "editor.insertSpaces": true,
+        "editor.insertSpaces": false,
+        "editor.detectIndentation": false,
         "editor.tabSize": 4,
         "editor.defaultFormatter": "bearzrobotics.dksh"
       }

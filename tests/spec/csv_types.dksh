@@ -11,7 +11,7 @@ print(("a\tb\n1\t2.5\n" |> from("tsv", {types: false}))[0])
 
 # the same from a command's output, one line at a time
 fn lines() {
-    for (l in ["name,age,note", "ann,30,\"two", "lines\"", "bob,4.5,x", "", "cy,7,y"]) { yield l }
+	for (l in ["name,age,note", "ann,30,\"two", "lines\"", "bob,4.5,x", "", "cy,7,y"]) { yield l }
 }
 lines() |> from("csv") |> each(r => print(r))
 lines() |> from("csv", {types: false}) |> each(r => print(r))

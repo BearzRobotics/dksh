@@ -85,7 +85,7 @@ To try it without installing, open `editors/vscode` in the editor and press F5
 | `dksh.run.saveFirst` | `true` | save before run or check |
 
 Formatting uses the server (`Shift+Alt+F`); `dksh` is set as the default
-formatter for dksh files, with four-space indent.
+formatter for dksh files, with a tab per level (the server formats with tabs or spaces as your `editor.insertSpaces` says).
 
 ## When it does not start
 

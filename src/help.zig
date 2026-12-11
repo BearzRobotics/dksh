@@ -130,7 +130,9 @@ const Paint = struct {
     fn block(p: Paint, o: *Out, text: []const u8, is_code: bool) void {
         const trimmed = std.mem.trimEnd(u8, text, "\n");
         put(o, "    ", .{});
-        if (is_code) p.code(o, trimmed, "    ") else {
+        // The examples are written with tabs; on the page a tab is four spaces, whatever
+        // the terminal does with a tab after the indent.
+        if (is_code) p.code(o, std.mem.replaceOwned(u8, mem.gpa, trimmed, "\t", "    ") catch trimmed, "    ") else {
             var lines = std.mem.splitScalar(u8, trimmed, '\n');
             var first = true;
             while (lines.next()) |l| {

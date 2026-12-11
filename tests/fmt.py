@@ -100,8 +100,8 @@ for name, text in corpus:
     if comments(text) != comments(out):
         bad_comments += 1
         details.append(f"{name}: comments changed")
-    if "\t" in "".join(l[: len(l) - len(l.lstrip())] for l in out.split("\n")) and "\"\"\"" not in out:
-        details.append(f"{name}: tab in indentation")
+    if " " in "".join(l[: len(l) - len(l.lstrip(" \t"))] for l in out.split("\n")) and "\"\"\"" not in out:
+        details.append(f"{name}: a space in indentation")
     if not out.endswith("\n") and out:
         details.append(f"{name}: no final newline")
 # The examples in docs/style.md are the style: each must be formatted already.
@@ -146,13 +146,14 @@ check(f"shipped scripts ({len(shipped)}) are formatted", r.returncode == 0, r.st
 tmp = tempfile.mkdtemp()
 try:
     messy = "if (x==1)\n{\nprint( 1 )\n}\n"
-    tidy = "if (x == 1) {\n    print(1)\n}\n"
+    tidy = "if (x == 1) {\n\tprint(1)\n}\n"
+    tidy4 = "if (x == 1) {\n    print(1)\n}\n"
     p = os.path.join(tmp, "a.dksh")
     open(p, "w").write(messy)
     r = subprocess.run([DKSH, "fmt", "--check", p], capture_output=True, text=True)
     check("--check names the file and exits 1", r.returncode == 1 and r.stdout.strip() == p and open(p).read() == messy, (r.returncode, r.stdout))
     r = subprocess.run([DKSH, "fmt", "--diff", p], capture_output=True, text=True)
-    check("--diff prints a unified diff and changes nothing", r.returncode == 0 and r.stdout.startswith("--- ") and "\n+    print(1)" in r.stdout and open(p).read() == messy, r.stdout)
+    check("--diff prints a unified diff and changes nothing", r.returncode == 0 and r.stdout.startswith("--- ") and "\n+\tprint(1)" in r.stdout and open(p).read() == messy, r.stdout)
     r = subprocess.run([DKSH, "fmt", p], capture_output=True, text=True)
     check("FILE rewrites it in place and prints nothing", r.returncode == 0 and r.stdout == "" and r.stderr == "" and open(p).read() == tidy, (r.stdout, r.stderr))
     r = subprocess.run([DKSH, "fmt", "--check", p], capture_output=True, text=True)
@@ -167,6 +168,19 @@ try:
 
     r = subprocess.run([DKSH, "fmt", "-"], input=messy, capture_output=True, text=True)
     check("- reads standard input, writes standard output", r.returncode == 0 and r.stdout == tidy)
+
+    r = subprocess.run([DKSH, "fmt", "--indent=4", "-"], input=messy, capture_output=True, text=True)
+    check("--indent=4 indents with four spaces", r.returncode == 0 and r.stdout == tidy4, r.stdout)
+    r = subprocess.run([DKSH, "fmt", "--indent=2", "-"], input=tidy4, capture_output=True, text=True)
+    check("--indent=2 re-indents a formatted file", r.returncode == 0 and r.stdout == "if (x == 1) {\n  print(1)\n}\n", r.stdout)
+    r = subprocess.run([DKSH, "fmt", "--indent=4", "--check", p], capture_output=True, text=True)
+    check("--check follows --indent: a tab file is not formatted for four spaces", r.returncode == 1 and r.stdout.strip() == p, (r.returncode, r.stdout))
+    for bad_width in ("--indent=0", "--indent=9", "--indent=x", "--indent=", "--indent", "--indent=tab", "--indent=-1"):
+        r = subprocess.run([DKSH, "fmt", bad_width, "-"], input=messy, capture_output=True, text=True)
+        check(f"{bad_width} is refused with a clear message", r.returncode == 2 and "1 to 8" in r.stderr and "help:" in r.stderr, r.stderr)
+    # a tab or spaces inside a string or a command stay as written
+    rc, out, _ = fmt("if (x) {\n  var s = \"a\tb   c\"\n  echo  a\tb\n}\n")
+    check("tabs and spaces inside strings and commands stay", rc == 0 and out == "if (x) {\n\tvar s = \"a\tb   c\"\n\techo  a\tb\n}\n", repr(out))
 
     bad = os.path.join(tmp, "bad.dksh")
     open(bad, "w").write("if (x) {\n")

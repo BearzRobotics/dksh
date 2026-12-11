@@ -12,8 +12,8 @@ print(a == b, a != b)
 var deep = []
 var other = []
 for (i in 0..100000) {
-    deep = [deep]
-    other = [other]
+	deep = [deep]
+	other = [other]
 }
 print(deep == other, len(str(deep)) < 500)
 try { json.stringify(a) } catch (e) { print(e.message) }

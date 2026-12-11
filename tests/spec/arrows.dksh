@@ -11,7 +11,7 @@ print(many(1, 2, 3))
 print([1, 2, 3, 4] |> where(n => n % 2 == 0) |> map(n => n * n))
 var by = 3
 print(map([1, 2], n =>
-    n * by))
+	n * by))
 var curry = a => b => a - b
 print(curry(10)(3))
 print([5] |> (v => v))

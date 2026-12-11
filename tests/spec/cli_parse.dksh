@@ -1,11 +1,11 @@
 # cli.parse, given its own argument lists here.
 var spec = {
-    days: {short: "n", default: 7, help: "age in days"},
-    dryRun: {default: false, help: "change nothing"},
-    verbose: {short: "v", default: false},
-    out: {short: "o", help: "where to write"},
-    exclude: {short: "x", type: "list", help: "skip a name"},
-    since: {type: "datetime"},
+	days: {short: "n", default: 7, help: "age in days"},
+	dryRun: {default: false, help: "change nothing"},
+	verbose: {short: "v", default: false},
+	out: {short: "o", help: "where to write"},
+	exclude: {short: "x", type: "list", help: "skip a name"},
+	since: {type: "datetime"},
 }
 fn run(a) { return cli.parse(spec, {args: a, name: "tool", about: "Remove old files."}) }
 print(run([]))
@@ -13,7 +13,7 @@ print(run(["-n", "3", "--dry-run", "a", "b"]))
 print(run(["-vdn5", "-ox", "--exclude", "a", "-xb", "--", "-v", "--help"]))
 print(run(["--days=9", "--since", "2026-01-01", "-5", "-", "--debug"]))
 for (bad in [["--bogus"], ["-n"], ["-n", "abc"], ["--verbose=maybe"], ["-q"]]) {
-    try { subshell { run(bad) } } catch (e) { print(e.message) }
+	try { subshell { run(bad) } } catch (e) { print(e.message) }
 }
 try { cli.parse({x: {short: "d"}}) } catch (e) { print(e.message) }
 try { cli.parse({debug: {}}) } catch (e) { print(e.message) }

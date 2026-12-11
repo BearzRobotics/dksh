@@ -7,17 +7,17 @@
 # and a console or display manager login often hands over only /usr/bin:/bin).
 # Empty entries, which mean the current directory, are dropped.
 fn completePath(path) {
-    var dirs = []
-    for (d in split(path, ":")) {
-        if (d != "") { push(dirs, d) }
-    }
-    for (d in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]) {
-        if (!(d in dirs)) { push(dirs, d) }
-    }
-    return join(dirs, ":")
+	var dirs = []
+	for (d in split(path, ":")) {
+		if (d != "") { push(dirs, d) }
+	}
+	for (d in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]) {
+		if (!(d in dirs)) { push(dirs, d) }
+	}
+	return join(dirs, ":")
 }
 env.PATH = completePath(env.PATH orelse "")
 if (!("EDITOR" in env)) {
-    env.EDITOR = "vi"
+	env.EDITOR = "vi"
 }
 umask 022

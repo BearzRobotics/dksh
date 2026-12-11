@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking: the formatter and the style now use tabs.** `dksh fmt` indents with one tab per level (it wrote four spaces before), and every script, example, document and test we ship is formatted that way. `dksh fmt --indent=N` (N from 1 to 8) writes N spaces per level instead; there is no other option, and `--check` and `--diff` follow it. Commands, strings and comments are still left as written, so a tab or spaces inside them stay. The language server formats with a tab, or with `tabSize` spaces when the editor asks for `insertSpaces`; the VS Code extension, the Vim filetype plugin (`noexpandtab`, tab stop 4) and a new `.editorconfig` set tabs for `*.dksh`. In an error message a tab in the source line is shown as four spaces, under the line as well, so the caret stays on its column; the column in `file:line:col` counts a tab as one, so the column of an error in indented code is smaller than it was (`3:2` for a statement one tab in, where `3:5` was four spaces in). Help examples are shown with four spaces per tab. Scripts indented with spaces keep working; run `dksh fmt` to convert them.
+
 ## 0.8.0
 
 Debugging and tracing for people, editors and programs; Ziggy; a VS Code extension; completion in the language server. No breaking changes. The first four entries below are the features, the rest the details.

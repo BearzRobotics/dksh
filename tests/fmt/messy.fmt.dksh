@@ -7,45 +7,45 @@ var names = ["a", "b", "c"]
 var table = {x: 1, y: 2, z: 3}
 var empty = {}
 fn add(a, b = 2, ...rest) {
-    return a + b
+	return a + b
 }
 fn greet(name) {
-    # indented comment inside
-    print("hello ${ name }!   and $name", name)   # trailing   comment
+	# indented comment inside
+	print("hello ${ name }!   and $name", name)   # trailing   comment
 
-    if (name == null || name == "") { return } else if (name =~ "^x") {
-        print("x")
-    } else {
-        print(name)
-    }
+	if (name == null || name == "") { return } else if (name =~ "^x") {
+		print("x")
+	} else {
+		print(name)
+	}
 }
 class Point {
-    var x = 0
-    fn move(dx) { self.x += dx; return self }
+	var x = 0
+	fn move(dx) { self.x += dx; return self }
 }
 for (i in 0..LIMIT) {
-    if (i % 2 == 0) { continue }
-    print(i)
+	if (i % 2 == 0) { continue }
+	print(i)
 }
 outer: for (a in names) {
-    for (b in names) {
-        if (a == b) { continue :outer }
-        if (a == "z") { break :outer }
-    }
+	for (b in names) {
+		if (a == b) { continue :outer }
+		if (a == "z") { break :outer }
+	}
 }
 var big = [
-    1,
-    2,
-    3,
+	1,
+	2,
+	3,
 ]
 var call = add(1,
-    2)
+	2)
 var t = a > b ? a : b
 var neg = -x + -(y * 2) - !z
 var parts = names
-    |> where(fn(n) { return n != "b" })
-    |> map(n => n + "!")
-    |> len()
+	|> where(fn(n) { return n != "b" })
+	|> map(n => n + "!")
+	|> len()
 ls   -la   |  grep   foo  >  out.txt   &&   echo   done
 echo   "keep   this   spacing"    # and this
 cat <<< """
@@ -54,20 +54,20 @@ cat <<< """
   """
 if (status(test -d /tmp) == 0) { print("tmp") }
 try {
-    risky()
+	risky()
 } catch (e: Error) {
-    print(e.message)
+	print(e.message)
 } finally { cleanup() }
 var f = (a, b) => { return a + b }
 var s = switch (n) {
-    1 => "one",
-    2..5 => "few",
-    else => "many",
+	1 => "one",
+	2..5 => "few",
+	else => "many",
 }
 while (i < 10) { i++ }
 defer { cd / }
 var long = foo(aaaa, bbbb) \
-    + 1
+	+ 1
 
 print(1)
 print("tab\x09 and \x41")

@@ -1,0 +1,7 @@
+# A tab in the line is shown as four spaces, in the source line and under it, so the caret stays on the column.
+fn f() {
+	if (true) {
+		var x = 1 + missing
+	}
+}
+f()

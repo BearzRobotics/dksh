@@ -265,11 +265,18 @@ def hostile():
 
 def formatting():
     """textDocument/formatting gives one edit over the whole document, the same as `dksh fmt`."""
-    def fmt_request(id, uri=URI):
-        return message("textDocument/formatting", {"textDocument": {"uri": uri}, "options": {"tabSize": 4, "insertSpaces": True}}, id)
+    def fmt_request(id, uri=URI, options=None):
+        return message("textDocument/formatting", {"textDocument": {"uri": uri}, "options": options or {"tabSize": 4, "insertSpaces": False}}, id)
 
     messy = "if (x==1)\n{\nprint( 1 )\n}\n"
-    tidy = "if (x == 1) {\n    print(1)\n}\n"
+    tidy = "if (x == 1) {\n\tprint(1)\n}\n"
+    # the editor's setting decides: spaces for insertSpaces, its tab size, else a tab
+    r, _ = ask(messy, fmt_request(1, options={"tabSize": 2, "insertSpaces": True}))
+    check("formatting: insertSpaces gives tabSize spaces", r[1] and r[1][0]["newText"] == "if (x == 1) {\n  print(1)\n}\n", r[1])
+    r, _ = ask(messy, fmt_request(1, options={"tabSize": 8, "insertSpaces": False}))
+    check("formatting: no insertSpaces gives a tab", r[1] and r[1][0]["newText"] == tidy, r[1])
+    r, _ = ask(messy, message("textDocument/formatting", {"textDocument": {"uri": URI}, "options": {}}, 1))
+    check("formatting: no options gives a tab", r[1] and r[1][0]["newText"] == tidy, r[1])
     r, _ = ask(messy, fmt_request(1))
     edits = r[1]
     check("formatting: one edit", isinstance(edits, list) and len(edits) == 1, edits)

@@ -4,7 +4,7 @@ print(math.hex(175), math.oct(175), math.bin(175), math.bin(-1, 8), math.hex(-17
 var r = math.random(10)
 print(r >= 0 && r < 10, math.random(5, 6), math.random() < 1)
 for (bad in [() => math.bin(256, 8), () => math.hex(1, 65), () => math.min([]), () => math.random(0), () => math.floor("1")]) {
-    try { bad() } catch (e) { print(e.message) }
+	try { bad() } catch (e) { print(e.message) }
 }
 var a = [1, 2, 3]
 insert(a, 0, 0); insert(a, len(a), 4); insert(a, -1, 9)

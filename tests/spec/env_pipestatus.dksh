@@ -42,7 +42,7 @@ print(pipeStatus())
 true
 print(pipeStatus())
 try { sh -c 'exit 4' | cat | sh -c 'exit 5' } catch (e) {
-    print(e.status, pipeStatus())
+	print(e.status, pipeStatus())
 }
 fn clean() { defer { true | true }; false | true || true; error("x") }
 try { clean() } catch (e) { }

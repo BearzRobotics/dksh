@@ -19,7 +19,7 @@ write()
 write("${n}\n")
 
 fn bad(f) {
-    try { print(f()) } catch (e) { print(e.message) }
+	try { print(f()) } catch (e) { print(e.message) }
 }
 var text = "t"
 var half = 0.5

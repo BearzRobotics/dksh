@@ -18,20 +18,20 @@
 # ui.hit(rect, x, y): is the cell (x, y) inside the rect {x, y, width,
 # height}? A null rect is the whole screen.
 fn uiHit(rect, x, y) {
-    if (rect == null) { return true }
-    return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
+	if (rect == null) { return true }
+	return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
 }
 
 # ui.rowAt(rect, scroll, x, y): which item of a list drawn in `rect` from item
 # `scroll` is under the cell (x, y); null when the cell is outside the rect.
 # The caller checks that the item exists.
 fn uiRowAt(rect, scroll, x, y) {
-    if (!uiHit(rect, x, y)) { return null }
-    return scroll + y - rect.y
+	if (!uiHit(rect, x, y)) { return null }
+	return scroll + y - rect.y
 }
 
 fn isMouse(event) {
-    return type(event) == "map" && event.type == "mouse"
+	return type(event) == "map" && event.type == "mouse"
 }
 
 # ui.clicks({interval}): counts clicks in a row. `feed(event)` takes each
@@ -42,23 +42,23 @@ fn isMouse(event) {
 #   var clicks = ui.clicks()
 #   if (clicks.feed(event) == 2) { open(item) }
 fn uiClicks(settings = {}) {
-    checkKeys("ui.clicks", settings, ["interval"])
-    var interval = settings.interval orelse 0.4
-    if (type(interval) != "int" && type(interval) != "float") {
-        error("ui.clicks: the interval is a number of seconds, got ${type(interval)}")
-    }
-    var last = {at: null, x: -1, y: -1, count: 0}
-    fn feed(event) {
-        if (!isMouse(event) || event.action != "press" || event.button != "left") { return null }
-        var now = time.now()
-        var again = last.at != null && now - last.at <= interval && event.x == last.x && event.y == last.y
-        last.count = again ? last.count + 1 : 1
-        last.at = now
-        last.x = event.x
-        last.y = event.y
-        return last.count
-    }
-    return {feed: feed}
+	checkKeys("ui.clicks", settings, ["interval"])
+	var interval = settings.interval orelse 0.4
+	if (type(interval) != "int" && type(interval) != "float") {
+		error("ui.clicks: the interval is a number of seconds, got ${type(interval)}")
+	}
+	var last = {at: null, x: -1, y: -1, count: 0}
+	fn feed(event) {
+		if (!isMouse(event) || event.action != "press" || event.button != "left") { return null }
+		var now = time.now()
+		var again = last.at != null && now - last.at <= interval && event.x == last.x && event.y == last.y
+		last.count = again ? last.count + 1 : 1
+		last.at = now
+		last.x = event.x
+		last.y = event.y
+		return last.count
+	}
+	return {feed: feed}
 }
 
 # ui.drag(): follows a drag with the left button. `feed(event)` answers null
@@ -69,25 +69,25 @@ fn uiClicks(settings = {}) {
 # where (fromX, fromY) is where the button went down and dx, dy are the
 # distance from there. The terminal must report drags (term.mouse(true) does).
 fn uiDrag() {
-    var from = null
-    fn shape(state, event) {
-        return {state: state, x: event.x, y: event.y, fromX: from.x, fromY: from.y,
-            dx: event.x - from.x, dy: event.y - from.y}
-    }
-    fn feed(event) {
-        if (!isMouse(event) || event.button != "left") { return null }
-        if (event.action == "press") {
-            from = {x: event.x, y: event.y}
-            return shape("start", event)
-        }
-        if (from == null) { return null }
-        if (event.action == "drag") { return shape("move", event) }
-        if (event.action == "release") {
-            var done = shape("end", event)
-            from = null
-            return done
-        }
-        return null
-    }
-    return {feed: feed}
+	var from = null
+	fn shape(state, event) {
+		return {state: state, x: event.x, y: event.y, fromX: from.x, fromY: from.y,
+			dx: event.x - from.x, dy: event.y - from.y}
+	}
+	fn feed(event) {
+		if (!isMouse(event) || event.button != "left") { return null }
+		if (event.action == "press") {
+			from = {x: event.x, y: event.y}
+			return shape("start", event)
+		}
+		if (from == null) { return null }
+		if (event.action == "drag") { return shape("move", event) }
+		if (event.action == "release") {
+			var done = shape("end", event)
+			from = null
+			return done
+		}
+		return null
+	}
+	return {feed: feed}
 }

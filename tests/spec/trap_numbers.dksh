@@ -1,8 +1,8 @@
 var seen = []
 for (s in [15, "15", "TERM", "SIGTERM"]) {
-    trap(s, fn(sig) { push(seen, sig) })
-    kill(sys.pid(), 15)
-    trap(s)
+	trap(s, fn(sig) { push(seen, sig) })
+	kill(sys.pid(), 15)
+	trap(s)
 }
 print(seen)
 trap(10, fn(sig) { print("usr1 via 10:", sig) })
@@ -10,5 +10,5 @@ kill(sys.pid(), "USR1")
 kill(sys.pid(), 10)
 trap(10)
 for (bad in [9, 19, 0, 99, "NOPE", 1.5]) {
-    try { trap(bad, fn(sig) { }) } catch (e) { print(e.message) }
+	try { trap(bad, fn(sig) { }) } catch (e) { print(e.message) }
 }

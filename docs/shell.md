@@ -62,7 +62,7 @@ the source and listed by `tests/docs.py`.
 | `--postmortem FILE` | look at a crash dump with the debugger's commands; nothing runs |
 | `--explain CODE` | explain an error code such as `E0001` |
 | `--lsp` | serve editors (see [Editors](#editors)) |
-| `fmt [--check \| --diff] FILE...` | not an option but a command of `dksh`: format scripts (see [Formatting](#formatting-scripts)) |
+| `fmt [--indent=N] [--check \| --diff] FILE...` | not an option but a command of `dksh`: format scripts (see [Formatting](#formatting-scripts)) |
 | `--flowchart[=svg]` | draw the control flow instead of running (see [Flowcharts](#flowcharts)); `--function=NAME` for one function; with `svg`, `--ratio=W:H`, `--columns=N` and `--calls=on\|off\|numbers` |
 | `--tree` | like `--dump-ast`, but drawn as an ASCII tree (`\|--`, `` `-- ``), with `[line:col]` on statements |
 | `-v`, `--version` | print the version |
@@ -146,9 +146,9 @@ env.PATH = "${env.HOME}/bin:${env.PATH}"
 fn ll(dir = ".") { ls -la $dir }
 fn mkcd(dir) { mkdir -p $dir; cd $dir }
 fn up(n = 1) {
-    var p = ""
-    for (var i = 0; i < n; i++) { p = p + "../" }
-    cd $p
+	var p = ""
+	for (var i = 0; i < n; i++) { p = p + "../" }
+	cd $p
 }
 
 fn prompt() { return "${path.short(cwd())} > " }
@@ -166,7 +166,7 @@ only when `NO_COLOR` is unset and `ls` cannot give records:
 ```dksh skip=startup-file
 var ls = null
 if (env.NO_COLOR == null && !("--json" in capture(command ls --help).out)) {
-    ls = fn(...args) { command ls --color=auto @args }
+	ls = fn(...args) { command ls --color=auto @args }
 }
 ```
 
@@ -224,7 +224,7 @@ To add to a hook instead of replacing it, give yours a suffix; the system's
 
 ```dksh skip=startup-file
 fn precmd_50_timer() {
-    if (started != null) { printErr("took ${time.now() - started}s"); started = null }
+	if (started != null) { printErr("took ${time.now() - started}s"); started = null }
 }
 ```
 
@@ -323,9 +323,9 @@ escapes:
 
 ```dksh
 fn prompt() {
-    var branch = $(git branch --show-current 2>/dev/null)
-    var tag = branch == "" ? "" : " (${branch})"
-    return term.expandPrompt('\[\e[36m\]\w\[\e[0m\]') + tag + " > "
+	var branch = $(git branch --show-current 2>/dev/null)
+	var tag = branch == "" ? "" : " (${branch})"
+	return term.expandPrompt('\[\e[36m\]\w\[\e[0m\]') + tag + " > "
 }
 ```
 
@@ -342,7 +342,7 @@ the prompt shows:
 
 ```dksh
 fn precmd() {
-    write("\e]0;${path.short(cwd())}\e\\")          # terminal title (OSC 0, ST-terminated)
+	write("\e]0;${path.short(cwd())}\e\\")          # terminal title (OSC 0, ST-terminated)
 }
 ```
 
@@ -357,11 +357,11 @@ command still runs. Together with `precmd` it makes timing a command easy:
 var started = null
 fn preexec(cmd) { started = time.now() }
 fn precmd() {
-    if (started != null) {
-        var secs = time.now() - started
-        started = null
-        if (secs > 2.0) { printErr("took ${secs:.1f}s") }
-    }
+	if (started != null) {
+		var secs = time.now() - started
+		started = null
+		if (secs > 2.0) { printErr("took ${secs:.1f}s") }
+	}
 }
 ```
 
@@ -554,9 +554,9 @@ marked one, Escape leaves the line as it was, and typing on takes it and goes on
 
 ```dksh
 fn complete_deploy(words, word) {
-    if (len(words) == 1) { return ["staging", "production", "preview"] }
-    if (words[1] == "staging") { return ["--dry-run", "--force"] }
-    return null
+	if (len(words) == 1) { return ["staging", "production", "preview"] }
+	if (words[1] == "staging") { return ["--dry-run", "--force"] }
+	return null
 }
 # Now:  deploy st<Tab>  ->  deploy staging
 #       deploy staging -<Tab><Tab>  lists --dry-run --force
@@ -949,8 +949,8 @@ normally:
 fn double(n) { return n * 2 }
 
 test "doubles" {
-    assert(double(2) == 4)
-    assert(double(0) == 0, "zero stays zero")
+	assert(double(2) == 4)
+	assert(double(0) == 0, "zero stays zero")
 }
 
 echo "this runs only without --test"
@@ -988,16 +988,16 @@ A worked session. This script should print 20, and prints 16:
 ```dksh
 # average.dksh
 fn total(numbers) {
-    var sum = 0
-    for (i in 1..len(numbers)) {
-        sum += numbers[i]
-    }
-    return sum
+	var sum = 0
+	for (i in 1..len(numbers)) {
+		sum += numbers[i]
+	}
+	return sum
 }
 
 fn average(numbers) {
-    var t = total(numbers)
-    return t / len(numbers)
+	var t = total(numbers)
+	return t / len(numbers)
 }
 
 print(average([10, 20, 30]))
@@ -1343,10 +1343,10 @@ measured, the shell's own scripts are not.
 
 ```dksh file=cover.dksh
 fn sign(n) {
-    if (n < 0) {
-        return -1
-    }
-    return 1
+	if (n < 0) {
+		return -1
+	}
+	return 1
 }
 
 print(sign(5))
@@ -1401,10 +1401,10 @@ block. `--flowchart=svg` writes the same charts as one SVG picture, and
 ```dksh
 # deploy.dksh
 fn deploy(dir) {
-    if (!isDir(dir)) {
-        error("missing ${dir}")
-    }
-    cp -r $dir /srv
+	if (!isDir(dir)) {
+		error("missing ${dir}")
+	}
+	cp -r $dir /srv
 }
 ```
 
@@ -1536,8 +1536,8 @@ stable; they are for debugging the language itself.
 
 ## Formatting scripts
 
-`dksh fmt script.dksh` rewrites a script in the dksh style: four-space
-indentation, the opening brace on the line of what opens it, one space around
+`dksh fmt script.dksh` rewrites a script in the dksh style: indentation with
+one tab per level (`--indent=4` writes four spaces instead), the opening brace on the line of what opens it, one space around
 binary operators, no trailing space. It changes layout only. **Commands,
 strings and comments are left exactly as you wrote them**, and so are your line
 breaks, so formatting an existing script changes little.
@@ -1570,15 +1570,16 @@ dksh fmt --diff messy.dksh
 -return "many"   # keep this
 -}
 +fn pick(x) {
-+    if (x == 1) { return "one" } else {
-+        return "many"   # keep this
-+    }
++	if (x == 1) { return "one" } else {
++		return "many"   # keep this
++	}
  }
  ls   -la  |  grep  x   > out.txt
 ```
 
 `dksh fmt FILE...` rewrites the files and prints nothing. `dksh fmt -` filters
-standard input to standard output. `--check` changes nothing and names the files
+standard input to standard output. `--indent=N` (1 to 8) indents with N spaces per
+level instead of a tab. `--check` changes nothing and names the files
 that would change (exit status 1), for a build; `--diff` prints what would
 change. A syntax error exits 2 and leaves the file alone. The rules, the exit
 statuses and editor setup are in [The dksh style](style.md).
@@ -1755,14 +1756,14 @@ When the terminal hangs up, dksh sends SIGHUP to its jobs and exits.
 ```dksh
 # /etc/dksh/profile.dksh
 fn completePath(path) {
-    var dirs = []
-    for (d in split(path, ":")) {
-        if (d != "") { push(dirs, d) }
-    }
-    for (d in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]) {
-        if (!(d in dirs)) { push(dirs, d) }
-    }
-    return join(dirs, ":")
+	var dirs = []
+	for (d in split(path, ":")) {
+		if (d != "") { push(dirs, d) }
+	}
+	for (d in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]) {
+		if (!(d in dirs)) { push(dirs, d) }
+	}
+	return join(dirs, ":")
 }
 env.PATH = completePath(env.PATH orelse "")
 umask 022

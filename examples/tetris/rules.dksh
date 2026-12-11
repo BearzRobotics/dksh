@@ -17,31 +17,31 @@ pub const NAMES = ["I", "J", "L", "O", "S", "T", "Z"]
 # The shapes in their first position, as cells of a box (4 by 4 for I and O,
 # otherwise 3 by 3).
 const FIRST = [
-    [[0, 1], [1, 1], [2, 1], [3, 1]],
-    [[0, 0], [0, 1], [1, 1], [2, 1]],
-    [[2, 0], [0, 1], [1, 1], [2, 1]],
-    [[1, 0], [2, 0], [1, 1], [2, 1]],
-    [[1, 0], [2, 0], [0, 1], [1, 1]],
-    [[1, 0], [0, 1], [1, 1], [2, 1]],
-    [[0, 0], [1, 0], [1, 1], [2, 1]],
+	[[0, 1], [1, 1], [2, 1], [3, 1]],
+	[[0, 0], [0, 1], [1, 1], [2, 1]],
+	[[2, 0], [0, 1], [1, 1], [2, 1]],
+	[[1, 0], [2, 0], [1, 1], [2, 1]],
+	[[1, 0], [2, 0], [0, 1], [1, 1]],
+	[[1, 0], [0, 1], [1, 1], [2, 1]],
+	[[0, 0], [1, 0], [1, 1], [2, 1]],
 ]
 
 fn boxSize(kind) { return kind == 0 || kind == 3 ? 4 : 3 }
 
 # All four turns of every piece: SHAPES[kind][turn] is a list of [x, y].
 fn buildShapes() {
-    var all = []
-    for (kind in 0..7) {
-        var n = boxSize(kind)
-        var turns = [FIRST[kind]]
-        for (t in 1..4) {
-            var next = []
-            for (cell in turns[t - 1]) { push(next, [n - 1 - cell[1], cell[0]]) }
-            push(turns, next)
-        }
-        push(all, turns)
-    }
-    return all
+	var all = []
+	for (kind in 0..7) {
+		var n = boxSize(kind)
+		var turns = [FIRST[kind]]
+		for (t in 1..4) {
+			var next = []
+			for (cell in turns[t - 1]) { push(next, [n - 1 - cell[1], cell[0]]) }
+			push(turns, next)
+		}
+		push(all, turns)
+	}
+	return all
 }
 pub const SHAPES = buildShapes()
 
@@ -49,420 +49,420 @@ pub const SHAPES = buildShapes()
 # order when turning from one position to the next. Index: turn * 2, plus 1
 # for a turn back (counter-clockwise from the position after).
 const KICKS_JLSTZ = [
-    [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],   # 0 -> 1
-    [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],       # 1 -> 0
-    [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],       # 1 -> 2
-    [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],   # 2 -> 1
-    [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],      # 2 -> 3
-    [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],    # 3 -> 2
-    [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],    # 3 -> 0
-    [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],      # 0 -> 3
+	[[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],   # 0 -> 1
+	[[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],       # 1 -> 0
+	[[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],       # 1 -> 2
+	[[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],   # 2 -> 1
+	[[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],      # 2 -> 3
+	[[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],    # 3 -> 2
+	[[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],    # 3 -> 0
+	[[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],      # 0 -> 3
 ]
 const KICKS_I = [
-    [[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
-    [[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
-    [[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
-    [[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
-    [[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
-    [[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
-    [[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
-    [[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
+	[[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
+	[[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
+	[[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
+	[[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
+	[[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
+	[[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
+	[[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
+	[[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
 ]
 
 # Which row of the table a turn uses: from turn `from` clockwise or back.
 fn kickRow(from, clockwise) {
-    if (clockwise) { return from * 2 }
-    # counter-clockwise from `from` is the clockwise table entry reversed:
-    # 1 -> 0, 2 -> 1, 3 -> 2, 0 -> 3.
-    return from == 0 ? 7 : from * 2 - 1
+	if (clockwise) { return from * 2 }
+	# counter-clockwise from `from` is the clockwise table entry reversed:
+	# 1 -> 0, 2 -> 1, 3 -> 2, 0 -> 3.
+	return from == 0 ? 7 : from * 2 - 1
 }
 
 pub fn emptyRow() {
-    var row = []
-    for (x in 0..WIDTH) { push(row, 0) }
-    return row
+	var row = []
+	for (x in 0..WIDTH) { push(row, 0) }
+	return row
 }
 
 # A random number below n from the game's own generator, so that a seed gives
 # the same game every time.
 pub fn random(g, n) {
-    g.seed = (g.seed * 1103515245 + 12345) % 2147483648
-    return (g.seed / 256) % n
+	g.seed = (g.seed * 1103515245 + 12345) % 2147483648
+	return (g.seed / 256) % n
 }
 
 # Seven pieces in random order (Fisher-Yates), added to the queue.
 fn refill(g) {
-    var bag = [0, 1, 2, 3, 4, 5, 6]
-    for (i in 0..6) {
-        var j = i + random(g, 7 - i)
-        var tmp = bag[i]
-        bag[i] = bag[j]
-        bag[j] = tmp
-    }
-    for (kind in bag) { push(g.queue, kind) }
+	var bag = [0, 1, 2, 3, 4, 5, 6]
+	for (i in 0..6) {
+		var j = i + random(g, 7 - i)
+		var tmp = bag[i]
+		bag[i] = bag[j]
+		bag[j] = tmp
+	}
+	for (kind in bag) { push(g.queue, kind) }
 }
 
 # The delay between steps down, in seconds: 0.8 at level 1, shorter with each
 # level, as in the guideline ((0.8 - 0.007 * (level - 1)) ^ (level - 1)).
 pub fn gravityDelay(level) {
-    var base = 0.8 - 0.007 * (level - 1)
-    var delay = 1.0
-    for (i in 1..level) { delay = delay * base }
-    return delay
+	var base = 0.8 - 0.007 * (level - 1)
+	var delay = 1.0
+	for (i in 1..level) { delay = delay * base }
+	return delay
 }
 
 pub fn newGame(seed, startLevel = 1) {
-    var g = {
-        seed: seed % 2147483648,
-        board: [],
-        queue: [],
-        piece: null,
-        hold: null,
-        canHold: true,
-        score: 0,
-        lines: 0,
-        level: startLevel,
-        startLevel: startLevel,
-        over: false,
-        pieces: 0,
-        lastClear: 0,
-    }
-    for (y in 0..HEIGHT) { push(g.board, emptyRow()) }
-    refill(g)
-    spawn(g)
-    return g
+	var g = {
+		seed: seed % 2147483648,
+		board: [],
+		queue: [],
+		piece: null,
+		hold: null,
+		canHold: true,
+		score: 0,
+		lines: 0,
+		level: startLevel,
+		startLevel: startLevel,
+		over: false,
+		pieces: 0,
+		lastClear: 0,
+	}
+	for (y in 0..HEIGHT) { push(g.board, emptyRow()) }
+	refill(g)
+	spawn(g)
+	return g
 }
 
 # The cells a piece covers, as [x, y] on the board.
 pub fn cellsOf(kind, turn, x, y) {
-    var out = []
-    for (c in SHAPES[kind][turn]) { push(out, [x + c[0], y + c[1]]) }
-    return out
+	var out = []
+	for (c in SHAPES[kind][turn]) { push(out, [x + c[0], y + c[1]]) }
+	return out
 }
 
 pub fn fits(g, kind, turn, x, y) {
-    for (c in SHAPES[kind][turn]) {
-        var cx = x + c[0]
-        var cy = y + c[1]
-        if (cx < 0 || cx >= WIDTH || cy >= HEIGHT) { return false }
-        if (cy >= 0 && g.board[cy][cx] != 0) { return false }
-    }
-    return true
+	for (c in SHAPES[kind][turn]) {
+		var cx = x + c[0]
+		var cy = y + c[1]
+		if (cx < 0 || cx >= WIDTH || cy >= HEIGHT) { return false }
+		if (cy >= 0 && g.board[cy][cx] != 0) { return false }
+	}
+	return true
 }
 
 # Bring in the next piece at the top. The game is over if there is no room.
 pub fn spawn(g) {
-    if (len(g.queue) < 7) { refill(g) }
-    var kind = remove(g.queue, 0)
-    g.piece = {kind: kind, turn: 0, x: SPAWN_X, y: SPAWN_Y}
-    g.canHold = true
-    g.pieces += 1
-    if (!fits(g, kind, 0, SPAWN_X, SPAWN_Y)) { g.over = true }
+	if (len(g.queue) < 7) { refill(g) }
+	var kind = remove(g.queue, 0)
+	g.piece = {kind: kind, turn: 0, x: SPAWN_X, y: SPAWN_Y}
+	g.canHold = true
+	g.pieces += 1
+	if (!fits(g, kind, 0, SPAWN_X, SPAWN_Y)) { g.over = true }
 }
 
 pub fn move(g, dx, dy) {
-    var p = g.piece
-    if (p == null || !fits(g, p.kind, p.turn, p.x + dx, p.y + dy)) { return false }
-    p.x += dx
-    p.y += dy
-    return true
+	var p = g.piece
+	if (p == null || !fits(g, p.kind, p.turn, p.x + dx, p.y + dy)) { return false }
+	p.x += dx
+	p.y += dy
+	return true
 }
 
 # Turn the piece, trying the kicks in order. `clockwise` is true or false.
 pub fn rotate(g, clockwise) {
-    var p = g.piece
-    if (p == null || p.kind == 3) { return false }
-    var to = clockwise ? (p.turn + 1) % 4 : (p.turn + 3) % 4
-    var table = p.kind == 0 ? KICKS_I : KICKS_JLSTZ
-    var row = table[kickRow(p.turn, clockwise)]
-    for (k in row) {
-        var dx = k[0]
-        var dy = -k[1]
-        if (fits(g, p.kind, to, p.x + dx, p.y + dy)) {
-            p.turn = to
-            p.x += dx
-            p.y += dy
-            return true
-        }
-    }
-    return false
+	var p = g.piece
+	if (p == null || p.kind == 3) { return false }
+	var to = clockwise ? (p.turn + 1) % 4 : (p.turn + 3) % 4
+	var table = p.kind == 0 ? KICKS_I : KICKS_JLSTZ
+	var row = table[kickRow(p.turn, clockwise)]
+	for (k in row) {
+		var dx = k[0]
+		var dy = -k[1]
+		if (fits(g, p.kind, to, p.x + dx, p.y + dy)) {
+			p.turn = to
+			p.x += dx
+			p.y += dy
+			return true
+		}
+	}
+	return false
 }
 
 # How far the piece can fall from where it is.
 pub fn dropDistance(g) {
-    var p = g.piece
-    var d = 0
-    while (fits(g, p.kind, p.turn, p.x, p.y + d + 1)) { d += 1 }
-    return d
+	var p = g.piece
+	var d = 0
+	while (fits(g, p.kind, p.turn, p.x, p.y + d + 1)) { d += 1 }
+	return d
 }
 
 pub fn touchingFloor(g) {
-    var p = g.piece
-    return p != null && !fits(g, p.kind, p.turn, p.x, p.y + 1)
+	var p = g.piece
+	return p != null && !fits(g, p.kind, p.turn, p.x, p.y + 1)
 }
 
 # Swap with the held piece, once per piece. False when not allowed.
 pub fn holdPiece(g) {
-    if (!g.canHold || g.piece == null) { return false }
-    var kind = g.piece.kind
-    if (g.hold == null) {
-        g.hold = kind
-        spawn(g)
-    } else {
-        var other = g.hold
-        g.hold = kind
-        g.piece = {kind: other, turn: 0, x: SPAWN_X, y: SPAWN_Y}
-        g.pieces += 1
-        if (!fits(g, other, 0, SPAWN_X, SPAWN_Y)) { g.over = true }
-    }
-    g.canHold = false
-    return true
+	if (!g.canHold || g.piece == null) { return false }
+	var kind = g.piece.kind
+	if (g.hold == null) {
+		g.hold = kind
+		spawn(g)
+	} else {
+		var other = g.hold
+		g.hold = kind
+		g.piece = {kind: other, turn: 0, x: SPAWN_X, y: SPAWN_Y}
+		g.pieces += 1
+		if (!fits(g, other, 0, SPAWN_X, SPAWN_Y)) { g.over = true }
+	}
+	g.canHold = false
+	return true
 }
 
 # Write the piece into the board. The piece is gone afterwards.
 pub fn lockPiece(g) {
-    var p = g.piece
-    for (c in cellsOf(p.kind, p.turn, p.x, p.y)) {
-        if (c[1] >= 0) { g.board[c[1]][c[0]] = p.kind + 1 }
-    }
-    g.piece = null
+	var p = g.piece
+	for (c in cellsOf(p.kind, p.turn, p.x, p.y)) {
+		if (c[1] >= 0) { g.board[c[1]][c[0]] = p.kind + 1 }
+	}
+	g.piece = null
 }
 
 # The numbers of the rows that are full, top to bottom.
 pub fn fullRows(g) {
-    var rows = []
-    for (y in 0..HEIGHT) {
-        var full = true
-        for (x in 0..WIDTH) {
-            if (g.board[y][x] == 0) { full = false; break }
-        }
-        if (full) { push(rows, y) }
-    }
-    return rows
+	var rows = []
+	for (y in 0..HEIGHT) {
+		var full = true
+		for (x in 0..WIDTH) {
+			if (g.board[y][x] == 0) { full = false; break }
+		}
+		if (full) { push(rows, y) }
+	}
+	return rows
 }
 
 const POINTS = [0, 100, 300, 500, 800]
 
 # Remove the full rows, add the score and move up a level every ten lines.
 pub fn removeRows(g, rows) {
-    for (y in rows) {
-        remove(g.board, y)
-        insert(g.board, 0, emptyRow())
-    }
-    var n = len(rows)
-    g.lastClear = n
-    g.lines += n
-    g.score += POINTS[math.min(n, 4)] * g.level
-    g.level = math.max(g.startLevel, g.lines / 10 + 1)
+	for (y in rows) {
+		remove(g.board, y)
+		insert(g.board, 0, emptyRow())
+	}
+	var n = len(rows)
+	g.lastClear = n
+	g.lines += n
+	g.score += POINTS[math.min(n, 4)] * g.level
+	g.level = math.max(g.startLevel, g.lines / 10 + 1)
 }
 
 # Lock the piece, clear what is full and bring in the next piece: what the
 # game does after a piece lands. Returns the number of lines cleared.
 pub fn land(g) {
-    lockPiece(g)
-    var rows = fullRows(g)
-    removeRows(g, rows)
-    spawn(g)
-    return len(rows)
+	lockPiece(g)
+	var rows = fullRows(g)
+	removeRows(g, rows)
+	spawn(g)
+	return len(rows)
 }
 
 # Drop the piece to the floor and land it. Gives the cells it fell.
 pub fn hardDrop(g) {
-    var d = dropDistance(g)
-    g.piece.y += d
-    g.score += 2 * d
-    land(g)
-    return d
+	var d = dropDistance(g)
+	g.piece.y += d
+	g.score += 2 * d
+	land(g)
+	return d
 }
 
 # One step of gravity: down one row, or land if it cannot.
 pub fn tick(g) {
-    if (move(g, 0, 1)) { return true }
-    land(g)
-    return false
+	if (move(g, 0, 1)) { return true }
+	land(g)
+	return false
 }
 
 pub fn softDrop(g) {
-    if (move(g, 0, 1)) {
-        g.score += 1
-        return true
-    }
-    return false
+	if (move(g, 0, 1)) {
+		g.score += 1
+		return true
+	}
+	return false
 }
 
 # One action by name, as a key would do it (no lock delay: a piece that
 # cannot fall lands at the next "tick").
 pub fn act(g, action) {
-    if (g.over || g.piece == null) { return false }
-    if (action == "left") { return move(g, -1, 0) }
-    if (action == "right") { return move(g, 1, 0) }
-    if (action == "down") { return softDrop(g) }
-    if (action == "cw") { return rotate(g, true) }
-    if (action == "ccw") { return rotate(g, false) }
-    if (action == "hold") { return holdPiece(g) }
-    if (action == "hard") { hardDrop(g); return true }
-    if (action == "tick") { tick(g); return true }
-    error("unknown action: ${action}")
+	if (g.over || g.piece == null) { return false }
+	if (action == "left") { return move(g, -1, 0) }
+	if (action == "right") { return move(g, 1, 0) }
+	if (action == "down") { return softDrop(g) }
+	if (action == "cw") { return rotate(g, true) }
+	if (action == "ccw") { return rotate(g, false) }
+	if (action == "hold") { return holdPiece(g) }
+	if (action == "hard") { hardDrop(g); return true }
+	if (action == "tick") { tick(g); return true }
+	error("unknown action: ${action}")
 }
 
 # The game as text, for the tests and --keys: `#` for filled, `*` for the
 # falling piece, `.` for empty.
 pub fn show(g) {
-    var rows = []
-    var live = {}
-    if (g.piece != null) {
-        for (c in cellsOf(g.piece.kind, g.piece.turn, g.piece.x, g.piece.y)) {
-            live["${c[0]},${c[1]}"] = true
-        }
-    }
-    for (y in HIDDEN..HEIGHT) {
-        var line = ""
-        for (x in 0..WIDTH) {
-            line += live["${x},${y}"] == true ? "*" : (g.board[y][x] == 0 ? "." : "#")
-        }
-        push(rows, line)
-    }
-    return join(rows, "\n")
+	var rows = []
+	var live = {}
+	if (g.piece != null) {
+		for (c in cellsOf(g.piece.kind, g.piece.turn, g.piece.x, g.piece.y)) {
+			live["${c[0]},${c[1]}"] = true
+		}
+	}
+	for (y in HIDDEN..HEIGHT) {
+		var line = ""
+		for (x in 0..WIDTH) {
+			line += live["${x},${y}"] == true ? "*" : (g.board[y][x] == 0 ? "." : "#")
+		}
+		push(rows, line)
+	}
+	return join(rows, "\n")
 }
 
 # ---- tests ---------------------------------------------------------------
 
 test "every piece has four cells in every turn" {
-    for (kind in 0..7) {
-        for (t in 0..4) { assert(len(SHAPES[kind][t]) == 4, "${NAMES[kind]} turn ${t}") }
-    }
+	for (kind in 0..7) {
+		for (t in 0..4) { assert(len(SHAPES[kind][t]) == 4, "${NAMES[kind]} turn ${t}") }
+	}
 }
 
 test "four turns bring a piece back" {
-    var g = newGame(1)
-    for (kind in 0..7) {
-        if (kind == 3) { continue }
-        g.piece = {kind: kind, turn: 0, x: 3, y: 5}
-        for (i in 0..4) { assert(rotate(g, true), "turn ${i} of ${NAMES[kind]}") }
-        assert(g.piece.turn == 0 && g.piece.x == 3 && g.piece.y == 5, NAMES[kind])
-    }
+	var g = newGame(1)
+	for (kind in 0..7) {
+		if (kind == 3) { continue }
+		g.piece = {kind: kind, turn: 0, x: 3, y: 5}
+		for (i in 0..4) { assert(rotate(g, true), "turn ${i} of ${NAMES[kind]}") }
+		assert(g.piece.turn == 0 && g.piece.x == 3 && g.piece.y == 5, NAMES[kind])
+	}
 }
 
 test "the O piece does not turn" {
-    var g = newGame(1)
-    g.piece = {kind: 3, turn: 0, x: 3, y: 5}
-    assert(!rotate(g, true))
+	var g = newGame(1)
+	g.piece = {kind: 3, turn: 0, x: 3, y: 5}
+	assert(!rotate(g, true))
 }
 
 test "the I piece lies flat at first and stands after a turn" {
-    var g = newGame(1)
-    g.piece = {kind: 0, turn: 0, x: 3, y: 5}
-    assert(cellsOf(0, 0, 3, 5) == [[3, 6], [4, 6], [5, 6], [6, 6]])
-    rotate(g, true)
-    assert(cellsOf(0, 1, 3, 5) == [[5, 5], [5, 6], [5, 7], [5, 8]])
+	var g = newGame(1)
+	g.piece = {kind: 0, turn: 0, x: 3, y: 5}
+	assert(cellsOf(0, 0, 3, 5) == [[3, 6], [4, 6], [5, 6], [6, 6]])
+	rotate(g, true)
+	assert(cellsOf(0, 1, 3, 5) == [[5, 5], [5, 6], [5, 7], [5, 8]])
 }
 
 test "the same seed gives the same game" {
-    var a = newGame(42)
-    var b = newGame(42)
-    assert(a.queue == b.queue)
-    var c = newGame(43)
-    assert(a.queue != c.queue)
+	var a = newGame(42)
+	var b = newGame(42)
+	assert(a.queue == b.queue)
+	var c = newGame(43)
+	assert(a.queue != c.queue)
 }
 
 test "a bag holds each piece once" {
-    var g = newGame(7)
-    var seen = [g.piece.kind]
-    for (i in 0..6) { push(seen, g.queue[i]) }
-    for (kind in 0..7) { assert(indexOf(seen, kind) != null, "missing ${NAMES[kind]}") }
-    assert(len(g.queue) == 6)
+	var g = newGame(7)
+	var seen = [g.piece.kind]
+	for (i in 0..6) { push(seen, g.queue[i]) }
+	for (kind in 0..7) { assert(indexOf(seen, kind) != null, "missing ${NAMES[kind]}") }
+	assert(len(g.queue) == 6)
 }
 
 test "walls stop a piece" {
-    var g = newGame(3)
-    g.piece = {kind: 5, turn: 0, x: 0, y: 5}
-    assert(!move(g, -1, 0))
-    g.piece.x = 7
-    assert(!move(g, 1, 0))
-    assert(move(g, -1, 0))
+	var g = newGame(3)
+	g.piece = {kind: 5, turn: 0, x: 0, y: 5}
+	assert(!move(g, -1, 0))
+	g.piece.x = 7
+	assert(!move(g, 1, 0))
+	assert(move(g, -1, 0))
 }
 
 test "a piece falls to the floor" {
-    var g = newGame(3)
-    g.piece = {kind: 3, turn: 0, x: 3, y: 0}
-    var d = dropDistance(g)
-    assert(d == 20, "fell ${d}")
+	var g = newGame(3)
+	g.piece = {kind: 3, turn: 0, x: 3, y: 0}
+	var d = dropDistance(g)
+	assert(d == 20, "fell ${d}")
 }
 
 test "a full row clears and scores" {
-    var g = newGame(5)
-    for (x in 0..8) { g.board[21][x] = 2 }
-    g.piece = {kind: 3, turn: 0, x: 7, y: 0}
-    var d = hardDrop(g)
-    assert(g.lines == 1, "lines ${g.lines}")
-    assert(g.score == 100 + 2 * d, "score ${g.score}")
-    assert(g.board[21][0] == 0 && g.board[21][8] == 4 && g.board[21][9] == 4)
-    assert(g.board[20][8] == 0)
+	var g = newGame(5)
+	for (x in 0..8) { g.board[21][x] = 2 }
+	g.piece = {kind: 3, turn: 0, x: 7, y: 0}
+	var d = hardDrop(g)
+	assert(g.lines == 1, "lines ${g.lines}")
+	assert(g.score == 100 + 2 * d, "score ${g.score}")
+	assert(g.board[21][0] == 0 && g.board[21][8] == 4 && g.board[21][9] == 4)
+	assert(g.board[20][8] == 0)
 }
 
 test "four rows at once score 800 at level 1" {
-    var g = newGame(5)
-    for (y in 18..22) { for (x in 0..9) { g.board[y][x] = 3 } }
-    g.piece = {kind: 0, turn: 1, x: 7, y: 0}
-    # the standing I piece sits in column 9: x + 2 = 9
-    var d = hardDrop(g)
-    assert(g.lines == 4, "lines ${g.lines}")
-    assert(g.score == 800 + 2 * d, "score ${g.score}")
+	var g = newGame(5)
+	for (y in 18..22) { for (x in 0..9) { g.board[y][x] = 3 } }
+	g.piece = {kind: 0, turn: 1, x: 7, y: 0}
+	# the standing I piece sits in column 9: x + 2 = 9
+	var d = hardDrop(g)
+	assert(g.lines == 4, "lines ${g.lines}")
+	assert(g.score == 800 + 2 * d, "score ${g.score}")
 }
 
 test "ten lines make level 2" {
-    var g = newGame(5)
-    g.lines = 9
-    for (x in 0..8) { g.board[21][x] = 2 }
-    g.piece = {kind: 3, turn: 0, x: 7, y: 0}
-    hardDrop(g)
-    assert(g.lines == 10 && g.level == 2)
+	var g = newGame(5)
+	g.lines = 9
+	for (x in 0..8) { g.board[21][x] = 2 }
+	g.piece = {kind: 3, turn: 0, x: 7, y: 0}
+	hardDrop(g)
+	assert(g.lines == 10 && g.level == 2)
 }
 
 test "hold swaps once per piece" {
-    var g = newGame(9)
-    var first = g.piece.kind
-    assert(holdPiece(g))
-    assert(g.hold == first)
-    assert(!holdPiece(g))
-    hardDrop(g)
-    var third = g.piece.kind
-    assert(holdPiece(g))
-    assert(g.piece.kind == first && g.hold == third)
+	var g = newGame(9)
+	var first = g.piece.kind
+	assert(holdPiece(g))
+	assert(g.hold == first)
+	assert(!holdPiece(g))
+	hardDrop(g)
+	var third = g.piece.kind
+	assert(holdPiece(g))
+	assert(g.piece.kind == first && g.hold == third)
 }
 
 test "the stack reaching the top ends the game" {
-    var g = newGame(11)
-    for (y in 2..22) { g.board[y][0] = 1; g.board[y][1] = 1 }
-    for (y in 0..4) { g.board[y][3] = 1; g.board[y][4] = 1; g.board[y][5] = 1; g.board[y][6] = 1 }
-    spawn(g)
-    assert(g.over)
+	var g = newGame(11)
+	for (y in 2..22) { g.board[y][0] = 1; g.board[y][1] = 1 }
+	for (y in 0..4) { g.board[y][3] = 1; g.board[y][4] = 1; g.board[y][5] = 1; g.board[y][6] = 1 }
+	spawn(g)
+	assert(g.over)
 }
 
 test "a T piece kicks off the wall" {
-    var g = newGame(2)
-    g.piece = {kind: 5, turn: 1, x: -1, y: 5}
-    # turning back into the wall needs a kick
-    assert(fits(g, 5, 1, -1, 5))
-    assert(rotate(g, true))
-    assert(g.piece.turn == 2)
+	var g = newGame(2)
+	g.piece = {kind: 5, turn: 1, x: -1, y: 5}
+	# turning back into the wall needs a kick
+	assert(fits(g, 5, 1, -1, 5))
+	assert(rotate(g, true))
+	assert(g.piece.turn == 2)
 }
 
 test "gravity gets faster with each level" {
-    assert(gravityDelay(1) == 1.0)
-    assert(gravityDelay(5) < gravityDelay(2))
-    assert(gravityDelay(10) < gravityDelay(5))
+	assert(gravityDelay(1) == 1.0)
+	assert(gravityDelay(5) < gravityDelay(2))
+	assert(gravityDelay(10) < gravityDelay(5))
 }
 
 test "keys act on the piece" {
-    var g = newGame(4)
-    var x = g.piece.x
-    act(g, "left")
-    assert(g.piece.x == x - 1)
-    act(g, "right")
-    act(g, "right")
-    assert(g.piece.x == x + 1)
-    var before = g.score
-    act(g, "down")
-    assert(g.score == before + 1)
+	var g = newGame(4)
+	var x = g.piece.x
+	act(g, "left")
+	assert(g.piece.x == x - 1)
+	act(g, "right")
+	act(g, "right")
+	assert(g.piece.x == x + 1)
+	var before = g.score
+	act(g, "down")
+	assert(g.score == before + 1)
 }

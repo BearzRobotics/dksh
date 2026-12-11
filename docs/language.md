@@ -47,24 +47,24 @@ something show their output as comments.
 const backupRoot = "/mnt/backup"
 
 fn backup(src, dest = backupRoot) {
-    if (!isDir(src)) {
-        error("not a directory: ${src}")
-    }
-    mkdir -p $dest
-    tar -czf "${dest}/${path.base(src)}.tar.gz" $src
+	if (!isDir(src)) {
+		error("not a directory: ${src}")
+	}
+	mkdir -p $dest
+	tar -czf "${dest}/${path.base(src)}.tar.gz" $src
 }
 
 var dirs = @(ls -d /etc /home/*)        # command output, one line per element
 for (d in dirs) {
-    backup(d)
+	backup(d)
 }
 
 if grep -q dakota /etc/passwd {         # a command as the condition
-    print("user exists")
+	print("user exists")
 }
 
 if (len(dirs) > 3) {                    # an expression as the condition
-    print("backed up ${len(dirs)} directories")
+	print("backed up ${len(dirs)} directories")
 }
 ```
 
@@ -94,11 +94,11 @@ shebang line, startup files and exit statuses are in
 # A comment runs from # to the end of the line.
 var a = 1; var b = 2        # ';' or a newline ends a statement
 var long = 1 + \
-           2                # a backslash continues the line
+		   2                # a backslash continues the line
 
 var total = (                # newlines are ignored inside (), [] and {}
-    a +
-    b
+	a +
+	b
 )
 
 if (a < b) { print("block") } print("no separator needed after }")
@@ -216,13 +216,13 @@ After `&&` and `||` in a command list you can write a command, a call, or
 
 ```dksh
 for (i in [1, 2, 3]) {
-    test $i -eq 2 && continue
-    test $i -eq 3 && break
-    print(i)                                  # 1
+	test $i -eq 2 && continue
+	test $i -eq 3 && break
+	print(i)                                  # 1
 }
 fn first_line(file) {
-    test -f $file || return null              # a failed test leaves the function
-    return readLines(file)
+	test -f $file || return null              # a failed test leaves the function
+	return readLines(file)
 }
 test -d /nowhere || print("no such folder")   # a call handles the failure
 ```
@@ -350,8 +350,8 @@ warns about it).
 ```dksh
 var x = "outer"
 if (true) {
-    var x = "inner"      # a new variable
-    print(x)             # inner
+	var x = "inner"      # a new variable
+	print(x)             # inner
 }
 print(x)                 # outer
 ```
@@ -611,11 +611,11 @@ more: dksh --explain E0013
 ```dksh
 var n = 7
 if (n < 5) {
-    print("small")
+	print("small")
 } else if (n < 10) {
-    print("medium")
+	print("medium")
 } else {
-    print("large")
+	print("large")
 }
 ```
 
@@ -656,17 +656,17 @@ use `if command -v git >/dev/null { }`.
 ```dksh
 var i = 0
 while (i < 10) {
-    i += 1
-    if (i == 3) { continue }       # skip to the next iteration
-    if (i == 6) { break }          # leave the loop
-    write("${i} ")
+	i += 1
+	if (i == 3) { continue }       # skip to the next iteration
+	if (i == 6) { break }          # leave the loop
+	write("${i} ")
 }
 print()                            # 1 2 4 5
 ```
 
 ```dksh
 while read_next_job {              # a command as the condition
-    process
+	process
 }
 ```
 
@@ -694,10 +694,10 @@ label it:
 
 ```dksh
 rows: for (i in 0..3) {
-    for (j in 0..3) {
-        if (j > i) { continue :rows }
-        if (i == 2) { break :rows }
-    }
+	for (j in 0..3) {
+		if (j > i) { continue :rows }
+		if (i == 2) { break :rows }
+	}
 }
 ```
 
@@ -708,14 +708,14 @@ enum State { running, stopped, failed }
 
 var s = State.stopped
 switch (s) {
-    .running => print("up"),
-    .stopped, .failed => { print("down") },
+	.running => print("up"),
+	.stopped, .failed => { print("down") },
 }
 
 var size = switch (4096) {
-    0 => "empty",
-    1..1024 => "small",           # 1024 not included
-    else => "large",
+	0 => "empty",
+	1..1024 => "small",           # 1024 not included
+	else => "large",
 }
 ```
 
@@ -745,10 +745,10 @@ reverse order.
 
 ```dksh
 fn build() {
-    var work = $(mktemp -d)
-    defer rm -rf $work
-    cp -r src $work
-    make -C $work/src
+	var work = $(mktemp -d)
+	defer rm -rf $work
+	cp -r src $work
+	make -C $work/src
 }
 ```
 
@@ -770,7 +770,7 @@ The array must have exactly as many items as there are names.
 
 ```dksh
 fn greet(name, greeting = "Hello") {
-    return "${greeting}, ${name}!"
+	return "${greeting}, ${name}!"
 }
 print(greet("Dakota"))              # Hello, Dakota!
 print(greet("Dakota", "Howdy"))     # Howdy, Dakota!
@@ -811,8 +811,8 @@ print(where([1, 2, 3, 4], x => x % 2 == 0))         # [2, 4]
 print(sortBy([2, 3, 1], (a, b) => b - a))           # [3, 2, 1]
 trap("USR1", sig => { print("got", sig); print("cleaning up") })
 var label = n => {
-    if (n < 0) { return "negative" }
-    return "ok"
+	if (n < 0) { return "negative" }
+	return "ok"
 }
 ```
 
@@ -832,8 +832,8 @@ Closures capture variables **by reference**:
 
 ```dksh
 fn counter() {
-    var c = 0
-    return fn() { c += 1; return c }
+	var c = 0
+	return fn() { c += 1; return c }
 }
 var next = counter()
 next(); next()
@@ -842,8 +842,8 @@ print(next())                       # 3
 
 ```dksh
 var ops = {
-    add: fn(a, b) { return a + b },
-    mul: fn(a, b) { return a * b },
+	add: fn(a, b) { return a + b },
+	mul: fn(a, b) { return a * b },
 }
 print(ops.add(2, 3), ops.mul(2, 3))   # 5 6
 ```
@@ -852,8 +852,8 @@ print(ops.add(2, 3), ops.mul(2, 3))   # 5 6
 
 ```dksh
 fn fact(n) {
-    if (n <= 1) { return 1 }
-    return n * fact(n - 1)
+	if (n <= 1) { return 1 }
+	return n * fact(n - 1)
 }
 print(fact(10))                     # 3628800
 ```
@@ -888,16 +888,16 @@ returns a **sequence**, and the body runs only as items are asked for. Each
 
 ```dksh
 fn numbers() {
-    var i = 0
-    while (true) {
-        yield i
-        i++
-    }
+	var i = 0
+	while (true) {
+		yield i
+		i++
+	}
 }
 
 for (n in numbers()) {
-    if (n == 3) { break }        # stops the producer too
-    print(n)                     # 0 1 2
+	if (n == 3) { break }        # stops the producer too
+	print(n)                     # 0 1 2
 }
 
 fn upTo(n) { for (i in 0..n) { yield i } }
@@ -923,11 +923,11 @@ print(upTo(10) |> where(x => x % 2 == 0) |> map(x => x * x) |> collect())   # [0
 
 ```dksh
 fn lines(file) {
-    try {
-        for (line in readLines(file)) { yield trim(line) }
-    } finally {
-        print("done with ${file}")
-    }
+	try {
+		for (line in readLines(file)) { yield trim(line) }
+	} finally {
+		print("done with ${file}")
+	}
 }
 
 for (line in lines("/etc/hostname")) { print(line); break }
@@ -1546,7 +1546,7 @@ dksh errors are loud and tell you where they happened.
 
 ```
 error: command failed with status 2: ls /nope
- --> backup.dksh:2:5
+ --> backup.dksh:2:2
   |
 2 |     ls $dir
   |     ^^^^^^^
@@ -1582,9 +1582,9 @@ status is the function's. Nothing after it runs, but `defer` and `finally` do.
 
 ```dksh
 fn install() {
-    defer echo "cleaning up"
-    false                      # stands for a step that fails
-    echo "not reached"
+	defer echo "cleaning up"
+	false                      # stands for a step that fails
+	echo "not reached"
 }
 
 install || echo "install failed"
@@ -1731,10 +1731,10 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 
 ```dksh
 try {
-    mkdir /root/forbidden
+	mkdir /root/forbidden
 } catch (e) {
-    print("failed:", e.message)
-    print("at ${e.file}:${e.line}:${e.column}")
+	print("failed:", e.message)
+	print("at ${e.file}:${e.line}:${e.column}")
 }
 ```
 
@@ -1766,24 +1766,24 @@ Your own errors extend `Error`:
 
 ```dksh
 class BadPort extends Error {
-    var port = 0
-    fn init(port) {
-        super.init("bad port ${port}")
-        self.port = port
-    }
+	var port = 0
+	fn init(port) {
+		super.init("bad port ${port}")
+		self.port = port
+	}
 }
 
 fn check(port) {
-    if (port > 65535) { error(BadPort(port)) }
-    return port
+	if (port > 65535) { error(BadPort(port)) }
+	return port
 }
 
 try {
-    check(99999)
+	check(99999)
 } catch (e: BadPort) {
-    print(e.port, e.message)                  # 99999 bad port 99999
+	print(e.port, e.message)                  # 99999 bad port 99999
 } catch (e: CommandError) {
-    print("command failed:", e.status)
+	print("command failed:", e.status)
 }
 ```
 
@@ -1797,17 +1797,17 @@ error, `return`, `break` or `continue`. `catch` is optional when there is a
 
 ```dksh
 fn deploy(target) {
-    mount $target /mnt/deploy
-    try {
-        rsync -a build/ /mnt/deploy/
-        print("deployed")
-    } finally {
-        umount /mnt/deploy          # always runs, even if rsync failed
-    }
+	mount $target /mnt/deploy
+	try {
+		rsync -a build/ /mnt/deploy/
+		print("deployed")
+	} finally {
+		umount /mnt/deploy          # always runs, even if rsync failed
+	}
 }
 
 fn early() {
-    try { return "value" } finally { print("cleanup runs on return too") }
+	try { return "value" } finally { print("cleanup runs on return too") }
 }
 ```
 
@@ -1882,9 +1882,9 @@ print(time.now().unix > 1700000000)        # true
 ```dksh
 var before = cwd()
 subshell {
-    cd /
-    env.TEMP_VAR = "only here"
-    print("inside:", cwd())      # inside: /
+	cd /
+	env.TEMP_VAR = "only here"
+	print("inside:", cwd())      # inside: /
 }
 print(cwd() == before)           # true
 print(env.TEMP_VAR)              # null
@@ -1898,9 +1898,9 @@ Used as a value, it gives what its `return` gives, or `null`:
 ```dksh
 var count = 1
 var found = subshell {
-    cd /
-    count = 2                     # changes only the child's copy
-    return {"here": cwd(), "count": count}
+	cd /
+	count = 2                     # changes only the child's copy
+	return {"here": cwd(), "count": count}
 }
 print(found.here, found.count, count)    # / 2 1
 ```
@@ -1924,25 +1924,25 @@ Classes are optional: a script that never uses `class` pays nothing for them.
 
 ```dksh
 class Mount {
-    var device = ""
-    var point = ""
+	var device = ""
+	var point = ""
 
-    fn init(device, point) {
-        self.device = device
-        self.point = point
-    }
+	fn init(device, point) {
+		self.device = device
+		self.point = point
+	}
 
-    fn isMounted() {
-        return status(mountpoint -q $self.point) == 0
-    }
+	fn isMounted() {
+		return status(mountpoint -q $self.point) == 0
+	}
 
-    fn mount() {
-        if (!self.isMounted()) {
-            mount $self.device $self.point
-        }
-    }
+	fn mount() {
+		if (!self.isMounted()) {
+			mount $self.device $self.point
+		}
+	}
 
-    fn toString() { return "Mount(${self.device})" }
+	fn toString() { return "Mount(${self.device})" }
 }
 
 var usb = Mount("/dev/sdb1", "/mnt/usb")
@@ -1969,20 +1969,20 @@ Single inheritance with `extends` and `super`:
 
 ```dksh
 class Base {
-    var name = "base"
-    fn init(name) { self.name = name }
-    fn describe() { return "I am ${self.name}" }
+	var name = "base"
+	fn init(name) { self.name = name }
+	fn describe() { return "I am ${self.name}" }
 }
 
 class Child extends Base {
-    var extra = 0
-    fn init(name, extra) {
-        super.init(name)            # required when the parent has init
-        self.extra = extra
-    }
-    fn describe() {
-        return super.describe() + " (extra ${self.extra})"
-    }
+	var extra = 0
+	fn init(name, extra) {
+		super.init(name)            # required when the parent has init
+		self.extra = extra
+	}
+	fn describe() {
+		return super.describe() + " (extra ${self.extra})"
+	}
 }
 
 var c = Child("kid", 7)
@@ -2009,8 +2009,8 @@ pub const version = "1.0"
 const limit = 8                       # private
 pub fn listDevices() { return ["sda", "sdb"] }
 pub class Device {
-    var name = ""
-    fn init(n) { self.name = n }
+	var name = ""
+	fn init(n) { self.name = n }
 }
 ```
 
@@ -2048,10 +2048,10 @@ pattern is compiled).
 const kv = regex('^(?<key>\w+)\s*=\s*(?<value>.*)$', "m")
 
 for (line in readLines("/etc/os-release")) {
-    var m = kv.match(line)
-    if (m != null) {
-        print("${m.key} -> ${m.value}")
-    }
+	var m = kv.match(line)
+	if (m != null) {
+		print("${m.key} -> ${m.value}")
+	}
 }
 
 if (env.HOME =~ '^/root') { print("running as root") }
@@ -2243,7 +2243,7 @@ var name = input("Name? ")             # null if the input has ended
 if (name != null) { print("hello ${name}") }
 
 for (line in readLines()) {            # e.g. ls | dksh script.dksh
-    print("got ${line}")
+	print("got ${line}")
 }
 ```
 
@@ -2251,9 +2251,9 @@ To handle lines as they arrive, before the input ends, loop on `input`:
 
 ```dksh
 while (true) {
-    var line = input()
-    if (line == null) { break }
-    print(line)
+	var line = input()
+	if (line == null) { break }
+	print(line)
 }
 ```
 
@@ -2342,12 +2342,12 @@ else { print("missing") }                         # something else
 ```dksh
 var p = "/dev/null"
 switch (path.type(p)) {
-    "file" => { print("file") }
-    "dir" => { print("directory") }
-    "link" => { print("symlink") }
-    "blockDevice", "charDevice" => { print("device node") }    # this one
-    "pipe", "socket" => { print("pipe or socket") }
-    else => { print("missing") }
+	"file" => { print("file") }
+	"dir" => { print("directory") }
+	"link" => { print("symlink") }
+	"blockDevice", "charDevice" => { print("device node") }    # this one
+	"pipe", "socket" => { print("pipe or socket") }
+	else => { print("missing") }
 }
 ```
 
@@ -2386,7 +2386,7 @@ describe every function.
 ```dksh
 var i = ui.menu(["start", "stop"], {title: "Service"})   # index, or null
 if (i != null && ui.confirm("Really?")) {
-    print("you chose ${i}")
+	print("you chose ${i}")
 }
 ```
 
@@ -2404,12 +2404,12 @@ var c = ui.canvas({level: ui.level("")})
 ui.layer(c, "main", {x: 2, y: 1, width: 30, height: 2})
 var count = 0
 ui.run({canvas: c,
-    draw: fn(full) { ui.put(c, "main", 0, 0, "count ${count}", {bold: true}) },
-    key: fn(k) {
-        if (k == "+") { count += 1 }
-        if (k == "q" || k == "escape") { return "quit" }
-    },
-    text: fn() { print("count ${count}: use a terminal to change it") }})
+	draw: fn(full) { ui.put(c, "main", 0, 0, "count ${count}", {bold: true}) },
+	key: fn(k) {
+		if (k == "+") { count += 1 }
+		if (k == "q" || k == "escape") { return "quit" }
+	},
+	text: fn() { print("count ${count}: use a terminal to change it") }})
 ```
 
 `ui.flush` writes only the cells that changed. A sprite has pixels for the
@@ -2420,11 +2420,11 @@ place things on it:
 
 ```dksh
 if (term.isTerminal()) {
-    term.screen(fn() {
-        ui.box({width: 30, height: 5, title: "Choice"})
-        ui.label({x: 2, y: 2, width: 26, text: "press a key"})
-        term.readKey()
-    })
+	term.screen(fn() {
+		ui.box({width: 30, height: 5, title: "Choice"})
+		ui.label({x: 2, y: 2, width: 26, text: "press a key"})
+		term.readKey()
+	})
 }
 ```
 
@@ -2436,9 +2436,9 @@ where there are none:
 
 ```dksh
 if (term.hasGraphics()) {
-    term.image(readFile("logo.png"), {rows: 8})
+	term.image(readFile("logo.png"), {rows: 8})
 } else {
-    print("MyProgram")
+	print("MyProgram")
 }
 ```
 
@@ -2454,7 +2454,7 @@ and keys follow the terminfo entry for `TERM`.
 
 ```dksh
 if (term.level() == "text") {
-    print("plain output")
+	print("plain output")
 }
 ```
 
@@ -2641,9 +2641,9 @@ reads the file; it only sees long column names.
 
 ```dksh
 var sales = [
-    {id: 1, year: 2024, total: 2.5},
-    {id: 2, year: 2025, total: null},
-    {id: 4, year: 2025, total: 4},
+	{id: 1, year: 2024, total: 2.5},
+	{id: 2, year: 2025, total: null},
+	{id: 4, year: 2025, total: 4},
 ]
 zsv.save("sales.zsv", sales, {index: "id", partition: "year"})
 cat sales.zsv
@@ -2653,7 +2653,7 @@ cat sales.zsv
 # 4,2025,4
 
 for (r in zsv.load("sales.zsv", {partition: 2025})) {
-    print(r.id, r.total)
+	print(r.id, r.total)
 }
 # 2 null
 # 4 4.0
@@ -2708,9 +2708,9 @@ to find out, and `zsv.save` the records again to rebuild them.
 
 ```dksh
 var opts = cli.parse({
-    days:    {short: "n", default: 7, help: "age in days"},
-    dryRun:  {default: false, help: "change nothing"},
-    exclude: {short: "x", type: "list", help: "skip a name"},
+	days:    {short: "n", default: 7, help: "age in days"},
+	dryRun:  {default: false, help: "change nothing"},
+	exclude: {short: "x", type: "list", help: "skip a name"},
 }, {about: "Remove old logs."})
 
 if (opts.debug) { printErr("days: ${opts.days}") }
@@ -2757,8 +2757,8 @@ A log-rotation script using most of the language:
 # rotate.dksh DIR [DAYS] — compress old logs, write a JSON report.
 
 if (len(args) < 1) {
-    printErr("usage: rotate.dksh DIR [DAYS]")
-    exit(2)
+	printErr("usage: rotate.dksh DIR [DAYS]")
+	exit(2)
 }
 
 const logDir = args[0]
@@ -2770,32 +2770,32 @@ writeFile(lock, str(sys.pid()))
 trap("EXIT", fn(sig) { rm -f $lock })
 
 class Report {
-    var done = []
-    var failed = []
-    var bytes = 0
+	var done = []
+	var failed = []
+	var bytes = 0
 
-    fn add(name, size) {
-        push(self.done, name)
-        self.bytes += size
-    }
-    fn fail(name, why) { push(self.failed, {file: name, reason: why}) }
-    fn toJson() {
-        return json.stringify({compressed: self.done, failed: self.failed,
-                              bytes: self.bytes, finished: time.format("%F %T")}, 2)
-    }
+	fn add(name, size) {
+		push(self.done, name)
+		self.bytes += size
+	}
+	fn fail(name, why) { push(self.failed, {file: name, reason: why}) }
+	fn toJson() {
+		return json.stringify({compressed: self.done, failed: self.failed,
+							  bytes: self.bytes, finished: time.format("%F %T")}, 2)
+	}
 }
 
 var report = Report()
 var old = @(find $logDir -name '*.log' -mtime +${days})
 
 for (file in old) {
-    var size = int($(stat -c %s $file))
-    try {
-        gzip -f $file
-        report.add(path.base(file), size)
-    } catch (e) {
-        report.fail(path.base(file), e.message)
-    }
+	var size = int($(stat -c %s $file))
+	try {
+		gzip -f $file
+		report.add(path.base(file), size)
+	} catch (e) {
+		report.fail(path.base(file), e.message)
+	}
 }
 
 writeFile("${logDir}/rotation-report.json", report.toJson())

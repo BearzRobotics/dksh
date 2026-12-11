@@ -39,7 +39,7 @@ Helix: add the debugger to the `dksh` language of the [Helix](#helix) settings b
 | Go to definition | names declared in the same file |
 | Document symbols | top-level declarations, with class and enum members |
 | Quick fixes | `textDocument/codeAction`: `$?` to `status`, `filter(` to `where(`, `contains(a, b)` to `b in a`, `substr(s, 2, 3)` to `s[2..5]`, where the rewrite is certain |
-| Formatting | `textDocument/formatting`: the same as `dksh fmt` (see [the style](../docs/style.md)); a document with a syntax error gets no edit. Range formatting is not offered |
+| Formatting | `textDocument/formatting`: the same as `dksh fmt` (see [the style](../docs/style.md)), with a tab per level, or `tabSize` spaces when the editor asks for `insertSpaces`; a document with a syntax error gets no edit. Range formatting is not offered |
 
 It reads the text the editor sends: nothing in a document is run, and imported
 files are not opened. Completion also lists the directories of `PATH` and the
@@ -87,7 +87,7 @@ scope = "source.dksh"
 file-types = ["dksh"]
 shebangs = ["dksh"]
 comment-token = "#"
-indent = { tab-width = 4, unit = "    " }
+indent = { tab-width = 4, unit = "\t" }
 language-servers = ["dksh"]
 
 [language.debugger]

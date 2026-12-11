@@ -5,104 +5,104 @@ import "./rules" as rules
 
 # How good the board is: low and smooth, with no holes and lines cleared.
 fn judge(board, lines) {
-    var height = 0
-    var holes = 0
-    var bumps = 0
-    var last = -1
-    for (x in 0..rules.WIDTH) {
-        var top = rules.HEIGHT
-        for (y in 0..rules.HEIGHT) {
-            if (board[y][x] != 0) { top = y; break }
-        }
-        var h = rules.HEIGHT - top
-        height += h
-        for (y in top..rules.HEIGHT) {
-            if (board[y][x] == 0) { holes += 1 }
-        }
-        if (last >= 0) { bumps += math.abs(h - last) }
-        last = h
-    }
-    return -0.510066 * height + 0.760666 * lines - 0.35663 * holes - 0.184483 * bumps
+	var height = 0
+	var holes = 0
+	var bumps = 0
+	var last = -1
+	for (x in 0..rules.WIDTH) {
+		var top = rules.HEIGHT
+		for (y in 0..rules.HEIGHT) {
+			if (board[y][x] != 0) { top = y; break }
+		}
+		var h = rules.HEIGHT - top
+		height += h
+		for (y in top..rules.HEIGHT) {
+			if (board[y][x] == 0) { holes += 1 }
+		}
+		if (last >= 0) { bumps += math.abs(h - last) }
+		last = h
+	}
+	return -0.510066 * height + 0.760666 * lines - 0.35663 * holes - 0.184483 * bumps
 }
 
 # Count the full rows that placing these cells would make.
 fn fullAfter(board, cells) {
-    var rows = {}
-    for (c in cells) { rows[str(c[1])] = true }
-    var n = 0
-    for (key in keys(rows)) {
-        var y = int(key)
-        var full = true
-        for (x in 0..rules.WIDTH) {
-            if (board[y][x] == 0) { full = false; break }
-        }
-        if (full) { n += 1 }
-    }
-    return n
+	var rows = {}
+	for (c in cells) { rows[str(c[1])] = true }
+	var n = 0
+	for (key in keys(rows)) {
+		var y = int(key)
+		var full = true
+		for (x in 0..rules.WIDTH) {
+			if (board[y][x] == 0) { full = false; break }
+		}
+		if (full) { n += 1 }
+	}
+	return n
 }
 
 # The best [turn, x] for the piece in play.
 pub fn choose(g) {
-    var p = g.piece
-    var best = null
-    var bestScore = -1000000.0
-    for (turn in 0..4) {
-        for (x in -2..rules.WIDTH) {
-            if (!rules.fits(g, p.kind, turn, x, p.y)) { continue }
-            var y = p.y
-            while (rules.fits(g, p.kind, turn, x, y + 1)) { y += 1 }
-            var cells = rules.cellsOf(p.kind, turn, x, y)
-            for (c in cells) { g.board[c[1]][c[0]] = p.kind + 1 }
-            var lines = fullAfter(g.board, cells)
-            var score = judge(g.board, lines)
-            for (c in cells) { g.board[c[1]][c[0]] = 0 }
-            if (score > bestScore) {
-                bestScore = score
-                best = [turn, x]
-            }
-        }
-    }
-    return best
+	var p = g.piece
+	var best = null
+	var bestScore = -1000000.0
+	for (turn in 0..4) {
+		for (x in -2..rules.WIDTH) {
+			if (!rules.fits(g, p.kind, turn, x, p.y)) { continue }
+			var y = p.y
+			while (rules.fits(g, p.kind, turn, x, y + 1)) { y += 1 }
+			var cells = rules.cellsOf(p.kind, turn, x, y)
+			for (c in cells) { g.board[c[1]][c[0]] = p.kind + 1 }
+			var lines = fullAfter(g.board, cells)
+			var score = judge(g.board, lines)
+			for (c in cells) { g.board[c[1]][c[0]] = 0 }
+			if (score > bestScore) {
+				bestScore = score
+				best = [turn, x]
+			}
+		}
+	}
+	return best
 }
 
 # Play up to `pieces` pieces, or until the stack is full, with the same actions
 # a person has. Returns the keys it pressed (the ones of `tetris --keys`), so
 # that the game can be played again, by hand or in a terminal.
 pub fn play(g, pieces) {
-    var pressed = ""
-    for (i in 0..pieces) {
-        if (g.over) { break }
-        var move = choose(g)
-        if (move == null) { break }
-        for (t in 0..move[0]) {
-            rules.act(g, "cw")
-            pressed += "w"
-        }
-        while (g.piece.x < move[1] && rules.act(g, "right")) { pressed += "d" }
-        while (g.piece.x > move[1] && rules.act(g, "left")) { pressed += "a" }
-        rules.act(g, "hard")
-        pressed += " "
-    }
-    return pressed
+	var pressed = ""
+	for (i in 0..pieces) {
+		if (g.over) { break }
+		var move = choose(g)
+		if (move == null) { break }
+		for (t in 0..move[0]) {
+			rules.act(g, "cw")
+			pressed += "w"
+		}
+		while (g.piece.x < move[1] && rules.act(g, "right")) { pressed += "d" }
+		while (g.piece.x > move[1] && rules.act(g, "left")) { pressed += "a" }
+		rules.act(g, "hard")
+		pressed += " "
+	}
+	return pressed
 }
 
 test "the player clears lines and stays alive for a while" {
-    var g = rules.newGame(1)
-    play(g, 60)
-    assert(!g.over, "game over after ${g.pieces} pieces")
-    assert(g.lines >= 10, "only ${g.lines} lines")
+	var g = rules.newGame(1)
+	play(g, 60)
+	assert(!g.over, "game over after ${g.pieces} pieces")
+	assert(g.lines >= 10, "only ${g.lines} lines")
 }
 
 test "the same seed plays the same game" {
-    var a = rules.newGame(5)
-    var b = rules.newGame(5)
-    var keys = play(a, 30)
-    play(b, 30)
-    assert(a.score == b.score && a.lines == b.lines)
-    # pressing the same keys makes the same game
-    var c = rules.newGame(5)
-    for (ch in chars(keys)) {
-        rules.act(c, ch == "w" ? "cw" : (ch == "d" ? "right" : (ch == "a" ? "left" : "hard")))
-    }
-    assert(c.score == a.score && c.board == a.board)
+	var a = rules.newGame(5)
+	var b = rules.newGame(5)
+	var keys = play(a, 30)
+	play(b, 30)
+	assert(a.score == b.score && a.lines == b.lines)
+	# pressing the same keys makes the same game
+	var c = rules.newGame(5)
+	for (ch in chars(keys)) {
+		rules.act(c, ch == "w" ? "cw" : (ch == "d" ? "right" : (ch == "a" ? "left" : "hard")))
+	}
+	assert(c.score == a.score && c.board == a.board)
 }

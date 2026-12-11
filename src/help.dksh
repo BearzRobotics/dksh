@@ -15,253 +15,253 @@
 # The topics under their headings, a heading only where something is under it.
 # Every topic gets the "label" it is shown by.
 fn arrange(headings, items) {
-    var rows = []
-    for (h in headings) {
-        var mine = where(items, t => t.category == h.name)
-        if (len(mine) == 0) { continue }
-        push(rows, {name: h.name, text: h.text, styled: h.styled, category: h.name, heading: true,
-            label: h.name})
-        for (t in mine) { push(rows, {name: t.name, text: t.text, styled: t.styled, category: t.category,
-            heading: false, label: "  ${t.name}"}) }
-    }
-    return rows
+	var rows = []
+	for (h in headings) {
+		var mine = where(items, t => t.category == h.name)
+		if (len(mine) == 0) { continue }
+		push(rows, {name: h.name, text: h.text, styled: h.styled, category: h.name, heading: true,
+			label: h.name})
+		for (t in mine) { push(rows, {name: t.name, text: t.text, styled: t.styled, category: t.category,
+			heading: false, label: "  ${t.name}"}) }
+	}
+	return rows
 }
 
 # The topics that hold the query, under their headings: those with it in the
 # name first, then those with it in the text.
 fn matching(topics, query) {
-    var headings = where(topics, t => t.heading)
-    var items = where(topics, t => !t.heading)
-    if (query == "") { return arrange(headings, items) }
-    var q = lower(query)
-    var byName = where(items, t => q in lower(t.name))
-    var byText = where(items, t => !(q in lower(t.name)) && (q in lower(t.text)))
-    for (t in byText) { push(byName, t) }
-    return arrange(headings, byName)
+	var headings = where(topics, t => t.heading)
+	var items = where(topics, t => !t.heading)
+	if (query == "") { return arrange(headings, items) }
+	var q = lower(query)
+	var byName = where(items, t => q in lower(t.name))
+	var byText = where(items, t => !(q in lower(t.name)) && (q in lower(t.text)))
+	for (t in byText) { push(byName, t) }
+	return arrange(headings, byName)
 }
 
 # The row of the next heading after row `from`, or the last row; or, going
 # back, the heading before the one `from` is under.
 fn headingFrom(rows, from, forward) {
-    if (forward) {
-        for (var i = from + 1; i < len(rows); i++) {
-            if (rows[i].heading) { return i }
-        }
-        return from
-    }
-    var here = from
-    while (here > 0 && !rows[here].heading) { here = here - 1 }
-    if (here < from) { return here }
-    for (var i = from - 1; i >= 0; i = i - 1) {
-        if (rows[i].heading) { return i }
-    }
-    return from
+	if (forward) {
+		for (var i = from + 1; i < len(rows); i++) {
+			if (rows[i].heading) { return i }
+		}
+		return from
+	}
+	var here = from
+	while (here > 0 && !rows[here].heading) { here = here - 1 }
+	if (here < from) { return here }
+	for (var i = from - 1; i >= 0; i = i - 1) {
+		if (rows[i].heading) { return i }
+	}
+	return from
 }
 
 fn positionOf(topics, name) {
-    for (var i = 0; i < len(topics); i++) {
-        if (topics[i].name == name) { return i }
-    }
-    return null
+	for (var i = 0; i < len(topics); i++) {
+		if (topics[i].name == name) { return i }
+	}
+	return null
 }
 
 # The line of a match to go to, from the line shown first: "first" is that
 # line or the next match, "next" the match after it, "prev" the one before.
 fn targetOf(hits, top, how) {
-    if (how == "prev") {
-        var found = null
-        for (h in hits) {
-            if (h < top) { found = h }
-        }
-        return found
-    }
-    for (h in hits) {
-        if (how == "first" ? h >= top : h > top) { return h }
-    }
-    return null
+	if (how == "prev") {
+		var found = null
+		for (h in hits) {
+			if (h < top) { found = h }
+		}
+		return found
+	}
+	for (h in hits) {
+		if (how == "first" ? h >= top : h > top) { return h }
+	}
+	return null
 }
 
 fn position(page, top) {
-    if (page.lines <= page.rows) { return "" }
-    var last = math.min(page.lines, top + page.rows)
-    var share = last >= page.lines ? "END" : "${math.floor(last * 100 / page.lines)}%"
-    return "${top + 1}-${last}/${page.lines} ${share}   "
+	if (page.lines <= page.rows) { return "" }
+	var last = math.min(page.lines, top + page.rows)
+	var share = last >= page.lines ? "END" : "${math.floor(last * 100 / page.lines)}%"
+	return "${top + 1}-${last}/${page.lines} ${share}   "
 }
 
 fn browse(topics, start) {
-    var query = ""
-    var shown = matching(topics, "")
-    var names = map(shown, t => t.label)
-    var at = positionOf(shown, start) orelse 0
-    var listTop = 0
-    var textTop = 0
-    var inText = start != ""
-    var pattern = ""
-    var backward = false
-    var jump = null
-    var notice = ""
-    var anchor = null
-    var redraw = false
-    var page = {scroll: 0, lines: 0, rows: 0, line: 0, hits: [], matches: 0}
-    # where the list and the page are, for the mouse
-    var listRect = null
-    var pageRect = null
-    var clicks = ui.clicks()
+	var query = ""
+	var shown = matching(topics, "")
+	var names = map(shown, t => t.label)
+	var at = positionOf(shown, start) orelse 0
+	var listTop = 0
+	var textTop = 0
+	var inText = start != ""
+	var pattern = ""
+	var backward = false
+	var jump = null
+	var notice = ""
+	var anchor = null
+	var redraw = false
+	var page = {scroll: 0, lines: 0, rows: 0, line: 0, hits: [], matches: 0}
+	# where the list and the page are, for the mouse
+	var listRect = null
+	var pageRect = null
+	var clicks = ui.clicks()
 
-    # The screen: the frames when `full`, then the list, the page, the status.
-    fn draw(full) {
-        var size = term.size()
-        var side = math.max(16, math.min(30, math.floor(size.columns / 3)))
-        var height = size.rows - 2
-        if (full || redraw) {
-            term.clear()
-            ui.label({width: size.columns, text: "dksh help", align: "center", reverse: true})
-            ui.box({y: 1, width: side, height: height, title: query == "" ? "Topics" : "Search: ${query}"})
-            ui.box({x: side, y: 1, width: size.columns - side, height: height})
-            redraw = false
-        }
-        listRect = {x: 1, y: 2, width: side - 2, height: height - 2}
-        pageRect = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2}
-        var list = ui.list({x: 1, y: 2, width: side - 2, height: height - 2,
-            items: names, selected: at, scroll: listTop, focused: !inText})
-        listTop = list.scroll
-        var body = len(shown) > 0 ? shown[at].styled : "Nothing matches. Press / to search again."
-        var settings = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2,
-            text: body, styled: true, find: pattern, scroll: textTop}
-        # After a resize the lines wrap differently: keep the same text on top.
-        if (anchor != null) {
-            settings.line = anchor
-            anchor = null
-        }
-        page = ui.text(settings)
-        textTop = page.scroll
+	# The screen: the frames when `full`, then the list, the page, the status.
+	fn draw(full) {
+		var size = term.size()
+		var side = math.max(16, math.min(30, math.floor(size.columns / 3)))
+		var height = size.rows - 2
+		if (full || redraw) {
+			term.clear()
+			ui.label({width: size.columns, text: "dksh help", align: "center", reverse: true})
+			ui.box({y: 1, width: side, height: height, title: query == "" ? "Topics" : "Search: ${query}"})
+			ui.box({x: side, y: 1, width: size.columns - side, height: height})
+			redraw = false
+		}
+		listRect = {x: 1, y: 2, width: side - 2, height: height - 2}
+		pageRect = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2}
+		var list = ui.list({x: 1, y: 2, width: side - 2, height: height - 2,
+			items: names, selected: at, scroll: listTop, focused: !inText})
+		listTop = list.scroll
+		var body = len(shown) > 0 ? shown[at].styled : "Nothing matches. Press / to search again."
+		var settings = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2,
+			text: body, styled: true, find: pattern, scroll: textTop}
+		# After a resize the lines wrap differently: keep the same text on top.
+		if (anchor != null) {
+			settings.line = anchor
+			anchor = null
+		}
+		page = ui.text(settings)
+		textTop = page.scroll
 
-        if (jump != null) {
-            var how = jump
-            jump = null
-            if (page.matches == 0) {
-                notice = "Pattern not found: ${pattern}"
-            } else {
-                var target = targetOf(page.hits, textTop, how)
-                if (target == null) {
-                    notice = how == "prev" ? "No earlier match" : "No more matches"
-                } else {
-                    textTop = target
-                    settings.scroll = target
-                    page = ui.text(settings)
-                }
-            }
-        }
+		if (jump != null) {
+			var how = jump
+			jump = null
+			if (page.matches == 0) {
+				notice = "Pattern not found: ${pattern}"
+			} else {
+				var target = targetOf(page.hits, textTop, how)
+				if (target == null) {
+					notice = how == "prev" ? "No earlier match" : "No more matches"
+				} else {
+					textTop = target
+					settings.scroll = target
+					page = ui.text(settings)
+				}
+			}
+		}
 
-        var hint = "Up/Down choose   [ ] category   Enter read   / search   q/Esc quit"
-        if (inText) {
-            hint = "${position(page, textTop)}j/k line  space/b page  / ? search  n/N next  q/Esc quit"
-        }
-        if (inText && pattern != "" && page.matches > 0 && notice == "") {
-            hint = "/${pattern}: ${page.matches} matches   ${hint}"
-        }
-        ui.status(notice != "" ? notice : hint)
-        notice = ""
-    }
+		var hint = "Up/Down choose   [ ] category   Enter read   / search   q/Esc quit"
+		if (inText) {
+			hint = "${position(page, textTop)}j/k line  space/b page  / ? search  n/N next  q/Esc quit"
+		}
+		if (inText && pattern != "" && page.matches > 0 && notice == "") {
+			hint = "/${pattern}: ${page.matches} matches   ${hint}"
+		}
+		ui.status(notice != "" ? notice : hint)
+		notice = ""
+	}
 
-    fn key(key) {
-        if (key == "q" || key == "escape") { return "quit" }
-        if (key == "tab" || key == "shift-tab") { inText = !inText }
-        if (key == "enter" || key == "right") { inText = true }
-        if (key == "left") { inText = false }
+	fn key(key) {
+		if (key == "q" || key == "escape") { return "quit" }
+		if (key == "tab" || key == "shift-tab") { inText = !inText }
+		if (key == "enter" || key == "right") { inText = true }
+		if (key == "left") { inText = false }
 
-        if (key == "/" && !inText) {
-            var asked = ui.input("Search topics (Esc cancels)", {value: query, ctrlC: true})
-            if (asked != null) {
-                query = asked
-                shown = matching(topics, query)
-                names = map(shown, t => t.label)
-                at = 0
-                listTop = 0
-                textTop = 0
-                inText = false
-            }
-            redraw = true
-            return null
-        }
+		if (key == "/" && !inText) {
+			var asked = ui.input("Search topics (Esc cancels)", {value: query, ctrlC: true})
+			if (asked != null) {
+				query = asked
+				shown = matching(topics, query)
+				names = map(shown, t => t.label)
+				at = 0
+				listTop = 0
+				textTop = 0
+				inText = false
+			}
+			redraw = true
+			return null
+		}
 
-        if (inText && (key == "/" || key == "?")) {
-            var asked = ui.input(key == "/" ? "Search page (Esc cancels)" : "Search page backwards (Esc cancels)", {value: pattern, ctrlC: true})
-            if (asked != null) {
-                pattern = asked
-                backward = key == "?"
-                if (pattern == "") {
-                    notice = "Search cleared"
-                } else {
-                    jump = backward ? "prev" : "first"
-                }
-            }
-            redraw = true
-            return null
-        }
-        if (inText && (key == "n" || key == "N")) {
-            if (pattern == "") {
-                notice = "No search yet: press / or ?"
-            } else {
-                jump = (key == "n") != backward ? "next" : "prev"
-            }
-            return null
-        }
+		if (inText && (key == "/" || key == "?")) {
+			var asked = ui.input(key == "/" ? "Search page (Esc cancels)" : "Search page backwards (Esc cancels)", {value: pattern, ctrlC: true})
+			if (asked != null) {
+				pattern = asked
+				backward = key == "?"
+				if (pattern == "") {
+					notice = "Search cleared"
+				} else {
+					jump = backward ? "prev" : "first"
+				}
+			}
+			redraw = true
+			return null
+		}
+		if (inText && (key == "n" || key == "N")) {
+			if (pattern == "") {
+				notice = "No search yet: press / or ?"
+			} else {
+				jump = (key == "n") != backward ? "next" : "prev"
+			}
+			return null
+		}
 
-        var step = 0
-        var height = term.size().rows - 2
-        var far = math.max(1, height - 3)
-        var half = math.max(1, math.floor(far / 2))
-        if (key == "up" || key == "k") { step = -1 }
-        if (key == "down" || key == "j") { step = 1 }
-        if (key == "pageup" || key == "b" || key == "ctrl-b") { step = -far }
-        if (key == "pagedown" || key == " " || key == "f" || key == "ctrl-f") { step = far }
-        if (!inText && (key == "[" || key == "]") && len(shown) > 0) {
-            at = headingFrom(shown, at, key == "]")
-            textTop = 0
-            return null
-        }
-        if (inText && key == "u") { step = -half }
-        if (inText && key == "d") { step = half }
-        if (key == "home" || key == "g") { step = -1000000 }
-        if (key == "end" || key == "G") { step = 1000000 }
-        if (step == 0) { return null }
-        if (inText) {
-            textTop = math.max(0, textTop + step)
-        } else if (len(shown) > 0) {
-            at = math.max(0, math.min(len(shown) - 1, at + step))
-            textTop = 0
-        }
-        return null
-    }
+		var step = 0
+		var height = term.size().rows - 2
+		var far = math.max(1, height - 3)
+		var half = math.max(1, math.floor(far / 2))
+		if (key == "up" || key == "k") { step = -1 }
+		if (key == "down" || key == "j") { step = 1 }
+		if (key == "pageup" || key == "b" || key == "ctrl-b") { step = -far }
+		if (key == "pagedown" || key == " " || key == "f" || key == "ctrl-f") { step = far }
+		if (!inText && (key == "[" || key == "]") && len(shown) > 0) {
+			at = headingFrom(shown, at, key == "]")
+			textTop = 0
+			return null
+		}
+		if (inText && key == "u") { step = -half }
+		if (inText && key == "d") { step = half }
+		if (key == "home" || key == "g") { step = -1000000 }
+		if (key == "end" || key == "G") { step = 1000000 }
+		if (step == 0) { return null }
+		if (inText) {
+			textTop = math.max(0, textTop + step)
+		} else if (len(shown) > 0) {
+			at = math.max(0, math.min(len(shown) - 1, at + step))
+			textTop = 0
+		}
+		return null
+	}
 
-    # The mouse: the wheel scrolls the pane it is over; a click on a topic or
-    # a heading shows it (a double click reads it), a click on the page reads.
-    fn mouse(event) {
-        if (event.action == "wheel-up" || event.action == "wheel-down") {
-            var way = event.action == "wheel-up" ? -3 : 3
-            if (ui.hit(listRect, event.x, event.y) || (!inText && !ui.hit(pageRect, event.x, event.y))) {
-                if (len(shown) > 0) {
-                    at = math.max(0, math.min(len(shown) - 1, at + way))
-                    textTop = 0
-                }
-            } else {
-                textTop = math.max(0, textTop + way)
-            }
-            return null
-        }
-        if (event.action != "press" || event.button != "left") { return null }
-        var count = clicks.feed(event)
-        var row = ui.rowAt(listRect, listTop, event.x, event.y)
-        if (row != null && row < len(shown)) {
-            if (at != row) { textTop = 0 }
-            at = row
-            inText = count == 2
-        } else if (ui.hit(pageRect, event.x, event.y)) {
-            inText = true
-        }
-        return null
-    }
+	# The mouse: the wheel scrolls the pane it is over; a click on a topic or
+	# a heading shows it (a double click reads it), a click on the page reads.
+	fn mouse(event) {
+		if (event.action == "wheel-up" || event.action == "wheel-down") {
+			var way = event.action == "wheel-up" ? -3 : 3
+			if (ui.hit(listRect, event.x, event.y) || (!inText && !ui.hit(pageRect, event.x, event.y))) {
+				if (len(shown) > 0) {
+					at = math.max(0, math.min(len(shown) - 1, at + way))
+					textTop = 0
+				}
+			} else {
+				textTop = math.max(0, textTop + way)
+			}
+			return null
+		}
+		if (event.action != "press" || event.button != "left") { return null }
+		var count = clicks.feed(event)
+		var row = ui.rowAt(listRect, listTop, event.x, event.y)
+		if (row != null && row < len(shown)) {
+			if (at != row) { textTop = 0 }
+			at = row
+			inText = count == 2
+		} else if (ui.hit(pageRect, event.x, event.y)) {
+			inText = true
+		}
+		return null
+	}
 
-    ui.run({draw: draw, key: key, mouse: mouse, resize: size => { anchor = page.line }})
+	ui.run({draw: draw, key: key, mouse: mouse, resize: size => { anchor = page.line }})
 }

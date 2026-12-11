@@ -26,6 +26,6 @@ print(o.status)
 status
 # it takes no arguments
 fn tryArgs() {
-    status 1
+	status 1
 }
 try { tryArgs() } catch (e) { print("error:", e.message) }

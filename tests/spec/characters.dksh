@@ -34,16 +34,16 @@ rm bin.tmp copy.tmp "né.tmp"
 
 # Long strings, walked forwards, backwards and at random.
 fn check(unit) {
-    var long = ""
-    for (i in 0..60) { long += unit }
-    var parts = split(long, "")
-    var n = len(long)
-    var bad = 0
-    for (i in 0..n) { if (long[i] != parts[i]) { bad++ } }
-    for (i in 0..n) { if (long[n - 1 - i] != parts[n - 1 - i]) { bad++ } }
-    for (i in 0..n) { var k = (i * 37) % n
-        if (long[k] != parts[k]) { bad++ } }
-    print(n, bytes.len(long), bad)
+	var long = ""
+	for (i in 0..60) { long += unit }
+	var parts = split(long, "")
+	var n = len(long)
+	var bad = 0
+	for (i in 0..n) { if (long[i] != parts[i]) { bad++ } }
+	for (i in 0..n) { if (long[n - 1 - i] != parts[n - 1 - i]) { bad++ } }
+	for (i in 0..n) { var k = (i * 37) % n
+		if (long[k] != parts[k]) { bad++ } }
+	print(n, bytes.len(long), bad)
 }
 check("abc")
 check("aé€")

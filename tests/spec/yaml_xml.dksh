@@ -23,8 +23,8 @@ cat a.yaml
 var bomb = "a: &a [1,1,1,1,1,1,1,1,1,1]\n"
 var prev = "a"
 for (n in ["b", "c", "d", "e", "f", "g", "h"]) {
-    bomb += "${n}: &${n} [*${prev},*${prev},*${prev},*${prev},*${prev},*${prev},*${prev},*${prev},*${prev},*${prev}]\n"
-    prev = n
+	bomb += "${n}: &${n} [*${prev},*${prev},*${prev},*${prev},*${prev},*${prev},*${prev},*${prev},*${prev},*${prev}]\n"
+	prev = n
 }
 try { yaml.parse(bomb) } catch (e) { print(e.message) }
 try { yaml.parse("&x [*x]") } catch (e) { print("self reference refused") }

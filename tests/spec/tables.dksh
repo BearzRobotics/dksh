@@ -1,9 +1,9 @@
 # table, list and width, away from a terminal: no color, no width limit.
 var rows = [
-    {name: "a.txt", size: 6, note: null},
-    {name: "日本語", size: 12000, note: "wide"},
-    {name: "esc\u{1b}[31m", size: 1, note: {k: [1, 2]}},
-    {name: "total", size: 12007, total: true},
+	{name: "a.txt", size: 6, note: null},
+	{name: "日本語", size: 12000, note: "wide"},
+	{name: "esc\u{1b}[31m", size: 1, note: {k: [1, 2]}},
+	{name: "total", size: 12007, total: true},
 ]
 $rows |> table
 $rows |> table("name", "size")
@@ -17,7 +17,7 @@ var drawn = $($rows |> select("name") |> first(1) |> table)
 print(len(split(drawn, "\n")))
 print(width("abc"), width("日本"), width("é"), width("e\u{301}"), width("👍🏽"), width("a\tb"))
 try {
-    var bad = [1, 2]
-    $bad |> table
+	var bad = [1, 2]
+	$bad |> table
 } catch (e) { print(e.message) }
 try { $rows |> table("nmae") } catch (e) { print(e.message) }

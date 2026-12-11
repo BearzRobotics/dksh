@@ -8,48 +8,48 @@ fn report(name, n) { push(results, "${name}\t${n}") }
 var COLORS = [196, 208, 226, 46, 51, 21, 201]
 
 fn sprites(c) {
-    var empty = {glyph: " .", fg: 238, bg: 234, columns: 2}
-    if (pictures) { empty = {glyph: "  ", bg: 234, columns: 2} }
-    ui.sprite(c, "s0", empty)
-    for (k in 1..8) {
-        var look = {glyph: "  ", bg: COLORS[k - 1], columns: 2}
-        if (pictures) { look.pixels = "\x01\x02\x03\x7f"; look.width = 1; look.height = 1 }
-        ui.sprite(c, "s${k}", look)
-    }
+	var empty = {glyph: " .", fg: 238, bg: 234, columns: 2}
+	if (pictures) { empty = {glyph: "  ", bg: 234, columns: 2} }
+	ui.sprite(c, "s0", empty)
+	for (k in 1..8) {
+		var look = {glyph: "  ", bg: COLORS[k - 1], columns: 2}
+		if (pictures) { look.pixels = "\x01\x02\x03\x7f"; look.width = 1; look.height = 1 }
+		ui.sprite(c, "s${k}", look)
+	}
 }
 
 fn board(c, piece_x) {
-    ui.clearLayer(c, "board")
-    for (i in 0..200) {
-        var kind = 0
-        var y = i / 10
-        if (y >= 12) { kind = (i * 7 + y) % 8 }
-        ui.putSprite(c, "board", (i % 10) * 2, y, "s${kind}")
-    }
-    for (k in 0..4) {
-        ui.putSprite(c, "board", (piece_x + k) * 2, 2, "s3")
-    }
+	ui.clearLayer(c, "board")
+	for (i in 0..200) {
+		var kind = 0
+		var y = i / 10
+		if (y >= 12) { kind = (i * 7 + y) % 8 }
+		ui.putSprite(c, "board", (i % 10) * 2, y, "s${kind}")
+	}
+	for (k in 0..4) {
+		ui.putSprite(c, "board", (piece_x + k) * 2, 2, "s3")
+	}
 }
 
 fn scene() {
-    var c = ui.canvas({width: 80, height: rows, level: level})
-    ui.layer(c, "static", {z: 0})
-    ui.layer(c, "board", {x: 22, y: 2, width: 20, height: 20, z: 1})
-    ui.layer(c, "stats", {z: 1})
-    sprites(c)
-    ui.put(c, "static", 22, 0, "T E T R I S", {bold: true})
-    ui.frame(c, "static", {x: 21, y: 1, width: 22, height: 22})
-    ui.frame(c, "static", {x: 8, y: 1, width: 12, height: 5}, "Hold")
-    ui.frame(c, "static", {x: 44, y: 1, width: 12, height: 10}, "Next")
-    for (i in 0..4) { ui.put(c, "static", 9, 8 + i * 3, ["SCORE", "LINES", "LEVEL", "BEST"][i], {dim: true}) }
-    ui.put(c, "stats", 9, 9, "1200", {bold: true})
-    board(c, 3)
-    return c
+	var c = ui.canvas({width: 80, height: rows, level: level})
+	ui.layer(c, "static", {z: 0})
+	ui.layer(c, "board", {x: 22, y: 2, width: 20, height: 20, z: 1})
+	ui.layer(c, "stats", {z: 1})
+	sprites(c)
+	ui.put(c, "static", 22, 0, "T E T R I S", {bold: true})
+	ui.frame(c, "static", {x: 21, y: 1, width: 22, height: 22})
+	ui.frame(c, "static", {x: 8, y: 1, width: 12, height: 5}, "Hold")
+	ui.frame(c, "static", {x: 44, y: 1, width: 12, height: 10}, "Next")
+	for (i in 0..4) { ui.put(c, "static", 9, 8 + i * 3, ["SCORE", "LINES", "LEVEL", "BEST"][i], {dim: true}) }
+	ui.put(c, "stats", 9, 9, "1200", {bold: true})
+	board(c, 3)
+	return c
 }
 
 fn bytes(c) {
-    ui.flush(c)
-    return ui.stats(c).lastBytes
+	ui.flush(c)
+	return ui.stats(c).lastBytes
 }
 
 # the Tetris-like scene
@@ -62,8 +62,8 @@ ui.redraw(c)
 report("full redraw", bytes(c))
 var total = 0
 for (m in 0..60) {
-    board(c, 3 + (m % 2 == 0 ? 1 : 0) + (m % 5))
-    total += bytes(c)
+	board(c, 3 + (m % 2 == 0 ? 1 : 0) + (m % 5))
+	total += bytes(c)
 }
 report("60 moves", total)
 
@@ -71,16 +71,16 @@ report("60 moves", total)
 var h = ui.canvas({width: 80, height: rows, level: level})
 ui.layer(h, "list", {z: 0})
 fn listing(sel) {
-    ui.clearLayer(h, "list")
-    ui.frame(h, "list", {x: 0, y: 0, width: 30, height: rows - 1}, "Topics")
-    for (i in 0..(rows - 3)) {
-        var head = i % 7 == 0
-        var st = head ? {bold: true, fg: "cyan"} : {}
-        if (i == sel) { st = {reverse: true} }
-        ui.put(h, "list", 1, 1 + i, (head ? "" : "  ") + "topic number ${i}", st)
-    }
-    ui.frame(h, "list", {x: 30, y: 0, width: 50, height: rows - 1}, "cd (command)")
-    ui.put(h, "list", 32, 2, "Change the working directory.", {})
+	ui.clearLayer(h, "list")
+	ui.frame(h, "list", {x: 0, y: 0, width: 30, height: rows - 1}, "Topics")
+	for (i in 0..(rows - 3)) {
+		var head = i % 7 == 0
+		var st = head ? {bold: true, fg: "cyan"} : {}
+		if (i == sel) { st = {reverse: true} }
+		ui.put(h, "list", 1, 1 + i, (head ? "" : "  ") + "topic number ${i}", st)
+	}
+	ui.frame(h, "list", {x: 30, y: 0, width: 50, height: rows - 1}, "cd (command)")
+	ui.put(h, "list", 32, 2, "Change the working directory.", {})
 }
 listing(0)
 report("list first", bytes(h))

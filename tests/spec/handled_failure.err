@@ -6,7 +6,7 @@ error[E0004]: command not found: no-such-command-here
 more: dksh --explain E0004
   in typo()   called at handled_failure.dksh:41   print(status(typo))
 error: command failed with status 1: false
- --> handled_failure.dksh:4:5
+ --> handled_failure.dksh:4:2
   |
 4 |     false
   |     ^^^^^

@@ -11,12 +11,12 @@ import "./rules" as rules
 import "./ai" as ai
 
 const opts = cli.parse({
-    level: {default: "", help: "draw with at most this level: graphics, screen or text"},
-    seed: {default: 0, help: "the seed of the random pieces (a number); same seed, same game"},
-    start: {default: 1, help: "the level to start at (1 to 15)"},
-    keys: {default: "", help: "play these keys without a terminal and print the board (see below)"},
-    demo: {default: 0, help: "let the computer play this many pieces, then print the board"},
-    printKeys: {default: false, help: "with --demo: print the keys it pressed instead of the board"},
+	level: {default: "", help: "draw with at most this level: graphics, screen or text"},
+	seed: {default: 0, help: "the seed of the random pieces (a number); same seed, same game"},
+	start: {default: 1, help: "the level to start at (1 to 15)"},
+	keys: {default: "", help: "play these keys without a terminal and print the board (see below)"},
+	demo: {default: 0, help: "let the computer play this many pieces, then print the board"},
+	printKeys: {default: false, help: "with --demo: print the keys it pressed instead of the board"},
 }, {about: "Tetris.\n\nKeys: left/right or a/d or h/l move, up or w or k or x turn clockwise,\nz turns back, down or s or j drops a row, space drops all the way, c holds,\np pauses, q quits. With --keys, each character is a key: a d move, w z turn,\ns drops a row, space (or _) drops all the way, c holds, . lets a row fall."})
 
 # ---------------------------------------------------------------- numbers
@@ -48,85 +48,85 @@ const PIXELS = [[0, 0, 0], [0, 200, 220], [40, 80, 225], [240, 140, 20], [240, 2
 # ---------------------------------------------------------------- high score
 
 fn scoreFile() {
-    var base = env.XDG_STATE_HOME
-    if (base == null || base == "") { base = "${env.HOME}/.local/state" }
-    return path.join(base, "dksh", "tetris-score")
+	var base = env.XDG_STATE_HOME
+	if (base == null || base == "") { base = "${env.HOME}/.local/state" }
+	return path.join(base, "dksh", "tetris-score")
 }
 
 fn loadHigh() {
-    var file = scoreFile()
-    if (!isFile(file)) { return 0 }
-    try {
-        return int(trim(readFile(file)))
-    } catch (e) {
-        return 0
-    }
+	var file = scoreFile()
+	if (!isFile(file)) { return 0 }
+	try {
+		return int(trim(readFile(file)))
+	} catch (e) {
+		return 0
+	}
 }
 
 fn saveHigh(score) {
-    var file = scoreFile()
-    try {
-        mkdir -p ${path.dir(file)}
-        writeFile(file, "${score}\n")
-    } catch (e) {
-        printErr("tetris: cannot save the high score: ${e.message}")
-    }
+	var file = scoreFile()
+	try {
+		mkdir -p ${path.dir(file)}
+		writeFile(file, "${score}\n")
+	} catch (e) {
+		printErr("tetris: cannot save the high score: ${e.message}")
+	}
 }
 
 # ---------------------------------------------------------------- text and no terminal
 
 # The game as lines of text.
 fn describe(g, high) {
-    var lines = []
-    var live = {}
-    if (g.piece != null) {
-        for (c in rules.cellsOf(g.piece.kind, g.piece.turn, g.piece.x, g.piece.y)) {
-            live["${c[0]},${c[1]}"] = true
-        }
-    }
-    push(lines, "+" + join(repeat("--", W), "") + "+")
-    for (y in rules.HIDDEN..rules.HEIGHT) {
-        var row = "|"
-        for (x in 0..W) {
-            if (live["${x},${y}"] == true) {
-                row += "[]"
-            } else if (g.board[y][x] != 0) {
-                row += "##"
-            } else {
-                row += " ."
-            }
-        }
-        push(lines, row + "|")
-    }
-    push(lines, "+" + join(repeat("--", W), "") + "+")
-    var next = []
-    for (i in 0..3) { push(next, NAMES[g.queue[i]]) }
-    var held = g.hold == null ? "-" : NAMES[g.hold]
-    push(lines, "score ${g.score}  lines ${g.lines}  level ${g.level}  best ${high}")
-    push(lines, "next ${join(next, " ")}  hold ${held}" + (g.over ? "  GAME OVER" : ""))
-    return join(lines, "\n")
+	var lines = []
+	var live = {}
+	if (g.piece != null) {
+		for (c in rules.cellsOf(g.piece.kind, g.piece.turn, g.piece.x, g.piece.y)) {
+			live["${c[0]},${c[1]}"] = true
+		}
+	}
+	push(lines, "+" + join(repeat("--", W), "") + "+")
+	for (y in rules.HIDDEN..rules.HEIGHT) {
+		var row = "|"
+		for (x in 0..W) {
+			if (live["${x},${y}"] == true) {
+				row += "[]"
+			} else if (g.board[y][x] != 0) {
+				row += "##"
+			} else {
+				row += " ."
+			}
+		}
+		push(lines, row + "|")
+	}
+	push(lines, "+" + join(repeat("--", W), "") + "+")
+	var next = []
+	for (i in 0..3) { push(next, NAMES[g.queue[i]]) }
+	var held = g.hold == null ? "-" : NAMES[g.hold]
+	push(lines, "score ${g.score}  lines ${g.lines}  level ${g.level}  best ${high}")
+	push(lines, "next ${join(next, " ")}  hold ${held}" + (g.over ? "  GAME OVER" : ""))
+	return join(lines, "\n")
 }
 
 fn repeat(s, n) {
-    var out = []
-    for (i in 0..n) { push(out, s) }
-    return out
+	var out = []
+	for (i in 0..n) { push(out, s) }
+	return out
 }
 
 # One key of --keys, as an action of the rules.
 const KEYS = {a: "left", h: "left", d: "right", l: "right", s: "down", j: "down", w: "cw", k: "cw", x: "cw", z: "ccw", " ": "hard", _: "hard", c: "hold", ".": "tick"}
 
 fn playKeys(g, keys) {
-    for (ch in chars(keys)) {
-        if (g.over) { break }
-        var action = KEYS[ch]
-        if (action != null) { rules.act(g, action) }
-    }
+	for (ch in chars(keys)) {
+		if (g.over) { break }
+		var action = KEYS[ch]
+		if (action != null) { rules.act(g, action) }
+	}
 }
 
 fn newSeed() {
-    if (opts.seed != 0) { return opts.seed }
-    return time.now().unix % 2147483647
+	if (opts.seed != 0) { return opts.seed }
+	return time.now().unix % 2147483647
 }
 
 # ---------------------------------------------------------------- pictures
@@ -134,14 +134,14 @@ fn newSeed() {
 # One byte of pixel data, kept clear of 0 and of a newline, which a command
 # substitution would lose.
 fn clampByte(v) {
-    if (v < 1) { return 1 }
-    if (v > 255) { return 255 }
-    return v == 10 ? 11 : v
+	if (v < 1) { return 1 }
+	if (v > 255) { return 255 }
+	return v == 10 ? 11 : v
 }
 
 fn octal(v) {
-    v = clampByte(v)
-    return "\\${v / 64}${(v / 8) % 8}${v % 8}"
+	v = clampByte(v)
+	return "\\${v / 64}${(v / 8) % 8}${v % 8}"
 }
 
 const SIZE = 24
@@ -151,432 +151,432 @@ const BEVEL = 3
 # right, a little lighter towards the top inside. `kind` is 1 to 7, FLASH for
 # white, or a ghost: a colored outline you can see through.
 fn blockPixels(kind) {
-    var ghost = kind > GHOST
-    var base = kind == FLASH ? [250, 250, 250] : PIXELS[ghost ? kind - GHOST : kind]
-    var parts = []
-    for (py in 0..SIZE) {
-        for (px in 0..SIZE) {
-            var tl = math.min(px, py)
-            var br = math.min(SIZE - 1 - px, SIZE - 1 - py)
-            var r = 0
-            var gr = 0
-            var b = 0
-            var a = 255
-            if (ghost) {
-                if (math.min(tl, br) < 2) {
-                    r = base[0]; gr = base[1]; b = base[2]; a = 210
-                } else {
-                    r = base[0]; gr = base[1]; b = base[2]; a = 28
-                }
-            } else if (tl < BEVEL && tl <= br) {
-                r = base[0] * 14 / 10 + 40
-                gr = base[1] * 14 / 10 + 40
-                b = base[2] * 14 / 10 + 40
-            } else if (br < BEVEL) {
-                r = base[0] * 55 / 100
-                gr = base[1] * 55 / 100
-                b = base[2] * 55 / 100
-            } else {
-                var shade = 112 - py * 26 / SIZE
-                r = base[0] * shade / 100
-                gr = base[1] * shade / 100
-                b = base[2] * shade / 100
-            }
-            push(parts, octal(r))
-            push(parts, octal(gr))
-            push(parts, octal(b))
-            push(parts, octal(a))
-        }
-    }
-    # printf turns the escapes into the bytes.
-    var escapes = join(parts, "")
-    return $(printf $escapes)
+	var ghost = kind > GHOST
+	var base = kind == FLASH ? [250, 250, 250] : PIXELS[ghost ? kind - GHOST : kind]
+	var parts = []
+	for (py in 0..SIZE) {
+		for (px in 0..SIZE) {
+			var tl = math.min(px, py)
+			var br = math.min(SIZE - 1 - px, SIZE - 1 - py)
+			var r = 0
+			var gr = 0
+			var b = 0
+			var a = 255
+			if (ghost) {
+				if (math.min(tl, br) < 2) {
+					r = base[0]; gr = base[1]; b = base[2]; a = 210
+				} else {
+					r = base[0]; gr = base[1]; b = base[2]; a = 28
+				}
+			} else if (tl < BEVEL && tl <= br) {
+				r = base[0] * 14 / 10 + 40
+				gr = base[1] * 14 / 10 + 40
+				b = base[2] * 14 / 10 + 40
+			} else if (br < BEVEL) {
+				r = base[0] * 55 / 100
+				gr = base[1] * 55 / 100
+				b = base[2] * 55 / 100
+			} else {
+				var shade = 112 - py * 26 / SIZE
+				r = base[0] * shade / 100
+				gr = base[1] * shade / 100
+				b = base[2] * shade / 100
+			}
+			push(parts, octal(r))
+			push(parts, octal(gr))
+			push(parts, octal(b))
+			push(parts, octal(a))
+		}
+	}
+	# printf turns the escapes into the bytes.
+	var escapes = join(parts, "")
+	return $(printf $escapes)
 }
 
 # The sprites: a block of each piece, white for a flash, and a ghost of each
 # piece. Without pictures a sprite is two characters.
 fn defineSprites(c, pictures) {
-    # Empty cells are dotted without pictures and plain with them, as they were.
-    var empty = {glyph: " .", fg: 238, bg: 234, columns: 2}
-    if (pictures) { empty = {glyph: "  ", bg: 234, columns: 2} }
-    ui.sprite(c, "s0", empty)
-    for (kind in 1..16) {
-        var look = {glyph: "  ", bg: 255, columns: 2}
-        if (kind > GHOST) {
-            look = {glyph: "[]", fg: COLORS[kind - GHOST], bg: 234, columns: 2}
-        } else if (kind != FLASH) {
-            look = {glyph: "  ", bg: COLORS[kind], columns: 2}
-        }
-        if (pictures) {
-            look.pixels = blockPixels(kind)
-            look.width = SIZE
-            look.height = SIZE
-        }
-        ui.sprite(c, "s${kind}", look)
-    }
+	# Empty cells are dotted without pictures and plain with them, as they were.
+	var empty = {glyph: " .", fg: 238, bg: 234, columns: 2}
+	if (pictures) { empty = {glyph: "  ", bg: 234, columns: 2} }
+	ui.sprite(c, "s0", empty)
+	for (kind in 1..16) {
+		var look = {glyph: "  ", bg: 255, columns: 2}
+		if (kind > GHOST) {
+			look = {glyph: "[]", fg: COLORS[kind - GHOST], bg: 234, columns: 2}
+		} else if (kind != FLASH) {
+			look = {glyph: "  ", bg: COLORS[kind], columns: 2}
+		}
+		if (pictures) {
+			look.pixels = blockPixels(kind)
+			look.width = SIZE
+			look.height = SIZE
+		}
+		ui.sprite(c, "s${kind}", look)
+	}
 }
 
 # ---------------------------------------------------------------- the screen
 
 fn emptyCells(n) {
-    var cells = []
-    for (i in 0..n) { push(cells, 0) }
-    return cells
+	var cells = []
+	for (i in 0..n) { push(cells, 0) }
+	return cells
 }
 
 # The board as the player sees it: what has landed, the ghost, the piece.
 fn boardCells(g, flash) {
-    var cells = []
-    for (y in rules.HIDDEN..rules.HEIGHT) {
-        var flashed = flash != null && indexOf(flash, y) != null
-        for (x in 0..W) {
-            push(cells, flashed ? FLASH : g.board[y][x])
-        }
-    }
-    var p = g.piece
-    if (p != null) {
-        var d = rules.dropDistance(g)
-        if (d > 0) {
-            for (c in rules.cellsOf(p.kind, p.turn, p.x, p.y + d)) {
-                if (c[1] >= rules.HIDDEN) { cells[(c[1] - rules.HIDDEN) * W + c[0]] = GHOST + p.kind + 1 }
-            }
-        }
-        for (c in rules.cellsOf(p.kind, p.turn, p.x, p.y)) {
-            if (c[1] >= rules.HIDDEN) { cells[(c[1] - rules.HIDDEN) * W + c[0]] = p.kind + 1 }
-        }
-    }
-    return cells
+	var cells = []
+	for (y in rules.HIDDEN..rules.HEIGHT) {
+		var flashed = flash != null && indexOf(flash, y) != null
+		for (x in 0..W) {
+			push(cells, flashed ? FLASH : g.board[y][x])
+		}
+	}
+	var p = g.piece
+	if (p != null) {
+		var d = rules.dropDistance(g)
+		if (d > 0) {
+			for (c in rules.cellsOf(p.kind, p.turn, p.x, p.y + d)) {
+				if (c[1] >= rules.HIDDEN) { cells[(c[1] - rules.HIDDEN) * W + c[0]] = GHOST + p.kind + 1 }
+			}
+		}
+		for (c in rules.cellsOf(p.kind, p.turn, p.x, p.y)) {
+			if (c[1] >= rules.HIDDEN) { cells[(c[1] - rules.HIDDEN) * W + c[0]] = p.kind + 1 }
+		}
+	}
+	return cells
 }
 
 # A piece in its first turn, in a box of 4 by 2 cells, centered.
 fn putPreview(cells, row, kind, kindCode) {
-    var shape = rules.SHAPES[kind][0]
-    var minX = 9
-    var maxX = 0
-    var minY = 9
-    for (c in shape) {
-        minX = math.min(minX, c[0])
-        maxX = math.max(maxX, c[0])
-        minY = math.min(minY, c[1])
-    }
-    var left = (4 - (maxX - minX + 1)) / 2
-    for (c in shape) {
-        cells[(row + c[1] - minY) * 4 + (c[0] - minX + left)] = kindCode
-    }
+	var shape = rules.SHAPES[kind][0]
+	var minX = 9
+	var maxX = 0
+	var minY = 9
+	for (c in shape) {
+		minX = math.min(minX, c[0])
+		maxX = math.max(maxX, c[0])
+		minY = math.min(minY, c[1])
+	}
+	var left = (4 - (maxX - minX + 1)) / 2
+	for (c in shape) {
+		cells[(row + c[1] - minY) * 4 + (c[0] - minX + left)] = kindCode
+	}
 }
 
 fn holdCells(g) {
-    var cells = emptyCells(8)
-    if (g.hold != null) { putPreview(cells, 0, g.hold, g.canHold ? g.hold + 1 : GHOST + g.hold + 1) }
-    return cells
+	var cells = emptyCells(8)
+	if (g.hold != null) { putPreview(cells, 0, g.hold, g.canHold ? g.hold + 1 : GHOST + g.hold + 1) }
+	return cells
 }
 
 fn nextCells(g) {
-    var cells = emptyCells(32)
-    for (i in 0..3) { putPreview(cells, i * 3, g.queue[i], g.queue[i] + 1) }
-    return cells
+	var cells = emptyCells(32)
+	for (i in 0..3) { putPreview(cells, i * 3, g.queue[i], g.queue[i] + 1) }
+	return cells
 }
 
 fn repeat(s, n) {
-    var out = []
-    for (i in 0..n) { push(out, s) }
-    return out
+	var out = []
+	for (i in 0..n) { push(out, s) }
+	return out
 }
 
 # One game's screen: a canvas with a layer for each part of it.
 fn newView() {
-    var c = ui.canvas({level: ui.level(opts.level)})
-    defineSprites(c, c.level == "graphics")
-    ui.layer(c, "static", {z: 0})
-    ui.layer(c, "board", {x: BOARD_X + 1, y: BOARD_Y + 1, width: W * COLUMN_WIDTH, height: H, z: 1})
-    ui.layer(c, "hold", {x: HOLD_X + 2, y: BOARD_Y + 2, width: 8, height: 2, z: 1})
-    ui.layer(c, "next", {x: NEXT_X + 2, y: BOARD_Y + 1, width: 8, height: 8, z: 1})
-    ui.layer(c, "stats", {z: 1})
-    ui.layer(c, "popup", {z: 10})
-    ui.layer(c, "small", {z: 20})
-    return c
+	var c = ui.canvas({level: ui.level(opts.level)})
+	defineSprites(c, c.level == "graphics")
+	ui.layer(c, "static", {z: 0})
+	ui.layer(c, "board", {x: BOARD_X + 1, y: BOARD_Y + 1, width: W * COLUMN_WIDTH, height: H, z: 1})
+	ui.layer(c, "hold", {x: HOLD_X + 2, y: BOARD_Y + 2, width: 8, height: 2, z: 1})
+	ui.layer(c, "next", {x: NEXT_X + 2, y: BOARD_Y + 1, width: 8, height: 8, z: 1})
+	ui.layer(c, "stats", {z: 1})
+	ui.layer(c, "popup", {z: 10})
+	ui.layer(c, "small", {z: 20})
+	return c
 }
 
 # A grid of sprites, one cell each, in a layer.
 fn putCells(c, layer, cells, columns) {
-    for (i in 0..len(cells)) {
-        ui.putSprite(c, layer, (i % columns) * COLUMN_WIDTH, i / columns, "s${cells[i]}")
-    }
+	for (i in 0..len(cells)) {
+		ui.putSprite(c, layer, (i % columns) * COLUMN_WIDTH, i / columns, "s${cells[i]}")
+	}
 }
 
 # Everything that stays: frames, titles, the keys.
 fn drawStatic(c) {
-    ui.clearLayer(c, "static")
-    ui.put(c, "static", BOARD_X, 0, "T E T R I S", {bold: true})
-    ui.frame(c, "static", {x: BOARD_X, y: BOARD_Y, width: W * 2 + 2, height: H + 2})
-    ui.frame(c, "static", {x: HOLD_X, y: BOARD_Y, width: 12, height: 5}, "Hold")
-    ui.frame(c, "static", {x: NEXT_X, y: BOARD_Y, width: 12, height: 10}, "Next")
-    ui.put(c, "static", HOLD_X + 1, 8, "SCORE", {dim: true})
-    ui.put(c, "static", HOLD_X + 1, 11, "LINES", {dim: true})
-    ui.put(c, "static", HOLD_X + 1, 14, "LEVEL", {dim: true})
-    ui.put(c, "static", HOLD_X + 1, 17, "BEST", {dim: true})
-    var hints = ["a d  move", "w z  turn", "s  soft drop", "space  drop", "c  hold", "p  pause", "q  quit"]
-    for (i in 0..len(hints)) {
-        ui.put(c, "static", NEXT_X, 13 + i, hints[i], {dim: true})
-    }
+	ui.clearLayer(c, "static")
+	ui.put(c, "static", BOARD_X, 0, "T E T R I S", {bold: true})
+	ui.frame(c, "static", {x: BOARD_X, y: BOARD_Y, width: W * 2 + 2, height: H + 2})
+	ui.frame(c, "static", {x: HOLD_X, y: BOARD_Y, width: 12, height: 5}, "Hold")
+	ui.frame(c, "static", {x: NEXT_X, y: BOARD_Y, width: 12, height: 10}, "Next")
+	ui.put(c, "static", HOLD_X + 1, 8, "SCORE", {dim: true})
+	ui.put(c, "static", HOLD_X + 1, 11, "LINES", {dim: true})
+	ui.put(c, "static", HOLD_X + 1, 14, "LEVEL", {dim: true})
+	ui.put(c, "static", HOLD_X + 1, 17, "BEST", {dim: true})
+	var hints = ["a d  move", "w z  turn", "s  soft drop", "space  drop", "c  hold", "p  pause", "q  quit"]
+	for (i in 0..len(hints)) {
+		ui.put(c, "static", NEXT_X, 13 + i, hints[i], {dim: true})
+	}
 }
 
 fn drawStats(c, g, high) {
-    ui.clearLayer(c, "stats")
-    ui.put(c, "stats", HOLD_X + 1, 9, "${g.score}", {bold: true})
-    ui.put(c, "stats", HOLD_X + 1, 12, "${g.lines}", {bold: true})
-    ui.put(c, "stats", HOLD_X + 1, 15, "${g.level}", {bold: true})
-    ui.put(c, "stats", HOLD_X + 1, 18, "${math.max(high, g.score)}", {bold: true})
+	ui.clearLayer(c, "stats")
+	ui.put(c, "stats", HOLD_X + 1, 9, "${g.score}", {bold: true})
+	ui.put(c, "stats", HOLD_X + 1, 12, "${g.lines}", {bold: true})
+	ui.put(c, "stats", HOLD_X + 1, 15, "${g.level}", {bold: true})
+	ui.put(c, "stats", HOLD_X + 1, 18, "${math.max(high, g.score)}", {bold: true})
 }
 
 fn drawBoard(c, g, flash = null) {
-    putCells(c, "board", boardCells(g, flash), W)
-    putCells(c, "hold", holdCells(g), 4)
-    putCells(c, "next", nextCells(g), 4)
+	putCells(c, "board", boardCells(g, flash), W)
+	putCells(c, "hold", holdCells(g), 4)
+	putCells(c, "next", nextCells(g), 4)
 }
 
 # A message in a box over the board; null takes it away.
 fn message(c, lines) {
-    ui.clearLayer(c, "popup")
-    if (lines == null) { return }
-    var inner = 16
-    var rect = {x: BOARD_X + 2, y: BOARD_Y + 7, width: inner + 2, height: len(lines) + 2}
-    ui.fill(c, "popup", " ", {}, rect)
-    ui.frame(c, "popup", rect)
-    for (i in 0..len(lines)) {
-        var pad = (inner - width(lines[i])) / 2
-        ui.put(c, "popup", rect.x + 1 + pad, rect.y + 1 + i, lines[i])
-    }
+	ui.clearLayer(c, "popup")
+	if (lines == null) { return }
+	var inner = 16
+	var rect = {x: BOARD_X + 2, y: BOARD_Y + 7, width: inner + 2, height: len(lines) + 2}
+	ui.fill(c, "popup", " ", {}, rect)
+	ui.frame(c, "popup", rect)
+	for (i in 0..len(lines)) {
+		var pad = (inner - width(lines[i])) / 2
+		ui.put(c, "popup", rect.x + 1 + pad, rect.y + 1 + i, lines[i])
+	}
 }
 
 fn tooSmall(size) {
-    return size.columns < MIN_COLUMNS || size.rows < MIN_ROWS
+	return size.columns < MIN_COLUMNS || size.rows < MIN_ROWS
 }
 
 # ---------------------------------------------------------------- playing
 
 fn keyAction(key) {
-    if (key == "left" || key == "a" || key == "h") { return "left" }
-    if (key == "right" || key == "d" || key == "l") { return "right" }
-    if (key == "down" || key == "s" || key == "j") { return "down" }
-    if (key == "up" || key == "w" || key == "k" || key == "x") { return "cw" }
-    if (key == "z") { return "ccw" }
-    if (key == " ") { return "hard" }
-    if (key == "c") { return "hold" }
-    if (key == "p") { return "pause" }
-    if (key == "q") { return "quit" }
-    if (key == "escape") { return "back" }
-    return null
+	if (key == "left" || key == "a" || key == "h") { return "left" }
+	if (key == "right" || key == "d" || key == "l") { return "right" }
+	if (key == "down" || key == "s" || key == "j") { return "down" }
+	if (key == "up" || key == "w" || key == "k" || key == "x") { return "cw" }
+	if (key == "z") { return "ccw" }
+	if (key == " ") { return "hard" }
+	if (key == "c") { return "hold" }
+	if (key == "p") { return "pause" }
+	if (key == "q") { return "quit" }
+	if (key == "escape") { return "back" }
+	return null
 }
 
 # The game on a screen: keys and ticks come from ui.run.
 fn play() {
-    var high = loadHigh()
-    var c = newView()
-    var g = rules.newGame(newSeed(), opts.start)
-    var mode = "play"           # play, paused or over
-    var small = false
-    var dirty = true
-    var newBest = false
-    var delay = rules.gravityDelay(g.level)
-    var nextDrop = time.now() + delay
-    var lockAt = null
-    var resets = 0
+	var high = loadHigh()
+	var c = newView()
+	var g = rules.newGame(newSeed(), opts.start)
+	var mode = "play"           # play, paused or over
+	var small = false
+	var dirty = true
+	var newBest = false
+	var delay = rules.gravityDelay(g.level)
+	var nextDrop = time.now() + delay
+	var lockAt = null
+	var resets = 0
 
-    # Lock the piece. Full rows flash, then go and the next piece comes.
-    fn land() {
-        rules.lockPiece(g)
-        var rows = rules.fullRows(g)
-        if (len(rows) > 0) {
-            for (i in 0..2) {
-                drawBoard(c, g, rows)
-                ui.flush(c)
-                sleep(0.07)
-                drawBoard(c, g, null)
-                ui.flush(c)
-                sleep(0.05)
-            }
-            drawBoard(c, g, rows)
-            ui.flush(c)
-            sleep(0.09)
-        }
-        rules.removeRows(g, rows)
-        rules.spawn(g)
-        lockAt = null
-        resets = 0
-        delay = rules.gravityDelay(g.level)
-        nextDrop = time.now() + delay
-        dirty = true
-    }
+	# Lock the piece. Full rows flash, then go and the next piece comes.
+	fn land() {
+		rules.lockPiece(g)
+		var rows = rules.fullRows(g)
+		if (len(rows) > 0) {
+			for (i in 0..2) {
+				drawBoard(c, g, rows)
+				ui.flush(c)
+				sleep(0.07)
+				drawBoard(c, g, null)
+				ui.flush(c)
+				sleep(0.05)
+			}
+			drawBoard(c, g, rows)
+			ui.flush(c)
+			sleep(0.09)
+		}
+		rules.removeRows(g, rows)
+		rules.spawn(g)
+		lockAt = null
+		resets = 0
+		delay = rules.gravityDelay(g.level)
+		nextDrop = time.now() + delay
+		dirty = true
+	}
 
-    fn finish() {
-        dirty = true
-        mode = "over"
-        if (g.score > high) {
-            high = g.score
-            newBest = true
-            saveHigh(high)
-        }
-    }
+	fn finish() {
+		dirty = true
+		mode = "over"
+		if (g.score > high) {
+			high = g.score
+			newBest = true
+			saveHigh(high)
+		}
+	}
 
-    fn shout() {
-        if (mode == "paused") {
-            message(c, ["PAUSED", "", "p or Esc resumes"])
-        } else if (mode == "over") {
-            message(c, ["GAME OVER", "", "score ${g.score}", newBest ? "a new best!" : "", "", "r again   q or Esc quit"])
-        } else {
-            message(c, null)
-        }
-    }
+	fn shout() {
+		if (mode == "paused") {
+			message(c, ["PAUSED", "", "p or Esc resumes"])
+		} else if (mode == "over") {
+			message(c, ["GAME OVER", "", "score ${g.score}", newBest ? "a new best!" : "", "", "r again   q or Esc quit"])
+		} else {
+			message(c, null)
+		}
+	}
 
-    fn draw(full) {
-        small = tooSmall(term.size())
-        ui.clearLayer(c, "small")
-        if (small) {
-            ui.fill(c, "small", " ")
-            ui.put(c, "small", 0, 0, join(ui.wrap("Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
-            return
-        }
-        if (full) {
-            drawStatic(c)
-            dirty = true
-        }
-        if (!dirty) { return }
-        dirty = false
-        drawBoard(c, g)
-        drawStats(c, g, high)
-        shout()
-    }
+	fn draw(full) {
+		small = tooSmall(term.size())
+		ui.clearLayer(c, "small")
+		if (small) {
+			ui.fill(c, "small", " ")
+			ui.put(c, "small", 0, 0, join(ui.wrap("Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
+			return
+		}
+		if (full) {
+			drawStatic(c)
+			dirty = true
+		}
+		if (!dirty) { return }
+		dirty = false
+		drawBoard(c, g)
+		drawStats(c, g, high)
+		shout()
+	}
 
-    fn act(action, now) {
-        var moved = false
-        if (action == "left") { moved = rules.move(g, -1, 0) }
-        if (action == "right") { moved = rules.move(g, 1, 0) }
-        if (action == "cw") { moved = rules.rotate(g, true) }
-        if (action == "ccw") { moved = rules.rotate(g, false) }
-        if (action == "hold") {
-            if (rules.holdPiece(g)) {
-                lockAt = null
-                resets = 0
-                nextDrop = now + delay
-            }
-        }
-        if (action == "down") {
-            if (rules.softDrop(g)) {
-                nextDrop = now + delay
-            } else {
-                land()
-            }
-        }
-        if (action == "hard") {
-            var d = rules.dropDistance(g)
-            g.piece.y += d
-            g.score += 2 * d
-            land()
-        }
-        if (g.over) {
-            finish()
-            return
-        }
-        # a move that leaves the piece resting starts or restarts its wait to lock
-        if (moved && rules.touchingFloor(g)) {
-            if (resets < MAX_RESETS) {
-                lockAt = now + LOCK_DELAY
-                resets += 1
-            }
-        } else if (moved) {
-            lockAt = null
-        }
-    }
+	fn act(action, now) {
+		var moved = false
+		if (action == "left") { moved = rules.move(g, -1, 0) }
+		if (action == "right") { moved = rules.move(g, 1, 0) }
+		if (action == "cw") { moved = rules.rotate(g, true) }
+		if (action == "ccw") { moved = rules.rotate(g, false) }
+		if (action == "hold") {
+			if (rules.holdPiece(g)) {
+				lockAt = null
+				resets = 0
+				nextDrop = now + delay
+			}
+		}
+		if (action == "down") {
+			if (rules.softDrop(g)) {
+				nextDrop = now + delay
+			} else {
+				land()
+			}
+		}
+		if (action == "hard") {
+			var d = rules.dropDistance(g)
+			g.piece.y += d
+			g.score += 2 * d
+			land()
+		}
+		if (g.over) {
+			finish()
+			return
+		}
+		# a move that leaves the piece resting starts or restarts its wait to lock
+		if (moved && rules.touchingFloor(g)) {
+			if (resets < MAX_RESETS) {
+				lockAt = now + LOCK_DELAY
+				resets += 1
+			}
+		} else if (moved) {
+			lockAt = null
+		}
+	}
 
-    fn key(name) {
-        dirty = true
-        var action = keyAction(name)
-        if (small) { return action == "quit" || action == "back" ? "quit" : null }
-        if (mode == "over") {
-            if (name == "r") {
-                newBest = false
-                g = rules.newGame(newSeed(), opts.start)
-                mode = "play"
-                lockAt = null
-                resets = 0
-                delay = rules.gravityDelay(g.level)
-                nextDrop = time.now() + delay
-            }
-            return action == "quit" || action == "back" ? "quit" : null
-        }
-        if (action == "quit") { return "quit" }
-        # Esc goes back one layer: off the pause page, else out of the game
-        if (action == "back") {
-            if (mode == "play") { return "quit" }
-            action = "pause"
-        }
-        if (action == "pause") {
-            mode = mode == "paused" ? "play" : "paused"
-            nextDrop = time.now() + delay
-            return null
-        }
-        if (mode == "paused" || action == null) { return null }
-        act(action, time.now())
-        return null
-    }
+	fn key(name) {
+		dirty = true
+		var action = keyAction(name)
+		if (small) { return action == "quit" || action == "back" ? "quit" : null }
+		if (mode == "over") {
+			if (name == "r") {
+				newBest = false
+				g = rules.newGame(newSeed(), opts.start)
+				mode = "play"
+				lockAt = null
+				resets = 0
+				delay = rules.gravityDelay(g.level)
+				nextDrop = time.now() + delay
+			}
+			return action == "quit" || action == "back" ? "quit" : null
+		}
+		if (action == "quit") { return "quit" }
+		# Esc goes back one layer: off the pause page, else out of the game
+		if (action == "back") {
+			if (mode == "play") { return "quit" }
+			action = "pause"
+		}
+		if (action == "pause") {
+			mode = mode == "paused" ? "play" : "paused"
+			nextDrop = time.now() + delay
+			return null
+		}
+		if (mode == "paused" || action == null) { return null }
+		act(action, time.now())
+		return null
+	}
 
-    # time: gravity, or the lock
-    fn tick() {
-        if (small || mode != "play") { return }
-        var now = time.now()
-        if (rules.touchingFloor(g)) {
-            if (lockAt == null) { lockAt = now + LOCK_DELAY }
-            if (now >= lockAt) { land() }
-        } else {
-            lockAt = null
-            if (now >= nextDrop) {
-                rules.move(g, 0, 1)
-                nextDrop = now + delay
-                dirty = true
-            }
-        }
-        if (g.over) { finish() }
-    }
+	# time: gravity, or the lock
+	fn tick() {
+		if (small || mode != "play") { return }
+		var now = time.now()
+		if (rules.touchingFloor(g)) {
+			if (lockAt == null) { lockAt = now + LOCK_DELAY }
+			if (now >= lockAt) { land() }
+		} else {
+			lockAt = null
+			if (now >= nextDrop) {
+				rules.move(g, 0, 1)
+				nextDrop = now + delay
+				dirty = true
+			}
+		}
+		if (g.over) { finish() }
+	}
 
-    ui.run({canvas: c, fps: 60, draw: draw, key: key, tick: tick, text: playText})
+	ui.run({canvas: c, fps: 60, draw: draw, key: key, tick: tick, text: playText})
 }
 
 # One line at a time, for a terminal that cannot place the cursor: each line of
 # input is a list of keys, then the piece falls a row.
 fn playText() {
-    var high = loadHigh()
-    var g = rules.newGame(newSeed(), opts.start)
-    print("Tetris, a line at a time. Keys: a d move, w z turn, s down, space drops, c holds, . waits, q quits.")
-    while (!g.over) {
-        print(describe(g, high))
-        var line = input("keys> ")
-        if (line == null || line == "q") { break }
-        playKeys(g, line)
-        if (!g.over) { rules.act(g, "tick") }
-    }
-    print(describe(g, high))
-    if (g.score > high) { saveHigh(g.score) }
+	var high = loadHigh()
+	var g = rules.newGame(newSeed(), opts.start)
+	print("Tetris, a line at a time. Keys: a d move, w z turn, s down, space drops, c holds, . waits, q quits.")
+	while (!g.over) {
+		print(describe(g, high))
+		var line = input("keys> ")
+		if (line == null || line == "q") { break }
+		playKeys(g, line)
+		if (!g.over) { rules.act(g, "tick") }
+	}
+	print(describe(g, high))
+	if (g.score > high) { saveHigh(g.score) }
 }
 
 # ---------------------------------------------------------------- start
 
 if (opts.start < 1 || opts.start > 15) {
-    printErr("tetris: --start is 1 to 15")
-    exit(2)
+	printErr("tetris: --start is 1 to 15")
+	exit(2)
 }
 
 if (opts.demo > 0) {
-    var g = rules.newGame(newSeed(), opts.start)
-    var pressed = ai.play(g, opts.demo)
-    print(opts.printKeys ? pressed : describe(g, 0))
-    exit(0)
+	var g = rules.newGame(newSeed(), opts.start)
+	var pressed = ai.play(g, opts.demo)
+	print(opts.printKeys ? pressed : describe(g, 0))
+	exit(0)
 }
 if (opts.keys != "") {
-    var g = rules.newGame(newSeed(), opts.start)
-    playKeys(g, opts.keys)
-    print(describe(g, 0))
-    exit(0)
+	var g = rules.newGame(newSeed(), opts.start)
+	playKeys(g, opts.keys)
+	print(describe(g, 0))
+	exit(0)
 }
 
 play()
