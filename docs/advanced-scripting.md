@@ -5,6 +5,9 @@ files, calls programs, must clean up after itself, and has to be trusted to run
 at 3 a.m. It assumes you have read the first pages of [the language
 reference](language.md) and know what `var`, `fn` and `if (...)` look like.
 
+`man dksh-scripting` is this guide laid out as a manual page; it is generated
+from this file (`tools/mkmanuals.py`), so edit this file and not the manual.
+
 Every script here was run to make this page. What follows an example is what
 dksh printed. Examples that cannot be run unattended say so in their source;
 `tests/docs.py` lists them.

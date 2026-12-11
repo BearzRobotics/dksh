@@ -7,9 +7,10 @@ functions, classes and errors that stop the script instead of being ignored.
 
 This is the reference for the language. Using the shell is in
 [shell.md](shell.md), larger scripts in [advanced-scripting.md](advanced-scripting.md).
-It is the user-facing reference. `SPEC.md` has the design rationale,
-`docs/grammar.ebnf` the exact syntax, and `man dksh` a condensed version of
-this page.
+It is the user-facing reference. `SPEC.md` has the design rationale and
+`docs/grammar.ebnf` the exact syntax. `man dksh-language` is this page laid out
+as a manual page; it is generated from this file (`tools/mkmanuals.py`), so
+edit this file and not the manual.
 
 Every example below is checked with `dksh -n`, and the ones that print
 something show their output as comments.

@@ -10,7 +10,8 @@ What each page must hold, checked against the sources:
     list), every option of `dksh --help`, the `dksh fmt` command, `--explain`
     and the highest error code;
   dksh-config(5): every DKSH_ variable, the prompt variables and the XDG ones;
-  dksh-language(7): every keyword and every string escape;
+  dksh-language(7): every keyword and every string escape; and with dksh-scripting(7)
+    generated from the guides by tools/mkmanuals.py, which tests/docs.py runs examples of;
   dksh-terminal(7): the terminal levels and the toolkit's pointer;
 and the roff and Markdown copies agree on the list of builtins.
 Also: no page mentions a name the language dropped, and the roff page has no
@@ -143,6 +144,12 @@ for esc in ("\\n", "\\t", "\\r", "\\0", "\\e", "\\\\", '\\"', "\\$", "\\xHH", "\
     check(f"dksh-language(7) mentions the escape {esc}", esc in language, esc)
 for topic in ("types", "operators", "slic", "modules", "classes", "errors", "functions", "modes"):
     check(f"dksh-language(7) covers {topic}", topic in language.lower())
+
+# dksh-language(7) and dksh-scripting(7) are generated from the guides (tools/mkmanuals.py)
+check("dksh-language(7) and dksh-scripting(7) are made from the guides (python3 tools/mkmanuals.py)",
+      subprocess.run([sys.executable, os.path.join(ROOT, "tools/mkmanuals.py"), "--check"]).returncode == 0, None)
+check("dksh-language(7) is a full manual", language.count("\n") > 1500, language.count("\n"))
+check("dksh-scripting(7) is a full manual", scripting.count("\n") > 1500, scripting.count("\n"))
 
 # ------------------------------------------------------------ dksh-terminal(7)
 for word in ("graphics", "screen", "text", "DKSH_TERM_LEVEL", "help ui", "docs/ui-toolkit.md"):
