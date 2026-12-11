@@ -1,0 +1,824 @@
+.\" Written by tools/mkroff.dksh from docs/manpages/dksh-terminal.md. Do not edit.
+.TH DKSH\-TERMINAL 7 "" "dksh 0.10.1" "dksh terminal toolkit"
+.ad l
+.SH "NAME"
+.PP
+dksh\-terminal \- the \fBterm\fR and \fBui\fR functions: full screens, keys, widgets and
+pictures from a dksh script
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.nf
+term.level()
+term.screen(fn)
+term.readKey(seconds = null, settings = {})
+term.hasGraphics()
+term.image(data, settings = {})
+ui.menu(items, settings = {})
+.fi
+.RE
+.SH "DESCRIPTION"
+.PP
+\fBterm\fR writes to the terminal and reads keys from it. \fBui\fR is a toolkit with
+widgets, layout, a canvas of layers and an event loop; it works at all three
+levels, so a program is written once (see ui\-toolkit.md in the source). Pictures use the Kitty graphics
+protocol; a script asks with \fBterm.hasGraphics()\fR and gives its own text when
+the answer is no. \fBhelp NAME\fR describes each function.
+.PP
+Columns and rows are counted from 0 at the top left.
+.SS "Levels"
+.PP
+\fBterm.level()\fR says what the terminal can do, so a script can choose:
+.PP
+.TS
+allbox;
+lw(16n) lx.
+T{
+.ad l
+\fBLevel\fR
+T}	T{
+.ad l
+\fBMeans\fR
+T}
+T{
+.ad l
+\fB"graphics"\fR
+T}	T{
+.ad l
+pictures and full screens
+T}
+T{
+.ad l
+\fB"screen"\fR
+T}	T{
+.ad l
+full screens: \fBscreen\fR and \fBui\fR
+T}
+T{
+.ad l
+\fB"text"\fR
+T}	T{
+.ad l
+lines only: no terminal, one that cannot place the cursor (\fBdumb\fR), or the user asked for text
+T}
+.TE
+.PP
+.RS 4
+.nf
+var picked = ui.menu(["start", "stop"])   # a menu, or a numbered list
+.fi
+.RE
+.PP
+At \fB"text"\fR, \fBterm.screen\fR raises an error and \fBterm.moveTo\fR, \fBterm.clear\fR and
+the like write nothing; the \fBui\fR widgets write plain lines and ask on a line
+(\fBmenu\fR a numbered list, \fBconfirm\fR \fBquestion [y/N]\fR, \fBinput\fR \fBprompt:\fR, \fBview\fR
+through \fBless \-R\fR), so the example above needs no \fBif\fR. The prompt reads lines
+with the terminal's own line editing: no colors in place, completion,
+suggestions or history search.
+.PP
+The user lowers the level with \fBDKSH_TERM_LEVEL=screen\fR or \fBtext\fR; it cannot
+raise it.
+.PP
+The shell's own tools follow the levels too. \fBhelp\fR opens its full screen at
+\fB"graphics"\fR and at \fB"screen"\fR (it draws no pictures); at \fB"text"\fR, with
+\fBhelp \-\-text\fR, or into a pipe it prints plain text, through \fBless \-R\fR when the
+page is taller than the window and \fBless\fR is installed.
+.SS "terminfo"
+.PP
+The cursor, clearing, the alternate screen, the number of colors and the key
+sequences come from the compiled terminfo database (term(5)) for \fBTERM\fR, looked
+for in \fB$TERMINFO\fR, \fB~/.terminfo\fR, \fB$TERMINFO_DIRS\fR and the system's folders.
+Without a database, or without an entry for \fBTERM\fR, dksh uses the sequences of
+xterm\-like terminals, so a rescue system works.
+.IP \(bu 2
+With 8 or 16 colors, other colors become the nearest of those (grey stays
+grey); with none,
+only bold, underline and reverse remain, and there are no suggestions.
+.IP \(bu 2
+A terminal without an alternate screen (the Linux console, vt100) is cleared
+on entering and leaving \fBscreen\fR.
+.IP \(bu 2
+terminfo says nothing about pictures. Those are asked of the terminal.
+.SH "FUNCTIONS"
+.SS "term"
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBEffect\fR
+T}
+T{
+.ad l
+\fBisTerminal()\fR
+T}	T{
+.ad l
+standard input and output are a terminal, in the foreground
+T}
+T{
+.ad l
+\fBsize()\fR
+T}	T{
+.ad l
+\fB{columns, rows, width, height}\fR; the last two in pixels, 0 if unknown
+T}
+T{
+.ad l
+\fBwrite(text, style)\fR
+T}	T{
+.ad l
+write text; control characters are replaced
+T}
+T{
+.ad l
+\fBstyle(text, style)\fR
+T}	T{
+.ad l
+text wrapped in colors and styles
+T}
+T{
+.ad l
+\fBmoveTo(column, row)\fR, \fBclear()\fR, \fBcursor(visible)\fR
+T}	T{
+.ad l
+position, empty, show or hide
+T}
+T{
+.ad l
+\fBscreen(fn)\fR
+T}	T{
+.ad l
+run \fBfn\fR on the alternate screen and put the terminal back
+T}
+T{
+.ad l
+\fBreadKey(seconds, {ctrlC})\fR
+T}	T{
+.ad l
+the next key's name, or \fBnull\fR when the time is up; \fBctrlC: true\fR gives Ctrl\-C as the key \fBctrl\-c\fR
+T}
+T{
+.ad l
+\fBlevel()\fR
+T}	T{
+.ad l
+\fB"graphics"\fR, \fB"screen"\fR or \fB"text"\fR
+T}
+T{
+.ad l
+\fBhasGraphics()\fR
+T}	T{
+.ad l
+the terminal shows pictures
+T}
+T{
+.ad l
+\fBimage(data, settings)\fR
+T}	T{
+.ad l
+send a picture, show it, return its id
+T}
+T{
+.ad l
+\fBplaceImage(image, settings)\fR
+T}	T{
+.ad l
+show a picture already sent
+T}
+T{
+.ad l
+\fBdeleteImage(image)\fR, \fBdeleteImages(what)\fR
+T}	T{
+.ad l
+remove one, all of this shell's, or those named
+T}
+T{
+.ad l
+\fBplaceholder(id, settings)\fR
+T}	T{
+.ad l
+print the cells that show a virtual placement
+T}
+T{
+.ad l
+\fBaddFrame(image, data, settings)\fR
+T}	T{
+.ad l
+add an animation frame
+T}
+T{
+.ad l
+\fBanimate(image, settings)\fR, \fBcomposeFrames(image, from, to, settings)\fR
+T}	T{
+.ad l
+play an animation; draw one frame onto another
+T}
+T{
+.ad l
+\fBreadPassword(prompt)\fR, \fBexpandPrompt(template)\fR
+T}	T{
+.ad l
+see dksh(1)
+T}
+.TE
+.PP
+Style settings: \fBfg\fR, \fBbg\fR (\fBblack\fR, \fBred\fR, \fBgreen\fR, \fByellow\fR, \fBblue\fR,
+\fBmagenta\fR, \fBcyan\fR, \fBwhite\fR, the same with \fBbright\-\fR, or 0 to 255), \fBbold\fR,
+\fBdim\fR, \fBunderline\fR, \fBreverse\fR. A setting a function does not know is an error.
+.PP
+Key names: a character, or \fBenter\fR, \fBescape\fR, \fBtab\fR, \fBshift\-tab\fR, \fBbackspace\fR,
+\fBdelete\fR, \fBinsert\fR, \fBup\fR, \fBdown\fR, \fBleft\fR, \fBright\fR, \fBhome\fR, \fBend\fR, \fBpageup\fR,
+\fBpagedown\fR, \fBf1\fR to \fBf12\fR, \fBctrl\-a\fR, \fBctrl\-space\fR, \fBalt\-a\fR, \fBctrl\-right\fR and
+the like, \fBresize\fR, \fBeof\fR.
+.PP
+\fBresize\fR means the screen must be drawn again: the size changed, or the script
+was suspended and resumed, or the debugger had the terminal.
+.SS "The mouse"
+.PP
+\fBterm.mouse(mode)\fR asks the terminal to report the mouse, inside \fBterm.screen\fR
+or \fBui.run\fR (anywhere else it is an error): \fBtrue\fR or \fB"drag"\fR for presses,
+releases and drags, \fB"motion"\fR for every movement too, \fBfalse\fR to stop. After
+that \fBterm.readKey\fR gives a map for each report and a string for each key:
+.PP
+.RS 4
+.nf
+{type: "mouse", action: "press", button: "left", x: 12, y: 4, mods: ["ctrl"]}
+.fi
+.RE
+.PP
+\fBaction\fR is \fBpress\fR, \fBrelease\fR, \fBdrag\fR, \fBmove\fR, \fBwheel\-up\fR, \fBwheel\-down\fR,
+\fBwheel\-left\fR or \fBwheel\-right\fR; \fBbutton\fR is \fBleft\fR, \fBmiddle\fR, \fBright\fR or \fBnone\fR;
+\fBx\fR and \fBy\fR are the cell counted from 0 (the cells of \fBui\fR rects); \fBmods\fR lists
+\fBshift\fR, \fBalt\fR and \fBctrl\fR. \fBterm.mouse\fR gives \fBtrue\fR when it asked, and \fBfalse\fR
+for \fBTERM=dumb\fR and the Linux console, which report no mouse (nothing is
+written then). The screen gives the mouse back when it ends, however it ends
+(Ctrl\-C, SIGHUP, an error), and while a program line is being read or the
+debugger has the terminal. A report cut short or garbled is dropped. Mouse
+reports are only given after \fBterm.mouse\fR, so a script that never asks reads
+keys as before.
+.SS "ui"
+.PP
+Widgets, which draw on a screen and write plain lines at the text level:
+\fBbox\fR, \fBlabel\fR, \fBtext\fR, \fBlist\fR, \fBstatus\fR, \fBprogress\fR (they take \fBx\fR, \fBy\fR,
+\fBwidth\fR, \fBheight\fR; what is left out reaches the edge of the screen) and
+\fBmenu\fR (index or \fBnull\fR), \fBconfirm\fR (bool), \fBinput\fR (text or \fBnull\fR), \fBview\fR
+(scroll until \fBq\fR), which wait for the user. Each uses a screen of its own, or
+the one already open. With no input to read at the text level they give
+\fBnull\fR or \fBfalse\fR and say so on standard error.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBEffect\fR
+T}
+T{
+.ad l
+\fBcaps()\fR
+T}	T{
+.ad l
+\fB{level, colors, unicode, pictures, mouse, size}\fR
+T}
+T{
+.ad l
+\fBlevel(option)\fR
+T}	T{
+.ad l
+the level, lowered by the standard \fB\-\-level=\fR option
+T}
+T{
+.ad l
+\fBsplit(rect, direction, sizes)\fR, \fBcenter(rect, w, h)\fR, \fBmargin(rect, n)\fR
+T}	T{
+.ad l
+layout of \fB{x, y, width, height}\fR rects
+T}
+T{
+.ad l
+\fBcanvas(settings)\fR, \fBlayer(c, name, settings)\fR, \fBdropLayer\fR, \fBclearLayer\fR
+T}	T{
+.ad l
+a grid made of layers
+T}
+T{
+.ad l
+\fBput(c, layer, x, y, text, style)\fR, \fBfill(...)\fR, \fBframe(...)\fR
+T}	T{
+.ad l
+draw on a layer
+T}
+T{
+.ad l
+\fBsprite(c, name, settings)\fR, \fBputSprite(c, layer, x, y, name)\fR
+T}	T{
+.ad l
+a picture with a character fallback
+T}
+T{
+.ad l
+\fBflush(c)\fR, \fBredraw(c)\fR, \fBfit(c)\fR, \fBlines(c)\fR, \fBstats(c)\fR
+T}	T{
+.ad l
+draw what changed; draw all; follow the terminal's size; as text; bytes written
+T}
+T{
+.ad l
+\fBrun(app)\fR
+T}	T{
+.ad l
+the loop: \fBdraw\fR, \fBkey\fR, \fBtick\fR, \fBresize\fR, \fBtext\fR, \fBmouse\fR, \fBhover\fR, \fBanimations\fR; puts the terminal back however it ends
+T}
+T{
+.ad l
+\fBhit(rect, x, y)\fR, \fBrowAt(rect, scroll, x, y)\fR
+T}	T{
+.ad l
+is a cell in a rect; which list item is under it
+T}
+T{
+.ad l
+\fBclicks(settings)\fR, \fBdrag()\fR
+T}	T{
+.ad l
+\fBfeed(event)\fR: count clicks (a double click is 2); follow a drag
+T}
+T{
+.ad l
+\fBanimation(frames, settings)\fR, \fBadvance(a, seconds)\fR, \fBframeOf(a)\fR
+T}	T{
+.ad l
+frames over time; \fBrun\fR moves them by itself
+T}
+T{
+.ad l
+\fBspinner(text, settings)\fR
+T}	T{
+.ad l
+a turning character on the current line while work goes on (a line at the text level)
+T}
+T{
+.ad l
+\fBplain(text)\fR, \fBwrap(text, width)\fR, \fBactive()\fR, \fBtextLevel()\fR
+T}	T{
+.ad l
+helpers
+T}
+T{
+.ad l
+\fBdrawBox\fR, \fBdrawLabel\fR, \fBdrawText\fR, \fBdrawList\fR, \fBdrawStatus\fR, \fBdrawProgress\fR
+T}	T{
+.ad l
+the screen halves of the widgets
+T}
+.TE
+.PP
+The widgets, layout, text\-level behavior and \fBrun\fR are written in dksh
+(\fBsrc/ui/*.dksh\fR, built in and loaded on first use): copy a file to change it.
+The canvas, the cell drawing, keys and restoring the terminal are in Zig.
+.SS "Pictures"
+.PP
+The functions cover the Kitty graphics protocol. A picture is named by the id
+\fBimage\fR returns, or by \fB{number: n}\fR (the newest picture sent with that image
+number). \fBimage\fR takes the bytes of a PNG file; for pixels give
+\fBformat: "rgb"\fR or \fB"rgba"\fR with \fBwidth\fR and \fBheight\fR. \fBzlib: true\fR says the
+data is compressed already; a compressed PNG also needs \fBuncompressedSize\fR.
+Pictures sent inside \fBscreen\fR are removed when it ends.
+.PP
+Unless \fBcheck: false\fR is given, a function waits for the terminal's answer, and
+what the terminal refuses is an error such as
+\fBterm.placeImage: the terminal refused: ENOENT:...\fR. Not every terminal answers
+every mistake, and one that lacks a feature may answer that all is well.
+.SS "Showing"
+.PP
+Settings of \fBimage\fR and \fBplaceImage\fR:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBSetting\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fBcolumns\fR, \fBrows\fR
+T}	T{
+.ad l
+size in cells
+T}
+T{
+.ad l
+\fBcrop: {x, y, width, height}\fR
+T}	T{
+.ad l
+the part of the picture to show, in pixels
+T}
+T{
+.ad l
+\fBcellX\fR, \fBcellY\fR
+T}	T{
+.ad l
+pixels into the first cell
+T}
+T{
+.ad l
+\fBz\fR
+T}	T{
+.ad l
+below 0 is behind text
+T}
+T{
+.ad l
+\fBkeepCursor\fR
+T}	T{
+.ad l
+leave the cursor where it was
+T}
+T{
+.ad l
+\fBplacement\fR
+T}	T{
+.ad l
+a number for this placement; using it again moves it
+T}
+T{
+.ad l
+\fBvirtual\fR
+T}	T{
+.ad l
+show it through placeholder cells instead
+T}
+T{
+.ad l
+\fBrelative: {image, placement, columns, rows}\fR
+T}	T{
+.ad l
+next to another placement, that many cells away
+T}
+T{
+.ad l
+\fBshow: false\fR
+T}	T{
+.ad l
+\fBimage\fR only: send, do not show
+T}
+T{
+.ad l
+\fBid\fR, \fBnumber\fR
+T}	T{
+.ad l
+\fBimage\fR only: choose the id, or give an image number and let the terminal choose
+T}
+.TE
+.PP
+A virtual placement is shown by \fBplaceholder(id, {columns, rows})\fR, which prints
+ordinary text cells (at the cursor, or from \fBx\fR, \fBy\fR). The picture then scrolls
+and moves with the text, also under tmux. \fBcolumns\fR and \fBrows\fR must match.
+.SS "Sending"
+.PP
+\fBmedium\fR says how the data reaches the terminal:
+.PP
+.TS
+allbox;
+lw(24n) lx lx.
+T{
+.ad l
+\fBMedium\fR
+T}	T{
+.ad l
+\fB\fBdata\fR is\fR
+T}	T{
+.ad l
+\fBNotes\fR
+T}
+T{
+.ad l
+\fB"direct"\fR (default)
+T}	T{
+.ad l
+the bytes
+T}	T{
+.ad l
+works over a network
+T}
+T{
+.ad l
+\fB"file"\fR
+T}	T{
+.ad l
+a path
+T}	T{
+.ad l
+the terminal reads the file; \fBstart\fR and \fBlength\fR take part of it
+T}
+T{
+.ad l
+\fB"tempFile"\fR
+T}	T{
+.ad l
+the bytes
+T}	T{
+.ad l
+dksh writes a new file in \fB/tmp\fR; the terminal reads and deletes it
+T}
+T{
+.ad l
+\fB"sharedMemory"\fR
+T}	T{
+.ad l
+the bytes
+T}	T{
+.ad l
+the same through \fB/dev/shm\fR
+T}
+.TE
+.PP
+The last three need the terminal to be on the same machine as the script.
+.PP
+For the two media the terminal deletes, dksh makes the file itself: a new name
+with random digits, readable by the user only. A script cannot give a path
+there, so no file of the script's is ever deleted. With \fB"file"\fR the terminal
+only reads, but it reads whatever file the path names, with the user's rights.
+.SS "Deleting"
+.PP
+\fBdeleteImages()\fR removes the pictures this shell sent. With a map it removes
+what is named, which may include pictures other programs sent:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBMap\fR
+T}	T{
+.ad l
+\fBRemoves\fR
+T}
+T{
+.ad l
+\fB{all: true}\fR
+T}	T{
+.ad l
+everything on the screen
+T}
+T{
+.ad l
+\fB{image: id}\fR, \fB{image: id, placement: n}\fR
+T}	T{
+.ad l
+a picture, or one placement
+T}
+T{
+.ad l
+\fB{cursor: true}\fR
+T}	T{
+.ad l
+what covers the cursor
+T}
+T{
+.ad l
+\fB{cell: [column, row]}\fR, with \fBz\fR
+T}	T{
+.ad l
+what covers that cell (at that depth)
+T}
+T{
+.ad l
+\fB{column: n}\fR, \fB{row: n}\fR, \fB{z: n}\fR
+T}	T{
+.ad l
+what is in that column, row or depth
+T}
+T{
+.ad l
+\fB{idRange: [first, last]}\fR
+T}	T{
+.ad l
+pictures with those ids
+T}
+T{
+.ad l
+\fB{frames: id}\fR, \fB{frames: id, frame: n}\fR
+T}	T{
+.ad l
+an animation frame
+T}
+.TE
+.PP
+\fBkeep: true\fR takes pictures off the screen but keeps their data, so
+\fBplaceImage\fR can show them again. Kitty removes one animation frame per call:
+frame \fBn\fR, or the first.
+.SS "Animation"
+.PP
+The picture itself is frame 1. \fBaddFrame\fR takes the same data settings as
+\fBimage\fR, plus \fBx\fR, \fBy\fR, \fBbase\fR (a frame to draw on), \fBedit\fR (a frame to change),
+\fBgap\fR (milliseconds), \fBreplace\fR and \fBbackground\fR (\fB0xRRGGBBAA\fR). \fBanimate\fR takes
+\fBstate\fR (\fB"run"\fR, \fB"stop"\fR, \fB"loading"\fR), \fBcurrent\fR, \fBframe\fR with \fBgap\fR, and
+\fBloops\fR (1 is for ever, n is n \- 1 times).
+.SS "Ghostty"
+.PP
+Seen with Ghostty 1.3.1 (and Kitty 0.45.0, which did all of the above):
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFeature\fR
+T}	T{
+.ad l
+\fBGhostty\fR
+T}
+T{
+.ad l
+support query, all four media, image numbers, placeholders
+T}	T{
+.ad l
+works
+T}
+T{
+.ad l
+\fBstart\fR and \fBlength\fR with \fBmedium: "file"\fR
+T}	T{
+.ad l
+refused with an error
+T}
+T{
+.ad l
+\fBrelative\fR
+T}	T{
+.ad l
+ignored: the picture is shown at the cursor
+T}
+T{
+.ad l
+\fBaddFrame\fR, \fBanimate\fR, \fBcomposeFrames\fR
+T}	T{
+.ad l
+ignored, without an error
+T}
+T{
+.ad l
+deleting by \fBcursor\fR, \fBcell\fR, \fBidRange\fR
+T}	T{
+.ad l
+removes more than named
+T}
+T{
+.ad l
+\fBcellX\fR, \fBcellY\fR with \fBcolumns\fR, \fBrows\fR
+T}	T{
+.ad l
+moves the picture; Kitty also shrinks it
+T}
+.TE
+.PP
+What dksh itself ships (\fBhelp\fR, the widgets, the examples) uses only what both
+do; \fBtests/ghostty.py\fR checks that. A script of yours that uses the rest should
+have something else to show, since it cannot ask whether a feature is there.
+.SS "tmux"
+.PP
+Under tmux (\fBTMUX\fR set) the commands are wrapped to reach the terminal outside,
+which needs \fBset \-g allow\-passthrough on\fR. tmux does not know where such a
+picture is, so use \fBvirtual\fR and \fBplaceholder\fR there. GNU screen is not
+supported.
+.SH "EXAMPLES"
+.PP
+.RS 4
+.nf
+var picked = ui.menu(["start", "stop"], {title: "Service"})
+
+term.screen(fn() {
+    var key = ""
+    while (key != "q") {
+        term.clear()
+        ui.box({width: 30, height: 5, title: "Keys"})
+        ui.label({x: 2, y: 2, width: 26, text: "last: ${key}"})
+        key = term.readKey()
+    }
+})
+
+if (term.hasGraphics()) {
+    term.image(readFile("logo.png"), {rows: 8})
+} else {
+    print("MyProgram\en")
+}
+.fi
+.RE
+.PP
+\fBexamples/screen.dksh\fR is a longer one.
+.SH "INPUT AND OUTPUT"
+.PP
+Without a terminal nothing is written to it: \fBmoveTo\fR, \fBclear\fR, \fBcursor\fR and the
+widgets that only draw do nothing, \fBwrite\fR and \fBstyle\fR give plain text,
+\fBreadKey\fR returns \fBnull\fR, \fBhasGraphics\fR returns \fBfalse\fR, and \fBscreen\fR, the
+waiting widgets and the picture functions raise an error (\fBdeleteImages()\fR does
+nothing).
+.PP
+Strings given to widgets, \fBwrite\fR and \fBstyle\fR cannot control the terminal:
+control characters and invalid UTF\-8 show as U+FFFD, and \fBwrite\fR and \fBstyle\fR
+let through only color and style sequences. \fBprint\fR and \fBwrite\fR do not filter.
+.SH "ENVIRONMENT"
+.TP
+\fBTERM\fR
+Names the terminfo entry. \fBdumb\fR, \fBlinux\fR or empty: no pictures, and the
+terminal is not asked. \fBdumb\fR is text only and has no styles.
+.TP
+\fBTERMINFO, TERMINFO_DIRS\fR
+Where else to look for terminfo entries.
+.TP
+\fBDKSH_TERM_LEVEL\fR
+\fBscreen\fR or \fBtext\fR: do no more than that.
+.TP
+\fBDKSH_COLORS\fR
+dksh's own colors; see dksh(1).
+.TP
+\fBTMUX\fR
+Set by tmux: graphics commands are passed through it.
+.TP
+\fBNO_COLOR\fR
+When set and not empty, colors are left out; bold, underline and reverse stay.
+.TP
+\fBCOLUMNS, LINES\fR
+The size reported when there is no terminal.
+.SH "SIGNALS"
+.PP
+While \fBscreen\fR, \fBreadKey\fR or a widget is running:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBSignal\fR
+T}	T{
+.ad l
+\fBBehaviour\fR
+T}
+T{
+.ad l
+SIGINT (Ctrl\-C)
+T}	T{
+.ad l
+the terminal is restored; a script ends with status 130 after its \fBdefer\fR, \fBfinally\fR and \fBEXIT\fR trap; at the prompt only the command stops
+T}
+T{
+.ad l
+SIGTERM, SIGHUP, SIGQUIT, SIGPIPE, SIGALRM, SIGUSR1, SIGUSR2
+T}	T{
+.ad l
+restored, then the usual effect
+T}
+T{
+.ad l
+SIGTSTP (Ctrl\-Z)
+T}	T{
+.ad l
+restored, stopped; set up again when continued
+T}
+.TE
+.PP
+A signal the script traps is left to its \fBtrap\fR.
+.SH "LIMITATIONS"
+.IP \(bu 2
+SIGKILL, or a crash of the shell by a signal such as SIGSEGV, cannot restore
+the terminal. \fBreset(1)\fR does.
+.IP \(bu 2
+At the interactive prompt Ctrl\-Z does not suspend a screen run by the shell
+itself.
+.IP \(bu 2
+No pictures under GNU screen.
+.IP \(bu 2
+Tried on Kitty 0.45.0, Ghostty 1.3.1 and tmux 3.6 in Kitty, on a virtual
+display; not on other terminals or over a network. The Linux console and
+vt100 were only imitated.
+.IP \(bu 2
+Boxes are drawn with Unicode characters whatever terminfo says.
+.IP \(bu 2
+Only ANSI color sequences are written; a terminal with other ones gets none.
+.IP \(bu 2
+Keys typed while the terminal is being asked about pictures are kept for the
+shell and for \fBreadKey\fR and \fBinput\fR; a program started next does not see
+them.
+.IP \(bu 2
+Emoji built from several characters may be measured differently by the
+terminal.
+.SH "SEE ALSO"
+.PP
+dksh(1), \fBhelp term\fR, \fBhelp ui\fR, \fBdocs/ui\-toolkit.md\fR in the source (the widgets and the
+canvas that work at all three levels, written once),
+https://sw.kovidgoyal.net/kitty/graphics\-protocol/
+.SH "COPYRIGHT"
+.PP
+Copyright 2026 Dakota Keeler. SPDX\-License\-Identifier: GPL\-2.0\-or\-later.

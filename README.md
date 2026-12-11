@@ -43,11 +43,12 @@ sudo install -m 755 zig-out/bin/dksh /usr/bin/dksh
 sudo install -m 644 zig-out/share/man/man1/dksh.1 /usr/share/man/man1/dksh.1
 ```
 
-`zig build` also installs the manual pages: `dksh.1` (roff) and, as Markdown
-for `dkman`, `dksh.1.md`, `dksh-language.7.md` (the language reference) and
-`dksh-scripting.7.md` (writing real programs), which are the two guides as
-manual pages, `dksh-config.5.md`, `dksh-terminal.7.md` and
-`dksh-descriptions.5.md`, all under `zig-out/share/man/`, and the guides (the
+`zig build` also installs the manual pages, each in two forms: roff for
+`man`, and the same text as Markdown (`NAME.SECTION.md`) for `dkman`. They are
+`dksh(1)`, `dksh-language(7)` (the language reference), `dksh-scripting(7)`
+(writing real programs), `dksh-config(5)`, `dksh-terminal(7)` and
+`dksh-descriptions(5)`, all under `zig-out/share/man/`. A system whose man
+program is `dkman` needs only the `.md` files; see `docs/PACKAGING.md`. The guides (the
 language, the shell, advanced scripting, the style, the UI toolkit, the grammar,
 this README and the changelog) under `zig-out/share/doc/dksh/`. The system startup
 files (the defaults) go to `zig-out/etc/dksh/`, including the `dkshrc.d/`
@@ -74,7 +75,7 @@ to `$SHELL -c`.
 ### As a Zig dependency
 
 ```
-zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.10.0/dksh-0.10.0.tar.gz
+zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.10.1/dksh-0.10.1.tar.gz
 ```
 
 ```zig

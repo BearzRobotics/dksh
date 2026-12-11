@@ -57,6 +57,19 @@ pub fn build(b: *std.Build) void {
         .{ "docs/manpages/dksh-terminal.md", "share/man/man7", "dksh-terminal.7.md" },
         .{ "docs/manpages/dksh-descriptions.md", "share/man/man5", "dksh-descriptions.5.md" },
     };
+    // And in roff, for man(1): made from the Markdown by tools/mkroff.dksh and
+    // kept in docs/man. A system whose man program reads the Markdown pages
+    // (dkman) does not need these.
+    const roff_pages = [_][2][]const u8{
+        .{ "dksh-language.7", "share/man/man7" },
+        .{ "dksh-scripting.7", "share/man/man7" },
+        .{ "dksh-terminal.7", "share/man/man7" },
+        .{ "dksh-config.5", "share/man/man5" },
+        .{ "dksh-descriptions.5", "share/man/man5" },
+    };
+    for (roff_pages) |pg| {
+        b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(b.fmt("docs/man/{s}", .{pg[0]})), .{ .custom = pg[1] }, pg[0]).step);
+    }
     for (md_pages) |pg| {
         b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(pg[0]), .{ .custom = pg[1] }, pg[2]).step);
     }
@@ -67,6 +80,7 @@ pub fn build(b: *std.Build) void {
         .{ "docs/advanced-scripting.md", "advanced-scripting.md" },
         .{ "docs/style.md", "style.md" },
         .{ "docs/ui-toolkit.md", "ui-toolkit.md" },
+        .{ "docs/PACKAGING.md", "PACKAGING.md" },
         .{ "docs/grammar.ebnf", "grammar.ebnf" },
         .{ "README.md", "README.md" },
         .{ "CHANGELOG.md", "CHANGELOG.md" },

@@ -156,6 +156,13 @@ for word in ("graphics", "screen", "text", "DKSH_TERM_LEVEL", "help ui", "docs/u
     check(f"dksh-terminal(7) mentions {word}", word in terminal, word)
 
 # ------------------------------------------------------------ the roff page renders cleanly
+# The roff pages in docs/man are made from the Markdown ones (tools/mkroff.dksh).
+check("the roff manual pages are made from the Markdown ones (dksh tools/mkroff.dksh)",
+      subprocess.run([dksh, os.path.join(ROOT, "tools/mkroff.dksh"), "--check"]).returncode == 0, None)
+if shutil.which("groff"):
+    for name in sorted(os.listdir(os.path.join(ROOT, "docs/man"))):
+        r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", "-t", "-k", os.path.join(ROOT, "docs/man", name)], capture_output=True, text=True)
+        check("groff has no warnings for docs/man/" + name, r.stderr.strip() == "", r.stderr)
 if shutil.which("groff"):
     r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/dksh.1")], capture_output=True, text=True)
     check("groff has no warnings for docs/dksh.1", r.stderr.strip() == "", r.stderr)

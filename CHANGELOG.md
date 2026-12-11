@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.10.1
 
 - **Warning E0129: `"$env.HOME"` in a string.** In a string `$name` takes only the name, so this printed the whole environment followed by `.HOME`. The warning suggests `${env.HOME}`.
 - **VS Code: templates.** `dksh: New File From Template...` starts a new file from a script, command-line program, text filter, data tool, full-screen app, class, module or output description. The same templates are snippets (`script`, `cli`, `filter`, `data`, `tui`, `class`, `module`, and `dksh-description` in JSON files). `tests/templates.py` runs every one.
+- **Traditional manual pages.** `dksh-language(7)`, `dksh-scripting(7)`, `dksh-terminal(7)`, `dksh-config(5)` and `dksh-descriptions(5)` were installed only as Markdown, so `man dksh-scripting` found nothing. `tools/mkroff.dksh` (a dksh script) now writes them as roff into `docs/man/`, `zig build` installs both forms, and `tests/manpages.py` fails when they are stale. A system whose man program is dkman can ship only the `.md` files: see `docs/PACKAGING.md`.
 - The VS Code extension gives `.dksh` files a `$` icon (in file-icon themes that show language icons).
 
 ## 0.10.0

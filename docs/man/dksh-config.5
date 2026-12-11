@@ -1,0 +1,150 @@
+.\" Written by tools/mkroff.dksh from docs/manpages/dksh-config.md. Do not edit.
+.TH DKSH\-CONFIG 5 "" "dksh 0.10.1" "dksh configuration"
+.ad l
+.SH "NAME"
+.PP
+dksh\-config \- startup files, the prompt, colors, history and the environment
+of dksh
+.SH "DESCRIPTION"
+.PP
+dksh reads startup files written in dksh. The system's files set a baseline and
+the user's files come after them, so the user's choices win. Full guide:
+\fBdocs/shell.md\fR, chapter "System baseline, your tuning".
+.SH "FILES"
+.TP
+\fB/etc/dksh/profile.dksh, ~/.config/dksh/profile.dksh\fR
+Login shells (\fBdksh \-l\fR).
+.TP
+\fB/etc/dksh/dkshrc.dksh\fR
+Interactive shells, system part. The installed file loads every
+\fB/etc/dksh/dkshrc.d/*.dksh\fR in name order, then returns.
+.TP
+\fB~/.config/dksh/dkshrc.dksh\fR
+Interactive shells, your part. Read after the system's.
+.TP
+\fB~/.local/state/dksh/history\fR
+Command history, shared between sessions.
+.TP
+\fB~/.local/share/dksh/lib\fR
+Your modules, for \fBimport name\fR.
+.TP
+\fB~/.local/share/structured/NAME.json\fR
+Your description files. See \fBdksh\-descriptions\fR(5).
+.PP
+\fB$XDG_CONFIG_HOME\fR, \fB$XDG_STATE_HOME\fR and \fB$XDG_DATA_HOME\fR replace the \fB~/.config\fR,
+\fB~/.local/state\fR and \fB~/.local/share\fR parts. \fBDKSH_SYSCONFDIR\fR replaces \fB/etc/dksh\fR.
+.SH "WHAT COMES WITH DKSH"
+.PP
+\fBprofile.dksh\fR sets a default \fBPATH\fR when there is none, \fBEDITOR\fR to \fBvi\fR when it
+is not set, and \fBumask 022\fR. dksh never reads \fB/etc/profile\fR, which is \fBsh\fR
+syntax.
+.PP
+\fBdkshrc.dksh\fR defines the prompt (\fBfn prompt()\fR, in the FenrirOS colors: bold
+cyan user, magenta \fB@\fR, yellow host, blue directory and sign, no colors when
+\fBNO_COLOR\fR is set or \fBTERM\fR is \fBdumb\fR); the usual \fBls\fR, \fBll\fR, \fBla\fR and \fBl\fR
+shortcuts, and \fBgrep\fR, \fBegrep\fR, \fBfgrep\fR and \fBdiff\fR with \fB\-\-color=auto\fR, each only
+when the program supports it (a function named \fBls\fR is left out when \fBls\fR can
+give records, because it would take the table away); \fBLESS=\-R\fR when \fBLESS\fR is not
+set, so that \fBless\fR shows colors; and the loader for \fBdkshrc.d\fR. Copy the file to
+\fB~/.config/dksh/dkshrc.dksh\fR to change it, or put a small file in
+\fB/etc/dksh/dkshrc.d/\fR.
+.SH "THE PROMPT"
+.PP
+Set \fBPS1\fR to a template, or define \fBfn prompt()\fR that returns the text.
+Whichever you set last wins, so your file always beats the system's.
+.PP
+.RS 4
+.nf
+env.PS1 = '\e[\ee[1;36m\e]\eu@\eh\e[\ee[0m\e] \ew \e$ '
+.fi
+.RE
+.PP
+Escapes: \fB\eu\fR user, \fB\eh\fR host, \fB\ew\fR directory, \fB\e$\fR \fB$\fR or \fB#\fR, \fB\en\fR newline,
+\fB\ee\fR escape, \fB\e[ \e]\fR around color codes so the cursor stays right.
+\fBPS2\fR is the continuation prompt and \fBPROMPT_DIRTRIM\fR the number of
+directories \fB\ew\fR keeps.
+.PP
+Hooks: functions named \fBprecmd_NAME\fR run before each prompt and
+\fBpreexec_NAME\fR before each command. Every one of them runs, in name order,
+so files can add hooks without overwriting each other.
+.SH "COLORS"
+.PP
+\fBDKSH_COLORS\fR is like \fBLS_COLORS\fR: \fBname=numbers\fR items separated by colons.
+.PP
+.RS 4
+.nf
+env.DKSH_COLORS = "command=32:error=1;31"
+env.DKSH_COLORS = "+command=33"
+.fi
+.RE
+.PP
+Names: command, stage, missing, keyword, string, variable, comment,
+suggestion, error, warning, location, heading, directory, link. A value that
+starts with \fB+\fR changes or adds the named entries and keeps the others.
+\fBNO_COLOR\fR (not empty) or \fBTERM=dumb\fR turns every color off.
+.PP
+To color the output of \fBls\fR, define a function (dksh has no aliases):
+.PP
+.RS 4
+.nf
+fn ls(...args) { command ls \-\-color=auto @args }
+.fi
+.RE
+.SH "FAILURES AT THE PROMPT"
+.PP
+At the prompt a failed command does not stop the shell and the program's own
+message is all you see. With \fBset \-e\fR at the prompt, the failure is reported in
+one line (\fBstatus 1: cat nosuchfile\fR, with what the status means for 126, 127,
+130, 134, 137, 139, 141 and 143). Scripts, \fB\-c\fR strings and sourced files keep the
+full report with the source box.
+.TP
+\fBDKSH_ERROR_STYLE\fR
+\fBfull\fR gives the full report at the prompt too.
+.TP
+\fBDKSH_HISTORY_WARNING\fR
+\fBoff\fR: no one\-time warning when the history file cannot be written (the
+session carries on with its history in memory).
+.TP
+\fBDKSH_JOB_WARNING\fR
+\fBoff\fR: no one\-time warning when the system refuses \fBsetpgid\fR (perhaps SELinux),
+and job control is limited.
+.SH "TABLES AND COMPLETION"
+.TP
+\fBDKSH_TABLES\fR
+\fBoff\fR: a program with a description file (\fBls\fR, \fBdf\fR, \fBdu\fR, ...) prints its own
+text at the prompt, not a table. See \fBdksh\-descriptions\fR(5).
+.TP
+\fBDKSH_COMPLETE_HELP\fR
+\fBoff\fR: Tab never runs a program's \fB\-\-help\fR to complete its options.
+.TP
+\fBDKSH_TERM_LEVEL\fR
+\fBgraphics\fR, \fBscreen\fR or \fBtext\fR: use no more of the terminal than that.
+.SH "ENVIRONMENT"
+.TP
+\fBPS1, PS2, PROMPT_DIRTRIM\fR
+The prompt, above.
+.TP
+\fBDKSH_COLORS, NO_COLOR, TERM, COLORTERM\fR
+Colors, above. \fBCOLORTERM\fR is \fBtruecolor\fR or \fB24bit\fR on terminals with 24\-bit
+color.
+.TP
+\fBDKSH_SYSCONFDIR\fR
+The system startup files' directory, instead of \fB/etc/dksh\fR.
+.TP
+\fBDKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL\fR
+As described above.
+.TP
+\fBDKSH_TRACE_FILE\fR
+A file that \fB\-x\fR and \fB\-\-trace\fR append to, instead of standard error. See
+\fBdksh\fR(1).
+.TP
+\fBXDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS\fR
+Where the files above are, instead of \fB~/.config\fR, \fB~/.local/state\fR,
+\fB~/.local/share\fR and \fB/usr/local/share:/usr/share\fR.
+.TP
+\fBCDPATH, HOME, PATH, PWD, OLDPWD, USER, TZ, EDITOR, LESS, COLUMNS, LINES, LANG, LC_ALL, LC_CTYPE, TERMINFO, TERMINFO_DIRS, TMUX\fR
+As described in \fBdksh\fR(1). Inside the shell, \fBhelp environment\fR lists every
+variable dksh reads or sets.
+.SH "SEE ALSO"
+.PP
+\fBdksh\fR(1), \fBdksh\-scripting\fR(7), \fBdocs/shell.md\fR.

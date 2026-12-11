@@ -1,0 +1,5544 @@
+.\" Written by tools/mkroff.dksh from docs/manpages/dksh-language.md. Do not edit.
+.TH DKSH\-LANGUAGE 7 "" "dksh 0.10.1" "dksh language"
+.ad l
+.SH "NAME"
+.PP
+dksh\-language \- the dksh scripting language
+.SH "DESCRIPTION"
+.PP
+This is the complete reference for the dksh language: what a script may contain
+and what it means. It covers source text, the two modes (commands and
+expressions), values and types, variables and scope, strings, operators,
+arrays and maps, control flow, functions, running commands, errors, signals
+and cleanup, classes, modules, regular expressions, formatted output, every
+function and library of the standard library, the shell around the language,
+and the limits.
+.PP
+Every example was run, and what follows an example under "Output:" is what dksh
+printed, or the example says in a comment what it prints.
+.PP
+Using the shell (prompt, editing keys, history, job control, the debugger,
+editors) is in \fBdksh\fR(1) and \fBdksh\-config\fR(5). Larger scripts and tasks
+are in \fBdksh\-scripting\fR(7). The exact syntax is in \fBdocs/grammar.ebnf\fR.
+Inside the shell, \fBhelp NAME\fR explains any function, builtin or topic named
+here, \fBhelp categories\fR lists the groups of the help, and \fBhelp search WORD\fR
+finds a word anywhere in it.
+.PP
+Changes that can break a script written for dksh 0.8 or earlier, in 0.9.0:
+\fBdksh fmt\fR and the style use a tab for each level of indentation (\fBdksh fmt
+\-\-indent=4\fR writes spaces); \fBprint\fR and \fBprintErr\fR no longer end the line, so
+write \fBprint("text\en")\fR; \fBwrite\fR is removed (\fBprint\fR does what it did); older
+changes are in the CHANGELOG.
+.SH "A QUICK TOUR"
+.PP
+.RS 4
+.nf
+#!/usr/bin/dksh
+
+const backupRoot = "/mnt/backup"
+
+fn backup(src, dest = backupRoot) {
+	if (!isDir(src)) {
+		error("not a directory: ${src}")
+	}
+	mkdir \-p $dest
+	tar \-czf "${dest}/${path.base(src)}.tar.gz" $src
+}
+
+var dirs = @(ls \-d /etc /home/*)        # command output, one line per element
+for (d in dirs) {
+	backup(d)
+}
+
+if grep \-q dakota /etc/passwd {         # a command as the condition
+	print("user exists\en")
+}
+
+if (len(dirs) > 3) {                    # an expression as the condition
+	print("backed up ${len(dirs)} directories\en")
+}
+.fi
+.RE
+.PP
+Things to notice:
+.IP \(bu 2
+\fBmkdir \-p $dest\fR is a \fBcommand\fR: words separated by spaces, no commas,
+no parentheses. \fBprint("...")\fR and \fBbackup(d)\fR are \fBfunction calls\fR.
+.IP \(bu 2
+\fB$dest\fR is always exactly one argument, even if it contains spaces.
+.IP \(bu 2
+If \fBtar\fR fails, the script \fBstops\fR with an error pointing at that line.
+.IP \(bu 2
+\fBif (...)\fR takes an expression, \fBif grep ... {\fR takes a command.
+.SH "RUNNING DKSH"
+.PP
+\fBdksh\fR starts the shell, \fBdksh script.dksh a b\fR runs a script (\fBargs\fR is
+\fB["a", "b"]\fR), and \fBdksh \-c 'source' a b\fR runs a string. The options, the
+shebang line, startup files and exit statuses are in
+the shell guide (\fBdksh\fR(1)).
+.SH "SOURCE TEXT"
+.PP
+.RS 4
+.nf
+# A comment runs from # to the end of the line.
+var a = 1; var b = 2        # ';' or a newline ends a statement
+var long = 1 + \e
+		   2                # a backslash continues the line
+
+var total = (                # newlines are ignored inside (), [] and {}
+	a +
+	b
+)
+
+if (a < b) { print("block\en") } print("no separator needed after }\en")
+.fi
+.RE
+.IP \(bu 2
+Statements end at a newline or \fB;\fR. A statement that ends in \fB}\fR (\fBif\fR,
+\fBwhile\fR, \fBfor\fR, \fBfn\fR, \fBclass\fR, \fBenum\fR, \fBswitch\fR, \fBtry\fR) needs no separator
+before the next.
+.IP \(bu 2
+Names are letters, digits and \fB_\fR, not starting with a digit.
+.IP \(bu 2
+Keywords that cannot be used as a name: \fBvar const if while for fn class
+return break continue try import subshell yield enum switch defer\fR. \fBtrue\fR,
+\fBfalse\fR and \fBnull\fR are literals and cannot be names either. Declaring one as
+a variable, constant, function, class, enum, parameter, loop variable, caught
+error or import name is error E0121, found before anything runs. The words \fBelse in extends catch finally as
+pub test orelse\fR are special only where the grammar expects them, so they
+are allowed as names.
+.IP \(bu 2
+Source is UTF\-8. A NUL byte in a script is an error.
+.SH "COMMANDS AND EXPRESSIONS"
+.PP
+A shell has to keep commands terse (\fBls \-la > out.txt\fR) while a programming
+language needs \fB>\fR and \fB<\fR as operators. dksh uses two modes with fixed rules,
+so there is never any guessing.
+.PP
+\fBExpression mode\fR is used:
+.IP \(bu 2
+inside the parentheses of \fBif (...)\fR, \fBwhile (...)\fR, \fBfor (...)\fR
+.IP \(bu 2
+after \fB=\fR in \fBvar\fR, \fBconst\fR and assignments, and after \fBreturn\fR
+.IP \(bu 2
+inside \fB${...}\fR in a string or command word
+.IP \(bu 2
+inside the parentheses of a function call: \fBname(...)\fR
+.IP \(bu 2
+inside \fB[...]\fR array literals and \fB{...}\fR map literals
+.PP
+\fBCommand mode\fR is used everywhere else.
+.PP
+A statement is classified by how it starts:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBIt starts with\fR
+T}	T{
+.ad l
+\fBIt is\fR
+T}
+T{
+.ad l
+\fBvar const if while for fn class enum switch defer return yield break continue try import subshell\fR
+T}	T{
+.ad l
+that construct
+T}
+T{
+.ad l
+\fBpub\fR before a declaration, a label before a loop, \fBtest "name" {\fR
+T}	T{
+.ad l
+that construct
+T}
+T{
+.ad l
+a declared name followed by \fB=\fR, \fB+=\fR, \fB\-=\fR, \fB*=\fR, \fB/=\fR, \fB%=\fR, \fB&=\fR, \fB|=\fR, \fB^=\fR, \fB<<=\fR, \fB>>=\fR, \fB++\fR or \fB\-\-\fR (or \fB.\fR / \fB[\fR right after the name)
+T}	T{
+.ad l
+an assignment
+T}
+T{
+.ad l
+a name immediately followed by \fB(\fR
+T}	T{
+.ad l
+a function call
+T}
+T{
+.ad l
+anything else
+T}	T{
+.ad l
+a command
+T}
+.TE
+.PP
+.RS 4
+.nf
+var x = 5               # declaration (expression after '=')
+x = x + 1               # assignment
+x += 1
+print("${x}\en")                # function call: print(7)  \-> 7
+echo $x                 # command; the word $x is replaced by 7
+ls \-l > /dev/null       # '>' here is a redirection, not "greater than"
+if (x > 3) { echo big } # '>' here is "greater than"
+.fi
+.RE
+.PP
+Because scoping is lexical, dksh knows which names are variables. Assigning
+to a name that was never declared is an error, never a command named \fBx\fR:
+.PP
+.RS 4
+.nf
+error[E0003]: `total` is not declared; use `var total = 5`
+ \-\-> script.dksh:2:1
+  |
+2 | total = 5
+  | ^
+more: dksh \-\-explain E0003
+.fi
+.RE
+.PP
+A function call must have \fBno space\fR before the \fB(\fR. \fBprint (x)\fR is read as
+the command \fBprint\fR followed by the word \fB(x\fR, which is a syntax error (E0122).
+The message says to write \fBprint(x)\fR; to pass the text itself, quote it:
+\fBecho "(x)"\fR.
+.SS "Moving between the modes"
+.PP
+.TS
+allbox;
+lw(19n) lx lx.
+T{
+.ad l
+\fBYou are writing\fR
+T}	T{
+.ad l
+\fBand want\fR
+T}	T{
+.ad l
+\fBWrite\fR
+T}
+T{
+.ad l
+a condition
+T}	T{
+.ad l
+to test a command
+T}	T{
+.ad l
+\fBif grep \-q x file { }\fR (no parentheses)
+T}
+T{
+.ad l
+a condition
+T}	T{
+.ad l
+to test values
+T}	T{
+.ad l
+\fBif (n > 3) { }\fR (parentheses)
+T}
+T{
+.ad l
+an expression
+T}	T{
+.ad l
+a command's output
+T}	T{
+.ad l
+\fB$(cmd)\fR, or \fB@(cmd)\fR for a list of lines
+T}
+T{
+.ad l
+an expression
+T}	T{
+.ad l
+a command's exit status
+T}	T{
+.ad l
+\fBstatus(cmd)\fR
+T}
+T{
+.ad l
+an expression
+T}	T{
+.ad l
+output, errors and status
+T}	T{
+.ad l
+\fBcapture(cmd)\fR
+T}
+T{
+.ad l
+a command
+T}	T{
+.ad l
+a value as one argument
+T}	T{
+.ad l
+\fB$name\fR, \fB${n + 1}\fR, or \fB@name\fR for a list
+T}
+.TE
+.PP
+.RS 4
+.nf
+var n = 5
+if (n > 3) { print("big\en") }               # big
+if test \-d / { print("a directory\en") }     # a directory
+var upper_case = $(echo hi | tr a\-z A\-Z)
+print("${upper_case}\en")                         # HI
+print("${status(test \-d /nowhere)}\en")           # 1
+echo $n ${n + 1}                          # 5 6
+.fi
+.RE
+.SS "|, ||, |>, & and >"
+.PP
+The same symbol means different things in the two modes. The mode is always
+decided by the rules above, never by what the values turn out to be.
+.PP
+.TS
+allbox;
+lw(18n) lx lx.
+T{
+.ad l
+\fBSymbol\fR
+T}	T{
+.ad l
+\fBIn a command\fR
+T}	T{
+.ad l
+\fBIn an expression\fR
+T}
+T{
+.ad l
+\fBa | b\fR
+T}	T{
+.ad l
+send the output of \fBa\fR to \fBb\fR
+T}	T{
+.ad l
+bit or of two ints
+T}
+T{
+.ad l
+\fBa || b\fR
+T}	T{
+.ad l
+run \fBb\fR only if \fBa\fR failed
+T}	T{
+.ad l
+true if either bool is true
+T}
+T{
+.ad l
+\fBa && b\fR
+T}	T{
+.ad l
+run \fBb\fR only if \fBa\fR succeeded
+T}	T{
+.ad l
+true if both bools are true
+T}
+T{
+.ad l
+\fBa &\fR
+T}	T{
+.ad l
+run \fBa\fR in the background
+T}	T{
+.ad l
+(\fBa & b\fR is bit and)
+T}
+T{
+.ad l
+\fBa > f\fR
+T}	T{
+.ad l
+write the output of \fBa\fR to the file \fBf\fR
+T}	T{
+.ad l
+greater than
+T}
+T{
+.ad l
+\fBa >> f\fR
+T}	T{
+.ad l
+append to the file
+T}	T{
+.ad l
+shift right
+T}
+T{
+.ad l
+\fBa < f\fR
+T}	T{
+.ad l
+read input from the file
+T}	T{
+.ad l
+less than
+T}
+T{
+.ad l
+\fB<<\fR
+T}	T{
+.ad l
+(\fB<<<\fR gives a string as input)
+T}	T{
+.ad l
+shift left
+T}
+T{
+.ad l
+\fB&> f\fR, \fB2> f\fR
+T}	T{
+.ad l
+redirect errors (and output)
+T}	T{
+.ad l
+not available
+T}
+T{
+.ad l
+\fB! a\fR
+T}	T{
+.ad l
+succeed when \fBa\fR fails
+T}	T{
+.ad l
+not
+T}
+.TE
+.PP
+After \fB&&\fR and \fB||\fR in a command list you can write a command, a call, or
+\fBbreak\fR, \fBcontinue\fR or \fBreturn\fR:
+.PP
+.RS 4
+.nf
+for (i in [1, 2, 3]) {
+	test $i \-eq 2 && continue
+	test $i \-eq 3 && break
+	print("${i}\en")                                  # 1
+}
+fn first_line(file) {
+	test \-f $file || return null              # a failed test leaves the function
+	return readLines(file)
+}
+test \-d /nowhere || print("no such folder\en")   # a call handles the failure
+.fi
+.RE
+.PP
+A call counts as success, so the script goes on after \fBcmd || print("x")\fR;
+\fBerror("x")\fR raises as usual. \fBbreak\fR, \fBcontinue\fR and \fBreturn\fR end the list.
+A declaration, an \fBif\fR, a loop or an assignment cannot follow \fB&&\fR or \fB||\fR
+(E0116): use an \fBif\fR.
+.PP
+\fB|>\fR means the same in both: what is on the left goes to the stage or function
+on the right. A command on the left gives its output as items; a value gives
+itself. It is not \fB|\fR: \fBa | b\fR connects two programs by bytes, \fBa |> f\fR hands
+values to \fBf\fR inside the shell. See "Value pipe".
+.PP
+.RS 4
+.nf
+print("${6 | 1}\en")                              # 7
+print("${[3, 1, 2] |> len}\en")                   # 3
+var sorted = $(printf 'b\ena\en' | sort)
+print("${sorted == "a\enb"}\en")                   # true
+var count_of = $(printf 'b\ena\en' |> count)
+print("${count_of}\en")                           # 2
+.fi
+.RE
+.SS "Common mistakes"
+.PP
+.TS
+allbox;
+lw(24n) lx lx.
+T{
+.ad l
+\fBWritten\fR
+T}	T{
+.ad l
+\fBWhat it does\fR
+T}	T{
+.ad l
+\fBMeant\fR
+T}
+T{
+.ad l
+\fBif n > 3 { }\fR
+T}	T{
+.ad l
+runs a command named \fBn\fR, writing to a file named \fB3\fR (dksh warns)
+T}	T{
+.ad l
+\fBif (n > 3) { }\fR
+T}
+T{
+.ad l
+\fBif (test \-d x) { }\fR
+T}	T{
+.ad l
+error: \fB( )\fR takes an expression
+T}	T{
+.ad l
+\fBif test \-d x { }\fR
+T}
+T{
+.ad l
+\fBvar out = ls | wc \-l\fR
+T}	T{
+.ad l
+error: \fBls\fR is not a variable
+T}	T{
+.ad l
+\fBvar out = $(ls | wc \-l)\fR
+T}
+T{
+.ad l
+\fBvar d = a || "vi"\fR
+T}	T{
+.ad l
+error: \fB||\fR needs bools
+T}	T{
+.ad l
+\fBvar d = a orelse "vi"\fR
+T}
+T{
+.ad l
+\fBmake || ok = false\fR
+T}	T{
+.ad l
+error: an assignment cannot follow \fB||\fR
+T}	T{
+.ad l
+\fBif ! make { ok = false }\fR
+T}
+T{
+.ad l
+\fBprint (x)\fR
+T}	T{
+.ad l
+E0122: \fBprint\fR is read as a command
+T}	T{
+.ad l
+\fBprint(x)\fR
+T}
+T{
+.ad l
+\fBa |> f | sort\fR
+T}	T{
+.ad l
+error: a \fB|>\fR chain cannot continue with \fB|\fR
+T}	T{
+.ad l
+\fBa |> f |> sort\fR
+T}
+.TE
+.SH "VALUES AND TYPES"
+.PP
+.TS
+allbox;
+lw(14n) lx lx.
+T{
+.ad l
+\fBType\fR
+T}	T{
+.ad l
+\fBLiterals\fR
+T}	T{
+.ad l
+\fBNotes\fR
+T}
+T{
+.ad l
+\fBnull\fR
+T}	T{
+.ad l
+\fBnull\fR
+T}	T{
+.ad l
+
+T}
+T{
+.ad l
+\fBbool\fR
+T}	T{
+.ad l
+\fBtrue\fR, \fBfalse\fR
+T}	T{
+.ad l
+
+T}
+T{
+.ad l
+\fBint\fR
+T}	T{
+.ad l
+\fB42\fR, \fB0x1f\fR, \fB0o755\fR, \fB0b101\fR, \fB1_000\fR
+T}	T{
+.ad l
+64\-bit signed. Overflow is an error, not wraparound
+T}
+T{
+.ad l
+\fBfloat\fR
+T}	T{
+.ad l
+\fB3.14\fR, \fB1e\-3\fR, \fB2.5E10\fR
+T}	T{
+.ad l
+64\-bit
+T}
+T{
+.ad l
+\fBstring\fR
+T}	T{
+.ad l
+\fB"..."\fR, \fB'...'\fR, \fB"""..."""\fR
+T}	T{
+.ad l
+bytes, expected UTF\-8, immutable; counted in characters
+T}
+T{
+.ad l
+\fBarray\fR
+T}	T{
+.ad l
+\fB[1, 2, 3]\fR
+T}	T{
+.ad l
+ordered, growable
+T}
+T{
+.ad l
+\fBmap\fR
+T}	T{
+.ad l
+\fB{"key": 1, name: 2}\fR
+T}	T{
+.ad l
+insertion ordered; bare keys are strings
+T}
+T{
+.ad l
+\fBfn\fR
+T}	T{
+.ad l
+\fBfn(x) { return x }\fR
+T}	T{
+.ad l
+first class; closures capture by reference
+T}
+T{
+.ad l
+\fBregex\fR
+T}	T{
+.ad l
+\fBregex('^\ed+$')\fR
+T}	T{
+.ad l
+compiled regular expression
+T}
+T{
+.ad l
+enum value
+T}	T{
+.ad l
+\fBState.running\fR
+T}	T{
+.ad l
+one of the names listed by an \fBenum\fR
+T}
+T{
+.ad l
+object
+T}	T{
+.ad l
+\fBPoint(1, 2)\fR
+T}	T{
+.ad l
+instance of a class
+T}
+.TE
+.PP
+.RS 4
+.nf
+print("${type(42)} ${type(3.0)} ${type("s")} ${type([1])} ${type({})} ${type(null)}\en")
+# int float string array map null
+print("${0x1f} ${0o755} ${0b101} ${1_000_000}\en")       # 31 493 5 1000000
+print("${7 / 2} ${7.0 / 2} ${7 % 3}\en")               # 3 3.5 1
+print("${0.1 + 0.2}\en")                           # 0.30000000000000004
+print("${3.0} ${1e21}\en")                           # 3.0 1000000000000000000000.0
+.fi
+.RE
+.PP
+\fBFloats print as the shortest text that reads back as the same value\fR, and
+a float with no fractional part keeps \fB.0\fR so its type stays visible.
+.PP
+\fBThere is no implicit conversion\fR except into strings (interpolation and
+command arguments). Mixing types is an error:
+.PP
+.RS 4
+.nf
+print("${int("5") + 1}\en")            # 6
+print("${float("1.5") * 2}\en")        # 3.0
+print("${str(42) + "!"}\en")           # 42!
+print("${bool("")} ${bool("x")} ${bool(0)} ${bool([])}\en")   # false true false false
+# print("5" + 1)               # error: cannot apply `+` to string and int
+.fi
+.RE
+.PP
+\fBConditions need real bools.\fR \fBif (1)\fR, \fB!"x"\fR and \fB1 && 2\fR are errors; use
+\fBbool(v)\fR or a comparison:
+.PP
+.RS 4
+.nf
+error[E0009]: condition must be a bool, got int
+ \-\-> script.dksh:1:5
+  |
+1 | if (1) { print("yes") }
+  |     ^
+help: compare it, such as `!= 0`
+more: dksh \-\-explain E0009
+.fi
+.RE
+.PP
+\fBEquality:\fR \fB==\fR compares numbers by value (\fB1 == 1.0\fR), strings by
+content, arrays and maps structurally, and objects and functions by identity.
+.PP
+.RS 4
+.nf
+print("${1 == 1.0} ${"a" == "a"} ${[1, 2] == [1, 2]} ${{a: 1} == {a: 1}}\en")   # true true true true
+.fi
+.RE
+.PP
+Arrays, maps and objects are \fBreference values\fR: assigning one makes
+another name for the same thing.
+.PP
+.RS 4
+.nf
+var a = [1, 2]
+var b = a
+push(b, 3)
+print("${a}\en")             # [1, 2, 3]
+.fi
+.RE
+.SH "VARIABLES AND SCOPE"
+.PP
+\fBvar\fR declares a mutable variable, \fBconst\fR an immutable one. Both need an
+initial value.
+.PP
+.RS 4
+.nf
+var count = 0
+const limit = 10
+count += 1
+# limit = 11             # error: cannot assign to constant `limit`
+.fi
+.RE
+.PP
+Scope is \fBlexical and block\-based\fR: a variable declared inside \fB{ }\fR is gone
+after the closing brace. Shadowing an outer variable is allowed (and \fBdksh \-n\fR
+warns about it).
+.PP
+.RS 4
+.nf
+var x = "outer"
+if (true) {
+	var x = "inner"      # a new variable
+	print("${x}\en")             # inner
+}
+print("${x}\en")                 # outer
+.fi
+.RE
+.SS "Shell variables are not environment variables"
+.PP
+The environment is the \fBenv\fR map. Assigning to \fBenv.NAME\fR exports it to
+commands started afterwards:
+.PP
+.RS 4
+.nf
+env.GREETING = "hello"
+sh \-c 'echo $GREETING'        # hello (the child sees it)
+print("${env.HOME} ${env["PATH"]}\en")
+var local = "shell only"
+sh \-c 'echo [$local]'         # [] (not exported)
+.fi
+.RE
+.PP
+\fBenv.NAME = null\fR removes a variable. \fBNAME=value\fR before a command sets it for
+that command only:
+.PP
+.RS 4
+.nf
+LANG=C sort names.txt
+env.GREETING = null
+.fi
+.RE
+.PP
+The value is one word, expanded like any other but never globbed. At the start
+of a statement write it without spaces around \fB=\fR; \fBNAME\fR must not be a dksh
+variable, or the line is read as an assignment.
+.PP
+In \fBcommand mode\fR, \fB$name\fR looks up a variable first, then \fBenv\fR. In
+strings, \fB$name\fR and \fB${expr}\fR are interpolation (see below).
+.PP
+\fBargs\fR is the array of script arguments. \fBdksh script.dksh a b\fR gives
+\fBargs == ["a", "b"]\fR.
+.SH "STRINGS"
+.PP
+.TS
+allbox;
+lw(18n) lx lx.
+T{
+.ad l
+\fBForm\fR
+T}	T{
+.ad l
+\fBInterpolates?\fR
+T}	T{
+.ad l
+\fBEscapes?\fR
+T}
+T{
+.ad l
+\fB"double"\fR
+T}	T{
+.ad l
+yes
+T}	T{
+.ad l
+yes
+T}
+T{
+.ad l
+\fB'single'\fR
+T}	T{
+.ad l
+no
+T}	T{
+.ad l
+no (a \fB'\fR cannot appear inside)
+T}
+T{
+.ad l
+\fB"""triple"""\fR
+T}	T{
+.ad l
+yes
+T}	T{
+.ad l
+yes; multi\-line, common indentation removed
+T}
+.TE
+.PP
+Escapes in double quotes: \fB\en \et \er \e0 \ee \e\e \e" \e$ \ex41 \eu{263A}\fR. \fB\exHH\fR takes exactly two hex digits and gives an ASCII character (00 to 7F); a byte above 7F is not text by itself, so \fB\exE9\fR is an error (E0127) and \fB\eu{e9}\fR is the way to write é.
+.PP
+\fBEscapes in \fBprint\fR, \fBecho\fR and strings.\fR The parser turns the escapes of a
+double\-quoted string into characters before any command sees it, and single
+quotes never do. So \fBprint("a\etb")\fR and \fBecho "a\etb"\fR both write a tab, while
+\fBprint('a\etb')\fR and \fBecho 'a\etb'\fR write the four characters \fBa\etb\fR. \fBprint\fR writes
+its values as they are and adds nothing. \fBecho\fR follows bash: \fBecho \-e 'a\etb'\fR
+reads the escapes itself (\fB\ea \eb \ec \ee \ef \en \er \et \ev \e\e \e0NNN \exHH \euHHHH
+\eUHHHHHHHH\fR), which matters for single\-quoted text and for text that comes from
+a variable or a file. \fB\exHH\fR also works inside double quotes, for ASCII values only (\fB"\ex41"\fR is \fBA\fR); \fBecho \-e\fR and \fBfromAscii\fR accept every byte, since they write bytes, and a string value must stay valid UTF\-8. \fB\-\-\fR is printed like any word.
+.PP
+.RS 4
+.nf
+var name = "world"
+var n = 3
+print("hello ${name}! ${n * 2} $name\en")      # hello world! 6 world
+print("${'literal $name ${n}'}\en")                  # literal $name ${n}
+print("tab:\et|  quote:\e"  dollar:\e$  smile:\eu{263A}\en")
+print("${"a" + "b"} ${"abc"[1]} ${len("héllo")}\en")     # ab b 5
+print("list: ${[1, 2]}  map: ${{k: "v"}}  null: ${null}\en")
+.fi
+.RE
+.PP
+\fB${...}\fR takes any expression. The short form \fB$name\fR takes just a name:
+.PP
+.RS 4
+.nf
+var file = "report"
+print("$file.txt\en")          # report.txt   ('.' ends the name)
+print("${file}_final\en")      # report_final
+.fi
+.RE
+.PP
+Triple\-quoted strings drop the newline after the opening quotes, the final
+line if it holds only the closing quotes, and the **common leading
+indentation**:
+.PP
+.RS 4
+.nf
+var who = "dksh"
+print("${"""
+    Dear ${who},
+      this line stays indented by two.
+    Bye.
+    """}\en")
+# Dear dksh,
+#   this line stays indented by two.
+# Bye.
+.fi
+.RE
+.PP
+Strings are counted in \fBcharacters\fR: \fBlen\fR, \fBs[i]\fR, slices and
+regex match positions all agree. A character is one Unicode
+code point, so an accented letter written as a letter plus a combining mark is
+two, as are many emoji. A byte that is not valid UTF\-8 counts as one character
+and is kept exactly.
+.PP
+.RS 4
+.nf
+var s = "héllo"
+print("${len(s)} ${s[1]} ${s[1..3]}\en")    # 5 é él
+print("${split("héé", "")}\en")        # ["h", "é", "é"]
+.fi
+.RE
+.PP
+For binary data, or wherever the size in bytes matters, use \fBbytes.len\fR and
+\fBbytes.slice(s, start, length)\fR:
+.PP
+.RS 4
+.nf
+print("${bytes.len("héllo")}\en")                    # 6
+print("${bytes.len(bytes.slice("héllo", 0, 2))}\en")   # 2   (an h and half of the é)
+.fi
+.RE
+.PP
+Indexing an all\-ASCII string takes the same time anywhere in it. In other
+strings dksh walks from the last position used, so loops over \fBs[i]\fR are fine
+in either direction, while jumping about a very long one costs time in
+proportion to the distance.
+.SS "Slices"
+.PP
+A slice copies part of a string or an array. The end is not included.
+.PP
+.RS 4
+.nf
+var s = "abcde"
+print("${s[1..3]}\en")                  # bc
+print("${s[2..]}\en")                   # cde
+print("${s[..2]}\en")                   # ab
+print("${s[..\-1]}\en")                  # abcd      (negative counts from the end)
+print("${s[1..][0..3]}\en")             # bcd       (start 1, length 3)
+print("${s[\-2..]}\en")                  # de        (the last two)
+print("${[10, 20, 30, 40][1..3]}\en")   # [20, 30]
+.fi
+.RE
+.PP
+A bound outside the value, or a start after the end, is an error. A slice is a
+new value, so assigning into one (\fBa[0..2][0] = 1\fR) is rejected. String slices
+count characters, as indexing does.
+.SH "OPERATORS"
+.PP
+From highest to lowest precedence:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBOperators\fR
+T}	T{
+.ad l
+\fBAssociativity\fR
+T}
+T{
+.ad l
+\fB()\fR call, \fB[]\fR index, \fB.\fR member
+T}	T{
+.ad l
+left
+T}
+T{
+.ad l
+\fB!\fR, \fB~\fR, unary \fB\-\fR
+T}	T{
+.ad l
+right
+T}
+T{
+.ad l
+\fB*\fR \fB/\fR \fB%\fR
+T}	T{
+.ad l
+left
+T}
+T{
+.ad l
+\fB+\fR \fB\-\fR
+T}	T{
+.ad l
+left
+T}
+T{
+.ad l
+\fB<<\fR \fB>>\fR
+T}	T{
+.ad l
+left
+T}
+T{
+.ad l
+\fB&\fR \fB^\fR \fB|\fR \fBorelse\fR
+T}	T{
+.ad l
+left
+T}
+T{
+.ad l
+\fB<\fR \fB<=\fR \fB>\fR \fB>=\fR \fBin\fR
+T}	T{
+.ad l
+left
+T}
+T{
+.ad l
+\fB==\fR \fB!=\fR \fB=~\fR \fB!~\fR
+T}	T{
+.ad l
+left
+T}
+T{
+.ad l
+\fB&&\fR
+T}	T{
+.ad l
+left
+T}
+T{
+.ad l
+\fB||\fR
+T}	T{
+.ad l
+left
+T}
+T{
+.ad l
+\fB? :\fR
+T}	T{
+.ad l
+right
+T}
+.TE
+.PP
+.RS 4
+.nf
+print("${1 + 2 * 3} ${(1 + 2) * 3} ${10 \- 4 \- 3} ${2 * 3 % 4}\en")    # 7 9 3 2
+print("${true && false || true} ${!true} ${!(1 == 2)}\en")            # true false true
+print("${1 < 2 ? "yes" : "no"}\en")                                # yes
+print("${"a" + "b"} ${[1] + [2]}\en")                                # ab [1, 2]
+print("${7 / 2} ${\-7 / 2} ${\-7 % 3} ${7.5 / 2}\en")                      # 3 \-3 \-1 3.75
+print("${"x" in ["x", "y"]} ${"k" in {k: 1}} ${"ell" in "hello"}\en")  # true true true
+.fi
+.RE
+.IP \(bu 2
+\fB+\fR joins strings and arrays, and adds numbers.
+.IP \(bu 2
+\fB/\fR on two ints is integer division (truncating); \fB/\fR and \fB%\fR by integer
+zero are errors. With a float, dividing by zero gives \fBinf\fR, \fB\-inf\fR or \fBnan\fR.
+\fB%\fR is the remainder with the sign of the left side.
+.IP \(bu 2
+\fB&&\fR and \fB||\fR short\-circuit and need bools.
+.IP \(bu 2
+\fBin\fR tests membership in an array, a key in a map, a substring in a string.
+.IP \(bu 2
+\fB=~\fR matches a string against a regex: \fBline =~ '^\es*#'\fR. The right side
+may be a \fBregex\fR value or a string (compiled once and cached). \fB!~\fR negates.
+.IP \(bu 2
+\fB&  |  ^  ~  <<  >>\fR work on the bits of ints. \fB<<\fR drops bits that leave the
+top, \fB>>\fR keeps the sign, and a shift is by 0 to 63.
+.IP \(bu 2
+The order is Zig's. \fB&\fR, \fB^\fR, \fB|\fR and \fBorelse\fR are \fBone level\fR, taken left
+to right, below \fB+\fR and the shifts and above comparisons. So
+\fBx & 0xff == 0\fR means \fB(x & 0xff) == 0\fR, and \fB4 | 1 & 3\fR is \fB(4 | 1) & 3\fR,
+not \fB4 | (1 & 3)\fR as in C. Use parentheses when you mix them.
+.IP \(bu 2
+\fBa orelse b\fR is \fBa\fR, or \fBb\fR when \fBa\fR is \fBnull\fR; \fBb\fR is only evaluated then.
+.IP \(bu 2
+Assignment operators: \fB=  +=  \-=  *=  /=  %=  &=  |=  ^=  <<=  >>=  ++  \-\-\fR.
+The list and index in \fBlist[next()] += 1\fR are worked out once.
+.PP
+.RS 4
+.nf
+print("${4 | 1 & 3}\en")                        # 1
+print("${4 | (1 & 3)}\en")                      # 5
+print("${6 & 3 | 4}\en")                        # 6
+print("${null orelse 1 | 2}\en")                # 3
+print("${1 + 1 << 2}\en")                       # 8
+print("${0b110 & 0b010 != 0}\en")               # true
+
+print("${0b1100 & 0b1010} ${1 << 4} ${~0}\en")      # 8 16 \-1
+print("${env.EDITOR orelse "vi"}\en")
+
+var line = "  # a comment"
+if (line =~ '^\es*#') { print("comment line\en") }
+var i = 0
+i++
+i += 10
+print("${i}\en")           # 11
+.fi
+.RE
+.SH "ARRAYS AND MAPS"
+.PP
+.RS 4
+.nf
+var a = [3, 1, 2]
+push(a, 4)                         # append
+print("${a} ${len(a)} ${pop(a)}\en")           # [3, 1, 2, 4] 4 4  (pop removes and returns the last)
+a[0] = 10                          # assign by index
+print("${a[0]} ${a[\-1]}\en")                 # 10 2           (negative counts from the end)
+print("${sortBy(a)}\en")                   # [1, 2, 10]     (returns a new array)
+print("${sortBy(a, fn(x, y) { return y \- x })}\en")   # [10, 2, 1]  (a comparator returns a number)
+print("${map([1, 2, 3], fn(x) { return x * x })}\en")                # [1, 4, 9]
+print("${where([1, 2, 3, 4], fn(x) { return x % 2 == 0 })}\en")      # [2, 4]
+print("${[1, 2] + [3]} ${2 in [1, 2]}\en")                             # [1, 2, 3] true
+.fi
+.RE
+.PP
+Maps keep insertion order. Bare keys are strings; any string expression works
+in \fB[ ]\fR:
+.PP
+.RS 4
+.nf
+var m = {name: "dksh", "two words": 2}
+m.extra = true                     # add a key
+m["k"] = [1, 2]
+print("${m}\en")                           # {name: "dksh", two words: 2, extra: true, k: [1, 2]}
+print("${m.name} ${m["two words"]} ${m.missing}\en")    # dksh 2 null  (a missing key is null)
+print("${keys(m)} ${values(m)} ${len(m)}\en")
+print("${"name" in m} ${"zzz" in m}\en")     # true false
+for (k in m) { print("${k}=${m[k]};") }
+print("\en")
+.fi
+.RE
+.PP
+Iterating a map visits its keys, in order. Iterating an array visits its
+elements.
+.PP
+Index errors are loud:
+.PP
+.RS 4
+.nf
+error[E0013]: index 3 out of range (length 3)
+ \-\-> script.dksh:2:9
+  |
+2 | print(a[3])
+  |         ^
+more: dksh \-\-explain E0013
+.fi
+.RE
+.SH "CONTROL FLOW"
+.SS "if / else"
+.PP
+.RS 4
+.nf
+var n = 7
+if (n < 5) {
+	print("small\en")
+} else if (n < 10) {
+	print("medium\en")
+} else {
+	print("large\en")
+}
+.fi
+.RE
+.PP
+The condition is either \fB( expression )\fR or \fBa command\fR. A command counts
+as true when it exits with status 0, and its failure does not stop the
+script:
+.PP
+.RS 4
+.nf
+if grep \-q root /etc/passwd { print("root exists\en") }
+if test \-f /etc/hostname && test \-s /etc/hostname { print("non\-empty\en") }
+if ! ping \-c1 \-W1 example.invalid >/dev/null 2>&1 { print("offline\en") }
+.fi
+.RE
+.PP
+\fB! cmd\fR negates a command's status, so \fBif ! grep \-q x file { ... }\fR runs the
+block when \fBgrep\fR fails. A negated pipeline is a test, not a failure: it never
+stops the script. The negation applies to the whole pipeline (\fB! a | b\fR negates
+the pipeline's status).
+.PP
+A command that cannot be found fails with status 127 (126 when the file cannot
+be run), and is handled like any other failure: here the condition is false.
+Its message is still written to standard error, so a typo is not silent:
+.PP
+.RS 4
+.nf
+error[E0004]: command not found: grpe
+ \-\-> script.dksh:1:4
+  |
+1 | if grpe \-q x /etc/passwd { print("x") }
+  |    ^^^^
+help: there is a command with a similar name: `grep`
+more: dksh \-\-explain E0004
+.fi
+.RE
+.PP
+\fB2>/dev/null\fR on the command silences it. To ask whether a program is there,
+use \fBif command \-v git >/dev/null { }\fR.
+.SS "while"
+.PP
+.RS 4
+.nf
+var i = 0
+while (i < 10) {
+	i += 1
+	if (i == 3) { continue }       # skip to the next iteration
+	if (i == 6) { break }          # leave the loop
+	print("${i} ")
+}
+print("\en")                            # 1 2 4 5
+
+while read_next_job {              # a command as the condition
+	process
+}
+.fi
+.RE
+.SS "for"
+.PP
+.RS 4
+.nf
+for (item in ["a", "b", "c"]) { print("${item} ") }          # a b c
+print("\en")
+for (var i = 0; i < 3; i++) { print("${i} ") }               # 0 1 2
+print("\en")
+for (i in 0..3) { print("${i} ") }                           # 0 1 2
+print("\en")
+for (var k = 10; k > 0; k \-= 4) { print("${k} ") }           # 10 6 2
+print("\en")
+for (f in glob("/etc/*.conf")) { print("${path.base(f)}\en") }
+for (line in @(ls /etc)) { echo "entry: $line" }
+.fi
+.RE
+.PP
+\fBfor (i in a..b)\fR counts from \fBa\fR up to, not including, \fBb\fR. Both must be ints;
+if \fBb\fR is not above \fBa\fR the loop does not run. A range exists only here and in
+slices: it is not a value.
+.PP
+\fBbreak\fR and \fBcontinue\fR work in all loops. To leave or continue an outer loop,
+label it:
+.PP
+.RS 4
+.nf
+rows: for (i in 0..3) {
+	for (j in 0..3) {
+		if (j > i) { continue :rows }
+		if (i == 2) { break :rows }
+	}
+}
+.fi
+.RE
+.SS "switch"
+.PP
+.RS 4
+.nf
+enum State { running, stopped, failed }
+
+var s = State.stopped
+switch (s) {
+	.running => print("up\en"),
+	.stopped, .failed => { print("down\en") },
+}
+
+var size = switch (4096) {
+	0 => "empty",
+	1..1024 => "small",           # 1024 not included
+	else => "large",
+}
+.fi
+.RE
+.IP \(bu 2
+Arms are \fBpatterns => expression\fR or \fBpatterns => { block }\fR, separated by a
+comma or a new line. There is no fall\-through.
+.IP \(bu 2
+A pattern is a value (compared with \fB==\fR), a range of numbers, or \fB.name\fR,
+the member of the enum being switched on.
+.IP \(bu 2
+A switch on an enum names every member or has \fBelse\fR. \fBdksh \-n\fR checks this
+where it can tell the enum; otherwise it is checked when the switch runs. Any
+other switch needs \fBelse\fR.
+.IP \(bu 2
+As a value, each arm gives the result; a block arm there may only leave
+(\fBreturn\fR, \fBbreak\fR, \fBerror()\fR).
+.IP \(bu 2
+A \fB{\fR after \fB=>\fR starts a block; wrap a map in parentheses: \fB1 => ({a: 1})\fR
+(a bare \fB{a: 1}\fR there is E0124). An empty \fB{ }\fR is a block that does nothing.
+.SS "Enums"
+.PP
+\fBenum Name { a, b }\fR lists names. A member is written \fBName.a\fR, compares equal
+only to itself, prints as \fBName.a\fR, and has \fB.name\fR (\fB"a"\fR). \fBfor (m in Name)\fR
+visits the members in order. \fBjson.stringify\fR writes the name.
+.SS "defer"
+.PP
+\fBdefer\fR runs a statement or a block when the surrounding block is left, however
+it is left: at its end, by \fBreturn\fR, \fBbreak\fR, an error or \fBexit\fR. Several run in
+reverse order.
+.PP
+.RS 4
+.nf
+fn build() {
+	var work = $(mktemp \-d)
+	defer rm \-rf $work
+	cp \-r src $work
+	make \-C $work/src
+}
+.fi
+.RE
+.PP
+A \fBdefer\fR runs with the variables as they are then. It cannot \fBreturn\fR, \fByield\fR
+or \fBbreak\fR out of itself.
+.SS "Unpacking"
+.PP
+.RS 4
+.nf
+var [host, port] = split("example.org:22", ":")
+const [first, _, third] = [1, 2, 3]        # _ skips an item
+.fi
+.RE
+.PP
+The array must have exactly as many items as there are names.
+.SH "FUNCTIONS"
+.PP
+.RS 4
+.nf
+fn greet(name, greeting = "Hello") {
+	return "${greeting}, ${name}!"
+}
+print("${greet("Dakota")}\en")              # Hello, Dakota!
+print("${greet("Dakota", "Howdy")}\en")     # Howdy, Dakota!
+.fi
+.RE
+.IP \(bu 2
+Parameters may have defaults; defaults can use earlier parameters.
+.IP \(bu 2
+Calling with too few or too many arguments is an error:
+\fBtwo expects 2 argument(s), got 1\fR.
+.IP \(bu 2
+A function without \fBreturn\fR returns \fBnull\fR.
+.IP \(bu 2
+Functions are values: store them in variables, arrays and maps, pass them
+around, return them.
+.IP \(bu 2
+Functions are \fBhoisted\fR within their block, so order does not matter:
+.PP
+.RS 4
+.nf
+fn later() { return hoisted() }
+fn hoisted() { return "ok" }
+print("${later()}\en")                      # ok
+.fi
+.RE
+.SS "Any number of arguments"
+.PP
+A last parameter written \fB...name\fR collects the remaining arguments into an
+array, which may be empty.
+.PP
+.RS 4
+.nf
+fn tag(name, ...rest) { return "${name}: ${join(rest, " ")}" }
+print("${tag("a", "b", "c")}\en")           # a: b c
+.fi
+.RE
+.SS "Arrow functions"
+.PP
+An arrow is a short anonymous function. Its body is an expression, whose value
+it returns, or a \fB{ }\fR block of statements.
+.PP
+.RS 4
+.nf
+print("${map([1, 2, 3], x => x * x)}\en")                   # [1, 4, 9]
+print("${where([1, 2, 3, 4], x => x % 2 == 0)}\en")         # [2, 4]
+print("${sortBy([2, 3, 1], (a, b) => b \- a)}\en")           # [3, 2, 1]
+trap("USR1", sig => { print("got ${sig}\en"); print("cleaning up\en") })
+var label = n => {
+	if (n < 0) { return "negative" }
+	return "ok"
+}
+.fi
+.RE
+.PP
+\fBA \fB{\fR after \fB=>\fR is a map if it is empty or starts with a key and a colon\fR
+(\fB{a: 1}\fR, \fB{"a": 1}\fR): \fBx => {name: x}\fR returns a map, and so does
+\fBx => {}\fR. Anything else is a block, including one that starts with a loop
+label. A block gives a value only with \fBreturn\fR; without it the arrow gives
+\fBnull\fR, and a lone \fBx + 1\fR in a block is an error that says to write
+\fBreturn x + 1\fR. To be sure of a block, or for an empty one, write
+\fBfn(x) { ... }\fR; to be sure of a map, put it in parentheses: \fBx => ({name: x})\fR.
+Inside a block, \fBbreak\fR and \fBcontinue\fR belong to loops inside it, and \fBreturn\fR
+leaves the arrow.
+.SS "Closures"
+.PP
+Closures capture variables \fBby reference\fR:
+.PP
+.RS 4
+.nf
+fn counter() {
+	var c = 0
+	return fn() { c += 1; return c }
+}
+var next = counter()
+next(); next()
+print("${next()}\en")                       # 3
+
+var ops = {
+	add: fn(a, b) { return a + b },
+	mul: fn(a, b) { return a * b },
+}
+print("${ops.add(2, 3)} ${ops.mul(2, 3)}\en")   # 5 6
+.fi
+.RE
+.SS "Recursion"
+.PP
+.RS 4
+.nf
+fn fact(n) {
+	if (n <= 1) { return 1 }
+	return n * fact(n \- 1)
+}
+print("${fact(10)}\en")                     # 3628800
+.fi
+.RE
+.PP
+Calls nested more than 600 deep raise a "stack overflow" error instead of
+crashing.
+.SS "Functions as commands"
+.PP
+A function can be called \fBas an expression\fR or \fBas a command\fR.
+.PP
+.RS 4
+.nf
+fn show(a, b = "dflt") { print("show: ${a} ${b}\en") }
+
+show("x")                  # expression call
+show one two               # command call: every argument is a string
+show Dakota | tr a\-z A\-Z   # SHOW: DAKOTA DFLT   \-\- its output works in pipelines
+.fi
+.RE
+.IP \(bu 2
+As an expression it returns the value of \fBreturn\fR (\fBnull\fR if none).
+.IP \(bu 2
+As a command every argument arrives as a string, its output is whatever it
+prints, and its exit status is 0 unless it raises an error, or a command in
+it fails where that is looked at (see Errors).
+.IP \(bu 2
+Inside a pipeline, or with a background \fB&\fR, the function runs in a forked
+child, so changes it makes to variables do not persist.
+.SS "Producers: yield"
+.PP
+A function with \fByield\fR in it is a \fBproducer\fR. Calling it does not run it: it
+returns a \fBsequence\fR, and the body runs only as items are asked for. Each
+\fByield\fR hands over one item and pauses there.
+.PP
+.RS 4
+.nf
+fn numbers() {
+	var i = 0
+	while (true) {
+		yield i
+		i++
+	}
+}
+
+for (n in numbers()) {
+	if (n == 3) { break }        # stops the producer too
+	print("${n}\en")                     # 0 1 2
+}
+
+fn upTo(n) { for (i in 0..n) { yield i } }
+
+print("${collect(upTo(4))}\en")                                          # [0, 1, 2, 3]
+print("${upTo(10) |> where(x => x % 2 == 0) |> map(x => x * x) |> collect()}\en")   # [0, 4, 16, 36, 64]
+.fi
+.RE
+.IP \(bu 2
+A sequence is read with \fBfor\fR or \fBcollect\fR. \fBmap\fR and \fBfilter\fR on a sequence
+give another sequence and do no work until it is read.
+.IP \(bu 2
+A sequence can be read \fBonce\fR. Call the producer again for a new one.
+.IP \(bu 2
+Arguments are bound at the call; the body runs later, so it sees the values
+captured variables have then.
+.IP \(bu 2
+\fBreturn\fR with no value ends a producer. Returning a value is an error.
+.IP \(bu 2
+Leaving the loop early (\fBbreak\fR, \fBreturn\fR, an error, \fBexit\fR) stops the
+producer: its \fBfinally\fR blocks run, and \fBcatch\fR does not see the stop. It
+cannot \fByield\fR while stopping.
+.IP \(bu 2
+An error inside a producer reaches the loop that reads it.
+.IP \(bu 2
+Methods can be producers (\fBinit\fR cannot). \fByield\fR is not allowed in
+\fBsubshell\fR.
+.IP \(bu 2
+A producer gives values, not output, so it cannot be run as a command or put
+in a \fB|\fR pipeline.
+.PP
+.RS 4
+.nf
+fn lines(file) {
+	try {
+		for (line in readLines(file)) { yield trim(line) }
+	} finally {
+		print("done with ${file}\en")
+	}
+}
+
+for (line in lines("/etc/hostname")) { print("${line}\en"); break }
+.fi
+.RE
+.SH "RUNNING COMMANDS"
+.SS "Words, quoting and expansion"
+.PP
+A command is words separated by spaces. Each word may contain pieces that
+dksh expands. There are three rules that fix bash:
+.IP 1. 3
+\fBNo word splitting.\fR \fB$file\fR is always exactly one argument.
+.IP 2. 3
+\fBSplicing is explicit.\fR \fB@list\fR expands an array into one argument per
+element. \fB$list\fR on an array is an error.
+.IP 3. 3
+\fBA glob that matches nothing is an error\fR, not a literal \fB*.txt\fR passed
+to the command. Quoted words are never globbed.
+.PP
+.RS 4
+.nf
+const f = "a file with spaces.txt"
+printf '[%s]\en' $f              # [a file with spaces.txt]    one argument
+printf '[%s]\en' "$f"            # same
+printf '[%s]\en' '$f'            # [$f]                        single quotes: literal
+printf '[%s]\en' pre\-$f\-post     # [pre\-a file with spaces.txt\-post]
+
+var words = ["one two", "three"]
+printf '[%s]\en' @words          # [one two]  [three]          one argument per element
+# echo $words                   # error: an array cannot be used as one argument; use @name to splice it
+.fi
+.RE
+.PP
+Pieces of a word:
+.PP
+.TS
+allbox;
+lw(30n) lx.
+T{
+.ad l
+\fBPiece\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fB$name\fR, \fB$name.field\fR
+T}	T{
+.ad l
+variable (then \fBenv\fR); \fB.field\fR applies only if the value is a map or object. In a quoted string \fB$name\fR takes only the name: write \fB"${env.HOME}"\fR (\fB"$env.HOME"\fR warns, E0129)
+T}
+T{
+.ad l
+\fB${expr}\fR
+T}	T{
+.ad l
+any expression, converted to a string
+T}
+T{
+.ad l
+\fB$(cmd)\fR
+T}	T{
+.ad l
+output of \fBcmd\fR as a string, one trailing newline removed
+T}
+T{
+.ad l
+\fB@(cmd)\fR
+T}	T{
+.ad l
+output of \fBcmd\fR as an array of lines, spliced as separate arguments (whole word only)
+T}
+T{
+.ad l
+\fB@name\fR
+T}	T{
+.ad l
+splice an array (whole word only)
+T}
+T{
+.ad l
+\fB~\fR, \fB~user\fR
+T}	T{
+.ad l
+home directory (start of a word only)
+T}
+T{
+.ad l
+\fB*  ?  [abc]  [a\-z]  [!x]\fR
+T}	T{
+.ad l
+glob characters (unquoted only)
+T}
+T{
+.ad l
+\fB'...'\fR, \fB"..."\fR, \fB\ex\fR
+T}	T{
+.ad l
+quoting
+T}
+.TE
+.PP
+.RS 4
+.nf
+var d = $(mktemp \-d)
+cd $d
+touch b.txt a.txt c.log .hidden
+echo *.txt             # a.txt b.txt         (sorted; dotfiles need a leading .)
+echo "*.txt"           # *.txt               (quoted: not a glob)
+echo [ab].txt ?.log    # a.txt b.txt c.log
+echo ~/projects        # /home/you/projects
+echo $(date +%Y)       # 2026
+echo "today: $(date +%F)"
+rm \-rf $d
+
+error: no matches for glob pattern: *.zzz
+ \-\-> script.dksh:2:6
+  |
+2 | echo *.zzz
+  |      ^^^^^
+.fi
+.RE
+.PP
+There is no brace expansion (\fB{a,b}\fR) and no recursive \fB**\fR. Use \fBglob()\fR or
+\fBfind\fR for those.
+.PP
+\fB$obj.field\fR in command mode is a field access when the value is a map or
+object; otherwise \fB.field\fR stays literal text, so \fBcp $f $f.bak\fR works as you
+expect:
+.PP
+.RS 4
+.nf
+var cfg = {path: "/etc/hostname"}
+cat $cfg.path                    # field access
+var f = "notes"
+echo $f.bak                      # notes.bak
+.fi
+.RE
+.SS "Pipelines, lists and background"
+.PP
+.RS 4
+.nf
+printf 'x\eny\enz\en' | grep \-v y | tr a\-z A\-Z    # X  Z
+mkdir \-p out && echo made || echo failed
+cmd1; cmd2                       # sequence ( ; or newline )
+sleep 10 &                       # run in the background
+.fi
+.RE
+.IP \(bu 2
+\fBa | b | c\fR connects standard output to standard input. The pipeline
+\fBfails if any command in it fails\fR, not just the last one. (An upstream
+command killed by SIGPIPE, as in \fByes | head \-n 1\fR, does not count.)
+.IP \(bu 2
+\fBpipeStatus()\fR is an array with the status of each step of the last \fB|\fR
+pipeline run by this shell (not one inside \fB$( )\fR). A single command does not
+change it.
+.IP \(bu 2
+\fBa && b\fR runs \fBb\fR only if \fBa\fR succeeded, \fBa || b\fR only if it failed.
+.IP \(bu 2
+\fBcmd &\fR runs in the background. The \fB&\fR ends the command, so
+\fBmake & echo started\fR is two.
+.IP \(bu 2
+A standalone \fB}\fR word always ends a command; quote it to pass a brace: \fBecho '}'\fR.
+.SS "Value pipe |>"
+.PP
+\fB|\fR connects processes with bytes. \fB|>\fR passes a *value* along, in the shell,
+so arrays, maps and objects stay intact. \fBx |> f(a)\fR is \fBf(x, a)\fR, and \fBx |> f\fR
+is \fBf(x)\fR. A chain may continue on the next line when it starts with \fB|>\fR.
+.PP
+.RS 4
+.nf
+var ifs = json.parse($(ip \-j addr))             # external JSON tool into values
+var names = ifs
+  |> where(fn(i) { return i.operstate == "UP" })
+  |> map(fn(i) { return i.ifname })
+print("${names}\en")
+.fi
+.RE
+.SS "A command as the source"
+.PP
+A command, or a \fB|\fR pipeline, before \fB|>\fR hands over its output item by item.
+The items are records (maps) when a description file says
+how to ask the program for JSON, and lines of text otherwise.
+.PP
+.RS 4
+.nf
+ls /etc |> where(.size > 4096) |> sortBy(.size) |> select(.name, .size)
+journalctl \-f |> where(.MESSAGE =~ "error")     # journalctl has a description that comes with dksh
+var big = $(ls \-l |> where(.size > 1024))       # the result as a value
+$big |> map(.name) |> command wc \-l             # a variable starts with $
+.fi
+.RE
+.IP \(bu 2
+At the start of a line a bare word is always a command and a variable is
+written \fB$name\fR. \fBls |> ...\fR runs the program \fBls\fR even if you have a
+function \fBls\fR; \fBls() |> ...\fR starts from the function's result.
+.IP \(bu 2
+\fB$( )\fR containing stages gives the value itself (a list for records), not a
+string. Without stages or a program after \fB|>\fR, \fB$( )\fR is unchanged.
+.IP \(bu 2
+Items are read as they arrive. When a stage has had enough, the command is
+stopped.
+.IP \(bu 2
+If the command fails, or writes something that is not the JSON it promised,
+the chain raises an error, just as a failed command does.
+.SS "Stages"
+.PP
+These names are stages directly after \fB|>\fR. A function of your own with the
+same name wins. \fBhelp NAME\fR shows each with an example.
+.PP
+\fBOne rule for lists and chains.\fR The stages that take a field or a function of
+the item (\fBwhere\fR, \fBsortBy\fR, \fBgroupBy\fR, \fBuniq\fR, \fBany\fR, \fBall\fR, \fBeach\fR, \fBmap\fR,
+\fBselect\fR, \fBreject\fR) also work as a function with the list first. \fBwhere(items,
+\&.age > 30)\fR is \fBitems |> where(.age > 30)\fR: the same words, the same arguments
+(\fB.field\fR or a function), the same result. There is no separate \fBfilter\fR or
+\fBsort\fR function; \fBsortBy\fR with no argument sorts the items themselves.
+.PP
+.RS 4
+.nf
+var people = [{name: "Ann", age: 31}, {name: "Bo", age: 20}]
+print("${where(people, .age > 30)}\en")                  # [{name: "Ann", age: 31}]
+print("${people |> where(.age > 30) |> count()}\en")     # 1
+print("${sortBy([3, 1, 2])} ${sortBy(people, .name)[0].name}\en")   # [1, 2, 3] Ann
+print("${sortBy([3, 1, 2], (a, b) => b \- a)}\en")        # [3, 2, 1]
+.fi
+.RE
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBStage\fR
+T}	T{
+.ad l
+\fBResult\fR
+T}
+T{
+.ad l
+\fBwhere(cond)\fR
+T}	T{
+.ad l
+the items for which it is true
+T}
+T{
+.ad l
+\fBfirst(n)\fR, \fBfirst\fR
+T}	T{
+.ad l
+the first \fBn\fR items; without \fBn\fR, the first item or \fBnull\fR
+T}
+T{
+.ad l
+\fBlast(n)\fR, \fBlast\fR
+T}	T{
+.ad l
+the same from the end
+T}
+T{
+.ad l
+\fBskip(n)\fR
+T}	T{
+.ad l
+all but the first \fBn\fR
+T}
+T{
+.ad l
+\fBuniq\fR, \fBuniq(.a)\fR
+T}	T{
+.ad l
+the first of each equal item; no sorting needed
+T}
+T{
+.ad l
+\fBany(cond)\fR, \fBall(cond)\fR
+T}	T{
+.ad l
+\fBtrue\fR or \fBfalse\fR
+T}
+T{
+.ad l
+\fBcompact\fR, \fBcompact(.a)\fR
+T}	T{
+.ad l
+without nulls, or records where \fB.a\fR is null
+T}
+T{
+.ad l
+\fBselect(.a, .b)\fR, \fBreject(.a)\fR
+T}	T{
+.ad l
+only, or all but, those fields
+T}
+T{
+.ad l
+\fBget(.a)\fR, \fBget("a.b")\fR
+T}	T{
+.ad l
+the value of a field
+T}
+T{
+.ad l
+\fBcolumns\fR, \fBschema\fR
+T}	T{
+.ad l
+the field names; the names with their types
+T}
+T{
+.ad l
+\fBinsert("n", v)\fR, \fBupdate("n", v)\fR
+T}	T{
+.ad l
+add or change a field; \fBv\fR may be a function of the record
+T}
+T{
+.ad l
+\fBrename("a", "b")\fR, \fBdefault("a", v)\fR
+T}	T{
+.ad l
+rename a field; fill in a missing or null one
+T}
+T{
+.ad l
+\fBsortBy(.a, ...)\fR
+T}	T{
+.ad l
+sorted by fields or by a function; missing values last
+T}
+T{
+.ad l
+\fBgroupBy(.a)\fR
+T}	T{
+.ad l
+records \fB{key, count, items}\fR
+T}
+T{
+.ad l
+\fBreverse\fR
+T}	T{
+.ad l
+last first
+T}
+T{
+.ad l
+\fBmap(f)\fR, \fBeach(f)\fR
+T}	T{
+.ad l
+\fBf\fR of each item; call \fBf\fR for each and give nothing
+T}
+T{
+.ad l
+\fBtap(f)\fR
+T}	T{
+.ad l
+call \fBf\fR and pass the item on
+T}
+T{
+.ad l
+\fBflatten\fR, \fBflatten(.a)\fR
+T}	T{
+.ad l
+spread out inner lists
+T}
+T{
+.ad l
+\fBenumerate\fR
+T}	T{
+.ad l
+records \fB{index, item}\fR
+T}
+T{
+.ad l
+\fBappend(x)\fR, \fBprepend(x)\fR
+T}	T{
+.ad l
+more items, from values or lists
+T}
+T{
+.ad l
+\fBmerge(r)\fR, \fBzip(list)\fR
+T}	T{
+.ad l
+add a record's fields; pairs
+T}
+T{
+.ad l
+\fBcount\fR, \fBmeasure(.a)\fR
+T}	T{
+.ad l
+how many; \fB{count, sum, min, max, avg}\fR
+T}
+T{
+.ad l
+\fBreduce(f, start)\fR
+T}	T{
+.ad l
+one value from all
+T}
+T{
+.ad l
+\fBfrom(fmt)\fR, \fBfrom("csv", {types: false})\fR, \fBto(fmt)\fR
+T}	T{
+.ad l
+read or write \fB"json"\fR, \fB"jsonl"\fR, \fB"csv"\fR, \fB"tsv"\fR, \fB"zsv"\fR, \fB"toml"\fR, \fB"yaml"\fR, \fB"xml"\fR or \fB"ziggy"\fR
+T}
+T{
+.ad l
+\fBlines\fR
+T}	T{
+.ad l
+a string split into lines
+T}
+T{
+.ad l
+\fBtable\fR, \fBtable("a", "b")\fR
+T}	T{
+.ad l
+the records drawn as a table, as a string
+T}
+T{
+.ad l
+\fBlist\fR, \fBlist("a")\fR
+T}	T{
+.ad l
+each record one field a line, as a string
+T}
+.TE
+.PP
+\fBMemory.\fR Given a program's output or a producer, these stages work one item
+at a time and never hold the stream: \fBwhere\fR, \fBfirst(n)\fR (which also stops the
+program), \fBskip\fR, \fBselect\fR, \fBmap\fR, \fBeach\fR, \fBget\fR, \fBcount\fR, \fBmeasure\fR, \fBreduce\fR,
+\fBany\fR, \fBall\fR, \fBlast\fR (it keeps only the last \fBn\fR), \fBuniq\fR (it remembers one
+short key per distinct item) and \fBfrom("jsonl")\fR, \fBfrom("csv")\fR, \fBfrom("tsv")\fR
+and \fBfrom("zsv")\fR. \fBsortBy\fR and \fBgroupBy\fR cannot give their first item before
+they have seen the last, so they hold everything; they read the stream straight
+into the list they sort or group, without a copy of the stream first, so the
+cost is one record per item. \fBreverse\fR and \fBto(fmt)\fR hold the whole stream. The
+formats \fBjson\fR, \fBtoml\fR, \fByaml\fR, \fBxml\fR and \fBziggy\fR are read from the whole text. A string
+or a list in memory is already held, and the stages then give lists.
+.PP
+Rows marked \fB"total": true\fR (as \fBwc\fR and \fBdu\fR may give) are left out by
+\fBwhere\fR, \fBcount\fR, \fBmeasure\fR, \fBgroupBy\fR and when records are given to a command,
+and \fBsortBy\fR keeps them last.
+.PP
+In their arguments \fB.name\fR means that field of the current item:
+\fBwhere(.size > 1024)\fR is \fBwhere(f => f.size > 1024)\fR. Use an arrow function
+when you need the whole item. Naming a field that none of the records has is an
+error, so a misspelling is not taken for an empty result. When
+arithmetic, a comparison or a method fails because a record lacks the field,
+the error says so and suggests a close name. Records may still differ:
+\fB.a == null\fR and \fB.a orelse 0\fR are fine.
+.PP
+CSV and TSV take field names from the first line. A field that looks like a
+number or a boolean is read as one: an integer (\fB\-?(0|[1\-9][0\-9]*)\fR that fits
+in an int), a float (with a fraction or an exponent, and finite), or \fBtrue\fR or
+\fBfalse\fR in any case. Everything else is text: an empty field, \fB007\fR, \fB+5\fR,
+\fB1e999\fR, \fB0x10\fR, an integer too large for an int, and a CSV field that was
+written in quotes. \fBfrom("csv", {types: false})\fR (and \fBfrom("tsv", ...)\fR) keeps
+every value as text. CSV is quoted as in RFC 4180. TSV has no quoting, so a
+value with a tab or a line break cannot be written.
+.PP
+Given a stream of lines (a program's output, or a producer), \fBfrom("csv")\fR,
+\fBfrom("tsv")\fR and \fBfrom("zsv")\fR give records as the lines arrive, so \fBfirst(10)\fR
+stops the program early and \fBcount\fR, \fBmeasure\fR, \fBlast\fR and \fBuniq\fR hold no more
+than they need. Given a string or a list they give a list. \fBzsv\fR with options
+(\fBcheck\fR, \fBpartition\fR, \fBdense\fR) and the formats \fBjson\fR, \fBtoml\fR, \fByaml\fR, \fBxml\fR and \fBziggy\fR
+need the whole text. \fBjsonl\fR is read line by line as well.
+.PP
+A JSON document may be of any size when it is read with \fBreadFile(path) |>
+from("json")\fR or \fBjson.load\fR. Read from a program (\fBcat big.json |>
+from("json")\fR), a single line longer than 16 MiB is refused with "wrote more
+than 16 MiB without ending a record", so that a program that never ends a line
+cannot fill the memory; a document with line breaks has no such limit.
+.SS "Giving items to a program"
+.PP
+A program may follow \fB|>\fR, written as you would type it:
+.PP
+.RS 4
+.nf
+find . \-name '*.o' |> rm
+ls |> where(.size == 0) |> rm
+find . \-name '*.jpg' |> cp \-t ~/backup
+$names |> less
+.fi
+.RE
+.PP
+A lone name that is a function (yours or a built\-in) is called instead; write
+\fB|> command sort\fR for a program that shares its name with a function or stage.
+.PP
+\fBRecords\fR are given as the files they name: the field the source's
+description names (\fBpath_key\fR), else \fBpath\fR, using \fBpath_bytes\fR for a name that
+is not UTF\-8. If the program's description has \fBjson_in_args\fR, they are sent to
+it as JSON. Otherwise they become arguments after \fB\-\-\fR, so a name starting with
+\fB\-\fR is not an option, in several runs when there are many; a failed run stops
+the rest.
+.PP
+Because the program may destroy things:
+.IP \(bu 2
+every record is checked before anything runs; one with no usable name, or one
+mixed with plain text, is an error;
+.IP \(bu 2
+if the command before them fails, nothing is run;
+.IP \(bu 2
+\fBcp\fR, \fBmv\fR, \fBln\fR and \fBinstall\fR need \fB\-t DIR\fR, or the last file would be taken
+as the destination; \fBrsync\fR and \fBscp\fR are refused;
+.IP \(bu 2
+\fBrm\fR, \fBtouch\fR and the like are refused plain text. Say what it is:
+\fBmap(s => ({path: s}))\fR.
+.PP
+\fBOther items\fR arrive as lines on standard input.
+.PP
+With no items at all the program is not run. At the end of a statement it writes
+to the terminal itself, so pagers and editors work and \fB> file\fR applies to it.
+Before another \fB|>\fR, or inside \fB$( )\fR, its output becomes items.
+.SS "Mixing | and |>"
+.PP
+\fB|\fR joins programs with bytes and \fB|>\fR passes values. They mix in one
+direction: a \fB|\fR pipeline may come first, and nothing joined by \fB|\fR may come
+after a \fB|>\fR.
+.PP
+.RS 4
+.nf
+ls /etc | head \-3 |> count()               # 3: bytes first, then values
+echo hi | cat |> map(upper)                # HI
+ls /etc |> first(2) |> tr a\-z A\-Z          # values first, then a program
+.fi
+.RE
+.IP \(bu 2
+\fB\fB|\fR before \fB|>\fR.\fR The pipeline's output reaches the chain as items, one
+per line, so use a stage that works on items (\fBmap(upper)\fR, \fBcount()\fR,
+\fBwhere(...)\fR). A function that wants one string gets a sequence and fails:
+\fBecho hi | cat |> upper()\fR is error E0018. To use the whole output as one
+string, take it with \fB$( )\fR: \fB$(echo hi | cat) |> upper()\fR.
+.IP \(bu 2
+\fB\fB|\fR after \fB|>\fR is an error\fR, `\fBa \fR|>\fB chain cannot continue with \fR|\fB \fR\fB.
+To send the values to a program, make that program the next stage with \fR|>\fB
+(see Giving items to a program), as in
+\fR|> tr a\-z A\-Z\fB above. Its output becomes items again before another \fR|>`.
+.SS "Shell state"
+.PP
+\fBjobs\fR, \fBhistory\fR and \fBwhich name...\fR give records before \fB|>\fR:
+.PP
+.RS 4
+.nf
+history |> where(.status != 0) |> last(5) |> select(.command, .dir)
+jobs |> where(.state == "stopped")
+which ls cd |> select(.name, .kind)
+.fi
+.RE
+.SS "What is printed"
+.PP
+A chain used as a statement writes its result. To a terminal, records are drawn
+as a table (a single record one field a line); elsewhere, one JSON object per
+line. Text is written as it is, except that on a terminal control characters are
+shown escaped. \fB>\fR and \fB>>\fR may end the chain. (A program at the end of a chain writes for
+itself, as above.)
+.SS "Tables"
+.PP
+At the prompt, a described program shows a table when you type just the
+command and its output is the terminal:
+.PP
+.RS 4
+.nf
+$ ls
+╭───┬───────────┬───────────┬────────┬──────────────────╮
+│ # │   name    │   type    │  size  │      mtime       │
+├───┼───────────┼───────────┼────────┼──────────────────┤
+│ 0 │ notes.txt │ file      │ 4.9 KB │ 2026\-12\-08 06:42 │
+│ 1 │ src       │ directory │  160 B │ 2026\-12\-07 21:03 │
+╰───┴───────────┴───────────┴────────┴──────────────────╯
+.fi
+.RE
+.PP
+You get the program's own output instead:
+.IP \(bu 2
+in scripts, pipes, redirections, \fB$( )\fR, \fB@( )\fR, blocks, \fB&&\fR, \fB||\fR and \fB&\fR;
+.IP \(bu 2
+with \fBcommand ls\fR, or a path such as \fB/bin/ls\fR;
+.IP \(bu 2
+with an option that is not known to make sense for a table (\fBls \-1\fR,
+\fBls \-\-color\fR, \fBfind . \-name x\fR). This is decided before the program runs; it
+is never run twice;
+.IP \(bu 2
+after \fBenv.DKSH_TABLES = "off"\fR (put it in \fBdkshrc.dksh\fR).
+.PP
+\fBls\fR, \fBdu\fR and \fBdf\fR keep the table with their usual options (\fBls \-la\fR,
+\fBdu \-sh\fR, \fBdf \-h\fR). Other programs keep it only without options, unless their
+description lists \fBtable_options\fR or \fBtable_drop_options\fR. A program shown as a table cannot be
+stopped with Ctrl\-Z.
+.PP
+A command that starts a \fB|>\fR chain (\fBdf \-h |> where(...)\fR, in a script too) drops
+the pure formatting options on that list (\fB\-h\fR, \fB\-\-human\-readable\fR, and \fB\-H\fR, \fB\-k\fR,
+\fB\-m\fR, \fB\-P\fR, \fB\-B\fR where a description lists them) before it asks for JSON, because a
+program such as util\-core's \fBdf\fR refuses \fB\-\-json\fR together with them and the chain
+sees plain numbers anyway. Options that change which fields or rows there are, such
+as \fB\-i\fR, \fB\-T\fR and \fB\-\-output\fR, are never dropped: the program's own error is right.
+.PP
+In a table, sizes are in K, M, G (powers of 1024) and times are local; the
+values given to \fB|>\fR are the plain numbers. A missing value is \fB\-\fR, control
+characters are escaped, \fB"total": true\fR rows come last under a line, and
+\fB..._bytes\fR fields are not shown. When the terminal is too narrow the rightmost
+columns are left out, or each record is listed one field a line;
+\fBls |> list\fR shows everything. Column widths come from the first 200 records,
+or those that arrive in the first fraction of a second from a slow source.
+\fBNO_COLOR\fR turns color off.
+.PP
+\fBwidth(s)\fR says how many columns a string takes on a terminal. Some terminals
+draw some emoji differently.
+.SS "Description files"
+.PP
+A description tells dksh how to get JSON out of a program. It is a file
+\fBstructured/NAME.json\fR under \fB$XDG_DATA_HOME\fR (default \fB~/.local/share\fR) or a
+directory of \fB$XDG_DATA_DIRS\fR (default \fB/usr/local/share:/usr/share\fR). They
+come with the programs they describe, or you write them, and dksh has some for
+common system tools (below). Without one for \fBls\fR, for example, \fBls |> ...\fR
+gives lines of text, and the examples above that use \fB.size\fR need it.
+.PP
+.RS 4
+.nf
+{
+  "version": 1,
+  "command": "ip",
+  "identify": ["\-json"],
+  "json_args": ["\-json"],
+  "columns": ["ifname", "operstate", "mtu"]
+}
+.fi
+.RE
+.PP
+.TS
+allbox;
+lw(24n) lx.
+T{
+.ad l
+\fBKey\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fBversion\fR
+T}	T{
+.ad l
+must be \fB1\fR
+T}
+T{
+.ad l
+\fBcommand\fR
+T}	T{
+.ad l
+the program's name, as in the file name
+T}
+T{
+.ad l
+\fBidentify\fR
+T}	T{
+.ad l
+optional: text that \fBNAME \-\-help\fR must contain, so that another program of the same name is not given options it does not know. Without it nothing is checked, so write it when other programs of that name exist
+T}
+T{
+.ad l
+\fBjson_args\fR
+T}	T{
+.ad l
+the arguments that turn JSON on
+T}
+T{
+.ad l
+\fBjson_in_args\fR
+T}	T{
+.ad l
+the arguments that make it take records on standard input
+T}
+T{
+.ad l
+\fBjson_in_needs\fR
+T}	T{
+.ad l
+options that must then be given, such as \fB\-t\fR for \fBcp\fR
+T}
+T{
+.ad l
+\fBpath_key\fR
+T}	T{
+.ad l
+the field of its records that names the file (default \fBpath\fR)
+T}
+T{
+.ad l
+\fBshape\fR
+T}	T{
+.ad l
+\fB"map"\fR when its whole output is one record
+T}
+T{
+.ad l
+\fBjson_args_at\fR
+T}	T{
+.ad l
+\fB"end"\fR to add them after your arguments instead of before
+T}
+T{
+.ad l
+\fBcolumns\fR
+T}	T{
+.ad l
+which fields to show, and in what order, on a terminal; needed for a table at the prompt, unless \fBshape\fR is \fB"map"\fR
+T}
+T{
+.ad l
+\fBtypes\fR
+T}	T{
+.ad l
+fields that are \fB"bytes"\fR, \fB"epoch_seconds"\fR or \fB"percent"\fR, for display
+T}
+T{
+.ad l
+\fBtable_options\fR
+T}	T{
+.ad l
+options that still give a table at the prompt: \fB"\-a"\fR; \fB"\-x="\fR or \fB"\-\-name="\fR when it takes a value
+T}
+T{
+.ad l
+\fBtable_drop_options\fR
+T}	T{
+.ad l
+options that also keep the table but are left off the command line, such as \fB"\-h"\fR, written the same way
+T}
+T{
+.ad l
+\fBtable_operands\fR
+T}	T{
+.ad l
+\fBtrue\fR when naming things still gives a table (\fBsystemctl list\-units 'ssh*'\fR)
+T}
+T{
+.ad l
+\fBprompt\fR
+T}	T{
+.ad l
+\fBfalse\fR to give records to \fB|>\fR but never replace the program's own output at the prompt
+T}
+T{
+.ad l
+\fBrecords_key\fR
+T}	T{
+.ad l
+the output is an object and the list is under this key, as in \fBlsblk\fR's \fB{"blockdevices": [...]}\fR; a path such as \fB"report.0.lv"\fR; or \fB"*"\fR for the only list in the object
+T}
+T{
+.ad l
+\fBsubcommands\fR
+T}	T{
+.ad l
+an object of entries named by subcommand words, \fB"list\-units"\fR or \fB"volume ls"\fR; \fB""\fR is for none. An entry may have \fBjson_args\fR, \fBjson_args_at\fR, \fBrecords_key\fR, \fBpath_key\fR, \fBshape\fR, \fBcolumns\fR, \fBtypes\fR, \fBtable_options\fR, \fBtable_drop_options\fR, \fBtable_operands\fR and \fBprompt\fR, each in place of the outer one
+T}
+T{
+.ad l
+\fBvalue_options\fR
+T}	T{
+.ad l
+options whose value is the next word, so that it is not taken for a subcommand: \fB"\-H"\fR, \fB"\-\-host"\fR
+T}
+T{
+.ad l
+\fBno_json_options\fR
+T}	T{
+.ad l
+with one of these the program is left alone and \fB|>\fR gets its lines: \fB"\-\-format"\fR, \fB"\-\-help"\fR
+T}
+T{
+.ad l
+\fBonly_options\fR
+T}	T{
+.ad l
+JSON is asked for only when every option given is in this list (\fB[]\fR for none at all). For a program whose other options act, or take no JSON
+T}
+.TE
+.PP
+The longest entry of \fBsubcommands\fR that the words begin with applies. When none
+does, the outer keys do; without outer \fBjson_args\fR the program is not
+described. A file that identifies the program and gives no \fBjson_args\fR,
+\fBjson_in_args\fR or \fBsubcommands\fR turns description off for it.
+.PP
+Other keys are ignored, silently, so that a later format can add some. The
+program must write one JSON object per line or one array, or an object holding
+the array (\fBrecords_key\fR). Relative directories are skipped, so a file in the
+current directory is never used. util\-core (0.6.0 and later) and util\-unix
+(0.8.0 and later) install descriptions for their commands; every key they use
+is in the table above. Their commands that take file names have \fB\-\-json\-in\fR:
+with \fBjson_in_args\fR dksh gives them records on standard input instead of file
+names on the command line, and with \fBjson_in_needs\fR it refuses, before running
+anything, when you left out an option such as \fBcp \-t DIR\fR. \fBshape: "map"\fR is
+for one object from names to values (\fBenv\fR, \fBprintenv\fR, \fBstty \-a\fR); it is
+shown as one record.
+.SS "Descriptions that come with dksh"
+.PP
+.TS
+allbox;
+lw(24n) lx lx.
+T{
+.ad l
+\fBProgram\fR
+T}	T{
+.ad l
+\fBRecords from\fR
+T}	T{
+.ad l
+\fBTable at the prompt\fR
+T}
+T{
+.ad l
+\fBlsblk\fR, \fBfindmnt\fR, \fBlscpu\fR, \fBlsmem\fR
+T}	T{
+.ad l
+any listing
+T}	T{
+.ad l
+no: their own trees and summaries say more
+T}
+T{
+.ad l
+\fBlsns\fR, \fBlslocks\fR, \fBlsirq\fR
+T}	T{
+.ad l
+any listing
+T}	T{
+.ad l
+yes
+T}
+T{
+.ad l
+\fBsystemctl\fR
+T}	T{
+.ad l
+\fBlist\-units\fR (or nothing), \fBlist\-unit\-files\fR, \fBlist\-sockets\fR, \fBlist\-timers\fR
+T}	T{
+.ad l
+yes, except \fBlist\-timers\fR
+T}
+T{
+.ad l
+\fBloginctl\fR
+T}	T{
+.ad l
+\fBlist\-sessions\fR (or nothing), \fBlist\-users\fR
+T}	T{
+.ad l
+yes
+T}
+T{
+.ad l
+\fBjournalctl\fR
+T}	T{
+.ad l
+the log
+T}	T{
+.ad l
+no
+T}
+T{
+.ad l
+\fBip\fR
+T}	T{
+.ad l
+any object
+T}	T{
+.ad l
+\fBlink\fR, \fBroute\fR, \fBneigh\fR when only listing; not \fBaddr\fR
+T}
+T{
+.ad l
+\fBdocker\fR
+T}	T{
+.ad l
+\fBimages\fR, \fBvolume ls\fR, \fBnetwork ls\fR, \fBps\fR
+T}	T{
+.ad l
+yes, except \fBps\fR
+T}
+T{
+.ad l
+\fBlsfd\fR, \fBlsclocks\fR, \fBfincore\fR, \fBrfkill\fR, \fBlosetup\fR, \fBwipefs\fR
+T}	T{
+.ad l
+listing
+T}	T{
+.ad l
+yes
+T}
+T{
+.ad l
+\fBlsipc\fR, \fBdmesg\fR
+T}	T{
+.ad l
+listing
+T}	T{
+.ad l
+no
+T}
+T{
+.ad l
+\fBbusctl\fR, \fBsystemd\-analyze security\fR
+T}	T{
+.ad l
+\fBlist\fR (or nothing)
+T}	T{
+.ad l
+yes
+T}
+T{
+.ad l
+\fBhostnamectl\fR, \fBresolvectl\fR, \fBudevadm info\fR, \fBsystemd\-analyze plot\fR, \fBnetworkctl\fR*, \fBbootctl list\fR*, \fBcoredumpctl\fR*
+T}	T{
+.ad l
+status and lists
+T}	T{
+.ad l
+no
+T}
+T{
+.ad l
+\fBbridge\fR, \fBtc\fR, \fBnstat\fR, \fBrdma\fR, \fBdevlink\fR, \fBdcb\fR*
+T}	T{
+.ad l
+listing
+T}	T{
+.ad l
+\fBbridge fdb\fR and \fBtc qdisc\fR
+T}
+T{
+.ad l
+\fBpip list\fR, \fBpip3 list\fR
+T}	T{
+.ad l
+installed packages
+T}	T{
+.ad l
+yes
+T}
+T{
+.ad l
+\fBnpm ls\fR/\fBoutdated\fR, \fBcargo metadata\fR, \fBffprobe\fR, \fBgh\fR (\fBpr\fR, \fBissue\fR, \fBrelease\fR, \fBrepo\fR, \fBrun\fR \fBlist\fR)
+T}	T{
+.ad l
+one record or a list
+T}	T{
+.ad l
+no
+T}
+T{
+.ad l
+\fBsensors\fR, \fBethtool DEVICE\fR, \fBiostat\fR, \fBmpstat\fR
+T}	T{
+.ad l
+readings
+T}	T{
+.ad l
+no
+T}
+T{
+.ad l
+\fBlvs\fR*, \fBpvs\fR*, \fBvgs\fR*, \fBbtrfs device stats\fR*, \fBlshw\fR*, \fBnft list\fR*, \fBsmartctl\fR*, \fBnvme list\fR*, \fBpodman\fR*, \fBkubectl get\fR*
+T}	T{
+.ad l
+listing
+T}	T{
+.ad l
+no
+T}
+.TE
+.PP
+\e* Written from the program's documentation and not yet run: it needs root,
+hardware or a program that was not at hand. Tell us, or put a corrected file of
+the same name under \fB~/.local/share/structured\fR.
+.PP
+\fBps\fR, \fBss\fR, \fBfree\fR, \fBlsof\fR, \fBapt\fR, \fBdpkg\-query\fR, \fBnmcli\fR, \fBsnap\fR, \fBswapon\fR,
+\fBzramctl\fR and \fBlslogins\fR have no JSON output, so \fB|>\fR gets their lines.
+\fBsfdisk \-J DEVICE\fR writes JSON but \fB\-J\fR is a command of its own, so it is not
+added for you: use \fBsfdisk \-J DEVICE |> from("json")\fR.
+.PP
+.RS 4
+.nf
+lsblk |> where(.type == "disk") |> select(.name, .size)
+systemctl \-\-type=service |> where(.active == "failed") |> map(.unit)
+journalctl \-n 100 |> where(.PRIORITY == "3") |> map(.MESSAGE)
+docker images |> where(.Repository == "debian")
+.fi
+.RE
+.PP
+A file of yours or from the program's own package comes first. They apply to
+\fB|>\fR, so a script that read lines from one of these programs through \fB|>\fR now
+gets records; \fB|\fR, \fB$( )\fR and \fB@( )\fR see the program's text as before.
+.SS "Redirection"
+.PP
+.TS
+allbox;
+lw(25n) lx.
+T{
+.ad l
+\fBForm\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fB> file\fR
+T}	T{
+.ad l
+stdout to file (truncate)
+T}
+T{
+.ad l
+\fB>> file\fR
+T}	T{
+.ad l
+append
+T}
+T{
+.ad l
+\fB< file\fR
+T}	T{
+.ad l
+stdin from file
+T}
+T{
+.ad l
+\fB2> file\fR, \fB2>> file\fR
+T}	T{
+.ad l
+stderr to file
+T}
+T{
+.ad l
+\fB&> file\fR
+T}	T{
+.ad l
+stdout and stderr to file
+T}
+T{
+.ad l
+\fB2>&1\fR
+T}	T{
+.ad l
+stderr to wherever stdout goes
+T}
+T{
+.ad l
+\fB<<< word\fR
+T}	T{
+.ad l
+send a string as stdin (a newline is added)
+T}
+.TE
+.PP
+.RS 4
+.nf
+echo first > out.txt
+echo second >> out.txt
+cat < out.txt                                    # first second
+sh \-c 'echo out; echo err 1>&2' > both.txt 2>&1  # both streams into the file
+sh \-c 'echo x; echo y 1>&2' &> all.txt
+cat <<< "here string"                            # here string
+var s = "interpolated ${1 + 1}"
+cat <<< $s                                       # interpolated 2
+sort <<< "b
+a"                                               # a  b
+.fi
+.RE
+.PP
+There are no here\-documents (\fB<<EOF\fR): use a multi\-line string with \fB<<<\fR.
+Redirection targets are expanded like any word and must produce exactly one
+argument. If the file cannot be opened, you get one error pointing at it:
+.PP
+.RS 4
+.nf
+error: cannot open /nonexistent/file for writing: No such file or directory
+ \-\-> script.dksh:1:9
+  |
+1 | echo hi > /nonexistent/file
+  |         ^^^^^^^^^^^^^^^^^^^
+.fi
+.RE
+.SS "Capturing output and status"
+.PP
+.RS 4
+.nf
+var host = $(hostname)                       # string, trailing newline removed
+var lines = @(printf 'a\enb c\en\end\en')        # ["a", "b c", "", "d"]
+print("${len(lines)}\en")                            # 4
+
+print("${status(true)} ${status(false)} ${status(sh \-c 'exit 7')}\en")   # 0 1 7
+var rc = status(grep \-q nomatch /etc/passwd)
+if (status(test \-d /tmp) == 0) { print("tmp exists\en") }
+print("${status(no\-such\-command\-xyz)}\en")           # 127   (status() never raises)
+.fi
+.RE
+.PP
+A bare \fBstatus\fR (a command) or \fBstatus()\fR (in an expression) is the exit status
+of the last command, as \fB$?\fR is in bash. Reading it does not change it. After
+a pipeline it is the pipeline's status; \fBpipeStatus()\fR has each step.
+.PP
+.RS 4
+.nf
+set +e
+sh \-c 'exit 3'
+status                     # 3
+var rc = status()          # 3 too
+print("${status(true)} ${rc}\en")    # 0 3
+true
+.fi
+.RE
+.PP
+\fBstatus(cmd)\fR leaves the last status alone: above, \fBstatus(true)\fR ran \fBtrue\fR,
+yet \fBstatus\fR still says 3.
+.PP
+\fB$( )\fR and \fB@( )\fR hold one command, or commands joined with \fB|\fR, \fB&&\fR or \fB||\fR.
+A \fB;\fR or a new line inside is a syntax error. If the captured command fails, the failure is an error (except inside
+\fBstatus()\fR, an \fBif\fR/\fBwhile\fR condition, or the left of \fB&&\fR/\fB||\fR).
+.PP
+\fBcapture(cmd)\fR gives all three results at once, as a map with \fBout\fR, \fBerr\fR and
+\fBstatus\fR. Like \fBstatus()\fR it never raises for a failed command, and one
+trailing newline is removed from each stream.
+.PP
+.RS 4
+.nf
+var r = capture(ls /nonexistent)
+if (r.status != 0) { print("ls said: ${r.err}\en") }
+.fi
+.RE
+.SS "Built\-in commands"
+.PP
+Every builtin takes \fB\-\-help\fR (and a lone \fB\-h\fR, where \fB\-h\fR is not an option), which
+prints the page \fBhelp NAME\fR prints and runs nothing, even in a pipeline. An option a
+builtin does not have is one error for all of them, status 2:
+\fBNAME: \-x: invalid option\fR, then \fBNAME: usage: ...\fR from the same text \fBhelp\fR
+shows, then a line pointing at \fBhelp NAME\fR. Too many or too few operands read
+the same way (\fBNAME: too many arguments\fR). \fB\-\-\fR ends the options of a builtin
+that takes operands. \fBecho\fR and \fBkill\fR read what follows them as words and
+signals, so only \fB\-\-help\fR is special there. In the shell, \fBcd \-<Tab>\fR offers
+the options of \fBcd\fR, taken from the same text.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBCommand\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fBecho [\-neE] [word...]\fR
+T}	T{
+.ad l
+write the words with one space between and a newline; \fB\-n\fR no newline, \fB\-e\fR reads backslash escapes (\fB\en \et \ee \exHH \euHHHH \e0NNN \ec\fR), as in bash
+T}
+T{
+.ad l
+\fBcd [\-L|\-P [\-e]] [dir]\fR
+T}	T{
+.ad l
+change directory; no argument = \fB$HOME\fR; \fBcd \-\fR = previous; sets \fBenv.PWD\fR/\fBOLDPWD\fR. \fB\-L\fR (default) keeps symbolic links in the name, \fB\-P\fR resolves them; \fB\-\-\fR ends the options; \fB$CDPATH\fR is searched for a relative name; \fBcd \-\-help\fR shows the help page
+T}
+T{
+.ad l
+\fBpwd [\-L|\-P]\fR
+T}	T{
+.ad l
+print the working directory, links kept (default) or resolved
+T}
+T{
+.ad l
+\fBexit [n]\fR
+T}	T{
+.ad l
+exit with status \fBn\fR (default: last status); \fB\-\-\fR ends the options
+T}
+T{
+.ad l
+\fBsource file\fR
+T}	T{
+.ad l
+run a file in the current global scope; one file, no more
+T}
+T{
+.ad l
+\fBset \-e\fR \fBset +e\fR \fBset \-x\fR \fBset +x\fR \fBset \-h\fR \fBset +h\fR
+T}	T{
+.ad l
+stop at a failed command (the default) or go on; trace commands; remember where programs were found (the default) or look every time
+T}
+T{
+.ad l
+\fBhash\fR, \fBhash \-r\fR, \fBhash NAME\fR, \fBhash \-d NAME\fR
+T}	T{
+.ad l
+show, clear, add or drop the remembered places of programs (see \fBdocs/shell.md\fR)
+T}
+T{
+.ad l
+\fBjobs [\-lp]\fR \fBfg [%n]\fR \fBbg [%n]\fR \fBwait [\-n | %n]\fR \fBdisown [%n]\fR
+T}	T{
+.ad l
+job control: \fBjobs \-l\fR adds process ids, \fB\-p\fR prints only them; \fBwait \-n\fR waits for one job to end (127 when there is none) (see Job control and signals (\fBdksh\fR(1)))
+T}
+T{
+.ad l
+\fBkill [\-s sig | \-sig] pid|%n...\fR, \fBkill \-l [n]\fR
+T}	T{
+.ad l
+send a signal (\fBTERM\fR unless given) to processes or jobs; \fB\-0\fR only asks whether it is there
+T}
+T{
+.ad l
+\fBexec cmd args...\fR
+T}	T{
+.ad l
+replace the shell with \fBcmd\fR
+T}
+T{
+.ad l
+\fBhistory [\-n] [\-c] [RANGE] [WORD...]\fR, \fBhistory \-\-pick\fR
+T}	T{
+.ad l
+\fB\-c\fR forgets the history this shell holds (the file stays); print the command history, a range of it (\fB20..30\fR, \fB100..\fR, \fB..10\fR, or a count for the last N) without numbers with \fB\-n\fR; \fB\-\-pick\fR opens the full screen picker (records before \fB|>\fR, with time, folder and status)
+T}
+T{
+.ad l
+\fBwhich [\-a] name...\fR
+T}	T{
+.ad l
+say where each name comes from: a function, a builtin or a program on \fBPATH\fR; \fB\-a\fR lists every match; status 0 only when all were found. (\fBtype(x)\fR is the type of a value; there is no \fBtype name\fR)
+T}
+T{
+.ad l
+\fBcommand name args...\fR
+T}	T{
+.ad l
+run the built\-in or program, skipping functions; \fBcommand \-v name\fR prints what would run (status 1 if nothing), \fB\-V\fR describes it
+T}
+T{
+.ad l
+\fBumask [\-S] [mode]\fR
+T}	T{
+.ad l
+show or set the file creation mask (octal); \fB\-S\fR shows it as \fBu=rwx,g=rx,o=rx\fR
+T}
+T{
+.ad l
+\fBulimit [\-HS] [\-a] [\-cdflmnstuv] [n|unlimited]\fR
+T}	T{
+.ad l
+show or set resource limits (units as in bash; no flag sets both soft and hard)
+T}
+T{
+.ad l
+\fBhelp [name]\fR
+T}	T{
+.ad l
+documentation; a full screen on terminals that can place the cursor, graphics and screen levels (colored, scrolls like \fBless\fR, \fB/\fR searches), \fB\-\-text\fR or the text level for plain text (through \fBless \-R\fR when long), \fB\-\-no\-color\fR for no colors
+T}
+.TE
+.PP
+.RS 4
+.nf
+cd /tmp
+cd \-                       # prints and returns to the previous directory
+fn greet() { }
+which ls cd greet          # ls is /usr/bin/ls ; cd is a builtin ; greet is a function
+umask 027
+.fi
+.RE
+.PP
+A script stops at the first command whose failure nothing handles. \fBset +e\fR
+turns that off from that line on, for the whole script, and \fBset \-e\fR turns it
+back on; \fBdksh +e script\fR starts with it off. \fBerror()\fR, type errors and other
+mistakes stop the script either way.
+.PP
+.RS 4
+.nf
+set +e
+false                      # the script goes on
+rm /no/such/file
+set \-e
+echo done                  # done
+.fi
+.RE
+.PP
+What \fBsource\fR reads becomes part of the script, as with \fB. .\efile\fR in pwsh:
+its functions, variables and classes can be used afterwards.
+.PP
+.RS 4
+.nf
+writeFile("lib.dksh", "var count = 1\enfn add(a, b) { return a + b }")
+source lib.dksh
+count += 1
+print("${add(count, 1)}\en")       # 3
+.fi
+.RE
+.PP
+The check before a script runs cannot know what the file holds. So after a
+\fBsource\fR, and inside the functions of a script that has one, a name the script
+never declares is only reported when the line runs. Use \fBimport\fR and \fBpub\fR to
+keep names apart and checked.
+.PP
+Resolution order for the first word: user function, then built\-in command,
+then an executable found in \fBPATH\fR (or the path given if it contains \fB/\fR).
+\fBcommand\fR skips the first step, so a function can wrap a command of its own
+name:
+.PP
+.RS 4
+.nf
+fn ls(...args) { command ls \-\-color=auto @args }
+.fi
+.RE
+.SH "ERRORS"
+.PP
+dksh errors are loud and tell you where they happened.
+.PP
+.RS 4
+.nf
+error: command failed with status 2: ls /nope
+ \-\-> backup.dksh:2:2
+  |
+2 |     ls $dir
+  |     ^^^^^^^
+  in backup()   called at backup.dksh:4   backup("/nope")
+.fi
+.RE
+.PP
+The message shows a failed command \fBas it ran\fR, after expansion and quoted
+as \fB\-x\fR quotes it; very long ones are shortened. Remember that this puts the
+values of variables, secrets included, into error output.
+.PP
+Under the source line are the calls that led there, innermost first. Very deep
+stacks are cut in the middle.
+.PP
+Errors and warnings are colored on a terminal. They are plain when standard
+error is not a terminal, when \fBNO_COLOR\fR is set and not empty, or when \fBTERM\fR
+is \fBdumb\fR. Control characters in messages are shown as escapes such as \fB\ex1b\fR.
+.PP
+In a script:
+.IP \(bu 2
+a command that \fBexits non\-zero raises an error\fR, which stops the script
+unless it is caught;
+.IP \(bu 2
+except when the command is the condition of \fBif\fR or \fBwhile\fR, the left side
+of \fB&&\fR or \fB||\fR, negated with \fB!\fR, or wrapped in \fBstatus(...)\fR;
+.IP \(bu 2
+a pipeline fails if any command in it fails;
+.IP \(bu 2
+at the interactive prompt, errors are reported and the prompt returns; the
+shell never exits because a command failed.
+.SS "A function whose failure is looked at"
+.PP
+In those same places, a function (or a sourced file) may fail like any command:
+the first command that fails inside it \fBends it there\fR, and that command's
+status is the function's. Nothing after it runs, but \fBdefer\fR and \fBfinally\fR do.
+.PP
+.RS 4
+.nf
+fn install() {
+	defer echo "cleaning up"
+	false                      # stands for a step that fails
+	echo "not reached"
+}
+
+install || echo "install failed"
+# cleaning up
+# install failed
+if ! install { print("still going\en") }
+# cleaning up
+# still going
+print("${status(install)}\en")
+# cleaning up
+# 1
+.fi
+.RE
+.PP
+Only a command's failure is taken this way, a command that cannot be found
+included. \fBerror()\fR, a type error, an index out of range and other mistakes
+stop the script even after \fB||\fR. A failed command that you caught and raised again with
+\fBerror(e)\fR counts as \fBerror()\fR.
+.PP
+This is about calling a function as a command. In an expression, as in
+\fBif (install()) { }\fR, \fB||\fR joins two bools and a failed command inside is an
+error: use \fBtry\fR, or write \fBif install { }\fR.
+.SS "Error codes and help"
+.PP
+Common mistakes carry a code, and a \fBhelp:\fR line when the fix is likely:
+.PP
+.RS 4
+.nf
+error[E0004]: command not found: ehco
+ \-\-> deploy.dksh:3:1
+  |
+3 | ehco starting
+  | ^^^^
+help: there is a command with a similar name: `echo`
+more: dksh \-\-explain E0004
+.fi
+.RE
+.PP
+\fBdksh \-\-explain E0004\fR (or \fBhelp E0004\fR) shows the cause, a failing example and
+the fixed one. A script reads the code from \fBe.errorCode\fR, which is \fBnull\fR for
+errors that have none, including those raised with \fBerror()\fR.
+.PP
+Coming from bash, these are caught and answered:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBYou typed\fR
+T}	T{
+.ad l
+\fBdksh\fR
+T}
+T{
+.ad l
+\fBif [ \-f x ]; then ...; fi\fR
+T}	T{
+.ad l
+\fBif [ \-f x ] { ... }\fR
+T}
+T{
+.ad l
+\fBfor f in a b; do ...; done\fR
+T}	T{
+.ad l
+\fBfor (f in ["a", "b"]) { ... }\fR
+T}
+T{
+.ad l
+\fBfunction f() { }\fR, \fBf() { }\fR
+T}	T{
+.ad l
+\fBfn f() { }\fR
+T}
+T{
+.ad l
+\fBcase $x in ... esac\fR
+T}	T{
+.ad l
+\fBswitch (x) { ... }\fR
+T}
+T{
+.ad l
+\fBx=1\fR
+T}	T{
+.ad l
+\fBvar x = 1\fR
+T}
+T{
+.ad l
+\fBexport A=1\fR, \fBunset A\fR
+T}	T{
+.ad l
+\fBenv.A = "1"\fR, \fBenv.A = null\fR
+T}
+T{
+.ad l
+\fB$((1 + 2))\fR
+T}	T{
+.ad l
+\fB${1 + 2}\fR
+T}
+T{
+.ad l
+\fB${A:\-x}\fR
+T}	T{
+.ad l
+\fB${env.A orelse "x"}\fR
+T}
+T{
+.ad l
+\fB<<EOF\fR
+T}	T{
+.ad l
+\fB<<< """..."""\fR
+T}
+T{
+.ad l
+\fB>&2\fR
+T}	T{
+.ad l
+\fBprintErr("...")\fR
+T}
+T{
+.ad l
+`\fB \fRcmd\fB \fR` (warning)
+T}	T{
+.ad l
+\fB$(cmd)\fR
+T}
+T{
+.ad l
+\fB$1\fR, \fB$@\fR, \fB$#\fR (warning)
+T}	T{
+.ad l
+\fB${args[0]}\fR, \fB@args\fR, \fB${len(args)}\fR
+T}
+.TE
+.SS "What an error tells you"
+.PP
+An error says what happened, where, and (in the \fBhelp:\fR line) what to try. A few
+examples of the kinds you will meet:
+.PP
+.RS 4
+.nf
+error[E0020]: cannot read reprot.txt: No such file or directory
+help: there is no `reprot.txt` in `.`; there is a similar name: `report.txt`
+
+error[E0019]: cannot iterate over int
+help: a number is not a range; to count up write `0..n`, as in `for (i in 0..5) { }`
+
+error[E0021]: cannot find module "./util"
+help: looked for `util.dksh` and `util/main.dksh` in `.`, `~/.local/share/dksh/lib`, `/usr/local/share/dksh/lib` and `/usr/share/dksh/lib`
+
+error[E0022]: invalid JSON at line 1, column 2: expected a string key
+help: line 1 of the text reads `{a: 1}`; JSON keys are in double quotes: `{"name": 1}`
+.fi
+.RE
+.PP
+File errors (E0020) explain the system's reason: a missing file offers a file of
+nearly the same name, a missing folder says to \fBmkdir \-p\fR it, a refused read or
+write says to look at \fBls \-l\fR and \fBchmod\fR. Names other languages use (\fBtoInt\fR,
+\fBlength\fR, \fBTrue\fR, \fBNone\fR, \fBrange\fR, \fBHOME\fR) get the dksh spelling in the \fBhelp:\fR
+line. The messages for errors that have no code of their own still carry a
+\fBhelp:\fR line when the fix is plain, such as an \fBelse\fR arm missing from a
+\fBswitch\fR or a glob that matched nothing.
+.SS "All error codes"
+.PP
+Every code, with what it means. \fBdksh \-\-explain CODE\fR gives the cause and an
+example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
+.PP
+.TS
+allbox;
+lw(11n) lx.
+T{
+.ad l
+\fBCode\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fBE0001\fR
+T}	T{
+.ad l
+A name that was never declared
+T}
+T{
+.ad l
+\fBE0002\fR
+T}	T{
+.ad l
+A function that moved or was removed
+T}
+T{
+.ad l
+\fBE0003\fR
+T}	T{
+.ad l
+Assigning to a name that was never declared
+T}
+T{
+.ad l
+\fBE0004\fR
+T}	T{
+.ad l
+A command that does not exist
+T}
+T{
+.ad l
+\fBE0005\fR
+T}	T{
+.ad l
+Declaring a name twice in one block
+T}
+T{
+.ad l
+\fBE0006\fR
+T}	T{
+.ad l
+Changing a const
+T}
+T{
+.ad l
+\fBE0007\fR
+T}	T{
+.ad l
+Too many or too few arguments
+T}
+T{
+.ad l
+\fBE0008\fR
+T}	T{
+.ad l
+An operator given the wrong types
+T}
+T{
+.ad l
+\fBE0009\fR
+T}	T{
+.ad l
+A condition that is not true or false
+T}
+T{
+.ad l
+\fBE0010\fR
+T}	T{
+.ad l
+A list used as one argument
+T}
+T{
+.ad l
+\fBE0011\fR
+T}	T{
+.ad l
+A field that is not there
+T}
+T{
+.ad l
+\fBE0012\fR
+T}	T{
+.ad l
+A value that has no fields or methods
+T}
+T{
+.ad l
+\fBE0013\fR
+T}	T{
+.ad l
+An index past the end
+T}
+T{
+.ad l
+\fBE0014\fR
+T}	T{
+.ad l
+Text that is not a number
+T}
+T{
+.ad l
+\fBE0015\fR
+T}	T{
+.ad l
+break or continue outside a loop
+T}
+T{
+.ad l
+\fBE0016\fR
+T}	T{
+.ad l
+Dividing by zero
+T}
+T{
+.ad l
+\fBE0017\fR
+T}	T{
+.ad l
+Calling a value that is not a function
+T}
+T{
+.ad l
+\fBE0018\fR
+T}	T{
+.ad l
+A value of the wrong type (what it wanted, what it got, the conversion)
+T}
+T{
+.ad l
+\fBE0019\fR
+T}	T{
+.ad l
+A \fBfor\fR loop over something that is not a collection
+T}
+T{
+.ad l
+\fBE0020\fR
+T}	T{
+.ad l
+A file that cannot be read or written (the reason, and what to do)
+T}
+T{
+.ad l
+\fBE0021\fR
+T}	T{
+.ad l
+A module that \fBimport\fR cannot find (the places it looked)
+T}
+T{
+.ad l
+\fBE0022\fR
+T}	T{
+.ad l
+Text that is not in the format it was read as (line, column, the input)
+T}
+T{
+.ad l
+\fBE0023\fR
+T}	T{
+.ad l
+A number was expected (\fBexit abc\fR)
+T}
+T{
+.ad l
+\fBE0101\fR
+T}	T{
+.ad l
+then, do, fi and done
+T}
+T{
+.ad l
+\fBE0102\fR
+T}	T{
+.ad l
+for without parentheses
+T}
+T{
+.ad l
+\fBE0103\fR
+T}	T{
+.ad l
+bash or Python function syntax
+T}
+T{
+.ad l
+\fBE0104\fR
+T}	T{
+.ad l
+= where == was meant
+T}
+T{
+.ad l
+\fBE0105\fR
+T}	T{
+.ad l
+$(( ))
+T}
+T{
+.ad l
+\fBE0106\fR
+T}	T{
+.ad l
+${name:\-value}
+T}
+T{
+.ad l
+\fBE0107\fR
+T}	T{
+.ad l
+Here\-documents
+T}
+T{
+.ad l
+\fBE0108\fR
+T}	T{
+.ad l
+>&2
+T}
+T{
+.ad l
+\fBE0109\fR
+T}	T{
+.ad l
+export, unset, local, alias, and \fBset\fR with an option it does not take
+T}
+T{
+.ad l
+\fBE0110\fR
+T}	T{
+.ad l
+Backticks
+T}
+T{
+.ad l
+\fBE0111\fR
+T}	T{
+.ad l
+$1, $@, $? and the like
+T}
+T{
+.ad l
+\fBE0112\fR
+T}	T{
+.ad l
+echo name where $name was meant
+T}
+T{
+.ad l
+\fBE0113\fR
+T}	T{
+.ad l
+case and esac
+T}
+T{
+.ad l
+\fBE0114\fR
+T}	T{
+.ad l
+$( ) at the start of a line
+T}
+T{
+.ad l
+\fBE0115\fR
+T}	T{
+.ad l
+A command in the ( ) of if or while
+T}
+T{
+.ad l
+\fBE0116\fR
+T}	T{
+.ad l
+A declaration, loop or assignment after && or ||
+T}
+T{
+.ad l
+\fBE0117\fR
+T}	T{
+.ad l
+A comparison without parentheses
+T}
+T{
+.ad l
+\fBE0118\fR
+T}	T{
+.ad l
+Braces without spaces, or a lone block
+T}
+T{
+.ad l
+\fBE0119\fR
+T}	T{
+.ad l
+Reading input with read
+T}
+T{
+.ad l
+\fBE0120\fR
+T}	T{
+.ad l
+A // comment
+T}
+T{
+.ad l
+\fBE0121\fR
+T}	T{
+.ad l
+A keyword or value used as a name
+T}
+T{
+.ad l
+\fBE0122\fR
+T}	T{
+.ad l
+A space before the parenthesis of a call
+T}
+T{
+.ad l
+\fBE0123\fR
+T}	T{
+.ad l
+A variable that hides a built\-in group
+T}
+T{
+.ad l
+\fBE0124\fR
+T}	T{
+.ad l
+A map as a switch arm
+T}
+T{
+.ad l
+\fBE0125\fR
+T}	T{
+.ad l
+Several statements inside $( )
+T}
+T{
+.ad l
+\fBE0126\fR
+T}	T{
+.ad l
+A file that cannot be run
+T}
+T{
+.ad l
+\fBE0127\fR
+T}	T{
+.ad l
+A string escape that does not exist
+T}
+T{
+.ad l
+\fBE0128\fR
+T}	T{
+.ad l
+Bash punctuation: \fBa=(1 2)\fR, \fB${#x}\fR, \fB<( )\fR and the like
+T}
+T{
+.ad l
+\fBE0129\fR
+T}	T{
+.ad l
+\fB"$env.HOME"\fR in a string (a warning; a field takes braces)
+T}
+.TE
+.SS "try / catch / finally"
+.PP
+.RS 4
+.nf
+try {
+	mkdir /root/forbidden
+} catch (e) {
+	print("failed: ${e.message}\en")
+	print("at ${e.file}:${e.line}:${e.column}\en")
+}
+.fi
+.RE
+.PP
+\fBe\fR is an object of one of these classes:
+.PP
+.TS
+allbox;
+lw(18n) lx lx.
+T{
+.ad l
+\fBClass\fR
+T}	T{
+.ad l
+\fBRaised by\fR
+T}	T{
+.ad l
+\fBFields\fR
+T}
+T{
+.ad l
+\fBError\fR
+T}	T{
+.ad l
+\fBerror("text")\fR and the language itself
+T}	T{
+.ad l
+\fBmessage\fR \fBfile\fR \fBline\fR \fBcolumn\fR \fBstack\fR
+T}
+T{
+.ad l
+\fBCommandError\fR
+T}	T{
+.ad l
+a failed or missing command, \fB$( )\fR, \fBsubshell\fR
+T}	T{
+.ad l
+also \fBstatus\fR \fBargv\fR
+T}
+T{
+.ad l
+\fBFileError\fR
+T}	T{
+.ad l
+\fBreadFile\fR \fBreadLines\fR \fBwriteFile\fR \fBappendFile\fR, redirections
+T}	T{
+.ad l
+also \fBpath\fR
+T}
+.TE
+.PP
+\fBstack\fR lists the active calls, innermost first. Each entry has \fBfunction\fR
+(\fB"Class.method"\fR for a method, \fB"fn"\fR for an unnamed function, \fBnull\fR for an
+\fBimport\fR) and the \fBfile\fR, \fBline\fR and \fBcolumn\fR it was called from. An error
+prints as its message.
+.PP
+.RS 4
+.nf
+try { error("boom") } catch (e) { print("${e.message}\en") }               # boom
+try { false } catch (e) { print("${e.status} ${e.argv}\en") }                # 1 ["false"]
+try { print("${1 / 0}\en") } catch (e) { print("${e.message}\en") }                # division by zero
+try { readFile("/nope") } catch (e) { print("${e.path}\en") }              # /nope
+.fi
+.RE
+.PP
+\fBcatch (e: Type)\fR takes only errors of that class and its subclasses. Several
+may follow one another; the first that matches runs. \fBcatch (e)\fR takes all and
+comes last. An error that matches none goes on up.
+.PP
+Your own errors extend \fBError\fR:
+.PP
+.RS 4
+.nf
+class BadPort extends Error {
+	var port = 0
+	fn init(port) {
+		super.init("bad port ${port}")
+		self.port = port
+	}
+}
+
+fn check(port) {
+	if (port > 65535) { error(BadPort(port)) }
+	return port
+}
+
+try {
+	check(99999)
+} catch (e: BadPort) {
+	print("${e.port} ${e.message}\en")                  # 99999 bad port 99999
+} catch (e: CommandError) {
+	print("command failed: ${e.status}\en")
+}
+.fi
+.RE
+.PP
+\fBerror("message")\fR raises a plain \fBError\fR; \fBerror(obj)\fR raises your object.
+Raising the caught object again inside its \fBcatch\fR keeps the place it first came
+from. An uncaught \fBCommandError\fR ends the script with its \fBstatus\fR.
+.PP
+\fBfinally\fR runs however the body ends: success, a caught error, an uncaught
+error, \fBreturn\fR, \fBbreak\fR or \fBcontinue\fR. \fBcatch\fR is optional when there is a
+\fBfinally\fR; a \fBtry\fR needs at least one of them.
+.PP
+.RS 4
+.nf
+fn deploy(target) {
+	mount $target /mnt/deploy
+	try {
+		rsync \-a build/ /mnt/deploy/
+		print("deployed\en")
+	} finally {
+		umount /mnt/deploy          # always runs, even if rsync failed
+	}
+}
+
+fn early() {
+	try { return "value" } finally { print("cleanup runs on return too\en") }
+}
+.fi
+.RE
+.PP
+Errors propagate up through functions. An error raised inside \fBfinally\fR
+replaces the pending one.
+.SS "Exit status"
+.IP \(bu 2
+\fBexit(3)\fR or \fBexit 3\fR ends the script with status 3.
+.IP \(bu 2
+An uncaught failed command ends it with \fBthat command's status\fR.
+.IP \(bu 2
+Any other uncaught error ends it with status 1 (syntax and name errors: 2).
+.IP \(bu 2
+A command that cannot be found fails with status 127; a file that cannot
+be run (no execute permission, a directory, a \fB#!\fR interpreter that is
+missing) fails with 126 and says which (E0126). Both are ordinary failed
+commands.
+.PP
+.RS 4
+.nf
+exit(0)                       # explicit success
+.fi
+.RE
+.SH "SIGNALS, CLEANUP AND SUBSHELLS"
+.SS "trap"
+.PP
+\fBtrap(signal, fn)\fR registers a function that runs \fBbetween statements\fR when
+the signal arrives (a long\-running foreground command finishes first).
+\fBtrap("EXIT", fn)\fR runs when the shell exits, including after an error.
+.PP
+.RS 4
+.nf
+const lock = "/tmp/myscript.lock"
+writeFile(lock, str(sys.pid()))
+trap("EXIT", fn(sig) { rm \-f $lock })              # always remove the lock file
+trap("INT", fn(sig) { print("interrupted\en"); exit(130) })
+trap("USR1", fn(sig) { print("got ${sig}\en") })
+
+kill(sys.pid(), "USR1")                                # got USR1
+trap("USR1")                                       # reset to the default
+.fi
+.RE
+.IP \(bu 2
+Signals: \fBEXIT\fR, and any signal that \fBkill \-l\fR lists (\fBHUP\fR, \fBINT\fR, \fBUSR1\fR,
+\fBTERM\fR, \fBCHLD\fR, \fBWINCH\fR and so on), by name with or without \fBSIG\fR, or by
+number (\fB15\fR or \fB"15"\fR). \fBtrap\fR and \fBkill()\fR read a signal the same way, and
+a number outside 1 to 31 is an error. \fBKILL\fR and \fBSTOP\fR cannot be trapped.
+.IP \(bu 2
+The handler receives the signal name as a string.
+.IP \(bu 2
+\fBtrap(sig)\fR or \fBtrap(sig, null)\fR restores the default.
+.PP
+\fBkill(pid, sig = "TERM")\fR sends a signal; a negative \fBpid\fR signals a process
+group. The command \fBkill\fR also takes job numbers:
+.PP
+.RS 4
+.nf
+sleep 10 &
+kill %1
+if ! wait %1 { print("stopped it\en") }   # stopped it; plain `wait` is always 0
+kill \-l 143                            # TERM
+.fi
+.RE
+.PP
+\fBsleep(seconds)\fR, \fBtime.now()\fR and \fBtime.measure(fn)\fR help with timing:
+.PP
+.RS 4
+.nf
+var secs = time.measure(fn() { sleep(0.25) })
+print("${secs >= 0.25}\en")              # true
+print("${time.now().unix > 1700000000}\en")        # true
+.fi
+.RE
+.SS "subshell"
+.PP
+\fBsubshell { ... }\fR runs the block in a forked child. \fBcd\fR, variable changes,
+\fBenv\fR changes and \fBexit\fR stay inside; the parent continues unchanged.
+.PP
+.RS 4
+.nf
+var before = cwd()
+subshell {
+	cd /
+	env.TEMP_VAR = "only here"
+	print("inside: ${cwd()}\en")      # inside: /
+}
+print("${cwd() == before}\en")           # true
+print("${env.TEMP_VAR}\en")              # null
+.fi
+.RE
+.PP
+A non\-zero status from the subshell raises
+\fBsubshell exited with status N\fR.
+.PP
+Used as a value, it gives what its \fBreturn\fR gives, or \fBnull\fR:
+.PP
+.RS 4
+.nf
+var count = 1
+var found = subshell {
+	cd /
+	count = 2                     # changes only the child's copy
+	return {"here": cwd(), "count": count}
+}
+print("${found.here} ${found.count} ${count}\en")    # / 2 1
+.fi
+.RE
+.PP
+The value is copied from the child, so only data can come back: \fBnull\fR,
+booleans, numbers, strings, lists, maps, datetimes, and members of an enum
+declared outside the block. A function, object, class or sequence is an error
+(return \fBcollect(...)\fR of a sequence). \fBdefer\fR and \fBfinally\fR run in the child,
+\fBexit 0\fR gives \fBnull\fR, and a failure raises as above, with the child's own
+message printed first.
+.PP
+It inherits the whole environment. Change \fBenv\fR inside it to give the commands
+there something else, or run one with an empty environment using
+\fBenv \-i NAME=value command\fR.
+.SH "CLASSES"
+.PP
+Classes are optional: a script that never uses \fBclass\fR pays nothing for them.
+.PP
+.RS 4
+.nf
+class Mount {
+	var device = ""
+	var point = ""
+
+	fn init(device, point) {
+		self.device = device
+		self.point = point
+	}
+
+	fn isMounted() {
+		return status(mountpoint \-q $self.point) == 0
+	}
+
+	fn mount() {
+		if (!self.isMounted()) {
+			mount $self.device $self.point
+		}
+	}
+
+	fn toString() { return "Mount(${self.device})" }
+}
+
+var usb = Mount("/dev/sdb1", "/mnt/usb")
+usb.mount()
+print("${usb}\en")                           # Mount(/dev/sdb1)
+.fi
+.RE
+.IP \(bu 2
+A class has \fBfields\fR (\fBvar name = default\fR) and \fBmethods\fR (\fBfn\fR).
+\fBself\fR is the instance inside methods.
+.IP \(bu 2
+Calling the class name constructs an instance and runs \fBinit\fR with the
+arguments, if there is one. Field defaults are evaluated for each instance.
+.IP \(bu 2
+Fields not declared in the class cannot be added later; assigning to or
+reading an unknown field is an error.
+.IP \(bu 2
+Objects are reference values compared by identity.
+.IP \(bu 2
+\fBstr(obj)\fR, \fBprint(obj)\fR, \fBprintErr(obj)\fR, \fBwrite(obj)\fR, \fB"${obj}"\fR and
+\fB"${obj:10s}"\fR call \fBobj.toString()\fR if the class defines it, and show
+\fB<Mount object>\fR if not. \fBtoString\fR must return a string. An object that is
+inside a list or a map is shown as \fB<Mount object>\fR: use
+\fBitems |> map(str)\fR to turn them into text first.
+.SS "Inheritance"
+.PP
+Single inheritance with \fBextends\fR and \fBsuper\fR:
+.PP
+.RS 4
+.nf
+class Base {
+	var name = "base"
+	fn init(name) { self.name = name }
+	fn describe() { return "I am ${self.name}" }
+}
+
+class Child extends Base {
+	var extra = 0
+	fn init(name, extra) {
+		super.init(name)            # required when the parent has init
+		self.extra = extra
+	}
+	fn describe() {
+		return super.describe() + " (extra ${self.extra})"
+	}
+}
+
+var c = Child("kid", 7)
+print("${c.describe()}\en")                 # I am kid (extra 7)
+print("${isInstance(c, Base)} ${isInstance(c, Child)} ${isInstance(Base("x"), Child)}\en")
+# true true false
+.fi
+.RE
+.IP \(bu 2
+A method with the same name as a parent's method overrides it;
+\fBsuper.name(...)\fR calls the parent's version.
+.IP \(bu 2
+A child that defines \fBinit\fR must call \fBsuper.init(...)\fR if the parent has
+one. Leaving it out is a compile\-time error.
+.IP \(bu 2
+Redeclaring a parent's field in the child is an error.
+.IP \(bu 2
+\fBisInstance(obj, Class)\fR is true for the class and every class that
+extends it.
+.SH "MODULES"
+.PP
+.RS 4
+.nf
+# lib/disks.dksh
+pub const version = "1.0"
+const limit = 8                       # private
+pub fn listDevices() { return ["sda", "sdb"] }
+pub class Device {
+	var name = ""
+	fn init(n) { self.name = n }
+}
+
+import "lib/disks" as disks
+print("${disks.version} ${disks.listDevices()}\en")       # 1.0 ["sda", "sdb"]
+var d = disks.Device("sda")
+print("${d.name}\en")                                    # sda
+.fi
+.RE
+.IP \(bu 2
+\fBimport\fR runs a file \fBonce\fR and binds its \fBpub\fR declarations under the given
+name. \fBpub\fR goes before a top\-level \fBconst\fR, \fBfn\fR, \fBclass\fR or \fBenum\fR; there is
+no \fBpub var\fR. Everything else is private to the file, and asking for it is an
+error.
+.IP \(bu 2
+A module cannot be changed from outside.
+.IP \(bu 2
+\fBimport "x"\fR looks for the file \fBx\fR, then \fBx.dksh\fR, then \fBx/main.dksh\fR, so a
+library can be one file or a folder.
+.IP \(bu 2
+A path containing \fB/\fR is first relative to the importing file's directory.
+.IP \(bu 2
+Otherwise, and for a bare name (\fBimport "utils" as u\fR), the search is
+\fB$XDG_DATA_HOME/dksh/lib\fR (default \fB~/.local/share/dksh/lib\fR),
+\fB/usr/local/share/dksh/lib\fR, then \fB/usr/share/dksh/lib\fR.
+.SH "REGULAR EXPRESSIONS"
+.PP
+dksh uses regex\-zig <https://github.com/BearzRobotics/regex\-zig>. Each search
+is \fBguaranteed linear time\fR in the length of the input, so a bad pattern can never hang the shell on a big file. The
+price: no backreferences and no lookaround (they are rejected when the
+pattern is compiled).
+.SS "Creating and using"
+.PP
+.RS 4
+.nf
+const kv = regex('^(?<key>\ew+)\es*=\es*(?<value>.*)$', "m")
+
+for (line in readLines("/etc/os\-release")) {
+	var m = kv.match(line)
+	if (m != null) {
+		print("${m.key} \-> ${m.value}\en")
+	}
+}
+
+if (env.HOME =~ '^/root') { print("running as root\en") }
+.fi
+.RE
+.PP
+Use single quotes for patterns, so backslashes need no doubling.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBCall\fR
+T}	T{
+.ad l
+\fBReturns\fR
+T}
+T{
+.ad l
+\fBregex(pattern, flags = "")\fR
+T}	T{
+.ad l
+a compiled regex; an invalid pattern is an error
+T}
+T{
+.ad l
+\fBre.test(s)\fR
+T}	T{
+.ad l
+\fBbool\fR
+T}
+T{
+.ad l
+\fBre.match(s)\fR
+T}	T{
+.ad l
+\fBnull\fR, or a map: \fB0\fR is the whole match, \fB1\fR... the groups, named groups by name, plus \fBstart\fR and \fBend\fR (in characters)
+T}
+T{
+.ad l
+\fBre.matchAll(s)\fR
+T}	T{
+.ad l
+array of match maps
+T}
+T{
+.ad l
+\fBre.replace(s, replacement, count = 0)\fR
+T}	T{
+.ad l
+string; \fB$1\fR, \fB${name}\fR, \fB$$\fR in the replacement refer to groups; a function receives the match map; \fBcount = 0\fR replaces all
+T}
+T{
+.ad l
+\fBre.split(s, limit = 0)\fR
+T}	T{
+.ad l
+array of strings
+T}
+.TE
+.PP
+.RS 4
+.nf
+var m = regex('(\ed+)\-(\ed+)').match("range 10\-20 ok")
+print("${m[0]} ${m[1]} ${m[2]} ${m.start} ${m.end}\en")                   # 10\-20 10 20 6 11
+print("${regex('\ed+').matchAll("a1b22c333")}\en")                 # three match maps
+print("${regex('(\ew)(\ed)').replace("a1 b2 c3", '$2$1')}\en")      # 1a 2b 3c
+print("${regex('(\ew)(\ed)').replace("a1 b2 c3", '<${1}>', 2)}\en") # <a> <b> c3
+print("${regex('\ed').replace("a1b2", fn(m) { return "[" + m[0] + "]" })}\en")   # a[1]b[2]
+print("${regex('\es*,\es*').split("a , b,c ,d")}\en")               # ["a", "b", "c", "d"]
+print("${regex(',').split("a,b,c", 2)}\en")                       # ["a", "b,c"]
+.fi
+.RE
+.PP
+An unmatched optional group is \fBnull\fR in the match map.
+.SS "Syntax"
+.PP
+.TS
+allbox;
+lw(21n) lx.
+T{
+.ad l
+\fBFeature\fR
+T}	T{
+.ad l
+\fBSyntax\fR
+T}
+T{
+.ad l
+Literals, escapes
+T}	T{
+.ad l
+\fBa\fR  \fB\e.\fR  \fB\en \et \er \ef \ev \ea \ee\fR  \fB\ex41\fR  \fB\ex{41}\fR  \fB\eu{263A}\fR
+T}
+T{
+.ad l
+Any character
+T}	T{
+.ad l
+\fB.\fR (not newline unless flag \fBs\fR)
+T}
+T{
+.ad l
+Classes
+T}	T{
+.ad l
+\fB[abc]  [^a\-z]  [a\-c0\-9_]\fR  \fB\ed \eD \ew \eW \es \eS\fR  POSIX \fB[[:alpha:]] [[:^digit:]]\fR
+T}
+T{
+.ad l
+Anchors
+T}	T{
+.ad l
+\fB^ $\fR (per line with flag \fBm\fR), \fB\eA\fR start of text, \fB\ez\fR end of text, \fB\eb \eB\fR word boundary
+T}
+T{
+.ad l
+Quantifiers
+T}	T{
+.ad l
+\fB*  +  ?  {n}  {n,}  {n,m}\fR, lazy: \fB*?  +?  ??  {n,m}?\fR
+T}
+T{
+.ad l
+Groups
+T}	T{
+.ad l
+\fB( )\fR capturing, \fB(?: )\fR non\-capturing, \fB(?<name> )\fR named
+T}
+T{
+.ad l
+Alternation
+T}	T{
+.ad l
+\fBa|b\fR (leftmost alternative wins, like Perl)
+T}
+.TE
+.PP
+.TS
+allbox;
+lw(8n) lx.
+T{
+.ad l
+\fBFlag\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fBi\fR
+T}	T{
+.ad l
+case\-insensitive
+T}
+T{
+.ad l
+\fBm\fR
+T}	T{
+.ad l
+\fB^\fR and \fB$\fR match at line boundaries
+T}
+T{
+.ad l
+\fBs\fR
+T}	T{
+.ad l
+\fB.\fR matches newline
+T}
+T{
+.ad l
+\fBx\fR
+T}	T{
+.ad l
+extended: whitespace and \fB# comments\fR in the pattern are ignored
+T}
+T{
+.ad l
+\fBu\fR
+T}	T{
+.ad l
+Unicode: \fB\ew \ed \es \eb\fR follow Unicode, \fBi\fR uses Unicode case folding, and \fB\ep{..}\fR is available
+T}
+.TE
+.PP
+POSIX classes and escapes are ASCII unless the \fBu\fR flag is set. Matching
+always works on whole UTF\-8 characters: \fB.\fR matches \fBé\fR as one character. A
+byte that is not valid UTF\-8 (a file name can hold one) matches as one U+FFFD
+character, so \fB.\fR and \fB[^x]\fR cover it.
+.PP
+The syntax is that of the Rust \fBregex\fR crate. Take care with these:
+.IP \(bu 2
+Inside a class, \fB&&\fR, \fB\-\-\fR and \fB~~\fR combine sets, and \fB[\fR opens a nested
+class. Write \fB\e&\fR, \fB\e\-\fR, \fB\e~\fR or \fB\e[\fR for the character.
+.IP \(bu 2
+\fB\e<\fR and \fB\e>\fR are the start and end of a word. Write \fB<\fR and \fB>\fR alone.
+.IP \(bu 2
+A literal \fB{\fR is written \fB\e{\fR.
+.IP \(bu 2
+Inline flags such as \fB(?i)\fR work too.
+.PP
+.RS 4
+.nf
+print("${regex('^\ep{Lu}', "u").test("Ä")} ${regex('^\ep{Lu}', "u").test("ä")}\en")   # true false
+print("${regex('\ep{Greek}+', "u").match("abc αβγ def")[0]}\en")                    # αβγ
+print("${regex('\ew+', "u").match("naïve!")[0]} ${regex('\ew+').match("naïve!")[0]}\en")   # naïve na
+print("${regex('hello', "i").test("HeLLo")}\en")                                   # true
+print("${regex('^b', "m").test("a\enb")} ${regex('a.b', "s").test("a\enb")}\en")       # true true
+var phone = regex('(\ed{3}) \- (\ed{4})   # area, number', "x")
+print("${phone.match("call 555\-1234")[2]}\en")                                     # 1234
+.fi
+.RE
+.PP
+\fB\ep{L}\fR, \fB\ep{Lu}\fR, \fB\ep{Nd}\fR match general categories and \fB\ep{Greek}\fR,
+\fB\ep{Cyrillic}\fR, \fB\ep{Han}\fR scripts (Unicode 18.0). \fB\eP{..}\fR negates.
+.SS "Errors"
+.PP
+Unsupported or invalid patterns fail with a pointer into the pattern:
+.PP
+.RS 4
+.nf
+error: invalid regex: backreferences are not supported (patterns must run in linear time)
+  pattern: (a)\e1
+              ^^
+.fi
+.RE
+.SH "FORMATTED OUTPUT"
+.PP
+\fBprint(a, b, ...)\fR writes its arguments separated by one space and **adds no
+newline**: end a line with \fB\en\fR (\fBprint("done\en")\fR). \fBprintErr(...)\fR is the
+same for standard error. \fBecho\fR is the command that ends its own line. In the
+interactive shell, a line that \fBprint\fR left unfinished is ended before the next
+prompt.
+.PP
+Values are formatted where they stand, inside the string: \fB${value:spec}\fR,
+with printf's codes after the \fB:\fR. It works in strings and in a command's words.
+.PP
+.RS 4
+.nf
+var price = 3.5
+var name = "né"
+print("a ${1} ${true} ${[1, 2]}\en")              # a 1 true [1, 2]
+print("${price:.2f} euros\en")              # 3.50 euros
+print("[${42:5}][${42:\-5}][${42:05}]\en")   # [   42][42   ][00042]
+print("[${name:\-8}][${name:8}]\en")         # [né      ][      né]
+print("${255:x} ${255:#x} ${5:b} ${8:o} ${42:+}\en")   # ff 0xff 101 10 +42
+print("no newline: ")
+print("done\en")                            # no newline: done
+echo "${price:8.3f}|"                    #    3.500|
+.fi
+.RE
+.PP
+.TS
+allbox;
+lw(20n) lx.
+T{
+.ad l
+\fBPart of the spec\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fB\-\fR
+T}	T{
+.ad l
+align left (needs a width); otherwise values align right
+T}
+T{
+.ad l
+\fB+\fR, space
+T}	T{
+.ad l
+a sign, or a space, before a positive number
+T}
+T{
+.ad l
+\fB0\fR
+T}	T{
+.ad l
+pad a number with zeros
+T}
+T{
+.ad l
+\fB#\fR
+T}	T{
+.ad l
+\fB0x\fR, \fB0b\fR or \fB0\fR before \fBx\fR, \fBb\fR or \fBo\fR; keep \fBg\fR's zeros
+T}
+T{
+.ad l
+a number
+T}	T{
+.ad l
+the least width, in terminal columns, as \fBwidth()\fR counts
+T}
+T{
+.ad l
+\fB.\fR and a number
+T}	T{
+.ad l
+digits after the point (\fBf\fR, \fBe\fR), significant digits (\fBg\fR), or the most characters of text
+T}
+T{
+.ad l
+type
+T}	T{
+.ad l
+\fBd i u\fR whole, \fBx X\fR hex, \fBo\fR octal, \fBb\fR binary, \fBf F e E g G a A\fR floating, \fBc\fR one character, \fBs\fR text
+T}
+.TE
+.PP
+The type letter may be left out: an int is \fBd\fR, a float with a precision is
+\fBf\fR (\fB${price:.2}\fR), anything else is text. A float with only a width prints as
+usual, aligned. An int with a precision needs a letter (\fB${n:.2f}\fR).
+.PP
+A spec that is not one, or does not fit the value, is an error: before the
+script runs when the value is written there (\fB${"x":d}\fR), else when it runs.
+Widths are at most 1000. There is no \fB*\fR for a width held in a variable.
+.PP
+The expression comes first and keeps its own colons, so
+\fB${ok ? 1 : 2:03}\fR formats the chosen number.
+.SS "If you know Python f\-strings"
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBPython\fR
+T}	T{
+.ad l
+\fBdksh\fR
+T}
+T{
+.ad l
+\fBf"{price:.2f}"\fR
+T}	T{
+.ad l
+\fB"${price:.2f}"\fR
+T}
+T{
+.ad l
+\fBf"{n:5}"\fR, \fBf"{n:05}"\fR
+T}	T{
+.ad l
+\fB"${n:5}"\fR, \fB"${n:05}"\fR
+T}
+T{
+.ad l
+\fBf"{name:<8}"\fR
+T}	T{
+.ad l
+\fB"${name:\-8}"\fR
+T}
+T{
+.ad l
+\fBf"{name:>8}"\fR, \fBf"{name:8}"\fR
+T}	T{
+.ad l
+\fB"${name:8}"\fR (text aligns right unless \fB\-\fR)
+T}
+T{
+.ad l
+\fBf"{n:x}"\fR, \fBf"{n:#b}"\fR
+T}	T{
+.ad l
+\fB"${n:x}"\fR, \fB"${n:#b}"\fR
+T}
+T{
+.ad l
+\fBf"{{literal}}"\fR
+T}	T{
+.ad l
+\fB"{literal}"\fR (braces are ordinary; \fB\e$\fR for a literal \fB$\fR)
+T}
+.TE
+.PP
+Python's \fB^\fR (centre), \fB,\fR (thousands) and \fB%\fR types do not exist.
+.PP
+The program \fBprintf\fR is still there for command mode (\fBprintf '%s\en' @list\fR).
+The functions \fBprintf\fR and \fBsprintf\fR are gone.
+.SH "STANDARD LIBRARY REFERENCE"
+.PP
+Common functions are global. The rest are in groups: \fBpath\fR, \fBjson\fR, \fBtoml\fR,
+\fByaml\fR, \fBxml\fR, \fBziggy\fR, \fBzsv\fR, \fBtime\fR, \fBmath\fR, \fBsys\fR, \fBcli\fR, \fBbytes\fR, \fBterm\fR and \fBui\fR. A variable with a group's name
+hides the group. Writing \fBpath.base(x)\fR where \fBpath\fR is such a variable is
+warning E0123, given before anything runs (a variable that is a map may have a
+field of that name, so it is a warning, not an error); \fBdksh \-n\fR also warns where
+the variable is declared. Names that are common for variables (\fBpath\fR, \fBtime\fR,
+\fBjson\fR) are allowed as names. Everything else, such as listing,
+copying and deleting files, is a command.
+.SS "Output and input"
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBprint(...)\fR
+T}	T{
+.ad l
+write arguments separated by spaces; no newline (see Formatted output)
+T}
+T{
+.ad l
+\fBprintErr(...)\fR
+T}	T{
+.ad l
+same, to standard error
+T}
+T{
+.ad l
+\fBinput(prompt = "")\fR
+T}	T{
+.ad l
+read a line from standard input (\fBnull\fR at end of input)
+T}
+T{
+.ad l
+\fBterm.readPassword(prompt = "")\fR
+T}	T{
+.ad l
+like \fBinput\fR with terminal echo off
+T}
+T{
+.ad l
+\fBreadLines(path = "\-")\fR
+T}	T{
+.ad l
+lines of a file, or of standard input for \fB"\-"\fR
+T}
+T{
+.ad l
+\fBreadStdin()\fR
+T}	T{
+.ad l
+all of standard input as a string
+T}
+.TE
+.PP
+.RS 4
+.nf
+for (line in readLines("/etc/hosts")) { if (line =~ '^127') { print("${line}\en") } }
+.fi
+.RE
+.SS "Reading input"
+.PP
+These take the place of bash's \fBread\fR.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBbash\fR
+T}	T{
+.ad l
+\fBdksh\fR
+T}
+T{
+.ad l
+\fBread \-p "Name? " name\fR
+T}	T{
+.ad l
+\fBvar name = input("Name? ")\fR
+T}
+T{
+.ad l
+\fBread \-s \-p "Password: " pw\fR
+T}	T{
+.ad l
+\fBvar pw = term.readPassword("Password: ")\fR
+T}
+T{
+.ad l
+\fBwhile read line; do ... done\fR
+T}	T{
+.ad l
+\fBfor (line in readLines()) { ... }\fR
+T}
+T{
+.ad l
+\fBall=$(cat)\fR
+T}	T{
+.ad l
+\fBvar all = readStdin()\fR
+T}
+.TE
+.PP
+.RS 4
+.nf
+var name = input("Name? ")             # null if the input has ended
+if (name != null) { print("hello ${name}\en") }
+
+for (line in readLines()) {            # e.g. ls | dksh script.dksh
+	print("got ${line}\en")
+}
+.fi
+.RE
+.PP
+To handle lines as they arrive, before the input ends, loop on \fBinput\fR:
+.PP
+.RS 4
+.nf
+while (true) {
+	var line = input()
+	if (line == null) { break }
+	print("${line}\en")
+}
+.fi
+.RE
+.SS "Types and conversion"
+.PP
+.TS
+allbox;
+lw(28n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBtype(v)\fR
+T}	T{
+.ad l
+\fB"null" "bool" "int" "float" "string" "array" "map" "fn" "regex" "class" "enum" "datetime" "group" "module"\fR, or the class or enum name
+T}
+T{
+.ad l
+\fBint(v)\fR
+T}	T{
+.ad l
+from float (truncates), bool, or string (\fB"42"\fR, \fB"0x1f"\fR, \fB"1_000"\fR); else error
+T}
+T{
+.ad l
+\fBint(text, base)\fR
+T}	T{
+.ad l
+digits in base 2 to 36, without a prefix: \fBint("af", 16)\fR
+T}
+T{
+.ad l
+\fBfloat(v)\fR
+T}	T{
+.ad l
+from int or string
+T}
+T{
+.ad l
+\fBstr(v)\fR
+T}	T{
+.ad l
+text form; calls \fBtoString()\fR on objects
+T}
+T{
+.ad l
+\fBbool(v)\fR
+T}	T{
+.ad l
+\fBfalse\fR for \fBnull\fR, \fBfalse\fR, \fB0\fR, \fB0.0\fR, \fB""\fR, \fB[]\fR, \fB{}\fR; otherwise \fBtrue\fR
+T}
+T{
+.ad l
+\fBisInstance(obj, Class)\fR
+T}	T{
+.ad l
+true if \fBobj\fR is an instance of \fBClass\fR or a subclass
+T}
+.TE
+.SS "Collections"
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBlen(v)\fR
+T}	T{
+.ad l
+length of a string (characters), array or map
+T}
+T{
+.ad l
+\fBpush(arr, v)\fR
+T}	T{
+.ad l
+append (returns \fBnull\fR)
+T}
+T{
+.ad l
+\fBpop(arr)\fR
+T}	T{
+.ad l
+remove and return the last element (error if empty)
+T}
+T{
+.ad l
+\fBinsert(arr, i, v)\fR
+T}	T{
+.ad l
+put \fBv\fR before position \fBi\fR; \fBlen(arr)\fR appends, negative counts from the end
+T}
+T{
+.ad l
+\fBremove(arr, i)\fR, \fBremove(map, key)\fR
+T}	T{
+.ad l
+remove and return an item (\fBnull\fR for a missing key)
+T}
+T{
+.ad l
+\fBindexOf(v, x)\fR
+T}	T{
+.ad l
+position of the first \fBx\fR in an array, or of a substring (in characters); \fBnull\fR if absent
+T}
+T{
+.ad l
+\fBkeys(map)\fR, \fBvalues(map)\fR
+T}	T{
+.ad l
+arrays of keys / values, in order
+T}
+T{
+.ad l
+\fBsortBy(arr)\fR, \fBsortBy(arr, .field)\fR, \fBsortBy(arr, cmp)\fR
+T}	T{
+.ad l
+new sorted array: by the items themselves (numbers, strings or datetimes), by a field, or with \fBcmp(a, b)\fR returning a negative, zero or positive number
+T}
+T{
+.ad l
+\fBmap(arr, fn)\fR
+T}	T{
+.ad l
+new array of \fBfn(x)\fR for each element; on a sequence, a lazy sequence
+T}
+T{
+.ad l
+\fBwhere(arr, fn)\fR
+T}	T{
+.ad l
+elements for which \fBfn(x)\fR is \fBtrue\fR; on a sequence, a lazy sequence
+T}
+T{
+.ad l
+\fBcollect(v)\fR
+T}	T{
+.ad l
+all items of a sequence as an array (a copy, for an array)
+T}
+.TE
+.SS "Strings"
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBchars(s)\fR
+T}	T{
+.ad l
+array of the characters
+T}
+T{
+.ad l
+\fBwidth(s)\fR
+T}	T{
+.ad l
+columns the string takes on a terminal
+T}
+T{
+.ad l
+\fBbytes.len(s)\fR, \fBbytes.slice(s, start, length)\fR
+T}	T{
+.ad l
+like \fBlen\fR and a slice, counting bytes
+T}
+T{
+.ad l
+\fBsplit(s, sep)\fR
+T}	T{
+.ad l
+array of pieces; \fBsep = ""\fR splits into characters
+T}
+T{
+.ad l
+\fBjoin(arr, sep)\fR
+T}	T{
+.ad l
+pieces joined with \fBsep\fR (elements converted to text)
+T}
+T{
+.ad l
+\fBtrim(s)\fR
+T}	T{
+.ad l
+strip leading and trailing whitespace
+T}
+T{
+.ad l
+\fBstartsWith(s, p)\fR, \fBendsWith(s, p)\fR
+T}	T{
+.ad l
+tests; \fBsub in s\fR asks whether \fBs\fR holds \fBsub\fR
+T}
+T{
+.ad l
+\fBreplace(s, old, new)\fR
+T}	T{
+.ad l
+replace every occurrence (\fBold\fR must not be empty)
+T}
+T{
+.ad l
+\fBupper(s)\fR, \fBlower(s)\fR
+T}	T{
+.ad l
+ASCII case conversion
+T}
+T{
+.ad l
+\fBshellQuote(s)\fR
+T}	T{
+.ad l
+\fBs\fR as one word that \fBsh\fR and dksh both read back unchanged
+T}
+T{
+.ad l
+\fBtoAscii(s, {mode, replacement})\fR
+T}	T{
+.ad l
+\fBs\fR as ASCII: \fB"translit"\fR (default) writes readable text (é to e, ß to ss, — to \-\-), \fB"escape"\fR keeps everything (\fB\eu{e9}\fR), \fB"drop"\fR, \fB"strict"\fR (an error with line and column)
+T}
+T{
+.ad l
+\fBfromAscii(s, {form, unknown})\fR
+T}	T{
+.ad l
+reads \fB\eu{e9}\fR, \fB\euXXXX\fR, \fB\eUXXXXXXXX\fR, \fB\exHH\fR and \fB\e\e\fR back; \fBform: "html"\fR reads \fB&eacute;\fR and \fB&#233;\fR
+T}
+T{
+.ad l
+\fBisAscii(s)\fR, \fBisUtf8(s)\fR
+T}	T{
+.ad l
+is every byte ASCII; is \fBs\fR valid UTF\-8
+T}
+T{
+.ad l
+\fBnonAscii(s)\fR
+T}	T{
+.ad l
+the first character that is not ASCII as \fB{index, line, column, codepoint, char}\fR, or \fBnull\fR
+T}
+.TE
+.PP
+.RS 4
+.nf
+print("${split("a,b,c", ",")} ${join(["x", 1, true], "\-")} ${trim("  pad \en")}\en")
+# ["a", "b", "c"] x\-1\-true pad
+print("${replace("a.b.c", ".", "/")} ${upper("MiXed")} ${shellQuote("it's a file")}\en")
+# a/b/c MIXED 'it'\e''s a file'
+.fi
+.RE
+.SS "Files and paths"
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBexists(p)\fR, \fBisFile(p)\fR, \fBisDir(p)\fR
+T}	T{
+.ad l
+tests; they follow a symbolic link, so a broken one does not exist
+T}
+T{
+.ad l
+\fBisLink(p)\fR
+T}	T{
+.ad l
+is \fBp\fR itself a symbolic link
+T}
+T{
+.ad l
+\fBpath.type(p)\fR
+T}	T{
+.ad l
+what \fBp\fR itself is, see below; \fBnull\fR when there is nothing
+T}
+T{
+.ad l
+\fBreadFile(p)\fR
+T}	T{
+.ad l
+whole file as a string (error if unreadable)
+T}
+T{
+.ad l
+\fBwriteFile(p, s)\fR, \fBappendFile(p, s)\fR
+T}	T{
+.ad l
+write or append
+T}
+T{
+.ad l
+\fBglob(pattern)\fR
+T}	T{
+.ad l
+sorted array of matching paths (empty if none; no error)
+T}
+T{
+.ad l
+\fBcwd()\fR
+T}	T{
+.ad l
+current directory
+T}
+T{
+.ad l
+\fBpath.base(p)\fR, \fBpath.dir(p)\fR
+T}	T{
+.ad l
+\fBpath.base("/usr/lib/libc.so")\fR is \fBlibc.so\fR, \fBpath.dir\fR is \fB/usr/lib\fR
+T}
+T{
+.ad l
+\fBpath.join(a, b, ...)\fR
+T}	T{
+.ad l
+parts joined with one \fB/\fR; empty parts are skipped, and a later \fB/\fR does not start over
+T}
+T{
+.ad l
+\fBpath.short(p)\fR
+T}	T{
+.ad l
+replace the home directory prefix with \fB~\fR
+T}
+.TE
+.PP
+In an \fBif\fR, ask about the link first when it matters:
+.PP
+.RS 4
+.nf
+var p = "/dev/null"
+if (isLink(p)) { print("symlink\en") }
+else if (isDir(p)) { print("directory\en") }
+else if (isFile(p)) { print("file\en") }
+else if (exists(p)) { print("something else\en") }
+else { print("missing\en") }                         # something else
+.fi
+.RE
+.PP
+\fBpath.type\fR answers all of it at once, which suits \fBswitch\fR:
+.PP
+.RS 4
+.nf
+var p = "/dev/null"
+switch (path.type(p)) {
+	"file" => { print("file\en") }
+	"dir" => { print("directory\en") }
+	"link" => { print("symlink\en") }
+	"blockDevice", "charDevice" => { print("device node\en") }    # this one
+	"pipe", "socket" => { print("pipe or socket\en") }
+	else => { print("missing\en") }
+}
+.fi
+.RE
+.PP
+The programs \fBtest\fR and `\fB ask the same things (\fRtest \-b p\fB, \fR\-c\fB, \fR\-p\fB, \fR\-S\fB,
+\fR\-L\fB, \fR\-x\fB, \fR\-s\fB) and are written without parentheses: \fRif test \-x $p { }`.
+.SS "System and control"
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBexit(status = 0)\fR
+T}	T{
+.ad l
+end the script
+T}
+T{
+.ad l
+\fBerror(message)\fR, \fBerror(obj)\fR
+T}	T{
+.ad l
+raise an error (see Errors)
+T}
+T{
+.ad l
+\fBpipeStatus()\fR
+T}	T{
+.ad l
+status of each step of the last pipeline
+T}
+T{
+.ad l
+\fBassert(cond, message = null)\fR
+T}	T{
+.ad l
+raise an error unless \fBcond\fR is \fBtrue\fR
+T}
+T{
+.ad l
+\fBbreakpoint()\fR
+T}	T{
+.ad l
+stop in the debugger here (see [Testing and debugging (\fBdksh\fR(1)))
+T}
+T{
+.ad l
+\fBkill(pid, sig = "TERM")\fR, \fBsleep(seconds)\fR, \fBtrap(sig, fn)\fR
+T}	T{
+.ad l
+see Signals above
+T}
+T{
+.ad l
+\fBterm.expandPrompt(template)\fR
+T}	T{
+.ad l
+what \fBPS1\fR would show for a template (see The prompt)
+T}
+T{
+.ad l
+\fBstatus(cmd)\fR, \fBcapture(cmd)\fR
+T}	T{
+.ad l
+(special forms) run a command; see Capturing output and status
+T}
+T{
+.ad l
+\fBsys.hostName()\fR, \fBsys.pid()\fR
+T}	T{
+.ad l
+host name, process id of the shell
+T}
+T{
+.ad l
+\fBsys.user()\fR
+T}	T{
+.ad l
+map with \fBname\fR, \fBuid\fR, \fBgid\fR, \fBhome\fR and \fBgroups\fR (names)
+T}
+T{
+.ad l
+\fBsys.scriptDir()\fR
+T}	T{
+.ad l
+absolute directory of the file the call is written in; \fBnull\fR at the prompt and in \fB\-c\fR
+T}
+.TE
+.PP
+.RS 4
+.nf
+if ("sudo" in sys.user().groups) { print("may use sudo\en") }
+var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the script
+.fi
+.RE
+.SS "Terminal screens"
+.PP
+\fBterm\fR writes to the terminal and reads keys; \fBui\fR is a toolkit whose widgets,
+canvas and event loop work at all three levels (graphics, screen, text), so a
+program is written once. \fBhelp term\fR, \fBhelp ui\fR,
+ui\-toolkit (\fBdksh\-terminal\fR(7)) and \fBdksh\-terminal\fR(7)
+describe every function.
+.PP
+.RS 4
+.nf
+var i = ui.menu(["start", "stop"], {title: "Service"})   # index, or null
+if (i != null && ui.confirm("Really?")) {
+	print("you chose ${i}\en")
+}
+.fi
+.RE
+.PP
+The menu is a full\-screen list on a terminal and a numbered list that reads a
+number or the start of a name at the text level; \fBconfirm\fR is Yes/No or
+\fBReally? [y/N]\fR. With no input to read, they give \fBnull\fR and \fBfalse\fR and say
+so on standard error.
+.PP
+A program that draws a scene (a game, a dashboard) uses a canvas of layers and
+\fBui.run\fR, which opens the screen, calls your functions and puts the terminal
+back however it ends:
+.PP
+.RS 4
+.nf
+var c = ui.canvas({level: ui.level("")})
+ui.layer(c, "main", {x: 2, y: 1, width: 30, height: 2})
+var count = 0
+ui.run({canvas: c,
+	draw: fn(full) { ui.put(c, "main", 0, 0, "count ${count}", {bold: true}) },
+	key: fn(k) {
+		if (k == "+") { count += 1 }
+		if (k == "q" || k == "escape") { return "quit" }
+	},
+	text: fn() { print("count ${count}: use a terminal to change it\en") }})
+.fi
+.RE
+.PP
+\fBui.flush\fR writes only the cells that changed. A sprite has pixels for the
+graphics level and characters for the rest. See ui\-toolkit (\fBdksh\-terminal\fR(7)).
+.PP
+To draw by hand on a screen, \fBterm.screen\fR opens one and the draw functions
+place things on it:
+.PP
+.RS 4
+.nf
+if (term.isTerminal()) {
+	term.screen(fn() {
+		ui.box({width: 30, height: 5, title: "Choice"})
+		ui.label({x: 2, y: 2, width: 26, text: "press a key"})
+		term.readKey()
+	})
+}
+.fi
+.RE
+.PP
+\fBterm.screen\fR puts the terminal back however the function ends: return, error,
+\fBexit\fR, Ctrl\-C, a signal, or Ctrl\-Z (and sets it up again afterwards).
+.PP
+Pictures use the Kitty graphics protocol. Ask first, and give your own text
+where there are none:
+.PP
+.RS 4
+.nf
+if (term.hasGraphics()) {
+	term.image(readFile("logo.png"), {rows: 8})
+} else {
+	print("MyProgram\en")
+}
+.fi
+.RE
+.PP
+The rest of the protocol is there too: transfer by file or shared memory,
+image numbers, placements next to others, pictures placed with text cells
+(\fBterm.placeholder\fR), every way of deleting, and animation. What the terminal
+refuses is an error. Ghostty lacks animation and relative placements; see
+\fBdksh\-terminal\fR(7) for each feature.
+.PP
+\fBterm.level()\fR says whether to draw at all: \fB"graphics"\fR, \fB"screen"\fR or
+\fB"text"\fR (a pipe, a \fBdumb\fR terminal, or \fBDKSH_TERM_LEVEL=text\fR). Cursor, colors
+and keys follow the terminfo entry for \fBTERM\fR.
+.PP
+.RS 4
+.nf
+if (term.level() == "text") {
+	print("plain output\en")
+}
+.fi
+.RE
+.PP
+Functions not used above: \fBterm.size()\fR gives the terminal's size,
+\fBterm.style(text, style)\fR wraps text in colors, \fBterm.clear()\fR empties the
+screen, \fBterm.cursor(visible)\fR shows or hides the cursor, \fBterm.moveTo(column,
+row)\fR puts it somewhere. \fBui.text(settings)\fR draws scrollable text,
+\fBui.list(settings)\fR a list with one item marked, \fBui.status(text)\fR a bar on the
+bottom line, \fBui.input(prompt)\fR asks for a line, \fBui.view(text)\fR shows text
+until q, \fBui.progress(settings)\fR draws a progress bar and \fBui.confirm(question)\fR
+asks yes or no; each also works at the text level. \fBui.caps()\fR says what the
+terminal can do, \fBui.level(opts.level)\fR handles the standard \fB\-\-level=\fR option,
+\fBui.split\fR, \fBui.center\fR and \fBui.margin\fR lay out rects. The canvas is
+\fBui.canvas\fR, \fBui.layer\fR, \fBui.dropLayer\fR, \fBui.clearLayer\fR, \fBui.put\fR, \fBui.fill\fR,
+\fBui.frame\fR, \fBui.sprite\fR, \fBui.putSprite\fR, \fBui.flush\fR, \fBui.redraw\fR, \fBui.fit\fR,
+\fBui.lines\fR and \fBui.stats\fR; \fBui.run\fR is its loop (with \fBmouse\fR, \fBhover\fR and
+\fBanimations\fR). The mouse: \fBterm.mouse\fR asks for it, \fBterm.readKey\fR gives each
+report as a map, and \fBui.hit\fR, \fBui.rowAt\fR, \fBui.clicks\fR and \fBui.drag\fR find what
+was clicked, count double clicks and follow drags. Animation: \fBui.animation\fR,
+\fBui.advance\fR, \fBui.frameOf\fR and \fBui.spinner\fR. \fBui.plain\fR, \fBui.wrap\fR,
+\fBui.active\fR, \fBui.textLevel\fR and the screen halves of the widgets (\fBui.drawBox\fR,
+\fBui.drawLabel\fR, \fBui.drawText\fR, \fBui.drawList\fR, \fBui.drawStatus\fR,
+\fBui.drawProgress\fR) are what the widgets are made of. For pictures \fBterm.placeImage\fR, \fBterm.deleteImage\fR, \fBterm.deleteImages\fR,
+\fBterm.addFrame\fR, \fBterm.animate\fR and \fBterm.composeFrames\fR (see
+\fBdksh\-terminal\fR(7)).
+.PP
+Strings given to \fBui\fR and \fBterm.write\fR cannot control the terminal, so file
+names and other people's text are safe to draw. \fBprint\fR does not filter them.
+.SS "Math"
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBmath.min(a, b, ...)\fR, \fBmath.max(...)\fR
+T}	T{
+.ad l
+smallest or largest of the arguments, or of one array
+T}
+T{
+.ad l
+\fBmath.abs(n)\fR
+T}	T{
+.ad l
+absolute value
+T}
+T{
+.ad l
+\fBmath.floor(x)\fR, \fBmath.ceil(x)\fR, \fBmath.round(x)\fR
+T}	T{
+.ad l
+an \fBint\fR; \fBround\fR goes away from zero at a half
+T}
+T{
+.ad l
+\fBmath.random()\fR
+T}	T{
+.ad l
+float from 0 up to 1
+T}
+T{
+.ad l
+\fBmath.random(n)\fR, \fBmath.random(a, b)\fR
+T}	T{
+.ad l
+int from 0 (or \fBa\fR) up to, not including, \fBn\fR (or \fBb\fR)
+T}
+T{
+.ad l
+\fBmath.hex(n, bits?)\fR, \fBmath.oct\fR, \fBmath.bin\fR
+T}	T{
+.ad l
+text with prefix; with \fBbits\fR, padded and two's complement
+T}
+.TE
+.PP
+.RS 4
+.nf
+print("${math.hex(175)} ${math.oct(175)} ${math.bin(175)}\en")   # 0xaf 0o257 0b10101111
+print("${math.bin(\-1, 8)} ${math.hex(\-175)}\en")               # 0b11111111 \-0xaf
+.fi
+.RE
+.SS "Dates and times"
+.PP
+A \fBdatetime\fR is one of the four kinds TOML has: with an offset
+(\fB2026\-12\-07T09:30:00\-07:00\fR), local date and time, local date, or local time.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBtime.now()\fR
+T}	T{
+.ad l
+this moment, with the local offset
+T}
+T{
+.ad l
+\fBtime.at(seconds)\fR
+T}	T{
+.ad l
+the moment so many seconds after 1970
+T}
+T{
+.ad l
+\fBtime.parse(text)\fR
+T}	T{
+.ad l
+any of the four forms above
+T}
+T{
+.ad l
+\fBtime.format(format = "%Y\-%m\-%d %H:%M:%S", when = now)\fR
+T}	T{
+.ad l
+text via \fBstrftime\fR conversions; \fBwhen\fR is a datetime or seconds
+T}
+T{
+.ad l
+\fBtime.measure(fn)\fR
+T}	T{
+.ad l
+run \fBfn()\fR and return the seconds it took, a float
+T}
+.TE
+.PP
+Fields: \fByear month day hour minute second nanosecond offset\fR (minutes),
+\fBweekday\fR, \fBunix\fR (seconds). A part the value does not have is \fBnull\fR.
+Datetimes compare with \fB< <= > >=\fR; \fBa \- b\fR is seconds; \fBa + n\fR and \fBa \- n\fR
+move by seconds (a date only by whole days). \fBTZ\fR and \fB/etc/localtime\fR are
+honored.
+.PP
+.RS 4
+.nf
+var due = time.parse("2026\-12\-31")
+print("${due.weekday} ${due \- 86400}\en")            # Thursday 2026\-12\-30
+var start = time.now()
+sleep(0.2)
+print("${time.now() \- start >= 0.2}\en")           # true
+print("${time.format("%A, %B %\-d %Y")}\en")        # today, such as Monday, December 7 2026
+.fi
+.RE
+.PP
+\fBtime.format\fR accepts \fB%Y %y %C %m %d %e %H %I %k %l %M %S %p %P %A %a %B %b %h
+%j %u %w %U %W %V %G %Z %z %s %F %T %R %D %c %x %X %n %t %%\fR, plus \fB%\-d\fR style
+flags to drop padding.
+.SS "JSON, TOML, YAML, XML and Ziggy"
+.PP
+The five groups work the same way.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBjson.parse(s)\fR, \fBtoml.parse(s)\fR
+T}	T{
+.ad l
+text to values; errors say where
+T}
+T{
+.ad l
+\fBjson.stringify(v, indent = 0)\fR
+T}	T{
+.ad l
+\fBindent\fR 1\-16 pretty\-prints; functions, objects and NaN are errors
+T}
+T{
+.ad l
+\fBtoml.stringify(map)\fR
+T}	T{
+.ad l
+a TOML document; a \fBnull\fR entry is left out
+T}
+T{
+.ad l
+\fBjson.load(path)\fR, \fBtoml.load(path)\fR
+T}	T{
+.ad l
+read a file
+T}
+T{
+.ad l
+\fBjson.save(path, v, indent = 2)\fR, \fBtoml.save(path, map)\fR
+T}	T{
+.ad l
+write a file
+T}
+T{
+.ad l
+\fByaml.parse\fR, \fByaml.stringify\fR, \fByaml.load(path)\fR, \fByaml.save(path, v)\fR
+T}	T{
+.ad l
+the same for YAML; \fBsave\fR keeps comments
+T}
+T{
+.ad l
+\fBxml.parse\fR, \fBxml.stringify\fR, \fBxml.load(path)\fR, \fBxml.save(path, v)\fR
+T}	T{
+.ad l
+the same for XML
+T}
+T{
+.ad l
+\fBziggy.parse\fR, \fBziggy.stringify(v, {structs: false})\fR, \fBziggy.load(path)\fR, \fBziggy.save(path, v, {structs: false})\fR
+T}	T{
+.ad l
+the same for Ziggy
+T}
+.TE
+.PP
+.RS 4
+.nf
+var cfg = json.parse('{"name": "dksh", "tags": ["shell", "zig"], "port": 8080}')
+print("${cfg.name} ${cfg.tags[1]} ${cfg.port + 1}\en")         # dksh zig 8081
+cfg.debug = true
+print("${json.stringify(cfg)}\en")
+# {"name":"dksh","tags":["shell","zig"],"port":8080,"debug":true}
+try { json.parse('{"a": }') } catch (e) { print("${e.message}\en") }
+# invalid JSON at line 1, column 7: unexpected character
+
+var app = toml.load("app.toml")
+app.server.port = 8080
+toml.save("app.toml", app)          # the file's comments stay
+.fi
+.RE
+.IP \(bu 2
+JSON objects and TOML tables become maps with their key order. TOML dates and
+times become \fBdatetime\fR values; in JSON they are written as strings.
+.IP \(bu 2
+\fBsave\fR writes a new file beside the old one and renames it over it, so a
+failed write leaves the old file whole. Permissions are kept, and a symbolic
+link stays a link.
+.IP \(bu 2
+\fBtoml.save\fR on an existing file changes only what differs: comments stay, and
+with no differences the file is not touched. Comments inside arrays and inline
+tables are lost, and layout is tidied (spacing, number style). A file that is
+not valid TOML is not overwritten.
+.PP
+\fBYAML\fR (\fByaml.parse\fR, \fBstringify\fR, \fBload\fR, \fBsave\fR) holds one document. Keys
+become strings, aliases become copies (with a limit, so a small file cannot
+expand without end), and numbers too large for dksh stay strings. \fByaml.save\fR
+keeps comments like \fBtoml.save\fR. Because aliases load as copies, changing one
+of them, or what they name, changes only that place: an alias that would now
+say something else is written out in full. If it cannot write what you asked
+without changing something else, it raises a \fBFileError\fR and leaves the file.
+.PP
+\fBXML\fR is not records, so an element is a map:
+.PP
+.RS 4
+.nf
+var doc = xml.parse('<hosts><host name="a">up</host></hosts>')
+print("${doc.tag} ${doc.content[0].attrs.name} ${doc.content[0].content[0]}\en")   # hosts a up
+print("${xml.stringify({tag: "note", attrs: {id: 1}, content: ["a < b"]})}\en")
+# <note id="1">a &lt; b</note>
+.fi
+.RE
+.PP
+\fBcontent\fR holds elements and strings. Comments, the DOCTYPE and space between
+elements are dropped, so \fBxml.save\fR replaces a file without them. External
+entities are never read; nesting is limited to 128 levels and a document to
+16 MiB.
+.PP
+\fBZiggy\fR (ziggy\-lang.io <https://ziggy\-lang.io>, version 0.1.0) is read and
+written by dksh itself. A struct \fB.{ .k = v }\fR and a dictionary \fB{ "k": v }\fR are
+both a map, text is a string, and an enum \fB.name\fR or a union \fB.name(v)\fR become
+the string \fB"name"\fR and the map \fB{name: v}\fR:
+.PP
+.RS 4
+.nf
+var pkg = ziggy.parse("""
+\&.name = "dksh",
+\&.license = .spdx("GPL\-2.0\-or\-later"),   // a union
+\&.kind = .shell,                          // an enum
+\&.ports = [80, 0x1BB],
+""")
+print("${pkg.name} ${pkg.license.spdx} ${pkg.kind} ${pkg.ports[1]}\en")   # dksh GPL\-2.0\-or\-later shell 443
+.fi
+.RE
+.PP
+\fBziggy.stringify\fR writes dictionaries, and with \fB{structs: true}\fR structs
+whenever every key is a name, the document itself without its braces, as a
+Ziggy config file is usually written:
+.PP
+.RS 4
+.nf
+print("${ziggy.stringify({name: "dksh", ports: [80, 443]}, {structs: true})}\en")
+# .name = "dksh",
+# .ports = [80, 443],
+print("${ziggy.stringify({"a b": 1, list: []})}\en")
+# {
+#   "a b": 1,
+#   "list": [],
+# }
+.fi
+.RE
+.PP
+A dksh \fBenum\fR value is written as \fB.name\fR. Nothing else is written as an enum or
+a union, so a file whose tags a schema checks should not be rewritten by
+\fBziggy.save\fR, which also drops its comments. An empty document, a key written
+twice and an integer beyond 64 bits are errors, and text may hold any bytes
+(a byte that is not UTF\-8 is written \fB\exNN\fR). Nesting is limited to 200 levels.
+The mapping and what it loses are in
+decisions/0006\-ziggy.md.
+.SS "zsv: CSV with types"
+.PP
+zsv <https://codeberg.org/jangorecki/zsv> is CSV whose header row also says
+what each column holds. The rows are ordinary CSV, so any CSV reader still
+reads the file; it only sees long column names.
+.PP
+.RS 4
+.nf
+var sales = [
+	{id: 1, year: 2024, total: 2.5},
+	{id: 2, year: 2025, total: null},
+	{id: 4, year: 2025, total: 4},
+]
+zsv.save("sales.zsv", sales, {index: "id", partition: "year"})
+cat sales.zsv
+# id~u8\-index~0~zsv,year~u16\-partition{2024@0|2025@11},total~f64
+# 1,2024,2.5
+# 2,2025,
+# 4,2025,4
+
+for (r in zsv.load("sales.zsv", {partition: 2025})) {
+	print("${r.id} ${r.total}\en")
+}
+# 2 null
+# 4 4.0
+.fi
+.RE
+.PP
+The fields come back as numbers, not text, and an empty one as \fBnull\fR.
+.PP
+Reading gives each field its column's type: a whole number for \fBu8\fR to \fBi128\fR,
+a float for \fBf32\fR and \fBf64\fR, \fBtrue\fR or \fBfalse\fR for \fBbool\fR, text otherwise. An
+empty field is \fBnull\fR and \fB""\fR is an empty string. A field that is not of its
+column's type is an error naming the line. An integer too large for dksh stays
+a string of its digits. A header without the \fB~zsv\fR mark is read as plain CSV.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBzsv.load(path, options)\fR, \fBzsv.parse(text, options)\fR
+T}	T{
+.ad l
+records
+T}
+T{
+.ad l
+\fBzsv.stringify(records, options)\fR, \fBzsv.save(path, records, options)\fR
+T}	T{
+.ad l
+a zsv file; \fBsave\fR replaces the file
+T}
+T{
+.ad l
+\fBzsv.schema(path)\fR
+T}	T{
+.ad l
+what the header says: \fBcolumns\fR (\fBname\fR, \fBtype\fR, \fBindex\fR, \fBpartitions\fR), \fBseparator\fR, \fBrowPerLine\fR, \fBtime\fR, \fBmd5\fR
+T}
+T{
+.ad l
+\fBfrom("zsv")\fR, \fBto("zsv")\fR
+T}	T{
+.ad l
+the same in a pipeline, with no options
+T}
+.TE
+.PP
+Reading options:
+.PP
+.TS
+allbox;
+lw(15n) lx.
+T{
+.ad l
+\fBOption\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fBpartition\fR
+T}	T{
+.ad l
+a value, or a list of them: only those rows. \fBload\fR reads only the header and those parts of the file
+T}
+T{
+.ad l
+\fBdense\fR
+T}	T{
+.ad l
+where the index skips numbers, put in rows that are all \fBnull\fR
+T}
+T{
+.ad l
+\fBcheck\fR
+T}	T{
+.ad l
+also verify the index, the partition map, the row\-per\-line mark and the checksum
+T}
+.TE
+.PP
+Writing chooses each type from the values: the narrowest integer type, else
+\fBf64\fR, else \fBbool\fR, else \fBstr\fR. Datetimes, lists and maps are written as text
+in a \fBstr\fR column. Options:
+.PP
+.TS
+allbox;
+lw(22n) lx.
+T{
+.ad l
+\fBOption\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fBtypes\fR
+T}	T{
+.ad l
+a map of column name to type, such as \fB{date: ""}\fR for none declared
+T}
+T{
+.ad l
+\fBdetect\fR
+T}	T{
+.ad l
+also read numbers and booleans out of strings, as when converting CSV
+T}
+T{
+.ad l
+\fBindex\fR
+T}	T{
+.ad l
+an integer column whose values grow from row to row
+T}
+T{
+.ad l
+\fBpartition\fR
+T}	T{
+.ad l
+a column to group by; rows with the same value are brought together
+T}
+T{
+.ad l
+\fBrpl\fR, \fBts\fR, \fBmd5\fR
+T}	T{
+.ad l
+add "every row is one line", the time written, a checksum of the rows
+T}
+T{
+.ad l
+\fBsep\fR
+T}	T{
+.ad l
+another separator than \fB,\fR
+T}
+.TE
+.PP
+.RS 4
+.nf
+# Convert a CSV file, letting zsv find the types.
+writeFile("data.csv", "n,name\en1,a\en")
+zsv.save("data.zsv", readFile("data.csv") |> from("csv"), {detect: true, md5: true})
+.fi
+.RE
+.PP
+An edit by hand can leave a partition map or checksum wrong: load with \fBcheck\fR
+to find out, and \fBzsv.save\fR the records again to rebuild them.
+.SS "Script arguments: cli.parse"
+.PP
+.RS 4
+.nf
+var opts = cli.parse({
+	days:    {short: "n", default: 7, help: "age in days"},
+	dryRun:  {default: false, help: "change nothing"},
+	exclude: {short: "x", type: "list", help: "skip a name"},
+}, {about: "Remove old logs."})
+
+if (opts.debug) { printErr("days: ${opts.days}\en") }
+for (dir in opts.args) { echo $dir }
+.fi
+.RE
+.PP
+Run as \fBclean.dksh \-n 30 \-\-dry\-run \-x a \-x b /var/log\fR.
+.IP \(bu 2
+Each option may have \fBshort\fR, \fBdefault\fR, \fBhelp\fR, \fBrequired\fR and \fBtype\fR
+(\fB"bool"\fR, \fB"int"\fR, \fB"float"\fR, \fB"string"\fR, \fB"list"\fR, \fB"datetime"\fR). Without
+\fBtype\fR it follows the default; without either it is a string.
+.IP \(bu 2
+The long name is the key, with \fBdryRun\fR written \fB\-\-dry\-run\fR.
+.IP \(bu 2
+\fB\-\-days 30\fR, \fB\-\-days=30\fR, \fB\-n 30\fR and \fB\-n30\fR are the same; flags can be
+grouped (\fB\-vx\fR); \fB\-\-\fR ends the options.
+.IP \(bu 2
+Every script gets \fB\-h\fR, \fB\-\-help\fR and \fB\-d\fR, \fB\-\-debug\fR; \fB\-h\fR and \fB\-d\fR cannot be
+reused. \fB\-\-debug\fR only sets \fBopts.debug\fR.
+.IP \(bu 2
+Other arguments are in \fBopts.args\fR.
+.IP \(bu 2
+\fB\-\-help\fR prints the help and exits 0. A mistake on the command line prints a
+message and exits 2.
+.IP \(bu 2
+Settings: \fBabout\fR, \fBname\fR (default: the script's file name), \fBargs\fR (default:
+\fBargs\fR).
+.SH "THE SHELL AROUND THE LANGUAGE"
+.PP
+Using the prompt, the line editor, history, completion, job control, tables
+and records at the prompt, help and error codes, the debugger, \fB\-\-test\fR,
+flowcharts, editors, terminals, environment variables, exit statuses and
+login shells are described in the shell guide (\fBdksh\fR(1)). Moving from other
+languages is in Coming from bash (\fBdksh\fR(1)) and
+Coming from Python (\fBdksh\fR(1)). Larger scripts are in
+Advanced scripting (\fBdksh\-scripting\fR(7)).
+.SH "A COMPLETE EXAMPLE"
+.PP
+A log\-rotation script using most of the language:
+.PP
+.RS 4
+.nf
+#!/usr/bin/dksh
+# rotate.dksh DIR [DAYS] — compress old logs, write a JSON report.
+
+if (len(args) < 1) {
+	printErr("usage: rotate.dksh DIR [DAYS]\en")
+	exit(2)
+}
+
+const logDir = args[0]
+const days = len(args) > 1 ? int(args[1]) : 7
+const lock = "/tmp/rotate.lock"
+
+if (exists(lock)) { error("another rotation is running (${lock})") }
+writeFile(lock, str(sys.pid()))
+trap("EXIT", fn(sig) { rm \-f $lock })
+
+class Report {
+	var done = []
+	var failed = []
+	var bytes = 0
+
+	fn add(name, size) {
+		push(self.done, name)
+		self.bytes += size
+	}
+	fn fail(name, why) { push(self.failed, {file: name, reason: why}) }
+	fn toJson() {
+		return json.stringify({compressed: self.done, failed: self.failed,
+							  bytes: self.bytes, finished: time.format("%F %T")}, 2)
+	}
+}
+
+var report = Report()
+var old = @(find $logDir \-name '*.log' \-mtime +${days})
+
+for (file in old) {
+	var size = int($(stat \-c %s $file))
+	try {
+		gzip \-f $file
+		report.add(path.base(file), size)
+	} catch (e) {
+		report.fail(path.base(file), e.message)
+	}
+}
+
+writeFile("${logDir}/rotation\-report.json", report.toJson())
+print("${len(report.done)} compressed, ${len(report.failed)} failed, ${report.bytes} bytes\en")
+if (len(report.failed) > 0) { exit(1) }
+.fi
+.RE
+.PP
+Run it with tracing to see every command:
+.PP
+.RS 4
+.nf
+dksh \-x rotate.dksh /var/log/myapp 14
+.fi
+.RE
+.SH "KNOWN LIMITS"
+.IP \(bu 2
+Source nested more than 500 levels deep is refused (a block counts one level,
+each \fB(\fR or \fB[\fR two), and so is a statement chaining more than 2000
+operators, members, calls, stages or \fBelse if\fRs.
+.IP \(bu 2
+A standalone \fB}\fR word always ends a command (\fBecho }\fR needs quotes).
+.IP \(bu 2
+Functions used as commands run in\-process; inside a pipeline or as a
+background job they run in a forked child, so their variable changes do not
+persist.
+.IP \(bu 2
+Memory is reclaimed by a conservative tracing collector, not reference
+counting; reference cycles are collected.
+.IP \(bu 2
+\fB$( )\fR and \fB@( )\fR hold one command, or commands joined with \fB|\fR, \fB&&\fR or \fB||\fR,
+not several statements.
+.IP \(bu 2
+A trap handler runs between statements; it cannot interrupt a command that
+is already running.
+.IP \(bu 2
+\fBreadLines\fR reads the whole input before giving the first line. To read as
+lines arrive, start a chain with a command (\fBtail \-f log |> ...\fR).
+.IP \(bu 2
+There are no aliases; use functions.
+.IP \(bu 2
+The debugger stops in forked parts (\fB$( )\fR, \fB|\fR steps, \fBsubshell\fR, \fB&\fR) only
+after \fBset follow\-fork child\fR. Ctrl\-C while dksh itself reads input (\fBinput\fR) takes effect after
+the line is read.
+.SH "SEE ALSO"
+.PP
+\fBdksh\fR(1), \fBdksh\-scripting\fR(7), \fBdksh\-config\fR(5), \fBdksh\-terminal\fR(7),
+\fBdksh\-descriptions\fR(5), \fBdocs/language.md\fR, \fBdocs/grammar.ebnf\fR.

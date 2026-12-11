@@ -1,0 +1,47 @@
+# Packaging dksh
+
+`zig build -Doptimize=ReleaseSafe --prefix /usr` (or any prefix, then copy the
+tree) installs everything a package needs. A package of dksh holds:
+
+| From the install tree | To | What |
+|---|---|---|
+| `bin/dksh` | `/usr/bin/dksh` | the shell, one static binary. Add it to `/etc/shells` |
+| `etc/dksh/` | `/etc/dksh/` | the system's startup files (`profile.dksh`, `dkshrc.dksh`, `dkshrc.d/`) |
+| `etc/skel/.config/dksh/` | `/etc/skel/.config/dksh/` | what a new account's home starts with: commented starter files |
+| `share/man/` | `/usr/share/man/` | the manual pages, see below |
+| `share/doc/dksh/` | `/usr/share/doc/dksh/` | the guides, the grammar, the README and the changelog |
+| `share/dksh/`, `share/vim/` | `/usr/share/` | the examples, the editor files |
+
+Build with `-Dcpu=baseline` for a package that must run on any machine of the
+architecture.
+
+## Manual pages: roff and Markdown
+
+Each page except `dksh(1)` is installed twice:
+
+| Page | roff (for `man`) | Markdown (for `dkman`) |
+|---|---|---|
+| `dksh(1)` | `man1/dksh.1` | `man1/dksh.1.md` |
+| `dksh-language(7)` | `man7/dksh-language.7` | `man7/dksh-language.7.md` |
+| `dksh-scripting(7)` | `man7/dksh-scripting.7` | `man7/dksh-scripting.7.md` |
+| `dksh-terminal(7)` | `man7/dksh-terminal.7` | `man7/dksh-terminal.7.md` |
+| `dksh-config(5)` | `man5/dksh-config.5` | `man5/dksh-config.5.md` |
+| `dksh-descriptions(5)` | `man5/dksh-descriptions.5` | `man5/dksh-descriptions.5.md` |
+
+The Markdown is the source. `docs/man/*` is made from it by
+`dksh tools/mkroff.dksh`, and a test fails when the two differ.
+
+**A system whose man program is `dkman` ships only the `.md` files** and leaves
+the roff out: dkman reads Markdown, and the roff would be a second copy of the
+same text that nothing opens. FenrirOS is one such system. A system with the
+usual `man` (man-db, mandoc) needs the roff files, since those programs do not
+read Markdown; the `.md` files can stay out there.
+
+When both programs are installed, ship both forms.
+
+## Structured output
+
+dksh gets records from a program that has a description file,
+`share/structured/NAME.json`. The packages of util-core and util-unix must
+install those files; dksh carries none of its own for them. See
+`dksh-descriptions(5)`.
