@@ -228,7 +228,7 @@ check("the tree-sitter package lists the file type", '"dksh"' in read(ts + "pack
 check("tree-sitter corpus tests exist", len(os.listdir(os.path.join(ROOT, ts, "test/corpus"))) >= 3)
 
 # ------------------------------------------------------------ the language server
-lsp = read("src/lsp.zig")
+lsp = read("src/lsp.zig") + read("src/lspcomplete.zig")
 check("completion offers the keywords of the parser", "parser.keywords" in lsp)
 check("completion offers the helpdata entries", "help.entries" in lsp or "helpdata" in lsp)
 for w in SPECIAL + LITERALS:

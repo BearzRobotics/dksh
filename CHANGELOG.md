@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Completion in the language server is rewritten to fit the place** (`src/lspcomplete.zig`). It decides where the cursor is (a line start, a value, after `|>`, after a dot, after `$`, in a class body, where a new name is made, in a map key, in a string or a comment) and offers only what fits there, ranked: your names first, then keywords, then built-in functions, then programs. A value position no longer offers statements or every program of `PATH`; `var `, `fn `, a parameter, a loop variable and a map key offer nothing, since you are making a name. After a dot it offers the keys of a map literal, the options of `cli.parse` (plus `args`, `debug`, `help`), the fields and methods of a class instance, `self`, enum members, `env`, a date or a regex. After `import "` and `cd` it lists files and directories, after `-` the options of the command (`-lp` as `-l` and `-p`), after `help` the topics. Functions insert their call with placeholders for the editor's snippets (a keyword inserts its shape, indented with a tab), documentation is sent when an item is selected, an answer is at most 200 items and says when it is incomplete. `.`, `$`, `>`, `/`, `-` and `"` trigger it. About 90 new checks in `tests/lsp.py`.
+- **The VS Code extension turns off word based suggestions for dksh** (they offered words of other open files), keeps quick suggestions out of strings and comments, and selects the first (best ranked) item.
+
 ## 0.8.0
 
 Debugging and tracing for people, editors and programs; Ziggy; a VS Code extension; completion in the language server. No breaking changes. The first four entries below are the features, the rest the details.

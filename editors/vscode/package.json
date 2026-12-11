@@ -125,7 +125,11 @@
       "[dksh]": {
         "editor.insertSpaces": true,
         "editor.tabSize": 4,
-        "editor.defaultFormatter": "bearzrobotics.dksh"
+        "editor.defaultFormatter": "bearzrobotics.dksh",
+        "editor.wordBasedSuggestions": "off",
+        "editor.quickSuggestions": {"other": "on", "comments": "off", "strings": "off"},
+        "editor.suggest.snippetsPreventQuickSuggestions": false,
+        "editor.suggestSelection": "first"
       }
     },
     "breakpoints": [

@@ -16,6 +16,7 @@ const source = @import("source.zig");
 const parser = @import("parser.zig");
 const resolver = @import("resolver.zig");
 const hints = @import("hints.zig");
+const complete = @import("lspcomplete.zig");
 const help = @import("helpdata.zig");
 const build_options = @import("build_options");
 
@@ -576,200 +577,94 @@ fn definition(uri: []const u8, d: *const Document, offset: usize) Value {
 
 // ------------------------------------------------------------------ completion
 
-/// CompletionItemKind numbers of the protocol.
-fn completionKind(kind: DeclKind) usize {
-    return switch (kind) {
-        .function, .test_ => 3,
-        .method => 2,
-        .class => 7,
-        .enum_ => 13,
-        .member => 20,
-        .variable, .parameter => 6,
-        .constant => 21,
-        .module => 9,
-    };
-}
-
-fn completionItem(list: List, label: []const u8, kind: usize, detail: []const u8, doc: []const u8) void {
-    const m = object(.{ .label = str(label), .kind = int(kind) });
-    if (detail.len > 0) m.map.put("detail", str(detail));
-    if (doc.len > 0) m.map.put("documentation", str(doc));
-    list.add(m);
-}
+/// The client can insert snippets (`textDocument.completion.completionItem.snippetSupport`).
+var client_snippets = false;
 
 /// The environment the server was started with (for `env.` names, PATH and `~`).
 pub var environ: []const [*:0]const u8 = &.{};
 
-fn envValue(name: []const u8) ?[]const u8 {
-    for (environ) |e| {
-        const entry: []const u8 = std.mem.span(e);
-        if (entry.len > name.len and entry[name.len] == '=' and std.mem.startsWith(u8, entry, name)) return entry[name.len + 1 ..];
-    }
-    return null;
-}
-
-/// True when `at` is inside a comment, or inside a quoted text outside any `${ }` or `$( )`.
-fn inQuietText(text: []const u8, at: usize) bool {
-    var i = at;
-    while (i > 0 and text[i - 1] != '\n') i -= 1;
-    var quote: u8 = 0;
-    var depth: usize = 0; // nesting of ${ and $( inside the quote
-    var k = i;
-    while (k < at) : (k += 1) {
-        const c = text[k];
-        if (quote != 0 and depth == 0) {
-            if (c == '\\' and quote == '"') {
-                k += 1;
-            } else if (c == quote) {
-                quote = 0;
-            } else if (quote == '"' and c == '$' and k + 1 < at and (text[k + 1] == '{' or text[k + 1] == '(')) {
-                depth = 1;
-                k += 1;
-            }
-        } else if (quote != 0) {
-            if (c == '{' or c == '(') depth += 1;
-            if (c == '}' or c == ')') depth -= 1;
-        } else if (c == '"' or c == '\'') {
-            quote = c;
-        } else if (c == '#' and (k == i or text[k - 1] == ' ' or text[k - 1] == '\t')) {
-            return true;
-        }
-    }
-    return quote != 0 and depth == 0;
-}
-
-fn isPathChar(c: u8) bool {
-    return isWord(c) or c == '.' or c == '/' or c == '~' or c == '-' or c == '+';
-}
-
-fn addFiles(list: List, word: []const u8) void {
-    const slash = std.mem.lastIndexOfScalar(u8, word, '/') orelse return;
-    const dir_part = word[0 .. slash + 1];
-    const base = word[slash + 1 ..];
-    var dir: []const u8 = dir_part;
-    if (dir_part[0] == '~') dir = mem.print("{s}{s}", .{ envValue("HOME") orelse "", dir_part[1..] });
-    const names = sys.listDir(mem.gpa, dir) catch return;
-    var n: usize = 0;
-    for (names) |name| {
-        if (!std.mem.startsWith(u8, name, base)) continue;
-        if (name[0] == '.' and !std.mem.startsWith(u8, base, ".")) continue;
-        if (n >= 500) break;
-        n += 1;
-        const full = std.fs.path.join(mem.gpa, &.{ dir, name }) catch continue;
-        const is_dir = sys.kindOf(mem.gpa, full) == .dir;
-        completionItem(list, name, if (is_dir) 19 else 17, "", "");
-        if (is_dir) list.array.items.getLast().map.put("insertText", str(mem.print("{s}/", .{name})));
-    }
-}
-
-fn addPathCommands(list: List, prefix: []const u8) void {
-    if (prefix.len == 0) return;
-    var seen: std.StringHashMapUnmanaged(void) = .empty;
-    var dirs = std.mem.splitScalar(u8, envValue("PATH") orelse "/usr/bin:/bin", ':');
-    var n: usize = 0;
-    while (dirs.next()) |dir| {
-        const names = sys.listDir(mem.gpa, if (dir.len == 0) "." else dir) catch continue;
-        for (names) |name| {
-            if (!std.mem.startsWith(u8, name, prefix) or seen.contains(name)) continue;
-            if (n >= 300) return;
-            const full = std.fs.path.join(mem.gpa, &.{ dir, name }) catch continue;
-            if (!sys.isExecutable(mem.gpa, full)) continue;
-            seen.put(mem.gpa, name, {}) catch oom();
-            n += 1;
-            completionItem(list, name, 17, "program", dir);
-        }
-    }
-}
-
-/// True when a command can start at `start`: the start of a line, or after `;`, `|`, `&&`, `||`, `{`, `$(`.
-fn commandStart(text: []const u8, start: usize) bool {
-    const before = std.mem.trimEnd(u8, text[0..start], " \t");
-    if (before.len == 0) return true;
-    const c = before[before.len - 1];
-    if (c == '\n' or c == ';' or c == '{') return true;
-    if (std.mem.endsWith(u8, before, "|>")) return false;
-    if (c == '|' or std.mem.endsWith(u8, before, "&&") or std.mem.endsWith(u8, before, "$(")) return true;
-    return false;
-}
-
-fn completion(d: *const Document, offset: usize) Value {
-    const list = List.init();
-    const at = @min(offset, d.text.len);
-    if (inQuietText(d.text, at)) return list.val();
-    var start = at;
-    while (start > 0 and isWord(d.text[start - 1])) start -= 1;
-    const before = std.mem.trimEnd(u8, d.text[0..start], " \t");
-    const dot = start > 0 and d.text[start - 1] == '.';
-
-    var pstart = at;
-    while (pstart > 0 and isPathChar(d.text[pstart - 1])) pstart -= 1;
-    const pathword = d.text[pstart..at];
-    if (std.mem.indexOfScalar(u8, pathword, '/') != null) {
-        addFiles(list, pathword);
-        return list.val();
-    }
-
-    if (dot) {
-        var o = start - 1;
-        while (o > 0 and isWord(d.text[o - 1])) o -= 1;
-        const owner = d.text[o .. start - 1];
-        if (std.mem.eql(u8, owner, "env")) {
-            for (environ) |e| {
-                const entry: []const u8 = std.mem.span(e);
-                const eq = std.mem.indexOfScalar(u8, entry, '=') orelse continue;
-                if (eq > 0) completionItem(list, entry[0..eq], 6, "environment variable", "");
-            }
-        }
-        for (help.entries) |e| {
-            if (e.name.len > owner.len + 1 and std.mem.startsWith(u8, e.name, owner) and e.name[owner.len] == '.' and isGroup(owner)) {
-                completionItem(list, e.name[owner.len + 1 ..], 3, e.usage, e.summary);
-            }
-        }
-        for (d.decls) |x| {
-            const p = x.parent orelse continue;
-            if (std.mem.eql(u8, d.decls[p].name, owner)) completionItem(list, x.name, completionKind(x.kind), "", "");
-        }
-        if (list.len() == 0 and !isGroup(owner)) {
-            for ([_][]const u8{ "year", "month", "day", "hour", "minute", "second", "nanosecond", "offset", "weekday", "unix" }) |f| completionItem(list, f, 5, "field of a date", "");
-            for ([_][]const u8{ "test", "match", "matchAll", "replace", "split" }) |m| completionItem(list, m, 2, "method of a regex", "");
-        }
-    } else if (std.mem.endsWith(u8, before, "|>")) {
-        for (help.entries) |e| if (e.kind == .stage) completionItem(list, e.name, 3, e.usage, e.summary);
-        addDecls(list, d, at, true);
-    } else if (start > 0 and d.text[start - 1] == '$') {
-        addDecls(list, d, at, false);
-        completionItem(list, "env", 6, "the environment", "");
-        completionItem(list, "args", 6, "the script's arguments", "");
-    } else {
-        addDecls(list, d, at, false);
-        for (parser.keywords) |k| completionItem(list, k, 14, "", "");
-        // read only where the grammar expects them, but worth offering
-        for ([_][]const u8{ "else", "catch", "finally", "extends", "in", "orelse", "as", "pub", "true", "false", "null" }) |k| completionItem(list, k, 14, "", "");
-        for (help.entries) |e| {
-            if (std.mem.indexOfScalar(u8, e.name, '.') != null) continue;
-            const kind: usize = switch (e.kind) {
-                .function => 3,
-                .command => 1,
-                .group => 9,
-                else => continue,
+/// The directory of a `file://` document, for relative paths.
+fn documentDir(uri: []const u8) []const u8 {
+    const prefix = "file://";
+    if (!std.mem.startsWith(u8, uri, prefix)) return "";
+    const path = uri[prefix.len..];
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (i < path.len) : (i += 1) {
+        if (path[i] == '%' and i + 2 < path.len) {
+            const v = std.fmt.parseInt(u8, path[i + 1 .. i + 3], 16) catch {
+                out.append(mem.gpa, path[i]) catch oom();
+                continue;
             };
-            completionItem(list, e.name, kind, e.usage, e.summary);
-        }
-        if (commandStart(d.text, start)) addPathCommands(list, d.text[start..at]);
+            out.append(mem.gpa, v) catch oom();
+            i += 2;
+        } else out.append(mem.gpa, path[i]) catch oom();
     }
-    return list.val();
+    const full = out.items;
+    const slash = std.mem.lastIndexOfScalar(u8, full, '/') orelse return "";
+    return if (slash == 0) "/" else full[0..slash];
 }
 
-fn addDecls(list: List, d: *const Document, offset: usize, functions_only: bool) void {
-    var seen: std.StringHashMapUnmanaged(void) = .empty;
-    for (d.decls) |x| {
-        if (x.parent != null or x.kind == .test_) continue;
-        if (offset < x.scope.start or offset > x.scope.end) continue;
-        if (functions_only and x.kind != .function) continue;
-        if (seen.contains(x.name)) continue;
-        seen.put(mem.gpa, x.name, {}) catch oom();
-        completionItem(list, x.name, completionKind(x.kind), "", "");
+fn completion(uri: []const u8, d: *const Document, offset: usize) Value {
+    const decls = mem.gpa.alloc(complete.Decl, d.decls.len) catch oom();
+    for (d.decls, 0..) |x, i| {
+        decls[i] = .{
+            .name = x.name,
+            .kind = @enumFromInt(@intFromEnum(x.kind)),
+            .at_start = x.at.start,
+            .whole_start = x.whole.start,
+            .whole_end = x.whole.end,
+            .scope_start = x.scope.start,
+            .scope_end = x.scope.end,
+            .parent = x.parent,
+        };
     }
+    const result = complete.complete(.{
+        .text = d.text,
+        .decls = decls,
+        .offset = offset,
+        .snippets = client_snippets,
+        .environ = environ,
+        .dir = documentDir(uri),
+    });
+    const list = List.init();
+    const at = position(d.text, d.marks, @min(offset, d.text.len));
+    for (result.items) |it| {
+        const m = object(.{ .label = str(it.label), .kind = int(it.kind), .sortText = str(it.sort) });
+        if (it.detail.len > 0) m.map.put("detail", str(it.detail));
+        if (it.description.len > 0) m.map.put("labelDetails", object(.{ .description = str(it.description) }));
+        const text = if (it.insert.len > 0) it.insert else it.label;
+        if (it.range_start) |from| {
+            const a = position(d.text, d.marks, @min(from, d.text.len));
+            const range = object(.{
+                .start = object(.{ .line = int(a.line), .character = int(a.character) }),
+                .end = object(.{ .line = int(at.line), .character = int(at.character) }),
+            });
+            m.map.put("textEdit", object(.{ .range = range, .newText = str(text) }));
+            m.map.put("filterText", str(it.label));
+        } else if (it.insert.len > 0) {
+            m.map.put("insertText", str(it.insert));
+        }
+        if (it.snippet) m.map.put("insertTextFormat", int(2));
+        if (it.entry.len > 0) m.map.put("data", object(.{ .entry = str(it.entry) }));
+        if (it.commit_dot) {
+            const chars = List.init();
+            chars.add(str("."));
+            m.map.put("commitCharacters", chars.val());
+        }
+        list.add(m);
+    }
+    return object(.{ .isIncomplete = Value{ .bool_ = result.incomplete }, .items = list.val() });
+}
+
+/// `completionItem/resolve`: the documentation, which is not sent with every item.
+fn resolveItem(item: ?Value) Value {
+    const it = item orelse return .null_;
+    if (it != .map) return it;
+    if (text_(field(field(it, "data"), "entry"))) |name| {
+        if (helpEntry(name)) |e| it.map.put("documentation", markdown(entryText(e)));
+    }
+    return it;
 }
 
 // ------------------------------------------------------------------ signatures
@@ -1028,7 +923,7 @@ var shut_down = false;
 
 fn initializeResult() Value {
     const dots = List.init();
-    for ([_][]const u8{ ".", "$", ">", "/" }) |c| dots.add(str(c));
+    for ([_][]const u8{ ".", "$", ">", "/", "-", "\"" }) |c| dots.add(str(c));
     const parens = List.init();
     for ([_][]const u8{ "(", "," }) |c| parens.add(str(c));
     const quickfix = List.init();
@@ -1042,7 +937,7 @@ fn initializeResult() Value {
             .documentSymbolProvider = Value{ .bool_ = true },
             .documentFormattingProvider = Value{ .bool_ = true },
             .codeActionProvider = object(.{ .codeActionKinds = quickfix.val() }),
-            .completionProvider = object(.{ .triggerCharacters = dots.val() }),
+            .completionProvider = object(.{ .triggerCharacters = dots.val(), .resolveProvider = Value{ .bool_ = true } }),
             .signatureHelpProvider = object(.{ .triggerCharacters = parens.val() }),
         }),
         .serverInfo = object(.{ .name = str("dksh"), .version = str(build_options.version) }),
@@ -1093,12 +988,19 @@ fn handle(body: []const u8) ?u8 {
         return null;
     }
     if (std.mem.eql(u8, method, "initialize")) {
+        const snippet = field(field(field(field(field(params, "capabilities"), "textDocument"), "completion"), "completionItem"), "snippetSupport");
+        client_snippets = snippet != null and snippet.? == .bool_ and snippet.?.bool_;
         reply(request, initializeResult());
         return null;
     }
     if (std.mem.eql(u8, method, "shutdown")) {
         shut_down = true;
         reply(request, .null_);
+        return null;
+    }
+
+    if (std.mem.eql(u8, method, "completionItem/resolve")) {
+        reply(request, resolveItem(params));
         return null;
     }
 
@@ -1135,7 +1037,7 @@ fn handle(body: []const u8) ?u8 {
         reply(request, switch (which) {
             0 => hover(d, offset),
             1 => definition(uri, d, offset),
-            2 => completion(d, offset),
+            2 => completion(uri, d, offset),
             3 => signature(d, offset),
             else => symbols(d),
         });

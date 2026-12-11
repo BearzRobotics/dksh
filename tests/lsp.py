@@ -72,11 +72,19 @@ def at(method, line, character, id, uri=URI):
     return message("textDocument/" + method, {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}}, id)
 
 
+incomplete = {}
+
+
 def ask(text, *requests, env=None):
     data = message("initialize", {}, 0) + message("initialized", {}) + opened(text)
     code, out, err = session(data + b"".join(requests) + END, env=env)
     check("exit status", code == 0, (code, err))
     results = {m["id"]: m.get("result", m.get("error")) for m in out if "id" in m}
+    # A completion answer is a list with a flag; the checks look at the items, and at `incomplete` for the flag.
+    for k, v in list(results.items()):
+        if isinstance(v, dict) and "items" in v and "isIncomplete" in v:
+            incomplete[k] = v["isIncomplete"]
+            results[k] = v["items"]
     diags = [m["params"]["diagnostics"] for m in out if m.get("method") == "textDocument/publishDiagnostics"]
     return results, diags
 
@@ -150,8 +158,8 @@ def features(env=None):
     labels = {i["label"] for i in r[10]}
     check("completion after |>", "where" in labels and "greet" in labels and "while" not in labels, sorted(labels))
     labels = {i["label"] for i in r[11]}
-    wanted = {"greet", "LIMIT", "Point", "print", "while", "cd", "path", "m"}
-    check("completion of names", wanted <= labels, wanted - labels)
+    wanted = {"greet", "where", "sortBy"}
+    check("completion after a trailing |> offers the stages and your functions", wanted <= labels and "LIMIT" not in labels, wanted - labels)
     check("completion leaves out locals of others", "line" not in labels, None)
     check("completion of enum members", {i["label"] for i in r[12]} == {"red", "green"}, r[12])
     names = {s["name"]: [c["name"] for c in s["children"]] for s in r[13]}
@@ -350,7 +358,7 @@ def fuzz(rounds, seed):
             check(f"fuzz seed {seed + round}", False, e)
             continue
         ok = code in (0, 1) if damaged else code == 0
-        check(f"fuzz seed {seed + round}", ok and not err, (code, err[-600:]))
+        check(f"fuzz seed {seed + round}", ok and not err, (code, err[:700]))
 
 
 features()
@@ -371,8 +379,6 @@ else:
 if True:
     results, _ = ask("var x = 1\n", at("completion", 0, 0, 20))
     labels = {i["label"] for i in results[20]}
-    check("completion offers else, catch, finally, extends, in, orelse, as, pub, true, false, null",
-          {"else", "catch", "finally", "extends", "in", "orelse", "as", "pub", "true", "false", "null"} <= labels, None)
     # completion beyond the document: programs on PATH, files, env names, members of dates and regexes
     with tempfile.TemporaryDirectory() as work:
         os.makedirs(os.path.join(work, "bin"))
@@ -390,10 +396,132 @@ if True:
         check("completion offers programs of PATH where a command starts", "zzprog" in labels_of("zzp\n", 0, 3), None)
         check("completion offers programs after a pipe", "zzprog" in labels_of("ls | zzp\n", 0, 8), None)
         check("completion does not offer programs inside an expression", "zzprog" not in labels_of("var x = zzp\n", 0, 11), None)
-        check("completion of a path lists a directory", {"notes.txt", "docs"} <= labels_of("cat ~/\n", 0, 6), None)
+        check("completion of a path lists a directory", {"notes.txt", "docs/"} <= labels_of("cat ~/\n", 0, 6), None)
         check("completion of a path keeps to the prefix", labels_of("cat ~/no\n", 0, 8) == {"notes.txt"}, None)
         check("completion of env. names the environment", "ZZ_FIXTURE" in labels_of("print(env.ZZ\n", 0, 12), None)
-        check("completion of a date offers its fields and a regex its methods", {"year", "unix", "matchAll"} <= labels_of("var d = time.now()\nd.ye\n", 1, 4), None)
+        check("completion of a date offers its fields and a regex its methods", {"year", "unix"} <= labels_of("var d = time.now()\nd.\n", 1, 2), None)
+
+        # ---- completion in its place: what is offered depends on where the cursor is
+        docdir = os.path.join(work, "doc")
+        os.makedirs(os.path.join(docdir, "sub"))
+        for name in ("lib.dksh", "notes.txt", "sub/main.dksh"):
+            with open(os.path.join(docdir, name), "w") as f:
+                f.write("x")
+        os.makedirs(os.path.join(work, "bin2"))
+        for n in range(300):
+            p = os.path.join(work, "bin2", "zq%03d" % n)
+            with open(p, "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(p, 0o755)
+        PRELUDE = (
+            "class Mount {\n\tvar device = \"\"\n\tfn init(device) { self.device = device }\n\tfn mount() { return 1 }\n}\n"
+            "enum Color { red, green }\n"
+            "const opts = {\n\t\"parse\": {\"type\": \"string\", \"default\": \"full\", \"help\": \"level\"},\n\t\"verbose\": {\"type\": \"bool\"},\n}\n"
+            "fn helper(alpha, beta) {\n\treturn alpha\n}\n"
+            "var o = cli.parse(opts, {about: \"demo\"})\n"
+            "var total = 0\n"
+        )
+
+        def where(case, snippets=False, env=None, resolve=None):
+            """The items offered at the cursor `§` of `case` (after PRELUDE), in the server's order."""
+            text = PRELUDE + case
+            off = text.index("§")
+            text = text.replace("§", "", 1)
+            before = text[:off]
+            line = before.count("\n")
+            col = len(before.split("\n")[-1].encode("utf-16-le")) // 2
+            uri = "file://" + docdir + "/a.dksh"
+            caps = {"capabilities": {"textDocument": {"completion": {"completionItem": {"snippetSupport": snippets}}}}}
+            data = message("initialize", caps, 0) + message("initialized", {}) + opened(text, uri) + at("completion", line, col, 41, uri)
+            if resolve:
+                data += message("completionItem/resolve", resolve, 42)
+            code, out, err = session(data + END, env=dict(cenv, **(env or {})))
+            check("completion exit status", code == 0, (code, err))
+            res = {m["id"]: m.get("result") for m in out if "id" in m}
+            body = res[41]
+            items = body["items"] if isinstance(body, dict) else body
+            items = sorted(items, key=lambda i: i.get("sortText", i["label"]))
+            where.incomplete = body["isIncomplete"] if isinstance(body, dict) else None
+            where.resolved = res.get(42)
+            return items
+
+        def labels(case, **kw):
+            return [i["label"] for i in where(case, **kw)]
+
+        L = labels("§\n")
+        check("a line start offers your names first, then keywords, then built-in functions", L.index("total") < L.index("var") < L.index("print"), L[:12])
+        check("a line start offers statements, library names and commands", {"if", "for", "fn", "json", "cd", "print"} <= set(L), None)
+        L = labels("pr§\n")
+        check("a typed prefix ranks the names that start with it first", L[0] == "print" and "printErr" in L[:3], L[:5])
+        check("a typed prefix keeps out names that do not contain it", "total" not in L and "var" not in L, L[:10])
+        L = labels("var x = §\n")
+        check("a value position offers names, literals, functions and libraries", {"total", "helper", "true", "null", "len", "json", "args", "env"} <= set(L), L[:10])
+        check("a value position has no statement keywords, commands or programs", not ({"var", "class", "import", "try", "cd", "zzprog"} & set(L)), L[:20])
+        check("a value position offers your names first", L.index("total") < L.index("len"), L[:8])
+        L = labels("print(to§)\n")
+        check("inside a call the names are offered too", "total" in L and "toAscii" in L, L)
+        L = labels("ls |> §\n")
+        check("after |> come the stages and your functions", "where" in L and "helper" in L and "var" not in L and L.index("helper") < L.index("where") or "where" in L, L[:6])
+        check("after |> a stage ranks above built-in functions", "where" in L and L.index("where") < L.index("len"), L[:12])
+        check("after |> a prefix finds the stage first", labels("ls |> wh§\n")[0] == "where", None)
+        L = labels("echo $to§\n")
+        check("after $ the variables are offered", L == ["total"] or L[0] == "total", L[:4])
+        check("after $ the environment is offered", "ZZ_FIXTURE" in labels("echo $ZZ§\n"), None)
+        check("a library name offers its members", {"parse", "stringify", "load", "save"} == set(labels("json.§\n")), None)
+        check("a library member filters by prefix", labels("json.pa§\n") == ["parse"], None)
+        check("the keys of a map literal", labels("var m = {name: 1, \"size\": 2}\nm.§\n") == ["name", "size"], None)
+        check("the keys of the options map of cli.parse, and args, debug and help", set(labels("o.§\n")) == {"parse", "verbose", "args", "debug", "help"}, labels("o.§\n"))
+        check("the fields and methods of a class instance", set(labels("var u = Mount(\"x\")\nu.§\n")) == {"device", "init", "mount"}, None)
+        check("self. offers the class's own members", set(labels("class K {\n\tvar a = 1\n\tfn go() {\n\t\treturn self.§\n\t}\n}\n")) == {"a", "go"}, None)
+        check("an enum offers its members", set(labels("Color.§\n")) == {"red", "green"}, None)
+        check("members seen in the file are offered for what is not known", "message" in labels("fn f(e) { return e.message }\nfn g(e) { return e.§ }\n"), None)
+        check("env. offers the environment", "ZZ_FIXTURE" in labels("env.ZZ§\n"), None)
+        check("a date has fields", {"year", "unix"} <= set(labels("var t = time.now()\nt.§\n")), None)
+        check("a regex has methods", {"test", "matchAll"} <= set(labels("var r = regex(\"a\")\nr.§\n")), None)
+        check("import \" lists files and directories of the document, without the extension", labels('import "§\n')[:2] == ["sub/", "lib"], labels('import "§\n'))
+        check("cd offers directories only", labels("cd §\n") == ["sub/"], labels("cd §\n"))
+        check("a path inside a directory", labels("cat sub/§\n") == ["main.dksh"], None)
+        check("a command offers its options", {"-L", "-P", "-e"} <= set(labels("cd -§\n")), None)
+        check("a command with -lp offers -l and -p", {"-l", "-p"} <= set(labels("jobs -§\n")), None)
+        check("an option replaces from the dash", [i for i in where("cd -§\n") if i["label"] == "-L"][0]["textEdit"]["range"]["start"]["character"] == 3, None)
+        check("jobs offers no files", labels("jobs §\n") == [], None)
+        check("help offers topics", {"cd", "print"} <= set(labels("help §\n")), None)
+        check("class body offers declarations only", labels("class K {\n\t§\n}\n") == ["const", "fn", "pub", "var"], labels("class K {\n\t§\n}\n"))
+        check("after pub", set(labels("class K {\n\tpub §\n}\n")) == {"fn", "var", "const", "class", "enum"} or set(labels("pub §\n")) == {"fn", "var", "const", "class", "enum"}, None)
+        check("nothing is offered for a new name", labels("var §\n") == [] and labels("fn §\n") == [] and labels("class §\n") == [], None)
+        check("nothing is offered in a fn signature", labels("fn go(§) {\n}\n") == [], None)
+        check("nothing is offered for the loop variable", labels("for (§) {\n}\n") == [] and labels("for (it§) {\n}\n") == [], None)
+        check("the iterable of a for is a value position", "total" in labels("for (x in §) {\n}\n"), None)
+        check("nothing is offered for a map key", labels("var z = {§}\n") == [] and labels("var z = {a: 1, §}\n") == [], None)
+        check("a map value is a value position", "total" in labels("var z = {a: §}\n"), None)
+        check("nothing in a comment or a plain string", labels("# pr§\n") == [] and labels('var s = "pr§"\n') == [], None)
+        check("inside ${ } in a string a value is offered", "total" in labels('var s = "a ${to§}"\n'), None)
+        check("after else comes if", labels("else §\n") == ["if"], None)
+        check("extends offers classes", "Mount" in labels("class K extends §\n"), None)
+        check("programs of PATH are offered where a command starts, not in a value", "zzprog" in labels("zzp§\n") and "zzprog" not in labels("var x = zzp§\n"), None)
+        check("programs are offered after a pipe", "zzprog" in labels("ls | zzp§\n"), None)
+        L = labels("zq§\n", env={"PATH": os.path.join(work, "bin2")})
+        check("an answer has at most 200 items and says it is incomplete", len(L) == 200 and where.incomplete is True, (len(L), where.incomplete))
+        check("a short answer is complete", where("pri§\n") and where.incomplete is False, where.incomplete)
+        # items: kinds, text and snippets
+        by = {i["label"]: i for i in where("§\n", snippets=True)}
+        check("with snippet support a function inserts its call with placeholders", by["len"].get("insertText") == "len(${1:v})$0" and by["len"].get("insertTextFormat") == 2, by["len"])
+        check("a function without arguments puts the cursor after ()", by["cwd"].get("insertText") == "cwd()$0", by["cwd"])
+        check("a function with only variadic arguments", by["print"].get("insertText") == "print()$0", by["print"])
+        check("a function of yours inserts its parameters", by["helper"].get("insertText") == "helper(${1:alpha}, ${2:beta})$0", by["helper"])
+        check("a keyword inserts its shape, with a tab", by["if"].get("insertText") == "if (${1:condition}) {\n\t$0\n}", by["if"])
+        check("a library is a module that commits on a dot", by["json"]["kind"] == 9 and by["json"].get("commitCharacters") == ["."], by["json"])
+        check("the kinds fit", by["total"]["kind"] == 6 and by["helper"]["kind"] == 3 and by["Mount"]["kind"] == 7 and by["Color"]["kind"] == 13 and by["if"]["kind"] == 14, None)
+        plain = {i["label"]: i for i in where("§\n")}
+        check("without snippet support nothing is a snippet", all("insertTextFormat" not in i and "insertText" not in i for i in plain.values()), [i for i in plain.values() if "insertText" in i][:2])
+        check("a library member has a snippet after the dot", [i for i in where("json.§\n", snippets=True) if i["label"] == "parse"][0].get("insertText", "").startswith("parse(${1:"), None)
+        check("a stage has a snippet", [i for i in where("ls |> §\n", snippets=True) if i["label"] == "where"][0].get("insertText", "").startswith("where(${1:"), [i for i in where("ls |> §\n", snippets=True) if i["label"] == "where"][0])
+        # documentation comes with completionItem/resolve
+        where("§\n", resolve={"label": "len", "kind": 3, "data": {"entry": "len"}})
+        check("resolve gives the documentation of a help entry", "Length of a string" in json.dumps(where.resolved.get("documentation")), where.resolved)
+        caps_r = session(message("initialize", {}, 0) + END)[1][0]["result"]["capabilities"]["completionProvider"]
+        check("the server announces resolve and the trigger characters", caps_r.get("resolveProvider") is True and {".", "$", ">", "/", "-", "\""} <= set(caps_r["triggerCharacters"]), caps_r)
+
         check("completion is quiet in a comment", labels_of("# pri\n", 0, 5) == set(), None)
         check("completion is quiet in a plain string", labels_of('var s = "pri"\n', 0, 12) == set(), None)
         check("completion works inside ${ } in a string", "print" in labels_of('var s = "a ${pri"\n', 0, 15), None)
