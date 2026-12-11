@@ -1,20 +1,20 @@
 # Names from a sourced file are usable by a script that sources it.
 var dir = $(mktemp -d)
 cd $dir
-writeFile("lib.dksh", "var count = 1\nvar cfg = {\"port\": 1}\nvar items = [1]\nfn add(a, b) { return a + b }\nclass Base { fn hi() { print(\"hi\") } }\n")
+writeFile("lib.dksh", "var count = 1\nvar cfg = {\"port\": 1}\nvar items = [1]\nfn add(a, b) { return a + b }\nclass Base { fn hi() { print(\"hi\\n\") } }\n")
 
 # Used inside a function declared before the file is read.
 fn later() { return add(count, 1) }
 
 source lib.dksh
-print(add(1, 2), count)
+print("${add(1, 2)} ${count}\n")
 count = 2
 count += 3
 cfg.port = 80
 items[0] = 9
-print(count, cfg.port, items[0], later())
+print("${count} ${cfg.port} ${items[0]} ${later()}\n")
 Base().hi()
 LANG=C printenv LANG
-try { print(nosuch) } catch (e) { print(e.message) }
-try { other = 1 } catch (e) { print(e.message) }
+try { print("${nosuch}\n") } catch (e) { print("${e.message}\n") }
+try { other = 1 } catch (e) { print("${e.message}\n") }
 rm -r $dir

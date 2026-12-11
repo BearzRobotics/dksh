@@ -60,7 +60,7 @@ fn uiRun(app) {
 		if (app.start != null) { app.start() }
 		if (app.draw != null) { app.draw(true) }
 		if (app.canvas != null) {
-			for (line in ui.lines(app.canvas)) { print(line) }
+			for (line in ui.lines(app.canvas)) { print("${line}\n") }
 		}
 		return null
 	}

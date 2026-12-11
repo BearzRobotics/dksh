@@ -253,7 +253,7 @@
         },
         {
           "name": "support.function.builtin.dksh",
-          "match": "(?<![.\\w])(CommandError|appendFile|breakpoint|isInstance|pipeStatus|shellQuote|startsWith|FileError|fromAscii|readLines|readStdin|writeFile|endsWith|nonAscii|printErr|readFile|capture|collect|indexOf|isAscii|replace|toAscii|assert|exists|insert|isFile|isLink|isUtf8|remove|status|values|Error|chars|error|float|input|isDir|lower|print|regex|sleep|split|upper|width|write|bool|exit|glob|join|keys|kill|push|trap|trim|type|cwd|int|len|map|pop|str)(?=\\()"
+          "match": "(?<![.\\w])(CommandError|appendFile|breakpoint|isInstance|pipeStatus|shellQuote|startsWith|FileError|fromAscii|readLines|readStdin|writeFile|endsWith|nonAscii|printErr|readFile|capture|collect|indexOf|isAscii|replace|toAscii|assert|exists|insert|isFile|isLink|isUtf8|remove|status|values|Error|chars|error|float|input|isDir|lower|print|regex|sleep|split|upper|width|bool|exit|glob|join|keys|kill|push|trap|trim|type|cwd|int|len|map|pop|str)(?=\\()"
         },
         {
           "name": "entity.name.function.call.dksh",

@@ -7,5 +7,5 @@ echo '*.txt'
 echo [ab].txt
 echo ?.log
 var m = glob("*.txt")
-print(len(m), m[0])
+print("${len(m)} ${m[0]}\n")
 rm -rf $d

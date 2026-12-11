@@ -1,21 +1,21 @@
 error[E0002]: `baseName` is now `path.base`
- --> err_renamed.dksh:2:7
+ --> err_renamed.dksh:2:10
   |
-2 | print(baseName("/a/b"))
-  |       ^^^^^^^^
+2 | print("${baseName("/a/b")}\n")
+  |          ^^^^^^^^
 help: write `path.base`
 more: dksh --explain E0002
 error[E0002]: `jsonParse` is now `json.parse`
- --> err_renamed.dksh:3:7
+ --> err_renamed.dksh:3:10
   |
-3 | print(jsonParse("1"), now())
-  |       ^^^^^^^^^
+3 | print("${jsonParse("1")} ${now()}\n")
+  |          ^^^^^^^^^
 help: write `json.parse`
 more: dksh --explain E0002
 error[E0002]: `now` is now `time.now`
- --> err_renamed.dksh:3:23
+ --> err_renamed.dksh:3:28
   |
-3 | print(jsonParse("1"), now())
-  |                       ^^^
+3 | print("${jsonParse("1")} ${now()}\n")
+  |                            ^^^
 help: write `time.now`
 more: dksh --explain E0002

@@ -33,13 +33,13 @@ line   string"   # trailing
         keep
           this
         """
-	for (var i = 0; i < 3; i++) { print(i) }
+	for (var i = 0; i < 3; i++) { print("${i}\n") }
 	var u = [[1, 2], [3, 4]]
 	var w = x[1]
 	var z = y[1..]
 	var q = $(hostname)
 	var c = capture(ls /tmp)
-	print(x)
+	print("${x}\n")
 }
 
 # the end

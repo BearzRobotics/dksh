@@ -11,28 +11,28 @@ fn make(list) { for (n in list) { writeFile(n, "x") } }
 var odd = ["a b", "n\nl", "-rf", "--help", "*", "bad" + bytes.slice("é", 1, 1), "keep"]
 make(odd)
 mkdir other dest
-print(len(names()))
+print("${len(names())}\n")
 
 var gone = odd |> where(n => n != "keep") |> map(n => ({path: n}))
 $gone |> cp -t dest
 $gone |> rm
-print(names())
-print(len(glob("dest/*")))
+print("${names()}\n")
+print("${len(glob("dest/*"))}\n")
 
 # Hexadecimal bytes name a file that is not UTF-8.
 writeFile("h" + bytes.slice("é", 1, 1), "x")
 var h = [{path: "h\u{fffd}", path_bytes: "68a9"}]
 $h |> rm
-print(names())
+print("${names()}\n")
 
 # Many files: several runs.
 mkdir lots
 var many = []
 for (i in 0..5000) { push(many, {path: "lots/${i:030}"}) }
 $many |> touch
-print(len(glob("lots/*")))
+print("${len(glob("lots/*"))}\n")
 $many |> rm
-print(len(glob("lots/*")))
+print("${len(glob("lots/*"))}\n")
 
 # Nothing to give: nothing runs.
 var none = []
@@ -41,10 +41,10 @@ $none |> wc
 find lots -name nothing |> rm
 var totals = [{path: "keep", total: true}]
 $totals |> rm
-print(names())
+print("${names()}\n")
 
 # Anything doubtful stops the command before it runs.
-fn bad(list) { try { $list |> rm } catch (e) { print(e.message) } }
+fn bad(list) { try { $list |> rm } catch (e) { print("${e.message}\n") } }
 bad([{path: "keep"}, {name: "x"}])
 bad([{path: "keep"}, {path: ""}])
 bad([{path: "keep"}, {path: null}])
@@ -54,19 +54,19 @@ bad([{path: "keep"}, {path: "a\u{fffd}"}])
 bad([{path: "keep"}, "text"])
 bad(["keep"])
 var k = [{path: "keep"}]
-try { $k |> mv other } catch (e) { print(e.message) }
-try { $k |> cp other } catch (e) { print(e.message) }
-try { $k |> mv -S.txt other } catch (e) { print(e.message) }
-try { $k |> scp "host:" } catch (e) { print(e.message) }
-try { false |> rm } catch (e: CommandError) { print("source failed:", e.status) }
+try { $k |> mv other } catch (e) { print("${e.message}\n") }
+try { $k |> cp other } catch (e) { print("${e.message}\n") }
+try { $k |> mv -S.txt other } catch (e) { print("${e.message}\n") }
+try { $k |> scp "host:" } catch (e) { print("${e.message}\n") }
+try { false |> rm } catch (e: CommandError) { print("source failed: ${e.status}\n") }
 var missing = [{path: "nope"}]
-try { $missing |> rm 2> /dev/null } catch (e: CommandError) { print("rm status", e.status) }
-print(names())
+try { $missing |> rm 2> /dev/null } catch (e: CommandError) { print("rm status ${e.status}\n") }
+print("${names()}\n")
 
 # Output of the command becomes items again.
 $k |> wc -c |> map(s => split(trim(s), " ")[0])
 $k |> command cat
-print()
+print("\n")
 # Text is fed as lines.
 printf 'b\na\n' |> command sort
 

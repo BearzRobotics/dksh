@@ -1,7 +1,7 @@
 # \xHH is two hex digits and an ASCII character; text with a byte above 7F is written \u{...}.
-print("a\x41b\x7e")
-print(len("\x00\x0a"), "\x61" == "a")
-print("""t\x41\x42""")
-print("\x41\u{e9}\x5a")
+print("a\x41b\x7e\n")
+print("${len("\x00\x0a")} ${"\x61" == "a"}\n")
+print("${"""t\x41\x42"""}\n")
+print("\x41\u{e9}\x5a\n")
 var w = "p\x20q"
-print(w)
+print("${w}\n")

@@ -74,7 +74,7 @@ fn saveHigh(score) {
 		mkdir -p ${path.dir(file)}
 		writeFile(file, "${score}\n")
 	} catch (e) {
-		printErr("pacman: cannot save the high score: ${e.message}")
+		printErr("pacman: cannot save the high score: ${e.message}\n")
 	}
 }
 
@@ -535,25 +535,25 @@ fn playText() {
 	var high = loadHigh()
 	var g = newGame()
 	g.ready = 0
-	print("Pacman, a line at a time. Keys: a d w s steer (one step each), . waits, q quits.")
+	print("Pacman, a line at a time. Keys: a d w s steer (one step each), . waits, q quits.\n")
 	while (!g.over) {
-		print(describe(g, high))
+		print("${describe(g, high)}\n")
 		var line = input("keys> ")
 		if (line == null || line == "q") { break }
 		playKeys(g, line)
 	}
-	print(describe(g, high))
+	print("${describe(g, high)}\n")
 	if (g.score > high) { saveHigh(g.score) }
 }
 
 # ---------------------------------------------------------------- start
 
 if (opts.start < 1 || opts.start > 20) {
-	printErr("pacman: --start is 1 to 20")
+	printErr("pacman: --start is 1 to 20\n")
 	exit(2)
 }
 if (opts.lives < 1 || opts.lives > 9) {
-	printErr("pacman: --lives is 1 to 9")
+	printErr("pacman: --lives is 1 to 9\n")
 	exit(2)
 }
 
@@ -561,14 +561,14 @@ if (opts.demo > 0) {
 	var g = newGame()
 	g.ready = 0
 	var pressed = ai.play(g, opts.demo)
-	print(opts.printKeys ? pressed : describe(g, 0))
+	print("${opts.printKeys ? pressed : describe(g, 0)}\n")
 	exit(0)
 }
 if (opts.keys != "") {
 	var g = newGame()
 	g.ready = 0
 	playKeys(g, opts.keys)
-	print(describe(g, 0))
+	print("${describe(g, 0)}\n")
 	exit(0)
 }
 

@@ -1,7 +1,7 @@
 error[E0004]: command not found: grpe
  --> err_missing_in_condition.dksh:2:4
   |
-2 | if grpe -q root /etc/passwd { print("not reached") }
+2 | if grpe -q root /etc/passwd { print("not reached\n") }
   |    ^^^^
 help: there is a command with a similar name: `grep`
 more: dksh --explain E0004

@@ -3,7 +3,7 @@
 
 var doc = {name: "dksh", tags: ["shell", "zig"], stable: false, size: 6.5}
 var text = json.stringify(doc, 2)
-print(text)
+print("${text}\n")
 
 var back = json.parse(text)
-print(back.name, back.tags[1], back == doc)
+print("${back.name} ${back.tags[1]} ${back == doc}\n")

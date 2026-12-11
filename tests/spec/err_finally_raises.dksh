@@ -1,1 +1,1 @@
-try { print("body") } finally { error("failed in cleanup") }
+try { print("body\n") } finally { error("failed in cleanup") }

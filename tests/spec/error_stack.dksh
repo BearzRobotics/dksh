@@ -5,10 +5,10 @@ class Box { fn open() { return load(1) } }
 try {
 	Box().open()
 } catch (e) {
-	print(e.file, e.line)
-	for (f in e.stack) { print(f.function, f.line) }
+	print("${e.file} ${e.line}\n")
+	for (f in e.stack) { print("${f.function} ${f.line}\n") }
 }
-try { error("top") } catch (e) { print(len(e.stack)) }
+try { error("top") } catch (e) { print("${len(e.stack)}\n") }
 try {
 	var r = [1] |> map(x => x / 0)
-} catch (e) { print(e.stack[0].function) }
+} catch (e) { print("${e.stack[0].function}\n") }

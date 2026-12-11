@@ -1,5 +1,5 @@
 # Assigning to a const, a function, a class or an enum is found before anything runs.
-print("not printed")
+print("not printed\n")
 const limit = 3
 fn helper() { return 1 }
 const [first, second] = [1, 2]

@@ -4,20 +4,20 @@ fn at() { calls++; return 1 }
 var list = [10, 17, 30]
 list[at()] %= 5
 list[at()] += 1
-print(list, calls)
+print("${list} ${calls}\n")
 var m = {n: 7}
 fn map_of() { calls++; return m }
 map_of().n %= 4
 map_of()["n"] <<= 2
-print(m, calls)
+print("${m} ${calls}\n")
 var x = 17
 x %= 5
-print(x)
+print("${x}\n")
 for (i in 0..5) {
 	if (i == 3) { break }
 	if (i == 1) { continue }
-	print(i)
+	print("${i}\n")
 }
-print(4 | 1 & 3, 6 & 3 | 4, null orelse 1 | 2)
+print("${4 | 1 & 3} ${6 & 3 | 4} ${null orelse 1 | 2}\n")
 sleep 0 & echo "& ends a command too"
 wait

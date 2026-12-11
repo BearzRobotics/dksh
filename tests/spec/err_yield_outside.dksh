@@ -1,2 +1,2 @@
-print("not run")
+print("not run\n")
 yield 1

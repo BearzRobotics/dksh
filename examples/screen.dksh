@@ -4,7 +4,7 @@
 #     dksh examples/screen.dksh [picture.png]
 
 if (!term.isTerminal()) {
-	print("screen.dksh needs a terminal")
+	print("screen.dksh needs a terminal\n")
 	exit(0)
 }
 

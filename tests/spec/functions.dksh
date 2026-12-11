@@ -1,26 +1,26 @@
 fn greet(name, greeting = "Hello") {
 	return "${greeting}, ${name}!"
 }
-print(greet("Dakota"), greet("Dakota", "Howdy"))
+print("${greet("Dakota")} ${greet("Dakota", "Howdy")}\n")
 fn fact(n) { if (n <= 1) { return 1 } return n * fact(n - 1) }
-print(fact(10))
+print("${fact(10)}\n")
 fn counter() {
 	var c = 0
 	return fn() { c += 1; return c }
 }
 var next = counter()
 next(); next()
-print(next())
+print("${next()}\n")
 var table = {double: fn(x) { return x * 2 }}
-print(table.double(21))
-fn show(a, b = "dflt") { print("show:", a, b) }
+print("${table.double(21)}\n")
+fn show(a, b = "dflt") { print("show: ${a} ${b}\n") }
 show one
 show one two
 show Dakota | cat
-fn shout() { print("from a function") }
+fn shout() { print("from a function\n") }
 shout | tr a-z A-Z
 fn noreturn() { }
-print(noreturn())
+print("${noreturn()}\n")
 fn later() { return hoisted() }
 fn hoisted() { return "hoisted ok" }
-print(later())
+print("${later()}\n")

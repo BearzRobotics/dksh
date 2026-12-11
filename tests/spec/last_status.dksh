@@ -7,10 +7,10 @@ true
 status
 sh -c 'exit 7'
 var rc = status()
-print(rc)
-if (status() != 7) { print("wrong") }
+print("${rc}\n")
+if (status() != 7) { print("wrong\n") }
 # status(cmd) runs a command and leaves the last status alone
-print(status(false), status())
+print("${status(false)} ${status()}\n")
 # after || and &&
 false || status
 true && status
@@ -18,14 +18,14 @@ sh -c 'exit 4' || status
 # a pipeline fails if any step fails
 false | true
 status
-print(pipeStatus())
+print("${pipeStatus()}\n")
 # capture does not change it
 true
 var o = capture(sh -c 'exit 3')
-print(o.status)
+print("${o.status}\n")
 status
 # it takes no arguments
 fn tryArgs() {
 	status 1
 }
-try { tryArgs() } catch (e) { print("error:", e.message) }
+try { tryArgs() } catch (e) { print("error: ${e.message}\n") }

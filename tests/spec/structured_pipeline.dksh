@@ -9,20 +9,20 @@ dkt-recs |> sortBy("size") |> map(.name) |> to("json")
 
 echo "-- substitution"
 var big = $(dkt-recs |> where(.size != null && .size > 100))
-print(len(big), big[0].name)
+print("${len(big)} ${big[0].name}\n")
 $big |> map(.name)
 const holder = {rows: big}
 $holder.rows |> first |> select("size")
-print($(dkt-recs |> first).type, $($big |> map(.size) |> first))
+print("${$(dkt-recs |> first).type} ${$($big |> map(.size) |> first)}\n")
 
 echo "-- one array, option at the end"
 dkt-array x |> map(r => "${r.n} ${r.s}")
 
 echo "-- stops early"
 dkt-forever |> map(.n) |> first(3)
-print($(dkt-forever |> where(.n > 4) |> first).n)
+print("${$(dkt-forever |> where(.n > 4) |> first).n}\n")
 dkt-quiet |> first(2)
-for (x in $(dkt-quiet |> first(1))) { print(x) }
+for (x in $(dkt-quiet |> first(1))) { print("${x}\n") }
 
 echo "-- no description: lines"
 printf 'x\n\ny' |> map(s => "<" + s + ">")
@@ -33,19 +33,19 @@ dkt-old x |> first
 
 echo "-- plain commands are unchanged"
 dkt-recs
-print($(dkt-recs -l))
+print("${$(dkt-recs -l)}\n")
 dkt-recs | head -n 1
 
 echo "-- functions"
 fn ls() { return [1, 2] }
 ls() |> map(x => x * 2)
-print($(ls -d . |> first))
+print("${$(ls -d . |> first)}\n")
 fn double(items) { return map(items, x => x + x) }
 printf 'z\n' |> double |> map(s => s)
 
 echo "-- nested substitution"
 echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo deep))))))))))))))))))))))))))))))
-print($(echo $(dkt-recs |> map(.name) |> command cat |> first) |> first))
+print("${$(echo $(dkt-recs |> map(.name) |> command cat |> first) |> first)}\n")
 
 echo "-- redirection"
 dkt-recs |> first(1) |> select(.name) > structured.d/out.tmp
@@ -59,7 +59,7 @@ writeFile(env.DKT_PROBES, "")
 touch $here/data/structured/dkt-recs.json   # a changed file is checked again
 dkt-recs |> first |> select(.name)
 dkt-recs |> first |> select(.name)
-print(len(readLines(env.DKT_PROBES)))
+print("${len(readLines(env.DKT_PROBES))}\n")
 rm $env.DKT_PROBES
 env.XDG_DATA_HOME = "structured.d/cwd"
 env.XDG_DATA_DIRS = ".:structured.d/cwd:"

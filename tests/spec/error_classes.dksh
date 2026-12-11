@@ -1,13 +1,13 @@
-try { error("plain") } catch (e) { print(type(e), e.message, e.line > 0, e.column > 0, e) }
-try { sh -c 'exit 7' } catch (e) { print(type(e), e.status, e.argv) }
-try { no-such-command-here a b } catch (e) { print(type(e), e.status, e.argv) }
-try { var out = $(sh -c 'echo x; exit 4') } catch (e) { print(type(e), e.status, e.argv) }
-try { false | sh -c 'exit 5' } catch (e) { print(type(e), e.status, e.argv) }
-try { subshell { exit(6) } } catch (e) { print(type(e), e.status, len(e.argv)) }
-try { readFile("/nonexistent/x") } catch (e) { print(type(e), e.path, e.message) }
-try { writeFile("/nonexistent/x", "") } catch (e) { print(type(e), e.path) }
-try { echo hi > /nonexistent/x } catch (e) { print(type(e), e.path) }
-try { readLines("/nonexistent/x") } catch (e: FileError) { print(type(e), e.path) }
+try { error("plain") } catch (e) { print("${type(e)} ${e.message} ${e.line > 0} ${e.column > 0} ${e}\n") }
+try { sh -c 'exit 7' } catch (e) { print("${type(e)} ${e.status} ${e.argv}\n") }
+try { no-such-command-here a b } catch (e) { print("${type(e)} ${e.status} ${e.argv}\n") }
+try { var out = $(sh -c 'echo x; exit 4') } catch (e) { print("${type(e)} ${e.status} ${e.argv}\n") }
+try { false | sh -c 'exit 5' } catch (e) { print("${type(e)} ${e.status} ${e.argv}\n") }
+try { subshell { exit(6) } } catch (e) { print("${type(e)} ${e.status} ${len(e.argv)}\n") }
+try { readFile("/nonexistent/x") } catch (e) { print("${type(e)} ${e.path} ${e.message}\n") }
+try { writeFile("/nonexistent/x", "") } catch (e) { print("${type(e)} ${e.path}\n") }
+try { echo hi > /nonexistent/x } catch (e) { print("${type(e)} ${e.path}\n") }
+try { readLines("/nonexistent/x") } catch (e: FileError) { print("${type(e)} ${e.path}\n") }
 
 class NotFound extends Error { }
 class BadPort extends Error {
@@ -27,37 +27,37 @@ fn pick(n) {
 			else => { error(NotFound()) }
 		}
 	} catch (e: NotFound) {
-		print("not found:", e.message)
+		print("not found: ${e.message}\n")
 	} catch (e: BadPort) {
-		print("port", e.port, e.message)
+		print("port ${e.port} ${e.message}\n")
 	} catch (e: CommandError) {
-		print("command", e.status)
+		print("command ${e.status}\n")
 	}
 }
 for (i in 0..3) { pick(i) }
-try { pick(3) } catch (e: Error) { print("passed on:", e.message, isInstance(e, Error)) }
+try { pick(3) } catch (e: Error) { print("passed on: ${e.message} ${isInstance(e, Error)}\n") }
 pick(4)
 
 # finally runs even when no catch matches
 try {
-	try { error("x") } catch (e: FileError) { print("wrong") } finally { print("finally") }
-} catch (e) { print("then", e.message) }
+	try { error("x") } catch (e: FileError) { print("wrong\n") } finally { print("finally\n") }
+} catch (e) { print("then ${e.message}\n") }
 
 # raising a caught error again keeps where it came from
 fn inner() { error(BadPort(1)) }
 try {
 	try { inner() } catch (e) { e.message = "changed"; error(e) }
-} catch (e) { print(e.message, e.line, len(e.stack), e.stack[0].function) }
+} catch (e) { print("${e.message} ${e.line} ${len(e.stack)} ${e.stack[0].function}\n") }
 
 # a fresh raise is located at the raise
 var saved = NotFound("later")
-print(saved, [saved], saved.line)
-try { error(saved) } catch (e) { print(e.line, e == saved) }
+print("${saved} ${[saved]} ${saved.line}\n")
+try { error(saved) } catch (e) { print("${e.line} ${e == saved}\n") }
 
 class Point { }
-try { error(Point()) } catch (e) { print(e.message) }
+try { error(Point()) } catch (e) { print("${e.message}\n") }
 try {
-	try { error("y") } catch (e: Point) { print("wrong") }
-} catch (e) { print(e.message) }
-try { keys(readFile("/nonexistent/x")) } catch (e) { print(e) }
+	try { error("y") } catch (e: Point) { print("wrong\n") }
+} catch (e) { print("${e.message}\n") }
+try { keys(readFile("/nonexistent/x")) } catch (e) { print("${e}\n") }
 error(CommandError("gave up", 3))

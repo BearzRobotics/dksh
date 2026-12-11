@@ -11,12 +11,12 @@ fn add(a, b = 2, ...rest) {
 }
 fn greet(name) {
 	# indented comment inside
-	print("hello ${ name }!   and $name", name)   # trailing   comment
+	print("hello ${ name }!   and $name ${name}\n")   # trailing   comment
 
 	if (name == null || name == "") { return } else if (name =~ "^x") {
-		print("x")
+		print("x\n")
 	} else {
-		print(name)
+		print("${name}\n")
 	}
 }
 class Point {
@@ -25,7 +25,7 @@ class Point {
 }
 for (i in 0..LIMIT) {
 	if (i % 2 == 0) { continue }
-	print(i)
+	print("${i}\n")
 }
 outer: for (a in names) {
 	for (b in names) {
@@ -52,11 +52,11 @@ cat <<< """
     three
       lines
   """
-if (status(test -d /tmp) == 0) { print("tmp") }
+if (status(test -d /tmp) == 0) { print("tmp\n") }
 try {
 	risky()
 } catch (e: Error) {
-	print(e.message)
+	print("${e.message}\n")
 } finally { cleanup() }
 var f = (a, b) => { return a + b }
 var s = switch (n) {
@@ -69,5 +69,5 @@ defer { cd / }
 var long = foo(aaaa, bbbb) \
 	+ 1
 
-print(1)
-print("tab\x09 and \x41")
+print("${1}\n")
+print("tab\x09 and \x41\n")

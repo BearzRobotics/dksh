@@ -60,6 +60,6 @@ if (env.LESS == null) {
 # mistake is reported and skipped; the others still load.
 for (dropin in sortBy(glob("${env.DKSH_SYSCONFDIR != null && env.DKSH_SYSCONFDIR != "" ? env.DKSH_SYSCONFDIR : "/etc/dksh"}/dkshrc.d/*.dksh"))) {
 	if (status(source $dropin) != 0) {
-		printErr("dkshrc.d: ${path.base(dropin)} was skipped, see the message above")
+		printErr("dkshrc.d: ${path.base(dropin)} was skipped, see the message above\n")
 	}
 }

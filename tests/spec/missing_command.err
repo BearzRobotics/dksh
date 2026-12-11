@@ -35,10 +35,10 @@ help: there is a command with a similar name: `touch`
 more: dksh --explain E0004
   in f()   called at missing_command.dksh:10   f || echo f-handled
 error[E0004]: command not found: nosuch
-  --> missing_command.dksh:11:14
+  --> missing_command.dksh:11:17
    |
-11 | print(status(nosuch), status(f), status(./noexec))
-   |              ^^^^^^
+11 | print("${status(nosuch)} ${status(f)} ${status(./noexec)}\n")
+   |                 ^^^^^^
 help: there is a command with a similar name: `touch`
 more: dksh --explain E0004
 error[E0004]: command not found: nosuch
@@ -48,12 +48,12 @@ error[E0004]: command not found: nosuch
   |          ^^^^^^
 help: there is a command with a similar name: `touch`
 more: dksh --explain E0004
-  in f()   called at missing_command.dksh:11   print(status(nosuch), status(f), status(./noexec))
+  in f()   called at missing_command.dksh:11   print("${status(nosuch)} ${status(f)} ${status(./noexec)}\n"...
 error[E0126]: ./noexec is not executable
-  --> missing_command.dksh:11:41
+  --> missing_command.dksh:11:48
    |
-11 | print(status(nosuch), status(f), status(./noexec))
-   |                                         ^^^^^^^^
+11 | print("${status(nosuch)} ${status(f)} ${status(./noexec)}\n")
+   |                                                ^^^^^^^^
 help: make it executable with `chmod +x ./noexec`, or run it as `dksh ./noexec`
 more: dksh --explain E0126
 error[E0004]: command not found: nosuch

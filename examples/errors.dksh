@@ -4,17 +4,17 @@
 try {
 	error("something went wrong")
 } catch (e) {
-	print("caught:", e.message)
+	print("caught: ${e.message}\n")
 } finally {
-	print("cleanup always runs")
+	print("cleanup always runs\n")
 }
 
 # A failing command stops the script unless you catch it.
 try {
 	false
-	print("not reached")
+	print("not reached\n")
 } catch (e) {
-	print("command failed, script continued")
+	print("command failed, script continued\n")
 }
 
 fn parsePort(s) {
@@ -23,5 +23,5 @@ fn parsePort(s) {
 	return p
 }
 for (s in ["80", "99999"]) {
-	try { print("port", parsePort(s)) } catch (e) { print(e.message) }
+	try { print("port ${parsePort(s)}\n") } catch (e) { print("${e.message}\n") }
 }

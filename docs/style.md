@@ -84,7 +84,7 @@ operator.
 var total = price * count + tax
 var inside = lo <= x && x < hi
 var negative = -x + !done
-print(add(1, 2), [1, 2, 3])
+print("${add(1, 2)} ${[1, 2, 3]}\n")
 ```
 
 **Maps have no space inside the braces, and a space after the colon.** Blocks

@@ -15,7 +15,7 @@ pub const tasks = [_]Task{
     .{ .title = "Make a menu that works everywhere", .words = "menu choose choice select list confirm yes no ui.menu ui.confirm ui.input tui terminal text level canvas ui.run progress" },
     .{ .title = "React to a click", .words = "mouse click double click drag wheel scroll ui.hit ui.clicks ui.drag ui.rowAt term.mouse hover event press release animation ui.animation spinner" },
     .{ .title = "Read the lines of a file, or of standard input", .words = "readLines readFile stdin file lines read writeFile appendFile" },
-    .{ .title = "Print and format output", .words = "print printf sprintf format width padding decimals hex write printErr stderr echo output" },
+    .{ .title = "Print and format output", .words = "print printf sprintf format width padding decimals hex newline printErr stderr echo output" },
     .{ .title = "Test whether a path exists, and what it is", .words = "exists isFile isDir isLink path.type symlink link directory device node pipe socket test -f -d if" },
     .{ .title = "Run a command and use its output", .words = "command output capture status substitution result run call program" },
     .{ .title = "Handle a command that fails or is missing", .words = "fail failure error missing not found || try catch set +e -e stop exit status 127" },

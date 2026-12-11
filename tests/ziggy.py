@@ -110,7 +110,7 @@ bad("nesting that is too deep", "[" * 300, 1, 201, "nested too deeply")
 
 # ---- writing
 def written(name, expr, want):
-    r = run("print(%s)" % expr)
+    r = run('print("${%s}\\n")' % expr)
     check(name, r.returncode == 0 and r.stdout == want + "\n", (r.returncode, r.stdout, r.stderr[:300]))
 
 
@@ -123,11 +123,11 @@ written("text with escapes and bytes", 'ziggy.stringify(["a\\"b\\\\c\\n\\t", "é
 written("nan and inf", 'ziggy.stringify([nan, inf, -inf, 1.0, -0.5])' if False else 'ziggy.stringify([1.0, -0.5, 3])', '[1.0, -0.5, 3]')
 written("null and booleans", 'ziggy.stringify([null, true, false])', '[null, true, false]')
 written("an enum value of dksh", 'ziggy.stringify({c: Color.red})'.replace("ziggy", "enum Color { red, green }\nprint(ziggy"), None) if False else None
-r = run("enum Color { red, green }\nprint(ziggy.stringify([Color.red, Color.green]))")
+r = run('enum Color { red, green }\nprint("${ziggy.stringify([Color.red, Color.green])}\\n")')
 check("a dksh enum is written as an enum literal", r.stdout == "[.red, .green]\n", (r.stdout, r.stderr[:200]))
-r = run("print(ziggy.stringify([ziggy.parse('\"\\xff\\xfe\"'), \"a\"]))")
+r = run('print("${ziggy.stringify([ziggy.parse(\'"\\xff\\xfe"\'), "a"])}\\n")')
 check("bytes that are not UTF-8 are written \\xNN", r.stdout == '["\\xff\\xfe", "a"]\n', (r.stdout, r.stderr[:200]))
-r = run("var b = ziggy.parse('\"\\xff\\xfe\"')\nprint(ziggy.parse(ziggy.stringify(b)) == b, len(b))")
+r = run('var b = ziggy.parse(\'"\\xff\\xfe"\')\nprint("${ziggy.parse(ziggy.stringify(b)) == b} ${len(b)}\\n")')
 check("they read back", r.stdout == "true 2\n", (r.stdout, r.stderr[:200]))
 for what, expr, phrase in (
         ("a function", "ziggy.stringify(print)", "cannot convert"),
@@ -142,27 +142,27 @@ for what, expr, phrase in (
 with tempfile.TemporaryDirectory() as d:
     r = run("""
 ziggy.save("c.ziggy", {name: "dksh", ports: [80, 443]}, {structs: true})
-print(readFile("c.ziggy"))
-print(ziggy.load("c.ziggy") == {name: "dksh", ports: [80, 443]})
+print("${readFile("c.ziggy")}\\n")
+print("${ziggy.load("c.ziggy") == {name: "dksh", ports: [80, 443]}}\\n")
 ziggy.save("d.ziggy", [1, 2])
-print(readFile("d.ziggy"))
+print("${readFile("d.ziggy")}\\n")
 writeFile("e.ziggy", ".a = 1,\\n.b = ,\\n")
-try { ziggy.load("e.ziggy") } catch (e) { print(e.message) }
-try { ziggy.load("missing.ziggy") } catch (e) { print(type(e)) }
+try { ziggy.load("e.ziggy") } catch (e) { print("${e.message}\\n") }
+try { ziggy.load("missing.ziggy") } catch (e) { print("${type(e)}\\n") }
 """, cwd=d)
     check("save and load", r.returncode == 0 and r.stdout == '.name = "dksh",\n.ports = [80, 443],\n\ntrue\n[1, 2]\n\ninvalid Ziggy in e.ziggy at line 2, column 6: a value is missing before this\nFileError\n', (r.returncode, r.stdout, r.stderr[:300]))
 r = run("""
-print(".a = 1,\\n.b = [2, 3],\\n" |> from("ziggy") |> get(.b))
-print({a: 1, b: "x"} |> to("ziggy", {structs: true}))
-print([1, 2] |> to("ziggy"))
+print("${".a = 1,\\n.b = [2, 3],\\n" |> from("ziggy") |> get(.b)}\\n")
+print("${{a: 1, b: "x"} |> to("ziggy", {structs: true})}\\n")
+print("${[1, 2] |> to("ziggy")}\\n")
 print(.a = 1 |> to("ziggy") )
 """.replace('print(.a = 1 |> to("ziggy") )\n', ""))
 check("from and to", r.returncode == 0 and r.stdout == '[2, 3]\n.a = 1,\n.b = "x",\n[1, 2]\n', (r.returncode, r.stdout, r.stderr[:300]))
-r = run('print("x" |> from("ziggy", {a: 1}))')
+r = run('print("${"x" |> from("ziggy", {a: 1})}\\n")')
 check("from takes no options", r.returncode != 0 and "takes no options" in r.stderr, r.stderr[:200])
-r = run('print(1 |> to("json", {structs: true}))')
+r = run('print("${1 |> to("json", {structs: true})}\\n")')
 check("to takes options only for ziggy", r.returncode != 0, (r.stdout, r.stderr[:200]))
-r = run('print(1 |> to("yml"))')
+r = run('print("${1 |> to("yml")}\\n")')
 check("the format error names ziggy", r.returncode != 0 and "xml and ziggy" in r.stderr, r.stderr[:300])
 
 # ---- reading what was written, many times
@@ -204,15 +204,15 @@ for (doc in docs) {
         var back = ziggy.parse(text)
         if (json.stringify(back) != json.stringify(doc)) {
             bad += 1
-            print("round trip differs:", json.stringify(doc), "->", text)
+            print("round trip differs: ${json.stringify(doc)} -> ${text}\\n")
         }
         if (ziggy.stringify(back, {structs: structs}) != text) {
             bad += 1
-            print("not stable:", text)
+            print("not stable: ${text}\\n")
         }
     }
 }
-print("bad", bad)
+print("bad ${bad}\\n")
 """
     r = run(script, cwd=d)
     check("%d documents survive writing and reading, as dictionaries and as structs" % rounds, r.returncode == 0 and r.stdout.endswith("bad 0\n"), (r.stdout[-600:], r.stderr[:300]))
@@ -245,13 +245,13 @@ for (t in texts) {
         var v = ziggy.parse(t)
         ok += 1
         var text = ziggy.stringify(v)
-        if (ziggy.stringify(ziggy.parse(text)) != text) { print("unstable", json.stringify(t)) }
+        if (ziggy.stringify(ziggy.parse(text)) != text) { print("unstable ${json.stringify(t)}\\n") }
     } catch (e) {
-        if (!startsWith(e.message, "invalid Ziggy")) { print("odd error:", e.message) }
+        if (!startsWith(e.message, "invalid Ziggy")) { print("odd error: ${e.message}\\n") }
         refused += 1
     }
 }
-print("done", ok + refused)
+print("done ${ok + refused}\\n")
 """, cwd=d)
     check("%d mutated documents are read or refused with an error that names Ziggy" % len(mutants), r.returncode == 0 and r.stdout.endswith("done %d\n" % len(mutants)) and "odd" not in r.stdout and "unstable" not in r.stdout, (r.stdout[-500:], r.stderr[:300]))
 

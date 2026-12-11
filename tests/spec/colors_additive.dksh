@@ -1,11 +1,11 @@
 # A leading + changes entries on top of the ones there; any other value replaces them.
 env.DKSH_COLORS = "command=32:stage=35"
 env.DKSH_COLORS = "+command=33"
-print(env.DKSH_COLORS)
+print("${env.DKSH_COLORS}\n")
 env.DKSH_COLORS = "+missing=31:error=1;35"
-print(env.DKSH_COLORS)
+print("${env.DKSH_COLORS}\n")
 env.DKSH_COLORS = "keyword=34"
-print(env.DKSH_COLORS)
+print("${env.DKSH_COLORS}\n")
 env.DKSH_COLORS = null
 env.DKSH_COLORS = "+string=33"
-print(env.DKSH_COLORS)
+print("${env.DKSH_COLORS}\n")

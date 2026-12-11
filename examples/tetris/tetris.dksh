@@ -69,7 +69,7 @@ fn saveHigh(score) {
 		mkdir -p ${path.dir(file)}
 		writeFile(file, "${score}\n")
 	} catch (e) {
-		printErr("tetris: cannot save the high score: ${e.message}")
+		printErr("tetris: cannot save the high score: ${e.message}\n")
 	}
 }
 
@@ -547,35 +547,35 @@ fn play() {
 fn playText() {
 	var high = loadHigh()
 	var g = rules.newGame(newSeed(), opts.start)
-	print("Tetris, a line at a time. Keys: a d move, w z turn, s down, space drops, c holds, . waits, q quits.")
+	print("Tetris, a line at a time. Keys: a d move, w z turn, s down, space drops, c holds, . waits, q quits.\n")
 	while (!g.over) {
-		print(describe(g, high))
+		print("${describe(g, high)}\n")
 		var line = input("keys> ")
 		if (line == null || line == "q") { break }
 		playKeys(g, line)
 		if (!g.over) { rules.act(g, "tick") }
 	}
-	print(describe(g, high))
+	print("${describe(g, high)}\n")
 	if (g.score > high) { saveHigh(g.score) }
 }
 
 # ---------------------------------------------------------------- start
 
 if (opts.start < 1 || opts.start > 15) {
-	printErr("tetris: --start is 1 to 15")
+	printErr("tetris: --start is 1 to 15\n")
 	exit(2)
 }
 
 if (opts.demo > 0) {
 	var g = rules.newGame(newSeed(), opts.start)
 	var pressed = ai.play(g, opts.demo)
-	print(opts.printKeys ? pressed : describe(g, 0))
+	print("${opts.printKeys ? pressed : describe(g, 0)}\n")
 	exit(0)
 }
 if (opts.keys != "") {
 	var g = rules.newGame(newSeed(), opts.start)
 	playKeys(g, opts.keys)
-	print(describe(g, 0))
+	print("${describe(g, 0)}\n")
 	exit(0)
 }
 

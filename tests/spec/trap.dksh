@@ -1,14 +1,14 @@
 var seen = []
-trap("USR1", fn(s) { push(seen, s); print("handler for", s) })
-trap("EXIT", fn(s) { print("exit trap:", s) })
+trap("USR1", fn(s) { push(seen, s); print("handler for ${s}\n") })
+trap("EXIT", fn(s) { print("exit trap: ${s}\n") })
 kill(sys.pid(), "USR1")
-print("after kill", len(seen))
+print("after kill ${len(seen)}\n")
 trap("USR1")
-trap("INT", fn(s) { print("got INT") })
+trap("INT", fn(s) { print("got INT\n") })
 kill(sys.pid(), 2)
-print("after INT")
+print("after INT\n")
 trap("INT", null)
-try { kill(sys.pid(), "NOSUCH") } catch (e) { print(e.message) }
-try { trap("KILL", fn(s) { }) } catch (e) { print(e.message) }
-try { trap("USR2", 5) } catch (e) { print(e.message) }
-print("last statement")
+try { kill(sys.pid(), "NOSUCH") } catch (e) { print("${e.message}\n") }
+try { trap("KILL", fn(s) { }) } catch (e) { print("${e.message}\n") }
+try { trap("USR2", 5) } catch (e) { print("${e.message}\n") }
+print("last statement\n")

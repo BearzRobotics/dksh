@@ -1,5 +1,5 @@
 error: format `:d` needs an int
  --> err_format_type.dksh:3:16
   |
-3 | print("${"text":d}")
+3 | print("${"text":d}\n")
   |                ^

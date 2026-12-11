@@ -2,24 +2,24 @@
 set +e
 false
 nosuch 2>/dev/null
-print("went on")
-fn quiet() { false; print("inside went on") }
+print("went on\n")
+fn quiet() { false; print("inside went on\n") }
 quiet
 subshell { false; echo "child inherits" }
 set -e
 subshell { set +e; false; echo "set inside a child" }
-try { false } catch (e) { print("caught", e.status) }
+try { false } catch (e) { print("caught ${e.status}\n") }
 fn strict() { set +e }
 strict
 false
-print("set in a function holds for the shell")
+print("set in a function holds for the shell\n")
 set -x
 echo traced
 set +x
 echo "not traced"
-try { set -u } catch (e) { print(e.message) }
-try { set -o pipefail } catch (e) { print(e.message) }
-try { set } catch (e) { print(e.message) }
+try { set -u } catch (e) { print("${e.message}\n") }
+try { set -o pipefail } catch (e) { print("${e.message}\n") }
+try { set } catch (e) { print("${e.message}\n") }
 # A mistake stops the script all the same.
 error("still stops")
-print("not reached")
+print("not reached\n")

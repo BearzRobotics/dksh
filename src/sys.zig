@@ -142,7 +142,11 @@ pub fn setInheritable(fd: fd_t) void {
     _ = linux.fcntl(fd, linux.F.SETFD, 0);
 }
 
+/// The last thing `print` wrote left the line unfinished: the shell ends it before the next prompt.
+pub var partial_line = false;
+
 pub fn fork() Error!pid_t {
+    partial_line = false; // a program that runs writes its own lines
     return @intCast(try check(linux.fork()));
 }
 

@@ -30,7 +30,7 @@ three results, three forms.
 
 | To | Use | The other forms |
 |---|---|---|
-| write a line of text | `print(x)` | `echo x` is for bash users. `write(x)` is the same without the newline, `printErr(x)` goes to standard error |
+| write a line of text | `print("${x}\n")` | `print` adds no newline. `echo x` ends its line and is for bash users; `printErr(x)` goes to standard error |
 | build text from values | `"hello ${name}"` | `join(list, sep)` for a list. `str(x)` converts one value |
 | take part of a string or list | a slice, `s[1..3]` | none: `substr` is gone |
 | ask whether something is inside | `x in s` | none: `contains` is gone |
@@ -52,11 +52,11 @@ three results, three forms.
 
 ```dksh run
 var name = "dksh"
-write("hello, ")
-print(name)
+print("hello, ")
+print("${name}\n")
 var words = ["a", "b"]
 push(words, "c")
-print(join(words, "-"), "b" in words, "hello"[1..3])
+print("${join(words, "-")} ${"b" in words} ${"hello"[1..3]}\n")
 ```
 
 ```output
@@ -70,7 +70,7 @@ a-b-c true el
 var text = $(printf 'a\nb\n')
 var lines = @(printf 'a\nb\n')
 var all = capture(sh -c 'echo out; echo err >&2; exit 3')
-print(len(text), len(lines), all.out, all.err, all.status)
+print("${len(text)} ${len(lines)} ${all.out} ${all.err} ${all.status}\n")
 ```
 
 ```output
@@ -92,10 +92,10 @@ each thing you might want to do about it, and they do not overlap:
 | every failure ignored from here on | `set +e` |
 
 ```dksh run
-false || print("handled with ||")
-print(status(false))
-try { false } catch (e) { print("caught, status", e.status) }
-print(capture(false).status)
+false || print("handled with ||\n")
+print("${status(false)}\n")
+try { false } catch (e) { print("caught, status ${e.status}\n") }
+print("${capture(false).status}\n")
 ```
 
 ```output
@@ -109,9 +109,9 @@ caught, status 1
 
 ```dksh run
 writeFile("t.json", json.stringify({a: 1}))
-print(isFile("t.json"), path.type("t.json"), json.load("t.json").a)
+print("${isFile("t.json")} ${path.type("t.json")} ${json.load("t.json").a}\n")
 var rec = $(cat t.json |> from("json"))
-print(rec.a)
+print("${rec.a}\n")
 ```
 
 ```output
@@ -122,8 +122,8 @@ true file 1
 ### Loops and short functions
 
 ```dksh run
-for (n in [1, 2]) { print(n) }
-print(map([1, 2], n => n * 2))
+for (n in [1, 2]) { print("${n}\n") }
+print("${map([1, 2], n => n * 2)}\n")
 ```
 
 ```output
@@ -139,7 +139,7 @@ names the native form so that a new script can use it.
 
 | Form | For | Native form |
 |---|---|---|
-| `echo` | writing a line | `print(x)`, and `write(x)` for no newline |
+| `echo` | writing a line | `print("${x}\n")` (`print` adds no newline) |
 | `source file` | running a file in this scope | `import "file" as name` |
 | `PS1`, `PS2` with `\u \h \w` | the prompt | `fn prompt() { }` |
 | `test`, `[ ]` | asking about a file | `isFile(p)`, `isDir(p)`, `exists(p)`, `path.type(p)` |

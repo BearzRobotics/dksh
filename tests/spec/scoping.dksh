@@ -1,39 +1,39 @@
 # Pins how names are found: scopes, shadowing, closures and late declarations.
 var x = "outer"
 if (true) {
-	print(x)
+	print("${x}\n")
 	var x = "inner"
-	print(x)
+	print("${x}\n")
 	x = "changed"
-	print(x)
+	print("${x}\n")
 }
-print(x)
+print("${x}\n")
 
 # A block that declares nothing still reads and writes the names around it.
 var n = 0
 if (true) { n += 1; if (true) { n += 1 } }
 while (n < 5) { n++ }
-print(n)
+print("${n}\n")
 
 # A closure made before a declaration in its block sees it once it exists.
 if (true) {
 	var read = () => x
-	print(read())
+	print("${read()}\n")
 	var x = "later"
-	print(read())
+	print("${read()}\n")
 }
 
 # Closures capture by reference.
 var shared = 1
 var get = () => shared
 shared = 2
-print(get())
+print("${get()}\n")
 
 # Each turn of a loop has its own variable.
 var made = []
 for (i in 0..3) { push(made, () => i) }
 for (w in ["a", "b"]) { push(made, () => w) }
-print(collect(map(made, f => f())))
+print("${collect(map(made, f => f()))}\n")
 
 # A for (;;) header variable is one variable; the body's are one per turn.
 var header = []
@@ -43,38 +43,38 @@ for (var j = 0; j < 3; j++) {
 	push(header, () => j)
 	push(body, () => k)
 }
-print(map(header, f => f()))
-print(map(body, f => f()))
+print("${map(header, f => f())}\n")
+print("${map(body, f => f())}\n")
 
 # Closures in a block without declarations of its own.
 var blocks = []
 for (var t = 0; t < 3; t++) {
 	if (true) { push(blocks, () => t) }
 }
-print(map(blocks, f => f()))
+print("${map(blocks, f => f())}\n")
 
 # Functions are visible before their line, in blocks too.
-print(early(1))
+print("${early(1)}\n")
 fn early(a) { return a + 1 }
 if (true) {
-	print(inner())
+	print("${inner()}\n")
 	fn inner() { return "hoisted" }
 }
 
 # A function uses a global declared after it.
 fn useLater() { return after }
 var after = "declared later"
-print(useLater())
+print("${useLater()}\n")
 
 # Parameters shadow, and are not the caller's.
 fn shadow(x) { x = x + "!"; return x }
-print(shadow("p"), x)
+print("${shadow("p")} ${x}\n")
 
 # Defaults see earlier parameters.
 fn defaults(a, b = a + 1, c = b * 2) { return [a, b, c] }
-print(defaults(1), defaults(1, 5))
+print("${defaults(1)} ${defaults(1, 5)}\n")
 fn rest(first, ...others) { return [first, others] }
-print(rest(1), rest(1, 2, 3))
+print("${rest(1)} ${rest(1, 2, 3)}\n")
 
 # More names in one scope than a small table holds.
 fn many() {
@@ -86,19 +86,19 @@ fn many() {
 	b9 = 1000
 	return sum()
 }
-print(many())
+print("${many()}\n")
 
 # The same name twice in one scope is an error when it runs.
-try { var d = 1; var d = 2 } catch (e) { print(e.message) }
+try { var d = 1; var d = 2 } catch (e) { print("${e.message}\n") }
 try {
 	for (q in [1]) { var q = 2 }
-} catch (e) { print(e.message) }
+} catch (e) { print("${e.message}\n") }
 fn twice(p) { var p = 2 }
-try { twice(1) } catch (e) { print(e.message) }
+try { twice(1) } catch (e) { print("${e.message}\n") }
 
 # Constants.
 const fixed = 1
-print(fixed)   # assigning to it is found before anything runs: see const_assign
+print("${fixed}\n")   # assigning to it is found before anything runs: see const_assign
 
 # Methods, self and super.
 class Base {
@@ -113,17 +113,17 @@ class Child extends Base {
 var c = Child()
 c.bump(2)
 c.bump(3)
-print(c.count, c.who(), c.later()())
+print("${c.count} ${c.who()} ${c.later()()}\n")
 var bound = c.bump
-print(bound(1), c.count)
+print("${bound(1)} ${c.count}\n")
 
 # A field holding a function is called without self.
 class Holder { var f = null }
 var h = Holder()
 h.f = a => a * 2
-print(h.f(4))
-try { c.missing() } catch (e) { print(e.message) }
-try { c.bump() } catch (e) { print(e.message) }
+print("${h.f(4)}\n")
+try { c.missing() } catch (e) { print("${e.message}\n") }
+try { c.bump() } catch (e) { print("${e.message}\n") }
 
 # Producers keep their own scope between items.
 fn counter(limit) {
@@ -132,27 +132,27 @@ fn counter(limit) {
 		if (i % 2 == 0) { var half = i / 2; seen += 1; yield [half, seen] }
 	}
 }
-for (pair in counter(6)) { print(pair) }
+for (pair in counter(6)) { print("${pair}\n") }
 
 # defer reads names as they are when it runs.
 fn deferred() {
 	var state = "start"
-	defer print("deferred:", state)
+	defer print("deferred: ${state}\n")
 	state = "end"
-	if (true) { defer print("inner:", state); state = "inner end" }
+	if (true) { defer print("inner: ${state}\n"); state = "inner end" }
 }
 deferred()
 
 # switch, unpacking, labels and catch bind where they should.
 var [u, v] = [1, 2]
-switch (u) { 1 => { var u = "arm"; print(u, v) }, else => {} }
-print(u)
+switch (u) { 1 => { var u = "arm"; print("${u} ${v}\n") }, else => {} }
+print("${u}\n")
 outer: for (a in 0..3) {
 	for (b in 0..3) { if (b > a) { continue :outer } if (a == 2) { break :outer } }
-	print("row", a)
+	print("row ${a}\n")
 }
-try { error("boom") } catch (x) { print(x.message) }
-print(x)
+try { error("boom") } catch (x) { print("${x.message}\n") }
+print("${x}\n")
 
 # `$name` in a command word reads variables first, then the environment.
 var word = "from variable"
@@ -161,7 +161,7 @@ echo $word $WORD_ENV
 if (true) { var word = "shadowed"; echo "$word" $word }
 
 # Builtins and groups can be hidden by a variable.
-if (true) { var len = v => "mine"; print(len([1])) }
-print(len([1, 2]), math.abs(-3))
+if (true) { var len = v => "mine"; print("${len([1])}\n") }
+print("${len([1, 2])} ${math.abs(-3)}\n")
 fn hidden(path) { return path + "!" }
-print(hidden("p"), path.base("/a/b"))
+print("${hidden("p")} ${path.base("/a/b")}\n")

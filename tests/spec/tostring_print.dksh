@@ -6,15 +6,15 @@ class Q { var n = 1 }
 class Bad { fn toString() { return 5 } }
 class Loop { fn toString() { return "L:" + str(self) } }
 var p = P()
+print("${p}\n")
+print("is ${p} ${p} ${1}\n")
+print("w:${p:8s}|\n")
 print(p)
-print("is ${p}", p, 1)
-print("w:${p:8s}|")
-write(p)
-write("\n")
-printErr(p)
-print(str(p), [p], {k: p})
-print(Q())
-try { print(Bad()) } catch (e) { print("caught:", e.message) }
-try { print(Loop()) } catch (e) { print("loop caught:", len(e.message) > 0) }
+print("\n")
+printErr("${p}\n")
+print("${str(p)} ${[p]} ${{k: p}}\n")
+print("${Q()}\n")
+try { print("${Bad()}\n") } catch (e) { print("caught: ${e.message}\n") }
+try { print("${Loop()}\n") } catch (e) { print("loop caught: ${len(e.message) > 0}\n") }
 fn show(x) { return "${x}" }
-print(show(p))
+print("${show(p)}\n")

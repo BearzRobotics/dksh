@@ -1,6 +1,6 @@
 error[E0004]: command not found: nosuchprogram
-  --> command_builtin.dksh:13:14
+  --> command_builtin.dksh:13:17
    |
-13 | print(status(command nosuchprogram))
-   |              ^^^^^^^
+13 | print("${status(command nosuchprogram)}\n")
+   |                 ^^^^^^^
 more: dksh --explain E0004

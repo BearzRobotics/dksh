@@ -1,30 +1,30 @@
 # toAscii, fromAscii, isAscii, isUtf8, nonAscii: text to ASCII and back.
-print(toAscii("Café — “naïve” €5 ½ ß Æ ø ł œ ﬁ × → … © ® ™ £"))
-print(toAscii("Ελλάδα Привет, мир! Щука"))
-print(toAscii("ÀÉÎÕÜ àéîõü ç ñ Å ů ž č ř ș ơ ư ệ"))
-print(toAscii("a\u{a0}b\u{2003}c\u{200b}d"), "|")
-print(toAscii("e\u{301}x"))
-print(toAscii("┌─┬─┐│█▒"))
-print(toAscii("日本 😀"))
-print(toAscii("日本 😀", {replacement: ""}), "|")
-print(toAscii("日本 😀", {replacement: "[?]"}))
-print(toAscii("é日", {mode: "drop"}), "|")
-print(toAscii("a\\b é 😀", {mode: "escape"}))
-print(toAscii("plain text"), toAscii(""))
-print(fromAscii('\u{e9}é\U0001F600😀 \\ \x41'))
-print(fromAscii('caf&eacute; &amp; AT&T &#169; &#xA9;', {form: "html"}))
-print(fromAscii('caf&eacute; \u{e9}', {form: "both"}))
-print(fromAscii('a\qb &foo;', {unknown: "keep"}))
-print(fromAscii("no escapes here"))
-print(isAscii("abc"), isAscii("é"), isAscii(""), isUtf8("é日"), isUtf8(fromAscii('\xff')))
-print(nonAscii("abc"))
+print("${toAscii("Café — “naïve” €5 ½ ß Æ ø ł œ ﬁ × → … © ® ™ £")}\n")
+print("${toAscii("Ελλάδα Привет, мир! Щука")}\n")
+print("${toAscii("ÀÉÎÕÜ àéîõü ç ñ Å ů ž č ř ș ơ ư ệ")}\n")
+print("${toAscii("a\u{a0}b\u{2003}c\u{200b}d")} |\n")
+print("${toAscii("e\u{301}x")}\n")
+print("${toAscii("┌─┬─┐│█▒")}\n")
+print("${toAscii("日本 😀")}\n")
+print("${toAscii("日本 😀", {replacement: ""})} |\n")
+print("${toAscii("日本 😀", {replacement: "[?]"})}\n")
+print("${toAscii("é日", {mode: "drop"})} |\n")
+print("${toAscii("a\\b é 😀", {mode: "escape"})}\n")
+print("${toAscii("plain text")} ${toAscii("")}\n")
+print("${fromAscii('\u{e9}é\U0001F600😀 \\ \x41')}\n")
+print("${fromAscii('caf&eacute; &amp; AT&T &#169; &#xA9;', {form: "html"})}\n")
+print("${fromAscii('caf&eacute; \u{e9}', {form: "both"})}\n")
+print("${fromAscii('a\qb &foo;', {unknown: "keep"})}\n")
+print("${fromAscii("no escapes here")}\n")
+print("${isAscii("abc")} ${isAscii("é")} ${isAscii("")} ${isUtf8("é日")} ${isUtf8(fromAscii('\xff'))}\n")
+print("${nonAscii("abc")}\n")
 var w = nonAscii("ab\nc é")
-print(w.index, w.line, w.column, w.codepoint, w.char)
+print("${w.index} ${w.line} ${w.column} ${w.codepoint} ${w.char}\n")
 var bad = nonAscii(fromAscii('ab\xff'))
-print(bad.index, bad.codepoint, bad.char)
-print(["é", "ß", "x"] |> map(toAscii))
-print(toAscii(fromAscii('\xff\xc3'), {mode: "escape"}))
-print(toAscii(fromAscii('a\xffb')), toAscii(fromAscii('a\xffb'), {mode: "drop"}))
+print("${bad.index} ${bad.codepoint} ${bad.char}\n")
+print("${["é", "ß", "x"] |> map(toAscii)}\n")
+print("${toAscii(fromAscii('\xff\xc3'), {mode: "escape"})}\n")
+print("${toAscii(fromAscii('a\xffb'))} ${toAscii(fromAscii('a\xffb'), {mode: "drop"})}\n")
 
 # the round trip: fromAscii(toAscii(s, escape)) is s, for any string
 var seed = 12345
@@ -39,11 +39,11 @@ for (round in 0..2000) {
 	if (!isAscii(toAscii(s, {mode: "escape"}))) { bad_rounds += 1 }
 	if (isAscii(s) && toAscii(s) != s && !("\\" in s)) { bad_rounds += 1 }
 }
-print("round trip failures:", bad_rounds)
+print("round trip failures: ${bad_rounds}\n")
 
 # errors
 fn oops(f) {
-	try { f() } catch (e) { print(e) }
+	try { f() } catch (e) { print("${e}\n") }
 }
 oops(() => toAscii("ab\ncé", {mode: "strict"}))
 oops(() => toAscii(fromAscii('a\xffb'), {mode: "strict"}))

@@ -1,8 +1,8 @@
-print(5 & 3, 5 | 2, 6 ^ 3, ~0, 1 << 4, -16 >> 2, 1 | 2 & 3 == 3)
+print("${5 & 3} ${5 | 2} ${6 ^ 3} ${~0} ${1 << 4} ${-16 >> 2} ${1 | 2 & 3 == 3}\n")
 var x = 6
-x &= 3; print(x); x |= 8; print(x); x ^= 1; print(x); x <<= 2; print(x); x >>= 1; print(x)
+x &= 3; print("${x}\n"); x |= 8; print("${x}\n"); x ^= 1; print("${x}\n"); x <<= 2; print("${x}\n"); x >>= 1; print("${x}\n")
 var n = null
-print(n orelse 80, 5 orelse error("no"), n orelse n orelse 2, (n orelse 1) + 1, n orelse 2 == 2)
-print(int("af", 16), int("101", 2), int("-17", 8), int("0xAF"))
-print("${10:b} ${5:#b} ${5:08b}")
-print(0x0F & 0xF3, [1, 2] |> map(v => v | 4), true || false)
+print("${n orelse 80} ${5 orelse error("no")} ${n orelse n orelse 2} ${(n orelse 1) + 1} ${n orelse 2 == 2}\n")
+print("${int("af", 16)} ${int("101", 2)} ${int("-17", 8)} ${int("0xAF")}\n")
+print("${10:b} ${5:#b} ${5:08b}\n")
+print("${0x0F & 0xF3} ${[1, 2] |> map(v => v | 4)} ${true || false}\n")

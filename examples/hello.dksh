@@ -6,12 +6,12 @@ fn greet(name, punctuation = "!") {
 }
 
 if (len(args) == 0) {
-	print(greet("world"))
+	print("${greet("world")}\n")
 } else {
 	for (who in args) {
-		print(greet(who))
+		print("${greet(who)}\n")
 	}
 }
 
 const n = len(args)
-print("called with ${n} argument${n == 1 ? "" : "s"}")
+print("called with ${n} argument${n == 1 ? "" : "s"}\n")

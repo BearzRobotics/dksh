@@ -1,1 +1,1 @@
-print("x\xZZ")
+print("x\xZZ\n")

@@ -5,4 +5,4 @@ pub class Device {
 	var name = ""
 	fn init(n) { self.name = n }
 }
-print("module loaded once")
+print("module loaded once\n")

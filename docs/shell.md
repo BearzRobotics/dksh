@@ -72,8 +72,8 @@ the source and listed by `tests/docs.py`.
 Short flags combine: `-nx`, `-xc 'echo hi'`, `+e`.
 
 ```sh
-dksh -c 'print("sum:", 1 + 2)'            # sum: 3
-dksh -c 'print(args)' one two             # ["one", "two"]
+dksh -c 'print("sum: ${1 + 2}\n")'            # sum: 3
+dksh -c 'print("${args}\n")' one two             # ["one", "two"]
 dksh -n deploy.dksh && echo "syntax ok"   # check without running
 dksh -x deploy.dksh 2> trace.log          # record exactly what ran
 ```
@@ -224,7 +224,7 @@ To add to a hook instead of replacing it, give yours a suffix; the system's
 
 ```dksh skip=startup-file
 fn precmd_50_timer() {
-	if (started != null) { printErr("took ${time.now() - started}s"); started = null }
+	if (started != null) { printErr("took ${time.now() - started}s\n"); started = null }
 }
 ```
 
@@ -333,7 +333,7 @@ fn prompt() {
 also makes a prompt easy to preview:
 
 ```dksh
-print(term.expandPrompt('\u@\h:\w\$ '))      # dakota@box:~/src$
+print("${term.expandPrompt('\u@\h:\w\$ ')}\n")      # dakota@box:~/src$
 ```
 
 **`precmd()`.** If you define `fn precmd()`, it runs before every prompt,
@@ -342,7 +342,7 @@ the prompt shows:
 
 ```dksh
 fn precmd() {
-	write("\e]0;${path.short(cwd())}\e\\")          # terminal title (OSC 0, ST-terminated)
+	print("\e]0;${path.short(cwd())}\e\\")          # terminal title (OSC 0, ST-terminated)
 }
 ```
 
@@ -360,7 +360,7 @@ fn precmd() {
 	if (started != null) {
 		var secs = time.now() - started
 		started = null
-		if (secs > 2.0) { printErr("took ${secs:.1f}s") }
+		if (secs > 2.0) { printErr("took ${secs:.1f}s\n") }
 	}
 }
 ```
@@ -368,7 +368,7 @@ fn precmd() {
 Or show the running command in the terminal title:
 
 ```dksh
-fn preexec(cmd) { write("\e]0;${cmd}\e\\") }
+fn preexec(cmd) { print("\e]0;${cmd}\e\\") }
 ```
 
 If no `PS1` or `prompt` is defined, the default is `user@host dir > `
@@ -681,7 +681,7 @@ To keep the result, put the chain in `$( )`. You get an array of records:
 
 ```dksh run
 var red = $(fruit |> where(.color == "red"))
-print(type(red), red[0].name, red[0].kg)
+print("${type(red)} ${red[0].name} ${red[0].kg}\n")
 ```
 
 ```output
@@ -847,7 +847,7 @@ len (function)
 Length of a string (in characters), array or map.
 
 Example:
-    print(len("héllo"), len([1, 2]))
+    print("${len("héllo")} ${len([1, 2])}\n")
 Output:
     5 2
 ```
@@ -1000,7 +1000,7 @@ fn average(numbers) {
 	return t / len(numbers)
 }
 
-print(average([10, 20, 30]))
+print("${average([10, 20, 30])}\n")
 ```
 
 ```
@@ -1349,7 +1349,7 @@ fn sign(n) {
 	return 1
 }
 
-print(sign(5))
+print("${sign(5)}\n")
 ```
 
 ```sh run
@@ -1608,7 +1608,7 @@ three it found:
 | `"text"` | lines only: no terminal, `TERM=dumb`, or you asked |
 
 ```sh run
-dksh -c 'print(term.level())'
+dksh -c 'print("${term.level()}\n")'
 ```
 
 ```output

@@ -9,7 +9,7 @@ ln -s nowhere broken
 mkfifo fifo
 
 for (p in ["file", "folder", "link", "to-folder", "broken", "fifo", "/dev/null", "missing", "file/below"]) {
-	print(p, path.type(p), exists(p), isFile(p), isDir(p), isLink(p))
+	print("${p} ${path.type(p)} ${exists(p)} ${isFile(p)} ${isDir(p)} ${isLink(p)}\n")
 }
 
 fn chain(p) {

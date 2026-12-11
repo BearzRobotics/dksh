@@ -1,6 +1,6 @@
 error[E0013]: index 3 out of range (length 3)
- --> err_array_index.dksh:2:9
+ --> err_array_index.dksh:2:12
   |
-2 | print(a[3])
-  |         ^
+2 | print("${a[3]}\n")
+  |            ^
 more: dksh --explain E0013

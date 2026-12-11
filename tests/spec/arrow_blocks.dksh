@@ -1,28 +1,28 @@
 # An arrow function may have a { } block as its body.
-var greet = name => { print("hello", name) }
+var greet = name => { print("hello ${name}\n") }
 greet("a")
 var add = (a, b) => { var s = a + b; return s }
-print(add(1, 2))
-trap("USR1", sig => { print("got", sig) })
+print("${add(1, 2)}\n")
+trap("USR1", sig => { print("got ${sig}\n") })
 kill(sys.pid(), "USR1")
 sleep(0.05)
-print([1, 2, 3, 4] |> where(x => { return x % 2 == 0 }) |> collect)
+print("${[1, 2, 3, 4] |> where(x => { return x % 2 == 0 }) |> collect}\n")
 var items = [1, 2]
 $items |> each(x => {
-	print("item", x)
+	print("item ${x}\n")
 })
 
 # A `{` that is empty or starts with a key and a colon is a map.
 var m1 = x => {}
 var m2 = x => {a: x}
 var m3 = x => {"b": x, c: 2}
-print(m1(1), m2(1), m3(1))
+print("${m1(1)} ${m2(1)} ${m3(1)}\n")
 # For an empty block, or to be sure, write `fn`.
 var nothing = fn(x) { }
-print(nothing(1))
+print("${nothing(1)}\n")
 
 # A block may start with a loop label.
-var f = n => { outer: for (i in [1, 2]) { for (j in [1, 2]) { if (j == 2) { continue :outer }; print(i, j) } } }
+var f = n => { outer: for (i in [1, 2]) { for (j in [1, 2]) { if (j == 2) { continue :outer }; print("${i} ${j}\n") } } }
 f(0)
 
 var total = xs => {
@@ -30,5 +30,5 @@ var total = xs => {
 	for (x in xs) { t += x }
 	return t
 }
-print(total([1, 2, 3]))
+print("${total([1, 2, 3])}\n")
 # A block gives a value only with `return`: see err_arrow_block.

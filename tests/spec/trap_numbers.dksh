@@ -4,11 +4,11 @@ for (s in [15, "15", "TERM", "SIGTERM"]) {
 	kill(sys.pid(), 15)
 	trap(s)
 }
-print(seen)
-trap(10, fn(sig) { print("usr1 via 10:", sig) })
+print("${seen}\n")
+trap(10, fn(sig) { print("usr1 via 10: ${sig}\n") })
 kill(sys.pid(), "USR1")
 kill(sys.pid(), 10)
 trap(10)
 for (bad in [9, 19, 0, 99, "NOPE", 1.5]) {
-	try { trap(bad, fn(sig) { }) } catch (e) { print(e.message) }
+	try { trap(bad, fn(sig) { }) } catch (e) { print("${e.message}\n") }
 }

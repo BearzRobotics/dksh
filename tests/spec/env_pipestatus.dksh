@@ -4,16 +4,16 @@ env.DK_A = null
 sh -c 'echo "${DK_A-unset}"'
 env["DK_B"] = "two"
 env["DK_B"] = null
-print("DK_B" in env, env.DK_MISSING)
+print("${"DK_B" in env} ${env.DK_MISSING}\n")
 var alias = env
 alias.DK_C = "x"
 alias.DK_C = null
-print("DK_C" in env)
-try { env["DK_D"] = 5 } catch (e) { print(e.message) }
+print("${"DK_C" in env}\n")
+try { env["DK_D"] = 5 } catch (e) { print("${e.message}\n") }
 
 # for one command only
 DK_V=hello sh -c 'echo $DK_V'
-print("DK_V" in env)
+print("${"DK_V" in env}\n")
 DK_V=a DK_W="b c" sh -c 'echo "$DK_V,$DK_W"'
 env.DK_V = "kept"
 var x = "var value"
@@ -24,27 +24,27 @@ DK_V=~ sh -c 'test "$DK_V" = "$HOME" && echo tilde'
 DK_V=${1 + 2} sh -c 'echo $DK_V'
 sh -c 'echo $DK_V'
 echo a | DK_V=piped sh -c 'cat; echo $DK_V'
-fn show() { print(env.DK_V) }
+fn show() { print("${env.DK_V}\n") }
 DK_V=in-function show
 show
-try { DK_V=bad sh -c 'exit 2' } catch (e) { print(e.message); print(e.argv) }
-print(env.DK_V, $(DK_V=captured sh -c 'echo $DK_V'))
-print(status(DK_V=1 false), env.DK_V)
-try { PATH=/nonexistent ls } catch (e) { print(e.status, e.message) }
+try { DK_V=bad sh -c 'exit 2' } catch (e) { print("${e.message}\n"); print("${e.argv}\n") }
+print("${env.DK_V} ${$(DK_V=captured sh -c 'echo $DK_V')}\n")
+print("${status(DK_V=1 false)} ${env.DK_V}\n")
+try { PATH=/nonexistent ls } catch (e) { print("${e.status} ${e.message}\n") }
 ls -d / >/dev/null && echo "PATH restored"
 echo K=v
 make=fine echo ok
 
 # the status of each step
-print(pipeStatus())
+print("${pipeStatus()}\n")
 sh -c 'exit 3' | sh -c 'exit 0' || true
-print(pipeStatus())
+print("${pipeStatus()}\n")
 true
-print(pipeStatus())
+print("${pipeStatus()}\n")
 try { sh -c 'exit 4' | cat | sh -c 'exit 5' } catch (e) {
-	print(e.status, pipeStatus())
+	print("${e.status} ${pipeStatus()}\n")
 }
 fn clean() { defer { true | true }; false | true || true; error("x") }
 try { clean() } catch (e) { }
-print(pipeStatus())
-print(status(false | false), pipeStatus())
+print("${pipeStatus()}\n")
+print("${status(false | false)} ${pipeStatus()}\n")

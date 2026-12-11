@@ -64,7 +64,7 @@ let s:commands = ['cd', 'exit', 'source', 'set', 'jobs', 'fg', 'bg', 'wait',
 " Built-in functions: only when called, `name(`.
 " BEGIN functions
 let s:functions = ['assert', 'breakpoint', 'pipeStatus', 'print', 'printErr',
-      \ 'write', 'regex', 'input', 'type', 'int', 'float', 'str', 'bool',
+      \ 'regex', 'input', 'type', 'int', 'float', 'str', 'bool',
       \ 'isInstance', 'len', 'push', 'pop', 'keys', 'values', 'map',
       \ 'collect', 'split', 'join', 'trim', 'startsWith',
       \ 'endsWith', 'replace', 'upper', 'lower', 'exists', 'isFile',

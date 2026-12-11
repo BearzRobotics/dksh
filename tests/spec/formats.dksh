@@ -21,9 +21,9 @@ subshell {
 	chmod 640 app.toml
 	ln -s app.toml link.toml
 	var c = toml.load("app.toml")
-	print(c)
+	print("${c}\n")
 	toml.save("link.toml", c)
-	print("untouched when nothing changed:", readFile("app.toml") == text)
+	print("untouched when nothing changed: ${readFile("app.toml") == text}\n")
 	c.server.port = 8080
 	c.server.extra = "new"
 	c.mask = null
@@ -31,18 +31,18 @@ subshell {
 	toml.save("link.toml", c)
 	cat app.toml
 	stat -c '%a %F' app.toml link.toml
-	print(toml.stringify({a: 1, t: {b: [1, [2, {c: 3}]]}, n: null}))
+	print("${toml.stringify({a: 1, t: {b: [1, [2, {c: 3}]]}, n: null})}\n")
 	json.save("c.json", {a: [1, 2], when: c.day})
 	cat c.json
-	print(json.load("c.json"))
+	print("${json.load("c.json")}\n")
 	writeFile("bad.toml", "broken = [\n")
-	try { toml.save("bad.toml", {a: 1}) } catch (e) { print(e.message) }
+	try { toml.save("bad.toml", {a: 1}) } catch (e) { print("${e.message}\n") }
 	cat bad.toml
 	var loop = {}
 	loop.self = loop
 	for (bad in [() => toml.stringify(loop), () => toml.stringify({a: [null]}), () => toml.stringify({a: print}), () => toml.stringify(1), () => json.save("/dev/null", 1)]) {
-		try { bad() } catch (e) { print(e.message) }
+		try { bad() } catch (e) { print("${e.message}\n") }
 	}
-	try { toml.load("nope") } catch (e: FileError) { print("FileError", e.path) }
+	try { toml.load("nope") } catch (e: FileError) { print("FileError ${e.path}\n") }
 	ls -a
 }

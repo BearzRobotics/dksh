@@ -40,7 +40,7 @@ everywhere else.
 
     var x = 5               # a declaration
     x += 1                  # an assignment
-    print(x)                # a call: 6
+    print("${x}\n")                # a call: 6
     echo $x                 # a command
     if (x > 3) { echo big } # an expression in parentheses
     if grep -q x file { }   # a command as the condition
@@ -144,11 +144,11 @@ slices count characters. Assigning into a slice is an error. A map is read with
 
 # CONTROL FLOW
 
-    if (n < 5) { print("small") } else if (n < 10) { print("medium") } else { print("large") }
+    if (n < 5) { print("small\n") } else if (n < 10) { print("medium\n") } else { print("large\n") }
     while (i < 10) { i += 1 }
-    for (item in ["a", "b"]) { print(item) }
-    for (var i = 0; i < 3; i++) { print(i) }
-    for (key in someMap) { print(key) }
+    for (item in ["a", "b"]) { print("${item}\n") }
+    for (var i = 0; i < 3; i++) { print("${i}\n") }
+    for (key in someMap) { print("${key}\n") }
 
 A condition is `( expression )` or a command, true when it exits with status 0.
 `break` and `continue` work in all loops, and a loop may be labelled:
@@ -160,8 +160,8 @@ has `else`.
 
     enum State { running, stopped }
     switch (s) {
-        .running => print("up"),
-        .stopped => { print("down") },
+        .running => print("up\n"),
+        .stopped => { print("down\n") },
     }
     var size = switch (n) { 0 => "empty", 1..1024 => "small", else => "large" }
 
@@ -216,7 +216,7 @@ inside `status()`; `set +e` turns that off for the shell.
     try {
         mount $dev /mnt
     } catch (e: CommandError) {
-        printErr("failed with ${e.status}: ${e.message}")
+        printErr("failed with ${e.status}: ${e.message}\n")
     } finally {
         umount /mnt
     }

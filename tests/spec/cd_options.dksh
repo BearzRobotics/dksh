@@ -7,52 +7,52 @@ ln -s sub $d/real/subl
 fn rel(p) { return replace(p, d, "D") }
 
 cd $d/link
-print("logical:", rel(cwd()), rel(env.PWD))
+print("logical: ${rel(cwd())} ${rel(env.PWD)}\n")
 cd ..
-print("dotdot after a link goes back to where the link is:", rel(cwd()))
+print("dotdot after a link goes back to where the link is: ${rel(cwd())}\n")
 cd -P link
-print("-P resolves the link:", rel(cwd()))
+print("-P resolves the link: ${rel(cwd())}\n")
 cd ..
-print("and .. is then the real parent:", rel(cwd()))
+print("and .. is then the real parent: ${rel(cwd())}\n")
 cd link
 cd -P ..
-print("cd -P .. from a link, physical parent:", rel(cwd()))
+print("cd -P .. from a link, physical parent: ${rel(cwd())}\n")
 cd link
-print("pwd:", rel($(pwd)))
-print("pwd -P:", rel($(pwd -P)))
-print("pwd -L:", rel($(pwd -L)))
+print("pwd: ${rel($(pwd))}\n")
+print("pwd -P: ${rel($(pwd -P))}\n")
+print("pwd -L: ${rel($(pwd -L))}\n")
 cd subl
 cd ..
-print("a link inside a link:", rel(cwd()))
+print("a link inside a link: ${rel(cwd())}\n")
 cd -LP $d/link
-print("last option wins, -LP:", rel(cwd()))
+print("last option wins, -LP: ${rel(cwd())}\n")
 cd -PL $d/link
-print("last option wins, -PL:", rel(cwd()))
+print("last option wins, -PL: ${rel(cwd())}\n")
 cd -e -P $d/link
-print("-e -P:", rel(cwd()))
+print("-e -P: ${rel(cwd())}\n")
 cd $d
 cd link/sub
 cd ../..
-print("link/sub then ../..:", rel(cwd()))
+print("link/sub then ../..: ${rel(cwd())}\n")
 
 cd $d
 cd -- -dash
-print("-- ends the options:", rel(cwd()))
+print("-- ends the options: ${rel(cwd())}\n")
 cd $d
 env.CDPATH = "$d/cp"
 cd proj > $d/said.txt
-print("CDPATH:", rel(cwd()))
-print("and cd says where it went:", rel(trim(readFile("$d/said.txt"))))
+print("CDPATH: ${rel(cwd())}\n")
+print("and cd says where it went: ${rel(trim(readFile("$d/said.txt")))}\n")
 cd $d
 env.CDPATH = ":$d/cp"
 cd real
-print("empty CDPATH entry is the current directory:", rel(cwd()))
+print("empty CDPATH entry is the current directory: ${rel(cwd())}\n")
 env.CDPATH = null
 
 # the status and message of a bad option
-print(status(cd -x))
-print(status(cd no-such-dir-here))
-print(status(pwd -x))
+print("${status(cd -x)}\n")
+print("${status(cd no-such-dir-here)}\n")
+print("${status(pwd -x)}\n")
 
 cd /
 rm -rf $d

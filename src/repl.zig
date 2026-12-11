@@ -334,6 +334,11 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         ctx.known = .empty; // PATH may have changed since the last command
         // `precmd()` runs before every prompt, like bash's PROMPT_COMMAND.
         runHooks(ip, "precmd", &.{});
+        // `print` does not end its line; the prompt starts on a line of its own.
+        if (sys.partial_line) {
+            sys.write(1, "\n");
+            sys.partial_line = false;
+        }
         const prompt = promptText(ip);
         // A Ctrl-C from before this line is not about it.
         signals.clearInterrupt();

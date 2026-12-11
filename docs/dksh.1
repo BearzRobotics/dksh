@@ -109,7 +109,7 @@ End of options.
 .nf
 .RS 4
 dksh script.dksh a b          # args is ["a", "b"]
-dksh \-c 'print(1 + 2)'        # 3
+dksh \-c 'print("${1 + 2}\en")'        # 3
 dksh \-n deploy.dksh           # check only
 dksh \-x deploy.dksh 2> t.log  # record what ran
 .RE
@@ -141,7 +141,7 @@ An executable script begins with an interpreter line. The kernel reads it and st
 .nf
 .RS 4
 #!/usr/bin/dksh
-print("hello from", args)
+print("hello from ${args}\en")
 .RE
 .fi
 .PP
@@ -171,7 +171,7 @@ A statement is classified by how it starts: a keyword (var const if while for fn
 .RS 4
 var x = 5               # declaration
 x += 1                  # assignment
-print(x)                # function call \-> 6
+print("${x}\en")                # function call \-> 6
 echo $x                 # command; $x becomes 6
 ls \-l > /dev/null       # '>' is a redirection
 if (x > 3) { echo big } # '>' is "greater than"
@@ -259,7 +259,7 @@ const limit = 10
 var n = 0
 env.GREETING = "hello"
 sh \-c 'echo $GREETING'      # hello
-print(env.HOME, env["PATH"])
+print("${env.HOME} ${env["PATH"]}\en")
 .RE
 .fi
 .SH STRINGS
@@ -276,12 +276,12 @@ Multi\-line, interpolates, drops the newline after the opening quotes, a closing
 .nf
 .RS 4
 var name = "world"
-print("hello ${name}! ${1 + 2} $name")   # hello world! 3 world
-print('no $interpolation here')
-print("""
+print("hello ${name}! ${1 + 2} $name\en")   # hello world! 3 world
+print("${'no $interpolation here'}\en")
+print("${"""
     indented
       more
-    """)                                # indented\en  more
+    """}\en")                                # indented\en  more
 .RE
 .fi
 .SH OPERATORS
@@ -326,10 +326,10 @@ Assignment operators: = += \-= *= /= %= &= |= ^= <<= >>= ++ \-\-.
 .PP
 .nf
 .RS 4
-print(1 + 2 * 3, 7 / 2, \-7 % 3)           # 7 3 \-1
-print(1 < 2 ? "yes" : "no")              # yes
-print("a" in ["a", "b"], "k" in {k: 1})  # true true
-if (line =~ '^\es*#') { print("comment") }
+print("${1 + 2 * 3} ${7 / 2} ${\-7 % 3}\en")           # 7 3 \-1
+print("${1 < 2 ? "yes" : "no"}\en")              # yes
+print("${"a" in ["a", "b"]} ${"k" in {k: 1}}\en")  # true true
+if (line =~ '^\es*#') { print("comment\en") }
 .RE
 .fi
 .PP
@@ -340,14 +340,14 @@ if, else if, else, while and for. The condition is either ( expression ) or a co
 .PP
 .nf
 .RS 4
-if (n < 5) { print("small") } else if (n < 10) { print("medium") } else { print("large") }
-if grep \-q root /etc/passwd { print("root exists") }
-if ! test \-f /etc/motd { print("no motd") }
+if (n < 5) { print("small\en") } else if (n < 10) { print("medium\en") } else { print("large\en") }
+if grep \-q root /etc/passwd { print("root exists\en") }
+if ! test \-f /etc/motd { print("no motd\en") }
 while (i < 10) { i += 1; if (i == 3) { continue } }
-for (item in ["a", "b"]) { print(item) }
-for (var i = 0; i < 3; i++) { print(i) }
-for (key in someMap) { print(key) }
-for (i in 0..10) { print(i) }          # 0 to 9
+for (item in ["a", "b"]) { print("${item}\en") }
+for (var i = 0; i < 3; i++) { print("${i}\en") }
+for (key in someMap) { print("${key}\en") }
+for (i in 0..10) { print("${i}\en") }          # 0 to 9
 .RE
 .fi
 .PP
@@ -357,8 +357,8 @@ A loop may be labelled and left from inside another:
 .nf
 enum State { running, stopped }
 switch (s) {
-    .running => print("up"),
-    .stopped => { print("down") },
+    .running => print("up\en"),
+    .stopped => { print("down\en") },
 }
 var size = switch (n) { 0 => "empty", 1..1024 => "small", else => "large" }
 .fi
@@ -384,7 +384,7 @@ A function containing yield is a producer: calling it returns a sequence, and th
 .PP
 .nf
 fn numbers() { var i = 0; while (true) { yield i; i++ } }
-for (n in numbers()) { if (n == 3) { break }; print(n) }
+for (n in numbers()) { if (n == 3) { break }; print("${n}\en") }
 .fi
 .PP
 A function can be called as an expression, or as a command: then every argument is a string, its output is whatever it prints, and its status is 0 unless it raises an error. This lets functions sit in pipelines; inside a pipeline or a background job a function runs in a forked child, so its variable changes do not persist.
@@ -392,8 +392,8 @@ A function can be called as an expression, or as a command: then every argument 
 .nf
 .RS 4
 fn greet(name, greeting = "Hello") { return "${greeting}, ${name}!" }
-print(greet("Dakota"))                 # Hello, Dakota!
-fn show(a, b = "dflt") { print("show:", a, b) }
+print("${greet("Dakota")}\en")                 # Hello, Dakota!
+fn show(a, b = "dflt") { print("show: ${a} ${b}\en") }
 show one two | tr a\-z A\-Z              # SHOW: ONE TWO
 fn counter() { var c = 0; return fn() { c += 1; return c } }
 .RE
@@ -572,8 +572,8 @@ wipefs. A file on disk comes first.
 .RS 4
 var host = $(hostname)                 # string
 var lines = @(printf 'a\enb\en')          # ["a", "b"]
-print(status(false), status(sh \-c 'exit 7'))   # 1 7
-print(status(no\-such\-command))          # 127
+print("${status(false)} ${status(sh \-c 'exit 7')}\en")   # 1 7
+print("${status(no\-such\-command)}\en")          # 127
 .RE
 .fi
 .PP
@@ -661,7 +661,7 @@ try {
     mount $dev /mnt
     backup("/mnt")
 } catch (e) {
-    printErr("failed: ${e.message} (${e.file}:${e.line})")
+    printErr("failed: ${e.message} (${e.file}:${e.line})\en")
 } finally {
     umount /mnt
 }
@@ -682,8 +682,8 @@ subshell { ... } runs the block in a forked child, so cd, variable changes, env 
 .nf
 .RS 4
 trap("EXIT", fn(sig) { rm \-f $lockfile })
-trap("INT", fn(sig) { print("interrupted"); exit(130) })
-subshell { cd /tmp; print(cwd()) }     # the parent stays where it was
+trap("INT", fn(sig) { print("interrupted\en"); exit(130) })
+subshell { cd /tmp; print("${cwd()}\en") }     # the parent stays where it was
 .RE
 .fi
 .PP
@@ -771,8 +771,8 @@ class UsbMount extends Mount {
     fn describe() { return super.describe() + " (${self.label})" }
 }
 var u = UsbMount("/dev/sdb1", "STICK")
-print(u.describe())                    # mount of /dev/sdb1 (STICK)
-print(isInstance(u, Mount))            # true
+print("${u.describe()}\en")                    # mount of /dev/sdb1 (STICK)
+print("${isInstance(u, Mount)}\en")            # true
 .RE
 .fi
 .SH MODULES
@@ -782,7 +782,7 @@ import "path" as name runs a file once and binds its pub declarations under name
 .nf
 .RS 4
 import "lib/disks" as disks
-print(disks.version, disks.listDevices())
+print("${disks.version} ${disks.listDevices()}\en")
 .RE
 .fi
 .SH REGULAR EXPRESSIONS
@@ -850,10 +850,10 @@ Unicode: \ew \ed \es \eb follow Unicode, i uses Unicode case folding, and \ep{..
 .RS 4
 const kv = regex('^(?<key>\ew+)\es*=\es*(?<value>.*)$', "m")
 var m = kv.match("name = dakota")
-print(m.key, m.value, m[0], m.start)        # name dakota name = dakota 0
-if (env.HOME =~ '^/root') { print("root") }
-print(regex('(\ew)(\ed)').replace("a1 b2", '$2$1'))   # 1a 2b
-print(regex('^\ep{Lu}', "u").test("\eu{c4}"))       # true
+print("${m.key} ${m.value} ${m[0]} ${m.start}\en")        # name dakota name = dakota 0
+if (env.HOME =~ '^/root') { print("root\en") }
+print("${regex('(\ew)(\ed)').replace("a1 b2", '$2$1')}\en")   # 1a 2b
+print("${regex('^\ep{Lu}', "u").test("\eu{c4}")}\en")       # true
 .RE
 .fi
 .SH FORMATTED OUTPUT
@@ -862,8 +862,8 @@ print(a, b, ...) writes its arguments separated by spaces and a newline; write d
 .PP
 .nf
 .RS 4
-print("[${42:5}][${42:\-5}][${42:05}][${42:+}]")
-print("${3.14159:.2f} ${255:#x} ${5:b} [${"ab":\-4}]")
+print("[${42:5}][${42:\-5}][${42:05}][${42:+}]\en")
+print("${3.14159:.2f} ${255:#x} ${5:b} [${"ab":\-4}]\en")
 .RE
 .fi
 .SH BUILTIN FUNCTIONS
@@ -1052,7 +1052,7 @@ Write a file by replacing it whole. toml.save keeps the comments of an existing 
 .nf
 var cfg = json.parse('{"name": "dksh", "port": 8080}')
 cfg.port += 1
-print(json.stringify(cfg))              # {"name":"dksh","port":8081}
+print("${json.stringify(cfg)}\en")              # {"name":"dksh","port":8081}
 .fi
 .PP
 yaml, xml and ziggy have the same four functions. yaml.save keeps comments, as
@@ -1214,7 +1214,7 @@ fn prompt() {
     var b = $(git branch \-\-show\-current 2>/dev/null)
     return term.expandPrompt('\e[\ee[36m\e]\ew\e[\ee[0m\e]') + (b == "" ? "" : " (${b})") + " > "
 }
-fn precmd() { write("\ee]0;${path.short(cwd())}\ee\e\e") }
+fn precmd() { print("\ee]0;${path.short(cwd())}\ee\e\e") }
 .RE
 .fi
 .PP
@@ -1224,7 +1224,7 @@ var started = null
 fn preexec(cmd) { started = time.now() }
 fn precmd() {
     if (started != null) {
-        if (time.now() \- started > 2.0) { printErr("took ${time.now() \- started:.1f}s") }
+        if (time.now() \- started > 2.0) { printErr("took ${time.now() \- started:.1f}s\en") }
         started = null
     }
 }
@@ -1389,7 +1389,7 @@ for (d in glob("/home/*")) {
     }
 }
 if (len(failed) > 0) {
-    printErr("failed: ${join(failed, ", ")}")
+    printErr("failed: ${join(failed, ", ")}\en")
     exit(1)
 }
 .RE
@@ -1399,7 +1399,7 @@ Read JSON from a pipe and print one field:
 .PP
 .nf
 .RS 4
-$ curl \-s https://example.org/api | dksh \-c 'print(json.parse(readStdin()).version)'
+$ curl \-s https://example.org/api | dksh \-c 'print("${json.parse(readStdin()).version}\en")'
 .RE
 .fi
 .PP

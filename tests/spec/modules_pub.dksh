@@ -1,7 +1,7 @@
 # A folder library, and what `pub` hides.
 import "lib/pkg" as pkg
-print(pkg.hello(), pkg.Kind.hdd, pkg.helperResult(), type(pkg), pkg)
-try { print(pkg.secret) } catch (e) { print(e.message) }
-try { pkg.helper() } catch (e) { print(e.message) }
-try { print(pkg.nope) } catch (e) { print(e.message) }
-try { pkg.hello = 1 } catch (e) { print(e.message) }
+print("${pkg.hello()} ${pkg.Kind.hdd} ${pkg.helperResult()} ${type(pkg)} ${pkg}\n")
+try { print("${pkg.secret}\n") } catch (e) { print("${e.message}\n") }
+try { pkg.helper() } catch (e) { print("${e.message}\n") }
+try { print("${pkg.nope}\n") } catch (e) { print("${e.message}\n") }
+try { pkg.hello = 1 } catch (e) { print("${e.message}\n") }

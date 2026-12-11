@@ -61,7 +61,7 @@ fn average(numbers) {
     return t / len(numbers)
 }
 
-print(average([10, 20, 30]))
+print("${average([10, 20, 30])}\\n")
 """)
 
 # ---- --ex: no terminal, debugger on standard error, script output on standard output
@@ -183,14 +183,14 @@ fn twice(n) {
 subshell {
     var a = 1
     a += base
-    print("child", a)
+    print("child ${a}\\n")
 }
 var out = $(echo hi)
 subshell {
     var z = twice(4)
-    print(z)
+    print("${z}\\n")
 }
-print("after", out)
+print("after ${out}\\n")
 """)
 r = debug("fork.dksh", ["c"])
 check("by default a child is not stopped in", r.stdout == "child 11\n8\nafter hi\n" and "[script ended with status 0]" in r.stderr, (r.stdout, r.stderr))

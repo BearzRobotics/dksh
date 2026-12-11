@@ -1,20 +1,20 @@
 var n = 7
-if (n < 5) { print("small") } else if (n < 10) { print("medium") } else { print("large") }
+if (n < 5) { print("small\n") } else if (n < 10) { print("medium\n") } else { print("large\n") }
 var i = 0
 while (i < 10) {
 	i += 1
 	if (i == 3) { continue }
 	if (i == 6) { break }
-	write("${i} ")
+	print("${i} ")
 }
-print()
-for (var j = 0; j < 3; j++) { write("j${j} ") }
-print()
-for (item in ["a", "b", "c"]) { write(item) }
-print()
-for (var k = 10; k > 0; k -= 4) { write("${k} ") }
-print()
-if true { print("command condition") }
-if false { print("no") } else { print("else branch") }
-if grep -q root /etc/passwd { print("grep cond") }
-while false { print("never") }
+print("\n")
+for (var j = 0; j < 3; j++) { print("j${j} ") }
+print("\n")
+for (item in ["a", "b", "c"]) { print(item) }
+print("\n")
+for (var k = 10; k > 0; k -= 4) { print("${k} ") }
+print("\n")
+if true { print("command condition\n") }
+if false { print("no\n") } else { print("else branch\n") }
+if grep -q root /etc/passwd { print("grep cond\n") }
+while false { print("never\n") }

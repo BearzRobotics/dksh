@@ -1,1 +1,1 @@
-try { print("no handler") }
+try { print("no handler\n") }

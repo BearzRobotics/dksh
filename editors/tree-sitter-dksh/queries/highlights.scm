@@ -76,7 +76,7 @@
     "indexOf" "input" "insert" "int" "isAscii" "isDir" "isFile" "isInstance" "isLink" "isUtf8"
     "join" "keys" "kill" "len" "lower" "map" "nonAscii" "pipeStatus" "pop" "print" "printErr"
     "push" "readFile" "readLines" "readStdin" "regex" "remove" "replace" "shellQuote" "sleep"
-    "split" "startsWith" "str" "toAscii" "trap" "trim" "type" "upper" "values" "width" "write"
+    "split" "startsWith" "str" "toAscii" "trap" "trim" "type" "upper" "values" "width"
     "writeFile"))
 ; END functions
 

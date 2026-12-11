@@ -8,11 +8,11 @@ if nosuch { } else { echo else }
 if ! nosuch { echo negated }
 fn f() { nosuch; echo not-reached }
 f || echo f-handled
-print(status(nosuch), status(f), status(./noexec))
+print("${status(nosuch)} ${status(f)} ${status(./noexec)}\n")
 var r = capture(nosuch)
-print(r.status, ("command not found: nosuch" in r.err))
-try { nosuch } catch (e: CommandError) { print("caught", e.status, e.message) }
-try { ./noexec } catch (e: CommandError) { print("caught", e.status, e.message) }
+print("${r.status} ${("command not found: nosuch" in r.err)}\n")
+try { nosuch } catch (e: CommandError) { print("caught ${e.status} ${e.message}\n") }
+try { ./noexec } catch (e: CommandError) { print("caught ${e.status} ${e.message}\n") }
 echo "-- quiet"
 nosuch 2>/dev/null || echo quiet
 f 2>/dev/null || echo quiet-f

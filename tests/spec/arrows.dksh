@@ -1,21 +1,21 @@
 var double = x => x * 2
-print(double(4))
+print("${double(4)}\n")
 var add = (a, b) => a + b
-print(add(1, 2))
+print("${add(1, 2)}\n")
 var none = () => "none"
-print(none())
+print("${none()}\n")
 var def = (a, b = 10) => a + b
-print(def(1))
+print("${def(1)}\n")
 var many = (...xs) => len(xs)
-print(many(1, 2, 3))
-print([1, 2, 3, 4] |> where(n => n % 2 == 0) |> map(n => n * n))
+print("${many(1, 2, 3)}\n")
+print("${[1, 2, 3, 4] |> where(n => n % 2 == 0) |> map(n => n * n)}\n")
 var by = 3
-print(map([1, 2], n =>
-	n * by))
+print("${map([1, 2], n =>
+	n * by)}\n")
 var curry = a => b => a - b
-print(curry(10)(3))
-print([5] |> (v => v))
-print((x => {k: x})(1))
+print("${curry(10)(3)}\n")
+print("${[5] |> (v => v)}\n")
+print("${(x => {k: x})(1)}\n")
 var paren = (by)
-print(paren, (by + 1) * 2)
-print(sortBy([3, 1, 2], (a, b) => a - b))
+print("${paren} ${(by + 1) * 2}\n")
+print("${sortBy([3, 1, 2], (a, b) => a - b)}\n")
