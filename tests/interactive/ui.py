@@ -178,7 +178,7 @@ ui.run({canvas: c, draw: fn(full) {
     # the text level of ui.run: the program's own version, or the canvas as lines
     p = piped('var c = ui.canvas({width: 10, height: 2})\nui.layer(c, "a")\nui.put(c, "a", 1, 0, "hi")\nui.run({canvas: c})', b"")
     check("text level ui.run without a text version prints the canvas", p.stdout == b" hi\n\n", (p.stdout, p.stderr))
-    p = piped('ui.run({text: fn() { print("by lines") }, draw: fn(f) { print("no") }})', b"")
+    p = piped('ui.run({text: fn() { print("by lines\\n") }, draw: fn(f) { print("no") }})', b"")
     check("text level ui.run calls the text version", p.stdout == b"by lines\n", p.stdout)
 
     # ------------------------------------------------- the cost of a frame

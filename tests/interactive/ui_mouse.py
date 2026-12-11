@@ -77,7 +77,7 @@ term.screen(fn() {
     }
 })
 for (e in seen) {
-    print(type(e) == "map" ? "${e.type} ${e.action} ${e.button} ${e.x},${e.y} [${join(e.mods, "+")}]" : "key ${e}")
+    print(type(e) == "map" ? "${e.type} ${e.action} ${e.button} ${e.x},${e.y} [${join(e.mods, "+")}]\\n" : "key ${e}\\n")
 }
 '''
     t = start(events % "true")
@@ -146,13 +146,13 @@ for (e in seen) {
     check("a stray report is no key and no event", "key a" in text and "mouse" not in text and "key <" not in text and "key [" not in text, text)
     t.close()
 
-    t = start('print(term.readKey(0.3))')
+    t = start('print("${term.readKey(0.3)}\\n")')
     t.send(report(0, 5, 5))
     t.wait()
     check("outside a screen a report is dropped too", "null" in t.screen.text() or t.status == 0, state(t))
     t.close()
 
-    t = start('try { term.mouse(true) } catch (e) { print(e.message) }\ntry { term.mouse("sideways") } catch (e) { print(e.message) }')
+    t = start('try { term.mouse(true) } catch (e) { print("${e.message}\\n") }\ntry { term.mouse("sideways") } catch (e) { print("${e.message}\\n") }')
     t.wait()
     check("term.mouse outside a screen is an error; a wrong mode is too",
           "term.mouse needs a screen" in t.screen.text() and "the mode is" in t.screen.text(), state(t))
@@ -218,7 +218,7 @@ term.screen(fn() {
     t.close()
 
     # ----------------------------------------- ui.caps().mouse
-    caps = 'print(ui.caps().mouse)'
+    caps = 'print("${ui.caps().mouse}\\n")'
     for term_name, level, want in (("xterm-256color", "screen", "true"), ("xterm-kitty", "", "true"), ("linux", "screen", "false"),
                                    ("dumb", "", "false"), ("xterm-256color", "text", "false")):
         env = {"TERM": term_name}
@@ -305,21 +305,21 @@ term.screen(fn() {
     p = subprocess.run([DKSH, "-c", '''
 var press = fn(x, y) { return {type: "mouse", action: "press", button: "left", x: x, y: y, mods: []} }
 var box = {x: 2, y: 1, width: 4, height: 3}
-print(ui.hit(box, 2, 1), ui.hit(box, 5, 3), ui.hit(box, 6, 1), ui.hit(box, 2, 4), ui.hit(box, 1, 1), ui.hit(null, 99, 99))
-print(ui.rowAt({x: 0, y: 2, width: 10, height: 5}, 10, 4, 4), ui.rowAt({x: 0, y: 2, width: 10, height: 5}, 10, 4, 7), ui.rowAt({x: 0, y: 2, width: 10, height: 5}, 10, 10, 4))
+print("${ui.hit(box, 2, 1)} ${ui.hit(box, 5, 3)} ${ui.hit(box, 6, 1)} ${ui.hit(box, 2, 4)} ${ui.hit(box, 1, 1)} ${ui.hit(null, 99, 99)}\\n")
+print("${ui.rowAt({x: 0, y: 2, width: 10, height: 5}, 10, 4, 4)} ${ui.rowAt({x: 0, y: 2, width: 10, height: 5}, 10, 4, 7)} ${ui.rowAt({x: 0, y: 2, width: 10, height: 5}, 10, 10, 4)}\\n")
 var clicks = ui.clicks()
-print(clicks.feed(press(1, 1)), clicks.feed(press(1, 1)), clicks.feed(press(1, 1)), clicks.feed(press(2, 1)))
-print(clicks.feed({type: "mouse", action: "release", button: "left", x: 2, y: 1, mods: []}), clicks.feed("a"))
+print("${clicks.feed(press(1, 1))} ${clicks.feed(press(1, 1))} ${clicks.feed(press(1, 1))} ${clicks.feed(press(2, 1))}\\n")
+print("${clicks.feed({type: "mouse", action: "release", button: "left", x: 2, y: 1, mods: []})} ${clicks.feed("a")}\\n")
 var slow = ui.clicks({interval: 0.0})
-print(slow.feed(press(1, 1)), slow.feed(press(1, 1)))
+print("${slow.feed(press(1, 1))} ${slow.feed(press(1, 1))}\\n")
 var d = ui.drag()
 var at = fn(action, x, y) { return {type: "mouse", action: action, button: "left", x: x, y: y, mods: []} }
-print(d.feed(at("drag", 1, 1)))
+print("${d.feed(at("drag", 1, 1))}\\n")
 var s = d.feed(at("press", 2, 3))
 var m = d.feed(at("drag", 5, 1))
 var e = d.feed(at("release", 6, 1))
-print(s.state, m.state, m.dx, m.dy, e.state, e.fromX, e.fromY, d.feed(at("drag", 7, 7)))
-try { ui.clicks({speed: 1}) } catch (err) { print(err.message) }
+print("${s.state} ${m.state} ${m.dx} ${m.dy} ${e.state} ${e.fromX} ${e.fromY} ${d.feed(at("drag", 7, 7))}\\n")
+try { ui.clicks({speed: 1}) } catch (err) { print("${err.message}\\n") }
 '''], env=dict(ENV, DKSH_TERM_LEVEL="text"), capture_output=True, text=True, timeout=30)
     want = ["true true false false false true", "12 null null", "1 2 3 1", "null null", "1 1", "null",
             "start move 3 -2 end 2 3 null", "ui.clicks: unknown setting `speed`"]
@@ -339,7 +339,7 @@ ui.run({canvas: c, hover: %s,
         if (e.action == "wheel-down") { return {quit: "wheel"} }
     },
     key: fn(k) { if (k == "q") { return "quit" } }})
-print(join(log, " "), "moves", moves)
+print("${join(log, " ")} moves ${moves}\\n")
 '''
     t = start(app % "true")
     t.expect("moves 0")
@@ -403,10 +403,10 @@ ui.run({canvas: c, fps: 20, animations: [a, once],
 var a = ui.animation(["x", "y", "z"], {fps: 2})
 var seen = []
 for (i in 0..8) { push(seen, ui.frameOf(a)); ui.advance(a, 0.25) }
-print(join(seen, ""))
+print("${join(seen, "")}\\n")
 var b = ui.animation(["x", "y"], {fps: 1, loop: false})
 ui.advance(b, 10)
-print(ui.frameOf(b), b.done)
+print("${ui.frameOf(b)} ${b.done}\\n")
 '''], env=dict(ENV, DKSH_TERM_LEVEL="text"), capture_output=True, text=True, timeout=30)
     check("frames follow the time: wrapping and stopping", p.stdout.splitlines() == ["xxyyzzxx", "y true"], (p.stdout, p.stderr))
 

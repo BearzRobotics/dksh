@@ -219,10 +219,10 @@ print("all done")
 fn work(n) {
     var local = n + 1
     breakpoint()
-    print(local)
+    print("${local}\\n")
 }
 work(41)
-print("data", data)
+print("data ${data}\\n")
 """)
     write("piped.sh", f'echo piped-input | "{DKSH}" b.dksh > out.txt\necho "status=$?"\ncat out.txt\n')
     s = start("piped.sh", program="/bin/sh")
