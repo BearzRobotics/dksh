@@ -9,6 +9,7 @@ const parser = @import("parser.zig");
 const structured = @import("structured.zig");
 const editor = @import("editor.zig");
 const historypick = @import("historypick.zig");
+const config = @import("config.zig");
 const complete = @import("complete.zig");
 const jobs = @import("jobs.zig");
 const signals = @import("signals.zig");
@@ -313,7 +314,11 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
 
     // Login profiles were already read by main (for every mode).
     _ = login;
+    // `dksh config`'s settings: the variables first, so that the system's file
+    // follows them; its prompt choice after that file; the user's file last.
+    const dir_prompt = config.apply(ip, configDir(ip));
     sourceIfExists(ip, mem.print("{s}/dkshrc.dksh", .{systemDir(ip)}));
+    if (dir_prompt) _ = ip.runSource("<config>", "fn prompt() { return \"${path.short(cwd())} > \" }\n", ip.globals);
     sourceIfExists(ip, mem.print("{s}/dkshrc.dksh", .{configDir(ip)}));
 
     editor.loadHistory(mem.print("{s}/history", .{stateDir(ip)}));

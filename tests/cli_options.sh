@@ -138,6 +138,20 @@ x--  # one
 for (var i = 0; i < 1; i++) { y++ }
 print(x, y)')"
 
+# dksh config: the file under XDG_CONFIG_HOME, comments kept, nothing written
+# for a value already in effect.
+cfg() { XDG_CONFIG_HOME="$tmp/cfg" EDITOR= NO_COLOR= "$d" config "$@"; }
+cfg set tables on; check "config: the default writes nothing" "no" "$([ -e "$tmp/cfg/dksh/config.toml" ] && echo yes || echo no)"
+mkdir -p "$tmp/cfg/dksh"; printf '# mine\n' > "$tmp/cfg/dksh/config.toml"
+cfg set tables off; check "config: set and get" "off" "$(cfg get tables)"
+cfg reset tables; check "config: reset keeps comments" "# mine" "$(cat "$tmp/cfg/dksh/config.toml")"
+cfg set color maybe >/dev/null 2>&1; check "config: a value not allowed" "2" "$?"
+cfg set colour on >/dev/null 2>&1; check "config: an unknown name" "2" "$?"
+printf 'x =\n' > "$tmp/cfg/dksh/config.toml"
+cfg set tables off >/dev/null 2>&1; check "config: a broken file is refused" "1" "$?"
+check "config: and left alone" "x =" "$(cat "$tmp/cfg/dksh/config.toml")"
+cfg tui </dev/null >/dev/null 2>&1; check "config tui needs a terminal" "2" "$?"
+
 check "help is plain text through a pipe" "path.base (function)" "$("$d" -c 'help --text path.base' | head -1)"
 check "help points to man for a program" "See its manual: man ls" "$("$d" -c 'help ls' | tail -1)"
 rm -rf "$tmp"

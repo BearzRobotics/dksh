@@ -125,6 +125,7 @@ zig build test                 # unit tests (parser, regex, glob, time, GC)
 zig build spec                 # golden tests, help examples, documents, hints, flowcharts, language server, formatter
 zig build cli                  # command-line option tests
 python3 tests/interactive/run.py zig-out/bin/dksh       # line editor and job control through a pty
+python3 tests/interactive/config.py zig-out/bin/dksh       # line editor and job control through a pty
 python3 tests/interactive/debugger.py zig-out/bin/dksh  # the debugger
 python3 tests/debug_batch.py zig-out/bin/dksh           # the debugger without a terminal (also run by zig build spec)
 python3 tests/dap.py zig-out/bin/dksh                   # the Debug Adapter Protocol server

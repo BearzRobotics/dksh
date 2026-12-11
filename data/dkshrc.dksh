@@ -74,3 +74,15 @@ for (dropin in sortBy(glob("${env.DKSH_SYSCONFDIR != null && env.DKSH_SYSCONFDIR
 		printErr("dkshrc.d: ${path.base(dropin)} was skipped, see the message above\n")
 	}
 }
+
+# A welcome, once for a new user. `dksh config` has the settings.
+fn welcome() {
+	if (status(test -t 0 -a -t 1) != 0) { return null }
+	const state = "${env.XDG_STATE_HOME orelse "${env.HOME}/.local/state"}/dksh"
+	const config = env.XDG_CONFIG_HOME orelse "${env.HOME}/.config"
+	if (exists("${state}/welcomed") || exists("${state}/history") || exists("${config}/dksh/config.toml")) { return null }
+	# Only when it can be remembered, so that it is not said every time.
+	if (status(mkdir -p $state 2> /dev/null) != 0 || status(touch "${state}/welcomed" 2> /dev/null) != 0) { return null }
+	print("Welcome to dksh. `help` explains the shell; `dksh config tui` changes its settings.\n")
+}
+welcome()
