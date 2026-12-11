@@ -6,7 +6,7 @@ print(json.stringify("q\"uote\ttab \u{1F600}"), json.stringify(1.5), json.string
 print(json.parse('"😀"'), json.parse(" [1 , 2] "), json.parse("-0.5e1"), json.parse("12345678901234567890"))
 print(json.stringify(json.parse(json.stringify(d))) == json.stringify(d))
 for (bad in ['{"a": }', '[1,]', '01', '"abc', '{"a" 1}', '[1] x', '', '"\ud800"', '{1: 2}', 'nul']) {
-    try { json.parse(bad) } catch (e) { print(e.message) }
+	try { json.parse(bad) } catch (e) { print(e.message) }
 }
 try { json.stringify(print) } catch (e) { print(e.message) }
 try { json.stringify(1.0 / 0.0) } catch (e) { print(e.message) }

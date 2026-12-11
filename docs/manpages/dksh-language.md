@@ -26,7 +26,7 @@ Words that mean something to the parser:
     try catch finally import as subshell yield enum switch defer pub
     true false null orelse
 
-Four-space indentation, the opening brace on the line of what opens it. `dksh
+One tab per level, the opening brace on the line of what opens it. `dksh
 fmt` writes scripts that way (`dksh fmt --help`).
 
 # THE TWO MODES

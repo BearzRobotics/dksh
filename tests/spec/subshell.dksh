@@ -5,8 +5,8 @@ var x = 1
 subshell { x = 2; print("child x", x) }
 print("parent x", x)
 subshell {
-    env.SUBSHELL_VAR = "set in child"
-    sh -c 'echo child sees $SUBSHELL_VAR'
+	env.SUBSHELL_VAR = "set in child"
+	sh -c 'echo child sees $SUBSHELL_VAR'
 }
 print(env.SUBSHELL_VAR)
 subshell { echo piped | tr a-z A-Z }

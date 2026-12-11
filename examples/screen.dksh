@@ -4,58 +4,58 @@
 #     dksh examples/screen.dksh [picture.png]
 
 if (!term.isTerminal()) {
-    print("screen.dksh needs a terminal")
-    exit(0)
+	print("screen.dksh needs a terminal")
+	exit(0)
 }
 
 # A 32 by 32 checkered square as raw RGB bytes, when no picture is given.
 fn squares() {
-    var rows = []
-    for (y in 0..32) {
-        var row = []
-        for (x in 0..32) {
-            push(row, ((x / 8) + (y / 8)) % 2 < 1 ? "~  " : "  ~")
-        }
-        push(rows, join(row, ""))
-    }
-    return join(rows, "")
+	var rows = []
+	for (y in 0..32) {
+		var row = []
+		for (x in 0..32) {
+			push(row, ((x / 8) + (y / 8)) % 2 < 1 ? "~  " : "  ~")
+		}
+		push(rows, join(row, ""))
+	}
+	return join(rows, "")
 }
 
 fn picture() {
-    term.screen(fn() {
-        ui.box({width: 40, height: 14, title: "Picture"})
-        term.moveTo(2, 2)
-        if (!term.hasGraphics()) {
-            term.write("This terminal shows no pictures.")
-        } else if (len(args) > 0) {
-            term.image(readFile(args[0]), {rows: 10})
-        } else {
-            term.image(squares(), {format: "rgb", width: 32, height: 32, rows: 10})
-        }
-        ui.status("press a key")
-        while (term.readKey() == "resize") { }
-    })
+	term.screen(fn() {
+		ui.box({width: 40, height: 14, title: "Picture"})
+		term.moveTo(2, 2)
+		if (!term.hasGraphics()) {
+			term.write("This terminal shows no pictures.")
+		} else if (len(args) > 0) {
+			term.image(readFile(args[0]), {rows: 10})
+		} else {
+			term.image(squares(), {format: "rgb", width: 32, height: 32, rows: 10})
+		}
+		ui.status("press a key")
+		while (term.readKey() == "resize") { }
+	})
 }
 
 fn countUp() {
-    term.screen(fn() {
-        for (i in 0..51) {
-            ui.progress({x: 2, y: 2, width: 50, value: i / 50.0, label: "working"})
-            ui.status("q stops")
-            if (term.readKey(0.03) == "q") { break }
-        }
-    })
+	term.screen(fn() {
+		for (i in 0..51) {
+			ui.progress({x: 2, y: 2, width: 50, value: i / 50.0, label: "working"})
+			ui.status("q stops")
+			if (term.readKey(0.03) == "q") { break }
+		}
+	})
 }
 
 while (true) {
-    var choice = ui.menu(["Progress bar", "Picture", "This script", "Quit"], {title: "dksh"})
-    if (choice == 0) {
-        countUp()
-    } else if (choice == 1) {
-        picture()
-    } else if (choice == 2) {
-        ui.view(readFile(path.join(sys.scriptDir(), "screen.dksh")), {title: "screen.dksh"})
-    } else {
-        break
-    }
+	var choice = ui.menu(["Progress bar", "Picture", "This script", "Quit"], {title: "dksh"})
+	if (choice == 0) {
+		countUp()
+	} else if (choice == 1) {
+		picture()
+	} else if (choice == 2) {
+		ui.view(readFile(path.join(sys.scriptDir(), "screen.dksh")), {title: "screen.dksh"})
+	} else {
+		break
+	}
 }

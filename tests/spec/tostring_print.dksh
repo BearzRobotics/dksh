@@ -1,6 +1,6 @@
 class P {
-    var name = "ann"
-    fn toString() { return "P(${self.name})" }
+	var name = "ann"
+	fn toString() { return "P(${self.name})" }
 }
 class Q { var n = 1 }
 class Bad { fn toString() { return 5 } }

@@ -1,12 +1,12 @@
 fn greet(name, greeting = "Hello") {
-    return "${greeting}, ${name}!"
+	return "${greeting}, ${name}!"
 }
 print(greet("Dakota"), greet("Dakota", "Howdy"))
 fn fact(n) { if (n <= 1) { return 1 } return n * fact(n - 1) }
 print(fact(10))
 fn counter() {
-    var c = 0
-    return fn() { c += 1; return c }
+	var c = 0
+	return fn() { c += 1; return c }
 }
 var next = counter()
 next(); next()

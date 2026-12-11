@@ -5,15 +5,15 @@
 # FenrirOS's: bold cyan user, magenta @, yellow host, blue path and sign. They
 # are left out when NO_COLOR is set (and not empty) or TERM is dumb.
 fn prompt() {
-    # USER is not always set (su without -, a bare environment): ask the system.
-    const user = env.USER != null && env.USER != "" ? env.USER : sys.user().name
-    const sign = sys.user().uid == 0 ? "#" : ">"
-    const host = sys.hostName()
-    const dir = path.short(cwd())
-    if ((env.NO_COLOR != null && env.NO_COLOR != "") || env.TERM == "dumb") {
-        return "${user}@${host} ${dir} ${sign} "
-    }
-    return "\e[1;36m${user}\e[1;35m@\e[1;33m${host}\e[1;34m ${dir} ${sign}\e[0m "
+	# USER is not always set (su without -, a bare environment): ask the system.
+	const user = env.USER != null && env.USER != "" ? env.USER : sys.user().name
+	const sign = sys.user().uid == 0 ? "#" : ">"
+	const host = sys.hostName()
+	const dir = path.short(cwd())
+	if ((env.NO_COLOR != null && env.NO_COLOR != "") || env.TERM == "dumb") {
+		return "${user}@${host} ${dir} ${sign} "
+	}
+	return "\e[1;36m${user}\e[1;35m@\e[1;33m${host}\e[1;34m ${dir} ${sign}\e[0m "
 }
 
 # The usual distro aliases, written as functions. They are left out when
@@ -27,10 +27,10 @@ var ll = null
 var la = null
 var l = null
 if (env.NO_COLOR == null && !("--json" in capture(command ls --help).out)) {
-    ls = fn(...args) { command ls --color=auto @args }
-    ll = fn(...args) { command ls --color=auto -alF @args }
-    la = fn(...args) { command ls --color=auto -A @args }
-    l = fn(...args) { command ls --color=auto -CF @args }
+	ls = fn(...args) { command ls --color=auto @args }
+	ll = fn(...args) { command ls --color=auto -alF @args }
+	la = fn(...args) { command ls --color=auto -A @args }
+	l = fn(...args) { command ls --color=auto -CF @args }
 }
 
 # grep, egrep, fgrep and diff colour their matches and changes. Only GNU's
@@ -39,19 +39,19 @@ var grep = null
 var egrep = null
 var fgrep = null
 if (env.NO_COLOR == null && ("--color" in capture(command grep --help).out)) {
-    grep = fn(...args) { command grep --color=auto @args }
-    egrep = fn(...args) { command grep -E --color=auto @args }
-    fgrep = fn(...args) { command grep -F --color=auto @args }
+	grep = fn(...args) { command grep --color=auto @args }
+	egrep = fn(...args) { command grep -E --color=auto @args }
+	fgrep = fn(...args) { command grep -F --color=auto @args }
 }
 var diff = null
 if (env.NO_COLOR == null && ("--color" in capture(command diff --help).out)) {
-    diff = fn(...args) { command diff --color=auto @args }
+	diff = fn(...args) { command diff --color=auto @args }
 }
 
 # less shows colour escapes only with -R; this reaches every program that
 # starts a pager, not only ours.
 if (env.LESS == null) {
-    env.LESS = "-R"
+	env.LESS = "-R"
 }
 
 # Drop-ins: every *.dksh in dkshrc.d next to this file, in name order. Put
@@ -59,7 +59,7 @@ if (env.LESS == null) {
 # before the user's own dkshrc.dksh, so a user's settings win. A file with a
 # mistake is reported and skipped; the others still load.
 for (dropin in sortBy(glob("${env.DKSH_SYSCONFDIR != null && env.DKSH_SYSCONFDIR != "" ? env.DKSH_SYSCONFDIR : "/etc/dksh"}/dkshrc.d/*.dksh"))) {
-    if (status(source $dropin) != 0) {
-        printErr("dkshrc.d: ${path.base(dropin)} was skipped, see the message above")
-    }
+	if (status(source $dropin) != 0) {
+		printErr("dkshrc.d: ${path.base(dropin)} was skipped, see the message above")
+	}
 }

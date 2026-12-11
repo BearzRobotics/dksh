@@ -10,124 +10,124 @@ const DANGER = 5
 
 # The direction of the first step on the way to (tx, ty), or null.
 fn stepToward(g, tx, ty) {
-    var field = rules.distances(tx, ty)
-    var best = null
-    var bestD = 1000000
-    for (d in 0..4) {
-        var n = rules.stepTo(g.pac.x, g.pac.y, d)
-        if (n == null) { continue }
-        var v = field[n[1] * rules.WIDTH + n[0]]
-        if (v >= 0 && v < bestD) { best = d; bestD = v }
-    }
-    return best
+	var field = rules.distances(tx, ty)
+	var best = null
+	var bestD = 1000000
+	for (d in 0..4) {
+		var n = rules.stepTo(g.pac.x, g.pac.y, d)
+		if (n == null) { continue }
+		var v = field[n[1] * rules.WIDTH + n[0]]
+		if (v >= 0 && v < bestD) { best = d; bestD = v }
+	}
+	return best
 }
 
 # The nearest cell that holds a dot, by steps from Pacman.
 fn nearestDot(g) {
-    var field = rules.distances(g.pac.x, g.pac.y)
-    var best = null
-    var bestD = 1000000
-    for (y in 0..rules.HEIGHT) {
-        for (x in 0..rules.WIDTH) {
-            var i = y * rules.WIDTH + x
-            if (g.dots[i] > 0 && field[i] >= 0 && field[i] < bestD) { best = [x, y]; bestD = field[i] }
-        }
-    }
-    return best
+	var field = rules.distances(g.pac.x, g.pac.y)
+	var best = null
+	var bestD = 1000000
+	for (y in 0..rules.HEIGHT) {
+		for (x in 0..rules.WIDTH) {
+			var i = y * rules.WIDTH + x
+			if (g.dots[i] > 0 && field[i] >= 0 && field[i] < bestD) { best = [x, y]; bestD = field[i] }
+		}
+	}
+	return best
 }
 
 # How far the nearest dangerous ghost is from a cell, in steps.
 fn safety(g, x, y, dangerous) {
-    var worst = 1000
-    for (gh in dangerous) {
-        var field = rules.distances(gh.x, gh.y)
-        var v = field[y * rules.WIDTH + x]
-        if (v >= 0 && v < worst) { worst = v }
-    }
-    return worst
+	var worst = 1000
+	for (gh in dangerous) {
+		var field = rules.distances(gh.x, gh.y)
+		var v = field[y * rules.WIDTH + x]
+		if (v >= 0 && v < worst) { worst = v }
+	}
+	return worst
 }
 
 pub fn choose(g) {
-    var field = rules.distances(g.pac.x, g.pac.y)
-    var dangerous = []
-    var prey = null
-    var preyD = 1000
-    for (gh in g.ghosts) {
-        if (gh.state == "eaten" || gh.state == "house") { continue }
-        var d = field[gh.y * rules.WIDTH + gh.x]
-        if (d < 0) { continue }
-        if (gh.scared) {
-            if (g.scared > d + 4 && d < preyD) { prey = gh; preyD = d }
-        } else if (d <= DANGER) {
-            push(dangerous, gh)
-        }
-    }
-    if (len(dangerous) > 0) {
-        var best = null
-        var bestSafe = -1
-        for (d in 0..4) {
-            var n = rules.stepTo(g.pac.x, g.pac.y, d)
-            if (n == null) { continue }
-            var s = safety(g, n[0], n[1], dangerous)
-            if (s > bestSafe) { best = d; bestSafe = s }
-        }
-        if (best != null) { return best }
-    }
-    if (prey != null) { return stepToward(g, prey.x, prey.y) }
-    var dot = nearestDot(g)
-    if (dot == null) { return null }
-    return stepToward(g, dot[0], dot[1])
+	var field = rules.distances(g.pac.x, g.pac.y)
+	var dangerous = []
+	var prey = null
+	var preyD = 1000
+	for (gh in g.ghosts) {
+		if (gh.state == "eaten" || gh.state == "house") { continue }
+		var d = field[gh.y * rules.WIDTH + gh.x]
+		if (d < 0) { continue }
+		if (gh.scared) {
+			if (g.scared > d + 4 && d < preyD) { prey = gh; preyD = d }
+		} else if (d <= DANGER) {
+			push(dangerous, gh)
+		}
+	}
+	if (len(dangerous) > 0) {
+		var best = null
+		var bestSafe = -1
+		for (d in 0..4) {
+			var n = rules.stepTo(g.pac.x, g.pac.y, d)
+			if (n == null) { continue }
+			var s = safety(g, n[0], n[1], dangerous)
+			if (s > bestSafe) { best = d; bestSafe = s }
+		}
+		if (best != null) { return best }
+	}
+	if (prey != null) { return stepToward(g, prey.x, prey.y) }
+	var dot = nearestDot(g)
+	if (dot == null) { return null }
+	return stepToward(g, dot[0], dot[1])
 }
 
 # Play `ticks` ticks; returns the keys it pressed ("." where it kept going).
 pub fn play(g, ticks) {
-    var pressed = []
-    for (i in 0..ticks) {
-        if (g.over) { break }
-        var d = g.ready > 0 ? null : choose(g)
-        if (d == null) {
-            push(pressed, ".")
-            rules.tick(g)
-        } else {
-            push(pressed, LETTERS[d])
-            rules.act(g, rules.DIR_NAMES[d])
-        }
-    }
-    return join(pressed, "")
+	var pressed = []
+	for (i in 0..ticks) {
+		if (g.over) { break }
+		var d = g.ready > 0 ? null : choose(g)
+		if (d == null) {
+			push(pressed, ".")
+			rules.tick(g)
+		} else {
+			push(pressed, LETTERS[d])
+			rules.act(g, rules.DIR_NAMES[d])
+		}
+	}
+	return join(pressed, "")
 }
 
 # ---- tests ---------------------------------------------------------------
 
 test "the player eats dots, and the same seed plays the same game" {
-    var a = rules.newGame(5)
-    var b = rules.newGame(5)
-    var keysA = play(a, 150)
-    var keysB = play(b, 150)
-    assert(keysA == keysB)
-    assert(a.score > 200, "score ${a.score}")
-    assert(rules.rows(a) == rules.rows(b))
+	var a = rules.newGame(5)
+	var b = rules.newGame(5)
+	var keysA = play(a, 150)
+	var keysB = play(b, 150)
+	assert(keysA == keysB)
+	assert(a.score > 200, "score ${a.score}")
+	assert(rules.rows(a) == rules.rows(b))
 }
 
 test "it runs from a ghost that is close" {
-    var g = rules.newGame(1)
-    g.ready = 0
-    g.pac.x = 5
-    g.pac.y = 3
-    g.pac.dir = 3
-    g.ghosts[0].x = 7
-    g.ghosts[0].y = 3
-    var d = choose(g)
-    assert(d == 1 || d == 0 || d == 2, "not towards the ghost: ${d}")
+	var g = rules.newGame(1)
+	g.ready = 0
+	g.pac.x = 5
+	g.pac.y = 3
+	g.pac.dir = 3
+	g.ghosts[0].x = 7
+	g.ghosts[0].y = 3
+	var d = choose(g)
+	assert(d == 1 || d == 0 || d == 2, "not towards the ghost: ${d}")
 }
 
 test "it chases a frightened ghost it can catch" {
-    var g = rules.newGame(1)
-    g.ready = 0
-    g.pac.x = 5
-    g.pac.y = 3
-    g.scared = 40
-    g.ghosts[0].x = 8
-    g.ghosts[0].y = 3
-    g.ghosts[0].scared = true
-    assert(choose(g) == 3, "right, towards it")
+	var g = rules.newGame(1)
+	g.ready = 0
+	g.pac.x = 5
+	g.pac.y = 3
+	g.scared = 40
+	g.ghosts[0].x = 8
+	g.ghosts[0].y = 3
+	g.ghosts[0].scared = true
+	assert(choose(g) == 3, "right, towards it")
 }

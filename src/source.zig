@@ -180,6 +180,34 @@ fn columns(text: []const u8) usize {
     return n;
 }
 
+/// How wide a tab is when a source line is shown in an error: indentation written with
+/// tabs (`dksh fmt` writes them) would otherwise take the terminal's width, 8.
+pub const tab_width = 4;
+
+/// Columns `text` takes as shown by `printTabbed`: a tab is `tab_width` columns.
+fn tabbedColumns(text: []const u8) usize {
+    var n: usize = 0;
+    var chunks = std.mem.splitScalar(u8, text, '\t');
+    var first = true;
+    while (chunks.next()) |chunk| {
+        if (!first) n += tab_width;
+        first = false;
+        n += columns(chunk);
+    }
+    return n;
+}
+
+/// `printable`, with every tab shown as `tab_width` spaces.
+fn printTabbed(out: *std.ArrayList(u8), text: []const u8) void {
+    var chunks = std.mem.splitScalar(u8, text, '\t');
+    var first = true;
+    while (chunks.next()) |chunk| {
+        if (!first) spaces(out, tab_width);
+        first = false;
+        printable(out, chunk, false);
+    }
+}
+
 /// Render a diagnostic in the format shown in SPEC 5.8.
 pub fn render(severity: []const u8, message: []const u8, span: ast.Span) []u8 {
     return renderHint(severity, message, span, null, "");
@@ -218,7 +246,7 @@ pub fn renderHint(severity: []const u8, message: []const u8, span: ast.Span, cod
     out.print(mem.gpa, "{d} |", .{loc.line}) catch {};
     paint.end(&out);
     out.append(mem.gpa, ' ') catch {};
-    printable(&out, line_text, false);
+    printTabbed(&out, line_text);
     out.append(mem.gpa, '\n') catch {};
     spaces(&out, pad + 1);
     paint.put(&out, colorOf(.location));
@@ -226,16 +254,11 @@ pub fn renderHint(severity: []const u8, message: []const u8, span: ast.Span, cod
     paint.end(&out);
     out.append(mem.gpa, ' ') catch {};
     const col0 = @min(loc.byte, line_text.len);
-    // Pad under the line as printed, keeping tabs as tabs.
-    var chunks = std.mem.splitScalar(u8, line_text[0..col0], '\t');
-    var first = true;
-    while (chunks.next()) |chunk| {
-        if (!first) out.append(mem.gpa, '\t') catch {};
-        first = false;
-        spaces(&out, columns(chunk));
-    }
+    // Pad under the line as printed: a tab is shown as `tab_width` spaces in both lines, so the
+    // caret stays under the column whatever width the terminal gives a tab.
+    spaces(&out, tabbedColumns(line_text[0..col0]));
     const end = @min(span.end, loc.line_end);
-    const len = if (end > span.start) columns(line_text[col0..@min(end - loc.line_start, line_text.len)]) else 1;
+    const len = if (end > span.start) tabbedColumns(line_text[col0..@min(end - loc.line_start, line_text.len)]) else 1;
     paint.put(&out, mark);
     out.appendNTimes(mem.gpa, '^', @max(len, 1)) catch {};
     paint.end(&out);

@@ -13,5 +13,5 @@ print("on ${d}")
 echo $d
 print(json.stringify({when: d}))
 for (bad in [() => time.parse("2026-13-01"), () => d + 1, () => clock + 1, () => clock < d, () => d.nope, () => 1 - d, () => time.at(1e20)]) {
-    try { bad() } catch (e) { print(e.message) }
+	try { bad() } catch (e) { print(e.message) }
 }

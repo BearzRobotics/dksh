@@ -6,7 +6,7 @@ by hand. This page is the style, then the tool.
 
 ## What it changes, and what it never touches
 
-`dksh fmt` changes **layout**: indentation, the space between the parts of an
+`dksh fmt` changes **layout**: indentation (a tab per level), the space between the parts of an
 expression, where an opening brace goes, blank lines and trailing space. It does
 not change anything else.
 
@@ -31,20 +31,21 @@ you are told. That check has never failed on the code in this repository.
 
 ## The rules
 
-**Four spaces per level, no tabs.** A line that continues inside `(`, `[` or `{`
+**One tab per level.** (`dksh fmt --indent=4` writes four spaces per level instead, 1 to 8 are
+accepted; nothing else in the style changes.) A line that continues inside `(`, `[` or `{`
 is indented one level more than the line that opened it, whatever column the
 bracket was in. A line that starts with `|>` continues the statement above it,
 one level in.
 
 ```dksh
 fn describe(items) {
-    var names = items
-        |> where(.size > 0)
-        |> map(.name)
-    return {
-        count: len(names),
-        first: names[0],
-    }
+	var names = items
+		|> where(.size > 0)
+		|> map(.name)
+	return {
+		count: len(names),
+		first: names[0],
+	}
 }
 ```
 
@@ -67,11 +68,11 @@ fn pick(x)                 # before
 
 ```dksh
 fn pick(x) {
-    if (x > 0) {
-        return 1
-    } else {
-        return 2
-    }
+	if (x > 0) {
+		return 1
+	} else {
+		return 2
+	}
 }
 ```
 
@@ -108,9 +109,9 @@ it stays on one line.
 
 ```dksh
 var steps = [
-    "fetch",
-    "build",
-    "test",
+	"fetch",
+	"build",
+	"test",
 ]
 ```
 

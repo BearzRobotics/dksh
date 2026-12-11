@@ -1,24 +1,24 @@
 class Mount {
-    var device = ""
-    var point = ""
-    fn init(device, point) {
-        self.device = device
-        self.point = point
-    }
-    fn describe() { return "${self.device} on ${self.point}" }
-    fn mount() { print("mount", self.describe()) }
-    fn toString() { return "Mount(${self.device})" }
+	var device = ""
+	var point = ""
+	fn init(device, point) {
+		self.device = device
+		self.point = point
+	}
+	fn describe() { return "${self.device} on ${self.point}" }
+	fn mount() { print("mount", self.describe()) }
+	fn toString() { return "Mount(${self.device})" }
 }
 class UsbMount extends Mount {
-    var label = ""
-    fn init(device, point, label) {
-        super.init(device, point)
-        self.label = label
-    }
-    fn mount() {
-        print("mounting", self.label)
-        super.mount()
-    }
+	var label = ""
+	fn init(device, point, label) {
+		super.init(device, point)
+		self.label = label
+	}
+	fn mount() {
+		print("mounting", self.label)
+		super.mount()
+	}
 }
 var m = Mount("/dev/sda1", "/")
 var u = UsbMount("/dev/sdb1", "/mnt/usb", "STICK")

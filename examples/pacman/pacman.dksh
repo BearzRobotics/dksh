@@ -12,14 +12,14 @@ import "./rules" as rules
 import "./ai" as ai
 
 const opts = cli.parse({
-    level: {default: "", help: "draw with at most this level: graphics, screen or text"},
-    seed: {default: 0, help: "the seed of the random choices (a number); same seed, same game"},
-    start: {default: 1, help: "the level to start at (1 to 20)"},
-    lives: {default: 3, help: "the number of lives (1 to 9)"},
-    smooth: {default: true, help: "glide between cells where pictures are shown (--smooth=false: jump)"},
-    keys: {default: "", help: "play these keys without a terminal and print the maze (see below)"},
-    demo: {default: 0, help: "let the computer play this many ticks, then print the maze"},
-    printKeys: {default: false, help: "with --demo: print the keys it pressed instead of the maze"},
+	level: {default: "", help: "draw with at most this level: graphics, screen or text"},
+	seed: {default: 0, help: "the seed of the random choices (a number); same seed, same game"},
+	start: {default: 1, help: "the level to start at (1 to 20)"},
+	lives: {default: 3, help: "the number of lives (1 to 9)"},
+	smooth: {default: true, help: "glide between cells where pictures are shown (--smooth=false: jump)"},
+	keys: {default: "", help: "play these keys without a terminal and print the maze (see below)"},
+	demo: {default: 0, help: "let the computer play this many ticks, then print the maze"},
+	printKeys: {default: false, help: "with --demo: print the keys it pressed instead of the maze"},
 }, {about: "Pacman.\n\nKeys: arrows or w a s d or h j k l steer, p pauses, q or Esc quits (Esc on the\npause screen goes back to the game). With --keys, each character is a key: a w d s\n(or h k l j) turn and let one tick pass, . lets a tick pass."})
 
 # ---------------------------------------------------------------- numbers
@@ -53,59 +53,59 @@ const GHOST_COLORS = [[255, 40, 30], [255, 150, 200], [30, 220, 230], [255, 150,
 # ---------------------------------------------------------------- high score
 
 fn scoreFile() {
-    var base = env.XDG_STATE_HOME
-    if (base == null || base == "") { base = "${env.HOME}/.local/state" }
-    return path.join(base, "dksh", "pacman-score")
+	var base = env.XDG_STATE_HOME
+	if (base == null || base == "") { base = "${env.HOME}/.local/state" }
+	return path.join(base, "dksh", "pacman-score")
 }
 
 fn loadHigh() {
-    var file = scoreFile()
-    if (!isFile(file)) { return 0 }
-    try {
-        return int(trim(readFile(file)))
-    } catch (e) {
-        return 0
-    }
+	var file = scoreFile()
+	if (!isFile(file)) { return 0 }
+	try {
+		return int(trim(readFile(file)))
+	} catch (e) {
+		return 0
+	}
 }
 
 fn saveHigh(score) {
-    var file = scoreFile()
-    try {
-        mkdir -p ${path.dir(file)}
-        writeFile(file, "${score}\n")
-    } catch (e) {
-        printErr("pacman: cannot save the high score: ${e.message}")
-    }
+	var file = scoreFile()
+	try {
+		mkdir -p ${path.dir(file)}
+		writeFile(file, "${score}\n")
+	} catch (e) {
+		printErr("pacman: cannot save the high score: ${e.message}")
+	}
 }
 
 # ---------------------------------------------------------------- text and no terminal
 
 fn describe(g, high) {
-    var lines = rules.rows(g)
-    push(lines, rules.summary(g) + "  best ${high}")
-    return join(lines, "\n")
+	var lines = rules.rows(g)
+	push(lines, rules.summary(g) + "  best ${high}")
+	return join(lines, "\n")
 }
 
 # One key of --keys or of the text mode, as an action of the rules.
 const KEYS = {a: "left", h: "left", d: "right", l: "right", w: "up", k: "up", s: "down", j: "down", ".": "tick", _: "tick", " ": "tick"}
 
 fn playKeys(g, keys) {
-    for (ch in chars(keys)) {
-        if (g.over) { break }
-        var action = KEYS[ch]
-        if (action != null) { rules.act(g, action) }
-    }
+	for (ch in chars(keys)) {
+		if (g.over) { break }
+		var action = KEYS[ch]
+		if (action != null) { rules.act(g, action) }
+	}
 }
 
 fn newSeed() {
-    if (opts.seed != 0) { return opts.seed }
-    return time.now().unix % 2147483647
+	if (opts.seed != 0) { return opts.seed }
+	return time.now().unix % 2147483647
 }
 
 fn newGame() {
-    var g = rules.newGame(newSeed(), opts.start)
-    g.lives = opts.lives
-    return g
+	var g = rules.newGame(newSeed(), opts.start)
+	g.lives = opts.lives
+	return g
 }
 
 # ---------------------------------------------------------------- pictures
@@ -113,14 +113,14 @@ fn newGame() {
 # One byte of pixel data, kept clear of 0 and of a newline, which a command
 # substitution would lose.
 fn clampByte(v) {
-    if (v < 1) { return 1 }
-    if (v > 255) { return 255 }
-    return v == 10 ? 11 : v
+	if (v < 1) { return 1 }
+	if (v > 255) { return 255 }
+	return v == 10 ? 11 : v
 }
 
 fn octal(v) {
-    v = clampByte(v)
-    return "\\${v / 64}${(v / 8) % 8}${v % 8}"
+	v = clampByte(v)
+	return "\\${v / 64}${(v / 8) % 8}${v % 8}"
 }
 
 # A pixel is [r, g, b, a]; pixels are told in a grid of SIZE by SIZE. Points are
@@ -129,114 +129,114 @@ fn octal(v) {
 fn clear() { return [1, 1, 1, 1] }
 
 fn wallPixel(px, py) {
-    var tl = math.min(px, py)
-    var br = math.min(SIZE - 1 - px, SIZE - 1 - py)
-    var base = [30, 60, 220]
-    if (tl < 2 && tl <= br) { return [base[0] + 90, base[1] + 90, 255, 255] }
-    if (br < 2) { return [base[0] / 3, base[1] / 3, base[2] / 2, 255] }
-    var shade = 112 - py * 26 / SIZE
-    return [base[0] * shade / 100, base[1] * shade / 100, base[2] * shade / 100, 255]
+	var tl = math.min(px, py)
+	var br = math.min(SIZE - 1 - px, SIZE - 1 - py)
+	var base = [30, 60, 220]
+	if (tl < 2 && tl <= br) { return [base[0] + 90, base[1] + 90, 255, 255] }
+	if (br < 2) { return [base[0] / 3, base[1] / 3, base[2] / 2, 255] }
+	var shade = 112 - py * 26 / SIZE
+	return [base[0] * shade / 100, base[1] * shade / 100, base[2] * shade / 100, 255]
 }
 
 fn dotPixel(px, py, radius, color) {
-    var ix = 2 * px + 1 - SIZE
-    var iy = 2 * py + 1 - SIZE
-    if (ix * ix + iy * iy <= 4 * radius * radius) { return [color[0], color[1], color[2], 255] }
-    return clear()
+	var ix = 2 * px + 1 - SIZE
+	var iy = 2 * py + 1 - SIZE
+	if (ix * ix + iy * iy <= 4 * radius * radius) { return [color[0], color[1], color[2], 255] }
+	return clear()
 }
 
 fn doorPixel(px, py) {
-    if (py >= 10 && py <= 13) { return [255, 160, 210, 255] }
-    return clear()
+	if (py >= 10 && py <= 13) { return [255, 160, 210, 255] }
+	return clear()
 }
 
 # Pacman: a disc, with a wedge cut out towards the way it faces when the mouth
 # is open. `dir` is 0 up, 1 left, 2 down, 3 right; null for a closed mouth.
 fn pacPixel(px, py, dir) {
-    var ix = 2 * px + 1 - SIZE
-    var iy = 2 * py + 1 - SIZE
-    if (ix * ix + iy * iy > 22 * 22) { return clear() }
-    if (dir != null) {
-        var v = rules.DIRS[dir]
-        var along = ix * v[0] + iy * v[1]
-        var across = math.abs(ix * v[1] - iy * v[0])
-        if (along > 0 && across * 10 < along * 8) { return clear() }
-    }
-    return [255, 225, 0, 255]
+	var ix = 2 * px + 1 - SIZE
+	var iy = 2 * py + 1 - SIZE
+	if (ix * ix + iy * iy > 22 * 22) { return clear() }
+	if (dir != null) {
+		var v = rules.DIRS[dir]
+		var along = ix * v[0] + iy * v[1]
+		var across = math.abs(ix * v[1] - iy * v[0])
+		if (along > 0 && across * 10 < along * 8) { return clear() }
+	}
+	return [255, 225, 0, 255]
 }
 
 # A ghost: a dome on a skirt with three points, and eyes. kind is 0 to 3 (the
 # four), 4 frightened, 5 flashing, 6 only the eyes (after it was eaten).
 fn ghostPixel(px, py, kind, color) {
-    var ix = 2 * px + 1 - SIZE
-    var iy = 2 * py + 1 - SIZE
-    var body = false
-    if (kind != 6) {
-        if (py <= 11) {
-            body = ix * ix + iy * iy <= 22 * 22
-        } else {
-            # three feet, with a notch between them, the same on both sides
-            var wave = (px >= 6 && px <= 8) || (px >= 15 && px <= 17) ? 3 : 0
-            body = math.abs(ix) <= 22 && py <= 22 - wave
-        }
-    }
-    # eyes
-    var lx = 2 * 8 + 1 - SIZE
-    var rx = 2 * 15 + 1 - SIZE
-    var ey = 2 * 10 + 1 - SIZE
-    if (kind <= 3 || kind == 6) {
-        for (cx in [lx, rx]) {
-            var dx = ix - cx
-            var dy = iy - ey
-            if (dx * dx * 4 + dy * dy <= 6 * 6 * 4 + 20) {
-                var pdx = ix - (cx + 2)
-                var pdy = iy - ey
-                if (pdx * pdx + pdy * pdy <= 2 * 2 * 2) { return [30, 30, 220, 255] }
-                return [255, 255, 255, 255]
-            }
-        }
-    } else {
-        # a frightened face: two small eyes and a zigzag mouth
-        var face = kind == 5 ? [220, 30, 30] : [255, 200, 180]
-        for (cx in [lx, rx]) {
-            var dx = ix - cx
-            var dy = iy - ey
-            if (dx * dx + dy * dy <= 2 * 2 * 2) { return [face[0], face[1], face[2], 255] }
-        }
-        if (py >= 15 && py <= 16 && px >= 4 && px <= 19) {
-            if (((px / 2) + py) % 2 == 0) { return [face[0], face[1], face[2], 255] }
-        }
-    }
-    if (!body) { return clear() }
-    if (kind == 4) { return [30, 40, 230, 255] }
-    if (kind == 5) { return [245, 245, 245, 255] }
-    return [color[0], color[1], color[2], 255]
+	var ix = 2 * px + 1 - SIZE
+	var iy = 2 * py + 1 - SIZE
+	var body = false
+	if (kind != 6) {
+		if (py <= 11) {
+			body = ix * ix + iy * iy <= 22 * 22
+		} else {
+			# three feet, with a notch between them, the same on both sides
+			var wave = (px >= 6 && px <= 8) || (px >= 15 && px <= 17) ? 3 : 0
+			body = math.abs(ix) <= 22 && py <= 22 - wave
+		}
+	}
+	# eyes
+	var lx = 2 * 8 + 1 - SIZE
+	var rx = 2 * 15 + 1 - SIZE
+	var ey = 2 * 10 + 1 - SIZE
+	if (kind <= 3 || kind == 6) {
+		for (cx in [lx, rx]) {
+			var dx = ix - cx
+			var dy = iy - ey
+			if (dx * dx * 4 + dy * dy <= 6 * 6 * 4 + 20) {
+				var pdx = ix - (cx + 2)
+				var pdy = iy - ey
+				if (pdx * pdx + pdy * pdy <= 2 * 2 * 2) { return [30, 30, 220, 255] }
+				return [255, 255, 255, 255]
+			}
+		}
+	} else {
+		# a frightened face: two small eyes and a zigzag mouth
+		var face = kind == 5 ? [220, 30, 30] : [255, 200, 180]
+		for (cx in [lx, rx]) {
+			var dx = ix - cx
+			var dy = iy - ey
+			if (dx * dx + dy * dy <= 2 * 2 * 2) { return [face[0], face[1], face[2], 255] }
+		}
+		if (py >= 15 && py <= 16 && px >= 4 && px <= 19) {
+			if (((px / 2) + py) % 2 == 0) { return [face[0], face[1], face[2], 255] }
+		}
+	}
+	if (!body) { return clear() }
+	if (kind == 4) { return [30, 40, 230, 255] }
+	if (kind == 5) { return [245, 245, 245, 255] }
+	return [color[0], color[1], color[2], 255]
 }
 
 fn pixelsOf(id, px, py) {
-    if (id == ID_WALL) { return wallPixel(px, py) }
-    if (id == ID_DOT) { return dotPixel(px, py, 2, [255, 210, 170]) }
-    if (id == ID_PELLET) { return dotPixel(px, py, 6, [255, 225, 190]) }
-    if (id == ID_DOOR) { return doorPixel(px, py) }
-    if (id == ID_PAC) { return pacPixel(px, py, null) }
-    if (id > ID_PAC && id <= ID_PAC + 4) { return pacPixel(px, py, id - ID_PAC - 1) }
-    var k = id - ID_GHOST
-    return ghostPixel(px, py, k, k <= 3 ? GHOST_COLORS[k] : [0, 0, 0])
+	if (id == ID_WALL) { return wallPixel(px, py) }
+	if (id == ID_DOT) { return dotPixel(px, py, 2, [255, 210, 170]) }
+	if (id == ID_PELLET) { return dotPixel(px, py, 6, [255, 225, 190]) }
+	if (id == ID_DOOR) { return doorPixel(px, py) }
+	if (id == ID_PAC) { return pacPixel(px, py, null) }
+	if (id > ID_PAC && id <= ID_PAC + 4) { return pacPixel(px, py, id - ID_PAC - 1) }
+	var k = id - ID_GHOST
+	return ghostPixel(px, py, k, k <= 3 ? GHOST_COLORS[k] : [0, 0, 0])
 }
 
 fn makePicture(id) {
-    var parts = []
-    for (py in 0..SIZE) {
-        for (px in 0..SIZE) {
-            var c = pixelsOf(id, px, py)
-            push(parts, octal(c[0]))
-            push(parts, octal(c[1]))
-            push(parts, octal(c[2]))
-            push(parts, octal(c[3]))
-        }
-    }
-    var escapes = join(parts, "")
-    return $(printf $escapes)
+	var parts = []
+	for (py in 0..SIZE) {
+		for (px in 0..SIZE) {
+			var c = pixelsOf(id, px, py)
+			push(parts, octal(c[0]))
+			push(parts, octal(c[1]))
+			push(parts, octal(c[2]))
+			push(parts, octal(c[3]))
+		}
+	}
+	var escapes = join(parts, "")
+	return $(printf $escapes)
 }
 
 const GHOST_FG = 231
@@ -245,331 +245,331 @@ const GHOST_BG = [196, 213, 51, 208]
 # One sprite: its name, the picture number it is drawn from, and how it looks
 # without pictures.
 fn defineSprites(c, pictures) {
-    var all = [
-        ["empty", null, {glyph: "  ", bg: 16}],
-        ["wall", ID_WALL, {glyph: "  ", bg: 20}],
-        ["dot", ID_DOT, {glyph: " .", fg: 223, bg: 16}],
-        ["pellet", ID_PELLET, {glyph: " o", fg: 231, bg: 16, bold: true}],
-        ["door", ID_DOOR, {glyph: "--", fg: 211, bg: 16}],
-        ["pac", ID_PAC, {glyph: "()", fg: 0, bg: 226, bold: true}],
-        ["pac0", ID_PAC + 1, {glyph: "^^", fg: 0, bg: 226, bold: true}],
-        ["pac1", ID_PAC + 2, {glyph: "< ", fg: 0, bg: 226, bold: true}],
-        ["pac2", ID_PAC + 3, {glyph: "vv", fg: 0, bg: 226, bold: true}],
-        ["pac3", ID_PAC + 4, {glyph: " >", fg: 0, bg: 226, bold: true}],
-        ["scared", ID_GHOST + 4, {glyph: "oo", fg: 231, bg: 21}],
-        ["flash", ID_GHOST + 5, {glyph: "oo", fg: 196, bg: 255}],
-        ["eyes", ID_GHOST + 6, {glyph: "oo", fg: 231, bg: 16}],
-    ]
-    for (i in 0..4) { push(all, ["ghost${i}", ID_GHOST + i, {glyph: "oo", fg: GHOST_FG, bg: GHOST_BG[i]}]) }
-    for (s in all) {
-        var look = s[2]
-        look.columns = CELL_COLUMNS
-        if (pictures && s[1] != null) {
-            look.pixels = makePicture(s[1])
-            look.width = SIZE
-            look.height = SIZE
-        }
-        ui.sprite(c, s[0], look)
-    }
+	var all = [
+		["empty", null, {glyph: "  ", bg: 16}],
+		["wall", ID_WALL, {glyph: "  ", bg: 20}],
+		["dot", ID_DOT, {glyph: " .", fg: 223, bg: 16}],
+		["pellet", ID_PELLET, {glyph: " o", fg: 231, bg: 16, bold: true}],
+		["door", ID_DOOR, {glyph: "--", fg: 211, bg: 16}],
+		["pac", ID_PAC, {glyph: "()", fg: 0, bg: 226, bold: true}],
+		["pac0", ID_PAC + 1, {glyph: "^^", fg: 0, bg: 226, bold: true}],
+		["pac1", ID_PAC + 2, {glyph: "< ", fg: 0, bg: 226, bold: true}],
+		["pac2", ID_PAC + 3, {glyph: "vv", fg: 0, bg: 226, bold: true}],
+		["pac3", ID_PAC + 4, {glyph: " >", fg: 0, bg: 226, bold: true}],
+		["scared", ID_GHOST + 4, {glyph: "oo", fg: 231, bg: 21}],
+		["flash", ID_GHOST + 5, {glyph: "oo", fg: 196, bg: 255}],
+		["eyes", ID_GHOST + 6, {glyph: "oo", fg: 231, bg: 16}],
+	]
+	for (i in 0..4) { push(all, ["ghost${i}", ID_GHOST + i, {glyph: "oo", fg: GHOST_FG, bg: GHOST_BG[i]}]) }
+	for (s in all) {
+		var look = s[2]
+		look.columns = CELL_COLUMNS
+		if (pictures && s[1] != null) {
+			look.pixels = makePicture(s[1])
+			look.width = SIZE
+			look.height = SIZE
+		}
+		ui.sprite(c, s[0], look)
+	}
 }
 
 # ---------------------------------------------------------------- the screen
 
 fn repeatText(s, n) {
-    var out = []
-    for (i in 0..n) { push(out, s) }
-    return out
+	var out = []
+	for (i in 0..n) { push(out, s) }
+	return out
 }
 
 # The canvas: a layer for each part of the screen.
 fn newView(level) {
-    var c = ui.canvas({level: level})
-    defineSprites(c, level == "graphics")
-    ui.layer(c, "static", {z: 0})
-    ui.layer(c, "board", {x: BOARD_X + 1, y: BOARD_Y + 1, width: W * CELL_COLUMNS, height: H, z: 1})
-    ui.layer(c, "actors", {x: BOARD_X + 1, y: BOARD_Y + 1, width: W * CELL_COLUMNS, height: H, z: 2})
-    ui.layer(c, "stats", {z: 3})
-    ui.layer(c, "popup", {z: 10})
-    ui.layer(c, "small", {z: 20})
-    return c
+	var c = ui.canvas({level: level})
+	defineSprites(c, level == "graphics")
+	ui.layer(c, "static", {z: 0})
+	ui.layer(c, "board", {x: BOARD_X + 1, y: BOARD_Y + 1, width: W * CELL_COLUMNS, height: H, z: 1})
+	ui.layer(c, "actors", {x: BOARD_X + 1, y: BOARD_Y + 1, width: W * CELL_COLUMNS, height: H, z: 2})
+	ui.layer(c, "stats", {z: 3})
+	ui.layer(c, "popup", {z: 10})
+	ui.layer(c, "small", {z: 20})
+	return c
 }
 
 # How a frightened ghost looks: blue, white for the last moments.
 fn scaredName(g) {
-    return g.scared <= rules.FLASH_TICKS && g.scared % 2 == 0 ? "flash" : "scared"
+	return g.scared <= rules.FLASH_TICKS && g.scared % 2 == 0 ? "flash" : "scared"
 }
 
 # The board: walls, dots and the door. Power pellets blink.
 fn drawBoard(c, g) {
-    var blink = (g.tick / 4) % 2 == 0
-    var maze = rules.MAZE
-    for (y in 0..H) {
-        for (x in 0..W) {
-            var i = y * W + x
-            var name = "empty"
-            if (maze.solid[i] == 1) {
-                name = "wall"
-            } else if (maze.solid[i] == 2) {
-                name = "door"
-            } else if (g.dots[i] == 1) {
-                name = "dot"
-            } else if (g.dots[i] == 2 && blink) {
-                name = "pellet"
-            }
-            ui.putSprite(c, "board", x * CELL_COLUMNS, y, name)
-        }
-    }
+	var blink = (g.tick / 4) % 2 == 0
+	var maze = rules.MAZE
+	for (y in 0..H) {
+		for (x in 0..W) {
+			var i = y * W + x
+			var name = "empty"
+			if (maze.solid[i] == 1) {
+				name = "wall"
+			} else if (maze.solid[i] == 2) {
+				name = "door"
+			} else if (g.dots[i] == 1) {
+				name = "dot"
+			} else if (g.dots[i] == 2 && blink) {
+				name = "pellet"
+			}
+			ui.putSprite(c, "board", x * CELL_COLUMNS, y, name)
+		}
+	}
 }
 
 # Where an actor is, `f` of the way (0 to 1) from where it was to where it is:
 # the column and row, which may be fractions.
 fn spot(px, py, x, y, f) {
-    var fromX = px
-    var fromY = py
-    if (math.abs(x - px) > 1 || math.abs(y - py) > 1) { fromX = x; fromY = y }    # through the tunnel
-    return [(fromX + (x - fromX) * f) * CELL_COLUMNS, fromY + (y - fromY) * f]
+	var fromX = px
+	var fromY = py
+	if (math.abs(x - px) > 1 || math.abs(y - py) > 1) { fromX = x; fromY = y }    # through the tunnel
+	return [(fromX + (x - fromX) * f) * CELL_COLUMNS, fromY + (y - fromY) * f]
 }
 
 # Pacman and the ghosts, `f` of the way from where they were.
 fn drawActors(c, g, f) {
-    ui.clearLayer(c, "actors")
-    var p = g.pac
-    var open = (p.mouth + (f < 0.5 ? 1 : 0)) % 2 == 1
-    var at = spot(p.px, p.py, p.x, p.y, f)
-    ui.putSprite(c, "actors", at[0], at[1], open ? "pac${p.dir}" : "pac")
-    for (gh in g.ghosts) {
-        var name = "ghost${gh.id}"
-        if (gh.state == "eaten") {
-            name = "eyes"
-        } else if (gh.scared) {
-            name = scaredName(g)
-        }
-        var where = spot(gh.px, gh.py, gh.x, gh.y, f)
-        ui.putSprite(c, "actors", where[0], where[1], name)
-    }
+	ui.clearLayer(c, "actors")
+	var p = g.pac
+	var open = (p.mouth + (f < 0.5 ? 1 : 0)) % 2 == 1
+	var at = spot(p.px, p.py, p.x, p.y, f)
+	ui.putSprite(c, "actors", at[0], at[1], open ? "pac${p.dir}" : "pac")
+	for (gh in g.ghosts) {
+		var name = "ghost${gh.id}"
+		if (gh.state == "eaten") {
+			name = "eyes"
+		} else if (gh.scared) {
+			name = scaredName(g)
+		}
+		var where = spot(gh.px, gh.py, gh.x, gh.y, f)
+		ui.putSprite(c, "actors", where[0], where[1], name)
+	}
 }
 
 fn lives(g) {
-    var out = []
-    for (i in 0..g.lives) { push(out, "@") }
-    return join(out, " ")
+	var out = []
+	for (i in 0..g.lives) { push(out, "@") }
+	return join(out, " ")
 }
 
 fn drawStats(c, g, high) {
-    ui.clearLayer(c, "stats")
-    ui.put(c, "stats", LEFT_X + 1, 4, "${g.score}", {bold: true})
-    ui.put(c, "stats", LEFT_X + 1, 7, "${g.level}", {bold: true})
-    ui.put(c, "stats", LEFT_X + 1, 10, lives(g), {bold: true, fg: 226})
-    ui.put(c, "stats", LEFT_X + 1, 13, "${math.max(high, g.score)}", {bold: true})
-    var line = ""
-    if (g.over) {
-        line = "GAME OVER"
-    } else if (g.ready > 0) {
-        line = "READY!"
-    } else if (g.scared > 0) {
-        line = "frightened  ${g.scared}"
-    } else {
-        line = g.mode
-    }
-    ui.put(c, "stats", BOARD_X + (W * 2 + 2 - width(line)) / 2, STATUS_ROW, line, {dim: true})
+	ui.clearLayer(c, "stats")
+	ui.put(c, "stats", LEFT_X + 1, 4, "${g.score}", {bold: true})
+	ui.put(c, "stats", LEFT_X + 1, 7, "${g.level}", {bold: true})
+	ui.put(c, "stats", LEFT_X + 1, 10, lives(g), {bold: true, fg: 226})
+	ui.put(c, "stats", LEFT_X + 1, 13, "${math.max(high, g.score)}", {bold: true})
+	var line = ""
+	if (g.over) {
+		line = "GAME OVER"
+	} else if (g.ready > 0) {
+		line = "READY!"
+	} else if (g.scared > 0) {
+		line = "frightened  ${g.scared}"
+	} else {
+		line = g.mode
+	}
+	ui.put(c, "stats", BOARD_X + (W * 2 + 2 - width(line)) / 2, STATUS_ROW, line, {dim: true})
 }
 
 # Everything that stays: frames, titles, the keys.
 fn drawStatic(c) {
-    ui.clearLayer(c, "static")
-    ui.put(c, "static", BOARD_X, 0, "P A C M A N", {bold: true})
-    ui.frame(c, "static", {x: BOARD_X, y: BOARD_Y, width: W * 2 + 2, height: H + 2})
-    ui.put(c, "static", LEFT_X + 1, 3, "SCORE", {dim: true})
-    ui.put(c, "static", LEFT_X + 1, 6, "LEVEL", {dim: true})
-    ui.put(c, "static", LEFT_X + 1, 9, "LIVES", {dim: true})
-    ui.put(c, "static", LEFT_X + 1, 12, "BEST", {dim: true})
-    var hints = ["arrows  steer", "w a s d  steer", "h j k l  steer", "p  pause", "q or Esc  quit"]
-    for (i in 0..len(hints)) {
-        ui.put(c, "static", HINT_X, 3 + i, hints[i], {dim: true})
-    }
+	ui.clearLayer(c, "static")
+	ui.put(c, "static", BOARD_X, 0, "P A C M A N", {bold: true})
+	ui.frame(c, "static", {x: BOARD_X, y: BOARD_Y, width: W * 2 + 2, height: H + 2})
+	ui.put(c, "static", LEFT_X + 1, 3, "SCORE", {dim: true})
+	ui.put(c, "static", LEFT_X + 1, 6, "LEVEL", {dim: true})
+	ui.put(c, "static", LEFT_X + 1, 9, "LIVES", {dim: true})
+	ui.put(c, "static", LEFT_X + 1, 12, "BEST", {dim: true})
+	var hints = ["arrows  steer", "w a s d  steer", "h j k l  steer", "p  pause", "q or Esc  quit"]
+	for (i in 0..len(hints)) {
+		ui.put(c, "static", HINT_X, 3 + i, hints[i], {dim: true})
+	}
 }
 
 # A message in a box over the board; null takes it away.
 fn message(c, lines) {
-    ui.clearLayer(c, "popup")
-    if (lines == null) { return }
-    var inner = 20
-    var rect = {x: BOARD_X + 9, y: BOARD_Y + 7, width: inner + 2, height: len(lines) + 2}
-    ui.fill(c, "popup", " ", {}, rect)
-    ui.frame(c, "popup", rect)
-    for (i in 0..len(lines)) {
-        ui.put(c, "popup", rect.x + 1 + (inner - width(lines[i])) / 2, rect.y + 1 + i, lines[i])
-    }
+	ui.clearLayer(c, "popup")
+	if (lines == null) { return }
+	var inner = 20
+	var rect = {x: BOARD_X + 9, y: BOARD_Y + 7, width: inner + 2, height: len(lines) + 2}
+	ui.fill(c, "popup", " ", {}, rect)
+	ui.frame(c, "popup", rect)
+	for (i in 0..len(lines)) {
+		ui.put(c, "popup", rect.x + 1 + (inner - width(lines[i])) / 2, rect.y + 1 + i, lines[i])
+	}
 }
 
 fn tooSmall(size) {
-    return size.columns < MIN_COLUMNS || size.rows < MIN_ROWS
+	return size.columns < MIN_COLUMNS || size.rows < MIN_ROWS
 }
 
 # ---------------------------------------------------------------- playing
 
 # The way a key steers: 0 up, 1 left, 2 down, 3 right; or null.
 fn keyDir(key) {
-    if (key == "up" || key == "w" || key == "k") { return 0 }
-    if (key == "left" || key == "a" || key == "h") { return 1 }
-    if (key == "down" || key == "s" || key == "j") { return 2 }
-    if (key == "right" || key == "d" || key == "l") { return 3 }
-    return null
+	if (key == "up" || key == "w" || key == "k") { return 0 }
+	if (key == "left" || key == "a" || key == "h") { return 1 }
+	if (key == "down" || key == "s" || key == "j") { return 2 }
+	if (key == "right" || key == "d" || key == "l") { return 3 }
+	return null
 }
 
 # The game on a screen: keys and ticks come from ui.run. Esc leaves the game
 # itself: the game is the first screen, with no screen behind it; on the pause
 # page it goes back to the game.
 fn play() {
-    var level = ui.level(opts.level)
-    var high = loadHigh()
-    var c = newView(level)
-    var smooth = level == "graphics" && opts.smooth
-    var g = newGame()
-    var mode = "play"           # play, paused or over
-    var small = false
-    var newBest = false
-    var stepAt = time.now()     # when the game last moved, and when it moves next
-    var nextStep = stepAt
-    var delay = 0.0
-    var dirty = true
+	var level = ui.level(opts.level)
+	var high = loadHigh()
+	var c = newView(level)
+	var smooth = level == "graphics" && opts.smooth
+	var g = newGame()
+	var mode = "play"           # play, paused or over
+	var small = false
+	var newBest = false
+	var stepAt = time.now()     # when the game last moved, and when it moves next
+	var nextStep = stepAt
+	var delay = 0.0
+	var dirty = true
 
-    fn finish() {
-        mode = "over"
-        if (g.score > high) {
-            high = g.score
-            newBest = true
-            saveHigh(high)
-        }
-    }
+	fn finish() {
+		mode = "over"
+		if (g.score > high) {
+			high = g.score
+			newBest = true
+			saveHigh(high)
+		}
+	}
 
-    fn step() {
-        rules.tick(g)
-        delay = rules.tickSeconds(g.level)
-        stepAt = time.now()
-        nextStep = stepAt + delay
-        if (g.over) { finish() }
-        if (indexOf(g.events, "die") != null) { sleep(0.6) }
-        dirty = true
-    }
+	fn step() {
+		rules.tick(g)
+		delay = rules.tickSeconds(g.level)
+		stepAt = time.now()
+		nextStep = stepAt + delay
+		if (g.over) { finish() }
+		if (indexOf(g.events, "die") != null) { sleep(0.6) }
+		dirty = true
+	}
 
-    fn shout() {
-        if (mode == "paused") {
-            message(c, ["PAUSED", "", "p or Esc  resume", "q  quit"])
-        } else if (mode == "over") {
-            message(c, ["GAME OVER", "", "score ${g.score}", newBest ? "a new best!" : "", "", "r  again", "q or Esc  quit"])
-        } else {
-            message(c, null)
-        }
-    }
+	fn shout() {
+		if (mode == "paused") {
+			message(c, ["PAUSED", "", "p or Esc  resume", "q  quit"])
+		} else if (mode == "over") {
+			message(c, ["GAME OVER", "", "score ${g.score}", newBest ? "a new best!" : "", "", "r  again", "q or Esc  quit"])
+		} else {
+			message(c, null)
+		}
+	}
 
-    fn draw(full) {
-        small = tooSmall(term.size())
-        ui.clearLayer(c, "small")
-        if (small) {
-            ui.fill(c, "small", " ")
-            ui.put(c, "small", 0, 0, join(ui.wrap("Pacman needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
-            return
-        }
-        if (full) {
-            drawStatic(c)
-            dirty = true
-        }
-        var f = 1.0
-        if (smooth && g.ready == 0 && mode == "play" && delay > 0) {
-            # in quarters: each move of a picture is a command to the terminal
-            f = math.floor(math.min(1.0, (time.now() - stepAt) / delay) * 4) / 4.0
-        }
-        if (dirty) {
-            drawBoard(c, g)
-            drawStats(c, g, high)
-            shout()
-            dirty = false
-        }
-        drawActors(c, g, f)
-    }
+	fn draw(full) {
+		small = tooSmall(term.size())
+		ui.clearLayer(c, "small")
+		if (small) {
+			ui.fill(c, "small", " ")
+			ui.put(c, "small", 0, 0, join(ui.wrap("Pacman needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
+			return
+		}
+		if (full) {
+			drawStatic(c)
+			dirty = true
+		}
+		var f = 1.0
+		if (smooth && g.ready == 0 && mode == "play" && delay > 0) {
+			# in quarters: each move of a picture is a command to the terminal
+			f = math.floor(math.min(1.0, (time.now() - stepAt) / delay) * 4) / 4.0
+		}
+		if (dirty) {
+			drawBoard(c, g)
+			drawStats(c, g, high)
+			shout()
+			dirty = false
+		}
+		drawActors(c, g, f)
+	}
 
-    fn key(name) {
-        dirty = true
-        if (small) { return name == "q" || name == "escape" ? "quit" : null }
-        if (mode == "over") {
-            if (name == "r") {
-                newBest = false
-                g = newGame()
-                mode = "play"
-                stepAt = time.now()
-                nextStep = stepAt
-                delay = 0.0
-            }
-            return name == "q" || name == "escape" ? "quit" : null
-        }
-        if (mode == "paused") {
-            if (name == "p" || name == "escape") {
-                mode = "play"
-                nextStep = time.now() + delay
-                stepAt = time.now()
-            }
-            return name == "q" ? "quit" : null
-        }
-        if (name == "q" || name == "escape") { return "quit" }
-        if (name == "p") {
-            mode = "paused"
-            return null
-        }
-        var d = keyDir(name)
-        if (d != null) { g.pac.want = d }
-        return null
-    }
+	fn key(name) {
+		dirty = true
+		if (small) { return name == "q" || name == "escape" ? "quit" : null }
+		if (mode == "over") {
+			if (name == "r") {
+				newBest = false
+				g = newGame()
+				mode = "play"
+				stepAt = time.now()
+				nextStep = stepAt
+				delay = 0.0
+			}
+			return name == "q" || name == "escape" ? "quit" : null
+		}
+		if (mode == "paused") {
+			if (name == "p" || name == "escape") {
+				mode = "play"
+				nextStep = time.now() + delay
+				stepAt = time.now()
+			}
+			return name == "q" ? "quit" : null
+		}
+		if (name == "q" || name == "escape") { return "quit" }
+		if (name == "p") {
+			mode = "paused"
+			return null
+		}
+		var d = keyDir(name)
+		if (d != null) { g.pac.want = d }
+		return null
+	}
 
-    fn tick() {
-        if (small || mode != "play") { return }
-        if (time.now() >= nextStep) { step() }
-    }
+	fn tick() {
+		if (small || mode != "play") { return }
+		if (time.now() >= nextStep) { step() }
+	}
 
-    ui.run({canvas: c, fps: 60, draw: draw, key: key, tick: tick, text: playText})
+	ui.run({canvas: c, fps: 60, draw: draw, key: key, tick: tick, text: playText})
 }
 
 # One line at a time, for a terminal that cannot place the cursor: each line of
 # input is a list of keys, and each key lets one tick pass.
 fn playText() {
-    var high = loadHigh()
-    var g = newGame()
-    g.ready = 0
-    print("Pacman, a line at a time. Keys: a d w s steer (one step each), . waits, q quits.")
-    while (!g.over) {
-        print(describe(g, high))
-        var line = input("keys> ")
-        if (line == null || line == "q") { break }
-        playKeys(g, line)
-    }
-    print(describe(g, high))
-    if (g.score > high) { saveHigh(g.score) }
+	var high = loadHigh()
+	var g = newGame()
+	g.ready = 0
+	print("Pacman, a line at a time. Keys: a d w s steer (one step each), . waits, q quits.")
+	while (!g.over) {
+		print(describe(g, high))
+		var line = input("keys> ")
+		if (line == null || line == "q") { break }
+		playKeys(g, line)
+	}
+	print(describe(g, high))
+	if (g.score > high) { saveHigh(g.score) }
 }
 
 # ---------------------------------------------------------------- start
 
 if (opts.start < 1 || opts.start > 20) {
-    printErr("pacman: --start is 1 to 20")
-    exit(2)
+	printErr("pacman: --start is 1 to 20")
+	exit(2)
 }
 if (opts.lives < 1 || opts.lives > 9) {
-    printErr("pacman: --lives is 1 to 9")
-    exit(2)
+	printErr("pacman: --lives is 1 to 9")
+	exit(2)
 }
 
 if (opts.demo > 0) {
-    var g = newGame()
-    g.ready = 0
-    var pressed = ai.play(g, opts.demo)
-    print(opts.printKeys ? pressed : describe(g, 0))
-    exit(0)
+	var g = newGame()
+	g.ready = 0
+	var pressed = ai.play(g, opts.demo)
+	print(opts.printKeys ? pressed : describe(g, 0))
+	exit(0)
 }
 if (opts.keys != "") {
-    var g = newGame()
-    g.ready = 0
-    playKeys(g, opts.keys)
-    print(describe(g, 0))
-    exit(0)
+	var g = newGame()
+	g.ready = 0
+	playKeys(g, opts.keys)
+	print(describe(g, 0))
+	exit(0)
 }
 
 play()

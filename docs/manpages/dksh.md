@@ -6,7 +6,7 @@ dksh - a Unix shell with a C-style scripting language
 
     dksh [options] [script [args...]]
     dksh [options] -c source [args...]
-    dksh fmt [--check | --diff] file...
+    dksh fmt [--indent=N] [--check | --diff] file...
     dksh fmt -
 
 # DESCRIPTION
@@ -154,8 +154,8 @@ the `args` list.
 
 # FORMATTING SCRIPTS
 
-`dksh fmt` rewrites scripts in the dksh style: four-space indentation, the
-opening brace on the line of what opens it, one space around binary operators,
+`dksh fmt` rewrites scripts in the dksh style: one tab per level (`--indent=N` writes N spaces
+instead, 1 to 8), the opening brace on the line of what opens it, one space around binary operators,
 no trailing space, at most one blank line in a row. It changes layout only.
 Commands (their words, pipes, redirections, quoting and spacing), strings and
 comments are left as written, and so are your line breaks.
@@ -165,6 +165,9 @@ fmt file...
 
 fmt -
 : Read standard input and write the result to standard output.
+
+--indent=N
+: With `fmt`, indent with N spaces per level (1 to 8) instead of one tab.
 
 --check
 : With `fmt`, change nothing; print the name of each file that would change and

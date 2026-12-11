@@ -13,46 +13,46 @@
 # Move it on with ui.advance and read it with ui.frameOf; ui.run does the
 # moving for the animations in its `animations` list.
 fn uiAnimation(frames, settings = {}) {
-    checkKeys("ui.animation", settings, ["fps", "loop"])
-    if (type(frames) != "array" || len(frames) == 0) {
-        error("ui.animation: the frames are an array with at least one frame")
-    }
-    var fps = settings.fps orelse 8
-    if ((type(fps) != "int" && type(fps) != "float") || fps <= 0) {
-        error("ui.animation: fps is a number above 0")
-    }
-    return {frames: frames, fps: float(fps), loop: settings.loop orelse true, time: 0.0, done: false}
+	checkKeys("ui.animation", settings, ["fps", "loop"])
+	if (type(frames) != "array" || len(frames) == 0) {
+		error("ui.animation: the frames are an array with at least one frame")
+	}
+	var fps = settings.fps orelse 8
+	if ((type(fps) != "int" && type(fps) != "float") || fps <= 0) {
+		error("ui.animation: fps is a number above 0")
+	}
+	return {frames: frames, fps: float(fps), loop: settings.loop orelse true, time: 0.0, done: false}
 }
 
 # ui.advance(animation, seconds): let time pass; gives the animation back.
 fn uiAdvance(a, seconds) {
-    a.time += seconds
-    var length = len(a.frames) / a.fps
-    if (a.loop) {
-        # keep the number small however long it runs
-        while (a.time >= length) { a.time -= length }
-    } else if (a.time >= length) {
-        a.time = length
-        a.done = true
-    }
-    return a
+	a.time += seconds
+	var length = len(a.frames) / a.fps
+	if (a.loop) {
+		# keep the number small however long it runs
+		while (a.time >= length) { a.time -= length }
+	} else if (a.time >= length) {
+		a.time = length
+		a.done = true
+	}
+	return a
 }
 
 # ui.frameOf(animation): the frame to show now.
 fn uiFrameOf(a) {
-    var n = len(a.frames)
-    var i = int(math.floor(a.time * a.fps))
-    return a.frames[math.min(i, n - 1)]
+	var n = len(a.frames)
+	var i = int(math.floor(a.time * a.fps))
+	return a.frames[math.min(i, n - 1)]
 }
 
 var spinning = {text: null, frame: -1}
 
 fn spinnerFrames() {
-    var locale = str(env.LC_ALL orelse env.LC_CTYPE orelse env.LANG orelse "")
-    if (regex("(?i)utf-?8").test(locale)) {
-        return ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-    }
-    return ["|", "/", "-", "\\"]
+	var locale = str(env.LC_ALL orelse env.LC_CTYPE orelse env.LANG orelse "")
+	if (regex("(?i)utf-?8").test(locale)) {
+		return ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+	}
+	return ["|", "/", "-", "\\"]
 }
 
 # ui.spinner(text, {done}): show that something is going on. Call it in the
@@ -62,29 +62,29 @@ fn spinnerFrames() {
 # line. At the text level it writes `text...` once and, when done, `text:
 # done`: no animation, one line each.
 fn uiSpinner(text, settings = {}) {
-    checkKeys("ui.spinner", settings, ["done"])
-    var name = ui.plain(str(text), false)
-    var done = settings.done
-    if (plainly()) {
-        if (done != null && done != false) {
-            print(spinning.text == name ? "${name}: ${done == true ? "done" : ui.plain(str(done), false)}" : name)
-            spinning = {text: null, frame: -1}
-        } else if (spinning.text != name) {
-            print("${name}...")
-            spinning = {text: name, frame: 0}
-        }
-        return
-    }
-    if (done != null && done != false) {
-        var end = done == true ? "" : "  ${ui.plain(str(done), false)}"
-        write("\r✓ ${name}${end}\e[K\n")
-        spinning = {text: null, frame: -1}
-        return
-    }
-    var frames = spinnerFrames()
-    var seconds = time.now() - time.at(0)
-    var frame = int(math.floor(seconds * 10)) % len(frames)
-    if (spinning.text == name && spinning.frame == frame) { return }
-    spinning = {text: name, frame: frame}
-    write("\r${frames[frame]} ${name}\e[K")
+	checkKeys("ui.spinner", settings, ["done"])
+	var name = ui.plain(str(text), false)
+	var done = settings.done
+	if (plainly()) {
+		if (done != null && done != false) {
+			print(spinning.text == name ? "${name}: ${done == true ? "done" : ui.plain(str(done), false)}" : name)
+			spinning = {text: null, frame: -1}
+		} else if (spinning.text != name) {
+			print("${name}...")
+			spinning = {text: name, frame: 0}
+		}
+		return
+	}
+	if (done != null && done != false) {
+		var end = done == true ? "" : "  ${ui.plain(str(done), false)}"
+		write("\r✓ ${name}${end}\e[K\n")
+		spinning = {text: null, frame: -1}
+		return
+	}
+	var frames = spinnerFrames()
+	var seconds = time.now() - time.at(0)
+	var frame = int(math.floor(seconds * 10)) % len(frames)
+	if (spinning.text == name && spinning.frame == frame) { return }
+	spinning = {text: name, frame: frame}
+	write("\r${frames[frame]} ${name}\e[K")
 }

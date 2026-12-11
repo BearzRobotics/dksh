@@ -2,10 +2,10 @@ var n = 7
 if (n < 5) { print("small") } else if (n < 10) { print("medium") } else { print("large") }
 var i = 0
 while (i < 10) {
-    i += 1
-    if (i == 3) { continue }
-    if (i == 6) { break }
-    write("${i} ")
+	i += 1
+	if (i == 3) { continue }
+	if (i == 6) { break }
+	write("${i} ")
 }
 print()
 for (var j = 0; j < 3; j++) { write("j${j} ") }

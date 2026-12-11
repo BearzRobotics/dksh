@@ -9,7 +9,7 @@ dksh \- a Unix shell with a C\-style scripting language
 [\fIoptions\fR] \fB\-c\fR \fIsource\fR [\fIargs\fR...]
 .br
 .B dksh fmt
-[\fB\-\-check\fR | \fB\-\-diff\fR] \fIfile\fR...
+[\fB\-\-indent=\fIN\fR] [\fB\-\-check\fR | \fB\-\-diff\fR] \fIfile\fR...
 .br
 .B dksh fmt \-
 .SH DESCRIPTION
@@ -116,13 +116,16 @@ dksh \-x deploy.dksh 2> t.log  # record what ran
 .fi
 .SH FORMATTING SCRIPTS
 .PP
-\fBdksh fmt\fR rewrites scripts in the dksh style: four\-space indentation, the opening brace on the line of what opens it, one space around binary operators, no trailing space, at most one blank line in a row. It changes layout only. Commands (their words, pipes, redirections, quoting and spacing), strings and comments are left as written, and so are your line breaks.
+\fBdksh fmt\fR rewrites scripts in the dksh style: one tab per level (\fB\-\-indent=\fIN\fR writes N spaces instead, 1 to 8), the opening brace on the line of what opens it, one space around binary operators, no trailing space, at most one blank line in a row. It changes layout only. Commands (their words, pipes, redirections, quoting and spacing), strings and comments are left as written, and so are your line breaks.
 .TP
 \fBfmt\fR \fIfile\fR...
 Rewrite each file in place. Prints nothing.
 .TP
 \fBfmt \-\fR
 Read standard input and write the result to standard output.
+.TP
+\fB\-\-indent=\fIN\fR
+With fmt, indent with N spaces per level (1 to 8) instead of one tab.
 .TP
 \fB\-\-check\fR
 With fmt, change nothing; print the name of each file that would change and exit 1 if there is one.

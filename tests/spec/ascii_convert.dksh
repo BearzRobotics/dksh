@@ -32,18 +32,18 @@ fn next(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed / 655
 var pieces = ["a", "Z", " ", "\n", "\\", "u", "{", "}", "&", "é", "日", "😀", "ß", "\u{a0}", "\u{301}", "\u{10ffff}", "\u{7f}", "\u{80}", fromAscii('\xff'), fromAscii('\xc3'), fromAscii('\xe2\x82')]
 var bad_rounds = 0
 for (round in 0..2000) {
-    var s = ""
-    for (k in 0..next(12)) { s += pieces[next(len(pieces))] }
-    if (fromAscii(toAscii(s, {mode: "escape"})) != s) { bad_rounds += 1 }
-    if (!isAscii(toAscii(s))) { bad_rounds += 1 }
-    if (!isAscii(toAscii(s, {mode: "escape"}))) { bad_rounds += 1 }
-    if (isAscii(s) && toAscii(s) != s && !("\\" in s)) { bad_rounds += 1 }
+	var s = ""
+	for (k in 0..next(12)) { s += pieces[next(len(pieces))] }
+	if (fromAscii(toAscii(s, {mode: "escape"})) != s) { bad_rounds += 1 }
+	if (!isAscii(toAscii(s))) { bad_rounds += 1 }
+	if (!isAscii(toAscii(s, {mode: "escape"}))) { bad_rounds += 1 }
+	if (isAscii(s) && toAscii(s) != s && !("\\" in s)) { bad_rounds += 1 }
 }
 print("round trip failures:", bad_rounds)
 
 # errors
 fn oops(f) {
-    try { f() } catch (e) { print(e) }
+	try { f() } catch (e) { print(e) }
 }
 oops(() => toAscii("ab\ncé", {mode: "strict"}))
 oops(() => toAscii(fromAscii('a\xffb'), {mode: "strict"}))

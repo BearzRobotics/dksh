@@ -1,11 +1,11 @@
 # Pins how names are found: scopes, shadowing, closures and late declarations.
 var x = "outer"
 if (true) {
-    print(x)
-    var x = "inner"
-    print(x)
-    x = "changed"
-    print(x)
+	print(x)
+	var x = "inner"
+	print(x)
+	x = "changed"
+	print(x)
 }
 print(x)
 
@@ -17,10 +17,10 @@ print(n)
 
 # A closure made before a declaration in its block sees it once it exists.
 if (true) {
-    var read = () => x
-    print(read())
-    var x = "later"
-    print(read())
+	var read = () => x
+	print(read())
+	var x = "later"
+	print(read())
 }
 
 # Closures capture by reference.
@@ -39,9 +39,9 @@ print(collect(map(made, f => f())))
 var header = []
 var body = []
 for (var j = 0; j < 3; j++) {
-    var k = j * 10
-    push(header, () => j)
-    push(body, () => k)
+	var k = j * 10
+	push(header, () => j)
+	push(body, () => k)
 }
 print(map(header, f => f()))
 print(map(body, f => f()))
@@ -49,7 +49,7 @@ print(map(body, f => f()))
 # Closures in a block without declarations of its own.
 var blocks = []
 for (var t = 0; t < 3; t++) {
-    if (true) { push(blocks, () => t) }
+	if (true) { push(blocks, () => t) }
 }
 print(map(blocks, f => f()))
 
@@ -57,8 +57,8 @@ print(map(blocks, f => f()))
 print(early(1))
 fn early(a) { return a + 1 }
 if (true) {
-    print(inner())
-    fn inner() { return "hoisted" }
+	print(inner())
+	fn inner() { return "hoisted" }
 }
 
 # A function uses a global declared after it.
@@ -78,20 +78,20 @@ print(rest(1), rest(1, 2, 3))
 
 # More names in one scope than a small table holds.
 fn many() {
-    var a1 = 1; var a2 = 2; var a3 = 3; var a4 = 4; var a5 = 5; var a6 = 6
-    var a7 = 7; var a8 = 8; var a9 = 9; var b1 = 10; var b2 = 11; var b3 = 12
-    var b4 = 13; var b5 = 14; var b6 = 15; var b7 = 16; var b8 = 17; var b9 = 18
-    var sum = () => a1+a2+a3+a4+a5+a6+a7+a8+a9+b1+b2+b3+b4+b5+b6+b7+b8+b9
-    a1 = 100
-    b9 = 1000
-    return sum()
+	var a1 = 1; var a2 = 2; var a3 = 3; var a4 = 4; var a5 = 5; var a6 = 6
+	var a7 = 7; var a8 = 8; var a9 = 9; var b1 = 10; var b2 = 11; var b3 = 12
+	var b4 = 13; var b5 = 14; var b6 = 15; var b7 = 16; var b8 = 17; var b9 = 18
+	var sum = () => a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + b1 + b2 + b3 + b4 + b5 + b6 + b7 + b8 + b9
+	a1 = 100
+	b9 = 1000
+	return sum()
 }
 print(many())
 
 # The same name twice in one scope is an error when it runs.
 try { var d = 1; var d = 2 } catch (e) { print(e.message) }
 try {
-    for (q in [1]) { var q = 2 }
+	for (q in [1]) { var q = 2 }
 } catch (e) { print(e.message) }
 fn twice(p) { var p = 2 }
 try { twice(1) } catch (e) { print(e.message) }
@@ -102,13 +102,13 @@ print(fixed)   # assigning to it is found before anything runs: see const_assign
 
 # Methods, self and super.
 class Base {
-    var count = 0
-    fn bump(by) { self.count += by; return self.count }
-    fn who() { return "base" }
+	var count = 0
+	fn bump(by) { self.count += by; return self.count }
+	fn who() { return "base" }
 }
 class Child extends Base {
-    fn who() { return "child of " + super.who() }
-    fn later() { return () => self.count }
+	fn who() { return "child of " + super.who() }
+	fn later() { return () => self.count }
 }
 var c = Child()
 c.bump(2)
@@ -127,19 +127,19 @@ try { c.bump() } catch (e) { print(e.message) }
 
 # Producers keep their own scope between items.
 fn counter(limit) {
-    var seen = 0
-    for (i in 0..limit) {
-        if (i % 2 == 0) { var half = i / 2; seen += 1; yield [half, seen] }
-    }
+	var seen = 0
+	for (i in 0..limit) {
+		if (i % 2 == 0) { var half = i / 2; seen += 1; yield [half, seen] }
+	}
 }
 for (pair in counter(6)) { print(pair) }
 
 # defer reads names as they are when it runs.
 fn deferred() {
-    var state = "start"
-    defer print("deferred:", state)
-    state = "end"
-    if (true) { defer print("inner:", state); state = "inner end" }
+	var state = "start"
+	defer print("deferred:", state)
+	state = "end"
+	if (true) { defer print("inner:", state); state = "inner end" }
 }
 deferred()
 
@@ -148,8 +148,8 @@ var [u, v] = [1, 2]
 switch (u) { 1 => { var u = "arm"; print(u, v) }, else => {} }
 print(u)
 outer: for (a in 0..3) {
-    for (b in 0..3) { if (b > a) { continue :outer } if (a == 2) { break :outer } }
-    print("row", a)
+	for (b in 0..3) { if (b > a) { continue :outer } if (a == 2) { break :outer } }
+	print("row", a)
 }
 try { error("boom") } catch (x) { print(x.message) }
 print(x)

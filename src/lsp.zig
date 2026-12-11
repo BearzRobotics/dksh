@@ -890,11 +890,11 @@ fn symbols(d: *const Document) Value {
 }
 
 /// `textDocument/formatting`: one edit that replaces the whole document with
-/// what `dksh fmt` writes, or none when it is formatted already or does not parse.
-fn formatting(d: *const Document) Value {
+/// what `dksh fmt` writes (with `width` spaces per level, or tabs when it is 0), or none when it is formatted already or does not parse.
+fn formatting(d: *const Document, width: u8) Value {
     const list = List.init();
     const name = source.get(d.file).name;
-    const result = @import("fmt.zig").format(name, d.text) catch return list.val();
+    const result = @import("fmt.zig").formatWith(name, d.text, width) catch return list.val();
     if (std.mem.eql(u8, result, d.text)) return list.val();
     // The end of the document, in UTF-16 units as announced: the last line and its length.
     var line: usize = 0;
@@ -1107,7 +1107,16 @@ fn handle(body: []const u8) ?u8 {
             reply(request, .null_);
             return null;
         };
-        reply(request, formatting(d));
+        // The editor's own setting decides: spaces when it asks for spaces (its tab size, 1 to 8), else a tab.
+        var width: u8 = 0;
+        const options = field(params, "options");
+        if (field(options, "insertSpaces")) |sp| {
+            if (sp == .bool_ and sp.bool_) {
+                const ts = field(options, "tabSize");
+                width = if (ts != null and ts.? == .int) @intCast(std.math.clamp(ts.?.int, 1, 8)) else 4;
+            }
+        }
+        reply(request, formatting(d, width));
         return null;
     }
 

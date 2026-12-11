@@ -9,7 +9,7 @@ and, as far as the script goes, in Neovim.
 | `ftdetect/dksh.vim` | `*.dksh` files, and any file whose first line names dksh (`#!/usr/bin/dksh`, `#!/usr/bin/env dksh`, `#!/usr/bin/env -S dksh ...`) |
 | `syntax/dksh.vim` | highlighting, see below |
 | `indent/dksh.vim` | indents after `{`, `(`, `[` and a trailing `\`, dedents a line that starts with a closer |
-| `ftplugin/dksh.vim` | `#` comments (`gcc` plugins and `gq` use them), `gf` on `import "./name"` opens `name.dksh`, four spaces |
+| `ftplugin/dksh.vim` | `#` comments (`gcc` plugins and `gq` use them), `gf` on `import "./name"` opens `name.dksh`, tabs (four columns wide) |
 
 `zig build` installs them to `PREFIX/share/vim/vimfiles/`.
 

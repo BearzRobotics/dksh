@@ -7,52 +7,52 @@ var mask = 0xAF | 0b1010 ^ 0o17
 enum State { running, stopped }
 
 class DiskFull extends Error {
-    var need = 0
-    fn init(need) { super.init("disk full"); self.need = need }
+	var need = 0
+	fn init(need) { super.init("disk full"); self.need = need }
 }
 
 pub fn big(dir, ...rest) {
-    defer rm -rf $tmp
-    ls -l $dir |> where(.size > limit) |> sortBy(.size)
-    echo "found ${len(rest)} in $dir" 'literal $x' a#b
-    var out = $(git log --oneline | head -n 3)
-    outer: for (i in 0..10) {
-        if (i > 2) { continue :outer }
-        yield i
-    }
+	defer rm -rf $tmp
+	ls -l $dir |> where(.size > limit) |> sortBy(.size)
+	echo "found ${len(rest)} in $dir" 'literal $x' a#b
+	var out = $(git log --oneline | head -n 3)
+	outer: for (i in 0..10) {
+		if (i > 2) { continue :outer }
+		yield i
+	}
 }
 
 var msg = switch (State.running) {
-    .running => "up",
-    else => """
+	.running => "up",
+	else => """
         down
         """,
 }
 
 try {
-    make install && echo ok || echo failed
+	make install && echo ok || echo failed
 } catch (e: CommandError) {
-    print(e.status orelse 1)
+	print(e.status orelse 1)
 }
 
 test "adds" {
-    assert(1 + 1 == 2)
+	assert(1 + 1 == 2)
 }
 
 # More of the language, so every keyword and form is in this sample.
 fn tail_demo(xs) {
-    var n = 0
-    var lines = @(ls)
-    while (n < len(xs)) {
-        n++
-        if (xs[n] == null) { break }
-    }
-    try {
-        var out = subshell { return true }
-    } catch (e) {
-        print(false)
-    } finally {
-        print("done")
-    }
-    return n
+	var n = 0
+	var lines = @(ls)
+	while (n < len(xs)) {
+		n++
+		if (xs[n] == null) { break }
+	}
+	try {
+		var out = subshell { return true }
+	} catch (e) {
+		print(false)
+	} finally {
+		print("done")
+	}
+	return n
 }

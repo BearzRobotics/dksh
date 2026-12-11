@@ -1,7 +1,7 @@
 # Records given to a command act on exactly the files they name.
 var dir = $(mktemp -d)
 defer { cd /
-rm -rf $dir }
+	rm -rf $dir }
 cd $dir
 env.XDG_DATA_DIRS = dir
 env.XDG_DATA_HOME = dir

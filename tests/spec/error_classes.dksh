@@ -11,28 +11,28 @@ try { readLines("/nonexistent/x") } catch (e: FileError) { print(type(e), e.path
 
 class NotFound extends Error { }
 class BadPort extends Error {
-    var port = 0
-    fn init(port) {
-        super.init("bad port ${port}")
-        self.port = port
-    }
+	var port = 0
+	fn init(port) {
+		super.init("bad port ${port}")
+		self.port = port
+	}
 }
 fn pick(n) {
-    try {
-        switch (n) {
-            0 => { error(NotFound("nothing there")) }
-            1 => { error(BadPort(99999)) }
-            2 => { false }
-            3 => { error("text") }
-            else => { error(NotFound()) }
-        }
-    } catch (e: NotFound) {
-        print("not found:", e.message)
-    } catch (e: BadPort) {
-        print("port", e.port, e.message)
-    } catch (e: CommandError) {
-        print("command", e.status)
-    }
+	try {
+		switch (n) {
+			0 => { error(NotFound("nothing there")) }
+			1 => { error(BadPort(99999)) }
+			2 => { false }
+			3 => { error("text") }
+			else => { error(NotFound()) }
+		}
+	} catch (e: NotFound) {
+		print("not found:", e.message)
+	} catch (e: BadPort) {
+		print("port", e.port, e.message)
+	} catch (e: CommandError) {
+		print("command", e.status)
+	}
 }
 for (i in 0..3) { pick(i) }
 try { pick(3) } catch (e: Error) { print("passed on:", e.message, isInstance(e, Error)) }
@@ -40,13 +40,13 @@ pick(4)
 
 # finally runs even when no catch matches
 try {
-    try { error("x") } catch (e: FileError) { print("wrong") } finally { print("finally") }
+	try { error("x") } catch (e: FileError) { print("wrong") } finally { print("finally") }
 } catch (e) { print("then", e.message) }
 
 # raising a caught error again keeps where it came from
 fn inner() { error(BadPort(1)) }
 try {
-    try { inner() } catch (e) { e.message = "changed"; error(e) }
+	try { inner() } catch (e) { e.message = "changed"; error(e) }
 } catch (e) { print(e.message, e.line, len(e.stack), e.stack[0].function) }
 
 # a fresh raise is located at the raise
@@ -57,7 +57,7 @@ try { error(saved) } catch (e) { print(e.line, e == saved) }
 class Point { }
 try { error(Point()) } catch (e) { print(e.message) }
 try {
-    try { error("y") } catch (e: Point) { print("wrong") }
+	try { error("y") } catch (e: Point) { print("wrong") }
 } catch (e) { print(e.message) }
 try { keys(readFile("/nonexistent/x")) } catch (e) { print(e) }
 error(CommandError("gave up", 3))

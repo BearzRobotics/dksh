@@ -7,22 +7,22 @@
 # characters on the layer, with the title in its top edge. The inside is left
 # as it is.
 fn uiFrame(canvas, layer, rect, title = "", style = {}) {
-    if (rect.width < 2 || rect.height < 2) { return }
-    var x = rect.x
-    var y = rect.y
-    var inner = rect.width - 2
-    var last = rect.y + rect.height - 1
-    ui.put(canvas, layer, x, y, "┌", style)
-    ui.fill(canvas, layer, "─", style, {x: x + 1, y: y, width: inner, height: 1})
-    ui.put(canvas, layer, x + inner + 1, y, "┐", style)
-    ui.fill(canvas, layer, "│", style, {x: x, y: y + 1, width: 1, height: rect.height - 2})
-    ui.fill(canvas, layer, "│", style, {x: x + inner + 1, y: y + 1, width: 1, height: rect.height - 2})
-    ui.put(canvas, layer, x, last, "└", style)
-    ui.fill(canvas, layer, "─", style, {x: x + 1, y: last, width: inner, height: 1})
-    ui.put(canvas, layer, x + inner + 1, last, "┘", style)
-    var shown = ui.plain(str(title), false)
-    if (shown != "" && inner >= 4) {
-        while (width(shown) > inner - 3) { shown = shown[0..len(shown) - 1] }
-        ui.put(canvas, layer, x + 2, y, " ${shown} ", style)
-    }
+	if (rect.width < 2 || rect.height < 2) { return }
+	var x = rect.x
+	var y = rect.y
+	var inner = rect.width - 2
+	var last = rect.y + rect.height - 1
+	ui.put(canvas, layer, x, y, "┌", style)
+	ui.fill(canvas, layer, "─", style, {x: x + 1, y: y, width: inner, height: 1})
+	ui.put(canvas, layer, x + inner + 1, y, "┐", style)
+	ui.fill(canvas, layer, "│", style, {x: x, y: y + 1, width: 1, height: rect.height - 2})
+	ui.fill(canvas, layer, "│", style, {x: x + inner + 1, y: y + 1, width: 1, height: rect.height - 2})
+	ui.put(canvas, layer, x, last, "└", style)
+	ui.fill(canvas, layer, "─", style, {x: x + 1, y: last, width: inner, height: 1})
+	ui.put(canvas, layer, x + inner + 1, last, "┘", style)
+	var shown = ui.plain(str(title), false)
+	if (shown != "" && inner >= 4) {
+		while (width(shown) > inner - 3) { shown = shown[0..len(shown) - 1] }
+		ui.put(canvas, layer, x + 2, y, " ${shown} ", style)
+	}
 }

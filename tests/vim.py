@@ -435,8 +435,8 @@ with tempfile.TemporaryDirectory() as work:
         ft = got.get(name, ["?"])[0]
         check(f"filetype of {name} is {want}", ft == want, ft)
     o = got.get("a.dksh", [])
-    check("the filetype plugin sets commentstring, suffixesadd and four spaces",
-          len(o) == 4 and o[1] == "# %s" and o[2] == ".dksh" and o[3] == "et4", o)
+    check("the filetype plugin sets commentstring, suffixesadd and tabs",
+          len(o) == 4 and o[1] == "# %s" and o[2] == ".dksh" and o[3] == "noet0", o)
 
 
 # ------------------------------------------------------------ indent

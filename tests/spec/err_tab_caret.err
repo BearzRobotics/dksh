@@ -1,0 +1,6 @@
+error[E0001]: undefined variable `missing`
+ --> err_tab_caret.dksh:4:15
+  |
+4 |         var x = 1 + missing
+  |                     ^^^^^^^
+more: dksh --explain E0001

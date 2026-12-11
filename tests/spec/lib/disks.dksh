@@ -2,7 +2,7 @@ pub const version = "1.0"
 var private = "not exported"
 pub fn listDevices() { return ["sda", "sdb"] }
 pub class Device {
-    var name = ""
-    fn init(n) { self.name = n }
+	var name = ""
+	fn init(n) { self.name = n }
 }
 print("module loaded once")

@@ -8,17 +8,17 @@ fn natural() { var i = 0; while (true) { print("make", i); yield i; i++ } }
 var odd = natural() |> where(n => n % 2 == 1) |> map(n => n * 10)
 print("nothing made yet")
 for (x in odd) {
-    print("got", x)
-    if (x == 30) { break }
+	print("got", x)
+	if (x == 30) { break }
 }
 print(map([1, 2], x => x + 1), collect([1, 2]))
 
 # stopping early runs finally; catch does not see it
 fn guarded() {
-    try {
-        try { yield 1; yield 2 } catch (e) { print("not here") }
-    } finally { print("cleanup") }
-    print("not reached when stopped")
+	try {
+		try { yield 1; yield 2 } catch (e) { print("not here") }
+	} finally { print("cleanup") }
+	print("not reached when stopped")
 }
 for (x in guarded()) { break }
 fn firstOf() { for (x in guarded()) { return x + 100 } }
@@ -27,13 +27,13 @@ try { for (x in guarded()) { error("consumer failed") } } catch (e) { print(e.me
 
 # nested, recursive and method producers
 class Tree {
-    var v = 0
-    var kids = []
-    fn init(v, kids) { self.v = v; self.kids = kids }
-    fn walk() {
-        yield self.v
-        for (k in self.kids) { for (x in k.walk()) { yield x } }
-    }
+	var v = 0
+	var kids = []
+	fn init(v, kids) { self.v = v; self.kids = kids }
+	fn walk() {
+		yield self.v
+		for (k in self.kids) { for (x in k.walk()) { yield x } }
+	}
 }
 print(collect(Tree(1, [Tree(2, [Tree(3, [])]), Tree(4, [])]).walk()))
 for (a in count(2)) { for (b in count(2)) { print(a, b) } }
@@ -90,16 +90,16 @@ try { trap("INT", fn(sig) { yield 1 }) } catch (e) { print(e.message) }
 
 # producers around forked parts
 fn shells() {
-    yield $(echo from-capture)
-    subshell { for (x in count(2)) { print("child", x) } }
-    echo piped | cat
-    yield "after"
+	yield $(echo from-capture)
+	subshell { for (x in count(2)) { print("child", x) } }
+	echo piped | cat
+	yield "after"
 }
 for (x in shells()) { print(x) }
 for (x in count(2)) {
-    subshell { exit(0) }
-    var inner = $(echo $x)
-    print("parent", inner)
+	subshell { exit(0) }
+	var inner = $(echo $x)
+	print("parent", inner)
 }
 
 # exit inside a loop still cleans the producer up

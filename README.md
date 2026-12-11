@@ -109,7 +109,7 @@ b.installArtifact(dksh.artifact("dksh"));
   run by `dksh --test`.
 - Scripts whose `#!` line names another interpreter (bash, sh, python) run under it.
 - A formatter (`dksh fmt script.dksh`: layout only, your commands, strings and
-  comments stay as written; `--check` for CI, `--diff`; in Vim, `setlocal
+  comments stay as written; a tab per level, or `--indent=N` for spaces; `--check` for CI, `--diff`; in Vim, `setlocal
   formatprg=dksh\ fmt\ -`), described in [docs/style.md](docs/style.md).
 - A built-in language server (`dksh --lsp`), Vim and Neovim syntax, indent and
   filetype files, a tree-sitter grammar for Neovim, an extension for VS Code and its

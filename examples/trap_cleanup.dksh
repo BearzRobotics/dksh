@@ -3,8 +3,8 @@
 
 var tmp = $(mktemp)
 trap("EXIT", fn(sig) {
-    rm -f $tmp
-    print("cleaned up")
+	rm -f $tmp
+	print("cleaned up")
 })
 
 echo "working" > $tmp

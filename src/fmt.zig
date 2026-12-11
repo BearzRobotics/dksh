@@ -4,7 +4,7 @@
 //! It changes layout and nothing else. Commands (the lines the shell reads as
 //! words, pipes and redirections) are the user's text and stay exactly as
 //! written; so do strings and comments. What the formatter sets is the
-//! indentation (four spaces per level), the space between the tokens of an
+//! indentation (a tab per level, or N spaces with `--indent=N`), the space between the tokens of an
 //! expression, where a `{` goes (on the line of what opens it), blank lines
 //! and trailing space. It never joins or splits lines otherwise: a trailing
 //! comma and a line break the author chose stay.
@@ -25,11 +25,12 @@ const source = @import("source.zig");
 const sys = @import("sys.zig");
 
 pub const usage =
-    \\usage: dksh fmt [--check | --diff] FILE...
+    \\usage: dksh fmt [--indent=N] [--check | --diff] FILE...
     \\       dksh fmt -            read standard input, write the result to standard output
     \\
     \\Layout only: indentation, spacing, blank lines. Commands, strings and
-    \\comments are left as written.
+    \\comments are left as written. Indentation is one tab per level.
+    \\  --indent=N use N spaces (1 to 8) per level instead of a tab
     \\  FILE...    rewrite each file in place (nothing is printed)
     \\  --check    change nothing; name the files that would change; exit 1 if any
     \\  --diff     change nothing; print what would change as a unified diff
@@ -354,8 +355,11 @@ const Out = struct {
         o.line += 1;
     }
 
-    fn indent(o: *Out, level: usize) void {
-        for (0..level) |_| o.put("    ");
+    /// One tab per level, or `width` spaces when it is not 0.
+    fn indent(o: *Out, level: usize, width: u8) void {
+        for (0..level) |_| {
+            if (width == 0) o.put("\t") else for (0..width) |_| o.put(" ");
+        }
     }
 };
 
@@ -381,7 +385,7 @@ fn closer(l: *const Layout, t: Tok) bool {
     return l.is(t, ")") or l.is(t, "]") or l.is(t, "}");
 }
 
-fn layout(src: []const u8, toks: []Tok) []const u8 {
+fn layout(src: []const u8, toks: []Tok, width: u8) []const u8 {
     const l: Layout = .{ .src = src, .toks = toks };
     var out: Out = .{};
     var frames: std.ArrayList(Frame) = .empty;
@@ -424,7 +428,7 @@ fn layout(src: []const u8, toks: []Tok) []const u8 {
             } else if (l.is(t, "|>") and (frames.items.len == 0 or frames.items[frames.items.len - 1].statement)) {
                 level += 1;
             }
-            out.indent(level);
+            out.indent(level, width);
         } else {
             const top = if (frames.items.len > 0) frames.items[frames.items.len - 1] else null;
             const g: Gap = .{
@@ -539,8 +543,13 @@ fn load(slot: usize, name: []const u8, text: []const u8) u16 {
     return id;
 }
 
-/// The formatted text of `text`. `name` is what errors call the file.
+/// The formatted text of `text`, indented with tabs. `name` is what errors call the file.
 pub fn format(name: []const u8, text: []const u8) Error![]const u8 {
+    return formatWith(name, text, 0);
+}
+
+/// Like `format`, with `width` spaces per level instead of a tab when it is not 0.
+pub fn formatWith(name: []const u8, text: []const u8, width: u8) Error![]const u8 {
     var rec: parser.Record = .{};
     parser.record = &rec;
     const original = parser.parseFile(load(0, name, text));
@@ -550,7 +559,7 @@ pub fn format(name: []const u8, text: []const u8) Error![]const u8 {
     var blocks: std.AutoHashMapUnmanaged(u32, void) = .empty;
     for (rec.blocks.items) |b| blocks.put(mem.gpa, b, {}) catch @panic("out of memory");
     const toks = scan(text, rec.commands.items, &blocks);
-    const result = layout(text, toks);
+    const result = layout(text, toks, width);
 
     const after = parser.parseFile(load(1, name, result)) catch {
         if (unchecked) return result;
@@ -686,6 +695,7 @@ fn unifiedDiff(name: []const u8, old: []const u8, new: []const u8) []const u8 {
 pub fn run(args: []const []const u8) u8 {
     var check = false;
     var diff = false;
+    var width: u8 = 0;
     var stdin = false;
     var files: std.ArrayList([]const u8) = .empty;
     var done = false;
@@ -699,6 +709,13 @@ pub fn run(args: []const []const u8) u8 {
             check = true;
         } else if (!done and std.mem.eql(u8, a, "--diff")) {
             diff = true;
+        } else if (!done and (std.mem.eql(u8, a, "--indent") or std.mem.startsWith(u8, a, "--indent="))) {
+            const text = if (a.len > "--indent=".len) a["--indent=".len..] else "";
+            width = std.fmt.parseInt(u8, text, 10) catch 0;
+            if (width < 1 or width > 8) {
+                sys.write(2, mem.print("dksh fmt: --indent takes a number of spaces from 1 to 8, such as --indent=4, not '{s}'\n  help: without it the formatter indents with one tab per level\n", .{text}));
+                return 2;
+            }
         } else if (!done and std.mem.eql(u8, a, "-")) {
             stdin = true;
         } else if (!done and a.len > 1 and a[0] == '-') {
@@ -724,7 +741,7 @@ pub fn run(args: []const []const u8) u8 {
             sys.write(2, "dksh fmt: cannot read standard input\n");
             return 2;
         };
-        const result = format("<stdin>", text) catch |e| return report(e, "<stdin>");
+        const result = formatWith("<stdin>", text, width) catch |e| return report(e, "<stdin>");
         sys.write(1, result);
         return 0;
     }
@@ -736,7 +753,7 @@ pub fn run(args: []const []const u8) u8 {
             status = 2;
             continue;
         };
-        const result = format(path, text) catch |e| {
+        const result = formatWith(path, text, width) catch |e| {
             const rc = report(e, path);
             if (status == 0 or rc == 2) status = rc;
             continue;
@@ -773,11 +790,32 @@ fn report(e: Error, path: []const u8) u8 {
 // ------------------------------------------------------------------- tests
 
 fn expectFormat(input: []const u8, want: []const u8) !void {
-    const got = try format("<test>", input);
+    // the expectations below are written with four spaces per level
+    const got = try formatWith("<test>", input, 4);
     try std.testing.expectEqualStrings(want, got);
     // formatting twice changes nothing more
-    const again = try format("<test>", got);
+    const again = try formatWith("<test>", got, 4);
     try std.testing.expectEqualStrings(got, again);
+    // and the tab form is the same text with each four spaces at a line start a tab
+    const tabs = try format("<test>", input);
+    try std.testing.expectEqualStrings(tabs, try format("<test>", tabs));
+    try std.testing.expectEqualStrings(try retab(want), tabs);
+}
+
+/// `text` with the four spaces that start a line, repeated, each written as a tab.
+fn retab(text: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    var first = true;
+    while (it.next()) |line| {
+        if (!first) try out.append(mem.gpa, '\n');
+        first = false;
+        var n: usize = 0;
+        while (std.mem.startsWith(u8, line[n..], "    ")) n += 4;
+        for (0..n / 4) |_| try out.append(mem.gpa, '\t');
+        try out.appendSlice(mem.gpa, line[n..]);
+    }
+    return out.items;
 }
 
 test "fmt: indentation and braces" {
@@ -809,4 +847,12 @@ test "fmt: a trailing comma keeps the lines" {
 
 test "fmt: a syntax error is reported, not formatted" {
     try std.testing.expectError(error.Syntax, format("<test>", "if (x {\n"));
+}
+
+test "fmt: a tab per level by default, spaces with a width" {
+    const text = "fn f(x) {\nif (x) {\nreturn [\n1,\n2,\n]\n}\n}\n";
+    try std.testing.expectEqualStrings("fn f(x) {\n\tif (x) {\n\t\treturn [\n\t\t\t1,\n\t\t\t2,\n\t\t]\n\t}\n}\n", try format("<test>", text));
+    try std.testing.expectEqualStrings("fn f(x) {\n  if (x) {\n    return [\n      1,\n      2,\n    ]\n  }\n}\n", try formatWith("<test>", text, 2));
+    // spaces become tabs, and a tab inside a string or a command stays
+    try std.testing.expectEqualStrings("if (x) {\n\tvar s = \"a\tb\"\n\techo a\tb\n}\n", try format("<test>", "if (x) {\n        var s = \"a\tb\"\n  echo a\tb\n}\n"));
 }

@@ -1,62 +1,62 @@
 outer: for (i in 0..4) {
-    for (j in 0..4) {
-        if (j > i) { continue :outer }
-        if (i == 3) { break :outer }
-        print("cell", i, j)
-    }
-    print("row", i)
+	for (j in 0..4) {
+		if (j > i) { continue :outer }
+		if (i == 3) { break :outer }
+		print("cell", i, j)
+	}
+	print("row", i)
 }
 var n = 0
 spin: while (true) {
-    for (var k = 0; k < 10; k++) {
-        n++
-        if (n > 5) { break :spin }
-    }
+	for (var k = 0; k < 10; k++) {
+		n++
+		if (n > 5) { break :spin }
+	}
 }
 print("n", n)
 
 # a label leaving a producer's loop still cleans the producer up
 fn gen() { try { yield 1; yield 2 } finally { print("closed") } }
 a: for (x in [1, 2]) {
-    for (y in gen()) { continue :a }
+	for (y in gen()) { continue :a }
 }
 
 fn work() {
-    defer print("first deferred, runs last")
-    defer { print("second deferred") }
-    print("body")
-    return "result"
+	defer print("first deferred, runs last")
+	defer { print("second deferred") }
+	print("body")
+	return "result"
 }
 print(work())
 for (i in 0..2) {
-    defer print("end of turn", i)
-    if (i == 1) { break }
-    print("turn", i)
+	defer print("end of turn", i)
+	if (i == 1) { break }
+	print("turn", i)
 }
 fn fails() {
-    defer print("cleanup after error")
-    error("boom")
+	defer print("cleanup after error")
+	error("boom")
 }
 try { fails() } catch (e) { print("caught", e.message) }
 fn late() {
-    var v = "early"
-    defer print("sees", v)
-    v = "late"
+	var v = "early"
+	defer print("sees", v)
+	v = "late"
 }
 late()
 fn bad() {
-    defer error("from defer")
-    return 1
+	defer error("from defer")
+	return 1
 }
 try { bad() } catch (e) { print(e.message) }
 fn conditional(x) {
-    if (x) { defer print("inner block"); print("in") }
-    print("after")
+	if (x) { defer print("inner block"); print("in") }
+	print("after")
 }
 conditional(true)
 fn cmds() {
-    defer echo "deferred command"
-    echo "command body"
+	defer echo "deferred command"
+	echo "command body"
 }
 cmds()
 fn items() { defer print("producer defer"); yield 1; yield 2 }

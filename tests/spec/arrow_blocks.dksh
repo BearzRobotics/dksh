@@ -9,7 +9,7 @@ sleep(0.05)
 print([1, 2, 3, 4] |> where(x => { return x % 2 == 0 }) |> collect)
 var items = [1, 2]
 $items |> each(x => {
-    print("item", x)
+	print("item", x)
 })
 
 # A `{` that is empty or starts with a key and a colon is a map.
@@ -26,9 +26,9 @@ var f = n => { outer: for (i in [1, 2]) { for (j in [1, 2]) { if (j == 2) { cont
 f(0)
 
 var total = xs => {
-    var t = 0
-    for (x in xs) { t += x }
-    return t
+	var t = 0
+	for (x in xs) { t += x }
+	return t
 }
 print(total([1, 2, 3]))
 # A block gives a value only with `return`: see err_arrow_block.

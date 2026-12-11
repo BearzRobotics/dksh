@@ -4,8 +4,8 @@ print(3 |> double() |> add(10))
 var j = $(echo '{"a":[1,2,3]}') |> json.parse()
 print(j.a |> map(fn(x) { return x * x }) |> where(fn(x) { return x > 1 }))
 var n = [1, 2, 3]
-  |> map(double)
-  |> len()
+	|> map(double)
+	|> len()
 print(n)
 print(5 |> double)
 echo hi | tr a-z A-Z

@@ -25,9 +25,9 @@ var caps = ui.caps()
 print(caps.level, caps.colors, caps.pictures, caps.mouse)
 print(ui.level(""), ui.level("graphics"), ui.level("text"))
 try {
-    ui.level("big")
+	ui.level("big")
 } catch (e) {
-    print(e.message)
+	print(e.message)
 }
 
 # the canvas keeps its cells in memory at this level
@@ -43,7 +43,7 @@ print(ui.flush(c))
 
 # an unknown setting is an error at every level
 try {
-    ui.box({colour: 1})
+	ui.box({colour: 1})
 } catch (e) {
-    print(e.message)
+	print(e.message)
 }
