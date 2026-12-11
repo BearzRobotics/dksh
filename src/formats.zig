@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The data format groups, `json`, `toml`, `yaml` and `xml`: parse, stringify,
+//! The data format groups, `json`, `toml`, `yaml`, `xml` and `ziggy`: parse, stringify,
 //! load, save.
 
 const std = @import("std");
@@ -15,6 +15,7 @@ const sys = @import("sys.zig");
 const chars = @import("text.zig");
 const value = @import("value.zig");
 const json = @import("json.zig");
+const ziggy = @import("ziggy.zig");
 const hints = @import("hints.zig");
 const datetime = @import("datetime.zig");
 const Interp = @import("interp.zig").Interp;
@@ -89,6 +90,61 @@ pub fn jsonLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
 pub fn jsonSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "path");
     const text = try toJson(ip, args[1], try indentArg(ip, args, 2, 2, span), span);
+    try writeText(ip, path, mem.print("{s}\n", .{text}), span);
+    return .null_;
+}
+
+// ------------------------------------------------------------------- Ziggy
+
+pub fn badZiggy(ip: *Interp, text: []const u8, failure: ziggy.Failure, span: Span, what: []const u8) Error {
+    const at = hints.lineColumn(text, failure.offset);
+    return ip.raiseHint(.bad_data, hints.dataHint("Ziggy", text, at.line, at.col, failure.message), span, "invalid Ziggy{s} at line {d}, column {d}: {s}", .{ what, at.line, at.col, failure.message });
+}
+
+fn fromZiggy(ip: *Interp, text: []const u8, span: Span, what: []const u8) Error!Value {
+    var failure: ziggy.Failure = undefined;
+    return ziggy.parse(text, &failure) orelse badZiggy(ip, text, failure, span, what);
+}
+
+/// The options of `ziggy.stringify` and `ziggy.save`: `{structs: true}`.
+pub fn ziggyOptions(ip: *Interp, args: []const Value, at: usize, name: []const u8, span: Span) Error!ziggy.Options {
+    var o: ziggy.Options = .{};
+    if (args.len <= at) return o;
+    if (args[at] != .map) return ip.raise(span, "{s} options are a map such as {{structs: true}}, got {s}", .{ name, args[at].typeName() });
+    var it = args[at].map.m.iterator();
+    while (it.next()) |e| {
+        if (!std.mem.eql(u8, e.key_ptr.*, "structs")) return ip.raise(span, "{s} has one option, structs; \"{s}\" is not one", .{ name, e.key_ptr.* });
+        if (e.value_ptr.* != .bool_) return ip.raise(span, "the option structs is true or false, got {s}", .{e.value_ptr.typeName()});
+        o.structs = e.value_ptr.bool_;
+    }
+    return o;
+}
+
+pub fn toZiggy(ip: *Interp, v: Value, o: ziggy.Options, span: Span) Error![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    if (ziggy.stringify(&out, v, o, 0, true)) |bad| return ip.raise(span, "cannot convert {s} to Ziggy", .{bad});
+    return out.items;
+}
+
+pub fn ziggyParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return fromZiggy(ip, try needStr(ip, args[0], span, "argument"), span, "");
+}
+
+/// ziggy.stringify(v, {structs: false}): maps as dictionaries `{ "k": v }`, or, with
+/// structs, as structs `.{ .k = v }` when every key is a name, the document without braces.
+pub fn ziggyStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return .{ .str = try toZiggy(ip, args[0], try ziggyOptions(ip, args, 1, "ziggy.stringify", span), span) };
+}
+
+pub fn ziggyLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const path = try needStr(ip, args[0], span, "path");
+    return fromZiggy(ip, try readText(ip, path, span), span, mem.print(" in {s}", .{path}));
+}
+
+/// ziggy.save(path, v, {structs: false}): the file is replaced as a whole.
+pub fn ziggySave(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const path = try needStr(ip, args[0], span, "path");
+    const text = try toZiggy(ip, args[1], try ziggyOptions(ip, args, 2, "ziggy.save", span), span);
     try writeText(ip, path, mem.print("{s}\n", .{text}), span);
     return .null_;
 }

@@ -1110,7 +1110,7 @@ print(sortBy([3, 1, 2], (a, b) => b - a))        # [3, 2, 1]
 | `merge(r)`, `zip(list)` | add a record's fields; pairs |
 | `count`, `measure(.a)` | how many; `{count, sum, min, max, avg}` |
 | `reduce(f, start)` | one value from all |
-| `from(fmt)`, `from("csv", {types: false})`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"zsv"`, `"toml"`, `"yaml"` or `"xml"` |
+| `from(fmt)`, `from("csv", {types: false})`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"zsv"`, `"toml"`, `"yaml"`, `"xml"` or `"ziggy"` |
 | `lines` | a string split into lines |
 | `table`, `table("a", "b")` | the records drawn as a table, as a string |
 | `list`, `list("a")` | each record one field a line, as a string |
@@ -1124,7 +1124,7 @@ and `from("zsv")`. `sortBy` and `groupBy` cannot give their first item before
 they have seen the last, so they hold everything; they read the stream straight
 into the list they sort or group, without a copy of the stream first, so the
 cost is one record per item. `reverse` and `to(fmt)` hold the whole stream. The
-formats `json`, `toml`, `yaml` and `xml` are read from the whole text. A string
+formats `json`, `toml`, `yaml`, `xml` and `ziggy` are read from the whole text. A string
 or a list in memory is already held, and the stages then give lists.
 
 Rows marked `"total": true` (as `wc` and `du` may give) are left out by
@@ -1152,7 +1152,7 @@ Given a stream of lines (a program's output, or a producer), `from("csv")`,
 `from("tsv")` and `from("zsv")` give records as the lines arrive, so `first(10)`
 stops the program early and `count`, `measure`, `last` and `uniq` hold no more
 than they need. Given a string or a list they give a list. `zsv` with options
-(`check`, `partition`, `dense`) and the formats `json`, `toml`, `yaml` and `xml`
+(`check`, `partition`, `dense`) and the formats `json`, `toml`, `yaml`, `xml` and `ziggy`
 need the whole text. `jsonl` is read line by line as well.
 
 A JSON document may be of any size when it is read with `readFile(path) |>
@@ -2203,7 +2203,7 @@ The functions `printf` and `sprintf` are gone.
 ## Standard library reference
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
-`yaml`, `xml`, `zsv`, `time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
+`yaml`, `xml`, `ziggy`, `zsv`, `time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
 hides the group. Writing `path.base(x)` where `path` is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); `dksh -n` also warns where
@@ -2532,9 +2532,9 @@ print(time.format("%A, %B %-d %Y"))        # today, such as Monday, December 7 2
 %j %u %w %U %W %V %G %Z %z %s %F %T %R %D %c %x %X %n %t %%`, plus `%-d` style
 flags to drop padding.
 
-### JSON, TOML, YAML and XML
+### JSON, TOML, YAML, XML and Ziggy
 
-The four groups work the same way.
+The five groups work the same way.
 
 | Function | Description |
 |---|---|
@@ -2545,6 +2545,7 @@ The four groups work the same way.
 | `json.save(path, v, indent = 2)`, `toml.save(path, map)` | write a file |
 | `yaml.parse`, `yaml.stringify`, `yaml.load(path)`, `yaml.save(path, v)` | the same for YAML; `save` keeps comments |
 | `xml.parse`, `xml.stringify`, `xml.load(path)`, `xml.save(path, v)` | the same for XML |
+| `ziggy.parse`, `ziggy.stringify(v, {structs: false})`, `ziggy.load(path)`, `ziggy.save(path, v, {structs: false})` | the same for Ziggy |
 
 ```dksh
 var cfg = json.parse('{"name": "dksh", "tags": ["shell", "zig"], "port": 8080}')
@@ -2593,6 +2594,44 @@ print(xml.stringify({tag: "note", attrs: {id: 1}, content: ["a < b"]}))
 elements are dropped, so `xml.save` replaces a file without them. External
 entities are never read; nesting is limited to 128 levels and a document to
 16 MiB.
+
+**Ziggy** ([ziggy-lang.io](https://ziggy-lang.io), version 0.1.0) is read and
+written by dksh itself. A struct `.{ .k = v }` and a dictionary `{ "k": v }` are
+both a map, text is a string, and an enum `.name` or a union `.name(v)` become
+the string `"name"` and the map `{name: v}`:
+
+```dksh
+var pkg = ziggy.parse("""
+.name = "dksh",
+.license = .spdx("GPL-2.0-or-later"),   // a union
+.kind = .shell,                          // an enum
+.ports = [80, 0x1BB],
+""")
+print(pkg.name, pkg.license.spdx, pkg.kind, pkg.ports[1])   # dksh GPL-2.0-or-later shell 443
+```
+
+`ziggy.stringify` writes dictionaries, and with `{structs: true}` structs
+whenever every key is a name, the document itself without its braces, as a
+Ziggy config file is usually written:
+
+```dksh
+print(ziggy.stringify({name: "dksh", ports: [80, 443]}, {structs: true}))
+# .name = "dksh",
+# .ports = [80, 443],
+print(ziggy.stringify({"a b": 1, list: []}))
+# {
+#   "a b": 1,
+#   "list": [],
+# }
+```
+
+A dksh `enum` value is written as `.name`. Nothing else is written as an enum or
+a union, so a file whose tags a schema checks should not be rewritten by
+`ziggy.save`, which also drops its comments. An empty document, a key written
+twice and an integer beyond 64 bits are errors, and text may hold any bytes
+(a byte that is not UTF-8 is written `\xNN`). Nesting is limited to 200 levels.
+The mapping and what it loses are in
+[decisions/0006-ziggy.md](decisions/0006-ziggy.md).
 
 ### zsv: CSV with types
 

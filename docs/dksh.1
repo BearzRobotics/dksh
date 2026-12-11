@@ -484,7 +484,7 @@ reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update,
 rename, default, flatten, enumerate, append, prepend, merge, zip, count,
 measure, reduce, schema, tap, from, to, lines, table and list;
 .B help NAME
-describes each. from and to know json, jsonl, csv, tsv, zsv, toml, yaml and xml. from reads a csv or tsv field that looks like a number or a boolean as one; from("csv", {types: false}) keeps text. In their
+describes each. from and to know json, jsonl, csv, tsv, zsv, toml, yaml, xml and ziggy. from reads a csv or tsv field that looks like a number or a boolean as one; from("csv", {types: false}) keeps text. In their
 arguments .name is a field of the current item, and a field that no record has
 is an error. A function of your own with a stage's name wins.
 .PP
@@ -1047,11 +1047,13 @@ cfg.port += 1
 print(json.stringify(cfg))              # {"name":"dksh","port":8081}
 .fi
 .PP
-yaml and xml have the same four functions. yaml.save keeps comments, as
+yaml, xml and ziggy have the same four functions. yaml.save keeps comments, as
 toml.save does. An XML element is {tag, attrs, content}; comments and the
 DOCTYPE are dropped and external entities are never read.
 An alias loads as a copy, so yaml.save writes out in full an alias that would
 otherwise change along with what it names.
+.PP
+Ziggy (ziggy-lang.io) structs and dictionaries are maps, text is a string, an enum .name is the string "name" and a union .name(v) the map {name: v}. ziggy.stringify(v, {structs: true}) writes structs and the document without braces; by default maps are dictionaries. ziggy.save replaces the file whole and drops its comments.
 .PP
 zsv is CSV whose header row says what each column holds. zsv.load(path, options) and zsv.parse(text, options) give records with numbers, booleans and null where the header says so; options are partition, dense and check. zsv.save(path, records, options) and zsv.stringify(records, options) choose the types from the values; options are types, index, partition, detect, rpl, ts, md5 and sep. zsv.schema(path) gives what the header says.
 .SS Terminal and widgets

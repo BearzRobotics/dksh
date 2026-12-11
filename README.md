@@ -86,7 +86,7 @@ b.installArtifact(dksh.artifact("dksh"));
   closures, classes with single inheritance, modules, `try`/`catch`/`finally`,
   `trap`, `subshell`, JSON, `${value:.2f}`.
 - Structured pipelines: `ls |> where(.size > 1024) |> sortBy(.name)`, CSV, JSON,
-  TOML, YAML and XML, and records handed to commands
+  TOML, YAML, XML and Ziggy, and records handed to commands
   (`find . -name '*.o' |> rm`). A program such
   as `ls` gives records only when a description file for it is installed
   (`structured/ls.json`; see the guide); otherwise it gives lines.

@@ -197,6 +197,7 @@ CASES = [
     ('var x = "{bad" |> from("json")', "E0022", "line 1 of the text reads `{bad`", 'var x = "{\\"a\\": 1}" |> from("json")'),
     ('var x = yaml.parse("a: [1")', "E0022", "is not closed", 'var x = yaml.parse("a: [1]")'),
     ('var x = toml.parse("a = ")', "E0022", "a value follows `=`", 'var x = toml.parse("a = 1")'),
+    ('var x = ziggy.parse("[1, bar]")', "E0022", "text is in double quotes", 'var x = ziggy.parse("[1, \\"bar\\"]")'),
     ('var x = xml.parse("<a><b></a>")', "E0022", "opposite order", 'var x = xml.parse("<a><b></b></a>")'),
     ('var x = "a,b\\n1" |> from("csv")', "E0022", "the same number of fields", 'var x = "a,b\\n1,2" |> from("csv")'),
     ('var x = "{\\"a\\": 1}\\n{bad" |> from("jsonl")', "E0022", "line 1 of the text reads `{bad`", 'var x = "{\\"a\\": 1}" |> from("jsonl")'),
