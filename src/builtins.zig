@@ -1113,6 +1113,13 @@ const group_defs = [_]GroupDef{
     .{ .name = "cli", .members = &.{
         native("cli.parse", 1, 2, lib.cliParse),
     } },
+    .{ .name = "testing", .members = &.{
+        native("testing.passed", 1, many, nTestPassed),
+        native("testing.failed", 1, many, nTestFailed),
+        native("testing.note", 1, many, nTestNote),
+        native("testing.warn", 1, many, nTestWarn),
+        native("testing.section", 1, many, nTestSection),
+    } },
 };
 
 var groups: [group_defs.len]?*value.Group = @splat(null);
@@ -1236,6 +1243,34 @@ fn nPrintErr(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (text.len > 0) sys.partial_line = text[text.len - 1] != '\n';
     sys.write(2, text);
     return .null_;
+}
+
+/// `testing.passed(msg)` and the others: a line on standard output with a
+/// colored label, plain when output is not a terminal or `NO_COLOR` is set.
+fn testLine(ip: *Interp, args: []const Value, span: Span, code: []const u8, label: []const u8) Error!Value {
+    const msg = try joinArgs(ip, args, span);
+    return output(ip, mem.print("{s} {s}\n", .{ source.styled(1, code, label), msg }), span);
+}
+
+fn nTestPassed(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return testLine(ip, args, span, "32", "PASSED:");
+}
+
+fn nTestFailed(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return testLine(ip, args, span, "31", "FAILED:");
+}
+
+fn nTestNote(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return testLine(ip, args, span, "90", "NOTE:");
+}
+
+fn nTestWarn(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return testLine(ip, args, span, "33", "WARN:");
+}
+
+fn nTestSection(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const msg = try joinArgs(ip, args, span);
+    return output(ip, mem.print("{s}\n", .{source.styled(1, "1", mem.print("== {s} ==", .{msg}))}), span);
 }
 
 // ------------------------------------------------------------------- input

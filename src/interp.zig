@@ -450,9 +450,10 @@ pub const Interp = struct {
                 error.Break, error.Continue, error.Return => {},
             };
             if (ok) passed += 1 else failed += 1;
-            sys.write(1, mem.print("{s} {s}\n", .{ if (ok) "ok  " else "FAIL", t.name }));
+            sys.write(1, mem.print("{s} {s}\n", .{ if (ok) source.styled(1, "32", "ok  ") else source.styled(1, "31", "FAIL"), t.name }));
         }
-        sys.write(1, mem.print("{d} passed, {d} failed\n", .{ passed, failed }));
+        sys.write(1, source.styled(1, if (failed == 0) "32" else "31", mem.print("{d} passed, {d} failed", .{ passed, failed })));
+        sys.write(1, "\n");
         return if (failed == 0) 0 else 1;
     }
 

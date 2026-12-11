@@ -4186,7 +4186,7 @@ The functions \fBprintf\fR and \fBsprintf\fR are gone.
 .SH "STANDARD LIBRARY REFERENCE"
 .PP
 Common functions are global. The rest are in groups: \fBpath\fR, \fBjson\fR, \fBtoml\fR,
-\fByaml\fR, \fBxml\fR, \fBziggy\fR, \fBzsv\fR, \fBtime\fR, \fBmath\fR, \fBsys\fR, \fBcli\fR, \fBbytes\fR, \fBterm\fR and \fBui\fR. A variable with a group's name
+\fByaml\fR, \fBxml\fR, \fBziggy\fR, \fBzsv\fR, \fBtime\fR, \fBmath\fR, \fBsys\fR, \fBcli\fR, \fBtesting\fR, \fBbytes\fR, \fBterm\fR and \fBui\fR. A variable with a group's name
 hides the group. Writing \fBpath.base(x)\fR where \fBpath\fR is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); \fBdksh \-n\fR also warns where
@@ -5400,6 +5400,33 @@ zsv.save("data.zsv", readFile("data.csv") |> from("csv"), {detect: true, md5: tr
 .PP
 An edit by hand can leave a partition map or checksum wrong: load with \fBcheck\fR
 to find out, and \fBzsv.save\fR the records again to rebuild them.
+.SS "Report lines for tests: testing"
+.PP
+\fBtesting.passed(msg)\fR, \fBtesting.failed(msg)\fR, \fBtesting.note(msg)\fR,
+\fBtesting.warn(msg)\fR and \fBtesting.section(title)\fR print one line on standard
+output: \fBPASSED: msg\fR (green label), \fBFAILED: msg\fR (red), \fBNOTE: msg\fR (gray),
+\fBWARN: msg\fR (yellow) and \fB== title ==\fR (bold). Several arguments are joined with
+spaces, as \fBprint\fR does. The colors are on only when standard output is a
+terminal, \fBNO_COLOR\fR is empty and \fBTERM\fR is not \fBdumb\fR; otherwise the lines are
+plain. \fBdksh \-\-test\fR colors its own \fBok\fR and \fBFAIL\fR lines the same way.
+.PP
+.RS 4
+.nf
+testing.section("parsing")
+testing.passed("parser works")
+testing.warn("slow on", "this machine")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+== parsing ==
+PASSED: parser works
+WARN: slow on this machine
+.fi
+.RE
 .SS "Script arguments: cli.parse"
 .PP
 .RS 4

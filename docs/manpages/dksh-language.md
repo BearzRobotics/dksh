@@ -1974,7 +1974,7 @@ The functions `printf` and `sprintf` are gone.
 # STANDARD LIBRARY REFERENCE
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
-`yaml`, `xml`, `ziggy`, `zsv`, `time`, `math`, `sys`, `cli`, `bytes`, `term` and `ui`. A variable with a group's name
+`yaml`, `xml`, `ziggy`, `zsv`, `time`, `math`, `sys`, `cli`, `testing`, `bytes`, `term` and `ui`. A variable with a group's name
 hides the group. Writing `path.base(x)` where `path` is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); `dksh -n` also warns where
@@ -2431,6 +2431,26 @@ in a `str` column. Options:
 
 An edit by hand can leave a partition map or checksum wrong: load with `check`
 to find out, and `zsv.save` the records again to rebuild them.
+
+## Report lines for tests: `testing`
+
+`testing.passed(msg)`, `testing.failed(msg)`, `testing.note(msg)`,
+`testing.warn(msg)` and `testing.section(title)` print one line on standard
+output: `PASSED: msg` (green label), `FAILED: msg` (red), `NOTE: msg` (gray),
+`WARN: msg` (yellow) and `== title ==` (bold). Several arguments are joined with
+spaces, as `print` does. The colors are on only when standard output is a
+terminal, `NO_COLOR` is empty and `TERM` is not `dumb`; otherwise the lines are
+plain. `dksh --test` colors its own `ok` and `FAIL` lines the same way.
+
+    testing.section("parsing")
+    testing.passed("parser works")
+    testing.warn("slow on", "this machine")
+
+Output:
+
+    == parsing ==
+    PASSED: parser works
+    WARN: slow on this machine
 
 ## Script arguments: `cli.parse`
 

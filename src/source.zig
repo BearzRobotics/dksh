@@ -93,7 +93,18 @@ pub fn envText(name: []const u8) []const u8 {
 /// non-empty or `TERM` is `dumb`. Asked each time: standard error can be
 /// redirected for one function call.
 fn useColor() bool {
-    return sys.isatty(2) and envText("NO_COLOR").len == 0 and !std.mem.eql(u8, envText("TERM"), "dumb");
+    return colorOn(2);
+}
+
+/// Color on file descriptor `fd`: a terminal, `NO_COLOR` empty, `TERM` not `dumb`.
+pub fn colorOn(fd: i32) bool {
+    return sys.isatty(fd) and envText("NO_COLOR").len == 0 and !std.mem.eql(u8, envText("TERM"), "dumb");
+}
+
+/// `text` in the SGR style `code`, when `fd` takes colors; else as it is.
+pub fn styled(fd: i32, code: []const u8, text: []const u8) []const u8 {
+    if (!colorOn(fd)) return text;
+    return mem.print("\x1b[{s}m{s}\x1b[0m", .{ code, text });
 }
 
 const Paint = struct {
