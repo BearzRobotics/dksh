@@ -141,6 +141,33 @@ of every account made afterwards (`useradd -m`, `adduser`). Everything in them
 is commented out, so the system's settings apply until the user changes one. An
 existing account can copy them from `/etc/skel/.config/dksh/`.
 
+### Settings: dksh config
+
+The few things most people change have a command and a menu, so no file needs
+editing:
+
+```sh skip=interactive
+dksh config tui                  # a menu over all of them
+dksh config list                 # each value, and where it is from
+dksh config set tables off
+dksh config reset tables         # back to the default
+```
+
+| Name | Values | Meaning |
+|---|---|---|
+| `prompt` | `full`, `dir` | `full` is the system's prompt (user, host, folder); `dir` the folder only |
+| `color` | `on`, `off` | `off` sets `NO_COLOR`, for the shell and the programs it starts |
+| `tables` | `on`, `off` | whether `ls`, `df` and the like show tables |
+| `editor` | a command | sets `EDITOR` |
+| `error-style` | `short`, `full` | how a failed command is reported at the prompt |
+| `complete-help` | `on`, `off` | whether Tab may run `--help` to learn a program's options |
+
+They are kept in `$XDG_CONFIG_HOME/dksh/config.toml` (default
+`~/.config/dksh/`). A new interactive shell applies them before your
+`dkshrc.dksh`, so what you write by hand there wins. Your comments in the file
+are kept. The `dkshrc.dksh` that dksh installs also greets a new user once and
+names this command.
+
 Scripts read none of these. dksh never reads `/etc/profile` (it is `sh`
 syntax); systems that use dksh as a login shell ship `/etc/dksh/profile.dksh`
 instead. Example `~/.config/dksh/dkshrc.dksh`:

@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# `dksh config tui`: a menu over `dksh config`. It changes nothing itself: every
+# choice runs `dksh config set` or `reset`, so there is one way to write the file.
+
+fn settings() { return json.parse(capture(/proc/self/exe config list --json).out) }
+
+fn change(s) {
+	const title = "${s.name}: ${s.about}"
+	var args = null
+	if (len(s.choices) > 0) {
+		var choices = []
+		for (c in s.choices) { push(choices, c) }
+		push(choices, "(default)")
+		const picked = ui.menu(choices, {title: title})
+		if (picked == null) { return null }
+		args = picked < len(s.choices) ? ["set", s.name, s.choices[picked]] : ["reset", s.name]
+	} else {
+		const text = ui.input("${title} (empty: default)", {value: s.value})
+		if (text == null) { return null }
+		args = text == "" ? ["reset", s.name] : ["set", s.name, text]
+	}
+	# A refusal stays on the screen until it has been read.
+	if (status(/proc/self/exe config @args) != 0) { input("Enter goes back: ") }
+}
+
+var at = 0
+while (true) {
+	var items = []
+	const all = settings()
+	for (s in all) {
+		push(items, "${s.name:-14} ${s.value:-10} ${s.source}")
+	}
+	push(items, "done")
+	const picked = ui.menu(items, {title: "dksh settings (new shells use them)", selected: at})
+	if (picked == null || picked == len(all)) { break }
+	at = picked
+	change(all[picked])
+}

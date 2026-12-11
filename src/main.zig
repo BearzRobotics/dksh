@@ -18,6 +18,7 @@ const usage =
     \\usage: dksh [options] [script.dksh args...]
     \\       dksh [options] -c 'source' [args...]
     \\       dksh fmt [--check | --diff] FILE...   format scripts (dksh fmt --help)
+    \\       dksh config list|get|set|reset|tui    settings of the interactive shell
     \\
     \\options (short flags may be combined, e.g. -nx):
     \\  -c source     run the string
@@ -98,6 +99,19 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         return @import("fmt.zig").run(fmt_args.items);
     }
 
+    // `dksh config ...`: the settings. (A script named `config` is `dksh ./config`.)
+    var config_menu = false;
+    if (argv.len > 1 and std.mem.eql(u8, std.mem.span(argv[1]), "config")) {
+        var config_args: std.ArrayList([]const u8) = .empty;
+        for (argv[2..]) |a| config_args.append(mem.gpa, std.mem.span(a)) catch return 2;
+        config_menu = config_args.items.len == 1 and std.mem.eql(u8, config_args.items[0], "tui");
+        if (!config_menu) return @import("config.zig").run(config_args.items, environ);
+        if (!sys.isatty(0) or !sys.isatty(1)) {
+            sys.write(2, "dksh config tui needs a terminal; `dksh config list` and `set` do not\n");
+            return 2;
+        }
+    }
+
     var login = argv.len > 0 and std.mem.span(argv[0])[0] == '-';
     var check_only = false;
     var dump_ast = false;
@@ -122,7 +136,8 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     var script: ?[]const u8 = null;
     var rest: std.ArrayList([]const u8) = .empty;
 
-    var i: usize = 1;
+    if (config_menu) command = @embedFile("config.dksh");
+    var i: usize = if (config_menu) argv.len else 1;
     var options_done = false;
     while (i < argv.len) : (i += 1) {
         const a: []const u8 = std.mem.span(argv[i]);
@@ -496,6 +511,7 @@ test {
     _ = @import("argcomplete.zig");
     _ = @import("cdpath.zig");
     _ = @import("fmt.zig");
+    _ = @import("config.zig");
     _ = @import("colors.zig");
     _ = @import("terminfo.zig");
     _ = @import("term.zig");

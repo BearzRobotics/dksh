@@ -18,6 +18,8 @@
     refused the file;
   - reading more than memory holds said "System error (SUCCESS)";
   - a parameter named twice (`fn f(a, a)`) was accepted; it is an error now.
+- **`dksh config`: the settings of the interactive shell**, with `list`, `get`, `set`, `reset` and a menu, `tui`. They are kept in `~/.config/dksh/config.toml` and your `dkshrc.dksh` still wins.
+- **A welcome for a new user**, once, from the installed `dkshrc.dksh`, naming `help` and `dksh config tui`.
 - **Fixed: `ls --color`, `grep --version` and the like failed** with "unexpected ..., expected end of statement" when `ls` or `grep` was also a variable or function name, as the installed `dkshrc.dksh` made them. `x--` and `x++` are now steps only where the statement ends.
 - **`ll`, `la` and `l` are always defined**, and `ls` gets its color function whenever dksh has no table for it (an `ls` with `--json` but no `structured/ls.json` used to get neither).
 - **Starter user files for `/etc/skel`.** `zig build` writes `etc/skel/.config/dksh/profile.dksh` and `dkshrc.dksh`, all comments, so a new account has a place to put its settings. The system files in `/etc/dksh` still supply the defaults.

@@ -114,6 +114,22 @@ dksh \-n deploy.dksh           # check only
 dksh \-x deploy.dksh 2> t.log  # record what ran
 .RE
 .fi
+.SH SETTINGS
+.B dksh config list
+[\fB\-\-json\fR] |
+.B get
+NAME |
+.B set
+NAME VALUE |
+.B reset
+NAME |
+.B tui
+.PP
+The settings of the interactive shell: \fBprompt\fR (full, dir), \fBcolor\fR, \fBtables\fR, \fBeditor\fR, \fBerror\-style\fR (short, full) and \fBcomplete\-help\fR.
+.B tui
+is a menu over them and needs a terminal. They are kept in
+.IR $XDG_CONFIG_HOME/dksh/config.toml ,
+read by a new interactive shell before the user's dkshrc.dksh, so what is set there wins. Setting a value that is already in effect writes nothing, and a file that is not valid TOML is left as it is.
 .SH FORMATTING SCRIPTS
 .PP
 \fBdksh fmt\fR rewrites scripts in the dksh style: one tab per level (\fB\-\-indent=\fIN\fR writes N spaces instead, 1 to 8), the opening brace on the line of what opens it, one space around binary operators, no trailing space, at most one blank line in a row. It changes layout only. Commands (their words, pipes, redirections, quoting and spacing), strings and comments are left as written, and so are your line breaks.

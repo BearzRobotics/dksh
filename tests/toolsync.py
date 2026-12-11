@@ -102,7 +102,7 @@ for old in REMOVED:
 for stale in ("share/dksh/profile", "zig-out/share/dksh/dkshrc", "share/dksh/dkshrc"):
     check(f"no document mentions the old path {stale}", stale not in lang + shell + man_all + readme + design)
 check("the removed edit builtin is not documented as a command",
-      not re.search(r"^\| `edit", lang + shell, re.M) and "\\fBedit\\fR" not in man_roff, None)
+      not re.search(r"^\| `edit\b", lang + shell, re.M) and "\\fBedit\\fR" not in man_roff, None)
 
 # ------------------------------------------------------------ the formatter
 blocks = []

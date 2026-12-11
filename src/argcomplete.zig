@@ -536,6 +536,19 @@ fn builtinOptions(name: []const u8, l: *List) bool {
 
 // ---------------------------------------------------------------- the answer
 
+/// `dksh config`: its verbs, the names of the settings, and what one may be.
+fn configArgs(words: []const []const u8, l: *List) ?Answer {
+    const config = @import("config.zig");
+    if (words.len == 2) {
+        for ([_][]const u8{ "list", "get", "set", "reset", "tui" }) |v| l.name(v);
+    } else if (words.len == 3 and is(words[2], &.{ "get", "set", "reset" })) {
+        for (config.settings) |s| l.add(.{ .text = s.name });
+    } else if (words.len == 4 and std.mem.eql(u8, words[2], "set")) {
+        for (config.settings) |s| if (std.mem.eql(u8, s.name, words[3])) for (s.choices) |c| l.name(c);
+    }
+    return .{ .list = l.items.items, .files = false };
+}
+
 /// What to offer for `word`, after `words` (the command and what was typed
 /// since). Null when only file names make sense.
 pub fn arguments(ip: *Interp, all_words: []const []const u8, word: []const u8) ?Answer {
@@ -565,6 +578,8 @@ pub fn arguments(ip: *Interp, all_words: []const []const u8, word: []const u8) ?
         gitArgs(words, &l)
     else if (std.mem.eql(u8, name, "systemctl"))
         systemctlArgs(ip, words, &l)
+    else if (std.mem.eql(u8, name, "dksh") and words.len > 1 and std.mem.eql(u8, words[1], "config"))
+        configArgs(words, &l)
     else
         null;
     if (known) |k| return k;
