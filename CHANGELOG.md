@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
+
+Three breaking changes, all in how scripts are written: tabs are the indent style, `print` writes no newline, and `write` is gone. The rest is better editor completion, full manual pages, the guides installed with the program, and a text file with no `#!` line running as a dksh script. A 0.8.0 script that prints lines needs `\n` added (`print("x")` becomes `print("x\n")`); `write(x)` becomes `print(x)`.
 
 - **The manual pages `dksh-language(7)` and `dksh-scripting(7)` are now full manuals** (about 2500 and 2400 lines): the language reference and the scripting guide, laid out as manual pages, with the output of every example. They are generated from `docs/language.md` and `docs/advanced-scripting.md` by `tools/mkmanuals.py`, so there is one text to keep right, and `tests/manpages.py` fails when a page is stale.
 - **`zig build` installs the guides** to `share/doc/dksh/`: the language, shell and advanced scripting guides, the style, the UI toolkit, the grammar, the README and the changelog. They were only in the source tree; distributions now get them with the program.

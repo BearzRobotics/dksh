@@ -73,7 +73,7 @@ to `$SHELL -c`.
 ### As a Zig dependency
 
 ```
-zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.8.0/dksh-0.8.0.tar.gz
+zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.9.0/dksh-0.9.0.tar.gz
 ```
 
 ```zig

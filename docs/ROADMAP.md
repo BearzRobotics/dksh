@@ -170,3 +170,20 @@ Left for later: the debugger stopping inside `$( )`, pipelines and `&` jobs
 under DAP, data breakpoints in editors, a Ziggy schema reader, extracting the
 Ziggy parser into its own package, the Neovim and Helix settings tried in the
 editors themselves.
+
+## After 0.8.0 (released in 0.9.0)
+
+Asked for by the owner on 2026-12-11 and done: tabs as the one indent style
+(`dksh fmt --indent=N` for spaces), `print` without a newline and `write`
+removed, completion in the language server rewritten to fit the place (ranking,
+snippets, members, options, files) with word-based suggestions turned off in
+the VS Code extension, the manual pages `dksh-language(7)` and
+`dksh-scripting(7)` made full manuals (generated from the guides by
+`tools/mkmanuals.py`), the guides installed to `share/doc/dksh`, and a text file
+without a usable `#!` line run as a dksh script. Breaking changes are listed in
+the changelog under 0.9.0.
+
+Left for later: `.editorconfig` read by `dksh fmt`, the debugger stopping inside
+`$( )`, pipelines and `&` jobs under DAP, a Ziggy schema reader, the Ziggy
+parser as its own package, the mouse in games, the Neovim and Helix settings
+tried in the editors themselves.
