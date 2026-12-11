@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Drive `dksh --dap` as an editor would, and abuse it.
+
+Usage: dap.py /path/to/dksh
+"""
+import json
+import os
+import select
+import subprocess
+import sys
+import tempfile
+import time
+
+dksh = os.path.abspath(sys.argv[1])
+failed = []
+checks = 0
+
+
+def check(name, ok, got=None):
+    global checks
+    checks += 1
+    if not ok:
+        failed.append(name)
+        print("FAIL", name, "" if got is None else repr(got)[:700])
+
+
+class Client:
+    def __init__(self, cwd=None):
+        self.proc = subprocess.Popen([dksh, "--dap"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, cwd=cwd)
+        self.seq = 0
+        self.buf = b""
+        self.events = []
+        self.every = []
+        self.responses = {}
+
+    def raw(self, data):
+        self.proc.stdin.write(data)
+        self.proc.stdin.flush()
+
+    def send(self, command, arguments=None):
+        self.seq += 1
+        m = {"seq": self.seq, "type": "request", "command": command}
+        if arguments is not None:
+            m["arguments"] = arguments
+        body = json.dumps(m).encode()
+        self.raw(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+        return self.seq
+
+    def _more(self, timeout):
+        r, _, _ = select.select([self.proc.stdout], [], [], timeout)
+        if not r:
+            return False
+        chunk = os.read(self.proc.stdout.fileno(), 65536)
+        if not chunk:
+            return None
+        self.buf += chunk
+        return True
+
+    def message(self, timeout=20):
+        """The next message, or None at the end of the stream or after the timeout."""
+        deadline = time.time() + timeout
+        while True:
+            head, sep, rest = self.buf.partition(b"\r\n\r\n")
+            if sep:
+                assert head.startswith(b"Content-Length: "), head[:60]
+                n = int(head[len(b"Content-Length: "):])
+                if len(rest) >= n:
+                    self.buf = rest[n:]
+                    return json.loads(rest[:n].decode("utf-8"))
+            left = deadline - time.time()
+            if left <= 0:
+                return None
+            got = self._more(left)
+            if got is None:
+                return None
+
+    def response(self, request_seq, timeout=20):
+        """The response to a request; events met on the way are kept."""
+        if request_seq in self.responses:
+            return self.responses.pop(request_seq)
+        while True:
+            m = self.message(timeout)
+            if m is None:
+                return None
+            if m["type"] == "response":
+                if m["request_seq"] == request_seq:
+                    return m
+                self.responses[m["request_seq"]] = m
+            else:
+                self.events.append(m)
+                self.every.append(m)
+
+    def call(self, command, arguments=None, timeout=20):
+        return self.response(self.send(command, arguments), timeout)
+
+    def event(self, name, timeout=20):
+        """The next event of that name (earlier ones of other names are dropped)."""
+        while True:
+            for i, e in enumerate(self.events):
+                if e["event"] == name:
+                    del self.events[: i + 1]
+                    return e
+            m = self.message(timeout)
+            if m is None:
+                return None
+            if m["type"] == "response":
+                self.responses[m["request_seq"]] = m
+            else:
+                self.events.append(m)
+                self.every.append(m)
+
+    def drain(self, timeout=2):
+        while True:
+            m = self.message(timeout)
+            if m is None:
+                return
+            if m["type"] == "response":
+                self.responses[m["request_seq"]] = m
+            else:
+                self.events.append(m)
+                self.every.append(m)
+
+    def output(self, category):
+        return "".join(e["body"]["output"] for e in self.every if e["event"] == "output" and e["body"].get("category") == category)
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+        except Exception:
+            pass
+        try:
+            self.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        self.proc.stdout.close()
+        self.proc.stderr.close()
+        return self.proc.returncode
+
+
+def session(script, breakpoints=None, stop_on_entry=False, args=None, env=None, exception_filters=("uncaught",), functions=None, cwd=None):
+    """Launch `script` (text) the way an editor does, up to configurationDone."""
+    work = tempfile.mkdtemp()
+    path = os.path.join(work, "script.dksh")
+    with open(path, "w") as f:
+        f.write(script)
+    c = Client(cwd=cwd)
+    r = c.call("initialize", {"adapterID": "dksh", "linesStartAt1": True, "columnsStartAt1": True})
+    check("initialize succeeds", r and r["success"], r)
+    launch = {"program": path, "stopOnEntry": stop_on_entry}
+    if args:
+        launch["args"] = args
+    if env:
+        launch["env"] = env
+    seq = c.send("launch", launch)
+    init = c.event("initialized")
+    check("initialized event follows launch", init is not None, None)
+    for src, lines in (breakpoints or {}).items():
+        r = c.call("setBreakpoints", {"source": {"path": path}, "breakpoints": lines})
+        check("setBreakpoints answers", r and r["success"], r)
+    if functions:
+        r = c.call("setFunctionBreakpoints", {"breakpoints": [{"name": n} for n in functions]})
+        check("setFunctionBreakpoints answers", r and r["success"], r)
+    c.call("setExceptionBreakpoints", {"filters": list(exception_filters)})
+    r = c.call("configurationDone")
+    check("configurationDone succeeds", r and r["success"], r)
+    lr = c.response(seq)
+    check("launch succeeds", lr and lr["success"], lr)
+    return c, path
+
+
+SCRIPT = """\
+fn total(numbers) {
+    var sum = 0
+    for (n in numbers) {
+        sum += n
+    }
+    return sum
+}
+var data = {name: "x", items: [1, 2, 3]}
+print("hello")
+var t = total([1, 2, 3])
+print("sum", t)
+"""
+
+# ---- a whole session: entry, breakpoint with a condition, look around, change, step, finish
+c, path = session(SCRIPT, breakpoints={"s": [{"line": 4, "condition": "n == 2"}]}, stop_on_entry=True)
+st = c.event("stopped")
+check("stopOnEntry stops with reason entry", st and st["body"]["reason"] == "entry", st)
+r = c.call("threads")
+check("one thread", r["body"]["threads"][0]["id"] == 1, r)
+r = c.call("stackTrace", {"threadId": 1})
+frames = r["body"]["stackFrames"]
+check("the entry stop is at the first statement", frames[0]["line"] == 1 or frames[0]["line"] == 8, frames)
+check("a frame names its file by path", frames[0]["source"]["path"] == path, frames[0])
+c.call("continue", {"threadId": 1})
+st = c.event("stopped")
+check("the conditional breakpoint stops with reason breakpoint", st and st["body"]["reason"] == "breakpoint", st)
+check("the stop names the breakpoint it hit", st and len(st["body"].get("hitBreakpointIds", [])) == 1, st)
+r = c.call("stackTrace", {"threadId": 1})
+frames = r["body"]["stackFrames"]
+check("the stack has total() over the top level", [f["name"] for f in frames][:1] == ["total()"] and len(frames) == 2, frames)
+check("the stop is at line 4", frames[0]["line"] == 4, frames[0])
+r = c.call("scopes", {"frameId": frames[0]["id"]})
+scopes = r["body"]["scopes"]
+check("a call has Locals and Globals", [s["name"] for s in scopes] == ["Locals", "Globals"], scopes)
+r = c.call("variables", {"variablesReference": scopes[0]["variablesReference"]})
+names = {v["name"]: v for v in r["body"]["variables"]}
+check("the locals are sum, n and numbers", {"sum", "n", "numbers"} <= set(names), names)
+check("n is 2 at the stop", names["n"]["value"] == "2" and names["n"]["type"] == "int", names["n"])
+check("an array can be expanded", names["numbers"]["variablesReference"] > 0 and names["numbers"].get("indexedVariables") == 3, names["numbers"])
+r = c.call("variables", {"variablesReference": names["numbers"]["variablesReference"]})
+check("the elements of the array", [v["value"] for v in r["body"]["variables"]] == ["1", "2", "3"], r)
+r = c.call("variables", {"variablesReference": names["numbers"]["variablesReference"], "start": 1, "count": 1})
+check("an array is paged", [v["value"] for v in r["body"]["variables"]] == ["2"], r)
+r = c.call("evaluate", {"expression": "sum + n * 10", "frameId": frames[0]["id"], "context": "hover"})
+check("evaluate a hover", r["success"] and r["body"]["result"] == "21", r)
+r = c.call("evaluate", {"expression": "n + ", "frameId": frames[0]["id"], "context": "watch"})
+check("a watch that does not parse fails with a reason", r["success"] is False and "parse" in r["message"], r)
+r = c.call("evaluate", {"expression": "len(numbers)", "frameId": frames[0]["id"], "context": "repl"})
+check("evaluate in the debug console", r["success"] and r["body"]["result"].strip() == "3", r)
+r = c.call("evaluate", {"expression": "data", "frameId": frames[1]["id"], "context": "watch"})
+check("a map in the top-level frame", r["success"] and r["body"]["variablesReference"] > 0, r)
+r = c.call("variables", {"variablesReference": r["body"]["variablesReference"]})
+check("the keys of a map", {v["name"] for v in r["body"]["variables"]} == {"name", "items"}, r)
+r = c.call("setVariable", {"variablesReference": scopes[0]["variablesReference"], "name": "sum", "value": "100"})
+check("setVariable changes a local", r["success"] and r["body"]["value"] == "100", r)
+r = c.call("evaluate", {"expression": "sum", "frameId": frames[0]["id"], "context": "watch"})
+check("the change is seen", r["body"]["result"] == "100", r)
+r = c.call("setVariable", {"variablesReference": scopes[0]["variablesReference"], "name": "sum", "value": "nope +"})
+check("setVariable with a bad value says why", r["success"] is False and r["message"], r)
+c.call("next", {"threadId": 1})
+st = c.event("stopped")
+check("next stops with reason step", st and st["body"]["reason"] == "step", st)
+r = c.call("stackTrace", {"threadId": 1})
+check("next goes on to the next pass of the loop", r["body"]["stackFrames"][0]["line"] == 4, r["body"]["stackFrames"][0])
+c.call("stepOut", {"threadId": 1})
+st = c.event("stopped")
+r = c.call("stackTrace", {"threadId": 1})
+check("stepOut returns to the top level", st and len(r["body"]["stackFrames"]) == 1, r)
+c.call("setBreakpoints", {"source": {"path": path}, "breakpoints": []})
+c.call("continue", {"threadId": 1})
+ex = c.event("exited")
+check("the script ends with exit code 0", ex and ex["body"]["exitCode"] == 0, ex)
+check("terminated follows", c.event("terminated") is not None, None)
+c.drain(1)
+check("the script's output is forwarded", "hello\n" in c.output("stdout") and "sum 105" in c.output("stdout").replace("sum ", "sum "), c.output("stdout"))
+r = c.call("disconnect", {})
+check("disconnect after the end is answered", r is not None and r["success"], r)
+check("the adapter exits 0 or 1 cleanly", c.close() in (0, 1), None)
+
+# ---- an uncaught error stops with reason exception
+c, path = session("var xs = [1]\nprint(xs[5])\nprint(\"after\")\n")
+st = c.event("stopped")
+check("an uncaught error stops with reason exception", st and st["body"]["reason"] == "exception", st)
+check("the stop says what went wrong", st and "text" in st["body"] and st["body"]["text"], st)
+r = c.call("exceptionInfo", {"threadId": 1})
+check("exceptionInfo says the error", r["success"] and r["body"]["description"], r)
+r = c.call("stackTrace", {"threadId": 1})
+check("the error stop has the frame", r["success"] and r["body"]["stackFrames"][0]["line"] == 2, r)
+r = c.call("next", {"threadId": 1})
+check("there is nothing to step after the error", r["success"] is False and "error" in r["message"], r)
+c.call("continue", {"threadId": 1})
+ex = c.event("exited")
+check("the script's status is the exit code", ex and ex["body"]["exitCode"] != 0, ex)
+c.drain(1)
+check("the error message reaches the editor as stderr", "xs[5]" in c.output("stderr") or "index" in c.output("stderr").lower(), c.output("stderr"))
+c.close()
+
+# ---- the filter off: no stop at the error
+c, path = session("var xs = [1]\nprint(xs[5])\n", exception_filters=())
+ex = c.event("exited")
+check("without the filter an error does not stop", ex and ex["body"]["exitCode"] != 0, ex)
+c.close()
+
+# ---- the script's output keeps its framing: quotes, newlines, control bytes, long lines, unicode
+text = 'say "hi"\\n\u00e9\u4e2d\U0001F600 ' + "x" * 3000
+c, path = session("print(\"" + text.replace("\\n", "\\n").replace('"', '\\"') + "\")\nprintErr(\"to stderr\")\nsh -c 'printf \"\\\\001raw\\\\377bytes\\\\n\"'\n")
+ex = c.event("exited")
+c.drain(1)
+out = c.output("stdout")
+check("long output with unicode arrives whole", "x" * 3000 in out and "\u00e9\u4e2d\U0001F600" in out, out[:80])
+check("a program's bytes are not lost or break the framing", "raw" in out and "bytes" in out, out[-60:])
+check("standard error is its own category", "to stderr" in c.output("stderr"), c.output("stderr"))
+check("every message parsed (a broken frame would have failed the read)", ex is not None, None)
+c.close()
+
+# ---- the script gets its arguments and environment, and reads nothing from the editor's stream
+c, path = session("print(args)\nprint(env.DAP_TEST)\nvar line = input()\nprint(line)\n", args=["a", "b c"], env={"DAP_TEST": "yes"})
+ex = c.event("exited")
+c.drain(1)
+out = c.output("stdout")
+check("launch args and env reach the script", '["a", "b c"]' in out and "yes" in out, out)
+check("the script reads an empty standard input", ex and "exitCode" in ex["body"], ex)
+c.close()
+
+# ---- log points print and go on
+c, path = session("var t = 0\nfor (i in 1..4) {\n    t += i\n}\nprint(t)\n", breakpoints={"s": [{"line": 3, "logMessage": "i is {i} and t is {t}"}]})
+ex = c.event("exited")
+c.drain(1)
+logged = "".join(e["body"]["output"] for e in c.every if e["event"] == "output" and e["body"].get("category") == "console")
+check("a log point writes its message each time", "i is 1 and t is 0\n" in logged and "i is 3 and t is 3\n" in logged, logged)
+check("a log point does not stop", not any(e["event"] == "stopped" for e in c.every), c.every[:3])
+c.close()
+
+# ---- function breakpoints
+c, path = session(SCRIPT, functions=["total"])
+st = c.event("stopped")
+r = c.call("stackTrace", {"threadId": 1})
+check("a function breakpoint stops in the function", st and r["body"]["stackFrames"][0]["name"] == "total()", r)
+r = c.call("terminate", {})
+check("terminate is answered", r and r["success"], r)
+check("terminate ends with terminated", c.event("terminated") is not None, None)
+c.close()
+
+# ---- a breakpoint on a line with no code is moved to the next line that has some
+c, path = session("var a = 1\n\n\nvar b = 2\nprint(b)\n", breakpoints={"s": [{"line": 2}]})
+st = c.event("stopped")
+r = c.call("stackTrace", {"threadId": 1})
+check("a breakpoint on a blank line moves down to code", st and r["body"]["stackFrames"][0]["line"] == 4, r)
+c.call("terminate", {})
+c.close()
+
+# ---- pause while the script runs
+c, path = session("var i = 0\nwhile (true) {\n    i += 1\n}\n")
+time.sleep(0.5)
+r = c.call("pause", {"threadId": 1})
+check("pause is accepted while running", r and r["success"], r)
+st = c.event("stopped")
+check("pause stops with reason pause", st and st["body"]["reason"] == "pause", st)
+r = c.call("evaluate", {"expression": "i > 0", "context": "watch"})
+check("the loop has run", r and r["success"] and r["body"]["result"] == "true", r)
+c.call("terminate", {})
+c.close()
+
+# ---- breakpoints changed while the script runs
+c, path = session("var i = 0\nwhile (true) {\n    i += 1\n}\n")
+time.sleep(0.3)
+r = c.call("setBreakpoints", {"source": {"path": path}, "breakpoints": [{"line": 3}]})
+check("a breakpoint can be set while the script runs", r and r["success"], r)
+st = c.event("stopped")
+check("and it is hit", st and st["body"]["reason"] == "breakpoint", st)
+c.call("terminate", {})
+c.close()
+
+# ---- while it runs, looking at it is refused with a reason
+c, path = session("var i = 0\nwhile (true) {\n    i += 1\n}\n")
+r = c.call("stackTrace", {"threadId": 1})
+check("stackTrace while running is refused with a reason", r and r["success"] is False and "running" in r["message"], r)
+c.call("terminate", {})
+c.close()
+
+# ---- the editor going away ends the script
+c, path = session("var i = 0\nwhile (true) {\n    i += 1\n}\n")
+c.proc.stdin.close()
+try:
+    code = c.proc.wait(timeout=15)
+except subprocess.TimeoutExpired:
+    code = None
+    c.proc.kill()
+check("closing standard input ends the adapter", code is not None, code)
+
+# ---- requests that cannot be done, and what they say
+c = Client()
+r = c.call("stackTrace", {"threadId": 1})
+check("a request before initialize is refused with a reason", r and r["success"] is False and r["message"], r)
+r = c.call("initialize", {})
+check("initialize announces the exception filter", r["body"]["exceptionBreakpointFilters"][0]["filter"] == "uncaught", r)
+check("initialize announces conditions, log points, setVariable and terminate",
+      all(r["body"].get(k) for k in ("supportsConditionalBreakpoints", "supportsLogPoints", "supportsSetVariable", "supportsTerminateRequest", "supportsConfigurationDoneRequest")), r["body"])
+r = c.call("attach", {})
+check("attach is refused and says what to do", r["success"] is False and "launch" in r["message"], r)
+r = c.call("launch", {})
+check("launch without a program says what is missing", r["success"] is False and "program" in r["message"], r)
+r = c.call("launch", {"program": "/no/such/script.dksh"})
+check("launch of a missing file says which", r["success"] is False and "/no/such/script.dksh" in r["message"], r)
+r = c.call("launch", {"program": "/tmp", "cwd": "/no/such/dir"})
+check("launch with a bad cwd says which", r["success"] is False and "/no/such/dir" in r["message"], r)
+r = c.call("launch", {"program": "/etc/hostname", "args": [1]})
+check("launch args must be strings", r["success"] is False and "args" in r["message"], r)
+r = c.call("frobnicate", {})
+check("an unknown request is refused by name", r["success"] is False and "frobnicate" in r["message"], r)
+r = c.call("setBreakpoints", {"breakpoints": []})
+check("setBreakpoints without a source says so", r["success"] is False and "source" in r["message"], r)
+r = c.call("disconnect", {})
+check("disconnect before launch is answered", r and r["success"], r)
+check("and the adapter exits 0", c.close() == 0, None)
+
+# ---- garbage on the wire does not stop it
+c = Client()
+c.raw(b"\x00\xff\xfe garbage with no header at all\r\n\r\n")
+c.raw(b"Content-Length: banana\r\n\r\n")
+c.raw(b"Content-Length: 5\r\n\r\n{nope")
+c.raw(b"Content-Length: 2\r\n\r\n[]")
+c.raw(b"Content-Length: 4\r\n\r\nnull")
+c.raw(b"Content-Length: 99999999999\r\n\r\n")
+c.raw(os.urandom(5000))
+c.raw(b"\r\n\r\n" * 10)
+r = c.call("initialize", {})
+check("a request after garbage is answered", r and r["success"], r)
+r = c.call("disconnect", {})
+check("and disconnect still works", r and r["success"], r)
+check("the adapter exited without a crash", c.close() == 0, None)
+
+# ---- fuzz: random requests with random arguments, before and after launch
+import random
+
+rng = random.Random(7)
+commands = ["initialize", "launch", "setBreakpoints", "setFunctionBreakpoints", "setExceptionBreakpoints", "configurationDone", "threads",
+            "stackTrace", "scopes", "variables", "evaluate", "setVariable", "continue", "next", "stepIn", "stepOut", "pause", "source",
+            "exceptionInfo", "attach", "restart", "loadedSources", "completions", "nonsense"]
+
+
+def junk(depth=0):
+    kind = rng.choice(["int", "str", "none", "bool", "list", "map", "big"])
+    if kind == "int":
+        return rng.choice([0, 1, -1, 2, 10 ** 12, 7])
+    if kind == "str":
+        return rng.choice(["", "x", "n + 1", "/etc/hostname", "[0", "\u00e9", "a" * 300])
+    if kind == "none":
+        return None
+    if kind == "bool":
+        return rng.random() < 0.5
+    if kind == "big":
+        return 10 ** 30
+    if depth > 2:
+        return 1
+    if kind == "list":
+        return [junk(depth + 1) for _ in range(rng.randint(0, 3))]
+    return {rng.choice(["line", "source", "path", "name", "breakpoints", "frameId", "variablesReference", "expression", "value", "program", "args", "env", "filters", "start", "count", "threadId", "sourceReference", "context"]): junk(depth + 1) for _ in range(rng.randint(0, 4))}
+
+
+for round_ in range(6):
+    c, path = session(SCRIPT, breakpoints={"s": [{"line": 4}]}, stop_on_entry=True)
+    for _ in range(60):
+        cmd = rng.choice(commands)
+        if cmd in ("continue", "next", "stepIn", "stepOut", "terminate", "disconnect"):
+            continue
+        args = junk() if rng.random() < 0.8 else None
+        if cmd == "launch" or cmd == "initialize":
+            args = {"program": 5} if rng.random() < 0.5 else args
+        c.send(cmd, args if isinstance(args, dict) or args is None else {"arguments": args})
+    c.drain(1.5)
+    alive = c.proc.poll() is None
+    check("fuzz round %d: the adapter is still running" % round_, alive, c.proc.poll())
+    if alive:
+        r = c.call("threads")
+        check("fuzz round %d: and answers" % round_, r and r["success"], r)
+        c.call("terminate", {})
+    c.close()
+
+# ---- the option checks
+r = subprocess.run([dksh, "--dap", "script.dksh"], capture_output=True, text=True, timeout=20)
+check("--dap with a script is refused with a reason", r.returncode == 2 and "launch request" in r.stderr, r)
+r = subprocess.run([dksh, "--dap", "--debug"], capture_output=True, text=True, timeout=20)
+check("--dap with --debug is refused", r.returncode == 2, r)
+r = subprocess.run([dksh, "--dap"], input=b"", capture_output=True, timeout=20)
+check("--dap with nothing on standard input ends at once", r.returncode == 0, r)
+
+print("dap: %d of %d checks passed" % (checks - len(failed), checks))
+sys.exit(1 if failed else 0)

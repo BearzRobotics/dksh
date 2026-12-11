@@ -85,6 +85,9 @@ With \-\-debug or \-\-postmortem, a debugger command to run; repeat the option f
 \fB\-\-json\fR
 With \-\-debug or \-\-postmortem, the debugger writes one JSON object on each line. See DEBUGGER.
 .TP
+\fB\-\-dap\fR
+Speak the Debug Adapter Protocol on standard input and output, so that an editor can set breakpoints, step, and look at the calls and variables of a script. It takes no script: the editor's launch request names it, with its arguments, directory and environment. The script's standard input is empty and its output reaches the editor as output events. See DEBUGGER.
+.TP
 \fB\-\-dump\-on\-error=\fR\fIfile\fR
 When an error that nothing catches ends the script, write the error, the calls and their variables, and the source files to file as JSON. See DEBUGGER.
 .TP
@@ -746,6 +749,8 @@ Without a terminal, \-\-ex gives the commands, one for each option, used over al
 With \-\-json every line the debugger writes is one JSON object with an event: start, stop (with reason, file, line, function, source, frames, locals and displays), frame, backtrace, locals, value, breakpoint, watchpoint, breakpoints, trace, output, note, prompt and exit. The reason of a stop is step, breakpoint, call, interrupt, watch or error. A value is JSON; an object is a map with its class and fields, and what JSON cannot hold, such as a function, is its text. The full list is in docs/shell.md.
 .PP
 \-\-dump\-on\-error=FILE writes, when an uncaught error ends the script, a JSON file with the error, the calls with their variables and the text of the source files. \-\-postmortem FILE opens it: bt, frame, up, down, p, info locals and list work, nothing runs, and shell and assignments are refused.
+.PP
+\-\-dap makes the debugger a Debug Adapter Protocol server for editors, on standard input and output. The editor's launch request gives the program, its args, cwd and env, and stopOnEntry; it then sets breakpoints (with conditions, log messages and function names), steps, pauses, reads the calls, their variables and expressions, and changes variables. The script's standard input is empty and what it writes arrives as output events. An uncaught error stops with exceptionInfo. One thread; $( ), pipeline steps, subshell and & are not stopped in; attaching to a running script is not possible.
 .SH CLASSES
 .PP
 Classes are optional. A class has fields (var name = default) and methods (fn). self is the instance inside methods. Calling the class name constructs an instance and runs init with the arguments. Fields not declared in the class cannot be added; reading or assigning an unknown field is an error. Objects compare by identity, and str(obj) calls toString() if defined. Inheritance is single: class Child extends Base; a method with the same name overrides the parent's, super.name(...) calls the parent's, and a child init must call super.init(...) if the parent has one (checked before the script runs). Redeclaring a parent's field is an error. isInstance(obj, Class) is true for the class and its subclasses.

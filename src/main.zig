@@ -30,6 +30,7 @@ const usage =
     \\  --debug       run under the debugger, stopping before the first statement
     \\  --ex COMMAND  with --debug, a debugger command to run (repeat it; no terminal needed)
     \\  --json        with --debug or --postmortem, the debugger speaks JSON, a line each
+    \\  --dap         speak the Debug Adapter Protocol on stdin and stdout; the editor's launch request names the script
     \\  --dump-on-error=FILE  when an error ends the script, write a crash dump to FILE
     \\  --postmortem FILE  look at a crash dump with the debugger's commands; nothing runs
     \\  -x            trace: write '+ file:line function: cmd' to stderr before each command
@@ -108,6 +109,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     var flow_calls: ?flowchart.CallsMode = null;
     var run_tests = false;
     var debugging = false;
+    var dap_mode = false;
     var debug_commands: std.ArrayList([]const u8) = .empty;
     var debug_json = false;
     var dump_path: ?[]const u8 = null;
@@ -190,6 +192,8 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             i += 1;
             const arg: []const u8 = std.mem.span(argv[i]);
             if (a[2] == 'e') debug_commands.append(mem.gpa, arg) catch return 1 else postmortem_path = arg;
+        } else if (!options_done and std.mem.eql(u8, a, "--dap")) {
+            dap_mode = true;
         } else if (!options_done and std.mem.eql(u8, a, "--json")) {
             debug_json = true;
         } else if (!options_done and std.mem.startsWith(u8, a, "--dump-on-error=")) {
@@ -307,6 +311,11 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         return 2;
     }
 
+    if (dap_mode and (script != null or command != null or checking or debugging or run_tests or postmortem_path != null or debug_json or debug_commands.items.len > 0 or dump_path != null)) {
+        sys.write(2, "dksh: --dap takes nothing else: the editor names the script in its launch request (see `dksh --help` and docs/shell.md, \"Debugging from an editor\")\n");
+        return 2;
+    }
+
     if ((analysis_options.coverage or analysis_options.profile) and (checking or (script == null and command == null))) {
         sys.write(2, if (checking) "dksh: --coverage and --profile run the script; they do not go with -n, --tree, --dump-ast or --flowchart\n" else "dksh: --coverage and --profile need a script or -c\n");
         return 2;
@@ -316,8 +325,20 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         if (std.mem.startsWith(u8, entry, "DKSH_TRACE_FILE=") and entry.len > "DKSH_TRACE_FILE=".len) analysis.trace_path = entry["DKSH_TRACE_FILE=".len..];
     }
 
+    // The editor's launch request names the script, its arguments and its environment.
+    var run_environ = environ;
+    var dap_launch: ?@import("dap.zig").Launch = null;
+    if (dap_mode) {
+        const launch = @import("dap.zig").start(environ) orelse return 0;
+        dap_launch = launch;
+        script = launch.program;
+        for (launch.args) |arg| rest.append(mem.gpa, arg) catch return 1;
+        run_environ = withEnvironment(environ, launch.env);
+        debugging = true;
+    }
+
     @import("jobs.zig").restoreSigpipe();
-    const ip = Interp.init(rest.items, environ);
+    const ip = Interp.init(rest.items, run_environ);
     ip.trace = trace;
     ip.errexit = errexit;
     // Login profile first, so every mode sees the environment it sets up. Not
@@ -331,7 +352,9 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     if (postmortem_path) |path| return @import("debug.zig").postmortem(ip, path, .{ .commands = debug_commands.items, .json = debug_json });
 
     // After the profile, which is not what is being debugged.
-    if (debugging and !checking) {
+    if (dap_launch != null) {
+        @import("debug.zig").beginDap(ip, @import("dap.zig").stop_on_entry_asked(), @import("dap.zig").no_debug_asked());
+    } else if (debugging and !checking) {
         if (!@import("debug.zig").begin(ip, .{ .commands = debug_commands.items, .json = debug_json, .dump_path = dump_path })) {
             sys.write(2, "dksh: --debug needs a terminal, or --ex COMMAND to give it commands (--ex 'b main' --ex c)\n");
             return 2;
@@ -362,6 +385,24 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     const st = @import("repl.zig").run(ip, login, force_interactive);
     ip.runExitTrap();
     return st;
+}
+
+/// `environ` with the variables of `extra` set.
+fn withEnvironment(environ: []const [*:0]const u8, extra: []const [2][]const u8) []const [*:0]const u8 {
+    if (extra.len == 0) return environ;
+    var list: std.ArrayList([*:0]const u8) = .empty;
+    outer: for (environ) |e| {
+        const entry: []const u8 = std.mem.span(e);
+        for (extra) |pair| {
+            if (entry.len > pair[0].len and entry[pair[0].len] == '=' and std.mem.startsWith(u8, entry, pair[0])) continue :outer;
+        }
+        list.append(mem.gpa, e) catch return environ;
+    }
+    for (extra) |pair| {
+        const line = sys.dupeZ(mem.gpa, mem.print("{s}={s}", .{ pair[0], pair[1] })) catch return environ;
+        list.append(mem.gpa, line.ptr) catch return environ;
+    }
+    return list.items;
 }
 
 /// A script whose first line is `#!interp [arg]` for something other than dksh

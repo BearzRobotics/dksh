@@ -121,6 +121,14 @@ the `args` list.
   `watchpoint`, `breakpoints`, `trace`, `output`, `note`, `prompt` and `exit`
   events, for programs to read.
 
+--dap
+: Speak the Debug Adapter Protocol on standard input and output, so that an
+  editor can set breakpoints, step, and look at the calls and variables of a
+  script. It takes no script: the editor's launch request names it, with its
+  arguments, directory and environment. The script's standard input is empty
+  and its output reaches the editor as output events. See
+  `editors/README.md`.
+
 --dump-on-error=file
 : When an error that nothing catches ends the script, write the error, the
   calls with their variables and the source files to file as JSON.

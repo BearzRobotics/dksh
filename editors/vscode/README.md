@@ -36,11 +36,43 @@ To try it without installing, open `editors/vscode` in the editor and press F5
 - The language server: errors with their `E0000` codes and `help:` lines,
   completion, hover, signature help, go to definition, symbols, quick fixes and
   formatting (see [what the server does](../README.md#what-the-server-does)).
-- **dksh: Run This File** (`Ctrl+F5`, or the play button): runs the file in a
-  terminal, in the file's directory. Arguments come from `dksh.run.arguments`.
+- **Debugging** (`F5`, or **dksh: Debug This File**): `dksh --dap`, the Debug
+  Adapter Protocol. Breakpoints in the gutter, with conditions and log messages
+  (right click a breakpoint); function breakpoints; a stop at an error nothing
+  catches ("Uncaught errors"); the call stack, variables that expand, hovers,
+  watch expressions and the debug console; step over, in and out; pause; change
+  a variable in the Variables view. The script's output appears in the debug
+  console. A launch configuration is optional: with none, `F5` debugs the open
+  file. See [Debugging from an editor](../../docs/shell.md#debugging-from-an-editor-dap)
+  for the launch settings (`program`, `args`, `cwd`, `env`, `stopOnEntry`,
+  `noDebug`) and the limits.
+- **dksh: Run This File** (the play button): runs the file in a terminal, in
+  the file's directory. (`Ctrl+F5`, run without debugging, is the editor's own
+  and starts it through the debug adapter with `noDebug`.) Arguments come from `dksh.run.arguments`.
 - **dksh: Check This File**: `dksh -n`, errors only, nothing runs.
 - **dksh: Open a dksh Terminal**: an interactive dksh.
 - **dksh: Restart the Language Server**, after you install a new dksh.
+
+## A launch configuration
+
+`.vscode/launch.json`, if you want arguments or a directory:
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "dksh",
+      "request": "launch",
+      "name": "Debug deploy.dksh",
+      "program": "${workspaceFolder}/deploy.dksh",
+      "args": ["--days", "3"],
+      "cwd": "${workspaceFolder}",
+      "stopOnEntry": false
+    }
+  ]
+}
+```
 
 ## Settings
 

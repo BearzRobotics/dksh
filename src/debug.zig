@@ -23,6 +23,7 @@ const json = @import("json.zig");
 const table = @import("table.zig");
 const stages = @import("stages.zig");
 const hints = @import("hints.zig");
+const dap = @import("dap.zig");
 
 const Interp = interp.Interp;
 const Value = value.Value;
@@ -32,11 +33,11 @@ const Stmt = ast.Stmt;
 const Span = ast.Span;
 
 /// What is running at one depth of calls: 0 is the top level.
-const Level = struct { env: ?*Env = null, span: Span = .{} };
+pub const Level = struct { env: ?*Env = null, span: Span = .{} };
 
-const Place = struct { file: u16, line: u32 };
+pub const Place = struct { file: u16, line: u32 };
 
-const Breakpoint = struct {
+pub const Breakpoint = struct {
     number: u32,
     /// As typed.
     spec: []const u8,
@@ -58,7 +59,7 @@ const Breakpoint = struct {
 };
 
 /// A variable of one call that is looked at before every statement.
-const Watch = struct {
+pub const Watch = struct {
     name: []const u8,
     env: *Env,
     /// The call it belongs to, to know when that call has ended.
@@ -77,14 +78,14 @@ const Display = struct { number: u32, text: []const u8 };
 const Function = struct { name: []const u8, class: []const u8, line: u32 };
 
 /// What is known of one loaded file.
-const Loaded = struct {
+pub const Loaded = struct {
     id: u16,
     /// Lines where a statement starts, in order.
     lines: []const u32,
     functions: []const Function,
 };
 
-const Mode = enum { run, step, next, finish, until_ };
+pub const Mode = enum { run, step, next, finish, until_ };
 
 /// Where a `step`, `next` or `finish` started.
 const Origin = struct {
@@ -95,10 +96,10 @@ const Origin = struct {
     call: u32 = 0,
 };
 
-const Why = enum { step, breakpoint, call, interrupt, failed, watch };
+pub const Why = enum { step, breakpoint, call, interrupt, failed, watch };
 
 /// The stack as shown while stopped.
-const View = struct {
+pub const View = struct {
     frames: []const source.Frame,
     levels: []const Level,
     /// Chosen with `frame`, `up` and `down`; 0 is the innermost.
@@ -160,7 +161,7 @@ pub const Debugger = struct {
     dump_error: []const u8 = "",
     dump_code: []const u8 = "",
 
-    fn lineOf(d: *Debugger, span: Span) u32 {
+    pub fn lineOf(d: *Debugger, span: Span) u32 {
         const offsets = d.newlines.get(span.file) orelse blk: {
             var offsets_found: std.ArrayList(u32) = .empty;
             for (source.get(span.file).text, 0..) |c, i| {
@@ -192,6 +193,7 @@ pub const Debugger = struct {
             .block, .fn_decl, .defer_, .test_ => return,
             else => {},
         }
+        if (dap.active and !ip.in_child) dap.tick(d, ip);
         const depth = ip.frames.items.len;
         const place: Place = .{ .file = s.span.file, .line = d.lineOf(s.span) };
         // Coming to a line, as opposed to moving along it.
@@ -318,6 +320,13 @@ pub const Debugger = struct {
             },
             .failed => |m| shown.print(mem.gpa, "<error: {s}>", .{m}) catch {},
         }
+        if (dap.active) {
+            const message = switch (fields orelse .null_) {
+                .str => |text| text,
+                else => shown.items,
+            };
+            return dap.logpoint(source.get(place.file).name, place.line, message);
+        }
         if (json_mode) {
             const m = Value.newMap();
             m.put("event", Value.newStr("trace"));
@@ -429,6 +438,7 @@ pub const Debugger = struct {
         d.dump_code = if (err.code) |c| hints.codeText(c) else "";
         if (d.dump_path) |path| d.writeDump(ip, &view, path);
         if (!d.full) return;
+        if (dap.active and !dap.stop_on_error) return;
         _ = d.session(ip, &view, .failed, null) catch {};
     }
 
@@ -448,7 +458,7 @@ pub const Debugger = struct {
         _ = try d.session(ip, &view, if (same) null else why, hit);
     }
 
-    fn remove(d: *Debugger, b: *Breakpoint) void {
+    pub fn remove(d: *Debugger, b: *Breakpoint) void {
         for (d.breakpoints.items, 0..) |x, i| {
             if (x == b) {
                 _ = d.breakpoints.orderedRemove(i);
@@ -462,6 +472,7 @@ pub const Debugger = struct {
 
     /// Read and do commands until one lets the script go on.
     fn session(d: *Debugger, ip: *Interp, view: *View, why: ?Why, hit: ?*Breakpoint) Error!void {
+        if (dap.active) return dap.session(d, ip, view, why, hit);
         var term: Terminal = .{};
         if (batch == null and !term.take()) {
             if (d.pid != d.root_pid) sys.write(2, mem.print("dksh: [pid {d}] not stopping: this process is not in the foreground of the terminal (a & job?)\n", .{d.pid}));
@@ -633,7 +644,7 @@ pub const Debugger = struct {
 
     /// `q`: nothing more of the script runs. At the shell prompt the shell
     /// stays, and only the command being debugged is abandoned.
-    fn quit(d: *Debugger, view: *const View, term: *Terminal, interactive: bool) Error!void {
+    pub fn quit(d: *Debugger, view: *const View, term: *Terminal, interactive: bool) Error!void {
         if (view.post_mortem) return;
         if (interactive) {
             d.aborting = true;
@@ -744,7 +755,7 @@ pub const Debugger = struct {
         out("follow-fork {s}\n", .{v});
     }
 
-    fn originIn(d: *Debugger, view: *const View, selected: usize) Origin {
+    pub fn originIn(d: *Debugger, view: *const View, selected: usize) Origin {
         const depth = view.frames.len - selected;
         const level = levelOf(view, selected);
         return .{
@@ -755,7 +766,7 @@ pub const Debugger = struct {
         };
     }
 
-    fn levelOf(view: *const View, selected: usize) Level {
+    pub fn levelOf(view: *const View, selected: usize) Level {
         const depth = view.frames.len - selected;
         if (depth < view.levels.len and view.levels[depth].env != null) return view.levels[depth];
         // Not recorded: the debugger started inside this call.
@@ -764,7 +775,7 @@ pub const Debugger = struct {
         return level;
     }
 
-    fn nameOf(view: *const View, selected: usize) []const u8 {
+    pub fn nameOf(view: *const View, selected: usize) []const u8 {
         const depth = view.frames.len - selected;
         return if (depth == 0) "top level" else view.frames[depth - 1].label();
     }
@@ -833,7 +844,7 @@ pub const Debugger = struct {
         d.sourceLine(view);
     }
 
-    fn envOf(ip: *Interp, view: *const View) *Env {
+    pub fn envOf(ip: *Interp, view: *const View) *Env {
         const level = levelOf(view, view.selected);
         if (level.env) |e| return e;
         out("(this frame was not recorded; using the global scope)\n", .{});
@@ -853,7 +864,7 @@ pub const Debugger = struct {
         return p;
     }
 
-    const Eval = union(enum) { ok: Value, failed: []const u8 };
+    pub const Eval = union(enum) { ok: Value, failed: []const u8 };
 
     fn failureText(ip: *const Interp, err: Error) []const u8 {
         return switch (err) {
@@ -864,7 +875,7 @@ pub const Debugger = struct {
     }
 
     /// The problem with `text` as one expression, or null.
-    fn parseProblem(text: []const u8) ?[]const u8 {
+    pub fn parseProblem(text: []const u8) ?[]const u8 {
         var p = parserFor(Env.create(null), mem.dupe(text));
         _ = p.parseExpr() catch return mem.dupe(parser.diag.message);
         if (std.mem.trim(u8, p.src[p.pos..], " \t\n").len != 0) return "it is more than one expression";
@@ -873,7 +884,7 @@ pub const Debugger = struct {
 
     /// Evaluate one expression for the debugger, in `env`, without stopping and without
     /// disturbing the script's own error or loop state.
-    fn evaluate(d: *Debugger, ip: *Interp, env: *Env, text_in: []const u8) Eval {
+    pub fn evaluate(d: *Debugger, ip: *Interp, env: *Env, text_in: []const u8) Eval {
         const text = mem.dupe(text_in);
         const saved = ip.saveFlow();
         const was_busy = d.busy;
@@ -889,7 +900,7 @@ pub const Debugger = struct {
         return .{ .ok = v };
     }
 
-    fn print(d: *Debugger, ip: *Interp, view: *const View, text_in: []const u8) void {
+    pub fn print(d: *Debugger, ip: *Interp, view: *const View, text_in: []const u8) void {
         if (text_in.len == 0) {
             out("p takes an expression, such as: p name\n", .{});
             return;
@@ -982,10 +993,10 @@ pub const Debugger = struct {
         }
     }
 
-    const Local = struct { name: []const u8, value: Value };
+    pub const Local = struct { name: []const u8, value: Value };
 
     /// The variables of the call whose scope is `env`.
-    fn collectLocals(ip: *Interp, env: *Env) []const Local {
+    pub fn collectLocals(ip: *Interp, env: *Env) []const Local {
         var found: std.ArrayList(Local) = .empty;
         // The outermost scope of the script or of a module.
         const top = env == ip.globals or env.parent == ip.base;
@@ -1125,6 +1136,50 @@ pub const Debugger = struct {
         }
     }
 
+    /// A breakpoint for the editor protocol: nothing is said about it. `bad` is why it cannot be set.
+    pub const Made = union(enum) { ok: *Breakpoint, bad: []const u8 };
+
+    pub fn plainBreakpoint(d: *Debugger, file: ?[]const u8, line: u32, name: ?[]const u8, cond: ?[]const u8, action: ?[]const u8) Made {
+        if (cond) |c| if (parseProblem(c)) |m| return .{ .bad = mem.print("The condition `{s}` does not work as an expression: {s}", .{ c, m }) };
+        if (action) |a| if (parseProblem(a)) |m| return .{ .bad = mem.print("The log message does not work: {s}", .{m}) };
+        const spec = if (name) |n| mem.dupe(n) else mem.print("{s}:{d}", .{ file.?, line });
+        const b = mem.gpa.create(Breakpoint) catch @panic("out of memory");
+        b.* = .{ .number = d.next_number, .spec = spec, .cond = if (cond) |c| mem.dupe(c) else null, .action = if (action) |a| mem.dupe(a) else null };
+        if (name) |n| b.name = mem.dupe(n) else {
+            b.file = mem.dupe(file.?);
+            b.line = line;
+        }
+        for (d.files.items) |f| resolve(b, f);
+        d.next_number += 1;
+        d.breakpoints.append(mem.gpa, b) catch @panic("out of memory");
+        return .{ .ok = b };
+    }
+
+    /// Whether a loaded file is the one the breakpoint names.
+    pub fn knowsFile(d: *const Debugger, b: *const Breakpoint) bool {
+        const spec = b.file orelse return true;
+        for (d.files.items) |f| if (fileMatches(source.get(f.id).name, spec)) return true;
+        return false;
+    }
+
+    /// `target = rhs`, done in `env`, for an editor that changes a variable. The new value, or why not.
+    pub fn assignTo(d: *Debugger, ip: *Interp, env: *Env, target: []const u8, rhs: []const u8) Eval {
+        const text = mem.print("{s} = {s}", .{ target, rhs });
+        const saved = ip.saveFlow();
+        const was_busy = d.busy;
+        d.busy = true;
+        defer {
+            d.busy = was_busy;
+            ip.restoreFlow(saved);
+        }
+        var q = parserFor(env, text);
+        const stmts = q.parseProgram() catch return .{ .failed = mem.print("`{s}` does not parse: {s}", .{ text, parser.diag.message }) };
+        if (stmts.len != 1 or stmts[0].kind != .assign) return .{ .failed = mem.print("`{s}` is not an assignment", .{text}) };
+        ip.execStmt(&stmts[0], env) catch |err| return .{ .failed = failureText(ip, err) };
+        const v = ip.eval(stmts[0].kind.assign.target, env) catch |err| return .{ .failed = failureText(ip, err) };
+        return .{ .ok = v };
+    }
+
     /// `watch NAME`.
     fn addWatch(d: *Debugger, ip: *Interp, view: *const View, rest: []const u8) void {
         if (rest.len == 0) {
@@ -1230,13 +1285,15 @@ pub const Debugger = struct {
         }
     }
 
-    fn fileMatches(name: []const u8, spec: []const u8) bool {
+    pub fn fileMatches(name: []const u8, spec: []const u8) bool {
         if (std.mem.eql(u8, name, spec)) return true;
-        return name.len > spec.len and std.mem.endsWith(u8, name, spec) and name[name.len - spec.len - 1] == '/';
+        if (name.len > spec.len and std.mem.endsWith(u8, name, spec) and name[name.len - spec.len - 1] == '/') return true;
+        // An editor names a file by its whole path; the script may have been started by a shorter one.
+        return spec.len > name.len and std.mem.endsWith(u8, spec, name) and spec[spec.len - name.len - 1] == '/';
     }
 
     /// Add the places in `f` that `b` means.
-    fn resolve(b: *Breakpoint, f: Loaded) void {
+    pub fn resolve(b: *Breakpoint, f: Loaded) void {
         if (b.name) |name| {
             for (f.functions) |fun| {
                 const full = std.mem.eql(u8, name, fun.name) or (fun.class.len > 0 and
@@ -1323,7 +1380,7 @@ pub const Debugger = struct {
         };
     }
 
-    fn frameValue(d: *Debugger, view: *const View, k: usize) *value.Map {
+    pub fn frameValue(d: *Debugger, view: *const View, k: usize) *value.Map {
         const level = levelOf(view, k);
         const depth = view.frames.len - k;
         const m = Value.newMap();
@@ -1345,7 +1402,7 @@ pub const Debugger = struct {
     }
 
     /// The calls that led here, innermost first.
-    fn framesValue(d: *Debugger, view: *const View) *value.Array {
+    pub fn framesValue(d: *Debugger, view: *const View) *value.Array {
         const arr = Value.newArray();
         const total = @min(view.frames.len + 1, 500);
         var k: usize = 0;
@@ -1503,15 +1560,16 @@ pub const Debugger = struct {
 var batch: ?[]const []const u8 = null;
 var batch_next: usize = 0;
 /// `--json`: everything the debugger says is one JSON object a line.
-var json_mode = false;
+pub var json_mode = false;
 /// A session is in progress, with the terminal (if any) on standard input and output.
 var in_session = false;
 /// In JSON mode, the text a command prints, until its reply is written.
-var captured: ?*std.ArrayList(u8) = null;
-var reply: std.ArrayList(u8) = .empty;
+pub var captured: ?*std.ArrayList(u8) = null;
+pub var reply: std.ArrayList(u8) = .empty;
 
 /// Write to whoever is debugging: standard error with `--ex`, the terminal otherwise.
 fn emitText(text: []const u8) void {
+    if (dap.active) return dap.console(text);
     if (batch != null) return sys.write(2, text);
     if (in_session) return sys.write(1, text);
     const fd = openTerminal() orelse return;
@@ -1545,7 +1603,7 @@ fn nextCommand() ?[]const u8 {
     return readCommand();
 }
 
-fn lineText(file: u16, line: u32) ?[]const u8 {
+pub fn lineText(file: u16, line: u32) ?[]const u8 {
     var it = std.mem.splitScalar(u8, source.get(file).text, '\n');
     var n: u32 = 1;
     while (it.next()) |text| : (n += 1) {
@@ -1558,7 +1616,7 @@ fn lineText(file: u16, line: u32) ?[]const u8 {
 
 /// A value as JSON data. What JSON cannot say is text: a function is
 /// `"<function f>"`, an object is a map with its class and fields.
-fn jsonOf(v: Value, depth: usize) Value {
+pub fn jsonOf(v: Value, depth: usize) Value {
     switch (v) {
         .null_, .bool_, .int, .str => return v,
         .float => |f| {
@@ -1759,7 +1817,7 @@ fn add(buf: *std.ArrayList(u8), text: []const u8) void {
 
 /// Like `print`, but objects show their fields, and a value that holds itself
 /// cannot go on for ever.
-fn describe(buf: *std.ArrayList(u8), v: Value, depth: usize) void {
+pub fn describe(buf: *std.ArrayList(u8), v: Value, depth: usize) void {
     if (buf.items.len > max_shown) return;
     switch (v) {
         .str => value.display(buf, v, true),
@@ -2018,6 +2076,14 @@ pub fn begin(ip: *Interp, o: Options) bool {
     return true;
 }
 
+/// `dksh --dap`: the editor's launch request has been read; stop before the first statement
+/// only if it asked to. The breakpoints it set so far are put in place.
+pub fn beginDap(ip: *Interp, stop_on_entry: bool, no_debug: bool) void {
+    const d = create(ip, true);
+    d.mode = if (stop_on_entry) .step else .run;
+    dap.attach(d, no_debug);
+}
+
 /// `--dump-on-error=FILE` without the debugger: keep what a crash dump needs.
 pub fn recordFor(ip: *Interp, path: []const u8) void {
     const d = create(ip, false);
@@ -2027,6 +2093,7 @@ pub fn recordFor(ip: *Interp, path: []const u8) void {
 
 /// `--debug`: the script is over.
 pub fn ended(status: u8) void {
+    if (dap.active) return dap.finish(status);
     if (json_mode) {
         const m = Value.newMap();
         m.put("event", Value.newStr("exit"));
