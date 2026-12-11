@@ -1,27 +1,27 @@
 # Strings are counted in characters, not bytes (SPEC 5.2).
 var s = "héllo €😀"
-print(len(s), bytes.len(s))
-print(s[1], s[6], s[-1])
-print(s[1..4], s[..2], s[6..], s[-2..])
-print(s[1..4], s[-1..])
-print(split("é€", ""))
-print(bytes.len(bytes.slice(s, 0, 2)), bytes.slice(s, 1, 2))
+print("${len(s)} ${bytes.len(s)}\n")
+print("${s[1]} ${s[6]} ${s[-1]}\n")
+print("${s[1..4]} ${s[..2]} ${s[6..]} ${s[-2..]}\n")
+print("${s[1..4]} ${s[-1..]}\n")
+print("${split("é€", "")}\n")
+print("${bytes.len(bytes.slice(s, 0, 2))} ${bytes.slice(s, 1, 2)}\n")
 var out = ""
 for (i in 0..len(s)) { out += s[i] + "." }
-print(out)
+print("${out}\n")
 var m = regex("l+o").match("héllo")
-print(m.start, m.end, "héllo"[m.start..m.end])
-for (hit in regex("€").matchAll("a€é€")) { print(hit.start, hit.end) }
-print("[${"né":5}][${"né":-5}][${"éàü":.2}][${"é":3c}]")
-try { json.parse("[\"é\", x]") } catch (e) { print(e.message) }
-try { var q = s[8] } catch (e) { print(e.message) }
-try { error("é") } catch (e) { print(e.column) }
-var x = "éé"; try { error(x) } catch (e) { print(e.column) }
+print("${m.start} ${m.end} ${"héllo"[m.start..m.end]}\n")
+for (hit in regex("€").matchAll("a€é€")) { print("${hit.start} ${hit.end}\n") }
+print("[${"né":5}][${"né":-5}][${"éàü":.2}][${"é":3c}]\n")
+try { json.parse("[\"é\", x]") } catch (e) { print("${e.message}\n") }
+try { var q = s[8] } catch (e) { print("${e.message}\n") }
+try { error("é") } catch (e) { print("${e.column}\n") }
+var x = "éé"; try { error(x) } catch (e) { print("${e.column}\n") }
 
 # A byte that is not UTF-8 is one character, and is kept as it is.
 printf 'a\377b\342\202z\0end' > bin.tmp
 var b = readFile("bin.tmp")
-print(len(b), bytes.len(b))
+print("${len(b)} ${bytes.len(b)}\n")
 writeFile("copy.tmp", b)
 cmp bin.tmp copy.tmp && echo same
 writeFile("copy.tmp", b[0..3] + b[3..])
@@ -43,7 +43,7 @@ fn check(unit) {
 	for (i in 0..n) { if (long[n - 1 - i] != parts[n - 1 - i]) { bad++ } }
 	for (i in 0..n) { var k = (i * 37) % n
 		if (long[k] != parts[k]) { bad++ } }
-	print(n, bytes.len(long), bad)
+	print("${n} ${bytes.len(long)} ${bad}\n")
 }
 check("abc")
 check("aé€")

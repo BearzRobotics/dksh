@@ -1,1 +1,1 @@
-print("caf\xE9")
+print("caf\xE9\n")

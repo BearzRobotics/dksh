@@ -256,6 +256,7 @@ fn echoEscapes(out: *std.ArrayList(u8), word: []const u8) bool {
 fn cmdEcho(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     _ = ip;
     _ = span;
+    sys.partial_line = false;
     var newline = true;
     var escapes = false;
     var first: usize = 1;
@@ -941,7 +942,6 @@ const natives = [_]value.Native{
     native("pipeStatus", 0, 0, nPipeStatus),
     native("print", 0, many, nPrint),
     native("printErr", 0, many, nPrintErr),
-    native("write", 0, many, nWrite),
     native("regex", 1, 2, nRegex),
     native("input", 0, 1, nInput),
     native("type", 1, 1, nType),
@@ -1203,7 +1203,6 @@ fn joinArgs(ip: *Interp, args: []const Value, span: Span) Error![]const u8 {
         if (i > 0) buf.append(mem.gpa, ' ') catch {};
         if (a == .object) buf.appendSlice(mem.gpa, try ip.textOf(a, span)) catch {} else value.display(&buf, a, false);
     }
-    buf.append(mem.gpa, '\n') catch {};
     return buf.items;
 }
 
@@ -1214,19 +1213,16 @@ fn nPrint(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn output(ip: *Interp, text: []const u8, span: Span) Error!Value {
+    if (text.len > 0) sys.partial_line = text[text.len - 1] != '\n';
     sys.writeAll(1, text) catch return ip.raise(span, "cannot write to standard output: {s}", .{sys.errnoText()});
     return .null_;
 }
 
 fn nPrintErr(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    sys.write(2, try joinArgs(ip, args, span));
+    const text = try joinArgs(ip, args, span);
+    if (text.len > 0) sys.partial_line = text[text.len - 1] != '\n';
+    sys.write(2, text);
     return .null_;
-}
-
-/// Like `print`, with no newline.
-fn nWrite(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const line = try joinArgs(ip, args, span);
-    return output(ip, line[0 .. line.len - 1], span);
 }
 
 // ------------------------------------------------------------------- input

@@ -32,7 +32,7 @@ var msg = switch (State.running) {
 try {
 	make install && echo ok || echo failed
 } catch (e: CommandError) {
-	print(e.status orelse 1)
+	print("${e.status orelse 1}\n")
 }
 
 test "adds" {
@@ -50,9 +50,9 @@ fn tail_demo(xs) {
 	try {
 		var out = subshell { return true }
 	} catch (e) {
-		print(false)
+		print("${false}\n")
 	} finally {
-		print("done")
+		print("done\n")
 	}
 	return n
 }

@@ -383,7 +383,7 @@ $XDG_DATA_HOME/structured, $XDG_DATA_DIRS/structured
 # EXAMPLES
 
     dksh script.dksh a b          # args is ["a", "b"]
-    dksh -c 'print(1 + 2)'        # 3
+    dksh -c 'print("${1 + 2}\n")'        # 3
     dksh -n deploy.dksh           # check only
     dksh -x deploy.dksh 2> t.log  # record what ran
 

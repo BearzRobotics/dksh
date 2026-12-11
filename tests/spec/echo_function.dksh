@@ -1,5 +1,5 @@
 # A user function named echo wins over the builtin; `command echo` skips it.
-fn echo(...args) { print("my echo", len(args)) }
+fn echo(...args) { print("my echo ${len(args)}\n") }
 echo a b
 command echo the builtin again
 fn wrapper() { echo from wrapper }

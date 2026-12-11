@@ -4,7 +4,7 @@
 var tmp = $(mktemp)
 trap("EXIT", fn(sig) {
 	rm -f $tmp
-	print("cleaned up")
+	print("cleaned up\n")
 })
 
 echo "working" > $tmp

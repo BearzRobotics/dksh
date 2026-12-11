@@ -8,8 +8,8 @@ step || echo handled
 step && echo "not reached"
 if step { echo "not reached" } else { echo else }
 if ! step { echo negated }
-print(status(step))
-print(capture(step).status)
+print("${status(step)}\n")
+print("${capture(step).status}\n")
 step | cat || echo piped
 
 fn inner() { sh -c "exit 7" }
@@ -17,7 +17,7 @@ fn outer() {
 	try { inner() } catch (e: FileError) { } finally { echo finally }
 	echo "not reached"
 }
-print(status(outer))
+print("${status(outer)}\n")
 
 fn gen() {
 	defer echo "producer closed"
@@ -25,7 +25,7 @@ fn gen() {
 	false
 }
 fn consume() {
-	for (x in gen()) { print(x) }
+	for (x in gen()) { print("${x}\n") }
 }
 consume || echo handled
 
@@ -34,15 +34,15 @@ for (bad in [fn() { error("mine") }, fn() { var x = [1][5] }]) {
 	try {
 		fn run() { bad() }
 		run || echo "not reached"
-	} catch (e) { print("stopped:", e.message) }
+	} catch (e) { print("stopped: ${e.message}\n") }
 }
 fn typo() { no-such-command-here; echo "not reached" }
 typo 2>/dev/null || echo "a missing command is a failure too"
-print(status(typo))
+print("${status(typo)}\n")
 fn again() {
 	try { false } catch (e) { error(e) }
 }
-try { again || true } catch (e) { print("stopped:", e.status) }
+try { again || true } catch (e) { print("stopped: ${e.status}\n") }
 
 # Not looked at: the script stops.
 step

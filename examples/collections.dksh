@@ -2,17 +2,17 @@
 # collections.dksh - arrays, maps, map/filter/sort and closures.
 
 var nums = [5, 3, 8, 1, 9, 2]
-print("sorted:  ", sortBy(nums))
-print("desc:    ", sortBy(nums, fn(a, b) { return b - a }))
-print("squares: ", map(nums, fn(x) { return x * x }))
-print("evens:   ", where(nums, fn(x) { return x % 2 == 0 }))
+print("sorted:   ${sortBy(nums)}\n")
+print("desc:     ${sortBy(nums, fn(a, b) { return b - a })}\n")
+print("squares:  ${map(nums, fn(x) { return x * x })}\n")
+print("evens:    ${where(nums, fn(x) { return x % 2 == 0 })}\n")
 
 var ages = {alice: 31, bob: 27}
 ages.carol = 45
 for (name in ages) {
-	print("${name} is ${ages[name]}")
+	print("${name} is ${ages[name]}\n")
 }
-print("has bob:", "bob" in ages, " has dave:", "dave" in ages)
+print("has bob: ${"bob" in ages}  has dave: ${"dave" in ages}\n")
 
 fn counter() {
 	var n = 0
@@ -24,4 +24,4 @@ fn counter() {
 var next = counter()
 next()
 next()
-print("counter:", next())
+print("counter: ${next()}\n")

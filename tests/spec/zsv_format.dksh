@@ -14,39 +14,39 @@ zsv.save("data.zsv", rows, {
 })
 cat data.zsv
 
-print(zsv.load("data.zsv", {"check": true}) |> first(2))
-print(zsv.load("data.zsv", {"partition": 2025}) |> map(r => r.id))
-print(zsv.load("data.zsv", {"partition": [2026, 2024]}) |> map(r => r.id))
-print(zsv.load("data.zsv", {"dense": true}) |> map(r => r.id))
+print("${zsv.load("data.zsv", {"check": true}) |> first(2)}\n")
+print("${zsv.load("data.zsv", {"partition": 2025}) |> map(r => r.id)}\n")
+print("${zsv.load("data.zsv", {"partition": [2026, 2024]}) |> map(r => r.id)}\n")
+print("${zsv.load("data.zsv", {"dense": true}) |> map(r => r.id)}\n")
 var s = zsv.schema("data.zsv")
-print(s.columns |> map(c => "${c.name}:${c.type}"))
-print(s.columns[0].index, s.columns[1].partitions, s.rowPerLine, s.md5, s.time)
+print("${s.columns |> map(c => "${c.name}:${c.type}")}\n")
+print("${s.columns[0].index} ${s.columns[1].partitions} ${s.rowPerLine} ${s.md5} ${s.time}\n")
 
 # The spec's own header, with its time stamp.
 var theirs = "id~i32-index~rpl-ts{1796640312}-md5{6f9ab5aaecfd82b9dace6090e84ad837}~0~zsv,year~i32-partition{2024@0|2025@53|2026@134},date~,country~,amount~i32,value~f64\n" + join(split(readFile("data.zsv"), "\n")[1..], "\n")
 writeFile("theirs.zsv", theirs)
-print(len(zsv.load("theirs.zsv", {"check": true, "dense": true})), zsv.schema("theirs.zsv").time)
+print("${len(zsv.load("theirs.zsv", {"check": true, "dense": true}))} ${zsv.schema("theirs.zsv").time}\n")
 
 # Types are chosen from the values; a plain CSV reader still reads the file.
 var typed = [{"small": 1, "big": 70000, "neg": -3, "f": 1, "b": true, "s": "a,b", "e": "", "n": null}, {"small": 200, "big": 2, "neg": 3, "f": 2.5, "b": false, "s": "q\"q\nr", "e": null, "n": null}]
 var text = typed |> to("zsv")
-print(text)
-print(text |> from("zsv"))
-print(text |> from("csv") |> columns)
-print([{"a": "007", "b": "12", "c": "TRUE", "d": "1.5"}] |> zsv.stringify({"detect": true}))
+print("${text}\n")
+print("${text |> from("zsv")}\n")
+print("${text |> from("csv") |> columns}\n")
+print("${[{"a": "007", "b": "12", "c": "TRUE", "d": "1.5"}] |> zsv.stringify({"detect": true})}\n")
 
 # Other separators, a name with ~ and -, one column, a byte order mark.
 writeFile("odd.zsv", "﻿\"a~b-c~u8~0~zsv\"\n1\n\n3\n")
-print(zsv.load("odd.zsv"))
-print([{"x y": 1, "z": 2}] |> zsv.stringify({"sep": ";"}) |> zsv.parse())
+print("${zsv.load("odd.zsv")}\n")
+print("${[{"x y": 1, "z": 2}] |> zsv.stringify({"sep": ";"}) |> zsv.parse()}\n")
 writeFile("part.zsv", zsv.stringify([{"k": "a|b@c%", "n": 1}, {"k": "d", "n": 2}, {"k": "a|b@c%", "n": 3}], {"partition": "k"}))
 cat part.zsv
-print(zsv.load("part.zsv", {"partition": "a|b@c%", "check": true}) |> map(r => r.n))
-print("plain,csv\n1,\n" |> from("zsv"))
-print("big~u64~0~zsv\n18446744073709551615\n" |> from("zsv"))
+print("${zsv.load("part.zsv", {"partition": "a|b@c%", "check": true}) |> map(r => r.n)}\n")
+print("${"plain,csv\n1,\n" |> from("zsv")}\n")
+print("${"big~u64~0~zsv\n18446744073709551615\n" |> from("zsv")}\n")
 
 fn refused(f) {
-	try { f(); print("accepted") } catch (e) { print(e.message) }
+	try { f(); print("accepted\n") } catch (e) { print("${e.message}\n") }
 }
 writeFile("changed.zsv", replace(readFile("data.zsv"), "CH,10", "CH,11"))
 refused(fn() { zsv.load("changed.zsv", {"check": true}) })

@@ -11,15 +11,15 @@ kill -9 %%
 wait
 echo "pipeline waited for"
 sh -c "exit 3" &
-print(status(wait %1))
+print("${status(wait %1)}\n")
 sh -c "exit 3" &
-print(status(wait))
+print("${status(wait)}\n")
 sleep 20 &
 var pid = $(jobs |> collect())[0].pid
 kill -0 $pid && echo "there"
 kill -s term $pid
-print(status(wait))
-print(status(kill -0 $pid 2>/dev/null))
+print("${status(wait)}\n")
+print("${status(kill -0 $pid 2>/dev/null)}\n")
 kill %7 || echo "no job"
 kill -NOPE 1 || echo "no signal"
 kill -l TERM

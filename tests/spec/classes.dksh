@@ -6,7 +6,7 @@ class Mount {
 		self.point = point
 	}
 	fn describe() { return "${self.device} on ${self.point}" }
-	fn mount() { print("mount", self.describe()) }
+	fn mount() { print("mount ${self.describe()}\n") }
 	fn toString() { return "Mount(${self.device})" }
 }
 class UsbMount extends Mount {
@@ -16,7 +16,7 @@ class UsbMount extends Mount {
 		self.label = label
 	}
 	fn mount() {
-		print("mounting", self.label)
+		print("mounting ${self.label}\n")
 		super.mount()
 	}
 }
@@ -24,15 +24,15 @@ var m = Mount("/dev/sda1", "/")
 var u = UsbMount("/dev/sdb1", "/mnt/usb", "STICK")
 m.mount()
 u.mount()
-print(str(u), str(m))
-print(isInstance(u, Mount), isInstance(u, UsbMount), isInstance(m, UsbMount), isInstance(5, Mount))
-print(m == m, m == Mount("/dev/sda1", "/"), type(u))
+print("${str(u)} ${str(m)}\n")
+print("${isInstance(u, Mount)} ${isInstance(u, UsbMount)} ${isInstance(m, UsbMount)} ${isInstance(5, Mount)}\n")
+print("${m == m} ${m == Mount("/dev/sda1", "/")} ${type(u)}\n")
 u.label = "RENAMED"
-print(u.label)
+print("${u.label}\n")
 class Plain { var n = 0 }
 var p = Plain()
 p.n += 5
-print(p.n)
-try { p.nope = 1 } catch (e) { print(e.message) }
-try { print(p.nope) } catch (e) { print(e.message) }
-try { Plain(1) } catch (e) { print(e.message) }
+print("${p.n}\n")
+try { p.nope = 1 } catch (e) { print("${e.message}\n") }
+try { print("${p.nope}\n") } catch (e) { print("${e.message}\n") }
+try { Plain(1) } catch (e) { print("${e.message}\n") }

@@ -3,20 +3,20 @@ var a = [1]
 push(a, a)
 var m = {name: "m"}
 m.me = m
-print(a)
-print(m)
-print(a == a, m == {name: "m", me: m})
+print("${a}\n")
+print("${m}\n")
+print("${a == a} ${m == {name: "m", me: m}}\n")
 var b = [1]
 push(b, b)
-print(a == b, a != b)
+print("${a == b} ${a != b}\n")
 var deep = []
 var other = []
 for (i in 0..100000) {
 	deep = [deep]
 	other = [other]
 }
-print(deep == other, len(str(deep)) < 500)
-try { json.stringify(a) } catch (e) { print(e.message) }
-try { json.stringify(deep) } catch (e) { print("deep too") }
+print("${deep == other} ${len(str(deep)) < 500}\n")
+try { json.stringify(a) } catch (e) { print("${e.message}\n") }
+try { json.stringify(deep) } catch (e) { print("deep too\n") }
 var shared = [1, 2]
-print([shared, shared])
+print("${[shared, shared]}\n")

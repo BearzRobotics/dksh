@@ -200,7 +200,7 @@ try:
     check("--help prints the usage", r.returncode == 0 and "usage: dksh fmt" in r.stdout)
     # a script called fmt is still reachable
     script = os.path.join(tmp, "fmt")
-    open(script, "w").write("print('ran')\n")
+    open(script, "w").write('print("ran\\n")\n')
     r = subprocess.run([DKSH, "./fmt"], capture_output=True, text=True, cwd=tmp)
     check("a script named fmt runs as ./fmt", r.stdout == "ran\n", r.stderr)
     # CRLF input, trailing space, a missing final newline and an empty file

@@ -12,12 +12,12 @@ var one = {name: "x", tags: [1, 2], raw_bytes: "hidden"}
 $one |> list
 $one |> table
 var none = []
-print("[" + $($none |> table) + "]")
+print("${"[" + $($none |> table) + "]"}\n")
 var drawn = $($rows |> select("name") |> first(1) |> table)
-print(len(split(drawn, "\n")))
-print(width("abc"), width("日本"), width("é"), width("e\u{301}"), width("👍🏽"), width("a\tb"))
+print("${len(split(drawn, "\n"))}\n")
+print("${width("abc")} ${width("日本")} ${width("é")} ${width("e\u{301}")} ${width("👍🏽")} ${width("a\tb")}\n")
 try {
 	var bad = [1, 2]
 	$bad |> table
-} catch (e) { print(e.message) }
-try { $rows |> table("nmae") } catch (e) { print(e.message) }
+} catch (e) { print("${e.message}\n") }
+try { $rows |> table("nmae") } catch (e) { print("${e.message}\n") }

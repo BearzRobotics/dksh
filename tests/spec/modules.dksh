@@ -1,6 +1,6 @@
 import "lib/disks.dksh" as disks
-print(disks.version, disks.listDevices())
+print("${disks.version} ${disks.listDevices()}\n")
 var d = disks.Device("sda")
-print(d.name)
+print("${d.name}\n")
 import "lib/disks.dksh" as again
-print(again.version)
+print("${again.version}\n")

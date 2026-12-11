@@ -1,2 +1,2 @@
 if (true) {
-    print("never closed")
+    print("never closed\n")

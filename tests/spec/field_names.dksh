@@ -1,5 +1,5 @@
 # A misspelt field is named, however it is used.
-fn attempt(f) { try { f() } catch (e) { print(e.message) } }
+fn attempt(f) { try { f() } catch (e) { print("${e.message}\n") } }
 var r = [{size: 1, name: "a", info: {owner: "x"}}, {size: 2, name: "b", info: {owner: "y"}}]
 
 attempt(fn() { printf '{"size":1}\n' |> from("jsonl") |> where(.sizee > 0) })

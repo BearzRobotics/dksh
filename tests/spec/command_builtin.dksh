@@ -9,8 +9,8 @@ command echo piped | tr a-z A-Z
 var out = $(command echo captured)
 command echo $out
 command -v echo cd tr
-print(status(command -v nosuchprogram))
-print(status(command nosuchprogram))
+print("${status(command -v nosuchprogram)}\n")
+print("${status(command nosuchprogram)}\n")
 command -V cd
 command cd /
 command pwd

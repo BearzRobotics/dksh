@@ -44,7 +44,7 @@ fn fail() {
 }
 
 var r = total([1, 2, 3])
-print(r)
+print("${r}\\n")
 if (r > 100) {
     print("big")
 }

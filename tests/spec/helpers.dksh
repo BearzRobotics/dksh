@@ -1,15 +1,15 @@
-print(shellQuote("it's a file"), shellQuote("plain-1.txt"), shellQuote(""), shellQuote("a b"), shellQuote('$x;rm'))
+print("${shellQuote("it's a file")} ${shellQuote("plain-1.txt")} ${shellQuote("")} ${shellQuote("a b")} ${shellQuote('$x;rm')}\n")
 const tricky = "tricky 'name' \$HOME"
 var q = shellQuote(tricky)
-print($(sh -c "printf '%s' ${q}") == tricky)
+print("${$(sh -c "printf '%s' ${q}") == tricky}\n")
 var t = time.measure(fn() { sleep(0.05) })
-print(t >= 0.05, t < 1.0, time.now().unix > 1700000000, type(time.now()))
+print("${t >= 0.05} ${t < 1.0} ${time.now().unix > 1700000000} ${type(time.now())}\n")
 sleep(0)
-try { sleep("x") } catch (e) { print(e.message) }
-try { sleep(-1) } catch (e) { print(e.message) }
+try { sleep("x") } catch (e) { print("${e.message}\n") }
+try { sleep(-1) } catch (e) { print("${e.message}\n") }
 var d = $(mktemp -d)
 writeFile("${d}/f", "one\ntwo\r\nthree")
-print(readLines("${d}/f"))
-try { readLines("${d}/missing") } catch (e) { print("missing file is an error") }
+print("${readLines("${d}/f")}\n")
+try { readLines("${d}/missing") } catch (e) { print("missing file is an error\n") }
 rm -rf $d
-print(readLines("/dev/null"))
+print("${readLines("/dev/null")}\n")

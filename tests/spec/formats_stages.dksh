@@ -1,13 +1,13 @@
 var rows = [{name: "a, b", note: "say \"hi\"", n: 1}, {name: " pad ", note: "two\nlines", n: null}]
 $rows |> to("csv")
-print($($rows |> to("csv") |> from("csv")))
+print("${$($rows |> to("csv") |> from("csv"))}\n")
 var plain = [{a: "x", b: "y z"}]
 $plain |> to("tsv")
-print($($plain |> to("tsv") |> from("tsv")))
+print("${$($plain |> to("tsv") |> from("tsv"))}\n")
 printf 'a,b\r\n1,2\r\n\r\n3,4' |> from("csv")
 $rows |> select(.n) |> to("jsonl")
 printf '{"a":1}\n\n{"a":2}\n' |> from("jsonl") |> map(.a)
-print($(printf 'x = 1\n[t]\ny = "z"\n' |> from("toml")))
+print("${$(printf 'x = 1\n[t]\ny = "z"\n' |> from("toml"))}\n")
 var cfg = {port: 80}
 $cfg |> to("toml")
 var nested = [{a: [1, 2]}]
@@ -15,7 +15,7 @@ $nested |> to("csv")
 var text = "one\ntwo\n"
 $text |> lines |> reverse
 
-fn attempt(f) { try { f() } catch (e) { print(e.message) } }
+fn attempt(f) { try { f() } catch (e) { print("${e.message}\n") } }
 attempt(fn() { printf 'a,b\n1\n' |> from("csv") })
 attempt(fn() { printf 'a,a\n' |> from("csv") })
 attempt(fn() { printf 'a\n"open\n' |> from("csv") })

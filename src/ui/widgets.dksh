@@ -25,7 +25,7 @@ fn checkKeys(name, settings, allowed) {
 
 # The note for input that ended: only when it is not a person who left.
 fn noInput(name) {
-	if (!term.isTerminal()) { printErr("\n${name}: no input to answer with") }
+	if (!term.isTerminal()) { printErr("\n${name}: no input to answer with\n") }
 }
 
 # ------------------------------------------------------------ display only
@@ -34,18 +34,18 @@ fn uiBox(settings) {
 	ui.drawBox(settings)
 	if (plainly()) {
 		var title = ui.plain(settings.title orelse "", false)
-		if (title != "") { print("-- ${title} --") }
+		if (title != "") { print("-- ${title} --\n") }
 	}
 }
 
 fn uiLabel(settings) {
 	ui.drawLabel(settings)
-	if (plainly()) { print(ui.plain(settings.text orelse "", false)) }
+	if (plainly()) { print("${ui.plain(settings.text orelse "", false)}\n") }
 }
 
 fn uiText(settings) {
 	var page = ui.drawText(settings)
-	if (plainly()) { print(ui.plain(settings.text orelse "")) }
+	if (plainly()) { print("${ui.plain(settings.text orelse "")}\n") }
 	return page
 }
 
@@ -54,7 +54,7 @@ fn uiList(settings) {
 	if (plainly()) {
 		var items = settings.items orelse []
 		for (var i = 0; i < len(items); i++) {
-			print((i == shown.selected ? "> " : "  ") + ui.plain(str(items[i]), false))
+			print("${(i == shown.selected ? "> " : "  ") + ui.plain(str(items[i]), false)}\n")
 		}
 	}
 	return shown
@@ -62,7 +62,7 @@ fn uiList(settings) {
 
 fn uiStatus(message, settings = null) {
 	ui.drawStatus(message, settings)
-	if (plainly()) { print(ui.plain(str(message), false)) }
+	if (plainly()) { print("${ui.plain(str(message), false)}\n") }
 }
 
 # What the last text-level progress line said, so that a long job writes about
@@ -81,7 +81,7 @@ fn uiProgress(settings) {
 		return
 	}
 	lastProgress = {label: name, percent: percent}
-	print(name == "" ? "${percent}%" : "${name}: ${percent}%")
+	print("${name == "" ? "${percent}%" : "${name}: ${percent}%"}\n")
 }
 
 # ------------------------------------------------------------ dialogs
@@ -120,9 +120,9 @@ fn fresh(seen) {
 }
 
 fn menuText(items, title, selected) {
-	if (title != "") { print(ui.plain(title, false)) }
+	if (title != "") { print("${ui.plain(title, false)}\n") }
 	for (var i = 0; i < len(items); i++) {
-		print("${i + 1}) ${ui.plain(str(items[i]), false)}")
+		print("${i + 1}) ${ui.plain(str(items[i]), false)}\n")
 	}
 	while (true) {
 		var line = input("Choose [${selected + 1}]: ")
@@ -152,7 +152,7 @@ fn menuText(items, title, selected) {
 			}
 			if (found != null && !many) { return found }
 		}
-		printErr("ui.menu: `${ui.plain(answer, false)}` is not one of the choices")
+		printErr("ui.menu: `${ui.plain(answer, false)}` is not one of the choices\n")
 	}
 }
 
@@ -226,7 +226,7 @@ fn uiConfirm(question) {
 			var answer = lower(trim(line))
 			if (answer == "" || answer == "n" || answer == "no") { return false }
 			if (answer == "y" || answer == "yes") { return true }
-			printErr("answer y or n")
+			printErr("answer y or n\n")
 		}
 	}
 	var yes = false
@@ -345,7 +345,7 @@ fn uiView(text, settings = {}) {
 		if (tall && term.isTerminal() && status(which less > /dev/null) == 0) {
 			less -R <<< $page
 		} else {
-			write(page)
+			print(page)
 		}
 		return
 	}

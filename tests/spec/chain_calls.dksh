@@ -1,22 +1,22 @@
 # A call, `break`, `continue` or `return` can follow `&&` and `||`.
-false || print("failed")
-true && print("ok")
-true || print("never")
-false && print("never")
-false || print("one") || print("two")
-true && false || print("chain")
-nosuch 2>/dev/null || print("missing handled")
-false || print("${1.5:.2f}")
-true && print(path.base("/a/b"))
+false || print("failed\n")
+true && print("ok\n")
+true || print("never\n")
+false && print("never\n")
+false || print("one\n") || print("two\n")
+true && false || print("chain\n")
+nosuch 2>/dev/null || print("missing handled\n")
+false || print("${1.5:.2f}\n")
+true && print("${path.base("/a/b")}\n")
 true && term.level()
 
 fn f() { false || return 7; return 0 }
-print(f())
+print("${f()}\n")
 
 for (i in [1, 2, 3, 4]) {
 	if (i == 2) { true && continue }
 	test $i -eq 4 && break
-	print("i", i)
+	print("i ${i}\n")
 }
 
 outer: for (i in [1, 2]) {
@@ -26,21 +26,21 @@ outer: for (i in [1, 2]) {
 }
 
 fn g() {
-	defer print("cleanup")
+	defer print("cleanup\n")
 	true && return 3
 	return 4
 }
-print(g())
+print("${g()}\n")
 
 # A call counts as success, so the list does not stop the script.
-false || print("handled")
-print("still running")
+false || print("handled\n")
+print("still running\n")
 
 # error() raises as usual.
 try {
 	false || error("boom")
 } catch (e) {
-	print("caught:", e.message)
+	print("caught: ${e.message}\n")
 }
 false || exit(4)
-print("not reached")
+print("not reached\n")

@@ -1,17 +1,17 @@
 # The datetime type (docs/decisions/0002-date-time.md). The runner sets TZ=UTC.
 var t = time.parse("2026-12-07T09:30:00-07:00")
-print(t, type(t))
-print(t.year, t.month, t.day, t.hour, t.minute, t.second, t.offset, t.weekday, t.unix)
-print(t + 3600, t - 86400, t - time.parse("2026-12-07T16:00:00Z"))
-print(t == time.parse("2026-12-07T16:30:00Z"), t < t + 1, t >= t)
-print(time.format("%Y/%m/%d %H:%M %z", t), time.format("%F %T %Z", 0), time.at(0), time.at(1.5))
+print("${t} ${type(t)}\n")
+print("${t.year} ${t.month} ${t.day} ${t.hour} ${t.minute} ${t.second} ${t.offset} ${t.weekday} ${t.unix}\n")
+print("${t + 3600} ${t - 86400} ${t - time.parse("2026-12-07T16:00:00Z")}\n")
+print("${t == time.parse("2026-12-07T16:30:00Z")} ${t < t + 1} ${t >= t}\n")
+print("${time.format("%Y/%m/%d %H:%M %z", t)} ${time.format("%F %T %Z", 0)} ${time.at(0)} ${time.at(1.5)}\n")
 var d = time.parse("2026-02-28")
 var clock = time.parse("09:15")
-print(d, d + 86400, d.hour, clock, clock.year, clock.unix)
-print(sortBy([time.parse("2026-01-01"), time.parse("2025-01-01")]), math.max(d, time.parse("2027-01-01")))
-print("on ${d}")
+print("${d} ${d + 86400} ${d.hour} ${clock} ${clock.year} ${clock.unix}\n")
+print("${sortBy([time.parse("2026-01-01"), time.parse("2025-01-01")])} ${math.max(d, time.parse("2027-01-01"))}\n")
+print("on ${d}\n")
 echo $d
-print(json.stringify({when: d}))
+print("${json.stringify({when: d})}\n")
 for (bad in [() => time.parse("2026-13-01"), () => d + 1, () => clock + 1, () => clock < d, () => d.nope, () => 1 - d, () => time.at(1e20)]) {
-	try { bad() } catch (e) { print(e.message) }
+	try { bad() } catch (e) { print("${e.message}\n") }
 }

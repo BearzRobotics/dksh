@@ -1,2 +1,2 @@
 echo start
-trap("EXIT", fn() { print("never") })
+trap("EXIT", fn() { print("never\n") })

@@ -1,9 +1,9 @@
-if ! grep -q nomatchhere /etc/passwd { print("negated failure is true") }
-if ! true { print("no") } else { print("else branch") }
+if ! grep -q nomatchhere /etc/passwd { print("negated failure is true\n") }
+if ! true { print("no\n") } else { print("else branch\n") }
 ! false
 ! false | cat
-print(status(! true), status(! false))
+print("${status(! true)} ${status(! false)}\n")
 ! true
-print("a negated failure does not stop the script")
-while ! test -f /nonexistent-file-xyz { print("loop once"); break }
+print("a negated failure does not stop the script\n")
+while ! test -f /nonexistent-file-xyz { print("loop once\n"); break }
 true && ! false && echo "chain ok"

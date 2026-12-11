@@ -9,25 +9,25 @@ ui.progress({value: 0.07, label: "job"})
 ui.progress({value: 0.5, label: "job"})
 ui.progress({value: 1, label: "job"})
 var page = ui.text({text: "alpha\nbeta"})
-print(page.lines)
+print("${page.lines}\n")
 ui.view("a long text\nof two lines", {title: "Doc"})
 
 # colors and controls are not passed on
 ui.label({text: "bad\x1b[31m red"})
 
 # layout
-print(ui.split({x: 0, y: 0, width: 20, height: 4}, "columns", [5, "fill", 0.25]))
-print(ui.center({x: 0, y: 0, width: 20, height: 10}, 6, 4))
-print(ui.margin({x: 0, y: 0, width: 20, height: 10}, [1, 2, 3, 4]))
+print("${ui.split({x: 0, y: 0, width: 20, height: 4}, "columns", [5, "fill", 0.25])}\n")
+print("${ui.center({x: 0, y: 0, width: 20, height: 10}, 6, 4)}\n")
+print("${ui.margin({x: 0, y: 0, width: 20, height: 10}, [1, 2, 3, 4])}\n")
 
 # what the terminal can do, and the level
 var caps = ui.caps()
-print(caps.level, caps.colors, caps.pictures, caps.mouse)
-print(ui.level(""), ui.level("graphics"), ui.level("text"))
+print("${caps.level} ${caps.colors} ${caps.pictures} ${caps.mouse}\n")
+print("${ui.level("")} ${ui.level("graphics")} ${ui.level("text")}\n")
 try {
 	ui.level("big")
 } catch (e) {
-	print(e.message)
+	print("${e.message}\n")
 }
 
 # the canvas keeps its cells in memory at this level
@@ -38,12 +38,12 @@ ui.fill(c, "back", ".")
 ui.put(c, "front", 0, 0, "ab日", {bold: true})
 ui.sprite(c, "dot", {glyph: "()", columns: 2, fg: "red"})
 ui.putSprite(c, "front", 4.4, 0, "dot")
-for (line in ui.lines(c)) { print(line) }
-print(ui.flush(c))
+for (line in ui.lines(c)) { print("${line}\n") }
+print("${ui.flush(c)}\n")
 
 # an unknown setting is an error at every level
 try {
 	ui.box({colour: 1})
 } catch (e) {
-	print(e.message)
+	print("${e.message}\n")
 }

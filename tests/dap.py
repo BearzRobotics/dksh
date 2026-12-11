@@ -180,9 +180,9 @@ fn total(numbers) {
     return sum
 }
 var data = {name: "x", items: [1, 2, 3]}
-print("hello")
+print("hello\\n")
 var t = total([1, 2, 3])
-print("sum", t)
+print("sum ${t}\\n")
 """
 
 # ---- a whole session: entry, breakpoint with a condition, look around, change, step, finish

@@ -1,25 +1,25 @@
 # Deterministic prompt escapes (user, host and time vary, so they are not tested here).
-print(term.expandPrompt('plain text'))
-print(term.expandPrompt('\\ backslash, \101\102 octal, \x unknown'))
-print(term.expandPrompt('line1\nline2'))
-print(term.expandPrompt('\s'), term.expandPrompt('\v') =~ '^\d+\.\d+$', term.expandPrompt('\V') =~ '^\d+\.\d+\.\d+$')
-print(term.expandPrompt('status \?, jobs \j, cmd \#, hist \!'))
-print(len(term.expandPrompt('\e[0m')), len(term.expandPrompt('\a')))
+print("${term.expandPrompt('plain text')}\n")
+print("${term.expandPrompt('\\ backslash, \101\102 octal, \x unknown')}\n")
+print("${term.expandPrompt('line1\nline2')}\n")
+print("${term.expandPrompt('\s')} ${term.expandPrompt('\v') =~ '^\d+\.\d+$'} ${term.expandPrompt('\V') =~ '^\d+\.\d+\.\d+$'}\n")
+print("${term.expandPrompt('status \?, jobs \j, cmd \#, hist \!')}\n")
+print("${len(term.expandPrompt('\e[0m'))} ${len(term.expandPrompt('\a'))}\n")
 var m = term.expandPrompt('\[x\]')
-print(len(m), m[0] == "\0" ? "nul" : "marker-ok")
+print("${len(m)} ${m[0] == "\0" ? "nul" : "marker-ok"}\n")
 cd /usr/share
-print(term.expandPrompt('\w|\W'))
+print("${term.expandPrompt('\w|\W')}\n")
 env.PROMPT_DIRTRIM = "1"
-print(term.expandPrompt('\w'))
+print("${term.expandPrompt('\w')}\n")
 cd /usr/share/zoneinfo
 env.PROMPT_DIRTRIM = "2"
-print(term.expandPrompt('\w'))
+print("${term.expandPrompt('\w')}\n")
 cd /
-print(term.expandPrompt('\w|\W'))
-print(term.expandPrompt('sum=${1 + 2} str=${"a" + "b"} cmd=$(echo hi) arr=${[1, 2]}'))
+print("${term.expandPrompt('\w|\W')}\n")
+print("${term.expandPrompt('sum=${1 + 2} str=${"a" + "b"} cmd=$(echo hi) arr=${[1, 2]}')}\n")
 var name = "world"
-print(term.expandPrompt('hello $name'))
-print(term.expandPrompt('\D{%Y} \D{} ') != "")
-try { term.expandPrompt(5) } catch (e) { print(e.message) }
-print(term.expandPrompt('\u') != "", term.expandPrompt('\h') != "", term.expandPrompt('\H') != "", term.expandPrompt('\t') =~ '^\d\d:\d\d:\d\d$')
-print(term.expandPrompt('\d') =~ '^\w{3} \w{3} \d\d$', term.expandPrompt('\A') =~ '^\d\d:\d\d$', term.expandPrompt('\@') =~ '^\d\d:\d\d [AP]M$')
+print("${term.expandPrompt('hello $name')}\n")
+print("${term.expandPrompt('\D{%Y} \D{} ') != ""}\n")
+try { term.expandPrompt(5) } catch (e) { print("${e.message}\n") }
+print("${term.expandPrompt('\u') != ""} ${term.expandPrompt('\h') != ""} ${term.expandPrompt('\H') != ""} ${term.expandPrompt('\t') =~ '^\d\d:\d\d:\d\d$'}\n")
+print("${term.expandPrompt('\d') =~ '^\w{3} \w{3} \d\d$'} ${term.expandPrompt('\A') =~ '^\d\d:\d\d$'} ${term.expandPrompt('\@') =~ '^\d\d:\d\d [AP]M$'}\n")

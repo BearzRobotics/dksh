@@ -4,17 +4,17 @@ var r = subshell {
 	x = 2
 	env.A = "inner"
 	cd /
-	defer print("deferred")
+	defer print("deferred\n")
 	return {"x": x, "here": cwd(), "list": [1, 2.5, true, null, "s"]}
 }
-print(r, x, env.A)
-print(subshell { }, subshell { exit 0 })
+print("${r} ${x} ${env.A}\n")
+print("${subshell { }} ${subshell { exit 0 }}\n")
 
 enum Color { red, green }
 var c = subshell { return [Color.green] }
-print(c[0] == Color.green)
+print("${c[0] == Color.green}\n")
 var when = subshell { return time.now() }
-print(type(when))
+print("${type(when)}\n")
 
 # Larger than any pipe buffer.
 var big = subshell {
@@ -22,26 +22,26 @@ var big = subshell {
 	for (i in 0..200000) { push(l, "item ${i}") }
 	return l
 }
-print(len(big), big[199999])
+print("${len(big)} ${big[199999]}\n")
 
 fn work() {
 	var v = subshell { return 5 }
 	yield v
 	yield v + 1
 }
-print(collect(work()))
+print("${collect(work())}\n")
 
 fn bad(f) {
-	try { var v = subshell { return f() } } catch (e) { print(e.message) }
+	try { var v = subshell { return f() } } catch (e) { print("${e.message}\n") }
 }
 bad(fn() { return fn() { return 1 } })
 bad(fn() { var a = []; push(a, a); return a })
 bad(fn() { enum Inner { q }; return Inner.q })
-try { var v = subshell { exit 3 } } catch (e: CommandError) { print(e.message, e.status) }
-try { var v = subshell { error("in the child") } } catch (e) { print(e.message) }
+try { var v = subshell { exit 3 } } catch (e: CommandError) { print("${e.message} ${e.status}\n") }
+try { var v = subshell { error("in the child") } } catch (e) { print("${e.message}\n") }
 var from_function = subshell {
 	for (i in 0..10) {
 		if (i == 3) { return i }
 	}
 }
-print(from_function)
+print("${from_function}\n")

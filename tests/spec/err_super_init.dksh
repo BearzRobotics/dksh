@@ -1,4 +1,4 @@
 class A { fn init() { } }
 class B extends A {
-	fn init() { print("forgot super") }
+	fn init() { print("forgot super\n") }
 }

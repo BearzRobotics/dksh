@@ -177,7 +177,7 @@ exceed 2^53, text form already trivial), `users` (covered by `who --json`),
 ```
 # dksh (branch value-pipe)
 cd /stuff/git/dksh && zig build --cache-dir /tmp/zc test spec cli
-./zig-out/bin/dksh -c 'print(3 |> double())'     # after defining double
+./zig-out/bin/dksh -c 'print("${3 |> double()}\n")'     # after defining double
 
 # util-core (branch structured-output); needs GNU oracles
 cd /stuff/git/util-core && zig build --cache-dir /tmp/zc

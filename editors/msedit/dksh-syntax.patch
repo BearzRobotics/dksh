@@ -37,7 +37,7 @@ new file mode 100644
 +try {
 +	make install && echo ok || echo failed
 +} catch (e: CommandError) {
-+	print(e.status orelse 1)
++	print("${e.status orelse 1}\n")
 +}
 +
 +test "adds" {
@@ -55,9 +55,9 @@ new file mode 100644
 +	try {
 +		var out = subshell { return true }
 +	} catch (e) {
-+		print(false)
++		print("${false}\n")
 +	} finally {
-+		print("done")
++		print("done\n")
 +	}
 +	return n
 +}

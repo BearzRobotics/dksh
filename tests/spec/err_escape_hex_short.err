@@ -1,6 +1,6 @@
 error[E0127]: `\x4` needs a second hex digit, as in `\x41`
  --> err_escape_hex_short.dksh:1:9
   |
-1 | print("x\x4")
+1 | print("x\x4\n")
   |         ^
 more: dksh --explain E0127

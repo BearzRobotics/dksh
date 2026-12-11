@@ -1,10 +1,10 @@
 fn all(...xs) { return xs }
-print(all())
-print(all(1, 2, 3))
-fn tail(first, second = "d", ...more) { print(first, second, more) }
+print("${all()}\n")
+print("${all(1, 2, 3)}\n")
+fn tail(first, second = "d", ...more) { print("${first} ${second} ${more}\n") }
 tail("a")
 tail("a", "b", "c", "d")
 class P { fn init(name, ...tags) { self.name = name; self.tags = tags } var name = ""; var tags = [] }
-print(P("x", "y", "z").tags)
-fn show(...args) { print(len(args)); printf "[%s]\n" @args }
+print("${P("x", "y", "z").tags}\n")
+fn show(...args) { print("${len(args)}\n"); printf "[%s]\n" @args }
 show one "two three"

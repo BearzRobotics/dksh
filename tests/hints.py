@@ -160,7 +160,7 @@ CASES = [
     ('print(True)', "E0001", "`true`", 'print(true)'),
     ('print(False)', "E0001", "`false`", 'print(false)'),
     ('var x = None', "E0001", "`null`", 'var x = null'),
-    ('puts("a")', "E0001", "`print(x)`", 'print("a")'),
+    ('puts("a")', "E0001", '`print("${x}\\n")`', 'print("a\\n")'),
     ('var a = ["x"]\nappend(a, "y")', "E0001", "`push(list, x)`", 'var a = ["x"]\npush(a, "y")'),
     ('print(strip(" a "))', "E0001", "`trim(s)`", 'print(trim(" a "))'),
     ('print(range(3))', "E0001", "`0..n`", 'for (i in 0..3) { print(i) }'),
@@ -280,7 +280,7 @@ if codes(r) or "help:" in r.stderr:
     fail("a script's own error message is left alone", "error", r)
 
 # A script can read the code.
-r = run('try { var a = [1]\nprint(a[5]) } catch (e) { print(e.errorCode) }\ntry { error("x") } catch (e) { print(e.errorCode) }')
+r = run('try { var a = [1]\nprint(a[5]) } catch (e) { print("${e.errorCode}\\n") }\ntry { error("x") } catch (e) { print("${e.errorCode}\\n") }')
 if r.stdout != "E0013\nnull\n":
     fail("e.errorCode", "catch", r)
 # --explain and help CODE say the same thing.

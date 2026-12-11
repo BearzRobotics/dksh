@@ -1,11 +1,11 @@
 # which says where a name comes from; -a lists every match; the status is 0 only if all were found.
 fn greet() { }
 which cd greet
-print(status())
-which nosuchcmd-xyz || print("not found", status())
-which cd nosuchcmd-xyz || print("one missing", status())
+print("${status()}\n")
+which nosuchcmd-xyz || print("not found ${status()}\n")
+which cd nosuchcmd-xyz || print("one missing ${status()}\n")
 which -a cd |> map(.kind)
 which cd greet |> select(.name, .kind)
 which -a greet |> count
-which -x cd || print("bad option", status())
-which || print("no name", status())
+which -x cd || print("bad option ${status()}\n")
+which || print("no name ${status()}\n")

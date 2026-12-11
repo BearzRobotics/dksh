@@ -3,4 +3,4 @@ error: negative value: -4
   |
 2 |     if (v < 0) { error("negative value: ${v}") }
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  in check()   called at err_raise.dksh:6   print(check(-4))
+  in check()   called at err_raise.dksh:6   print("${check(-4)}\n")

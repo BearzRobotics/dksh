@@ -2,9 +2,9 @@ outer: for (i in 0..4) {
 	for (j in 0..4) {
 		if (j > i) { continue :outer }
 		if (i == 3) { break :outer }
-		print("cell", i, j)
+		print("cell ${i} ${j}\n")
 	}
-	print("row", i)
+	print("row ${i}\n")
 }
 var n = 0
 spin: while (true) {
@@ -13,34 +13,34 @@ spin: while (true) {
 		if (n > 5) { break :spin }
 	}
 }
-print("n", n)
+print("n ${n}\n")
 
 # a label leaving a producer's loop still cleans the producer up
-fn gen() { try { yield 1; yield 2 } finally { print("closed") } }
+fn gen() { try { yield 1; yield 2 } finally { print("closed\n") } }
 a: for (x in [1, 2]) {
 	for (y in gen()) { continue :a }
 }
 
 fn work() {
-	defer print("first deferred, runs last")
-	defer { print("second deferred") }
-	print("body")
+	defer print("first deferred, runs last\n")
+	defer { print("second deferred\n") }
+	print("body\n")
 	return "result"
 }
-print(work())
+print("${work()}\n")
 for (i in 0..2) {
-	defer print("end of turn", i)
+	defer print("end of turn ${i}\n")
 	if (i == 1) { break }
-	print("turn", i)
+	print("turn ${i}\n")
 }
 fn fails() {
-	defer print("cleanup after error")
+	defer print("cleanup after error\n")
 	error("boom")
 }
-try { fails() } catch (e) { print("caught", e.message) }
+try { fails() } catch (e) { print("caught ${e.message}\n") }
 fn late() {
 	var v = "early"
-	defer print("sees", v)
+	defer print("sees ${v}\n")
 	v = "late"
 }
 late()
@@ -48,10 +48,10 @@ fn bad() {
 	defer error("from defer")
 	return 1
 }
-try { bad() } catch (e) { print(e.message) }
+try { bad() } catch (e) { print("${e.message}\n") }
 fn conditional(x) {
-	if (x) { defer print("inner block"); print("in") }
-	print("after")
+	if (x) { defer print("inner block\n"); print("in\n") }
+	print("after\n")
 }
 conditional(true)
 fn cmds() {
@@ -59,16 +59,16 @@ fn cmds() {
 	echo "command body"
 }
 cmds()
-fn items() { defer print("producer defer"); yield 1; yield 2 }
+fn items() { defer print("producer defer\n"); yield 1; yield 2 }
 for (x in items()) { break }
 
 var [name, port] = split("host:8080", ":")
 const [first, _, third] = [1, 2, 3]
-print(name, port, first, third)
-try { var [p, q] = [1] } catch (e) { print(e.message) }
-try { var [p, q] = "ab" } catch (e) { print(e.message) }
+print("${name} ${port} ${first} ${third}\n")
+try { var [p, q] = [1] } catch (e) { print("${e.message}\n") }
+try { var [p, q] = "ab" } catch (e) { print("${e.message}\n") }
 
-defer print("script defer")
-trap("EXIT", fn(sig) { print("exit trap") })
-fn quits() { defer print("deferred before exit"); exit(3) }
+defer print("script defer\n")
+trap("EXIT", fn(sig) { print("exit trap\n") })
+fn quits() { defer print("deferred before exit\n"); exit(3) }
 quits()

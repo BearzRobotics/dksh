@@ -16,6 +16,6 @@ class Puppy extends Dog {
 }
 
 for (a in [Animal("Generic"), Dog("Rex"), Puppy("Bit")]) {
-	print(a.speak())
+	print("${a.speak()}\n")
 }
-print(isInstance(Puppy("x"), Animal), isInstance(Animal("x"), Dog))
+print("${isInstance(Puppy("x"), Animal)} ${isInstance(Animal("x"), Dog)}\n")

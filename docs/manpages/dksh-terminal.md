@@ -271,7 +271,7 @@ supported.
     if (term.hasGraphics()) {
         term.image(readFile("logo.png"), {rows: 8})
     } else {
-        print("MyProgram")
+        print("MyProgram\n")
     }
 
 `examples/screen.dksh` is a longer one.

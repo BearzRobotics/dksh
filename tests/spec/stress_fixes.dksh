@@ -9,38 +9,38 @@ for (i in 0..200000) { s += "ab" }
 var kept = s
 s += "X"
 var other = kept + "Y"
-print(len(s), s[len(s) - 1..len(s)], other[len(other) - 1..len(other)], len(kept))
+print("${len(s)} ${s[len(s) - 1..len(s)]} ${other[len(other) - 1..len(other)]} ${len(kept)}\n")
 
 # A file that sources itself is an error, not a crash.
 writeFile("loop.dksh", "source loop.dksh\n")
 var r = capture(source loop.dksh)
-print(r.status, ("nested more than 64 deep" in r.err))
+print("${r.status} ${("nested more than 64 deep" in r.err)}\n")
 
 # Output that cannot be written is an error.
 for (path in ["/dev/full"]) {
-	try { writeFile(path, "x") } catch (e: FileError) { print("writeFile:", e.message) }
-	try { appendFile(path, "x") } catch (e: FileError) { print("appendFile:", e.message) }
+	try { writeFile(path, "x") } catch (e: FileError) { print("writeFile: ${e.message}\n") }
+	try { appendFile(path, "x") } catch (e: FileError) { print("appendFile: ${e.message}\n") }
 }
 var self = $(readlink /proc/${sys.pid()}/exe)
-for (code in ["print(1)", "write(1)", 'var a = [1]; $a |> map(x => x)']) {
+for (code in ["print(1)", "print(1, 2)", 'var a = [1]; $a |> map(x => x)']) {
 	var full = capture(sh -c '"$0" -c "$1" > /dev/full' $self $code)
-	print(full.status, ("cannot write to standard output" in full.err))
+	print("${full.status} ${("cannot write to standard output" in full.err)}\n")
 }
 
 # With standard error closed, messages do not turn up on standard output.
-print($(sh -c '"$0" -c "nosuch || echo handled" 2>&-' $self))
+print("${$(sh -c '"$0" -c "nosuch || echo handled" 2>&-' $self)}\n")
 
 # A last row that is a lone empty field is not lost by `to`.
 var one = [{c: 1}, {c: null}]
 var as_zsv = $($one |> to("zsv"))
 var as_csv = $($one |> to("csv"))
-print(len(zsv.parse(as_zsv)), len($($as_csv |> from("csv"))))
+print("${len(zsv.parse(as_zsv))} ${len($($as_csv |> from("csv")))}\n")
 
 # A builtin's message does not pass a control character on to the terminal.
 var bad = capture(cd "/no\u{1b}[31mwhere")
-print(bad.status, ("\u{1b}" in bad.err), ("\\x1b" in bad.err))
+print("${bad.status} ${("\u{1b}" in bad.err)} ${("\\x1b" in bad.err)}\n")
 
 # A caught failure of a subshell does not become the script's exit status.
-try { subshell { exit 3 } } catch (e) { print("caught", e.status) }
+try { subshell { exit 3 } } catch (e) { print("caught ${e.status}\n") }
 cd /
 rm -rf $tmp

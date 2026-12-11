@@ -4,23 +4,23 @@ enum Color {
 	green
 }
 var s = State.running
-print(s, s.name, type(s), s == State.running, s == Color.red)
+print("${s} ${s.name} ${type(s)} ${s == State.running} ${s == Color.red}\n")
 switch (s) {
-	.running => print("up"),
-	.stopped, .failed => { print("down") },
+	.running => print("up\n"),
+	.stopped, .failed => { print("down\n") },
 }
 var msg = switch (State.failed) {
 	.running => "up"
 	.stopped => "down"
 	.failed => "broken"
 }
-print(msg, json.stringify([s]))
-for (m in State) { print(m) }
+print("${msg} ${json.stringify([s])}\n")
+for (m in State) { print("${m}\n") }
 for (n in [0, 5, 9, 10, 42]) {
-	print(switch (n) { 0 => "zero", 1..10 => "small", 10, 11 => "ten", else => "big" })
+	print("${switch (n) { 0 => "zero", 1..10 => "small", 10, 11 => "ten", else => "big" }}\n")
 }
 const limit = 3
-print(switch ("b") { "a" => 1, "b", "c" => 2, else => 3 }, switch (3) { limit => "limit", else => "no" })
+print("${switch ("b") { "a" => 1, "b", "c" => 2, else => 3 }} ${switch (3) { limit => "limit", else => "no" }}\n")
 fn pick(c) {
 	switch (c) {
 		Color.red => { return "r" }
@@ -28,13 +28,13 @@ fn pick(c) {
 	}
 	return "none"
 }
-print(pick(Color.red), pick(Color.green))
+print("${pick(Color.red)} ${pick(Color.green)}\n")
 var f = switch (1) { 1 => x => x + 1, else => (a) => a }
-print(f(1), (switch (2) {
+print("${f(1)} ${(switch (2) {
 	2 => "two"
 	else => "other"
-}))
-fn partial(v) { switch (v) { .running => print("r"), .stopped => print("s") } }
-try { partial(State.running) } catch (e) { print(e.message) }
-try { var v = switch (1) { 1 => { print("block") } else => 0 } } catch (e) { print(e.message) }
-try { switch (5) { .x => 1, else => 2 } } catch (e) { print(e.message) }
+})}\n")
+fn partial(v) { switch (v) { .running => print("r\n"), .stopped => print("s\n") } }
+try { partial(State.running) } catch (e) { print("${e.message}\n") }
+try { var v = switch (1) { 1 => { print("block\n") } else => 0 } } catch (e) { print("${e.message}\n") }
+try { switch (5) { .x => 1, else => 2 } } catch (e) { print("${e.message}\n") }

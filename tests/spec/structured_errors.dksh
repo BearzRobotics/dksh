@@ -4,7 +4,7 @@ env.PATH = here + "/bin:" + env.PATH
 env.XDG_DATA_HOME = here + "/data"
 
 fn attempt(f) {
-	try { f() } catch (e: CommandError) { print("command:", e.status, e.message) } catch (e) { print(e.message) }
+	try { f() } catch (e: CommandError) { print("command: ${e.status} ${e.message}\n") } catch (e) { print("${e.message}\n") }
 }
 
 attempt(fn() { dkt-fail |> map(.a) })
@@ -13,7 +13,7 @@ attempt(fn() { dkt-cut |> map(.a) })
 attempt(fn() { var x = $(dkt-fail |> map(.a)) })
 attempt(fn() { nosuchprogram |> first })
 attempt(fn() { false | cat |> first(5) })
-print(pipeStatus())
+print("${pipeStatus()}\n")
 attempt(fn() { dkt-recs |> where(.size) })
 attempt(fn() { dkt-recs |> select(x => x) })
 attempt(fn() { dkt-recs |> command cat })
@@ -25,7 +25,7 @@ fn mine() { return 1 }
 attempt(fn() { mine |> first })
 # A function stops where it is when the chain does.
 fn guard() {
-	defer print("cleaned up")
+	defer print("cleaned up\n")
 	dkt-forever |> map(.n) |> map(v => v > 1 ? error("enough") : v)
 }
 attempt(guard)

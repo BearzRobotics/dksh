@@ -1,4 +1,4 @@
-trap("EXIT", fn(s) { print("cleanup ran") })
+trap("EXIT", fn(s) { print("cleanup ran\n") })
 echo working
 false
 echo not reached

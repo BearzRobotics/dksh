@@ -1,1 +1,1 @@
-if (1) { print("yes") }
+if (1) { print("yes\n") }

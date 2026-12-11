@@ -10,9 +10,9 @@ sort "${dir}/fruit.txt" | uniq -c | sort -rn
 echo "---"
 
 var lines = @(sort -u "${dir}/fruit.txt")     # one array element per line
-print(lines, len(lines))
+print("${lines} ${len(lines)}\n")
 
 var count = int($(wc -l < "${dir}/fruit.txt"))
-print("total lines:", count)
+print("total lines: ${count}\n")
 
-if grep -q cherry "${dir}/fruit.txt" { print("cherry found") }
+if grep -q cherry "${dir}/fruit.txt" { print("cherry found\n") }

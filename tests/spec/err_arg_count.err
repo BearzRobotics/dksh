@@ -1,7 +1,7 @@
 error[E0007]: two expects 2 argument(s), got 1
- --> err_arg_count.dksh:2:7
+ --> err_arg_count.dksh:2:10
   |
-2 | print(two(1))
-  |       ^^^^^^
+2 | print("${two(1)}\n")
+  |          ^^^^^^
 help: it is declared as `two(a, b)`
 more: dksh --explain E0007

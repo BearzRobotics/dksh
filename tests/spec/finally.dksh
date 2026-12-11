@@ -1,11 +1,11 @@
 fn work() {
-	try { print("body"); error("oops") } catch (e) { print("caught", e.message) } finally { print("cleanup 1") }
-	try { print("no error") } finally { print("cleanup 2") }
+	try { print("body\n"); error("oops") } catch (e) { print("caught ${e.message}\n") } finally { print("cleanup 1\n") }
+	try { print("no error\n") } finally { print("cleanup 2\n") }
 }
 work()
-fn early() { try { return "returned" } finally { print("cleanup on return") } }
-print(early())
-try { try { error("inner") } finally { print("cleanup then propagate") } } catch (e) { print("outer got", e.message) }
-for (var i = 0; i < 3; i++) { try { if (i == 1) { continue } print("i", i) } finally { print("f", i) } }
-try { error("first") } catch (e) { print("c") } finally { print("fin") }
-try { try { error("a") } catch (e) { error("b from handler") } finally { print("finally after failing handler") } } catch (e) { print(e.message) }
+fn early() { try { return "returned" } finally { print("cleanup on return\n") } }
+print("${early()}\n")
+try { try { error("inner") } finally { print("cleanup then propagate\n") } } catch (e) { print("outer got ${e.message}\n") }
+for (var i = 0; i < 3; i++) { try { if (i == 1) { continue } print("i ${i}\n") } finally { print("f ${i}\n") } }
+try { error("first") } catch (e) { print("c\n") } finally { print("fin\n") }
+try { try { error("a") } catch (e) { error("b from handler") } finally { print("finally after failing handler\n") } } catch (e) { print("${e.message}\n") }

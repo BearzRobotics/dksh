@@ -1,5 +1,5 @@
 error: in the child
   --> subshell_value.dksh:41:26
    |
-41 | try { var v = subshell { error("in the child") } } catch (e) { print(e.message) }
+41 | try { var v = subshell { error("in the child") } } catch (e) { print("${e.message}\n") }
    |                          ^^^^^^^^^^^^^^^^^^^^^
