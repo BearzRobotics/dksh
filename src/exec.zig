@@ -537,14 +537,41 @@ fn execExternal(ip: *Interp, st: Stage) noreturn {
             sys.exit(126);
         }
     }
+    // A text file that the kernel will not run (no `#!` on its first line, or a
+    // blank line before it) is run by dksh itself, as a shell script, like sh and bash do.
+    if (e == .NOEXEC and isTextFile(st.target.external)) {
+        const self_argv = mem.gpa.alloc(?[*:0]const u8, st.argv.len + 1) catch sys.exit(127);
+        self_argv[0] = "dksh";
+        for (st.argv[1..], 1..) |a, i| {
+            const z = sys.dupeZ(mem.gpa, a) catch sys.exit(127);
+            self_argv[i] = z.ptr;
+        }
+        const target_z = sys.dupeZ(mem.gpa, st.target.external) catch sys.exit(127);
+        // argv for dksh: the script's path, then its arguments.
+        const run_argv = mem.gpa.alloc(?[*:0]const u8, st.argv.len + 2) catch sys.exit(127);
+        run_argv[0] = "dksh";
+        run_argv[1] = target_z.ptr;
+        for (self_argv[1..st.argv.len], 0..) |a, i| run_argv[2 + i] = a;
+        run_argv[st.argv.len + 1] = null;
+        _ = sys.execve("/proc/self/exe", @ptrCast(run_argv.ptr), buildEnvp(ip));
+    }
     const msg = switch (e) {
         .NOENT => "No such file or directory",
         .ACCES => "Permission denied",
-        .NOEXEC => "Exec format error",
+        .NOEXEC => "Exec format error (no #! line on the first line; run it as `dksh FILE`, or start the file with `#!/usr/bin/env dksh`)",
         else => "cannot execute",
     };
     sys.write(2, mem.print("dksh: {s}: {s}\n", .{ shown.items, msg }));
     sys.exit(if (e == .NOENT) 127 else 126);
+}
+
+/// A file whose first bytes hold no NUL: text, which a shell may run as a script.
+fn isTextFile(path: []const u8) bool {
+    const fd = sys.open(mem.gpa, path, .{ .CLOEXEC = true }, 0) catch return false;
+    defer sys.close(fd);
+    var buf: [512]u8 = undefined;
+    const n = sys.read(fd, &buf) catch return false;
+    return n > 0 and std.mem.indexOfScalar(u8, buf[0..n], 0) == null;
 }
 
 /// The program named on the `#!` line of the file, if it has one.

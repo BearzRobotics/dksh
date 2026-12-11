@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`zig build` installs the guides** to `share/doc/dksh/`: the language, shell and advanced scripting guides, the style, the UI toolkit, the grammar, the README and the changelog. They were only in the source tree; distributions now get them with the program.
+- **A text file the kernel will not run is run by dksh.** `./hdr.dksh` with no `#!` on its first line (or a blank line before it) used to fail with "Exec format error"; dksh now runs it as a dksh script, as sh and bash do, and the error that remains for other files says what to do.
 ## 0.8.0
 
 Debugging and tracing for people, editors and programs; Ziggy; a VS Code extension; completion in the language server. No breaking changes. The first four entries below are the features, the rest the details.

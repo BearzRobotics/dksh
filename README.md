@@ -46,7 +46,9 @@ sudo install -m 644 zig-out/share/man/man1/dksh.1 /usr/share/man/man1/dksh.1
 `zig build` also installs the manual pages: `dksh.1` (roff) and, as Markdown
 for `dkman`, `dksh.1.md`, `dksh-language.7.md`, `dksh-scripting.7.md` (how to do
 common things), `dksh-config.5.md`, `dksh-terminal.7.md` and
-`dksh-descriptions.5.md`, all under `zig-out/share/man/`. The system startup
+`dksh-descriptions.5.md`, all under `zig-out/share/man/`, and the guides (the
+language, the shell, advanced scripting, the style, the UI toolkit, the grammar,
+this README and the changelog) under `zig-out/share/doc/dksh/`. The system startup
 files (the defaults) go to `zig-out/etc/dksh/`, including the `dkshrc.d/`
 directory; copy that `etc/` tree to `/etc`. Drop your own `*.dksh` files into
 `/etc/dksh/dkshrc.d/` to extend them.

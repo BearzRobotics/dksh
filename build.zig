@@ -57,6 +57,20 @@ pub fn build(b: *std.Build) void {
     for (md_pages) |pg| {
         b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(pg[0]), .{ .custom = pg[1] }, pg[2]).step);
     }
+    // The guides and the grammar, where distributions put a package's documents.
+    const guides = [_][2][]const u8{
+        .{ "docs/language.md", "language.md" },
+        .{ "docs/shell.md", "shell.md" },
+        .{ "docs/advanced-scripting.md", "advanced-scripting.md" },
+        .{ "docs/style.md", "style.md" },
+        .{ "docs/ui-toolkit.md", "ui-toolkit.md" },
+        .{ "docs/grammar.ebnf", "grammar.ebnf" },
+        .{ "README.md", "README.md" },
+        .{ "CHANGELOG.md", "CHANGELOG.md" },
+    };
+    for (guides) |g| {
+        b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(g[0]), .{ .custom = "share/doc/dksh" }, g[1]).step);
+    }
     // Vim and Neovim: the runtime files go where distributions put system-wide ones.
     for ([_][]const u8{ "syntax", "ftdetect", "ftplugin", "indent" }) |dir| {
         b.installFile(b.fmt("editors/vim/{s}/dksh.vim", .{dir}), b.fmt("share/vim/vimfiles/{s}/dksh.vim", .{dir}));
