@@ -7,6 +7,28 @@ clones (VSCodium, Cursor, Theia) [an extension](vscode/README.md); for Neovim's 
 (and Helix and others) a [tree-sitter grammar with queries](tree-sitter-dksh/README.md);
 for Microsoft Edit, which has no such client, [syntax highlighting](msedit/README.md).
 
+## Debugging from an editor
+
+`dksh --dap` is a debugger for editors that speak the Debug Adapter Protocol: it
+shows breakpoints in the gutter (with conditions and log messages), the calls
+and the variables, a watch list and step buttons, and stops at an error nothing
+catches. The VS Code extension registers it; for Neovim and Helix the settings
+are below. The details, the launch settings and the limits are in
+[Debugging from an editor](../docs/shell.md#debugging-from-an-editor-dap).
+
+Neovim, with [nvim-dap](https://github.com/mfussenegger/nvim-dap), in `init.lua`:
+
+```lua
+local dap = require("dap")
+dap.adapters.dksh = { type = "executable", command = "dksh", args = { "--dap" } }
+dap.configurations.dksh = { {
+  type = "dksh", request = "launch", name = "Debug this file",
+  program = "${file}", cwd = "${workspaceFolder}",
+} }
+```
+
+Helix: add the debugger to the `dksh` language of the [Helix](#helix) settings below.
+
 ## What the server does
 
 | Feature | Notes |
@@ -67,6 +89,18 @@ shebangs = ["dksh"]
 comment-token = "#"
 indent = { tab-width = 4, unit = "    " }
 language-servers = ["dksh"]
+
+[language.debugger]
+name = "dksh"
+transport = "stdio"
+command = "dksh"
+args = ["--dap"]
+
+[[language.debugger.templates]]
+name = "launch"
+request = "launch"
+completion = [ { name = "script", completion = "filename" } ]
+args = { program = "{0}" }
 ```
 
 ## VS Code, VSCodium and others
@@ -78,6 +112,6 @@ plain TextMate grammar, so it loads in VS Code, VSCodium, Cursor and Theia alike
 Any other client that can start a server on standard input and output works too:
 the command is `dksh --lsp`, the language id `dksh`, the files `*.dksh`.
 
-The server is tested by `tests/lsp.py`. The extension was packaged and installed
+The server is tested by `tests/lsp.py` and the debugger by `tests/dap.py`. The extension was packaged and installed
 in VS Code, and its grammar checked with `vscode-textmate`; the Neovim and Helix
 settings have not been tried in those editors.

@@ -71,6 +71,40 @@ function runTerminal(cwd) {
   return terminal;
 }
 
+// ---- the debugger: `dksh --dap`, the Debug Adapter Protocol, started for each session
+
+class DkshAdapterFactory {
+  createDebugAdapterDescriptor() {
+    return new vscode.DebugAdapterExecutable(dkshPath(), ["--dap"]);
+  }
+}
+
+// A launch with nothing filled in (F5 with no launch.json) runs the file in the editor.
+class DkshConfigProvider {
+  resolveDebugConfiguration(folder, config) {
+    if (!config.type && !config.request && !config.name) {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || editor.document.languageId !== "dksh") {
+        vscode.window.showInformationMessage("dksh: open a dksh file to debug it.");
+        return undefined;
+      }
+      config.type = "dksh";
+      config.request = "launch";
+      config.name = "Debug the current dksh file";
+      config.program = "${file}";
+    }
+    if (!config.program) {
+      vscode.window.showErrorMessage('dksh: the launch configuration needs "program", the script to run, such as "${file}".');
+      return undefined;
+    }
+    if (config.request === "attach") {
+      vscode.window.showErrorMessage("dksh debugs a script it starts: use a launch configuration, not attach.");
+      return undefined;
+    }
+    return config;
+  }
+}
+
 function activate(context) {
   output = vscode.window.createOutputChannel("dksh");
   context.subscriptions.push(
@@ -87,6 +121,21 @@ function activate(context) {
       if (!file) return;
       const dir = require("path").dirname(file);
       runTerminal(dir).sendText(`${shellQuote(dkshPath())} -n ${shellQuote(file)}`);
+    }),
+    vscode.debug.registerDebugAdapterDescriptorFactory("dksh", new DkshAdapterFactory()),
+    vscode.debug.registerDebugConfigurationProvider("dksh", new DkshConfigProvider()),
+    vscode.commands.registerCommand("dksh.debugFile", async () => {
+      const file = await activeFile();
+      if (!file) return;
+      const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
+      await vscode.debug.startDebugging(folder, {
+        type: "dksh",
+        request: "launch",
+        name: "Debug " + require("path").basename(file),
+        program: file,
+        args: setting("run.arguments") || [],
+        cwd: require("path").dirname(file),
+      });
     }),
     vscode.commands.registerCommand("dksh.openShell", () => {
       const t = vscode.window.createTerminal({ name: "dksh", shellPath: dkshPath() });

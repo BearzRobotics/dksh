@@ -98,7 +98,8 @@ b.installArtifact(dksh.artifact("dksh"));
   `--explain` for common mistakes.
 - A debugger (`--debug`) with conditions, watches, trace points and displays,
   a JSON mode and `--ex` commands for programs, crash dumps
-  (`--dump-on-error`, `--postmortem`) and flowcharts of a script (`--flowchart`).
+  (`--dump-on-error`, `--postmortem`), a Debug Adapter Protocol server for
+  editors (`--dap`) and flowcharts of a script (`--flowchart`).
 - `-x` tracing (also as JSON lines with timings), `--coverage`, `--profile`, `-n` checking, `--tree` to draw the syntax tree.
 - Full screens, widgets and Kitty graphics from scripts (`term`, `ui`),
   following terminfo, with a text level for plain terminals.

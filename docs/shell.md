@@ -57,6 +57,7 @@ the source and listed by `tests/docs.py`.
 | `--debug` | run under the debugger (see [The debugger](#the-debugger)) |
 | `--ex COMMAND` | with `--debug` or `--postmortem`: a debugger command to run; repeat it for more. No terminal is needed |
 | `--json` | with `--debug` or `--postmortem`: the debugger writes one JSON object a line (see [Debugging without a terminal](#debugging-without-a-terminal)) |
+| `--dap` | speak the Debug Adapter Protocol on standard input and output, for editors; the editor's launch request names the script (see [Debugging from an editor](#debugging-from-an-editor-dap)) |
 | `--dump-on-error=FILE` | when an error ends the script, write the error, the calls and their variables to `FILE` (see [Crash dumps](#crash-dumps)) |
 | `--postmortem FILE` | look at a crash dump with the debugger's commands; nothing runs |
 | `--explain CODE` | explain an error code such as `E0001` |
@@ -1225,6 +1226,75 @@ prompt (there is no `run`), a loop's `for` or `while` line is stopped at once
 and not on every pass, and `n` or `finish` stop at the next line that runs, even
 if that is further up than the caller.
 
+### Debugging from an editor (DAP)
+
+`dksh --dap` speaks the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/)
+on standard input and output, so that an editor can show gutter breakpoints,
+the calls, the variables and a watch list, and step with buttons. It is the
+same debugger as `--debug`, reached through a different door, and it is not tied to
+one editor: VS Code and its open source builds, Neovim (nvim-dap), Helix and
+others start it. The editor sets it up (see [editors/](../editors/README.md));
+you do not run it by hand.
+
+The editor sends a *launch request*, not a script on the command line:
+
+```json
+{"type": "dksh", "request": "launch", "program": "${file}",
+ "args": ["--days", "3"], "cwd": "${workspaceFolder}",
+ "env": {"LEVEL": "debug"}, "stopOnEntry": false}
+```
+
+| Setting | Meaning |
+|---|---|
+| `program` | the script to run (required) |
+| `args` | its arguments: its `args` |
+| `cwd` | the directory to run in |
+| `env` | variables to add to its environment |
+| `stopOnEntry` | stop before the first statement; off by default |
+| `noDebug` | run without stopping: breakpoints are ignored |
+
+What the editor can do:
+
+- **Breakpoints** on lines, with a *condition* (a dksh expression, as in
+  `b WHERE if CONDITION`) and a *log message* (`i is {i}` writes the text with
+  each `{expression}` filled in, and the script goes on). A breakpoint on a line
+  with no code moves to the next line that has some, and the editor is told. They
+  can be changed while the script runs.
+- **Function breakpoints**: a function or `Class.method` name.
+- **Exceptions**: "Uncaught errors", on by default, stops where an error that
+  nothing catches ends the script, with its calls and variables as they were.
+  *exceptionInfo* gives the error message and code.
+- **Stepping**: continue, step over (`next`), step in (`step`), step out (`finish`),
+  and pause.
+- **Looking**: the call stack; for each call its *Locals* and *Globals* (a
+  top-level frame has one scope, *Variables*); arrays, maps and objects expand,
+  and long arrays are fetched in pages; hovers and watch expressions are dksh
+  expressions evaluated in the chosen call; the debug console takes an
+  expression or an assignment, as `p` does; *setVariable* changes a variable, an
+  array element, a map entry or a field.
+
+What the script writes to standard output and standard error reaches the editor
+as *output* events (so it shows in the debug console), and its standard input
+is empty: nothing a script prints can disturb the protocol. When it ends the
+editor gets *exited* with its status, then *terminated*.
+
+Limits:
+
+- There is one thread. `$( )`, `|` steps, `subshell` and `&` run in other
+  processes, and the debugger does not stop in them (the same limit as
+  `--debug` without `set follow-fork child`, which `--dap` does not offer).
+- While the script runs, the adapter looks at the editor's requests every 256
+  statements. Setting breakpoints, `pause` and stopping work then; a program the
+  script is waiting for (`sleep 100`) is not interrupted, and the stop comes when
+  it returns.
+- Stopping when a variable changes (`watch`), displays and `until` are commands
+  of the terminal debugger; the editor's watch list is evaluated at each stop
+  instead.
+- It starts a script; it cannot attach to one that is running.
+- A breakpoint in a file the script has not read yet (an imported file) is
+  accepted at once and confirmed when the file is read; if it has no code at or
+  after the line, the editor is told then.
+
 ### Tracing, coverage and profiling
 
 Three options watch a script run. None of them changes what it does, and none
@@ -1515,7 +1585,8 @@ statuses and editor setup are in [The dksh style](style.md).
 
 ## Editors
 
-`dksh --lsp` is a language server: errors and warnings as you type, completion,
+`dksh --lsp` is a language server (and `dksh --dap` a debugger for
+editors: see [Debugging from an editor](#debugging-from-an-editor-dap)): errors and warnings as you type, completion,
 hover and signature help, go to definition, document symbols, formatting (the
 same as [`dksh fmt`](#formatting-scripts)) and quick fixes for the names the
 language dropped (`$?`, `filter`, `contains`, `substr`). It never runs

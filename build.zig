@@ -93,6 +93,9 @@ pub fn build(b: *std.Build) void {
     // The debugger without a terminal: --ex, --json, conditions, watches, crash dumps, follow-fork.
     const debug_tests = b.addSystemCommand(&.{"tests/debug_batch.py"});
     debug_tests.addArtifactArg(exe);
+    // The editor protocol: dksh --dap.
+    const dap_tests = b.addSystemCommand(&.{"tests/dap.py"});
+    dap_tests.addArtifactArg(exe);
     // Every help entry is laid out to be read: short paragraphs, short list lines.
     const layout_tests = b.addSystemCommand(&.{"tests/help_layout.py"});
     layout_tests.addArtifactArg(exe);
@@ -131,6 +134,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&tracing_tests.step);
     spec_step.dependOn(&ziggy_tests.step);
     spec_step.dependOn(&debug_tests.step);
+    spec_step.dependOn(&dap_tests.step);
     spec_step.dependOn(&layout_tests.step);
     spec_step.dependOn(&manpage_tests.step);
     spec_step.dependOn(&lsp_tests.step);
