@@ -87,6 +87,9 @@ pub fn build(b: *std.Build) void {
     // --trace, --coverage and --profile.
     const tracing_tests = b.addSystemCommand(&.{"tests/tracing.py"});
     tracing_tests.addArtifactArg(exe);
+    // The debugger without a terminal: --ex, --json, conditions, watches, crash dumps, follow-fork.
+    const debug_tests = b.addSystemCommand(&.{"tests/debug_batch.py"});
+    debug_tests.addArtifactArg(exe);
     // Every help entry is laid out to be read: short paragraphs, short list lines.
     const layout_tests = b.addSystemCommand(&.{"tests/help_layout.py"});
     layout_tests.addArtifactArg(exe);
@@ -123,6 +126,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&flow_tests.step);
     spec_step.dependOn(&option_tests.step);
     spec_step.dependOn(&tracing_tests.step);
+    spec_step.dependOn(&debug_tests.step);
     spec_step.dependOn(&layout_tests.step);
     spec_step.dependOn(&manpage_tests.step);
     spec_step.dependOn(&lsp_tests.step);

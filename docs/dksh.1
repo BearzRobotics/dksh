@@ -79,6 +79,18 @@ Run the script's test blocks: make its functions, classes, enums, imports and va
 \fB\-\-debug\fR
 Run the script, or the \-c string, under the debugger. See DEBUGGER.
 .TP
+\fB\-\-ex\fR \fIcommand\fR
+With \-\-debug or \-\-postmortem, a debugger command to run; repeat the option for more. No terminal is needed: the debugger talks on standard error. See DEBUGGER.
+.TP
+\fB\-\-json\fR
+With \-\-debug or \-\-postmortem, the debugger writes one JSON object on each line. See DEBUGGER.
+.TP
+\fB\-\-dump\-on\-error=\fR\fIfile\fR
+When an error that nothing catches ends the script, write the error, the calls and their variables, and the source files to file as JSON. See DEBUGGER.
+.TP
+\fB\-\-postmortem\fR \fIfile\fR
+Look at a crash dump with the debugger's commands. Nothing runs. See DEBUGGER.
+.TP
 \fB\-\-explain\fR \fIcode\fR [\fB\-\-no\-color\fR]
 Explain an error code such as E0001: the cause, a failing example and the fixed one. The code in it is colored like the prompt when the output is a terminal; \-\-no\-color, a non-empty NO_COLOR, TERM=dumb and a pipe turn that off. See ERRORS.
 .TP
@@ -682,23 +694,38 @@ Run to the next line, going into calls.
 \fBn, next [N]\fR
 Run to the next line, stepping over calls.
 .TP
+\fBuntil [LINE]\fR
+Like next, but a loop that turns back is not run again; with a line, run to it or until the call returns.
+.TP
 \fBfinish\fR
 Run until the current function has returned.
 .TP
 \fBc, continue\fR
 Run until a breakpoint.
 .TP
-\fBb, break LINE | FILE:LINE | NAME | Class.method\fR
-Set a breakpoint.
+\fBb, break LINE | FILE:LINE | NAME | Class.method\fR [\fBif\fR \fICOND\fR] [\fBdo\fR \fIEXPR\fR]
+Set a breakpoint. With if it stops only when COND is true; a condition that raises an error stops there and says why. With do it is a trace point: it shows EXPR and goes on.
+.TP
+\fBtbreak WHERE\fR
+A breakpoint that is deleted when it is hit.
+.TP
+\fBwatch NAME\fR
+Stop when the variable NAME of the chosen call changes, showing the old and the new value. It stops at the statement after the change and ends with the call.
 .TP
 \fBd, delete [N]\fR; \fBinfo breakpoints\fR
-Delete or list breakpoints.
+Delete or list breakpoints and watches.
+.TP
+\fBdisplay EXPR\fR; \fBundisplay [N]\fR; \fBinfo display\fR
+Show EXPR at every stop; stop showing it; list the displays.
+.TP
+\fBset follow-fork child|parent\fR
+Stop in the processes that $( ), the steps of a | pipeline, subshell and & start (child), or not (parent, the default).
 .TP
 \fBbt, backtrace\fR; \fBf, frame N\fR; \fBup\fR; \fBdown\fR
 Show the calls that led here, and choose one.
 .TP
 \fBp, print EXPR\fR
-Show a value in the chosen call. An assignment changes the variable.
+Show a value in the chosen call. An assignment changes the variable. An array of records is shown as a table.
 .TP
 \fBinfo locals\fR (or \fBframe variable\fR); \fBl, list [LINE | NAME]\fR
 Variables and source.
@@ -712,7 +739,13 @@ List the commands.
 \fBq, quit\fR
 End the script at once: no defer, finally or trap runs. At the shell prompt, abandon the command only.
 .PP
-Under \-\-debug an uncaught error stops before dksh exits, with its variables still readable. Ctrl\-C stops a running script. The debugger uses the terminal, not the script's input and output; without a terminal \-\-debug is an error and breakpoint() does nothing. $( ), the steps of a | pipeline, subshell and & run in separate processes, where the debugger does not stop.
+Under \-\-debug an uncaught error stops before dksh exits, with its variables still readable. Ctrl\-C stops a running script. The debugger uses the terminal, not the script's input and output; without a terminal \-\-debug is an error unless it is given its commands with \-\-ex, and breakpoint() does nothing. $( ), the steps of a | pipeline, subshell and & run in separate processes, where the debugger does not stop unless set follow\-fork child; the prompt then names the process, and processes that stop together take turns at the terminal.
+.PP
+Without a terminal, \-\-ex gives the commands, one for each option, used over all the stops in order; they are shown after the prompt on standard error, so standard output stays the script's. When they are used up while the script is stopped, the script is ended as q ends it (status 1). Finish with c to let the script run to its end. (\-ex is not the spelling: \-e and \-x are options of their own.)
+.PP
+With \-\-json every line the debugger writes is one JSON object with an event: start, stop (with reason, file, line, function, source, frames, locals and displays), frame, backtrace, locals, value, breakpoint, watchpoint, breakpoints, trace, output, note, prompt and exit. The reason of a stop is step, breakpoint, call, interrupt, watch or error. A value is JSON; an object is a map with its class and fields, and what JSON cannot hold, such as a function, is its text. The full list is in docs/shell.md.
+.PP
+\-\-dump\-on\-error=FILE writes, when an uncaught error ends the script, a JSON file with the error, the calls with their variables and the text of the source files. \-\-postmortem FILE opens it: bt, frame, up, down, p, info locals and list work, nothing runs, and shell and assignments are refused.
 .SH CLASSES
 .PP
 Classes are optional. A class has fields (var name = default) and methods (fn). self is the instance inside methods. Calling the class name constructs an instance and runs init with the arguments. Fields not declared in the class cannot be added; reading or assigning an unknown field is an error. Objects compare by identity, and str(obj) calls toString() if defined. Inheritance is single: class Child extends Base; a method with the same name overrides the parent's, super.name(...) calls the parent's, and a child init must call super.init(...) if the parent has one (checked before the script runs). Redeclaring a parent's field is an error. isInstance(obj, Class) is true for the class and its subclasses.
