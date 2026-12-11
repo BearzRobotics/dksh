@@ -2768,6 +2768,6 @@ dksh -x rotate.dksh /var/log/myapp 14
 - `readLines` reads the whole input before giving the first line. To read as
   lines arrive, start a chain with a command (`tail -f log |> ...`).
 - There are no aliases; use functions.
-- The debugger cannot stop in forked parts (`$( )`, `|` steps, `subshell`,
-  `&`). Ctrl-C while dksh itself reads input (`input`) takes effect after
+- The debugger stops in forked parts (`$( )`, `|` steps, `subshell`, `&`) only
+  after `set follow-fork child`. Ctrl-C while dksh itself reads input (`input`) takes effect after
   the line is read.

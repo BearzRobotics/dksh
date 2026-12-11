@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A debugger that programs can drive.** `dksh --debug --ex 'b total' --ex c --ex 'p numbers' script` gives the debugger its commands on the command line and needs no terminal (it talks on standard error; `-ex` is `--ex` because `-e` and `-x` are options already). `--json` makes everything it says one JSON object a line (`start`, `stop`, `frame`, `backtrace`, `locals`, `value`, `breakpoint`, `watchpoint`, `breakpoints`, `trace`, `output`, `note`, `prompt`, `exit`), with the stop as data: reason, file, line, function, source, the calls, the variables and the displays.
+- **More in the debugger:** `b WHERE if CONDITION` (a condition that raises an error stops there and says why), `b WHERE do EXPR` (a trace point: show it and go on), `tbreak`, `until [LINE]`, `watch NAME` (stops at the statement after the variable changed, with the old and new value; ends with the call), `display EXPR`, `undisplay`, `info display`. `p` shows an array of records as a table and a long record as a list of its fields. A `p` that does not parse says why.
+- **Crash dumps.** `--dump-on-error=FILE` writes the error, the calls with their variables and the source files as JSON when an error ends the script; `dksh --postmortem FILE` looks at it with `bt`, `frame`, `up`, `down`, `p`, `info locals` and `list`, with nothing running.
+- **Following forks.** `set follow-fork child` makes the debugger stop in the processes that `$( )`, `|`, `subshell` and `&` start; the prompt names the process and processes that stop together take turns at the terminal. The default is as before: it does not stop there.
 - **An extension for VS Code and its open source clones** (`editors/vscode/`): highlighting from a TextMate grammar generated from the compiler's word lists, the language server (`dksh --lsp`), and the commands "dksh: Run This File" (`Ctrl+F5`), "Check This File", "Open a dksh Terminal" and "Restart the Language Server". It uses only the common extension API, so it loads in VSCodium, Cursor and Theia as well; `npx @vscode/vsce package` makes the `.vsix`. `tests/toolsync.py` keeps the grammar in step with the compiler.
 
 ## 0.7.0

@@ -27,6 +27,10 @@ const usage =
     \\  --lsp         serve editors (Language Server Protocol) on stdin and stdout
     \\  --test        run the script's `test` blocks (declarations only otherwise)
     \\  --debug       run under the debugger, stopping before the first statement
+    \\  --ex COMMAND  with --debug, a debugger command to run (repeat it; no terminal needed)
+    \\  --json        with --debug or --postmortem, the debugger speaks JSON, a line each
+    \\  --dump-on-error=FILE  when an error ends the script, write a crash dump to FILE
+    \\  --postmortem FILE  look at a crash dump with the debugger's commands; nothing runs
     \\  -x            trace: write '+ file:line function: cmd' to stderr before each command
     \\  -e / +e       failed commands stop the script (the default) / do not
     \\  --dump-ast    parse and resolve, then print the syntax tree instead of running
@@ -100,6 +104,10 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     var flow_calls: ?flowchart.CallsMode = null;
     var run_tests = false;
     var debugging = false;
+    var debug_commands: std.ArrayList([]const u8) = .empty;
+    var debug_json = false;
+    var dump_path: ?[]const u8 = null;
+    var postmortem_path: ?[]const u8 = null;
     var trace = false;
     var errexit = true;
     var force_interactive = false;
@@ -142,6 +150,22 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             run_tests = true;
         } else if (!options_done and std.mem.eql(u8, a, "--debug")) {
             debugging = true;
+        } else if (!options_done and (std.mem.eql(u8, a, "--ex") or std.mem.eql(u8, a, "--postmortem"))) {
+            if (i + 1 >= argv.len) {
+                sys.write(2, mem.print("dksh: {s} needs an argument\n", .{a}));
+                return 2;
+            }
+            i += 1;
+            const arg: []const u8 = std.mem.span(argv[i]);
+            if (a[2] == 'e') debug_commands.append(mem.gpa, arg) catch return 1 else postmortem_path = arg;
+        } else if (!options_done and std.mem.eql(u8, a, "--json")) {
+            debug_json = true;
+        } else if (!options_done and std.mem.startsWith(u8, a, "--dump-on-error=")) {
+            dump_path = a["--dump-on-error=".len..];
+            if (dump_path.?.len == 0) {
+                sys.write(2, "dksh: --dump-on-error needs a file name: --dump-on-error=crash.json\n");
+                return 2;
+            }
         } else if (!options_done and std.mem.eql(u8, a, "--tree")) {
             draw_tree = true;
         } else if (!options_done and std.mem.eql(u8, a, "--flowchart")) {
@@ -238,6 +262,18 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         sys.write(2, "dksh: --debug needs a script\n");
         return 2;
     }
+    if (debug_commands.items.len > 0 and !debugging and postmortem_path == null) {
+        sys.write(2, "dksh: --ex goes with --debug (or --postmortem): it gives the debugger its commands\n");
+        return 2;
+    }
+    if (debug_json and !debugging and postmortem_path == null) {
+        sys.write(2, "dksh: --json goes with --debug or --postmortem\n");
+        return 2;
+    }
+    if (postmortem_path != null and (debugging or script != null or command != null or checking)) {
+        sys.write(2, "dksh: --postmortem FILE looks at a crash dump; it takes no script and no --debug\n");
+        return 2;
+    }
 
     @import("jobs.zig").restoreSigpipe();
     const ip = Interp.init(rest.items, environ);
@@ -249,10 +285,16 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         @import("repl.zig").sourceProfiles(ip);
     }
 
+    if (postmortem_path) |path| return @import("debug.zig").postmortem(ip, path, .{ .commands = debug_commands.items, .json = debug_json });
+
     // After the profile, which is not what is being debugged.
-    if (debugging and !checking and !@import("debug.zig").begin(ip)) {
-        sys.write(2, "dksh: --debug needs a terminal\n");
-        return 2;
+    if (debugging and !checking) {
+        if (!@import("debug.zig").begin(ip, .{ .commands = debug_commands.items, .json = debug_json, .dump_path = dump_path })) {
+            sys.write(2, "dksh: --debug needs a terminal, or --ex COMMAND to give it commands (--ex 'b main' --ex c)\n");
+            return 2;
+        }
+    } else if (dump_path != null and !checking) {
+        @import("debug.zig").recordFor(ip, dump_path.?);
     }
 
     if (command) |src| {

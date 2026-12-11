@@ -52,6 +52,10 @@ the source and listed by `tests/docs.py`.
 | `--dump-ast` | parse and resolve, then print the syntax tree (S-expressions with `line:col`) instead of running |
 | `--test` | run the script's `test` blocks (see [Testing a script](#testing-a-script)) |
 | `--debug` | run under the debugger (see [The debugger](#the-debugger)) |
+| `--ex COMMAND` | with `--debug` or `--postmortem`: a debugger command to run; repeat it for more. No terminal is needed |
+| `--json` | with `--debug` or `--postmortem`: the debugger writes one JSON object a line (see [Debugging without a terminal](#debugging-without-a-terminal)) |
+| `--dump-on-error=FILE` | when an error ends the script, write the error, the calls and their variables to `FILE` (see [Crash dumps](#crash-dumps)) |
+| `--postmortem FILE` | look at a crash dump with the debugger's commands; nothing runs |
 | `--explain CODE` | explain an error code such as `E0001` |
 | `--lsp` | serve editors (see [Editors](#editors)) |
 | `fmt [--check \| --diff] FILE...` | not an option but a command of `dksh`: format scripts (see [Formatting](#formatting-scripts)) |
@@ -1030,14 +1034,22 @@ average() at average.dksh:12
 |---|---|---|
 | `s [N]` | `step` | run to the next line, going into calls |
 | `n [N]` | `next` | run to the next line, stepping over calls |
+| `until [LINE]` | `u` | like `next`, but a loop that turns back is not run again; with a line, run to it (or until the call returns) |
 | `finish` | | run until the current function has returned |
 | `c` | `continue` | run until a breakpoint |
 | `b 12`, `b lib.dksh:3`, `b load`, `b Disk.free` | `break` | set a breakpoint on a line or a function |
-| `d [N]` | `delete`, `breakpoint delete` | delete one breakpoint, or all |
-| `info breakpoints` | `i b`, `breakpoint list` | list them |
+| `b WHERE if COND` | | stop there only when `COND` is true |
+| `b WHERE do EXPR` | | a trace point: show `EXPR` each time and go on |
+| `tbreak WHERE` | `tb` | a breakpoint that is deleted when it is hit; takes `if` and `do` too |
+| `watch NAME` | | stop when the variable `NAME` changes |
+| `d [N]` | `delete`, `breakpoint delete` | delete one breakpoint or watch, or all |
+| `info breakpoints` | `i b`, `breakpoint list` | list them, the watches too |
+| `display EXPR`, `undisplay [N]` | | show `EXPR` at every stop; stop showing it |
+| `info display` | | list the displays |
+| `set follow-fork child\|parent` | | stop in the processes that `$( )`, `\|`, `subshell` and `&` start (see [Following forks](#following-forks)) |
 | `bt` | `backtrace`, `where` | the calls that led here; `#0` is the current one |
 | `f N`, `up`, `down` | `frame N`, `frame select N` | choose which call to look at |
-| `p EXPR` | `print` | show a value; `p x = 5` changes a variable |
+| `p EXPR` | `print` | show a value; `p x = 5` changes a variable. An array of records is a table, a long record a list of its fields |
 | `info locals` | `frame variable` | the variables of the chosen call |
 | `l`, `list 40`, `list load` | `list` | show source; `->` marks the current line |
 | `shell CMD` | | run a command, with the call's variables |
@@ -1045,6 +1057,41 @@ average() at average.dksh:12
 | `q` | `quit`, Ctrl-D | end the script at once |
 
 An empty line repeats the last command, so after one `n`, Enter steps on.
+
+### Conditions, trace points, watches and displays
+
+A breakpoint can carry a condition, `if`, and an expression to show, `do`:
+
+```
+(dksh) b total if len(numbers) == 0       stop only for an empty list
+Breakpoint 1 at average.dksh:3 if len(numbers) == 0
+(dksh) b 5 do sum                         show sum each time, never stop
+Breakpoint 2 at average.dksh:5 do sum
+(dksh) tbreak average                     stop once, then forget it
+Temporary breakpoint 3 at average.dksh:11
+```
+
+- The condition is an ordinary expression, evaluated in the call that reaches
+  the line, and it must be true or false. A condition or a `do` expression that
+  does not parse is refused when you set it. One that raises an error when it
+  runs **stops** there and says why, so a mistake in it cannot make the
+  breakpoint silently never fire.
+- A trace point shows `Trace 2, average.dksh:5: sum = 20` and goes on. It is the
+  one way to log a value without editing the script; `-x` logs commands.
+- `watch NAME` looks at a variable of the chosen call before every statement and
+  stops when its value has changed, with the old and the new value. It stops
+  at the statement **after** the one that changed it (the debugger works a
+  statement at a time), and it ends with the call (`Watchpoint 2 (sum)
+  deleted: the call it watched has ended.`). A file-level variable is watched
+  for the whole run. `NAME` is a variable that exists now: `watch sum` before
+  `var sum = 0` has run is refused. A watch slows the script down, since every
+  statement compares the value.
+- `display EXPR` shows `1: sum = 50` at every stop, in the call that stopped. An
+  expression that fails shows `<error: ...>` there, for example after the call
+  that has the variable returns.
+- `until` is `next` that does not turn back: at the last line of a loop body it
+  goes on to the first line after the loop. `until 40` runs to line 40 of the
+  current file, or until the current call returns.
 
 - `p` and `shell` see the variables of the frame chosen with `frame`.
 - `q` ends the script as killing it would: no `defer`, `finally` or `trap`
@@ -1056,14 +1103,119 @@ An empty line repeats the last command, so after one `n`, Enter steps on.
   exits, so `bt`, `frame` and `p` show the variables as they were. `defer` and
   `finally` have already run by then. `c` or `q` leaves.
 - The debugger reads and writes the terminal, so redirecting the script's input
-  or output does not disturb it. Without a terminal, `--debug` is an error and
+  or output does not disturb it. Without a terminal, `--debug` is an error
+  unless it is given its commands with `--ex` (see
+  [Debugging without a terminal](#debugging-without-a-terminal)), and
   `breakpoint()` does nothing; so does a `breakpoint()` in a script whose
   standard input and standard error are both redirected.
 - `$( )`, the steps of a `|` pipeline, `subshell` and `&` run in separate
-  processes. The debugger does not stop in them, and says so when it would
-  have.
+  processes. By default the debugger does not stop in them, and says so when it
+  would have; `set follow-fork child` makes it stop (see
+  [Following forks](#following-forks)).
 - `--debug` before the script name is the debugger. After it, it is the
   script's own option (`cli.parse` gives every script `--debug`).
+
+### Debugging without a terminal
+
+`--ex COMMAND` gives the debugger its commands on the command line, so a script,
+a test or a program can drive it. Repeat it for each command, in order:
+
+```sh
+dksh --debug --ex 'b total if len(numbers) == 3' --ex c --ex bt --ex 'p numbers' average.dksh
+```
+
+- No terminal is needed. The debugger talks on **standard error**, and each
+  command is shown after the prompt, so a log reads like a session. Standard
+  output stays the script's own.
+- The commands are used one at a time, over all the stops: `c` goes on to the
+  next stop and the next command is read there. When the commands are used up
+  while the script is stopped, the script is ended as `q` ends it (status 1)
+  and the debugger says so. To run the script to its end, finish with `c`; the
+  debugger ends with the script if nothing stops it again.
+- `-ex` is not the spelling: `-e` and `-x` are options of their own, and
+  `-ex` would mean both.
+- A process that `set follow-fork child` follows has its own copy of the
+  commands that were left, as it has its own copy of everything else.
+
+`--json` makes everything the debugger says a JSON object on a line of its own,
+with or without `--ex` (without it the commands are typed or piped to the
+terminal as usual, and each `{"event":"prompt"}` marks the moment the debugger
+is ready for one). `dksh --debug --json --ex ... script` is meant for programs;
+each line has an `event`:
+
+| `event` | When | Other keys |
+|---|---|---|
+| `start` | the debugger begins | `version`, `pid` |
+| `stop` | the script has stopped | `reason`, `pid`, `function`, `class`, `module`, `label`, `file`, `line`, `source`, `selected`, `frames`, `locals`, `displays`, and `breakpoint`, `note`, `watch`, `message` and `code` where they apply |
+| `frame` | `frame`, `up` or `down` chose another call | the same as `stop`, without `reason` |
+| `backtrace` | `bt` | `selected`, `frames` |
+| `locals` | `info locals` | `locals` |
+| `value` | `p EXPR` | `expression`, `type`, `value`, `text` |
+| `breakpoint`, `watchpoint` | `b`, `tbreak` or `watch` set one | `number`, `spec`, `temporary`, `condition`, `action`, `hits`, `pending`, `places` |
+| `breakpoints` | `info breakpoints` | `breakpoints` |
+| `trace` | a `do` breakpoint was passed | `breakpoint`, `file`, `line`, `expression`, `value`, `text` |
+| `output` | any other command printed text | `command`, `text` |
+| `note` | something said outside a command | `text` |
+| `prompt` | the debugger waits for a typed command (not with `--ex`) | |
+| `exit` | the script ended, or `q` | `status`, `reason` (`ended` or `quit`) |
+
+`reason` of a `stop` is `step`, `breakpoint`, `call` (a `breakpoint()` in the
+script), `interrupt`, `watch` or `error`. `frames` lists the calls innermost
+first, each with `index`, `function` (null at the top level), `class`, `module`,
+`label`, `file` and `line`; `locals` lists `name`, `type` and `value` of the
+chosen call. A `value` is JSON: strings, numbers, booleans, null, arrays and
+maps as they are, an object as `{"class": ..., "fields": {...}}`, and what JSON
+cannot hold (a function, a date) as its text.
+
+### Crash dumps
+
+`--dump-on-error=FILE` writes a JSON file when an error that nothing catches ends
+the script, after the error has been reported as usual. It holds the error (message, code, file and line),
+the calls with their variables, and the text of the source files, so that it can
+be looked at later, on another machine, or attached to a bug report:
+
+```sh
+dksh --dump-on-error=crash.json deploy.dksh
+dksh --postmortem crash.json
+```
+
+`--postmortem FILE` opens the dump with the debugger's commands: `bt`, `frame`,
+`up`, `down`, `p`, `info locals` and `list`. Nothing runs, so `step`, `next` and
+`finish` say so, and `shell` and an assignment in `p` are refused; `c` or `q`
+leaves. Values come back as the data they were saved as: a function in a
+variable shows as its text. `--dump-on-error` also works under `--debug`.
+`--ex` and `--json` work with `--postmortem` as they do with `--debug`.
+
+### Following forks
+
+`$( )`, the steps of a `|` pipeline, `subshell` and `&` run dksh code in a
+forked process. `set follow-fork child` makes the debugger stop in those
+processes too, at their breakpoints and when you `step` into them:
+
+```
+(dksh) set follow-fork child
+(dksh) b 8
+(dksh) c
+[process 4021, started by the script]
+
+Breakpoint 1, top level at fork.dksh:8
+8	    a += base
+(dksh pid 4021) p a
+```
+
+- The prompt names the process (`(dksh pid 4021)`) while you are in a child. `c`
+  lets that process go on and the script's run continues; `q` ends that
+  process only, with status 1.
+- Several processes that stop together (the steps of a pipeline) take turns at
+  the terminal.
+- `next` and `finish` in the parent step over a child, as they step over a call.
+- Each process has its own copy of the debugger's state from the moment it is
+  forked: a breakpoint set inside a child is not set in the parent, and one set
+  in the parent afterwards is not in a child already running.
+- Only dksh code in the child can be stopped in: a program that `$(echo hi)` or
+  a pipeline runs is not dksh. A `&` job under job control is not in the
+  foreground of the terminal and cannot read it; the debugger says so and the
+  job goes on.
 
 Differences from gdb and lldb: the script is already started at the first
 prompt (there is no `run`), a loop's `for` or `while` line is stopped at once

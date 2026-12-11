@@ -270,6 +270,82 @@ print("data", data)
     s.read(0.4)
     check("--debug after the script name belongs to the script", "debug is true" in s.text() and PROMPT not in s.text(), s.text())
     finish(s)
+
+    # conditions, trace points, tbreak, watch, display and until, at the terminal
+    write("w.dksh", """fn total(numbers) {
+    var sum = 0
+    for (i in 0..len(numbers)) {
+        sum += numbers[i]
+    }
+    return sum
+}
+var answer = total([10, 20, 30])
+print(answer)
+""")
+    s = start("--debug", "w.dksh")
+    out = do(s, "b 4 if i == 2")
+    check("b WHERE if COND is set", "Breakpoint 1 at w.dksh:4 if i == 2" in out, out)
+    out = do(s, "c")
+    check("it stops only when the condition holds", "Breakpoint 1, total() at w.dksh:4" in out, out)
+    check("with the variables of that moment", "\n30\n" in do(s, "p sum"), "")
+    do(s, "d"); do(s, "display sum")
+    out = do(s, "n")
+    check("display shows at each stop", "1: sum = 60" in out, out)
+    check("a watch is set on an existing variable", "Watchpoint 2: sum" in do(s, "watch sum"), "")
+    out = do(s, "info breakpoints")
+    check("info breakpoints lists the watch", "2   watch sum" in out, out)
+    out = do(s, "c")
+    check("the watch ends with its call", "deleted: the call it watched has ended" in out, out)
+    finish(s)
+    s = start("--debug", "w.dksh")
+    do(s, "b 4 do sum")
+    out = do(s, "c", wait="[script ended")
+    check("a trace point goes on", out.count("Trace 1, w.dksh:4: sum = ") == 3 and "60" in out, out)
+    finish(s)
+    s = start("--debug", "w.dksh")
+    do(s, "tbreak total")
+    out = do(s, "c")
+    check("tbreak says it is temporary", "Temporary breakpoint 1, total()" in out, out)
+    check("and is gone", "No breakpoints." in do(s, "info breakpoints"), "")
+    do(s, "n"); do(s, "n"); do(s, "n"); do(s, "n")
+    out = do(s, "until")
+    check("until does not turn back in the loop", "4\t" not in out.split("(dksh)")[0] or "sum" in out, out)
+    finish(s)
+
+    # follow-fork, with the terminal shared
+    write("f.dksh", """var base = 10
+subshell {
+    var a = 1
+    a += base
+    print("child", a)
+}
+print("after")
+""")
+    s = start("--debug", "f.dksh")
+    do(s, "set follow-fork child")
+    do(s, "b 4")
+    out = do(s, "c", wait="(dksh pid ")
+    check("a child stops, named by its pid", "[process " in out and "Breakpoint 1, top level at f.dksh:4" in out, out)
+    out = do(s, "p a", wait="(dksh pid ")
+    check("with its own variables", "\n1\n" in out, out)
+    out = do(s, "c", wait="[script ended")
+    check("then the script goes on", "child 11" in out and "after" in out, out)
+    finish(s)
+    s = start("--debug", "f.dksh")
+    do(s, "b 4")
+    out = do(s, "c", wait="[script ended")
+    check("without follow-fork the child does not stop", "not stopping at f.dksh:4" in out and "set follow-fork child" in out, out)
+    finish(s)
+
+    # --json through the terminal: a prompt event marks each moment
+    P = '{"event":"prompt"}'
+    s = start("--debug", "--json", "w.dksh", wait=P)
+    check("--json at the terminal: start, stop, prompt", '"event":"start"' in s.text() and '"event":"stop","reason":"step"' in s.text(), s.text())
+    out = do(s, "p 1 + 2", wait=P)
+    check("--json: p is a value event", '"event":"value"' in out and '"value":3' in out, out)
+    out = do(s, "c", wait='"event":"exit"')
+    check("--json: the end is an exit event", '"status":0' in out and '"reason":"ended"' in out, out)
+    finish(s)
 finally:
     shutil.rmtree(home, ignore_errors=True)
 

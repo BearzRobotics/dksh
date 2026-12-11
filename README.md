@@ -96,7 +96,9 @@ b.installArtifact(dksh.artifact("dksh"));
 - Bash-style `PS1`/`PS2` prompts, plus `prompt()`, `precmd()` and `preexec()`.
 - Errors that stop the script and point at the file, line and column, with
   `--explain` for common mistakes.
-- A debugger (`--debug`) and flowcharts of a script (`--flowchart`).
+- A debugger (`--debug`) with conditions, watches, trace points and displays,
+  a JSON mode and `--ex` commands for programs, crash dumps
+  (`--dump-on-error`, `--postmortem`) and flowcharts of a script (`--flowchart`).
 - `-x` tracing, `-n` checking, `--tree` to draw the syntax tree.
 - Full screens, widgets and Kitty graphics from scripts (`term`, `ui`),
   following terminfo, with a text level for plain terminals.

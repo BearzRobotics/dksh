@@ -90,6 +90,26 @@ the `args` list.
 --debug
 : Run the script, or the `-c` string, under the debugger.
 
+--ex command
+: With `--debug` or `--postmortem`, a debugger command to run; repeat the option
+  for more. No terminal is needed: the debugger talks on standard error. The
+  commands are used one at a time over all the stops, and when they run out
+  while the script is stopped the script ends as `q` ends it (status 1).
+
+--json
+: With `--debug` or `--postmortem`, the debugger writes one JSON object on each
+  line: `start`, `stop`, `frame`, `backtrace`, `locals`, `value`, `breakpoint`,
+  `watchpoint`, `breakpoints`, `trace`, `output`, `note`, `prompt` and `exit`
+  events, for programs to read.
+
+--dump-on-error=file
+: When an error that nothing catches ends the script, write the error, the
+  calls with their variables and the source files to file as JSON.
+
+--postmortem file
+: Look at a crash dump with the debugger's commands (`bt`, `frame`, `up`,
+  `down`, `p`, `info locals`, `list`). Nothing runs.
+
 --explain code [--no-color]
 : Explain an error code such as E0001: the cause, a failing example and the
   fixed one. The code in it is colored like the prompt when the output is a
