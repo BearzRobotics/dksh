@@ -579,8 +579,12 @@ pub const Parser = struct {
                 const c = if (q < p.src.len) p.src[q] else 0;
                 p.pos = save;
                 const c1 = if (q + 1 < p.src.len) p.src[q + 1] else 0;
+                // `x--` ends its statement. In `ls --color` and `ls -- f` the
+                // dashes are words of a command, though `ls` is also a name here.
+                const step = c1 == c and (c == '+' or c == '-') and p.statementEndsAt(q + 2);
                 const is_assign = (c == '=' and c1 != '=' and c1 != '~') or
-                    ((c == '+' or c == '-' or c == '*' or c == '/' or c == '%') and (c1 == '=' or (c1 == c and (c == '+' or c == '-')))) or
+                    ((c == '+' or c == '-' or c == '*' or c == '/' or c == '%') and c1 == '=') or
+                    step or
                     isBitAssign(p.src[q..]);
                 if (is_assign or ((c == '.' or c == '[') and q == p.pos + id.len)) return p.parseAssignOrCall();
                 // Not a command named like the variable.
@@ -1691,6 +1695,18 @@ pub const Parser = struct {
         // A closing brace may be followed by what ends the enclosing expression,
         // as in `fn(s) { rm -f $f }` passed as an argument.
         return c == '}' and (n == ')' or n == ',' or n == ']' or n == '}');
+    }
+
+    /// Is there nothing more of a statement at `at`, but blanks and a comment?
+    fn statementEndsAt(p: *const Parser, pos: usize) bool {
+        var q = pos;
+        while (q < p.src.len and (p.src[q] == ' ' or p.src[q] == '\t' or p.src[q] == '\r')) q += 1;
+        if (q >= p.src.len) return true;
+        // `{` closes the head of a `for (;; i++) {`, `)` the clause itself.
+        return switch (p.src[q]) {
+            '\n', ';', '}', ')', '#' => true,
+            else => std.mem.startsWith(u8, p.src[q..], "//"),
+        };
     }
 
     /// Does a call start here: `name(` or `group.name(` with nothing between?

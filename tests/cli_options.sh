@@ -127,6 +127,17 @@ printf '#!/no/such/interpreter\necho hi\n' > "$tmp/badi"; chmod +x "$tmp/badi"
 printf '#!%s\necho hi\n' "$tmp/plain" > "$tmp/badj"; chmod +x "$tmp/badj"
 "$d" -c "$tmp/badj" 2>&1 | grep -q 'is not executable'; check "interpreter without x bit is named" "0" "$?"
 
+# A name that is also a variable or function still takes `--words`.
+check "--option after a declared name is a command" "a --color" "$("$d" -c 'fn echo(...a) { command echo a @a }
+echo --color')"
+check "-- after a declared name is a command" "-- -- f" "$("$d" -c 'var echo = null
+echo -- -- f')"
+check "x-- still steps" "1 3" "$("$d" -c 'var x = 2
+var y = 2
+x--  # one
+for (var i = 0; i < 1; i++) { y++ }
+print(x, y)')"
+
 check "help is plain text through a pipe" "path.base (function)" "$("$d" -c 'help --text path.base' | head -1)"
 check "help points to man for a program" "See its manual: man ls" "$("$d" -c 'help ls' | tail -1)"
 rm -rf "$tmp"

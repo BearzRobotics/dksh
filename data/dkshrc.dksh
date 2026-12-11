@@ -20,18 +20,28 @@ fn prompt() {
 # The usual distro aliases, written as functions. They are left out when
 # NO_COLOR is set. `command NAME` always runs the program itself.
 #
-# ls: not defined when ls can give records (util-core's does): a function named
-# ls would take the table away from a bare `ls` at the prompt. ll, la and l
-# are the Debian/Fedora shortcuts and follow the same rule.
+# ll, la and l are the Debian/Fedora shortcuts. They are new names, so they
+# take nothing away from ls.
+const lsColor = (env.NO_COLOR == null || env.NO_COLOR == "") && status(command ls --color=auto -d / > /dev/null 2> /dev/null) == 0 ? ["--color=auto"] : []
+fn ll(...args) { command ls @lsColor -alF @args }
+fn la(...args) { command ls @lsColor -A @args }
+fn l(...args) { command ls @lsColor -CF @args }
+
+# ls itself: not defined when dksh can show it as a table, which is colored
+# already and which a function named ls would take away. That needs an ls with
+# --json and its description file, share/structured/ls.json.
+fn lsHasTable() {
+	if (!("--json" in capture(command ls --help).out)) { return false }
+	const home = env.XDG_DATA_HOME orelse "${env.HOME}/.local/share"
+	const system = env.XDG_DATA_DIRS orelse "/usr/local/share:/usr/share"
+	for (dir in split("${home}:${system}", ":")) {
+		if (isFile("${dir}/structured/ls.json")) { return true }
+	}
+	return false
+}
 var ls = null
-var ll = null
-var la = null
-var l = null
-if (env.NO_COLOR == null && !("--json" in capture(command ls --help).out)) {
+if (len(lsColor) > 0 && !lsHasTable()) {
 	ls = fn(...args) { command ls --color=auto @args }
-	ll = fn(...args) { command ls --color=auto -alF @args }
-	la = fn(...args) { command ls --color=auto -A @args }
-	l = fn(...args) { command ls --color=auto -CF @args }
 }
 
 # grep, egrep, fgrep and diff colour their matches and changes. Only GNU's

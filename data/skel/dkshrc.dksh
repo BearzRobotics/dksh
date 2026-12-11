@@ -3,8 +3,37 @@
 # default prompt and the ls and grep colors; there is no need to copy it here.
 # Remove the "# " before a line to use it. See man dksh-config.
 
-# A prompt of your own:
-# fn prompt() { return "${path.short(cwd())} > " }
+# --- Environment -----------------------------------------------------------
+# Settings that programs read. What a login needs (PATH) belongs in
+# profile.dksh instead.
+# env.EDITOR = "vi"
+# env.PAGER = "less"
 
-# There are no aliases; write a function:
+# --- Prompt ----------------------------------------------------------------
+# The prompt is what this function returns. This one is plain:
+# fn prompt() { return "${path.short(cwd())} > " }
+# And this one has color (\e[1;34m starts bold blue, \e[0m ends it):
+# fn prompt() { return "\e[1;34m${path.short(cwd())}\e[0m $ " }
+
+# --- Shortcuts -------------------------------------------------------------
+# There are no aliases: a shortcut is a function. ...args is whatever you type
+# after the name, and @args passes it on. `command ls` runs the program itself.
+# fn lt(...args) { command ls -ltr --color=auto @args }
 # fn mkcd(dir) { mkdir -p $dir; cd $dir }
+# fn up(n = 1) { for (var i = 0; i < n; i++) { cd .. } }
+# fn gs() { git status --short }
+
+# --- Colors of the shell itself --------------------------------------------
+# What you type, errors, and the names in tables. See `help environment`.
+# env.DKSH_COLORS = "+command=36:directory=1;33"
+# env.NO_COLOR = "1"        # no color anywhere
+# env.DKSH_TABLES = "off"   # ls, df and so on print their own text
+
+# --- Only on a terminal that can show color --------------------------------
+# if (env.TERM != "dumb") {
+#	env.LS_COLORS = "di=1;34:ln=36:ex=32"
+# }
+
+# --- Your own files --------------------------------------------------------
+# Keep a topic in a file of its own and read it in:
+# if (isFile("${env.HOME}/.config/dksh/work.dksh")) { source ~/.config/dksh/work.dksh }

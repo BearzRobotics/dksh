@@ -166,15 +166,11 @@ does is written `fn ls(...args) { command ls --color=auto @args }`.
 
 A function named `ls` has one cost: a program with a description file shows a
 table when you type it bare, and a function in its place gives the program's own
-text. The `dkshrc.dksh` that dksh installs therefore defines its color for `ls`
-only when `NO_COLOR` is unset and `ls` cannot give records:
-
-```dksh skip=startup-file
-var ls = null
-if (env.NO_COLOR == null && !("--json" in capture(command ls --help).out)) {
-	ls = fn(...args) { command ls --color=auto @args }
-}
-```
+text. The `dkshrc.dksh` that dksh installs therefore leaves `ls` alone when it
+can be a table (an `ls` with `--json`, and `structured/ls.json` in
+`~/.local/share`, `/usr/local/share` or `/usr/share`); the table colors folders
+and links itself. Otherwise, and unless `NO_COLOR` is set, `ls` is a function
+that adds `--color=auto`. `ll`, `la` and `l` are always defined.
 
 A variable that holds a function is called like one. `command ls` runs the
 program itself.

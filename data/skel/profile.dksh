@@ -2,6 +2,18 @@
 # one, so a setting here wins. Remove the "# " before a line to use it.
 # See `help environment` and man dksh-config.
 
-# env.PATH = "${env.HOME}/.local/bin:${env.PATH}"
+# --- Where programs are found ----------------------------------------------
+# Your own directories first:
+# env.PATH = "${env.HOME}/.local/bin:${env.HOME}/bin:${env.PATH}"
+
+# --- Defaults for every program you start ----------------------------------
 # env.EDITOR = "vi"
+# env.LANG = "en_US.UTF-8"
+# env.XDG_CONFIG_HOME = "${env.HOME}/.config"
+
+# --- New files -------------------------------------------------------------
+# Who may read what you create: 022 everyone, 077 only you.
 # umask 077
+
+# --- Only in some places ---------------------------------------------------
+# if (env.SSH_CONNECTION != null) { env.EDITOR = "vi" }
