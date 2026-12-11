@@ -675,7 +675,10 @@ fn cmdExec(ip: *Interp, full: []const []const u8, span: Span) Error!u8 {
         return error.Raise;
     };
     const args = mem.gpa.alloc(?[*:0]const u8, argv.len) catch @panic("out of memory");
-    for (argv[1..], 0..) |a, i| args[i] = (sys.dupeZ(mem.gpa, a) catch @panic("out of memory")).ptr;
+    for (argv[1..], 0..) |a, i| args[i] = (sys.dupeZ(mem.gpa, a) catch {
+        errOut("exec: an argument to a program cannot contain a zero byte\n", .{});
+        return 1;
+    }).ptr;
     args[argv.len - 1] = null;
     const envp = envBlock(ip);
     term.restoreNow();
@@ -690,7 +693,7 @@ pub fn envBlock(ip: *Interp) [*:null]const ?[*:0]const u8 {
     var i: usize = 0;
     var it = m.iterator();
     while (it.next()) |e| {
-        const s = sys.dupeZ(mem.gpa, mem.print("{s}={s}", .{ e.key_ptr.*, value.toDisplayString(e.value_ptr.*) })) catch @panic("out of memory");
+        const s = sys.dupeZ(mem.gpa, mem.print("{s}={s}", .{ e.key_ptr.*, value.toDisplayString(e.value_ptr.*) })) catch continue;
         arr[i] = s.ptr;
         i += 1;
     }

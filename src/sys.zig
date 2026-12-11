@@ -34,6 +34,7 @@ pub fn errnoText() []const u8 {
         .ISDIR => "Is a directory",
         .EXIST => "File exists",
         .INVAL => "Invalid argument",
+        .ILSEQ => "the name holds a zero byte",
         .NOEXEC => "Exec format error",
         .NOMEM => "Out of memory",
         .PIPE => "Broken pipe",
@@ -58,7 +59,13 @@ pub fn errnoText() []const u8 {
 }
 
 /// Make a NUL-terminated copy of `s` in `gpa`.
+/// The kernel would stop reading a name at a zero byte and act on what comes
+/// before it, so such a string is refused.
 pub fn dupeZ(gpa: std.mem.Allocator, s: []const u8) ![:0]u8 {
+    if (std.mem.indexOfScalar(u8, s, 0) != null) {
+        last_errno = .ILSEQ;
+        return error.SysError;
+    }
     const out = try gpa.allocSentinel(u8, s.len, 0);
     @memcpy(out, s);
     return out;

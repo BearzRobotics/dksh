@@ -2325,7 +2325,9 @@ pub const Parser = struct {
             // `|> command prog args` runs a program, fed with the items.
             if (p.peekIdent()) |id| {
                 const after = p.kwFollowedBy(id.len);
-                if (std.mem.eql(u8, id, "command") and (after == ' ' or after == '\t')) {
+                // The prefix needs a program after it, so that a blank at the
+                // end of `|> command ` does not change what it says.
+                if (std.mem.eql(u8, id, "command") and (after == ' ' or after == '\t') and !p.statementEndsAt(p.pos + id.len)) {
                     const cmd_start = p.pos;
                     const first_pipeline = try p.parsePipeline(false);
                     const cl = mem.gpa.create(ast.CommandList) catch oom();
