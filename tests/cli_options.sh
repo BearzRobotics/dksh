@@ -145,6 +145,12 @@ check "--option after && on a declared name" "RAN --x" "$("$d" -c 'fn grep(...a)
 true && grep --x' 2>&1)"
 check "a blank after |> command does not change the meaning" 'var x = ("" |> command)' "$(printf 'var x = (""|> command )\n' | "$d" fmt -)"
 "$d" -n -c 'fn f(a, a) {}' 2>&1 | grep -q 'listed twice'; check "a parameter named twice is refused" "0" "$?"
+printf 'var v = 1\nconst c = 2\nfn f() { }\n' > "$tmp/again.dksh"
+check "source reloads a file at an interactive shell" "ok" "$(printf 'source %s\nsource %s\nprint("ok")\n' "$tmp/again.dksh" "$tmp/again.dksh" | "$d" -i 2>/dev/null | grep -o ok)"
+"$d" -c "source $tmp/again.dksh; source $tmp/again.dksh" >/dev/null 2>&1; check "a script still cannot declare twice" "1" "$?"
+: > "$tmp/.bashrc"
+"$d" -c "source $tmp/.bashrc" 2>&1 | grep -q 'is a bash file'; check "source of a bash file says so" "0" "$?"
+
 check "help is plain text through a pipe" "path.base (function)" "$("$d" -c 'help --text path.base' | head -1)"
 check "help points to man for a program" "See its manual: man ls" "$("$d" -c 'help ls' | tail -1)"
 rm -rf "$tmp"

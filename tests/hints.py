@@ -17,6 +17,17 @@ import tempfile
 dksh = os.path.abspath(sys.argv[1])
 
 CASES = [
+    # bash habits
+    ('. /dev/null', "E0109", "`source FILE`", 'source /dev/null'),
+    ('var n = 0\n((n++))', "E0128", "`n++`", 'var n = 0\nn++'),
+    ('a=(1 2 3)\necho @a', "E0128", "`var a = [1, 2, 3]`", 'var a = [1, 2, 3]\necho @a'),
+    ('var s = "ab"\necho ${#s}', "E0128", "`len(x)`", 'var s = "ab"\necho ${len(s)}'),
+    ('var a = [1]\necho ${a[@]}', "E0128", "`@name`", 'var a = [1]\necho @a'),
+    ('var s = "ab"\necho ${s^^}', "E0128", "`${upper(s)}`", 'var s = "ab"\necho ${upper(s)}'),
+    ('var s = "AB"\necho ${s,,}', "E0128", "`${lower(s)}`", 'var s = "AB"\necho ${lower(s)}'),
+    ('cat <(echo hi)', "E0128", "`$(command)`", 'echo $(echo hi)'),
+    ('echo hi |& cat', "E0128", "`command 2>&1 | other`", 'echo hi 2>&1 | cat'),
+    ('echo {1..3}', "E0128", "`1..4`", 'for (i in 1..4) { print(i) }'),
     # similar names
     ('var count = 1\nprint(cont)', "E0001", "`count`", 'var count = 1\nprint(count)'),
     ('prnt("x")', "E0001", "`print`", 'print("x")'),

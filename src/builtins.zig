@@ -472,6 +472,12 @@ fn cmdSource(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     if (argv.len == o.first) return badCount("source", "missing argument");
     if (argv.len - o.first > 1) return badCount("source", "too many arguments");
     const file = argv[o.first];
+    const base = std.fs.path.basename(file);
+    for ([_][]const u8{ ".bashrc", ".bash_profile", ".bash_aliases", ".bash_login", ".profile", "bash.bashrc" }) |n| {
+        if (!std.mem.eql(u8, base, n)) continue;
+        errOut("source: {s} is a bash file, which dksh cannot read; your own settings go in ~/.config/dksh/dkshrc.dksh, as `env.NAME = \"value\"` and `fn name() {{ }}`\n", .{file});
+        return 1;
+    }
     const text = sys.readFile(mem.gpa, file) catch {
         errOut("source: {s}: {s}\n", .{ file, sys.errnoText() });
         return 1;
@@ -480,6 +486,10 @@ fn cmdSource(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     if (ip.source_depth >= 64) return ip.raise(span, "source: files nested more than 64 deep", .{});
     ip.source_depth += 1;
     defer ip.source_depth -= 1;
+    var declared: std.StringHashMapUnmanaged(void) = .empty;
+    const outer = ip.reloading;
+    if (ip.interactive) ip.reloading = &declared;
+    defer ip.reloading = outer;
     const status = ip.runSource(file, text, ip.globals);
     // `exit` in the file leaves the shell, not only the file.
     if (ip.interrupting or ip.exit_requested) return error.Exit;

@@ -166,6 +166,17 @@ const Resolver = struct {
                 }
             }
         }
+        // `{1..5}` is passed on as those five characters.
+        for (cmd.words) |w| {
+            if (w.parts.len != 1 or w.parts[0] != .text or w.parts[0].text.quoted) continue;
+            const t = w.parts[0].text.s;
+            if (t.len < 6 or t[0] != '{' or t[t.len - 1] != '}') continue;
+            const dots = std.mem.indexOf(u8, t, "..") orelse continue;
+            const a = std.fmt.parseInt(i64, t[1..dots], 10) catch continue;
+            const b = std.fmt.parseInt(i64, t[dots + 2 .. t.len - 1], 10) catch continue;
+            r.warn(w.span, "braces do not make a list in dksh", .{});
+            r.mark(.bash_syntax, mem.print("a range is written `{d}..{d}`, which stops before {d}: `for (i in {d}..{d}) {{ }}`", .{ a, b +| 1, b +| 1, a, b +| 1 }));
+        }
         for (cmd.words) |w| for (w.parts) |part| {
             if (part != .text or part.text.quoted) continue;
             const t = part.text.s;

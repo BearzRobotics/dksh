@@ -1727,6 +1727,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0125` | Several statements inside $( ) |
 | `E0126` | A file that cannot be run |
 | `E0127` | A string escape that does not exist |
+| `E0128` | Bash punctuation: `a=(1 2)`, `${#x}`, `<( )` and the like |
 
 ### try / catch / finally
 

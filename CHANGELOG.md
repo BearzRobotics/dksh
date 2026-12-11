@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Hints for bash habits.** Arrays (`a=(1 2)`, `${a[@]}`), `${#x}`, `${x^^}`, `<( )`, `|&`, `(( ))`, `{1..5}`, and builtins such as `.`, `eval`, `shift`, `pushd`, `getopts`, `mapfile` and `until` now say how to write the same thing in dksh (code E0128 for the punctuation).
+- **`source` reloads a file at an interactive shell**: its `var` and `const` replace the ones from last time. `source ~/.bashrc` says that dksh cannot read bash.
 - **Tables on a terminal are boxed**, with centered headings and a `#` column that counts rows from 0 (as `$rows[0]` does). Corners are rounded, square on the Linux console, and `+-|` without a UTF-8 locale. Pipes, files and `$( )` get the plain columns as before.
 - **More color in tables, and sizes read `862 B`, `3.3 KB`, `1.2 GB`.** Headings and row numbers are green, the box is gray, sizes cyan, times yellow; `DKSH_COLORS` gains `size`, `date` and `border`.
 - **Fixed: `ls |> grep word` failed** when `grep` was also a function or variable, and so did `x && grep --version`.

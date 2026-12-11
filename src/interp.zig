@@ -139,6 +139,9 @@ pub const Interp = struct {
     /// Failed commands raise errors (scripts) or just set the status (prompt).
     errexit: bool = true,
     interactive: bool = false,
+    /// While `source` runs at an interactive shell: the globals it has declared.
+    /// One that was there before is declared again, so a file can be reloaded.
+    reloading: ?*std.StringHashMapUnmanaged(void) = null,
     /// `-x`: print each command, expanded, before running it.
     trace: bool = false,
     /// Set by `--debug`, or by a script that calls `breakpoint()`.
@@ -491,7 +494,15 @@ pub const Interp = struct {
     // --------------------------------------------------------- statements
 
     /// Declare in `env`, remembering global names for later parses.
+    fn reloads(ip: *Interp, env: *Env, name: []const u8) bool {
+        const seen = ip.reloading orelse return false;
+        return env == ip.globals and !seen.contains(name);
+    }
+
     fn declare(ip: *Interp, env: *Env, name: []const u8, v: Value, is_const: bool) void {
+        if (env == ip.globals) {
+            if (ip.reloading) |seen| seen.put(mem.gpa, name, {}) catch @panic("out of memory");
+        }
         env.declare(name, v, is_const);
         if (name.len == 3 or name.len == 6) prompts.touch(name);
         if (env == ip.globals) parser.global_names.put(mem.gpa, name, {}) catch @panic("out of memory");
@@ -749,7 +760,7 @@ pub const Interp = struct {
         switch (s.kind) {
             .var_decl => |d| {
                 const v = try ip.eval(d.init, env);
-                if (env.local(d.name) != null) {
+                if (env.local(d.name) != null and !ip.reloads(env, d.name)) {
                     return ip.raiseHint(.already_declared, mem.print("to change it, drop `var`: `{s} = ...`", .{d.name}), s.span, "`{s}` is already declared in this scope", .{d.name});
                 }
                 ip.declare(env, d.name, v, d.is_const);
@@ -1068,7 +1079,7 @@ pub const Interp = struct {
         if (items.len != u.names.len) return ip.raise(s.span, "cannot unpack {d} item(s) into {d} name(s)", .{ items.len, u.names.len });
         for (u.names, items) |name, item| {
             if (std.mem.eql(u8, name, "_")) continue;
-            if (env.local(name) != null) return ip.raiseHint(.already_declared, "", s.span, "`{s}` is already declared in this scope", .{name});
+            if (env.local(name) != null and !ip.reloads(env, name)) return ip.raiseHint(.already_declared, "", s.span, "`{s}` is already declared in this scope", .{name});
             ip.declare(env, name, item, u.is_const);
         }
     }

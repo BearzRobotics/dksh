@@ -136,6 +136,36 @@ fn inCase(src: []const u8, pos: usize) bool {
     return open;
 }
 
+/// Bash's own punctuation, found anywhere in a line that did not parse.
+fn bashSyntax(line: []const u8) ?[]const u8 {
+    const has = struct {
+        fn f(l: []const u8, what: []const u8) bool {
+            return std.mem.indexOf(u8, l, what) != null;
+        }
+    }.f;
+    if (has(line, "${#")) return "the length of text or a list is `len(x)`, written `${len(x)}` in a command";
+    if (has(line, "[@]}") or has(line, "[*]}")) return "a list's items as separate words are `@name`";
+    if (std.mem.indexOf(u8, line, "${")) |at| {
+        const rest = line[at + 2 ..];
+        const name = leadingName(rest);
+        if (name.len > 0 and rest.len > name.len) {
+            const op = rest[name.len];
+            if (op == '^') return mem.print("write `${{upper({s})}}`", .{name});
+            if (op == ',') return mem.print("write `${{lower({s})}}`", .{name});
+            if (op == '#' or op == '%') return mem.print("cut text with `replace({s}, \"old\", \"\")` or a slice `{s}[start..end]`", .{ name, name });
+        }
+    }
+    if (has(line, "<(") or has(line, ">(")) return "dksh has no process substitution; capture with `$(command)`, or write to a file from `path.tempFile()`";
+    if (has(line, "|&")) return "write `command 2>&1 | other`";
+    if (std.mem.startsWith(u8, line, "((")) return "arithmetic needs no special form: `n++`, `n += 2`, `if (n > 3) { }`";
+    if (std.mem.indexOf(u8, line, "=(")) |at| {
+        var name_start = at;
+        while (name_start > 0 and (std.ascii.isAlphanumeric(line[name_start - 1]) or line[name_start - 1] == '_')) name_start -= 1;
+        if (name_start < at) return mem.print("a list is written `var {s} = [1, 2, 3]`", .{line[name_start..at]});
+    }
+    return null;
+}
+
 /// What a parse error at `pos` most likely is, when it is a habit from bash.
 /// Only ever asked about source that has already failed to parse.
 pub fn parse(src: []const u8, pos: usize, message: []const u8) ?Hint {
@@ -156,6 +186,7 @@ pub fn parse(src: []const u8, pos: usize, message: []const u8) ?Hint {
     if (std.mem.indexOf(u8, line, ">&2") != null) {
         return .{ .code = .stderr_redirect, .text = "write to standard error with `printErr(\"message\")`" };
     }
+    if (bashSyntax(line)) |text| return .{ .code = .bash_syntax, .text = text };
     const first = leadingName(line);
     if (word(line, "function") or word(line, "def")) {
         const name = leadingName(std.mem.trimStart(u8, line[first.len..], " \t"));
@@ -235,8 +266,40 @@ fn bashBuiltin(argv: []const []const u8) ?Hint {
         const self = std.mem.startsWith(u8, right, left) and (right.len == left.len or right[left.len] == ' ');
         return .{ .code = .bash_builtin, .text = mem.print("dksh has no aliases; write `fn {s}(...args) {{ {s}{s} @args }}`", .{ left, if (self) "command " else "", right }) };
     }
+    for (bash_commands) |c| {
+        if (std.mem.eql(u8, name, c[0])) return .{ .code = .bash_builtin, .text = c[1] };
+    }
     return null;
 }
+
+/// Bash builtins with nothing to read from their words: what to do instead.
+const bash_commands = [_][2][]const u8{
+    .{ ".", "write `source FILE` (the file must be dksh)" },
+    .{ "[[", "write `if (a == b) { }` for values, or `if [ -f x ] { }` with single brackets" },
+    .{ "((", "arithmetic needs no special form: `n++`, `n = n + 1`, `if (n > 3) { }`" },
+    .{ ":", "to do nothing write `true`; an empty block `{ }` also does nothing" },
+    .{ "eval", "dksh has no eval; keep a command in a list and run `@words`, or in a function" },
+    .{ "shift", "a script's arguments are the list `args`: use `args[1..]`" },
+    .{ "unalias", "dksh has no aliases; a shortcut is a function, and `command NAME` runs the program past it" },
+    .{ "shopt", "dksh has no shell options of that kind: a pattern that matches nothing is an error (`glob(p)` gives an empty list)" },
+    .{ "getopts", "write `var o = cli.parse(args, {...})`; see `help cli.parse`" },
+    .{ "mapfile", "write `var lines = @(command)` or `var lines = readLines()`" },
+    .{ "readarray", "write `var lines = @(command)` or `var lines = readLines()`" },
+    .{ "pushd", "dksh has no directory stack: keep `var here = cwd()` and `cd $here`, or run in `subshell { cd dir; ... }`" },
+    .{ "popd", "dksh has no directory stack: keep `var here = cwd()` and `cd $here`, or run in `subshell { cd dir; ... }`" },
+    .{ "dirs", "dksh has no directory stack; `pwd` shows where you are" },
+    .{ "logout", "write `exit`" },
+    .{ "select", "write `var pick = ui.menu([...])`; see `help ui.menu`" },
+    .{ "until", "write `while ! command { }`, or `while (!done) { }`" },
+    .{ "builtin", "write the command's name; `command NAME` runs the program past a function" },
+    .{ "enable", "dksh cannot turn its builtins off; `command NAME` runs the program" },
+    .{ "complete", "completion comes from the program or its description file; see `help completion`" },
+    .{ "compgen", "dksh has no compgen; Tab completes at the prompt" },
+    .{ "compopt", "dksh has no compopt; Tab completes at the prompt" },
+    .{ "bind", "dksh's editing keys are fixed; see `help keys`" },
+    .{ "caller", "run the script with `--debug` or `--trace=calls` to see who called" },
+    .{ "fc", "the arrow keys and Ctrl-R bring back earlier commands" },
+};
 
 /// The one command whose name is close to `name`: the shell's own first, then
 /// programs on `path`.
@@ -621,6 +684,7 @@ test "codes are never reused" {
         .{ "E0124", "map_in_arm" },          .{ "E0125", "substitution_statements" },
         .{ "E0126", "not_executable" },
         .{ "E0127", "bad_escape" },
+        .{ "E0128", "bash_syntax" },
     };
     for (given, 0..) |g, i| {
         for (given[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, g[0], other[0]));

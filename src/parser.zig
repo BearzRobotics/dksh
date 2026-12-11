@@ -2120,6 +2120,8 @@ pub const Parser = struct {
 
     /// After `${`: an expression, then `}`.
     fn parseInterp(p: *Parser) ParseError!*Expr {
+        // `${#x}` is bash for a length; here `#` would start a comment.
+        if (p.peekc() == '#') return p.fail(p.pos, "`#` starts a comment, so nothing is left inside `${{ }}`", .{});
         p.nest += 1;
         defer p.dec();
         var e = try p.parseExpr();
