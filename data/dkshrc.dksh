@@ -1,5 +1,6 @@
 # Default interactive startup file for dksh.
-# Copy to $XDG_CONFIG_HOME/dksh/dkshrc.dksh (usually ~/.config/dksh/) and edit.
+# Your own settings go in $XDG_CONFIG_HOME/dksh/dkshrc.dksh (usually
+# ~/.config/dksh/), which runs after this file. Do not copy this file there.
 
 # The prompt is whatever this function returns (SPEC 6.3). The colors are
 # FenrirOS's: bold cyan user, magenta @, yellow host, blue path and sign. They

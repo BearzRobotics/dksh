@@ -135,6 +135,12 @@ not exist you get `cannot run /no/such/interp` and status 127.
 | `/etc/dksh/dkshrc.dksh` | interactive shells |
 | `$XDG_CONFIG_HOME/dksh/dkshrc.dksh` | interactive shells |
 
+`zig build` also writes starter versions of the two user files to
+`etc/skel/.config/dksh/`. Installed in `/etc/skel`, they are copied into the home
+of every account made afterwards (`useradd -m`, `adduser`). Everything in them
+is commented out, so the system's settings apply until the user changes one. An
+existing account can copy them from `/etc/skel/.config/dksh/`.
+
 Scripts read none of these. dksh never reads `/etc/profile` (it is `sh`
 syntax); systems that use dksh as a login shell ship `/etc/dksh/profile.dksh`
 instead. Example `~/.config/dksh/dkshrc.dksh`:
@@ -1717,6 +1723,7 @@ dksh is a single static binary, so it can be a login shell even when
 # 1. install the binary and the default startup files
 sudo install -m 755 zig-out/bin/dksh /usr/bin/dksh
 sudo cp -r zig-out/etc/dksh /etc/     # profile, dkshrc and dkshrc.d, the defaults
+sudo cp -r zig-out/etc/skel/. /etc/skel/   # starter files for new users
 
 # 2. register it as a valid login shell
 echo /usr/bin/dksh | sudo tee -a /etc/shells

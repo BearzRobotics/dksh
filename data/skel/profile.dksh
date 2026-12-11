@@ -1,0 +1,7 @@
+# Your login startup file. dksh reads /etc/dksh/profile.dksh first, then this
+# one, so a setting here wins. Remove the "# " before a line to use it.
+# See `help environment` and man dksh-config.
+
+# env.PATH = "${env.HOME}/.local/bin:${env.PATH}"
+# env.EDITOR = "vi"
+# umask 077

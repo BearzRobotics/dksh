@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Starter user files for `/etc/skel`.** `zig build` writes `etc/skel/.config/dksh/profile.dksh` and `dkshrc.dksh`, all comments, so a new account has a place to put its settings. The system files in `/etc/dksh` still supply the defaults.
+
 ## 0.9.0
 
 Three breaking changes, all in how scripts are written: tabs are the indent style, `print` writes no newline, and `write` is gone. The rest is better editor completion, full manual pages, the guides installed with the program, and a text file with no `#!` line running as a dksh script. A 0.8.0 script that prints lines needs `\n` added (`print("x")` becomes `print("x\n")`); `write(x)` becomes `print(x)`.

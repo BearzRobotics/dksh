@@ -1,0 +1,10 @@
+# Your interactive startup file. dksh reads /etc/dksh/dkshrc.dksh and its
+# drop-ins first, then this one, so a setting here wins. The system file has the
+# default prompt and the ls and grep colors; there is no need to copy it here.
+# Remove the "# " before a line to use it. See man dksh-config.
+
+# A prompt of your own:
+# fn prompt() { return "${path.short(cwd())} > " }
+
+# There are no aliases; write a function:
+# fn mkcd(dir) { mkdir -p $dir; cd $dir }

@@ -62,6 +62,7 @@ static ELF, but not yet run on ARM hardware).
 ```
 echo /usr/bin/dksh | sudo tee -a /etc/shells
 sudo cp -r zig-out/etc/dksh /etc/
+sudo cp -r zig-out/etc/skel/. /etc/skel/   # starter files for new users
 sudo useradd -m -s /usr/bin/dksh dkshtest && sudo su - dkshtest    # try it on a throwaway user first
 chsh -s /usr/bin/dksh                                              # only then
 ```
