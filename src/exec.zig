@@ -9,6 +9,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const glob = @import("glob.zig");
 const source = @import("source.zig");
+const analysis = @import("analysis.zig");
 const signals = @import("signals.zig");
 const value = @import("value.zig");
 const builtins = @import("builtins.zig");
@@ -166,7 +167,7 @@ const Missing = struct {
     hint: ?hints.Hint = null,
 };
 
-const Set = struct { name: []const u8, value: []const u8 };
+const Set = analysis.Pair;
 
 const Stage = struct {
     span: Span,
@@ -257,7 +258,7 @@ fn traceCommand(ip: *Interp, span: Span, sets: []const Set, argv: []const []cons
         source.quoteArg(&line, a);
     }
     line.append(mem.gpa, '\n') catch {};
-    sys.write(2, line.items);
+    analysis.traceWrite(line.items);
 }
 
 /// Longest argument and longest command line quoted in an error message.
@@ -643,10 +644,43 @@ fn plainName(cmd: ast.Command, st: Stage) bool {
     return part == .text and !part.text.quoted and std.mem.eql(u8, part.text.s, st.argv[0]);
 }
 
+/// The function a command runs in, for the structured trace.
+fn currentFunction(ip: *Interp) ?[]const u8 {
+    const f = ip.frames.getLastOrNull() orelse return null;
+    if (f.module) return null;
+    const label = f.label();
+    return label[0 .. label.len - 2];
+}
+
 fn runPipelineRaw(ip: *Interp, pl: ast.Pipeline, env: *Env, strict: bool, at_prompt: bool, handled: bool) Error!PipeResult {
     const stages = mem.gpa.alloc(Stage, pl.cmds.len) catch @panic("out of memory");
     for (pl.cmds, 0..) |c, i| stages[i] = try prepare(ip, c, env, strict, false);
+    if (!analysis.timing()) return runStages(ip, pl, stages, strict, at_prompt, handled);
+    const began = analysis.began();
+    const res = runStages(ip, pl, stages, strict, at_prompt, handled) catch |e| {
+        reportStages(ip, stages, if (e == error.Exit) ip.exit_code else 1, began);
+        return e;
+    };
+    reportStages(ip, stages, res.status, began);
+    return res;
+}
 
+/// Tell the structured trace and the profile that these commands finished.
+fn reportStages(ip: *Interp, stages: []const Stage, status: u8, began: analysis.Started) void {
+    const function = currentFunction(ip);
+    for (stages, 0..) |st, i| {
+        const code = if (stages.len > 1 and ip.pipe_status.len == stages.len) ip.pipe_status[i] else status;
+        const kind: []const u8 = switch (st.target) {
+            .func => "function",
+            .builtin => "builtin",
+            .external => "external",
+            .missing => "missing",
+        };
+        analysis.command(st.span, function, st.argv, st.sets, kind, code, began);
+    }
+}
+
+fn runStages(ip: *Interp, pl: ast.Pipeline, stages: []Stage, strict: bool, at_prompt: bool, handled: bool) Error!PipeResult {
     if (stages.len == 1) {
         const st = stages[0];
         switch (st.target) {

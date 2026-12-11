@@ -28,6 +28,7 @@ const transfer = @import("transfer.zig");
 const format = @import("format.zig");
 const lib = @import("lib.zig");
 const debug = @import("debug.zig");
+const analysis = @import("analysis.zig");
 
 const Value = value.Value;
 const Env = value.Env;
@@ -432,6 +433,7 @@ pub const Interp = struct {
         for (prog.stmts) |s| {
             if (s.kind != .test_) continue;
             const t = s.kind.test_;
+            if (analysis.active != null) analysis.statement(s.span);
             var ok = true;
             ip.execStmts(t.body, Env.create(env)) catch |e| switch (e) {
                 error.Raise => {
@@ -512,6 +514,7 @@ pub const Interp = struct {
         var outcome: Error!void = {};
         for (stmts) |*s| {
             if (s.kind == .defer_) {
+                if (analysis.active != null) analysis.statement(s.span);
                 deferred.append(mem.gpa, s.kind.defer_) catch @panic("out of memory");
                 continue;
             }
@@ -742,6 +745,7 @@ pub const Interp = struct {
             try ip.runTraps();
         }
         if (ip.debug) |d| try d.before(ip, s, env);
+        if (analysis.active != null) analysis.statement(s.span);
         switch (s.kind) {
             .var_decl => |d| {
                 const v = try ip.eval(d.init, env);
@@ -1884,6 +1888,25 @@ pub const Interp = struct {
     }
 
     pub fn callFunc(ip: *Interp, f: *value.Func, self_obj: ?*value.Object, args: []const Value, span: Span) Error!Value {
+        if (analysis.active != null) return ip.callMeasured(f, self_obj, args, span);
+        return ip.callBody(f, self_obj, args, span);
+    }
+
+    /// `callFunc` with `--trace`, `--coverage` or `--profile` on (kept apart so that the
+    /// usual call has no more stack to spare).
+    noinline fn callMeasured(ip: *Interp, f: *value.Func, self_obj: ?*value.Object, args: []const Value, span: Span) Error!Value {
+        analysis.statement(f.decl.span);
+        const name = analysis.funcName(f.decl.name, if (f.owner) |o| o.name else "", f.decl.span);
+        const t0 = analysis.enter(name, args, if (span.end == 0) f.decl.span else span);
+        const r = ip.callBody(f, self_obj, args, span) catch |e| {
+            analysis.leave(name, t0, null);
+            return e;
+        };
+        analysis.leave(name, t0, r);
+        return r;
+    }
+
+    fn callBody(ip: *Interp, f: *value.Func, self_obj: ?*value.Object, args: []const Value, span: Span) Error!Value {
         // The shell itself calls hooks with no span: point at the function.
         const at = if (span.end == 0) f.decl.span else span;
         const all = f.decl.params;

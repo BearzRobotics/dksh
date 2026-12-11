@@ -10,7 +10,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const linux = std.os.linux;
 
-const stack_size: usize = 8 << 20;
+const stack_size: usize = 10 << 20;
 const guard_size: usize = 64 << 10;
 const map_size = guard_size + stack_size;
 /// Room kept below the last function call, for what runs inside it.

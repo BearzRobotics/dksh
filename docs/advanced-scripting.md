@@ -2239,6 +2239,12 @@ MY FILE
 `set -x` and `set +x` turn the trace on and off inside a script, to look at
 one section.
 
+For more than a look: `dksh --trace=calls` adds a line for each function call
+and return, `--trace=json` writes the trace as JSON lines with times for a
+program to read, `--coverage` lists the lines that never ran and `--profile`
+shows where the time went. See [Tracing, coverage and
+profiling](shell.md#tracing-coverage-and-profiling).
+
 **Read the error.** An error shows the line, the call stack, and often a
 `help:` line. `dksh --explain CODE` shows more. A command that failed is shown
 as it ran, so the values in it are the ones to look at.

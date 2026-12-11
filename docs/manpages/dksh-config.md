@@ -127,6 +127,10 @@ DKSH_SYSCONFDIR
 DKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL
 : As described above.
 
+DKSH_TRACE_FILE
+: A file that `-x` and `--trace` append to, instead of standard error. See
+  **dksh**(1).
+
 XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS
 : Where the files above are, instead of `~/.config`, `~/.local/state`,
   `~/.local/share` and `/usr/local/share:/usr/share`.

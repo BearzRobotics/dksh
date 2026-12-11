@@ -27,6 +27,7 @@ pub const list = [_]Var{
     .{ .name = "DKSH_SYSCONFDIR", .use = .reads, .summary = "the system startup files' directory, not /etc/dksh" },
     .{ .name = "DKSH_TABLES", .use = .reads, .summary = "off: programs with a description print their text" },
     .{ .name = "DKSH_TERM_LEVEL", .use = .reads, .summary = "graphics, screen or text: use no more than that" },
+    .{ .name = "DKSH_TRACE_FILE", .use = .reads, .summary = "write -x and --trace output to this file, not stderr" },
     .{ .name = "EDITOR", .use = .sets, .summary = "profile.dksh sets vi when it is not set" },
     .{ .name = "HOME", .use = .reads, .summary = "the home directory: ~, cd, the startup files" },
     .{ .name = "LANG", .use = .reads, .summary = "UTF-8 or not, for the width of characters" },
