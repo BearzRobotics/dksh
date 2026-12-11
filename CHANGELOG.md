@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
+
+A settings menu (`dksh config`) with a first-run welcome, boxed and colored tables, hints for bash habits, `source` that reloads, starter files for `/etc/skel`, and fixes found by stress testing, among them `ls --color` failing. Nothing here breaks a 0.9.0 script, except that a function with the same parameter name twice is now an error.
 
 - **Hints for bash habits.** Arrays (`a=(1 2)`, `${a[@]}`), `${#x}`, `${x^^}`, `<( )`, `|&`, `(( ))`, `{1..5}`, and builtins such as `.`, `eval`, `shift`, `pushd`, `getopts`, `mapfile` and `until` now say how to write the same thing in dksh (code E0128 for the punctuation).
 - **`source` reloads a file at an interactive shell**: its `var` and `const` replace the ones from last time. `source ~/.bashrc` says that dksh cannot read bash.

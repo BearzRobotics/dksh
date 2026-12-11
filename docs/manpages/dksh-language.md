@@ -1092,9 +1092,12 @@ At the prompt, a described program shows a table when you type just the
 command and its output is the terminal:
 
     $ ls
-    name       type       size  mtime
-    notes.txt  file       4.9 KB  2026-12-08 06:42
-    src        directory  160 B  2026-12-07 21:03
+    ╭───┬───────────┬───────────┬────────┬──────────────────╮
+    │ # │   name    │   type    │  size  │      mtime       │
+    ├───┼───────────┼───────────┼────────┼──────────────────┤
+    │ 0 │ notes.txt │ file      │ 4.9 KB │ 2026-12-08 06:42 │
+    │ 1 │ src       │ directory │  160 B │ 2026-12-07 21:03 │
+    ╰───┴───────────┴───────────┴────────┴──────────────────╯
 
 You get the program's own output instead:
 

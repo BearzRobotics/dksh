@@ -19,8 +19,8 @@ install the file it makes:
 ```sh
 cd editors/vscode
 npm install
-npx @vscode/vsce package          # writes dksh-0.9.0.vsix
-code --install-extension dksh-0.9.0.vsix     # or: codium, cursor, ...
+npx @vscode/vsce package          # writes dksh-0.10.0.vsix
+code --install-extension dksh-0.10.0.vsix     # or: codium, cursor, ...
 ```
 
 Or in the editor: Extensions, `...`, "Install from VSIX...".

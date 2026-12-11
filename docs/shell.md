@@ -1837,6 +1837,9 @@ login shell is (see [Shebang](#shebang)).
 
 ## Coming from bash
 
+A bash habit typed at the prompt usually gets a `help:` line with the dksh way,
+so this table is mostly for reading ahead.
+
 | bash | dksh |
 |---|---|
 | `x=5` | `var x = 5` |
@@ -1863,7 +1866,8 @@ login shell is (see [Shebang](#shebang)).
 | `cmd \|\| true` | `cmd \|\| true` (a failed command is handled by `\|\|`, `if`, `!`, `status(cmd)`) |
 | `read -p "Name? " n` | `var n = input("Name? ")` |
 | `printf '%.2f\n' $x` | `print("${x:.2f}")` |
-| `echo -n text` | `write("text")` |
+| `echo -n text` | `print("text")` (it adds no newline) |
+| `source ~/.bashrc` | `source ~/.config/dksh/dkshrc.dksh`; it reloads, and bash files cannot be read |
 | `if ! cmd; then` | `if ! cmd { ... }` |
 | `f() { echo $1; }` | `fn f(a) { print(a) }` |
 | `trap 'rm $f' EXIT` | `trap("EXIT", fn(s) { rm -f $f })` |

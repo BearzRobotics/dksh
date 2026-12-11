@@ -187,3 +187,15 @@ Left for later: `.editorconfig` read by `dksh fmt`, the debugger stopping inside
 `$( )`, pipelines and `&` jobs under DAP, a Ziggy schema reader, the Ziggy
 parser as its own package, the mouse in games, the Neovim and Helix settings
 tried in the editors themselves.
+
+## After 0.9.0 (released in 0.10.0)
+
+Asked for by the owner on 2026-12-11 and done: boxed and colored tables with
+sizes as `3.3 KB`, hints for bash habits, `source` reloading a file at the
+prompt, `dksh config` (list, get, set, reset and a menu) with a welcome on first
+use, starter files for `/etc/skel`, and a stress-test round. Fixed along the
+way: `--words` after a variable or function name were read as a decrement.
+
+Left from the stress test: a byte-order mark at the start of a script is not
+skipped; after Ctrl-Z a pipeline job can be listed by its last command only;
+Ctrl-Z inside a function stops one command and the function goes on.

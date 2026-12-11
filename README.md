@@ -74,7 +74,7 @@ to `$SHELL -c`.
 ### As a Zig dependency
 
 ```
-zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.9.0/dksh-0.9.0.tar.gz
+zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.10.0/dksh-0.10.0.tar.gz
 ```
 
 ```zig
@@ -109,6 +109,9 @@ b.installArtifact(dksh.artifact("dksh"));
   following terminfo, with a text level for plain terminals.
 - Built-in `help` for every function and language feature, and `test` blocks
   run by `dksh --test`.
+- `dksh config` (`list`, `get`, `set`, `reset`, `tui`) changes the settings of the prompt; a new user is told so once.
+- Programs with a description show boxed tables at the prompt, and records after `|>`.
+- Bash habits get a `help:` line with the dksh way to write them.
 - Scripts whose `#!` line names another interpreter (bash, sh, python) run under it.
 - A formatter (`dksh fmt script.dksh`: layout only, your commands, strings and
   comments stay as written; a tab per level, or `--indent=N` for spaces; `--check` for CI, `--diff`; in Vim, `setlocal
