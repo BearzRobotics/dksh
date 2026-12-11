@@ -97,7 +97,7 @@ b.installArtifact(dksh.artifact("dksh"));
 - Errors that stop the script and point at the file, line and column, with
   `--explain` for common mistakes.
 - A debugger (`--debug`) and flowcharts of a script (`--flowchart`).
-- `-x` tracing, `-n` checking, `--tree` to draw the syntax tree.
+- `-x` tracing (also as JSON lines with timings), `--coverage`, `--profile`, `-n` checking, `--tree` to draw the syntax tree.
 - Full screens, widgets and Kitty graphics from scripts (`term`, `ui`),
   following terminfo, with a text level for plain terminals.
 - Built-in `help` for every function and language feature, and `test` blocks
@@ -134,6 +134,9 @@ dksh script.dksh a b       run a script (args is ["a", "b"])
 dksh -c 'source'           run a string
 dksh -n script.dksh        parse and check only
 dksh -x script.dksh        trace each command, expanded, to stderr
+dksh --trace=json script.dksh   the same as JSON lines, with timings and function calls
+dksh --coverage script.dksh     which lines ran
+dksh --profile script.dksh      time per function and program
 dksh --tree script.dksh    draw the syntax tree as ASCII art
 dksh --help                all options
 ```

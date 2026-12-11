@@ -7,6 +7,7 @@ const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const source = @import("source.zig");
+const analysis = @import("analysis.zig");
 const structured = @import("structured.zig");
 const builtins = @import("builtins.zig");
 const hints = @import("hints.zig");
@@ -502,7 +503,9 @@ pub const Parser = struct {
         }
         try p.noLoneBlock();
         try p.noSlashComment(p.pos);
-        return p.statement();
+        const st = try p.statement();
+        analysis.declare(st.span);
+        return st;
     }
 
     /// `// text`, as C and Zig write a comment.

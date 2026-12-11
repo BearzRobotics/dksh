@@ -51,6 +51,25 @@ the `args` list.
 : Trace. Print each command to standard error as `+ file:line function: cmd`
   before it runs.
 
+--trace=format
+: Trace in another form than `-x`. `text` is `-x`. `calls` is `-x` plus a line
+  when a function is called (`> file:line name(args)`) and when it returns
+  (`< name returned value (time)`). `json` writes one JSON object a line, for
+  programs: each command when it has finished (`file`, `line`, `function`,
+  `command` as expanded, `env`, `kind`, `time`, `duration`, `status`), and each
+  call and return of a function with its arguments and value. The trace goes to
+  standard error, or to the file `DKSH_TRACE_FILE` names.
+
+--coverage[=file]
+: Run the script (with `--test`, its tests) and report which lines that start a
+  statement ran, in the script and in the files it imports: a summary on
+  standard error, or JSON in `file`.
+
+--profile[=file]
+: Run the script and report the time spent: each function (calls, total time,
+  self time without the functions it called) and each program it ran. A table
+  on standard error, or JSON in `file`.
+
 -e, +e
 : Failed commands stop the script (the default) / do not.
 
@@ -266,6 +285,9 @@ DKSH_COLORS
 
 DKSH_SYSCONFDIR
 : The directory of the system startup files, instead of `/etc/dksh`.
+
+DKSH_TRACE_FILE
+: Where `-x` and `--trace` write, instead of standard error. Lines are appended.
 
 DKSH_TERM_LEVEL
 : `graphics`, `screen` or `text`: do no more than that with the terminal.

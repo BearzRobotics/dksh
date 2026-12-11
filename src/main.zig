@@ -6,6 +6,7 @@ const help = @import("help.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const parser = @import("parser.zig");
+const analysis = @import("analysis.zig");
 const resolver = @import("resolver.zig");
 const flowchart = @import("flowchart.zig");
 const interp = @import("interp.zig");
@@ -28,6 +29,9 @@ const usage =
     \\  --test        run the script's `test` blocks (declarations only otherwise)
     \\  --debug       run under the debugger, stopping before the first statement
     \\  -x            trace: write '+ file:line function: cmd' to stderr before each command
+    \\  --trace=FORMAT trace as text (same as -x), calls (-x and function calls) or json (one object per line)
+    \\  --coverage[=FILE] report which lines ran: a summary on stderr, or JSON in FILE
+    \\  --profile[=FILE]  report time per function and program: a table on stderr, or JSON in FILE
     \\  -e / +e       failed commands stop the script (the default) / do not
     \\  --dump-ast    parse and resolve, then print the syntax tree instead of running
     \\  --tree        like --dump-ast, but drawn as an ASCII tree
@@ -101,6 +105,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     var run_tests = false;
     var debugging = false;
     var trace = false;
+    var analysis_options: analysis.Options = .{};
     var errexit = true;
     var force_interactive = false;
     var command: ?[]const u8 = null;
@@ -142,6 +147,33 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             run_tests = true;
         } else if (!options_done and std.mem.eql(u8, a, "--debug")) {
             debugging = true;
+        } else if (!options_done and (std.mem.eql(u8, a, "--trace") or std.mem.startsWith(u8, a, "--trace="))) {
+            const how = if (a.len > "--trace=".len) a["--trace=".len..] else "";
+            if (std.mem.eql(u8, how, "text")) {
+                trace = true;
+            } else if (std.mem.eql(u8, how, "calls")) {
+                trace = true;
+                analysis_options.format = .calls;
+            } else if (std.mem.eql(u8, how, "json")) {
+                analysis_options.format = .json;
+            } else {
+                sys.write(2, mem.print("dksh: --trace is text, calls or json (--trace=json), not '{s}'\n", .{how}));
+                return 2;
+            }
+        } else if (!options_done and (std.mem.eql(u8, a, "--coverage") or std.mem.startsWith(u8, a, "--coverage="))) {
+            analysis_options.coverage = true;
+            if (a.len > "--coverage".len) analysis_options.coverage_file = a["--coverage=".len..];
+            if (analysis_options.coverage_file != null and analysis_options.coverage_file.?.len == 0) {
+                sys.write(2, "dksh: --coverage= needs a file name; use --coverage alone for a summary\n");
+                return 2;
+            }
+        } else if (!options_done and (std.mem.eql(u8, a, "--profile") or std.mem.startsWith(u8, a, "--profile="))) {
+            analysis_options.profile = true;
+            if (a.len > "--profile".len) analysis_options.profile_file = a["--profile=".len..];
+            if (analysis_options.profile_file != null and analysis_options.profile_file.?.len == 0) {
+                sys.write(2, "dksh: --profile= needs a file name; use --profile alone for a table\n");
+                return 2;
+            }
         } else if (!options_done and std.mem.eql(u8, a, "--tree")) {
             draw_tree = true;
         } else if (!options_done and std.mem.eql(u8, a, "--flowchart")) {
@@ -239,6 +271,15 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         return 2;
     }
 
+    if ((analysis_options.coverage or analysis_options.profile) and (checking or (script == null and command == null))) {
+        sys.write(2, if (checking) "dksh: --coverage and --profile run the script; they do not go with -n, --tree, --dump-ast or --flowchart\n" else "dksh: --coverage and --profile need a script or -c\n");
+        return 2;
+    }
+    for (environ) |e| {
+        const entry: []const u8 = std.mem.span(e);
+        if (std.mem.startsWith(u8, entry, "DKSH_TRACE_FILE=") and entry.len > "DKSH_TRACE_FILE=".len) analysis.trace_path = entry["DKSH_TRACE_FILE=".len..];
+    }
+
     @import("jobs.zig").restoreSigpipe();
     const ip = Interp.init(rest.items, environ);
     ip.trace = trace;
@@ -249,6 +290,9 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         @import("repl.zig").sourceProfiles(ip);
     }
 
+    // After the profile too: its files are not what is measured.
+    if (analysis_options.format != .off or analysis_options.coverage or analysis_options.profile) analysis.start(analysis_options);
+
     // After the profile, which is not what is being debugged.
     if (debugging and !checking and !@import("debug.zig").begin(ip)) {
         sys.write(2, "dksh: --debug needs a terminal\n");
@@ -258,6 +302,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     if (command) |src| {
         const st = if (run_tests and !checking) ip.runTests("-c", src) else runText(ip, "-c", src, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
         ip.runExitTrap();
+        analysis.finish();
         if (debugging and !checking) @import("debug.zig").ended(st);
         return st;
     }
@@ -269,6 +314,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         if (foreignShebang(ip, path, text, rest.items, checking or run_tests or debugging)) |st| return st;
         const st = if (run_tests and !checking) ip.runTests(path, text) else runText(ip, path, text, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
         ip.runExitTrap();
+        analysis.finish();
         if (debugging and !checking) @import("debug.zig").ended(st);
         return st;
     }
@@ -382,6 +428,7 @@ test {
     _ = @import("help.zig");
     _ = @import("hints.zig");
     _ = @import("lsp.zig");
+    _ = @import("analysis.zig");
     _ = @import("parser.zig");
     _ = @import("regex.zig");
     _ = @import("text.zig");

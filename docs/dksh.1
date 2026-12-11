@@ -37,6 +37,15 @@ Parse and resolve only. Reports syntax errors, undefined names and misuse of sup
 \fB\-x\fR
 Trace. Print each command to standard error as "+ file:line function: cmd arg ..." after expansion and before it runs, with arguments quoted so word boundaries are visible.
 .TP
+\fB\-\-trace\fR=\fIformat\fR
+Trace in another form than \fB\-x\fR. \fBtext\fR is \fB\-x\fR. \fBcalls\fR is \fB\-x\fR plus a line when a function is called (> file:line name(args)) and when it returns (< name returned value (time)). \fBjson\fR writes one JSON object a line, for programs: each command when it has finished (file, line, function, command as expanded, env, kind, time, duration, status), and each call and return of a function with its arguments and value. The trace goes to standard error, or to the file DKSH_TRACE_FILE names.
+.TP
+\fB\-\-coverage\fR[=\fIfile\fR]
+Run the script (with \fB\-\-test\fR, its tests) and report which lines that start a statement ran, in the script and in the files it imports: a summary on standard error, or JSON in \fIfile\fR.
+.TP
+\fB\-\-profile\fR[=\fIfile\fR]
+Run the script and report the time spent: each function (calls, total time, self time without the functions it called) and each program it ran. A table on standard error, or JSON in \fIfile\fR.
+.TP
 \fB\-e, +e\fR
 Failed commands stop the script (the default) / do not.
 .TP
@@ -1276,6 +1285,9 @@ Colors to use, like LS_COLORS: name=numbers items separated by colons, such as c
 .TP
 \fBDKSH_SYSCONFDIR\fR
 The directory of the system startup files, instead of /etc/dksh.
+.TP
+\fBDKSH_TRACE_FILE\fR
+Where \fB\-x\fR and \fB\-\-trace\fR write, instead of standard error. Lines are appended.
 .TP
 \fBDKSH_TERM_LEVEL\fR
 graphics, screen or text: do no more than that with the terminal.

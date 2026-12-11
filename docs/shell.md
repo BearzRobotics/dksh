@@ -49,6 +49,9 @@ the source and listed by `tests/docs.py`.
 | `-n` | parse and resolve only; report errors and warnings (including shadowed variables), run nothing |
 | `-x` | trace: print each command to stderr as `+ file:line function: cmd arg ...` after expansion, before it runs; arguments are quoted so word boundaries are visible |
 | `-e` / `+e` | failed commands stop the script (the default) / do not |
+| `--trace=FORMAT` | `text` (as `-x`), `calls` (`-x` and a line for each function call and return) or `json` (one object a line); see [Tracing, coverage and profiling](#tracing-coverage-and-profiling) |
+| `--coverage[=FILE]` | run, then report the lines that ran: a summary, or JSON in `FILE` |
+| `--profile[=FILE]` | run, then report the time per function and program: a table, or JSON in `FILE` |
 | `--dump-ast` | parse and resolve, then print the syntax tree (S-expressions with `line:col`) instead of running |
 | `--test` | run the script's `test` blocks (see [Testing a script](#testing-a-script)) |
 | `--debug` | run under the debugger (see [The debugger](#the-debugger)) |
@@ -1070,6 +1073,102 @@ prompt (there is no `run`), a loop's `for` or `while` line is stopped at once
 and not on every pass, and `n` or `finish` stop at the next line that runs, even
 if that is further up than the caller.
 
+### Tracing, coverage and profiling
+
+Three options watch a script run. None of them changes what it does, and none
+costs anything when it is not given.
+
+**`-x` and `--trace`.** `-x` writes `+ file:line function: command` before each
+command (see [Starting dksh](#starting-dksh)). `--trace=FORMAT` chooses the form:
+
+| Format | Writes |
+|---|---|
+| `text` | the same as `-x` |
+| `calls` | `-x`, and a line when a function is called and when it returns |
+| `json` | one JSON object a line, for programs to read |
+
+```text
+$ dksh --trace=calls total.dksh
+> total.dksh:14 total([1,2,3])
+< total returned 6 (28µs)
+```
+
+In `json` each command is written **after** it has finished, with how long it
+took and its status. The objects:
+
+| `event` | Fields |
+|---|---|
+| `command` | `time` (Unix seconds), `file`, `line`, `function` (the function it ran in, or `null`), `command` (the words after expansion), `env` (variables set for this command only, when there are any), `kind` (`external`, `builtin`, `function` or `missing`), `duration` (seconds), `status` |
+| `call` | `time`, `function` (`name`, or `Class.name`), `file` and `line` of the call, `args` (as JSON; a long value is shortened to its type), `depth` |
+| `return` | `time`, `function`, `duration`, `value`, `error` (true when it ended in an error, and then `value` is `null`), `depth` |
+
+The steps of a `|` pipeline run together, so each one's `duration` is the time
+of the whole pipeline. A command in `$( )`, a `|` step or a `subshell` is
+traced too: it is a process of its own, and writes its own lines.
+
+The trace goes to standard error. Set `DKSH_TRACE_FILE` to a file name and every
+trace (`-x`, `set -x`, `--trace`) is appended to that file instead, so that a
+script's own error output stays clean:
+
+```sh
+DKSH_TRACE_FILE=run.jsonl dksh --trace=json deploy.dksh
+```
+
+**`--coverage`** runs the script and then says which lines did not run. With
+`--test` it runs the tests, so it shows what they leave untested. A line counts
+when a statement starts on it; the script and every file it imports are
+measured, the shell's own scripts are not.
+
+```dksh file=cover.dksh
+fn sign(n) {
+    if (n < 0) {
+        return -1
+    }
+    return 1
+}
+
+print(sign(5))
+```
+
+```sh run
+dksh --coverage cover.dksh 2>&1
+```
+
+```output
+1
+coverage:
+  cover.dksh: 4 of 5 lines (80%)
+    not run: 3
+```
+
+`--coverage=report.json` writes JSON instead: `files` (each with `file`,
+`lines`, `covered`, `percent`, `executed` and `missed`, the last two lists of
+line numbers) and a `total`.
+
+**`--profile`** runs the script and then writes where the time went: for each
+function the number of `calls`, `total` time (from call to return; a function
+that calls itself is counted once) and `self` time (without the functions it
+called), and for each program it ran the calls and the time. The table is
+sorted by self time and holds the 25 longest. `--profile=profile.json` writes
+all of it as JSON (`total`, `functions`, `commands`).
+
+```text
+$ dksh --profile build.dksh
+profile: 2.5ms in all
+
+function    calls      total       self
+total           1       12µs       12µs
+
+command    calls      total
+cat            1      1.3ms
+```
+
+Limits: the reports of `--coverage` and `--profile` are written when the
+script ends, by `exit` too, but not when it is killed. Work done in a separate
+process (`$( )`, a `|` step, `subshell`, `&`) is not measured: only the time the
+shell waited for it shows. The three go with a script or `-c`, not with `-n`,
+`--tree`, `--dump-ast`, `--flowchart` or the prompt.
+
 ### Flowcharts
 
 `dksh --flowchart script.dksh` draws what a script can do, without running it:
@@ -1339,6 +1438,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `DKSH_COLORS` | colors, as `name=SGR:name=SGR`; a leading `+` adds to the ones set |
 | `DKSH_SYSCONFDIR` | where the system files are, instead of `/etc/dksh` |
 | `DKSH_TABLES` | `off`: no tables at the prompt |
+| `DKSH_TRACE_FILE` | a file that `-x` and `--trace` append to, instead of standard error |
 | `DKSH_TERM_LEVEL` | `screen` or `text`: lower the terminal level |
 | `DKSH_COMPLETE_HELP` | `off`: Tab never runs a program's `--help` |
 | `DKSH_ERROR_STYLE` | `full`: at the prompt, a failed command prints the full report with the source box (the default is one line) |

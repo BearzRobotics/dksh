@@ -233,6 +233,10 @@ pub fn parse(text: []const u8, failure: *Failure) ?Value {
     return null;
 }
 
+pub fn writeQuoted(out: *std.ArrayList(u8), s: []const u8) void {
+    quote(out, s);
+}
+
 fn quote(out: *std.ArrayList(u8), s: []const u8) void {
     out.append(mem.gpa, '"') catch {};
     for (s) |c| switch (c) {
