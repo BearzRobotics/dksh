@@ -557,7 +557,7 @@ fn setBreakpoints(req: Value) void {
             .id = next_id,
             .where = mem.dupe(path),
             .function = false,
-            .line = @intCast(@max(line, 1)),
+            .line = @intCast(std.math.clamp(line, 1, std.math.maxInt(u32))),
             .condition = emptyToNull(textField(spec, "condition")),
             .log = emptyToNull(textField(spec, "logMessage")),
         };
@@ -1097,7 +1097,7 @@ fn sourceBody(req: Value) ?*Map {
     if (id == 0) if (field(args, "source")) |s| {
         id = intField(s, "sourceReference") orelse 0;
     };
-    if (id < 1 or id > std.math.maxInt(u16)) {
+    if (id < 1 or !source.has(@intCast(id - 1))) {
         fail(req, "source: only text that is not a file has a sourceReference; open a file by its path");
         return null;
     }

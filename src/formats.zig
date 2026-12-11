@@ -606,6 +606,17 @@ pub fn yamlStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .str = try renderYaml(ip, &doc, span) };
 }
 
+/// `yaml.stringify` without its last line breaks, unless they are part of the
+/// last value (a `|` block holds the line breaks the string ends with).
+pub fn yamlTrimmed(ip: *Interp, v: Value, span: Span) Error!Value {
+    const text = (try yamlStringify(ip, &.{v}, span)).str;
+    const short = std.mem.trimEnd(u8, text, "\n");
+    if (std.mem.indexOfAny(u8, text, "|>") == null) return .{ .str = short };
+    var doc = try parseYaml(ip, short, span, "");
+    defer doc.deinit();
+    return .{ .str = if (try sameYaml(ip, doc.root, v, span)) short else text };
+}
+
 pub fn yamlLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "path");
     var doc = try parseYaml(ip, try readText(ip, path, span), span, mem.print(" in {s}", .{path}));

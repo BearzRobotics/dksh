@@ -1,0 +1,4 @@
+# The line breaks a last string ends with survive `|> to("yaml")`.
+for (v in [{a: 1, d: "text\nmore\n"}, ["x", "b\n\n"], "\n", {d: "no break\nat the end"}]) {
+	print(json.stringify(v |> to("yaml") |> from("yaml")), "\n")
+}

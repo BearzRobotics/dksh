@@ -1133,7 +1133,11 @@ pub const Parser = struct {
             p.skipWs();
             const rest = p.startsWith("...");
             if (rest) p.pos += 3;
+            const at_name = p.pos;
             const name = try p.declName("a parameter name");
+            for (list.items) |other| {
+                if (!std.mem.eql(u8, name, "_") and std.mem.eql(u8, other.name, name)) return p.fail(at_name, "`{s}` is listed twice", .{name});
+            }
             p.skipWs();
             var def: ?*Expr = null;
             if (p.peekc() == '=') {

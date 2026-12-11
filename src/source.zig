@@ -50,6 +50,11 @@ fn directoryOf(name: []const u8) ?[]const u8 {
     return std.fs.path.resolvePosix(mem.gpa, &.{ cwd, dir }) catch null;
 }
 
+/// Is there a file with this number? For a number that came from outside.
+pub fn has(id: u64) bool {
+    return id == builtin_file or id < files.items.len;
+}
+
 pub fn get(id: u16) File {
     if (id == builtin_file) return .{ .name = "<builtin>", .text = builtin_text };
     return files.items[id];

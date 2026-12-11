@@ -1382,6 +1382,13 @@ for label, name, env in (("dumb", "dumb", {}), ("forced text", "xterm-256color",
     t.send("\x04")
     check("%s prompt ends at end of input" % label, t.wait() == 0, state(t))
     t.close()
+# Every byte can arrive at the prompt; none of them means the end of input.
+t = prompt_on("xterm-256color")
+t.send(b"\xff")
+t.settle()
+run(t, 'print("still", 6 * 7)', "still 42")
+check("a byte 0xFF does not end the shell", "still 42" in t.screen.text(), state(t))
+t.close()
 # Ctrl-C at a plain prompt drops the line being typed.
 t = prompt_on("dumb", {"PS1": "> "})
 t.send("echo dropped")

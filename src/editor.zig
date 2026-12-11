@@ -420,7 +420,12 @@ fn inputWaiting() bool {
     return linux.errno(rc) == .SUCCESS and rc == 1;
 }
 
+/// The last `readByte` found the end of input. No byte value can say so: all
+/// 256 of them can be typed or pasted.
+var input_ended = false;
+
 fn readByte(timeout_ms: i32) ?u8 {
+    input_ended = false;
     // Typed while the terminal was being asked something.
     if (term.takeTyped()) |b| return b;
     if (timeout_ms >= 0) {
@@ -431,15 +436,20 @@ fn readByte(timeout_ms: i32) ?u8 {
     }
     var b: [1]u8 = undefined;
     const n = sys.read(0, &b) catch return null;
-    if (n == 0) return 0xFF; // EOF marker handled by caller
+    if (n == 0) {
+        input_ended = true;
+        return null;
+    }
     return b[0];
 }
 
 fn readKey() Key {
     while (true) {
-        const b = readByte(-1) orelse continue;
+        const b = readByte(-1) orelse {
+            if (input_ended) return .eof;
+            continue;
+        };
         switch (b) {
-            0xFF => return .eof,
             '\r', '\n' => return .enter,
             '\t' => return .tab,
             127, 8 => return .backspace,

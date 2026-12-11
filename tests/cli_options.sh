@@ -139,6 +139,7 @@ for (var i = 0; i < 1; i++) { y++ }
 print(x, y)')"
 
 check "a blank after |> command does not change the meaning" 'var x = ("" |> command)' "$(printf 'var x = (""|> command )\n' | "$d" fmt -)"
+"$d" -n -c 'fn f(a, a) {}' 2>&1 | grep -q 'listed twice'; check "a parameter named twice is refused" "0" "$?"
 check "help is plain text through a pipe" "path.base (function)" "$("$d" -c 'help --text path.base' | head -1)"
 check "help points to man for a program" "See its manual: man ls" "$("$d" -c 'help ls' | tail -1)"
 rm -rf "$tmp"

@@ -295,9 +295,16 @@ pub fn readAll(gpa: std.mem.Allocator, fd: fd_t) ![]u8 {
     while (true) {
         const n = try read(fd, &buf);
         if (n == 0) break;
-        try out.appendSlice(gpa, buf[0..n]);
+        out.appendSlice(gpa, buf[0..n]) catch |e| {
+            // Not a failed system call: say what it was for `errnoText`.
+            last_errno = .NOMEM;
+            return e;
+        };
     }
-    return out.toOwnedSlice(gpa);
+    return out.toOwnedSlice(gpa) catch |e| {
+        last_errno = .NOMEM;
+        return e;
+    };
 }
 
 pub fn writeFile(gpa: std.mem.Allocator, path: []const u8, data: []const u8, append: bool) !void {

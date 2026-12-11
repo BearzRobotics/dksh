@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Fixed (found by stress testing):
+  - a byte 0xFF typed or pasted at the prompt ended the shell;
+  - a file name or program argument holding a zero byte was cut short at it,
+    so `writeFile`, `exists`, `cd` and the like acted on another name;
+  - `|> to("yaml")` dropped the line breaks a last multi-line string ends with;
+  - the debugger adapter and `--postmortem` crashed on a line number or
+    source reference far out of range;
+  - `|> command ` meant something else with a blank after it, so `dksh fmt`
+    refused the file;
+  - reading more than memory holds said "System error (SUCCESS)";
+  - a parameter named twice (`fn f(a, a)`) was accepted; it is an error now.
 - **Fixed: `ls --color`, `grep --version` and the like failed** with "unexpected ..., expected end of statement" when `ls` or `grep` was also a variable or function name, as the installed `dkshrc.dksh` made them. `x--` and `x++` are now steps only where the statement ends.
 - **`ll`, `la` and `l` are always defined**, and `ls` gets its color function whenever dksh has no table for it (an `ls` with `--json` but no `structured/ls.json` used to get neither).
 - **Starter user files for `/etc/skel`.** `zig build` writes `etc/skel/.config/dksh/profile.dksh` and `dkshrc.dksh`, all comments, so a new account has a place to put its settings. The system files in `/etc/dksh` still supply the defaults.

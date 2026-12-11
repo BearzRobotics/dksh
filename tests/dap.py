@@ -451,6 +451,15 @@ for round_ in range(6):
         c.call("terminate", {})
     c.close()
 
+# ---- numbers far out of range are answered, not a crash
+c, path = session(SCRIPT, breakpoints={"s": [{"line": 10 ** 12}]}, stop_on_entry=True)
+r = c.call("setBreakpoints", {"source": {"path": path}, "breakpoints": [{"line": 10 ** 18}]})
+check("a breakpoint line far out of range", r and r["success"], r)
+r = c.call("source", {"sourceReference": 5000})
+check("a sourceReference that was never given", r and r["success"] is False, r)
+c.call("terminate", {})
+c.close()
+
 # ---- the option checks
 r = subprocess.run([dksh, "--dap", "script.dksh"], capture_output=True, text=True, timeout=20)
 check("--dap with a script is refused with a reason", r.returncode == 2 and "launch request" in r.stderr, r)
