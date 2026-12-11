@@ -2143,7 +2143,7 @@ pub fn postmortem(ip: *Interp, path: []const u8, o: Options) u8 {
     for (items, 0..) |item, k| {
         if (item != .map) return bad(path, "a frame is not a map");
         const name = strField(item, "file") orelse "<unknown>";
-        const line: u32 = @intCast(@max(1, intField(item, "line") orelse 1));
+        const line: u32 = @intCast(std.math.clamp(intField(item, "line") orelse 1, 1, std.math.maxInt(u32)));
         const file = files.get(name) orelse blk: {
             var text_of: []const u8 = "";
             if (sources) |sv| if (sv == .map) if (sv.map.get(name)) |t| if (t == .str) {

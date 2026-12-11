@@ -395,6 +395,17 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
         defer restoreEnv(ip, sets, old);
         if (searchPath(ip, name)) |p| target = .{ .external = p };
     }
+    // A program gets C strings: refuse what would arrive cut short.
+    if (target == .external) {
+        for (args) |a| if (std.mem.indexOfScalar(u8, a, 0) != null) {
+            closeRedirs(redirs);
+            return ip.raise(cmd.span, "an argument to a program cannot contain a zero byte", .{});
+        };
+        for (sets) |s| if (std.mem.indexOfScalar(u8, s.value, 0) != null) {
+            closeRedirs(redirs);
+            return ip.raise(cmd.span, "an environment value cannot contain a zero byte", .{});
+        };
+    }
     if (target == .func and target.func.decl.is_producer) {
         closeRedirs(redirs);
         return ip.raise(cmd.words[0].span, "`{s}` gives values, not output; use `for` or collect()", .{name});
@@ -508,7 +519,7 @@ pub fn buildEnvp(ip: *Interp) [*:null]const ?[*:0]const u8 {
     var i: usize = 0;
     var it = m.iterator();
     while (it.next()) |e| {
-        const s = sys.dupeZ(mem.gpa, mem.print("{s}={s}", .{ e.key_ptr.*, value.toDisplayString(e.value_ptr.*) })) catch @panic("out of memory");
+        const s = sys.dupeZ(mem.gpa, mem.print("{s}={s}", .{ e.key_ptr.*, value.toDisplayString(e.value_ptr.*) })) catch continue;
         arr[i] = s.ptr;
         i += 1;
     }
@@ -558,6 +569,7 @@ fn execExternal(ip: *Interp, st: Stage) noreturn {
     const msg = switch (e) {
         .NOENT => "No such file or directory",
         .ACCES => "Permission denied",
+        .@"2BIG" => "the arguments and environment are too long",
         .NOEXEC => "Exec format error (no #! line on the first line; run it as `dksh FILE`, or start the file with `#!/usr/bin/env dksh`)",
         else => "cannot execute",
     };

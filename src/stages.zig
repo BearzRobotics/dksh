@@ -1152,10 +1152,7 @@ fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
             const text = try formats.tomlStringify(ip, &.{v}, span);
             return .{ .str = std.mem.trimEnd(u8, text.str, "\n") };
         },
-        .yaml => {
-            const text = try formats.yamlStringify(ip, &.{v}, span);
-            return .{ .str = std.mem.trimEnd(u8, text.str, "\n") };
-        },
+        .yaml => return formats.yamlTrimmed(ip, v, span),
         .xml => return formats.xmlStringify(ip, &.{v}, span),
         .ziggy => {
             const text = try formats.toZiggy(ip, v, try formats.ziggyOptions(ip, args, 1, "to(\"ziggy\")", span), span);

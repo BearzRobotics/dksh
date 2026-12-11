@@ -1,0 +1,7 @@
+# A name with a zero byte must not be cut short at it.
+try { writeFile("made\0not", "x") } catch (e) { print("write: ${e.message}\n") }
+print(exists("made"), exists(".\0x"), isDir("/\0x"), "\n")
+try { cd "..\0x" } catch (e) { print("cd refused\n") }
+try { /bin/sh -c "a\0b" } catch (e) { print("${e.message}\n") }
+try { X="a\0b" /bin/sh -c true } catch (e) { print("${e.message}\n") }
+echo done

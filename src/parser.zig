@@ -1133,7 +1133,11 @@ pub const Parser = struct {
             p.skipWs();
             const rest = p.startsWith("...");
             if (rest) p.pos += 3;
+            const at_name = p.pos;
             const name = try p.declName("a parameter name");
+            for (list.items) |other| {
+                if (!std.mem.eql(u8, name, "_") and std.mem.eql(u8, other.name, name)) return p.fail(at_name, "`{s}` is listed twice", .{name});
+            }
             p.skipWs();
             var def: ?*Expr = null;
             if (p.peekc() == '=') {
@@ -2344,7 +2348,9 @@ pub const Parser = struct {
             // `|> command prog args` runs a program, fed with the items.
             if (p.peekIdent()) |id| {
                 const after = p.kwFollowedBy(id.len);
-                if (std.mem.eql(u8, id, "command") and (after == ' ' or after == '\t')) {
+                // The prefix needs a program after it, so that a blank at the
+                // end of `|> command ` does not change what it says.
+                if (std.mem.eql(u8, id, "command") and (after == ' ' or after == '\t') and !p.statementEndsAt(p.pos + id.len)) {
                     const cmd_start = p.pos;
                     const first_pipeline = try p.parsePipeline(false);
                     const cl = mem.gpa.create(ast.CommandList) catch oom();
