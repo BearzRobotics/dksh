@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Better completion in the language server** (and so in VS Code, Neovim, Helix): programs on `PATH` where a command starts, files and directories after a `/` or `~/`, the names of `env.`, the fields of a date and the methods of a regex after a dot. It is quiet inside comments and plain strings and works inside `${ }`. `/` triggers it.
 - **An extension for VS Code and its open source clones** (`editors/vscode/`): highlighting from a TextMate grammar generated from the compiler's word lists, the language server (`dksh --lsp`), and the commands "dksh: Run This File" (`Ctrl+F5`), "Check This File", "Open a dksh Terminal" and "Restart the Language Server". It uses only the common extension API, so it loads in VSCodium, Cursor and Theia as well; `npx @vscode/vsce package` makes the `.vsix`. `tests/toolsync.py` keeps the grammar in step with the compiler.
 
 ## 0.7.0

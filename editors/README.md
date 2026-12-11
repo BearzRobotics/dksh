@@ -12,15 +12,16 @@ for Microsoft Edit, which has no such client, [syntax highlighting](msedit/READM
 | Feature | Notes |
 |---|---|
 | Errors and warnings | those of `dksh -n`, with their error codes and `help:` lines |
-| Completion | your names, keywords, builtins; group members after `.`; stages after `\|>` |
+| Completion | your names, keywords, builtins; group members after `.`; stages after `\|>`; programs on `PATH` where a command starts; files and directories after a `/` or `~/`; `env.` names; the fields of a date and the methods of a regex after `.`. None inside a comment or a plain string, but inside `${ }` |
 | Hover and signature help | from the same text as `help` |
 | Go to definition | names declared in the same file |
 | Document symbols | top-level declarations, with class and enum members |
 | Quick fixes | `textDocument/codeAction`: `$?` to `status`, `filter(` to `where(`, `contains(a, b)` to `b in a`, `substr(s, 2, 3)` to `s[2..5]`, where the rewrite is certain |
 | Formatting | `textDocument/formatting`: the same as `dksh fmt` (see [the style](../docs/style.md)); a document with a syntax error gets no edit. Range formatting is not offered |
 
-It reads the text the editor sends and nothing else: nothing in a document is
-run, and imported files are not opened.
+It reads the text the editor sends: nothing in a document is run, and imported
+files are not opened. Completion also lists the directories of `PATH` and the
+directory you are completing a path in; it reads names and never opens a file.
 
 Limits:
 

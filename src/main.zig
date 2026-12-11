@@ -132,7 +132,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             }
             return help.explain(code, no_color, environ);
         } else if (!options_done and std.mem.eql(u8, a, "--lsp")) {
-            return @import("lsp.zig").run();
+            return @import("lsp.zig").run(environ);
         } else if (!options_done and std.mem.eql(u8, a, "--version")) {
             sys.write(1, mem.print("dksh {s}\n", .{version}));
             return 0;

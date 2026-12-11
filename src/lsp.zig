@@ -597,18 +597,129 @@ fn completionItem(list: List, label: []const u8, kind: usize, detail: []const u8
     list.add(m);
 }
 
+/// The environment the server was started with (for `env.` names, PATH and `~`).
+pub var environ: []const [*:0]const u8 = &.{};
+
+fn envValue(name: []const u8) ?[]const u8 {
+    for (environ) |e| {
+        const entry: []const u8 = std.mem.span(e);
+        if (entry.len > name.len and entry[name.len] == '=' and std.mem.startsWith(u8, entry, name)) return entry[name.len + 1 ..];
+    }
+    return null;
+}
+
+/// True when `at` is inside a comment, or inside a quoted text outside any `${ }` or `$( )`.
+fn inQuietText(text: []const u8, at: usize) bool {
+    var i = at;
+    while (i > 0 and text[i - 1] != '\n') i -= 1;
+    var quote: u8 = 0;
+    var depth: usize = 0; // nesting of ${ and $( inside the quote
+    var k = i;
+    while (k < at) : (k += 1) {
+        const c = text[k];
+        if (quote != 0 and depth == 0) {
+            if (c == '\\' and quote == '"') {
+                k += 1;
+            } else if (c == quote) {
+                quote = 0;
+            } else if (quote == '"' and c == '$' and k + 1 < at and (text[k + 1] == '{' or text[k + 1] == '(')) {
+                depth = 1;
+                k += 1;
+            }
+        } else if (quote != 0) {
+            if (c == '{' or c == '(') depth += 1;
+            if (c == '}' or c == ')') depth -= 1;
+        } else if (c == '"' or c == '\'') {
+            quote = c;
+        } else if (c == '#' and (k == i or text[k - 1] == ' ' or text[k - 1] == '\t')) {
+            return true;
+        }
+    }
+    return quote != 0 and depth == 0;
+}
+
+fn isPathChar(c: u8) bool {
+    return isWord(c) or c == '.' or c == '/' or c == '~' or c == '-' or c == '+';
+}
+
+fn addFiles(list: List, word: []const u8) void {
+    const slash = std.mem.lastIndexOfScalar(u8, word, '/') orelse return;
+    const dir_part = word[0 .. slash + 1];
+    const base = word[slash + 1 ..];
+    var dir: []const u8 = dir_part;
+    if (dir_part[0] == '~') dir = mem.print("{s}{s}", .{ envValue("HOME") orelse "", dir_part[1..] });
+    const names = sys.listDir(mem.gpa, dir) catch return;
+    var n: usize = 0;
+    for (names) |name| {
+        if (!std.mem.startsWith(u8, name, base)) continue;
+        if (name[0] == '.' and !std.mem.startsWith(u8, base, ".")) continue;
+        if (n >= 500) break;
+        n += 1;
+        const full = std.fs.path.join(mem.gpa, &.{ dir, name }) catch continue;
+        const is_dir = sys.kindOf(mem.gpa, full) == .dir;
+        completionItem(list, name, if (is_dir) 19 else 17, "", "");
+        if (is_dir) list.array.items.getLast().map.put("insertText", str(mem.print("{s}/", .{name})));
+    }
+}
+
+fn addPathCommands(list: List, prefix: []const u8) void {
+    if (prefix.len == 0) return;
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    var dirs = std.mem.splitScalar(u8, envValue("PATH") orelse "/usr/bin:/bin", ':');
+    var n: usize = 0;
+    while (dirs.next()) |dir| {
+        const names = sys.listDir(mem.gpa, if (dir.len == 0) "." else dir) catch continue;
+        for (names) |name| {
+            if (!std.mem.startsWith(u8, name, prefix) or seen.contains(name)) continue;
+            if (n >= 300) return;
+            const full = std.fs.path.join(mem.gpa, &.{ dir, name }) catch continue;
+            if (!sys.isExecutable(mem.gpa, full)) continue;
+            seen.put(mem.gpa, name, {}) catch oom();
+            n += 1;
+            completionItem(list, name, 17, "program", dir);
+        }
+    }
+}
+
+/// True when a command can start at `start`: the start of a line, or after `;`, `|`, `&&`, `||`, `{`, `$(`.
+fn commandStart(text: []const u8, start: usize) bool {
+    const before = std.mem.trimEnd(u8, text[0..start], " \t");
+    if (before.len == 0) return true;
+    const c = before[before.len - 1];
+    if (c == '\n' or c == ';' or c == '{') return true;
+    if (std.mem.endsWith(u8, before, "|>")) return false;
+    if (c == '|' or std.mem.endsWith(u8, before, "&&") or std.mem.endsWith(u8, before, "$(")) return true;
+    return false;
+}
+
 fn completion(d: *const Document, offset: usize) Value {
     const list = List.init();
     const at = @min(offset, d.text.len);
+    if (inQuietText(d.text, at)) return list.val();
     var start = at;
     while (start > 0 and isWord(d.text[start - 1])) start -= 1;
     const before = std.mem.trimEnd(u8, d.text[0..start], " \t");
     const dot = start > 0 and d.text[start - 1] == '.';
 
+    var pstart = at;
+    while (pstart > 0 and isPathChar(d.text[pstart - 1])) pstart -= 1;
+    const pathword = d.text[pstart..at];
+    if (std.mem.indexOfScalar(u8, pathword, '/') != null) {
+        addFiles(list, pathword);
+        return list.val();
+    }
+
     if (dot) {
         var o = start - 1;
         while (o > 0 and isWord(d.text[o - 1])) o -= 1;
         const owner = d.text[o .. start - 1];
+        if (std.mem.eql(u8, owner, "env")) {
+            for (environ) |e| {
+                const entry: []const u8 = std.mem.span(e);
+                const eq = std.mem.indexOfScalar(u8, entry, '=') orelse continue;
+                if (eq > 0) completionItem(list, entry[0..eq], 6, "environment variable", "");
+            }
+        }
         for (help.entries) |e| {
             if (e.name.len > owner.len + 1 and std.mem.startsWith(u8, e.name, owner) and e.name[owner.len] == '.' and isGroup(owner)) {
                 completionItem(list, e.name[owner.len + 1 ..], 3, e.usage, e.summary);
@@ -617,6 +728,10 @@ fn completion(d: *const Document, offset: usize) Value {
         for (d.decls) |x| {
             const p = x.parent orelse continue;
             if (std.mem.eql(u8, d.decls[p].name, owner)) completionItem(list, x.name, completionKind(x.kind), "", "");
+        }
+        if (list.len() == 0 and !isGroup(owner)) {
+            for ([_][]const u8{ "year", "month", "day", "hour", "minute", "second", "nanosecond", "offset", "weekday", "unix" }) |f| completionItem(list, f, 5, "field of a date", "");
+            for ([_][]const u8{ "test", "match", "matchAll", "replace", "split" }) |m| completionItem(list, m, 2, "method of a regex", "");
         }
     } else if (std.mem.endsWith(u8, before, "|>")) {
         for (help.entries) |e| if (e.kind == .stage) completionItem(list, e.name, 3, e.usage, e.summary);
@@ -640,6 +755,7 @@ fn completion(d: *const Document, offset: usize) Value {
             };
             completionItem(list, e.name, kind, e.usage, e.summary);
         }
+        if (commandStart(d.text, start)) addPathCommands(list, d.text[start..at]);
     }
     return list.val();
 }
@@ -912,7 +1028,7 @@ var shut_down = false;
 
 fn initializeResult() Value {
     const dots = List.init();
-    for ([_][]const u8{ ".", "$", ">" }) |c| dots.add(str(c));
+    for ([_][]const u8{ ".", "$", ">", "/" }) |c| dots.add(str(c));
     const parens = List.init();
     for ([_][]const u8{ "(", "," }) |c| parens.add(str(c));
     const quickfix = List.init();
@@ -1096,7 +1212,8 @@ fn contentLength(headers: []const u8) ?usize {
 }
 
 /// Serve until the client says `exit` or closes the input.
-pub fn run() u8 {
+pub fn run(env: []const [*:0]const u8) u8 {
+    environ = env;
     resolver.warn_shadow = true;
     var in: Input = .{};
     while (in.next()) |body| {

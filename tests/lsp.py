@@ -373,6 +373,31 @@ if True:
     labels = {i["label"] for i in results[20]}
     check("completion offers else, catch, finally, extends, in, orelse, as, pub, true, false, null",
           {"else", "catch", "finally", "extends", "in", "orelse", "as", "pub", "true", "false", "null"} <= labels, None)
+    # completion beyond the document: programs on PATH, files, env names, members of dates and regexes
+    with tempfile.TemporaryDirectory() as work:
+        os.makedirs(os.path.join(work, "bin"))
+        os.makedirs(os.path.join(work, "home", "docs"))
+        for name in ("bin/zzprog", "home/notes.txt"):
+            with open(os.path.join(work, name), "w") as f:
+                f.write("#!/bin/sh\n")
+        os.chmod(os.path.join(work, "bin/zzprog"), 0o755)
+        cenv = {"PATH": os.path.join(work, "bin"), "HOME": os.path.join(work, "home"), "ZZ_FIXTURE": "1"}
+
+        def labels_of(text, line, ch):
+            res, _ = ask(text, at("completion", line, ch, 40), env=cenv)
+            return {i["label"] for i in res[40]}
+
+        check("completion offers programs of PATH where a command starts", "zzprog" in labels_of("zzp\n", 0, 3), None)
+        check("completion offers programs after a pipe", "zzprog" in labels_of("ls | zzp\n", 0, 8), None)
+        check("completion does not offer programs inside an expression", "zzprog" not in labels_of("var x = zzp\n", 0, 11), None)
+        check("completion of a path lists a directory", {"notes.txt", "docs"} <= labels_of("cat ~/\n", 0, 6), None)
+        check("completion of a path keeps to the prefix", labels_of("cat ~/no\n", 0, 8) == {"notes.txt"}, None)
+        check("completion of env. names the environment", "ZZ_FIXTURE" in labels_of("print(env.ZZ\n", 0, 12), None)
+        check("completion of a date offers its fields and a regex its methods", {"year", "unix", "matchAll"} <= labels_of("var d = time.now()\nd.ye\n", 1, 4), None)
+        check("completion is quiet in a comment", labels_of("# pri\n", 0, 5) == set(), None)
+        check("completion is quiet in a plain string", labels_of('var s = "pri"\n', 0, 12) == set(), None)
+        check("completion works inside ${ } in a string", "print" in labels_of('var s = "a ${pri"\n', 0, 15), None)
+
     code, out, err = session(message("initialize", {}, 0) + END)
     caps = [m for m in out if m.get("id") == 0][0]["result"]["capabilities"]
     check("the server announces code actions as quick fixes", "quickfix" in caps.get("codeActionProvider", {}).get("codeActionKinds", []), caps)
