@@ -1,0 +1,19 @@
+{
+  "dksh output description": {
+    "prefix": [
+      "dksh-description",
+      "description"
+    ],
+    "description": "A description file that tells dksh how to get records from a program (structured/NAME.json)",
+    "body": [
+      "{",
+      "\t\"version\": 1,",
+      "\t\"command\": \"${1:tool}\",",
+      "\t\"identify\": [\"${2:--json}\"],",
+      "\t\"json_args\": [\"${2:--json}\"],",
+      "\t\"columns\": [\"${3:name}\", \"${4:size}\"],",
+      "\t\"types\": {\"${4:size}\": \"bytes\"}",
+      "}$0"
+    ]
+  }
+}

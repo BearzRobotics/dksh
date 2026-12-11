@@ -17,6 +17,31 @@ function dkshPath() {
   return setting("path") || "dksh";
 }
 
+// The templates: a new unsaved file that starts from one of the snippets (the
+// same ones that `script`, `cli` and the other prefixes give in an open file).
+const TEMPLATES = [
+  { label: "Script", detail: "the #! line and a comment", file: "dksh.json", name: "Script", language: "dksh" },
+  { label: "Command-line program", detail: "options, --help and arguments (cli.parse)", file: "dksh.json", name: "Command-line program", language: "dksh" },
+  { label: "Text filter", detail: "a line handler over standard input or files", file: "dksh.json", name: "Text filter", language: "dksh" },
+  { label: "Data tool", detail: "read a JSON list and print fields", file: "dksh.json", name: "Data tool", language: "dksh" },
+  { label: "Full-screen app", detail: "a list, keys and a status line (ui.run)", file: "dksh.json", name: "Full-screen app", language: "dksh" },
+  { label: "Class", detail: "fields, a constructor and a method", file: "dksh.json", name: "Class", language: "dksh" },
+  { label: "Module", detail: "a file that others import", file: "dksh.json", name: "Module", language: "dksh" },
+  { label: "Output description", detail: "tell dksh how to get records from a program", file: "json.json", name: "dksh output description", language: "json" },
+];
+
+async function newFile() {
+  const fs = require("fs");
+  const path = require("path");
+  const pick = await vscode.window.showQuickPick(TEMPLATES, { placeHolder: "New dksh file from a template" });
+  if (!pick) return;
+  const file = path.join(__dirname, "snippets", pick.file);
+  const snippet = JSON.parse(fs.readFileSync(file, "utf8"))[pick.name];
+  const doc = await vscode.workspace.openTextDocument({ language: pick.language, content: "" });
+  const editor = await vscode.window.showTextDocument(doc);
+  await editor.insertSnippet(new vscode.SnippetString(snippet.body.join("\n")));
+}
+
 async function startServer() {
   if (!setting("server.enabled")) return;
   const command = dkshPath();
@@ -137,6 +162,7 @@ function activate(context) {
         cwd: require("path").dirname(file),
       });
     }),
+    vscode.commands.registerCommand("dksh.newFile", newFile),
     vscode.commands.registerCommand("dksh.openShell", () => {
       const t = vscode.window.createTerminal({ name: "dksh", shellPath: dkshPath() });
       t.show();

@@ -685,6 +685,7 @@ test "codes are never reused" {
         .{ "E0126", "not_executable" },
         .{ "E0127", "bad_escape" },
         .{ "E0128", "bash_syntax" },
+        .{ "E0129", "env_in_string" },
     };
     for (given, 0..) |g, i| {
         for (given[0..i]) |other| try std.testing.expect(!std.mem.eql(u8, g[0], other[0]));

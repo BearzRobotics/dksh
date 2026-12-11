@@ -36,7 +36,11 @@
           ".dksh"
         ],
         "firstLine": "^#!.*\\bdksh\\b",
-        "configuration": "./language-configuration.json"
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "dark": "./images/dksh-dark.svg",
+          "light": "./images/dksh-light.svg"
+        }
       }
     ],
     "grammars": [
@@ -68,6 +72,10 @@
         "command": "dksh.debugFile",
         "title": "dksh: Debug This File",
         "icon": "$(debug-alt)"
+      },
+      {
+        "command": "dksh.newFile",
+        "title": "dksh: New File From Template..."
       }
     ],
     "menus": {
@@ -128,7 +136,11 @@
         "editor.tabSize": 4,
         "editor.defaultFormatter": "bearzrobotics.dksh",
         "editor.wordBasedSuggestions": "off",
-        "editor.quickSuggestions": {"other": "on", "comments": "off", "strings": "off"},
+        "editor.quickSuggestions": {
+          "other": "on",
+          "comments": "off",
+          "strings": "off"
+        },
         "editor.suggest.snippetsPreventQuickSuggestions": false,
         "editor.suggestSelection": "first"
       }
@@ -214,6 +226,16 @@
             }
           }
         ]
+      }
+    ],
+    "snippets": [
+      {
+        "language": "dksh",
+        "path": "./snippets/dksh.json"
+      },
+      {
+        "language": "json",
+        "path": "./snippets/json.json"
       }
     ]
   },

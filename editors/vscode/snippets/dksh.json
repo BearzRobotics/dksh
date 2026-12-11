@@ -1,0 +1,163 @@
+{
+  "Script": {
+    "prefix": [
+      "script",
+      "shebang",
+      "dksh"
+    ],
+    "description": "An empty dksh script with the shebang line",
+    "body": [
+      "#!/usr/bin/env dksh",
+      "# ${1:what this script does}",
+      "",
+      "$0"
+    ]
+  },
+  "Command-line program": {
+    "prefix": [
+      "cli",
+      "program",
+      "main"
+    ],
+    "description": "A program with options, --help and arguments (cli.parse)",
+    "body": [
+      "#!/usr/bin/env dksh",
+      "# ${1:tool} [--shout] [--times N] ${2:NAME}...",
+      "",
+      "const opts = cli.parse({",
+      "\tshout: {short: \"s\", default: false, type: \"bool\", help: \"${3:use capital letters}\"},",
+      "\ttimes: {short: \"t\", default: 1, type: \"int\", help: \"${4:how many times}\"},",
+      "}, {about: \"${5:What the program does.}\", name: \"${1:tool}\"})",
+      "",
+      "if (len(opts.args) == 0) {",
+      "\tprintErr(\"${1:tool}: give at least one ${2:NAME} (see --help)\\n\")",
+      "\texit(2)",
+      "}",
+      "",
+      "for (item in opts.args) {",
+      "\t$0",
+      "}"
+    ]
+  },
+  "Text filter": {
+    "prefix": [
+      "filter",
+      "stdin",
+      "lines"
+    ],
+    "description": "Read lines from standard input or files and process each one",
+    "body": [
+      "#!/usr/bin/env dksh",
+      "# ${1:tool} [FILE...]: ${2:process each line}",
+      "",
+      "const opts = cli.parse({}, {about: \"${2:Process each line.}\", name: \"${1:tool}\"})",
+      "",
+      "fn handle(line) {",
+      "\t$0",
+      "\tprint(\"\\${line}\\n\")",
+      "}",
+      "",
+      "if (len(opts.args) == 0) {",
+      "\tfor (line in readLines()) { handle(line) }",
+      "} else {",
+      "\tfor (file in opts.args) {",
+      "\t\tfor (line in readLines(file)) { handle(line) }",
+      "\t}",
+      "}"
+    ]
+  },
+  "Data tool": {
+    "prefix": [
+      "data",
+      "report",
+      "table"
+    ],
+    "description": "Read a JSON file or standard input and print fields of each record",
+    "body": [
+      "#!/usr/bin/env dksh",
+      "# ${1:tool} [FILE]: print ${2:name} and ${3:size} of each record of a JSON list",
+      "",
+      "const opts = cli.parse({}, {about: \"Print fields of each record of a JSON list.\", name: \"${1:tool}\"})",
+      "",
+      "const text = len(opts.args) == 0 ? readStdin() : readFile(opts.args[0])",
+      "const records = json.parse(text)",
+      "",
+      "for (row in records) {",
+      "\tprint(\"\\${row.${2:name}}\\t\\${row.${3:size}}\\n\")",
+      "}$0"
+    ]
+  },
+  "Class": {
+    "prefix": [
+      "class"
+    ],
+    "description": "A class with fields, a constructor and a method",
+    "body": [
+      "class ${1:Thing} {",
+      "\tvar ${2:name} = \"\"",
+      "\tfn init(${2:name}) { self.${2:name} = ${2:name} }",
+      "\tfn describe() { return \"${1:Thing} \\${self.${2:name}}\" }",
+      "}",
+      "",
+      "var ${3:item} = ${1:Thing}(\"${4:example}\")",
+      "print(\"\\${${3:item}.describe()}\\n\")$0"
+    ]
+  },
+  "Module": {
+    "prefix": [
+      "module",
+      "lib"
+    ],
+    "description": "A file that other scripts import; only `pub` names are visible",
+    "body": [
+      "# ${1:lib}.dksh: used as  import \"./${1:lib}\" as ${1:lib}",
+      "",
+      "pub const version = \"1.0\"",
+      "",
+      "pub fn ${2:greet}(name) {",
+      "\treturn \"hello \\${name}\"",
+      "}",
+      "",
+      "# Private to this file.",
+      "const secret = 1$0"
+    ]
+  },
+  "Full-screen app": {
+    "prefix": [
+      "tui",
+      "app",
+      "screen"
+    ],
+    "description": "A full-screen program with a list, keys and a status line (ui.run)",
+    "body": [
+      "#!/usr/bin/env dksh",
+      "# ${1:tool}: a full-screen program. q quits, Up and Down move, Enter chooses.",
+      "",
+      "if (!term.isTerminal()) {",
+      "\tprintErr(\"${1:tool}: needs a terminal\\n\")",
+      "\texit(1)",
+      "}",
+      "",
+      "const items = [\"first\", \"second\", \"third\"]",
+      "var selected = 0",
+      "",
+      "fn draw(full) {",
+      "\tui.box({title: \"${1:tool}\"})",
+      "\tfor (i in 0..len(items)) {",
+      "\t\tui.label({x: 2, y: 2 + i, text: (i == selected ? \"> \" : \"  \") + items[i]})",
+      "\t}",
+      "\tui.status(\"q quits, Up and Down move, Enter chooses\")",
+      "}",
+      "",
+      "fn key(name) {",
+      "\tif (name == \"q\" || name == \"esc\") { return \"quit\" }",
+      "\tif (name == \"down\" && selected < len(items) - 1) { selected += 1 }",
+      "\tif (name == \"up\" && selected > 0) { selected -= 1 }",
+      "\tif (name == \"enter\") { return {quit: items[selected]} }",
+      "}",
+      "",
+      "const chosen = ui.run({draw: draw, key: key})",
+      "if (chosen != null) { print(\"chosen: \\${chosen}\\n\") }$0"
+    ]
+  }
+}

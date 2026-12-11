@@ -965,7 +965,7 @@ Pieces of a word:
 
 | Piece | Meaning |
 |---|---|
-| `$name`, `$name.field` | variable (then `env`); `.field` applies only if the value is a map or object |
+| `$name`, `$name.field` | variable (then `env`); `.field` applies only if the value is a map or object. In a quoted string `$name` takes only the name: write `"${env.HOME}"` (`"$env.HOME"` warns, E0129) |
 | `${expr}` | any expression, converted to a string |
 | `$(cmd)` | output of `cmd` as a string, one trailing newline removed |
 | `@(cmd)` | output of `cmd` as an array of lines, spliced as separate arguments (whole word only) |
@@ -1731,6 +1731,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `E0126` | A file that cannot be run |
 | `E0127` | A string escape that does not exist |
 | `E0128` | Bash punctuation: `a=(1 2)`, `${#x}`, `<( )` and the like |
+| `E0129` | `"$env.HOME"` in a string (a warning; a field takes braces) |
 
 ### try / catch / finally
 

@@ -53,6 +53,7 @@ To try it without installing, open `editors/vscode` in the editor and press F5
   the file's directory. (`Ctrl+F5`, run without debugging, is the editor's own
   and starts it through the debug adapter with `noDebug`.) Arguments come from `dksh.run.arguments`.
 - **dksh: Check This File**: `dksh -n`, errors only, nothing runs.
+- **dksh: New File From Template...**: a new unsaved file that starts from a template: script, command-line program (options and `--help`), text filter, data tool, full-screen app, class, module, or an output description. The same templates are snippets, so in an empty file type `script`, `cli`, `filter`, `data`, `tui`, `class` or `module` (in a `.json` file `dksh-description`) and press Tab. VS Code has no file templates of its own, so a command and snippets are how an extension offers them. A new file is not executable until you `chmod +x` it.
 - **dksh: Open a dksh Terminal**: an interactive dksh.
 - **dksh: Restart the Language Server**, after you install a new dksh.
 

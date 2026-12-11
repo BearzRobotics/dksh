@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Warning E0129: `"$env.HOME"` in a string.** In a string `$name` takes only the name, so this printed the whole environment followed by `.HOME`. The warning suggests `${env.HOME}`.
+- **VS Code: templates.** `dksh: New File From Template...` starts a new file from a script, command-line program, text filter, data tool, full-screen app, class, module or output description. The same templates are snippets (`script`, `cli`, `filter`, `data`, `tui`, `class`, `module`, and `dksh-description` in JSON files). `tests/templates.py` runs every one.
+- The VS Code extension gives `.dksh` files a `$` icon (in file-icon themes that show language icons).
+
 ## 0.10.0
 
 A settings menu (`dksh config`) with a first-run welcome, boxed and colored tables, hints for bash habits, `source` that reloads, starter files for `/etc/skel`, and fixes found by stress testing, among them `ls --color` failing. Nothing here breaks a 0.9.0 script, except that a function with the same parameter name twice is now an error.

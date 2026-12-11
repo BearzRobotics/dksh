@@ -281,6 +281,22 @@ const Resolver = struct {
     /// group, and the call would fail only when it runs. Said before anything
     /// does, so that earlier commands have not already run. A warning, not an
     /// error: the variable may be a map that has this field.
+    /// `"$env.HOME"`: in a string `$name` takes only the name, so this puts the
+    /// whole environment in the text and then `.HOME`. `env` is always a map, so
+    /// it is certain; for other names the text may be meant.
+    fn envField(r: *Resolver, x: *const Expr, next: ?ast.StrPart) void {
+        if (x.kind != .ident or !std.mem.eql(u8, x.kind.ident, "env")) return;
+        const n = next orelse return;
+        if (n != .lit or n.lit.len < 2 or n.lit[0] != '.') return;
+        const c = n.lit[1];
+        if (!(std.ascii.isAlphabetic(c) or c == '_')) return;
+        var end: usize = 1;
+        while (end < n.lit.len and (std.ascii.isAlphanumeric(n.lit[end]) or n.lit[end] == '_')) end += 1;
+        const field = n.lit[1..end];
+        r.warn(x.span, "`$env` in a string is the whole environment, followed by the text `.{s}`", .{field});
+        r.mark(.env_in_string, mem.print("a field takes braces: `${{env.{s}}}`", .{field}));
+    }
+
     fn hiddenGroup(r: *Resolver, span: Span, obj: *const Expr, field: []const u8) void {
         if (obj.kind != .ident) return;
         const name = obj.kind.ident;
@@ -549,8 +565,11 @@ const Resolver = struct {
     fn expr(r: *Resolver, e: *const Expr) void {
         switch (e.kind) {
             .null_, .bool_, .int, .float => {},
-            .str => |parts| for (parts) |p| switch (p) {
-                .expr => |x| r.expr(x),
+            .str => |parts| for (parts, 0..) |p, i| switch (p) {
+                .expr => |x| {
+                    r.expr(x);
+                    r.envField(x, if (i + 1 < parts.len) parts[i + 1] else null);
+                },
                 else => {},
             },
             .ident => |name| {

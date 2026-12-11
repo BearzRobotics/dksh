@@ -95,6 +95,9 @@ pub fn build(b: *std.Build) void {
     // Every `help:` line must name something that works.
     const hint_tests = b.addSystemCommand(&.{"tests/hints.py"});
     hint_tests.addArtifactArg(exe);
+    // The VS Code extension's templates must be valid dksh and run.
+    const template_tests = b.addSystemCommand(&.{"tests/templates.py"});
+    template_tests.addArtifactArg(exe);
     // Flowcharts: the drawing, the graph and real runs must agree.
     const flow_tests = b.addSystemCommand(&.{"tests/flowchart.py"});
     flow_tests.addArtifactArg(exe);
@@ -143,6 +146,7 @@ pub fn build(b: *std.Build) void {
     ghostty_tests.has_side_effects = true;
     const spec_step = b.step("spec", "Run the golden tests, the help examples, and the document, hint, flowchart, language server, formatter and Ghostty tests");
     spec_step.dependOn(&ghostty_tests.step);
+    spec_step.dependOn(&template_tests.step);
     spec_step.dependOn(&spec.step);
     spec_step.dependOn(&examples.step);
     spec_step.dependOn(&hint_tests.step);
