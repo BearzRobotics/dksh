@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **An extension for VS Code and its open source clones** (`editors/vscode/`): highlighting from a TextMate grammar generated from the compiler's word lists, the language server (`dksh --lsp`), and the commands "dksh: Run This File" (`Ctrl+F5`), "Check This File", "Open a dksh Terminal" and "Restart the Language Server". It uses only the common extension API, so it loads in VSCodium, Cursor and Theia as well; `npx @vscode/vsce package` makes the `.vsix`. `tests/toolsync.py` keeps the grammar in step with the compiler.
+
 ## 0.7.0
 
 - **The help pages of `ui.*` and `term.*` are laid out to be read too.** The 40 longest of the 72 entries were one run-on paragraph; they are now short paragraphs, with the settings of a function, the keys of `term.readKey`, the shape of a mouse report and the parts of an app for `ui.run` as aligned lists. `tests/help_layout.py` holds every entry to the layout rules now, with no exemption. Corrected on the way: `ui.list` says what `focused` does, and `ui.run` at the text level calls `start` and `draw` once, not only `draw`.

@@ -1,0 +1,357 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "dksh",
+  "scopeName": "source.dksh",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#keyword"
+    },
+    {
+      "include": "#definition"
+    },
+    {
+      "include": "#builtin"
+    },
+    {
+      "include": "#variable"
+    },
+    {
+      "include": "#operator"
+    },
+    {
+      "include": "#command"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        {
+          "name": "comment.line.shebang.dksh",
+          "match": "\\A#!.*$"
+        },
+        {
+          "name": "comment.line.number-sign.dksh",
+          "match": "(?:^|(?<=\\s))#.*$"
+        }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.dksh",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.dksh",
+              "match": "\\\\(u\\{[0-9a-fA-F]+\\}|x[0-9a-fA-F]{2}|.)"
+            },
+            {
+              "begin": "\\$\\{",
+              "end": "\\}",
+              "name": "meta.interpolation.dksh",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.dksh"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.dksh"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "begin": "[$@]\\(",
+              "end": "\\)",
+              "name": "meta.substitution.dksh",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.substitution.begin.dksh"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.substitution.end.dksh"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "name": "variable.other.dksh",
+              "match": "\\$[A-Za-z_]\\w*"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.dksh",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.dksh",
+              "match": "\\\\(u\\{[0-9a-fA-F]+\\}|x[0-9a-fA-F]{2}|.)"
+            },
+            {
+              "begin": "\\$\\{",
+              "end": "\\}",
+              "name": "meta.interpolation.dksh",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.dksh"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.dksh"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "begin": "[$@]\\(",
+              "end": "\\)",
+              "name": "meta.substitution.dksh",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.substitution.begin.dksh"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.substitution.end.dksh"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "name": "variable.other.dksh",
+              "match": "\\$[A-Za-z_]\\w*"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.dksh",
+          "begin": "'",
+          "end": "'"
+        }
+      ]
+    },
+    "number": {
+      "patterns": [
+        {
+          "name": "constant.numeric.float.dksh",
+          "match": "\\b\\d[\\d_]*\\.\\d[\\d_]*(?:[eE][-+]?\\d+)?\\b|\\b\\d[\\d_]*[eE][-+]?\\d+\\b"
+        },
+        {
+          "name": "constant.numeric.hex.dksh",
+          "match": "\\b0[xX][0-9a-fA-F_]+\\b"
+        },
+        {
+          "name": "constant.numeric.octal.dksh",
+          "match": "\\b0[oO][0-7_]+\\b"
+        },
+        {
+          "name": "constant.numeric.binary.dksh",
+          "match": "\\b0[bB][01_]+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.dksh",
+          "match": "\\b\\d[\\d_]*\\b"
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "constant.language.dksh",
+          "match": "\\b(false|null|true)\\b"
+        },
+        {
+          "name": "storage.modifier.dksh",
+          "match": "\\b(const|pub|var)\\b"
+        },
+        {
+          "name": "keyword.control.dksh",
+          "match": "\\b(continue|finally|orelse|return|switch|break|catch|defer|while|yield|else|for|try|if|in)\\b"
+        },
+        {
+          "name": "keyword.declaration.dksh",
+          "match": "\\b(subshell|extends|import|class|enum|as|fn)\\b"
+        },
+        {
+          "name": "keyword.declaration.dksh",
+          "match": "\\btest\\b(?=\\s+[\\\"'])"
+        }
+      ]
+    },
+    "definition": {
+      "patterns": [
+        {
+          "match": "\\b(fn)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.dksh"
+            },
+            "2": {
+              "name": "entity.name.function.dksh"
+            }
+          }
+        },
+        {
+          "match": "\\b(class|enum|extends)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.dksh"
+            },
+            "2": {
+              "name": "entity.name.type.dksh"
+            }
+          }
+        }
+      ]
+    },
+    "builtin": {
+      "patterns": [
+        {
+          "name": "support.function.library.dksh",
+          "match": "\\b(bytes|json|math|path|term|time|toml|yaml|cli|sys|xml|zsv|ui)\\.(?:composeFrames|deleteImages|drawProgress|expandPrompt|readPassword|deleteImage|hasGraphics|placeholder|clearLayer|drawStatus|isTerminal|placeImage|animation|drawLabel|dropLayer|putSprite|scriptDir|stringify|textLevel|addFrame|drawList|drawText|hostName|progress|advance|animate|confirm|drawBox|frameOf|measure|readKey|spinner|active|canvas|center|clicks|cursor|format|margin|moveTo|random|redraw|schema|screen|sprite|status|clear|floor|flush|frame|image|input|label|layer|level|lines|mouse|parse|plain|round|rowAt|short|slice|split|stats|style|write|base|caps|ceil|drag|fill|join|list|load|menu|save|size|text|type|user|view|wrap|abs|bin|box|dir|fit|hex|hit|len|max|min|now|oct|pid|put|run|at)\\b"
+        },
+        {
+          "name": "support.function.stage.dksh",
+          "match": "(?<=\\|>)\\s*\\b(enumerate|columns|compact|default|flatten|groupBy|measure|prepend|reverse|append|insert|reduce|reject|rename|schema|select|sortBy|update|count|first|lines|merge|table|where|each|from|last|list|skip|uniq|all|any|get|map|tap|zip|to)\\b"
+        },
+        {
+          "name": "entity.name.function.stage.dksh",
+          "match": "(?<=\\|>)\\s*[A-Za-z_]\\w*"
+        },
+        {
+          "name": "support.function.builtin.dksh",
+          "match": "(?<![.\\w])(CommandError|appendFile|breakpoint|isInstance|pipeStatus|shellQuote|startsWith|FileError|fromAscii|readLines|readStdin|writeFile|endsWith|nonAscii|printErr|readFile|capture|collect|indexOf|isAscii|replace|toAscii|assert|exists|insert|isFile|isLink|isUtf8|remove|status|values|Error|chars|error|float|input|isDir|lower|print|regex|sleep|split|upper|width|write|bool|exit|glob|join|keys|kill|push|trap|trim|type|cwd|int|len|map|pop|str)(?=\\()"
+        },
+        {
+          "name": "entity.name.function.call.dksh",
+          "match": "(?<![.\\w])[A-Za-z_]\\w*(?=\\()"
+        },
+        {
+          "name": "variable.language.dksh",
+          "match": "\\benv(?=\\.)"
+        }
+      ]
+    },
+    "variable": {
+      "patterns": [
+        {
+          "name": "variable.other.dksh",
+          "match": "\\$[A-Za-z_]\\w*"
+        },
+        {
+          "name": "variable.other.spread.dksh",
+          "match": "(?<=^|[\\s(\\[,])@[A-Za-z_]\\w*"
+        },
+        {
+          "begin": "[$@]\\(",
+          "end": "\\)",
+          "name": "meta.substitution.dksh",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.substitution.begin.dksh"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.substitution.end.dksh"
+            }
+          },
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        {
+          "begin": "\\$\\{",
+          "end": "\\}",
+          "name": "meta.interpolation.dksh",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.begin.dksh"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.end.dksh"
+            }
+          },
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        }
+      ]
+    },
+    "operator": {
+      "patterns": [
+        {
+          "name": "keyword.operator.pipe.dksh",
+          "match": "\\|>"
+        },
+        {
+          "name": "keyword.operator.redirect.dksh",
+          "match": "\\b\\d>>?(?:&\\d\\b)?|&>>?"
+        },
+        {
+          "name": "keyword.operator.dksh",
+          "match": "\\|\\||&&|==|!=|=~|!~|<=|>=|=>|\\.\\.\\.?|\\+\\+|--|<<<|<<=|>>=|[-+*/%&|^]=|(?<=\\s)[-+*/%&|^<>=~?:!](?=\\s)"
+        },
+        {
+          "name": "variable.parameter.option.dksh",
+          "match": "(?<=^|\\s)--?[A-Za-z][-\\w]*"
+        },
+        {
+          "name": "constant.other.job.dksh",
+          "match": "(?<=\\s)%\\d+\\b"
+        }
+      ]
+    },
+    "command": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.command.dksh",
+          "match": "(?:^\\s*|(?<=[;|&{(])\\s*)\\b(command|history|disown|source|status|ulimit|umask|which|echo|exec|exit|hash|help|jobs|kill|wait|pwd|set|bg|cd|fg)\\b(?![-\\w.]*\\s*[(=])"
+        },
+        {
+          "name": "entity.name.command.dksh",
+          "match": "^\\s*(?!(?:continue|subshell|extends|finally|import|orelse|return|switch|break|catch|class|const|defer|false|while|yield|else|enum|null|true|for|pub|try|var|as|fn|if|in|test)\\b)[A-Za-z_./~][-\\w./+~]*(?=\\s|$)(?!\\s*(?:[-+*/%&|^]?=[^=~]|\\(|:))"
+        }
+      ]
+    }
+  }
+}

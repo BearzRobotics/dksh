@@ -1,0 +1,66 @@
+{
+  "name": "dksh",
+  "displayName": "dksh",
+  "description": "The dksh shell and scripting language: highlighting, language server (errors, completion, hover, formatting) and run commands.",
+  "version": "0.7.0",
+  "publisher": "bearzrobotics",
+  "license": "GPL-2.0-or-later",
+  "repository": { "type": "git", "url": "https://github.com/BearzRobotics/dksh" },
+  "engines": { "vscode": "^1.82.0" },
+  "categories": ["Programming Languages", "Formatters", "Linters"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:dksh"],
+  "contributes": {
+    "languages": [{
+      "id": "dksh",
+      "aliases": ["dksh", "dksh script"],
+      "extensions": [".dksh"],
+      "firstLine": "^#!.*\\bdksh\\b",
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{ "language": "dksh", "scopeName": "source.dksh", "path": "./syntaxes/dksh.tmLanguage.json" }],
+    "commands": [
+      { "command": "dksh.runFile", "title": "dksh: Run This File", "icon": "$(play)" },
+      { "command": "dksh.checkFile", "title": "dksh: Check This File (dksh -n)" },
+      { "command": "dksh.openShell", "title": "dksh: Open a dksh Terminal" },
+      { "command": "dksh.restartServer", "title": "dksh: Restart the Language Server" }
+    ],
+    "menus": {
+      "editor/title/run": [{ "command": "dksh.runFile", "when": "resourceLangId == dksh" }]
+    },
+    "keybindings": [
+      { "command": "dksh.runFile", "key": "ctrl+f5", "when": "editorLangId == dksh" }
+    ],
+    "configuration": {
+      "title": "dksh",
+      "properties": {
+        "dksh.path": {
+          "type": "string", "default": "dksh", "scope": "machine-overridable",
+          "description": "The dksh program: a name found on PATH or a full path. Used for the language server, running files and the terminal."
+        },
+        "dksh.server.enabled": {
+          "type": "boolean", "default": true,
+          "description": "Run the language server (dksh --lsp). Highlighting works without it."
+        },
+        "dksh.server.trace": {
+          "type": "string", "enum": ["off", "messages", "verbose"], "default": "off",
+          "description": "Log the messages between the editor and the server in the dksh output channel."
+        },
+        "dksh.run.arguments": {
+          "type": "array", "items": { "type": "string" }, "default": [],
+          "description": "Arguments passed to the script when it is run with \"dksh: Run This File\"."
+        },
+        "dksh.run.saveFirst": {
+          "type": "boolean", "default": true,
+          "description": "Save the file before running or checking it."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[dksh]": { "editor.insertSpaces": true, "editor.tabSize": 4, "editor.defaultFormatter": "bearzrobotics.dksh" }
+    }
+  },
+  "scripts": { "package": "vsce package", "check": "node --check extension.js" },
+  "dependencies": { "vscode-languageclient": "^9.0.1" },
+  "devDependencies": { "@vscode/vsce": "^3.0.0" }
+}

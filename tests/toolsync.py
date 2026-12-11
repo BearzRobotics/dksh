@@ -187,6 +187,19 @@ with tempfile.TemporaryDirectory() as work:
     with open(os.path.join(work, "dksh-syntax.patch"), encoding="utf-8") as f:
         check("dksh-syntax.patch is made from dksh.lsh and dksh.dksh (run editors/msedit/make-patch.sh)", f.read() == read("editors/msedit/dksh-syntax.patch"), None)
 
+# ------------------------------------------------------------ VS Code and clones (TextMate grammar)
+vs = "editors/vscode/"
+check("the VS Code grammar is generated from the compiler's word lists (python3 editors/vscode/gen.py)",
+      subprocess.run([sys.executable, os.path.join(ROOT, vs, "gen.py"), "--check"]).returncode == 0, None)
+tm = read(vs + "syntaxes/dksh.tmLanguage.json")
+for w in KEYWORDS + SPECIAL + LITERALS:
+    check(f"the VS Code grammar knows the keyword {w}", has(tm, w))
+for n in COMMANDS + PLAIN_FUNCTIONS + STAGES:
+    check(f"the VS Code grammar knows {n}", has(tm, n))
+pkg = read(vs + "package.json")
+check("the VS Code extension starts the server with --lsp", '"--lsp"' in read(vs + "extension.js"), None)
+check("the VS Code extension has the version of the release", re.search(r'"version": "([^"]+)"', pkg).group(1) == re.search(r'\.version = "([^"]+)"', read("build.zig.zon")).group(1), None)
+
 # ------------------------------------------------------------ tree-sitter
 ts = "editors/tree-sitter-dksh/"
 grammar = read(ts + "grammar.js")

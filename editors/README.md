@@ -2,7 +2,8 @@
 
 `dksh --lsp` is a language server (Language Server Protocol, on standard input
 and output), built into the shell. For Vim and Neovim there are
-[syntax, indent and filetype files](vim/README.md); for Neovim's tree-sitter
+[syntax, indent and filetype files](vim/README.md); for VS Code and its open source
+clones (VSCodium, Cursor, Theia) [an extension](vscode/README.md); for Neovim's tree-sitter
 (and Helix and others) a [tree-sitter grammar with queries](tree-sitter-dksh/README.md);
 for Microsoft Edit, which has no such client, [syntax highlighting](msedit/README.md).
 
@@ -67,38 +68,15 @@ indent = { tab-width = 4, unit = "    " }
 language-servers = ["dksh"]
 ```
 
-## VS Code and others
+## VS Code, VSCodium and others
 
-Any client that can start a server on standard input and output works: the
-command is `dksh --lsp`, the language id `dksh`, the files `*.dksh`.
+The [extension in `vscode/`](vscode/README.md) gives highlighting, starts the
+server and adds "Run This File". It uses only the common extension API and a
+plain TextMate grammar, so it loads in VS Code, VSCodium, Cursor and Theia alike.
 
-VS Code needs an extension to start one. A small one is two files in a folder
-under `~/.vscode/extensions/`, followed by `npm install vscode-languageclient`
-there. `package.json`:
+Any other client that can start a server on standard input and output works too:
+the command is `dksh --lsp`, the language id `dksh`, the files `*.dksh`.
 
-```json
-{
-  "name": "dksh", "publisher": "local", "version": "0.0.1",
-  "engines": { "vscode": "^1.82.0" },
-  "main": "./extension.js",
-  "contributes": { "languages": [ { "id": "dksh", "extensions": [".dksh"], "firstLine": "^#!.*dksh" } ] },
-  "activationEvents": ["onLanguage:dksh"]
-}
-```
-
-`extension.js`:
-
-```js
-const { LanguageClient } = require("vscode-languageclient/node");
-let client;
-exports.activate = () => {
-  client = new LanguageClient("dksh", "dksh",
-    { command: "dksh", args: ["--lsp"] },
-    { documentSelector: [{ language: "dksh" }] });
-  return client.start();
-};
-exports.deactivate = () => client?.stop();
-```
-
-The server is tested by `tests/lsp.py`. These editor settings have not been
-tried in the editors themselves.
+The server is tested by `tests/lsp.py`. The extension was packaged and installed
+in VS Code, and its grammar checked with `vscode-textmate`; the Neovim and Helix
+settings have not been tried in those editors.
