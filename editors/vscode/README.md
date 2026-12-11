@@ -36,6 +36,9 @@ To try it without installing, open `editors/vscode` in the editor and press F5
 - The language server: errors with their `E0000` codes and `help:` lines,
   completion, hover, signature help, go to definition, symbols, quick fixes and
   formatting (see [what the server does](../README.md#what-the-server-does)).
+  The extension turns VS Code's word based suggestions off for dksh files, so
+  the menu holds what the server offers and not words of other open files; to
+  have them back, set `"[dksh]": {"editor.wordBasedSuggestions": "matchingDocuments"}`.
 - **Debugging** (`F5`, or **dksh: Debug This File**): `dksh --dap`, the Debug
   Adapter Protocol. Breakpoints in the gutter, with conditions and log messages
   (right click a breakpoint); function breakpoints; a stop at an error nothing

@@ -34,7 +34,7 @@ Helix: add the debugger to the `dksh` language of the [Helix](#helix) settings b
 | Feature | Notes |
 |---|---|
 | Errors and warnings | those of `dksh -n`, with their error codes and `help:` lines |
-| Completion | your names, keywords, builtins; group members after `.`; stages after `\|>`; programs on `PATH` where a command starts; files and directories after a `/` or `~/`; `env.` names; the fields of a date and the methods of a regex after `.`. None inside a comment or a plain string, but inside `${ }` |
+| Completion | what fits the place, ranked: at a line start your names, then keywords, then the built-in functions, then programs of `PATH`; where a value goes, names, `true`/`false`/`null`, functions and libraries (no keywords, no programs); after `\|>` the stages and your functions; after `.` the members of a library, the keys of a map or of the options of `cli.parse`, the fields and methods of a class instance, `self`, the members of an enum, `env`, a date or a regex; after `$` variables and the environment; after `import "` and `cd` the files and directories; after `-` the options of a command. Nothing where a new name is made (`var`, `fn`, `class`, a parameter, a loop variable, a map key), in a comment or in a plain string, but inside `${ }`. Functions insert their call with placeholders when the editor supports snippets; the documentation arrives when an item is selected (`completionItem/resolve`). At most 200 items; the list says it is incomplete and is asked again as you type |
 | Hover and signature help | from the same text as `help` |
 | Go to definition | names declared in the same file |
 | Document symbols | top-level declarations, with class and enum members |
