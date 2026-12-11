@@ -1198,6 +1198,28 @@ With no items at all the program is not run. At the end of a statement it writes
 to the terminal itself, so pagers and editors work and `> file` applies to it.
 Before another `|>`, or inside `$( )`, its output becomes items.
 
+#### Mixing `|` and `|>`
+
+`|` joins programs with bytes and `|>` passes values. They mix in one
+direction: a `|` pipeline may come first, and nothing joined by `|` may come
+after a `|>`.
+
+```text
+ls /etc | head -3 |> count()               # 3: bytes first, then values
+echo hi | cat |> map(upper)                # HI
+ls /etc |> first(2) |> tr a-z A-Z          # values first, then a program
+```
+
+- **`|` before `|>`.** The pipeline's output reaches the chain as items, one
+  per line, so use a stage that works on items (`map(upper)`, `count()`,
+  `where(...)`). A function that wants one string gets a sequence and fails:
+  `echo hi | cat |> upper()` is error E0018. To use the whole output as one
+  string, take it with `$( )`: `$(echo hi | cat) |> upper()`.
+- **`|` after `|>` is an error**, ``a `|>` chain cannot continue with `|` ``.
+  To send the values to a program, make that program the next stage with `|>`
+  (see [Giving items to a program](#giving-items-to-a-program)), as in
+  `|> tr a-z A-Z` above. Its output becomes items again before another `|>`.
+
 #### Shell state
 
 `jobs`, `history` and `which name...` give records before `|>`:
