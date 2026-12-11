@@ -2,7 +2,7 @@
   "name": "dksh",
   "displayName": "dksh",
   "description": "The dksh shell and scripting language: highlighting, language server (errors, completion, hover, formatting) and run commands.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "bearzrobotics",
   "license": "GPL-2.0-or-later",
   "repository": {

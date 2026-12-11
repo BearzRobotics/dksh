@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
+
+Debugging and tracing for people, editors and programs; Ziggy; a VS Code extension; completion in the language server. No breaking changes. The first four entries below are the features, the rest the details.
 
 - **The shipped login profile completes `PATH`.** It used to set a path only when there was none; a login that handed over just `/usr/bin:/bin` (a display manager, a console) left `/sbin`, `/usr/sbin` and `/usr/local/*` out, so `ip` or `ifconfig` could not be found. It now keeps the `PATH` it was given, in order, and adds the missing standard directories at the end, as bash's built-in default path has them. Empty entries are dropped.
 - **Ziggy**, the data language of [ziggy-lang.io](https://ziggy-lang.io): `ziggy.parse`, `ziggy.stringify(v, {structs: true})`, `ziggy.load` and `ziggy.save`, and `from("ziggy")` and `to("ziggy")` (`to("ziggy", {structs: true})`). Structs and dictionaries are maps, text is a string, an enum `.name` is the string `"name"` and a union `.name(v)` the map `{name: v}`; the document may be written without braces. Errors give line and column with a `help:` line. The reader is in dksh, follows version 0.1.0 of the language and is limited to 200 levels. What is lost on writing is in `docs/decisions/0006-ziggy.md`.

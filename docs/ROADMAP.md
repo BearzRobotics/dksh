@@ -153,3 +153,20 @@ changelog under 0.7.0.
 Left for later: the mouse in games, pixel mouse coordinates, an indeterminate
 progress widget, animation in the Tetris and Pacman effects, resending
 pictures only when a terminal loses them.
+
+## After 0.7.0 (released in 0.8.0)
+
+Asked for by the owner on 2026-12-10 and done: the debugger for programs and
+machines (`--ex`, `--json`, conditional breakpoints, `tbreak`, `until`,
+`watch`, `display`, trace points, crash dumps and `--postmortem`, `set
+follow-fork`), a Debug Adapter Protocol server (`--dap`) with an extension for
+VS Code and its open source clones (which also starts the language server),
+structured tracing (`--trace=json`, `DKSH_TRACE_FILE`), `--coverage` and
+`--profile`, Ziggy as a data format, better completion in the language server
+(programs on `PATH`, files, `env.` names), and a login profile that completes
+`PATH`. Nothing in 0.8.0 breaks a 0.7.0 script.
+
+Left for later: the debugger stopping inside `$( )`, pipelines and `&` jobs
+under DAP, data breakpoints in editors, a Ziggy schema reader, extracting the
+Ziggy parser into its own package, the Neovim and Helix settings tried in the
+editors themselves.

@@ -70,7 +70,7 @@ to `$SHELL -c`.
 ### As a Zig dependency
 
 ```
-zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.7.0/dksh-0.7.0.tar.gz
+zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.8.0/dksh-0.8.0.tar.gz
 ```
 
 ```zig
@@ -110,7 +110,9 @@ b.installArtifact(dksh.artifact("dksh"));
   comments stay as written; `--check` for CI, `--diff`; in Vim, `setlocal
   formatprg=dksh\ fmt\ -`), described in [docs/style.md](docs/style.md).
 - A built-in language server (`dksh --lsp`), Vim and Neovim syntax, indent and
-  filetype files, a tree-sitter grammar for Neovim, and highlighting for Microsoft Edit; see [editors](editors/README.md).
+  filetype files, a tree-sitter grammar for Neovim, an extension for VS Code and its
+  open source clones, a Debug Adapter Protocol server, and highlighting for
+  Microsoft Edit; see [editors](editors/README.md).
 
 ## Test
 
@@ -120,6 +122,10 @@ zig build spec                 # golden tests, help examples, documents, hints, 
 zig build cli                  # command-line option tests
 python3 tests/interactive/run.py zig-out/bin/dksh       # line editor and job control through a pty
 python3 tests/interactive/debugger.py zig-out/bin/dksh  # the debugger
+python3 tests/debug_batch.py zig-out/bin/dksh           # the debugger without a terminal (also run by zig build spec)
+python3 tests/dap.py zig-out/bin/dksh                   # the Debug Adapter Protocol server
+python3 tests/tracing.py zig-out/bin/dksh               # --trace, --coverage, --profile
+python3 tests/ziggy.py zig-out/bin/dksh                 # Ziggy: parser, writer, stages, fuzz
 python3 tests/interactive/terminal.py zig-out/bin/dksh  # term, ui, help screen, history search
 python3 tests/fuzz_parser.py zig-out/bin/dksh 2000   # parser fuzzing
 python3 tests/lsp.py zig-out/bin/dksh --fuzz 500       # language server fuzzing

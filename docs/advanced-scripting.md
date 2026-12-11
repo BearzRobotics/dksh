@@ -2289,8 +2289,12 @@ dksh --flowchart --function=clamp clamp.dksh
 **Stop and look.** `dksh --debug script.dksh` opens the debugger before the
 first statement, and `breakpoint()` stops at that line. The commands are
 gdb's and lldb's: `b`, `c`, `n`, `s`, `bt`, `p`, `info locals`, `finish`.
-The debugger needs a terminal, so it cannot run in this guide's tests; the
-[shell guide](shell.md#the-debugger) has a worked session.
+Conditions (`b total if len(numbers) == 0`), `watch`, `tbreak`, `display` and
+crash dumps (`--dump-on-error`) are there too. The debugger asks a terminal for
+its commands, so it does not run in this guide's tests; a program or a script
+can give it commands with `--ex` instead (`dksh --debug --ex 'b total' --ex c
+--ex 'p numbers' script.dksh`), and an editor drives it with `--dap`. The [shell
+guide](shell.md#the-debugger) has a worked session.
 
 ```dksh skip=terminal
 fn average(numbers) {
