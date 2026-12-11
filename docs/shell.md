@@ -445,7 +445,8 @@ everything.
 | `keyword`, `string`, `variable`, `comment` | as named | `34`, `33`, `36`, `90` |
 | `suggestion` | the history suggestion | `90` |
 | `error`, `warning`, `location` | messages | `1;31`, `1;33`, `1;34` |
-| `heading`, `directory`, `link` | tables | `1`, `1;34`, `36` |
+| `heading`, `directory`, `link` | tables: headings and row numbers, folder and link names | `1;32`, `1;34`, `36` |
+| `size`, `date`, `border` | tables: sizes, times, the box | `36`, `33`, `90` |
 
 A value is the numbers of an SGR sequence, such as `1;31` or `38;5;208`; an
 empty value means no color. Anything else is ignored, so the variable cannot
@@ -619,6 +620,20 @@ A program gets records when it has a **description**: a small JSON file that
 says which option makes the program print JSON. When you put `|>` after such a
 program, dksh runs it with that option. Without a description you get lines of
 text, one item per line.
+
+A table on the terminal is drawn in a box, with a `#` column that numbers the
+rows from 0, as `$rows[0]` would:
+
+```text
+╭───┬───────┬─────┬────────╮
+│ # │ name  │ kg  │ color  │
+├───┼───────┼─────┼────────┤
+│ 0 │ apple │ 1.5 │ red    │
+│ 1 │ plum  │ 0.2 │ purple │
+╰───┴───────┴─────┴────────╯
+```
+
+Through a pipe, into a file or inside `$( )` it is plain columns with no frame.
 
 Here is a program with a description. The program prints three fruits; with
 `--json` it prints them as JSON lines.

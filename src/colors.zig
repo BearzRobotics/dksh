@@ -30,10 +30,14 @@ pub const Item = enum {
     @"error",
     warning,
     location,
-    /// In tables: headings, and the names of folders and links.
+    /// In tables: headings and row numbers, the names of folders and links,
+    /// sizes, times, and the lines of the box.
     heading,
     directory,
     link,
+    size,
+    date,
+    border,
 
     fn usual(i: Item) []const u8 {
         return switch (i) {
@@ -47,9 +51,11 @@ pub const Item = enum {
             .@"error" => "1;31",
             .warning => "1;33",
             .location => "1;34",
-            .heading => "1",
+            .heading => "1;32",
             .directory => "1;34",
-            .link => "36",
+            .link, .size => "36",
+            .date => "33",
+            .border => "90",
         };
     }
 };

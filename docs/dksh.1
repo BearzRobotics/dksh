@@ -1324,7 +1324,7 @@ The prompt templates and the number of directories \ew keeps; see The prompt.
 Colors are disabled everywhere (the prompt line, messages, tables) if NO_COLOR is set and not empty, or if TERM is dumb; an empty NO_COLOR counts as unset. Colors in error messages are also disabled if standard error is not a terminal.
 .TP
 \fBDKSH_COLORS\fR
-Colors to use, like LS_COLORS: name=numbers items separated by colons, such as command=32:stage=35:error=1;31. Names: command, stage, missing, keyword, string, variable, comment, suggestion, error, warning, location, heading, directory, link. Only digits and ; are accepted; an empty value means no color. A value that starts with + keeps the entries already set and changes or adds the ones named (env.DKSH_COLORS = "+command=33"); any other value replaces them. NO_COLOR turns all of it off.
+Colors to use, like LS_COLORS: name=numbers items separated by colons, such as command=32:stage=35:error=1;31. Names: command, stage, missing, keyword, string, variable, comment, suggestion, error, warning, location, heading, directory, link, size, date, border. Only digits and ; are accepted; an empty value means no color. A value that starts with + keeps the entries already set and changes or adds the ones named (env.DKSH_COLORS = "+command=33"); any other value replaces them. NO_COLOR turns all of it off.
 .TP
 \fBDKSH_SYSCONFDIR\fR
 The directory of the system startup files, instead of /etc/dksh.

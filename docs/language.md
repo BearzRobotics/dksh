@@ -1247,8 +1247,8 @@ command and its output is the terminal:
 ```text
 $ ls
 name       type       size  mtime
-notes.txt  file       4.9K  2026-12-08 06:42
-src        directory   160  2026-12-07 21:03
+notes.txt  file       4.9 KB  2026-12-08 06:42
+src        directory  160 B  2026-12-07 21:03
 ```
 
 You get the program's own output instead:

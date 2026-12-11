@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Tables on a terminal are boxed**, with centered headings and a `#` column that counts rows from 0 (as `$rows[0]` does). Corners are rounded, square on the Linux console, and `+-|` without a UTF-8 locale. Pipes, files and `$( )` get the plain columns as before.
+- **More color in tables, and sizes read `862 B`, `3.3 KB`, `1.2 GB`.** Headings and row numbers are green, the box is gray, sizes cyan, times yellow; `DKSH_COLORS` gains `size`, `date` and `border`.
+- **Fixed: `ls |> grep word` failed** when `grep` was also a function or variable, and so did `x && grep --version`.
 - **Fixed: `ls --color`, `grep --version` and the like failed** with "unexpected ..., expected end of statement" when `ls` or `grep` was also a variable or function name, as the installed `dkshrc.dksh` made them. `x--` and `x++` are now steps only where the statement ends.
 - **`ll`, `la` and `l` are always defined**, and `ls` gets its color function whenever dksh has no table for it (an `ls` with `--json` but no `structured/ls.json` used to get neither).
 - **Starter user files for `/etc/skel`.** `zig build` writes `etc/skel/.config/dksh/profile.dksh` and `dkshrc.dksh`, all comments, so a new account has a place to put its settings. The system files in `/etc/dksh` still supply the defaults.

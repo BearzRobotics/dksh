@@ -33,9 +33,27 @@ pub const Options = struct {
     listing: bool = false,
     /// A listing shows the fields not among `columns` too.
     all_fields: bool = false,
+    /// The lines drawn around the cells; `none` is plain aligned columns.
+    border: Border = .none,
     /// Write here instead of standard output.
     to: ?*std.ArrayList(u8) = null,
 };
+
+/// Box drawing for a terminal: rounded corners, square ones where the font is
+/// the Linux console's, and `+-|` without UTF-8.
+pub const Border = enum { none, rounded, square, ascii };
+
+const Rule = enum { top, middle, bottom };
+
+const Lines = struct { across: []const u8, down: []const u8, top: [3][]const u8, middle: [3][]const u8, bottom: [3][]const u8 };
+
+fn lines(b: Border) Lines {
+    return switch (b) {
+        .rounded => .{ .across = "─", .down = "│", .top = .{ "╭", "┬", "╮" }, .middle = .{ "├", "┼", "┤" }, .bottom = .{ "╰", "┴", "╯" } },
+        .square => .{ .across = "─", .down = "│", .top = .{ "┌", "┬", "┐" }, .middle = .{ "├", "┼", "┤" }, .bottom = .{ "└", "┴", "┘" } },
+        .ascii, .none => .{ .across = "-", .down = "|", .top = .{ "+", "+", "+" }, .middle = .{ "+", "+", "+" }, .bottom = .{ "+", "+", "+" } },
+    };
+}
 
 pub fn terminalWidth(columns_env: []const u8) usize {
     var ws: std.posix.winsize = undefined;
@@ -84,13 +102,13 @@ fn contains(list: []const []const u8, name: []const u8) bool {
 }
 
 fn size(out: *std.ArrayList(u8), n: i64) void {
-    if (n < 1024) return out.print(mem.gpa, "{d}", .{n}) catch oom();
+    if (n < 1024) return out.print(mem.gpa, "{d} B", .{n}) catch oom();
     var x: f64 = @floatFromInt(n);
     var unit: usize = 0;
     const units = "KMGTPE";
     x /= 1024;
     while (x >= 1023.95 and unit + 1 < units.len) : (unit += 1) x /= 1024;
-    out.print(mem.gpa, "{d:.1}{c}", .{ x, units[unit] }) catch oom();
+    out.print(mem.gpa, "{d:.1} {c}B", .{ x, units[unit] }) catch oom();
 }
 
 /// The first `max` columns of `text`, with "…" when it was longer.
@@ -106,7 +124,7 @@ fn clip(text: []const u8, max: usize) []const u8 {
     return mem.print("{s}…", .{text[0..end]});
 }
 
-const Cell = struct { text: []const u8, right: bool };
+const Cell = struct { text: []const u8, right: bool, paint: ?colors.Item = null };
 
 pub const Table = struct {
     opts: Options,
@@ -119,6 +137,11 @@ pub const Table = struct {
     started: bool = false,
     listing: bool = false,
     written: usize = 0,
+    /// Width of the row numbers in a boxed table, and the next one.
+    number: usize = 0,
+    index: usize = 0,
+    closed: bool = false,
+    summing: bool = false,
 
     pub fn add(t: *Table, record: Value) void {
         if (isTotal(record) and !t.opts.listing) {
@@ -151,7 +174,9 @@ pub const Table = struct {
         }
         t.flush();
         if (t.totals.items.len > 0) {
-            if (!t.listing) {
+            if (t.boxed()) {
+                t.rule(.middle);
+            } else if (!t.listing) {
                 var total: usize = 0;
                 for (t.widths) |w| total += w + 2;
                 total -|= 2;
@@ -159,8 +184,13 @@ pub const Table = struct {
                 for (0..total) |_| append(&line, "-");
                 t.emit(&line);
             }
+            t.summing = true;
             for (t.totals.items) |r| t.row(r);
             t.totals = .empty;
+        }
+        if (t.boxed() and t.started and !t.closed) {
+            t.closed = true;
+            t.rule(.bottom);
         }
         if (t.left_out.len > 0) {
             var line: std.ArrayList(u8) = .empty;
@@ -173,6 +203,31 @@ pub const Table = struct {
             t.emit(&line);
             t.left_out = &.{};
         }
+    }
+
+    fn boxed(t: *const Table) bool {
+        return t.opts.border != .none and !t.listing;
+    }
+
+    fn rule(t: *Table, which: Rule) void {
+        const l = lines(t.opts.border);
+        const ends = switch (which) {
+            .top => l.top,
+            .middle => l.middle,
+            .bottom => l.bottom,
+        };
+        var out: std.ArrayList(u8) = .empty;
+        const paint = if (t.opts.color) on(.border) else "";
+        append(&out, paint);
+        append(&out, ends[0]);
+        for (0..t.number + 2) |_| append(&out, l.across);
+        for (t.widths) |w| {
+            append(&out, ends[1]);
+            for (0..w + 2) |_| append(&out, l.across);
+        }
+        append(&out, ends[2]);
+        if (paint.len > 0) append(&out, "\x1b[0m");
+        t.emit(&out);
     }
 
     fn emit(t: *Table, out: *std.ArrayList(u8)) void {
@@ -218,7 +273,7 @@ pub const Table = struct {
         if (t.unitOf(name)) |unit| switch (unit) {
             .bytes => if (v == .int and v.int >= 0) {
                 size(&out, v.int);
-                return .{ .text = out.items, .right = true };
+                return .{ .text = out.items, .right = true, .paint = .size };
             },
             .percent => if (v == .int or v == .float) {
                 source.printable(&out, value.toDisplayString(v), false);
@@ -233,12 +288,15 @@ pub const Table = struct {
                 };
                 if (seconds) |s| if (datetime.fromUnix(s, 0, t.opts.tz)) |d| {
                     out.print(mem.gpa, "{d:0>4}-{d:0>2}-{d:0>2} {d:0>2}:{d:0>2}", .{ d.year, d.month, d.day, d.hour, d.minute }) catch oom();
-                    return .{ .text = out.items, .right = false };
+                    return .{ .text = out.items, .right = false, .paint = .date };
                 };
             },
         };
         switch (v) {
-            .null_ => append(&out, "-"),
+            .null_ => {
+                append(&out, "-");
+                return .{ .text = out.items, .right = false, .paint = .comment };
+            },
             .str => |s| source.printable(&out, s, false),
             .map, .array, .object => {
                 var text: std.ArrayList(u8) = .empty;
@@ -278,16 +336,21 @@ pub const Table = struct {
             // Sum rows already here are measured with the rest.
             for (t.totals.items) |r| w.* = @max(w.*, width.of(t.cell(r, name, true).text));
         }
+        // A table still being fed may reach numbers wider than those seen.
+        const seen = t.rows.items.len;
+        t.number = if (seen >= sample) 5 else mem.print("{d}", .{seen -| 1}).len;
         const limit = t.opts.width orelse return;
         // A very long first column (a name) is cut rather than losing the rest.
         t.widths[0] = @min(t.widths[0], @max(30, limit / 2));
         var count = names.len;
-        var total: usize = 0;
-        for (t.widths) |w| total += w + 2;
+        // Between two columns: two blanks, or ` │ ` and the frame around all.
+        const gap: usize = if (t.opts.border == .none) 2 else 3;
+        var total: usize = if (t.opts.border == .none) 0 else t.number + 3 + 1 + 2;
+        for (t.widths) |w| total += w + gap;
         total -|= 2;
         while (total > limit and count > 3) {
             count -= 1;
-            total -= t.widths[count] + 2;
+            total -= t.widths[count] + gap;
         }
         if (total > limit) {
             t.listing = true;
@@ -302,7 +365,41 @@ pub const Table = struct {
         for (0..n) |_| out.append(mem.gpa, ' ') catch oom();
     }
 
+    /// The upright line of a boxed row.
+    fn down(t: *const Table, out: *std.ArrayList(u8)) void {
+        const paint = if (t.opts.color) on(.border) else "";
+        append(out, paint);
+        append(out, lines(t.opts.border).down);
+        if (paint.len > 0) append(out, "\x1b[0m");
+    }
+
+    /// One cell of a boxed row, with the line after it.
+    fn boxCell(t: *const Table, out: *std.ArrayList(u8), text: []const u8, w: usize, before: usize, paint: []const u8) void {
+        const spare = w -| width.of(text);
+        const left = @min(before, spare);
+        pad(out, left + 1);
+        append(out, paint);
+        append(out, text);
+        if (paint.len > 0) append(out, "\x1b[0m");
+        pad(out, spare - left + 1);
+        t.down(out);
+    }
+
     fn header(t: *Table) void {
+        if (t.boxed()) {
+            t.rule(.top);
+            var line: std.ArrayList(u8) = .empty;
+            t.down(&line);
+            const paint = if (t.opts.color) on(.heading) else "";
+            t.boxCell(&line, "#", t.number, t.number -| 1, paint);
+            for (t.names, t.widths) |name, w| {
+                const text = clip(heading(name), @max(w, 1));
+                t.boxCell(&line, text, w, (w -| width.of(text)) / 2, paint);
+            }
+            t.emit(&line);
+            t.rule(.middle);
+            return;
+        }
         var out: std.ArrayList(u8) = .empty;
         if (t.opts.color) append(&out, on(.heading));
         for (t.names, t.widths, 0..) |name, w, i| {
@@ -353,6 +450,29 @@ pub const Table = struct {
             return;
         }
         t.written += 1;
+        if (t.boxed()) {
+            t.down(&out);
+            var digits: []const u8 = "";
+            if (!t.summing) {
+                digits = mem.print("{d}", .{t.index});
+                t.index += 1;
+            }
+            t.boxCell(&out, digits, t.number, t.number -| digits.len, if (t.opts.color) on(.heading) else "");
+            for (t.names, t.widths, 0..) |name, w, i| {
+                var c = t.cell(record, name, true);
+                if (i == 0 and t.opts.width != null) c.text = clip(c.text, @max(w, 30));
+                var paint: []const u8 = "";
+                if (t.opts.color) {
+                    if (i == 0) paint = color(record);
+                    if (paint.len == 0) {
+                        if (c.paint) |item| paint = on(item);
+                    }
+                }
+                t.boxCell(&out, c.text, w, if (c.right) w -| width.of(c.text) else 0, paint);
+            }
+            t.emit(&out);
+            return;
+        }
         for (t.names, t.widths, 0..) |name, w, i| {
             if (i > 0) pad(&out, 2);
             var c = t.cell(record, name, true);
@@ -371,11 +491,11 @@ pub const Table = struct {
 test "sizes and clipping" {
     var out: std.ArrayList(u8) = .empty;
     size(&out, 1023);
-    try std.testing.expectEqualStrings("1023", out.items);
+    try std.testing.expectEqualStrings("1023 B", out.items);
     out.clearRetainingCapacity();
     size(&out, 1536);
-    try std.testing.expectEqualStrings("1.5K", out.items);
+    try std.testing.expectEqualStrings("1.5 KB", out.items);
     out.clearRetainingCapacity();
     size(&out, std.math.maxInt(i64));
-    try std.testing.expectEqualStrings("8.0E", out.items);
+    try std.testing.expectEqualStrings("8.0 EB", out.items);
 }

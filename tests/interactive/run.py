@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Interactive tests (SPEC 10): drive dksh through a pty with keystrokes."""
+import re
 import json, os, subprocess, sys, tempfile, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
@@ -19,9 +20,13 @@ def start(home, rc=None, cols=100):
     s = Session([DKSH], cwd=home, env={"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/.config",
                 "XDG_STATE_HOME": home + "/.state", "XDG_DATA_HOME": home + "/.local/share",
                 "XDG_DATA_DIRS": home + "/nodata", "NO_COLOR": "", "DKSH_TABLES": "",
-                "TERM": "xterm", "USER": "tester"}, cols=cols)
+                "TERM": "xterm", "USER": "tester", "LANG": "C.UTF-8"}, cols=cols)
     s.read(0.5); s.clear()
     return s
+
+def boxed_names(out):
+    """The heading line of a boxed table of files."""
+    return re.search(r"│ +name +│", out) is not None
 
 def run(s, keys, wait=0.7):
     s.clear(); s.send(keys); s.read(wait)
@@ -376,7 +381,7 @@ try:
     s = start(home, 'fn prompt() { return "PS> " }\nenv.PATH = env.HOME + "/bin:" + env.PATH\n')
     run(s, "env.XDG_DATA_HOME = null\r")
     out = run(s, "dkt-rows |> where(.n > 0)\r")
-    check("records are shown as a table", "name       n\na\\x1b]0;x  1\n" in out and "name_bytes" not in out, out)
+    check("records are shown as a table", "│ a\\x1b]0;x │ 1 │" in out and "name_bytes" not in out, out)
     check("a record cannot send escapes to the terminal", b"\x1b]0;" not in s.buf, s.buf)
     out = run(s, "dkt-stuck |> map(l => \"got\" + \" it\")\r")
     s.clear(); s.send("\x03"); s.read(1.0)
@@ -491,14 +496,14 @@ try:
     t = start(th, rc)
     out = run(t, "dkt-ls\r")
     check("a described program shows a table",
-          "name   size  type\nd      4.0K  directory\nf         3  file\n" in out, out)
-    check("a total row stands apart", "---\ntotal  4.0K  -\n" in out, out)
+          bool(re.search(r"│ d +│ 4.0 KB │ directory │", out) and re.search(r"│ f +│ +3 B │ file +│", out)), out)
+    check("a total row stands apart", bool(re.search(r"total +│ 4.0 KB", out)), out)
     check("a table uses color", b"\x1b[1;34md" in t.buf, t.buf)
     out = run(t, "dkt-ls -a\r")
-    check("an allowed option keeps the table", "name   size  type" in out and ran("dkt-ls")[-1] == "--json -a", (out, ran("dkt-ls")))
+    check("an allowed option keeps the table", boxed_names(out) and ran("dkt-ls")[-1] == "--json -a", (out, ran("dkt-ls")))
     out = run(t, "dkt-ls -ha --human -B 4 -a\r")
     check("dropped options keep the table and are left off",
-          "name   size  type" in out and ran("dkt-ls")[-1] == "--json -a -a", (out, ran("dkt-ls")))
+          boxed_names(out) and ran("dkt-ls")[-1] == "--json -a -a", (out, ran("dkt-ls")))
     before = len(ran("dkt-ls"))
     out = run(t, "dkt-ls -z\r")
     check("another option gives the program's text, run once",
@@ -507,7 +512,7 @@ try:
                        ("print($(dkt-ls))\r", "$()"), ("dkt-ls > out; cat out\r", "a redirection"),
                        ("if (true) { dkt-ls }\r", "a block"), ("dkt-ls && true\r", "&&")]:
         out = run(t, line)
-        check(what + " keeps the program's text", "PLAIN-TEXT" in out and "name   size" not in out, out)
+        check(what + " keeps the program's text", "PLAIN-TEXT" in out and not boxed_names(out), out)
     open(th + "/s.dksh", "w").write("dkt-ls\n")
     out = run(t, DKSH + " s.dksh\r")
     check("a script keeps the program's text", "PLAIN-TEXT" in out, out)
@@ -522,12 +527,12 @@ try:
     out = run(t, 'history |> where(.command == "dkt-text") |> map(.status)\r')
     check("the exit status of a table is the program's", "\n3\n" in out, out)
     out = run(t, "dkt-sub -a ls\r")
-    check("a list inside an object is the table", "name   size  type" in out and ran("dkt-sub")[-1] == "--json -a ls", (out, ran("dkt-sub")))
+    check("a list inside an object is the table", boxed_names(out) and ran("dkt-sub")[-1] == "--json -a ls", (out, ran("dkt-sub")))
     out = run(t, "dkt-sub find x\r")
-    check("table_operands allows names", "name   size  type" in out, (out, ran("dkt-sub")))
+    check("table_operands allows names", boxed_names(out), (out, ran("dkt-sub")))
     for line, what in [("dkt-sub ls x\r", "a name nothing allows"), ("dkt-sub ls all\r", "prompt: false")]:
         out = run(t, line)
-        check(what + " keeps the program's text", "name   size" not in out and "--json" not in ran("dkt-sub")[-1], (out, ran("dkt-sub")))
+        check(what + " keeps the program's text", not boxed_names(out) and "--json" not in ran("dkt-sub")[-1], (out, ran("dkt-sub")))
     out = run(t, "dkt-map\r")
     check("a map shape is listed", "HOME: /h\nTERM: x\n" in out, out)
     out = run(t, "dkt-slow\r", 1.0)
@@ -541,10 +546,10 @@ try:
     out = run(t, "dkt-ls\r")
     check("DKSH_TABLES=off turns tables off", "PLAIN-TEXT" in out, out)
     t.close()
-    t = start(th, rc, cols=36)
+    t = start(th, rc, cols=46)
     out = run(t, "dkt-wide\r")
     check("a narrow terminal leaves out columns and says so",
-          "name        a           b\n" in out and "not shown: c" in out, out)
+          bool(re.search(r"│ +name +│ +a +│ +b +│", out)) and "not shown: c" in out, out)
     t.close()
     t = start(th, rc, cols=20)
     out = run(t, "dkt-wide\r")

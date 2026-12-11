@@ -1752,7 +1752,8 @@ pub const Parser = struct {
             const c = if (q < p.src.len) p.src[q] else 0;
             const c1 = if (q + 1 < p.src.len) p.src[q + 1] else 0;
             assigns = (c == '=' and c1 != '=' and c1 != '~') or
-                ((c == '+' or c == '-' or c == '*' or c == '/' or c == '%') and (c1 == '=' or c1 == c)) or
+                ((c == '+' or c == '-' or c == '*' or c == '/' or c == '%') and c1 == '=') or
+                (c1 == c and (c == '+' or c == '-') and p.statementEndsAt(q + 2)) or
                 isBitAssign(p.src[q..]);
         }
         if ((statement_word and (spaced or after == '(' or after == '{')) or assigns) {
@@ -2290,10 +2291,28 @@ pub const Parser = struct {
     const Ahead = enum { no, words, name };
 
     /// Is a program written here: `rm`, `rm -f`, `apt-get`, `./tool`?
+    /// Blanks, then what can only be the argument of a command: a word, a
+    /// string or an option. Nothing an expression could go on with.
+    fn argumentFollows(p: *Parser, from: usize) bool {
+        var q = from;
+        while (q < p.src.len and (p.src[q] == ' ' or p.src[q] == '\t')) q += 1;
+        if (q == from or q >= p.src.len) return false;
+        const c = p.src[q];
+        if (c == '"' or c == '\'' or c == '$') return true;
+        // `-x` and `--long`; `-1` is left as a subtraction.
+        if (c == '-') return q + 2 < p.src.len and (std.ascii.isAlphabetic(p.src[q + 1]) or (p.src[q + 1] == '-' and std.ascii.isAlphabetic(p.src[q + 2])));
+        if (!isIdentStart(c)) return false;
+        var end = q;
+        while (end < p.src.len and isIdentChar(p.src[end])) end += 1;
+        return !isKeyword(p.src[q..end]) and !std.mem.eql(u8, p.src[q..end], "in") and !std.mem.eql(u8, p.src[q..end], "orelse");
+    }
+
     fn programAhead(p: *Parser) Ahead {
         if (p.startsWith("./") or p.startsWith("../") or p.peekc() == '/') return .words;
         const id = p.peekIdent() orelse return .no;
-        if (structured.isStage(id) or isKeyword(id) or p.isDeclared(id)) return .no;
+        if (structured.isStage(id) or isKeyword(id)) return .no;
+        // `|> grep x` runs grep even when `grep` is also a function's name.
+        if (p.isDeclared(id) and !p.argumentFollows(p.pos + id.len)) return .no;
         var i = p.pos + id.len;
         // A built-in function of that name is meant, not a program.
         const lone: Ahead = if (builtins.find(id) != null or builtins.findGroup(id) != null or builtins.renamed(id) != null or builtins.removed(id) != null) .no else .name;

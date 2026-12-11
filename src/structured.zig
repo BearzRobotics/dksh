@@ -1099,7 +1099,20 @@ pub fn terminalStyle(ip: *Interp, columns: ?[]const []const u8, units: ?[]const 
         .width = table.terminalWidth(envText(ip, "COLUMNS")),
         .color = envText(ip, "NO_COLOR").len == 0 and !std.mem.eql(u8, envText(ip, "TERM"), "dumb"),
         .tz = lib.tzOf(ip),
+        .border = border(ip),
     };
+}
+
+/// A box around a table that a person is looking at; none through a pipe.
+fn border(ip: *Interp) table.Border {
+    if (!sys.isatty(1)) return .none;
+    for ([_][]const u8{ "LC_ALL", "LC_CTYPE", "LANG" }) |name| {
+        const v = envText(ip, name);
+        if (v.len == 0) continue;
+        if (std.ascii.findIgnoreCase(v, "utf-8") == null and std.ascii.findIgnoreCase(v, "utf8") == null) return .ascii;
+        return if (std.mem.eql(u8, envText(ip, "TERM"), "linux")) .square else .rounded;
+    }
+    return .ascii;
 }
 
 /// Items shown on a terminal: records as a table, anything else a line each.

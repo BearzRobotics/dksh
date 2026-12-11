@@ -138,6 +138,11 @@ x--  # one
 for (var i = 0; i < 1; i++) { y++ }
 print(x, y)')"
 
+check "a program after |> though its name is declared" "b" "$("$d" -c 'var grep = null
+printf "a\nb\n" |> grep b')"
+
+check "--option after && on a declared name" "RAN --x" "$("$d" -c 'fn grep(...a) { print("RAN", join(a, " ")) }
+true && grep --x' 2>&1)"
 check "help is plain text through a pipe" "path.base (function)" "$("$d" -c 'help --text path.base' | head -1)"
 check "help points to man for a program" "See its manual: man ls" "$("$d" -c 'help ls' | tail -1)"
 rm -rf "$tmp"
