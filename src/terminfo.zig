@@ -347,6 +347,7 @@ fn inNetbsdDatabase(name: []const u8) ?Entry {
         buf.appendSlice(mem.gpa, chunk[0..n]) catch return null;
     }
     const found = parseNetbsd(buf.items, name) orelse return null;
+    found_in = netbsd_database;
     // The strings point into the whole file: keep copies of just these.
     var e: Entry = .{ .colors = found.colors };
     for (std.enums.values(Cap)) |cap| e.strings.set(cap, mem.dupe(found.strings.get(cap)));
@@ -380,7 +381,10 @@ fn inDirectory(directory: []const u8, name: []const u8) ?Entry {
             if (n == 0) break;
             buf.appendSlice(mem.gpa, chunk[0..n]) catch return null;
         }
-        if (parse(buf.items)) |e| return e;
+        if (parse(buf.items)) |e| {
+            found_in = path;
+            return e;
+        }
     }
     return null;
 }
@@ -414,6 +418,13 @@ fn find(name: []const u8, terminfo: []const u8, home: []const u8, dirs: []const 
 }
 
 // ======================================================= the one in use
+
+/// Where the entry in use was read from.
+var found_in: []const u8 = "";
+
+pub fn foundIn() []const u8 {
+    return found_in;
+}
 
 var loaded: ?Entry = null;
 var loaded_for: []const u8 = "";

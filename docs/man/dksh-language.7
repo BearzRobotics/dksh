@@ -5507,6 +5507,10 @@ refuses is an error. Ghostty lacks animation and relative placements; see
 \fBterm.level()\fR says whether to draw at all: \fB"graphics"\fR, \fB"screen"\fR or
 \fB"text"\fR (a pipe, a \fBdumb\fR terminal, or \fBDKSH_TERM_LEVEL=text\fR). Cursor, colors
 and keys follow the terminfo entry for \fBTERM\fR.
+\fBterm.info()\fR says which entry that is: \fBTERM\fR, the file it was read from (or
+\fB"built\-in"\fR when there is none and the usual sequences are used), the number
+of colors and the strings dksh draws with. dksh reads terminfo directories
+and, on NetBSD, \fB/usr/share/misc/terminfo.cdb\fR.
 .PP
 .RS 4
 .nf

@@ -16,6 +16,7 @@ const builtin = @import("builtin");
 const linux = @import("os.zig").linux;
 const kitty = @import("kitty_zig");
 const mem = @import("mem.zig");
+const env_source = @import("source.zig");
 const sys = @import("sys.zig");
 const value = @import("value.zig");
 const term = @import("term.zig");
@@ -63,6 +64,30 @@ pub fn termLevel(ip: *Interp, args: []const Value, span: Span) Error!Value {
     else
         "screen";
     return .{ .str = name };
+}
+
+/// What dksh knows of the terminal: `TERM`, where its description was read from ("built-in" when there is none and
+/// the usual sequences are used), the number of colors, and the strings of the description that dksh draws with.
+pub fn termInfo(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = ip;
+    _ = args;
+    _ = span;
+    const m = Value.newMap();
+    m.put("name", .{ .str = mem.dupe(env_source.envText("TERM")) });
+    const caps = Value.newMap();
+    if (terminfo.entry()) |e| {
+        m.put("source", .{ .str = mem.dupe(terminfo.foundIn()) });
+        m.put("colors", .{ .int = e.colors });
+        for (std.enums.values(terminfo.Cap)) |cap| {
+            const text = e.strings.get(cap);
+            if (text.len > 0) caps.put(@tagName(cap), .{ .str = mem.dupe(text) });
+        }
+    } else {
+        m.put("source", .{ .str = "built-in" });
+        m.put("colors", .{ .int = 0 });
+    }
+    m.put("caps", .{ .map = caps });
+    return .{ .map = m };
 }
 
 /// An id, or `{number: n}`.

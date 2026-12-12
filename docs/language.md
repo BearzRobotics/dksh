@@ -2761,6 +2761,10 @@ refuses is an error. Ghostty lacks animation and relative placements; see
 `term.level()` says whether to draw at all: `"graphics"`, `"screen"` or
 `"text"` (a pipe, a `dumb` terminal, or `DKSH_TERM_LEVEL=text`). Cursor, colors
 and keys follow the terminfo entry for `TERM`.
+`term.info()` says which entry that is: `TERM`, the file it was read from (or
+`"built-in"` when there is none and the usual sequences are used), the number
+of colors and the strings dksh draws with. dksh reads terminfo directories
+and, on NetBSD, `/usr/share/misc/terminfo.cdb`.
 
 ```dksh
 if (term.level() == "text") {

@@ -1160,6 +1160,7 @@ const group_defs = [_]GroupDef{
         native("term.mouse", 1, 1, screen.mouse),
         native("term.hasGraphics", 0, 0, graphics.hasGraphics),
         native("term.level", 0, 0, graphics.termLevel),
+        native("term.info", 0, 0, graphics.termInfo),
         native("term.image", 1, 2, graphics.image),
         native("term.placeImage", 1, 2, graphics.placeImage),
         native("term.deleteImage", 1, 1, graphics.deleteImage),

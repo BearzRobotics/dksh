@@ -1,0 +1,3 @@
+{name: "no-such-terminal", source: "built-in", colors: 0, caps: {}}
+dumb ["name", "source", "colors", "caps"] int map
+true

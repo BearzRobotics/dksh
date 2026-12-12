@@ -1,0 +1,7 @@
+# term.info() says which description of the terminal dksh uses.
+env.TERM = "no-such-terminal"
+print("${term.info()}\n")
+env.TERM = "dumb"
+var i = term.info()
+print("${i.name} ${keys(i)} ${type(i.colors)} ${type(i.caps)}\n")
+print("${i.source == "built-in" || startsWith(i.source, "/")}\n")
