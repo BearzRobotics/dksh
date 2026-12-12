@@ -159,7 +159,7 @@ dksh --tree script.dksh    draw the syntax tree as ASCII art
 dksh --help                all options
 ```
 
-Documentation: start at [docs/README.md](docs/README.md). The
+Documentation: start at [docs/README.md](docs/README.md); [docs/philosophy.md](docs/philosophy.md) says what dksh is for and what it refuses to do. The
 [shell guide](docs/shell.md) is for using dksh, the
 [language reference](docs/language.md) for writing it,
 [advanced scripting](docs/advanced-scripting.md) for larger scripts, and there

@@ -21,6 +21,7 @@ documents, in the order most people need them.
 |---|---|
 | [language.md](language.md) | the language reference, with every standard library function |
 | [grammar.ebnf](grammar.ebnf) | the exact syntax; tested against the shell |
+| [philosophy.md](philosophy.md) | why dksh is built the way it is: a shell for administrators that must work when the system does not |
 | [style.md](style.md) | the dksh style and `dksh fmt`, the formatter |
 | [PORTING.md](PORTING.md) | the platforms, and what a port to another Unix-like system touches |
 | [PACKAGING.md](PACKAGING.md) | what a package of dksh holds; which manual pages to ship |
