@@ -1,0 +1,11 @@
+S {q: 10, p: 20, r: 30}
+struct assign: S has no field `extra`
+struct read: S has no field or method `nothing`
+class assign: Kid has no field `extra`
+class read: Kid has no field or method `nothing`
+b1 set2 set
+b1  b2    k1
+b1  set2  set
+ q   p   r
+10  20  30
+20 99 false true

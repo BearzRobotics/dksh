@@ -1,0 +1,63 @@
+# What a script can see of the fields of a class or a struct. These are promises: how an
+# object stores its fields may change, these answers may not.
+
+# a struct shows its fields in the order they were declared, whatever order they were set in
+struct S {
+	q: int = 1
+	p: int = 2
+	r: int = 3
+}
+var s = S()
+s.r = 30
+s.p = 20
+s.q = 10
+print("${s}\n")
+
+# every field is declared: there is no adding one by assigning, and no reading one that is not there
+try {
+	s.extra = 1
+} catch (e) {
+	print("struct assign: ${e.message}\n")
+}
+try {
+	print("${s.nothing}\n")
+} catch (e) {
+	print("struct read: ${e.message}\n")
+}
+
+class Base {
+	var b1 = "b1"
+	var b2 = "b2"
+	fn init() { }
+}
+class Kid extends Base {
+	var k1 = "k1"
+	fn init() {
+		super.init()
+		self.k1 = "set"
+		self.b2 = "set2"
+	}
+}
+var k = Kid()
+try {
+	k.extra = 1
+} catch (e) {
+	print("class assign: ${e.message}\n")
+}
+try {
+	print("${k.nothing}\n")
+} catch (e) {
+	print("class read: ${e.message}\n")
+}
+print("${k.b1} ${k.b2} ${k.k1}\n")
+
+# the order a table (and so a pipeline) sees: the declared order, a parent's fields first
+var rows = [k]
+$rows |> table
+var srows = [s]
+$srows |> table
+
+# a struct is copied when assigned, and compares by its fields
+var t = s
+t.p = 99
+print("${s.p} ${t.p} ${s == S()} ${S() == S()}\n")

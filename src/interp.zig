@@ -560,6 +560,7 @@ pub const Interp = struct {
             if (s.kind == .fn_decl) {
                 const f = mem.gpa.create(value.Func) catch @panic("out of memory");
                 f.* = .{ .decl = s.kind.fn_decl, .env = env };
+                env.capture();
                 ip.declare(env, s.kind.fn_decl.name, .{ .func = f }, true);
             }
         }
@@ -1227,6 +1228,7 @@ pub const Interp = struct {
             }
         }
         const cls = mem.gpa.create(value.Class) catch @panic("out of memory");
+        env.capture();
         cls.* = .{ .name = c.name, .parent = parent, .fields = c.fields, .env = env, .is_error = if (parent) |p| p.is_error else false, .is_struct = c.is_struct };
         for (c.methods) |m| {
             const f = mem.gpa.create(value.Func) catch @panic("out of memory");
@@ -1512,6 +1514,7 @@ pub const Interp = struct {
             .fn_ => |d| {
                 const f = mem.gpa.create(value.Func) catch @panic("out of memory");
                 f.* = .{ .decl = d, .env = env };
+                env.capture();
                 return .{ .func = f };
             },
             .cmd_sub => |c| {
@@ -1590,9 +1593,10 @@ pub const Interp = struct {
             if (it != .int) return ip.raise(f.iter.span, "a range needs ints, got {s}", .{it.typeName()});
             if (end != .int) return ip.raise(to_expr.span, "a range needs ints, got {s}", .{end.typeName()});
             var n = it.int;
+            var scope = Env.create(env);
             while (n < end.int) : (n += 1) {
                 if (f.body.len == 0) try ip.checkInterrupt();
-                const scope = Env.create(env);
+                scope = scope.nextPass(env);
                 scope.declare(f.name, .{ .int = n }, false);
                 ip.execStmts(f.body, scope) catch |e| switch (ip.jump(e, f.label)) {
                     .stop => break,
@@ -1615,8 +1619,9 @@ pub const Interp = struct {
             },
             .array => |arr| {
                 var i: usize = 0;
+                var scope = Env.create(env);
                 while (i < arr.items.items.len) : (i += 1) {
-                    const scope = Env.create(env);
+                    scope = scope.nextPass(env);
                     scope.declare(f.name, arr.items.items[i], false);
                     ip.execStmts(f.body, scope) catch |e| switch (ip.jump(e, f.label)) {
                         .stop => break,

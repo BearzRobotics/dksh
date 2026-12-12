@@ -1214,9 +1214,16 @@ const group_defs = [_]GroupDef{
 
 var groups: [group_defs.len]?*value.Group = @splat(null);
 
+/// Where each group is in `group_defs`: a name is looked up on every `gfx.rect(...)`, `math.min(...)` and the like.
+const group_index = blk: {
+    @setEvalBranchQuota(100_000);
+    var pairs: [group_defs.len]struct { []const u8, u8 } = undefined;
+    for (group_defs, 0..) |g, i| pairs[i] = .{ g.name, @intCast(i) };
+    break :blk std.StaticStringMap(u8).initComptime(pairs);
+};
+
 pub fn isGroup(name: []const u8) bool {
-    for (group_defs) |g| if (std.mem.eql(u8, g.name, name)) return true;
-    return false;
+    return group_index.has(name);
 }
 
 pub fn groupNames() []const GroupDef {
@@ -1225,8 +1232,10 @@ pub fn groupNames() []const GroupDef {
 
 /// The built-in group called `name`, made on first use.
 pub fn findGroup(name: []const u8) ?*value.Group {
-    for (&group_defs, &groups) |*def, *slot| {
-        if (!std.mem.eql(u8, def.name, name)) continue;
+    const at = group_index.get(name) orelse return null;
+    {
+        const def = &group_defs[at];
+        const slot = &groups[at];
         if (slot.*) |g| return g;
         const g = mem.gpa.create(value.Group) catch @panic("out of memory");
         g.* = .{ .name = def.name };
@@ -1246,7 +1255,6 @@ pub fn findGroup(name: []const u8) ?*value.Group {
         slot.* = g;
         return g;
     }
-    return null;
 }
 
 /// Where a function that used to be global went.

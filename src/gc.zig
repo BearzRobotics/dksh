@@ -111,9 +111,34 @@ fn setup() void {
     inited = true;
 }
 
+/// The smallest class that holds each size up to 2048, in steps of 16: allocation looks it up.
+const quick_class = blk: {
+    @setEvalBranchQuota(100_000);
+    var t: [129]u8 = undefined;
+    for (&t, 0..) |*slot, step| {
+        var i: usize = 0;
+        while (class_sizes[i] < step * 16) i += 1;
+        slot.* = i;
+    }
+    break :blk t;
+};
+
 fn classFor(size: usize) usize {
+    if (size <= 2048) return quick_class[(size + 15) >> 4];
     for (class_sizes, 0..) |c, i| if (size <= c) return i;
     unreachable;
+}
+
+/// 2^32 / size, rounded up, for each class. With an offset inside a page (under 2^16) and
+/// a size under 2^15, `(offset * reciprocal) >> 32` is exactly `offset / size`, without a divide.
+const reciprocal = blk: {
+    var t: [class_sizes.len]u64 = undefined;
+    for (&t, class_sizes) |*r, size| r.* = ((@as(u64, 1) << 32) + size - 1) / size;
+    break :blk t;
+};
+
+inline fn slotOf(cls: usize, offset: usize) usize {
+    return (offset * reciprocal[cls]) >> 32;
 }
 
 fn pageAddr(page: usize) usize {
@@ -209,7 +234,7 @@ fn allocImpl(len: usize, alignment: Alignment) ?[*]u8 {
         free_heads[cls] = @as(*usize, @ptrFromInt(addr)).*;
         const csize = class_sizes[cls];
         const page = (addr - heap_base) >> page_shift;
-        const slot = (addr - pageAddr(page)) / csize;
+        const slot = slotOf(cls, addr - pageAddr(page));
         bitSet(&alloc_bits[page], slot);
         @memset(@as([*]u8, @ptrFromInt(addr))[0..csize], 0);
         bytes_since_gc += csize;
@@ -270,8 +295,8 @@ fn vFree(_: *anyopaque, memory: []u8, _: Alignment, _: usize) void {
     const cls = classes[page];
     const csize = class_sizes[cls];
     const off = addr - pageAddr(page);
-    if (off % csize != 0) return;
-    const slot = off / csize;
+    const slot = slotOf(cls, off);
+    if (slot * csize != off) return;
     if (!bitGet(&alloc_bits[page], slot)) return;
     bitClear(&alloc_bits[page], slot);
     @as(*usize, @ptrFromInt(addr)).* = free_heads[cls];
@@ -310,7 +335,7 @@ fn markWord(w: usize) void {
         .small => {
             const size = class_sizes[classes[page]];
             const in_page = off & (page_size - 1);
-            const slot = in_page / size;
+            const slot = slotOf(classes[page], in_page);
             if (slot >= page_size / size) return;
             if (!bitGet(&alloc_bits[page], slot)) return;
             if (bitGet(&mark_bits[page], slot)) return;
@@ -526,4 +551,22 @@ test "collector keeps reachable data and reuses garbage" {
     try std.testing.expect(collections > 0);
     for (keep.items, 0..) |s, k| try std.testing.expectEqual(@as(u8, @intCast((k * 100) % 251)), s[63]);
     try std.testing.expect(liveBytes() < 4 * 1024 * 1024);
+}
+
+test "slotOf is exact division for every class and every offset in a page" {
+    for (class_sizes, 0..) |size, cls| {
+        var off: usize = 0;
+        while (off < page_size) : (off += 1) {
+            try std.testing.expectEqual(off / size, slotOf(cls, off));
+        }
+    }
+}
+
+test "classFor picks the smallest class that holds the size" {
+    var size: usize = 1;
+    while (size <= 4096) : (size += 1) {
+        const cls = classFor(size);
+        try std.testing.expect(class_sizes[cls] >= size);
+        if (cls > 0) try std.testing.expect(class_sizes[cls - 1] < size);
+    }
 }

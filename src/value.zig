@@ -52,6 +52,9 @@ pub const Var = struct { value: Value, is_const: bool };
 pub const Env = struct {
     parent: ?*Env = null,
     len: u32 = 0,
+    /// A bit for each name declared here (see `bitOf`): a clear bit means the name is not in this scope.
+    /// The top bit is `captured`.
+    mask: u32 = 0,
     /// Used once there are more names than `small` holds.
     more: []Entry = &.{},
     index: ?*std.StringHashMapUnmanaged(u32) = null,
@@ -73,6 +76,38 @@ pub const Env = struct {
         return true;
     }
 
+    /// Which of the 32 bits of `mask` a name sets. Not a hash, only three cheap reads; two names
+    /// may share a bit, which costs a search of the scope and never a wrong answer.
+    inline fn bitOf(name: []const u8) u32 {
+        if (name.len == 0) return 1;
+        const h: u8 = name[0] +% name[name.len - 1] *% 5 +% @as(u8, @truncate(name.len)) *% 3;
+        return @as(u32, 1) << @as(u5, @truncate(h % 31));
+    }
+
+    const captured_bit: u32 = 1 << 31;
+
+    /// Something that outlives the scope (a function or class made in it) keeps this scope and its
+    /// parents: a loop must then give its next pass a new scope instead of reusing this one.
+    pub fn capture(self: *Env) void {
+        var e: ?*Env = self;
+        while (e) |cur| : (e = cur.parent) {
+            if (cur.mask & captured_bit != 0) break;
+            cur.mask |= captured_bit;
+        }
+    }
+
+    /// The scope of one pass of a loop, for the next pass: this one, emptied, when nothing holds on to
+    /// it, otherwise a new one.
+    pub fn nextPass(self: *Env, parent: *Env) *Env {
+        if (self.mask & captured_bit != 0) return create(parent);
+        for (self.entries()) |*e| e.* = .{ .name = "", .slot = .{ .value = .null_, .is_const = false } };
+        self.len = 0;
+        self.mask = 0;
+        self.index = null;
+        self.more = &.{};
+        return self;
+    }
+
     pub fn create(parent: ?*Env) *Env {
         const e = mem.gpa.create(Env) catch @panic("out of memory");
         e.* = .{ .parent = parent };
@@ -86,6 +121,11 @@ pub const Env = struct {
 
     /// The variable called `name` in this scope only.
     pub fn local(self: *Env, name: []const u8) ?*Var {
+        if (self.mask & bitOf(name) == 0) return null;
+        return self.search(name);
+    }
+
+    fn search(self: *Env, name: []const u8) ?*Var {
         if (self.index) |index| {
             const i = index.get(name) orelse return null;
             return &self.more[i].slot;
@@ -111,6 +151,7 @@ pub const Env = struct {
         }
         const i = self.len;
         self.len += 1;
+        self.mask |= bitOf(name);
         self.entries()[i] = .{ .name = name, .slot = .{ .value = v, .is_const = is_const } };
         if (self.index) |index| {
             index.put(mem.gpa, name, i) catch @panic("out of memory");
@@ -123,9 +164,12 @@ pub const Env = struct {
     }
 
     pub fn lookup(self: *Env, name: []const u8) ?*Var {
+        const bit = bitOf(name);
         var e: ?*Env = self;
         while (e) |cur| : (e = cur.parent) {
-            if (cur.local(name)) |v| return v;
+            if (cur.mask & bit != 0) {
+                if (cur.search(name)) |v| return v;
+            }
         }
         return null;
     }
