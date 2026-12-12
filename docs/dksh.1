@@ -1021,7 +1021,7 @@ Run a command and return a map with out, err and status. A failure is not an err
 \fBkill(pid, sig = "TERM"), sleep(seconds), trap(sig, fn)\fR
 Signals and waiting.
 .TP
-\fBsys.hostName(), sys.pid(), sys.user(), sys.scriptDir()\fR
+\fBsys.hostName(), sys.pid(), sys.user(), sys.uid(), sys.isRoot(), sys.scriptDir()\fR
 Host name; process id; map with name, uid, gid, home and groups; directory of the file the call is in (null for \-c and the prompt).
 .TP
 \fBterm.expandPrompt(template)\fR

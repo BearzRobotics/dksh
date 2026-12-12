@@ -758,7 +758,7 @@ name hides it (`-n` warns).
 | `zsv` | `parse`, `stringify`, `load`, `save`, `schema`: format version 0 |
 | `time` | `now`, `at`, `parse`, `format`, `measure` |
 | `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin` |
-| `sys` | `hostName`, `pid`, `user`, `scriptDir` |
+| `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir` |
 | `cli` | `parse` |
 | `testing` | `passed`, `failed`, `note`, `warn`, `section` |
 | `bytes` | `len`, `slice` |

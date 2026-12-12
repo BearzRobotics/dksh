@@ -8,7 +8,7 @@
 fn prompt() {
 	# USER is not always set (su without -, a bare environment): ask the system.
 	const user = env.USER != null && env.USER != "" ? env.USER : sys.user().name
-	const sign = sys.user().uid == 0 ? "#" : ">"
+	const sign = sys.isRoot() ? "#" : ">"
 	const host = sys.hostName()
 	const dir = path.short(cwd())
 	if ((env.NO_COLOR != null && env.NO_COLOR != "") || env.TERM == "dumb") {

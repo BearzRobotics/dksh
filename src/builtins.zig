@@ -1067,6 +1067,8 @@ const group_defs = [_]GroupDef{
         native("sys.hostName", 0, 0, nHostName),
         native("sys.pid", 0, 0, nPid),
         native("sys.user", 0, 0, lib.user),
+        native("sys.uid", 0, 0, lib.sysUid),
+        native("sys.isRoot", 0, 0, lib.isRoot),
         native("sys.scriptDir", 0, 0, lib.scriptDir),
     } },
     .{ .name = "bytes", .members = &.{

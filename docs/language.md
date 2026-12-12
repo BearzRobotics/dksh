@@ -2375,10 +2375,12 @@ The programs `test` and `[` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
 | `status(cmd)`, `capture(cmd)` | (special forms) run a command; see Capturing output and status |
 | `sys.hostName()`, `sys.pid()` | host name, process id of the shell |
 | `sys.user()` | map with `name`, `uid`, `gid`, `home` and `groups` (names) |
+| `sys.uid()`, `sys.isRoot()` | the user id of the process; whether it is 0 (root, or a program started with `sudo`) |
 | `sys.scriptDir()` | absolute directory of the file the call is written in; `null` at the prompt and in `-c` |
 
 ```dksh
 if ("sudo" in sys.user().groups) { print("may use sudo\n") }
+if (!sys.isRoot()) { printErr("run this with sudo\n") }
 var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the script
 ```
 

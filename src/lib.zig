@@ -300,6 +300,22 @@ pub fn user(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 /// The directory of the file this call is written in; null at the prompt and
 /// in `-c`.
+/// sys.uid(): the user id of the process.
+pub fn sysUid(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = ip;
+    _ = args;
+    _ = span;
+    return .{ .int = sys.getuid() };
+}
+
+/// sys.isRoot(): is the process running as root (user id 0).
+pub fn isRoot(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = ip;
+    _ = args;
+    _ = span;
+    return .{ .bool_ = sys.getuid() == 0 };
+}
+
 pub fn scriptDir(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = ip;
     _ = args;
