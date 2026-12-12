@@ -30,6 +30,9 @@ the source and listed by `tests/docs.py`.
 - [Exit statuses](#exit-statuses)
 - [Using dksh as your login shell](#using-dksh-as-your-login-shell)
 - [Coming from bash](#coming-from-bash)
+- [Coming from zsh](#coming-from-zsh)
+- [Coming from fish](#coming-from-fish)
+- [Coming from nushell or PowerShell](#coming-from-nushell-or-powershell)
 - [Coming from Python](#coming-from-python)
 - [Troubleshooting](#troubleshooting)
 
@@ -1854,6 +1857,8 @@ login shell is (see [Shebang](#shebang)).
 
 ## Coming from bash
 
+`help coming` in the shell starts these pages: `help bash`, `help zsh`, `help fish` and `help nushell`.
+
 A bash habit typed at the prompt usually gets a `help:` line with the dksh way,
 so this table is mostly for reading ahead.
 
@@ -1901,6 +1906,88 @@ Not supported (and not planned): POSIX `sh`/bash syntax of any kind,
 here-documents, `eval`, aliases, brace expansion,
 process substitution (`<(cmd)`), `>&2`-style descriptor duplication other than
 `2>&1`.
+
+## Coming from zsh
+
+Most of what zsh and bash share is in [Coming from bash](#coming-from-bash). What is particular to zsh:
+
+| zsh | dksh |
+|---|---|
+| `arrays count from 1: a[1]` | `arrays count from 0: a[0]` |
+| `setopt, unsetopt` | `no options: dksh has one behavior` |
+| `print -r -- text` | `print("text\n")` |
+| `typeset x=5, local x=5` | `var x = 5 (inside a function it is local)` |
+| `typeset -A m; m[k]=v` | `var m = {k: v}` |
+| `${(f)$(cmd)}` | `@(cmd), the lines of the output` |
+| `${(s:,:)s}` | `s.split(",") is split(s, ",")` |
+| `$path (an array)` | `env.PATH is one string: split(env.PATH, ":")` |
+| `*(.), *(/) glob qualifiers` | `glob("*") and then isFile(f), isDir(f), or path.type(f)` |
+| `**/*.zig` | `glob does not recurse: @(find . -name '*.zig')` |
+| `PROMPT, RPROMPT` | `fn prompt() in dkshrc.dksh returns the prompt` |
+| `compinit, compdef` | `completion is built in; there is no setup` |
+| `syntax highlighting and autosuggestions plugins` | `built in` |
+
+A variable is never word-split, as in zsh. A pattern such as `*.txt` is expanded only where you write `glob("*.txt")` or give it to a command that globs.
+
+## Coming from fish
+
+Like fish, dksh never splits a variable on spaces, and has syntax highlighting and history suggestions built in. The habits:
+
+| fish | dksh |
+|---|---|
+| `set x 5` | `var x = 5` |
+| `set -x X 1` | `env.X = "1"` |
+| `set -e X` | `env.X = null` |
+| `set x (cmd)` | `var x = $(cmd)` |
+| `$argv` | `args` |
+| `$status` | `status` |
+| `function f; ...; end` | `fn f(a) { ... }` |
+| `alias ll 'ls -l'` | `fn ll(...args) { ls -l @args }` |
+| `abbr -a gco 'git checkout'` | `fn gco(...args) { git checkout @args }` |
+| `if test -f x; ...; end` | `if (isFile("x")) { ... }` |
+| `cmd1; and cmd2` | `cmd1 && cmd2` |
+| `cmd1; or cmd2` | `cmd1 \|\| cmd2` |
+| `for i in (seq 3)` | `for (i in 1..4) { ... }, the end is not included` |
+| `string upper $s` | `upper(s)` |
+| `string split , $s` | `split(s, ",")` |
+| `string match -r '^a' $s` | `s =~ '^a'` |
+| `math 1 + 2` | `1 + 2, in an expression` |
+| `$PATH (a list)` | `env.PATH is one string: split(env.PATH, ":")` |
+| `set -U (universal variables)` | `none: put the setting in dkshrc.dksh, or in dksh config` |
+| `fish_prompt` | `fn prompt()` |
+
+The syntax is not fish's: an expression is in parentheses and blocks use braces, not `end`.
+
+## Coming from nushell or PowerShell
+
+Like nushell and PowerShell, dksh passes records between stages and prints a table at the prompt. The difference is that a plain `|` is still bytes, as in every Unix shell: values flow only after `|>`. A program gives records when it has a description file (`help descriptions`), such as `ls` from util-core; otherwise `|>` gets its lines.
+
+| nushell / PowerShell | dksh |
+|---|---|
+| `ls \| where size > 1mb` | `ls \|> where(.size > 1000000)` |
+| `get name` | `get(.name)` |
+| `select name size` | `select(.name, .size)` |
+| `sort-by size \| reverse` | `sortBy(.size) \|> reverse` |
+| `first 3, last 3` | `first(3), last(3)` |
+| `length` | `count` |
+| `each {\|r\| $r.name }` | `map(r => r.name), or each` |
+| `reduce {\|it, acc\| $acc + $it.size }` | `reduce((acc, r) => acc + r.size, 0)` |
+| `group-by kind` | `groupBy(.kind)` |
+| `open f.json` | `json.load("f.json")` |
+| `from json, to json` | `from("json"), to("json")` |
+| `let x = 5, let mut x = 5` | `const x = 5, var x = 5` |
+| `$env.HOME` | `env.HOME` |
+| `$"hello ($name)"` | `"hello ${name}"` |
+| `if $x > 1 { } else { }` | `if (x > 1) { } else { }` |
+| `def f [a] { }` | `fn f(a) { }` |
+| `str upcase` | `upper(s)` |
+| `into int` | `int(s)` |
+| `Get-ChildItem \| Where-Object` | `ls \|> where(...)` |
+| `Select-Object, Sort-Object` | `select, sortBy` |
+| `ForEach-Object { $_ }` | `map(x => x)` |
+| `$env:HOME` | `env.HOME` |
+
+In the stages, `.field` means a field of the current item. Strings have no methods: `upper(s)`, not `s.to_upper()`. Errors are caught with `try` and `catch (e)`.
 
 ## Coming from Python
 
