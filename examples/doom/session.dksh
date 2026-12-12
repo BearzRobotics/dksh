@@ -27,7 +27,7 @@ pub fn map() { return mapName }
 pub fn open(wadArg, mapArg, width, at) {
 	openArgs = [wadArg, mapArg, width, at]
 	menuOn = false
-	var w = wad.open(wad.find(wadArg))
+	var w = wad.open(wad.locate(wadArg))
 	mapName = mapArg != "" ? upper(mapArg) : wad.maps(w)[0]
 	var L = level.load(w, mapName)
 	T = tex.load(w)

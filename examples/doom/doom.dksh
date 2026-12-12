@@ -28,7 +28,7 @@ const opts = cli.parse({
 
 # ------------------------------------------------------------ loading
 
-const wadFile = wad.find(len(opts.args) > 0 ? opts.args[0] : "")
+const wadFile = wad.locate(len(opts.args) > 0 ? opts.args[0] : "")
 if (opts.list) {
 	for (m in wad.maps(wad.open(wadFile))) { print("${m}\n") }
 	exit(0)

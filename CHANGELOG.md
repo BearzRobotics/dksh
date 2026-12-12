@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Faster.** Variable lookup skips scopes that cannot hold the name, a loop reuses the scope of its passes unless a function or class made in it still holds it, group names are looked up in a table, and the memory allocator finds its size class and slot without searching or dividing. About 18% less time on the Doom renderer and 25% fewer cycles over a mix of loops, lists, maps, methods and drawing (measured on an Intel N95). `tests/spec/loop_scope_reuse.dksh` keeps closures made in a loop honest; `tests/spec/object_fields.dksh` pins what a script can see of the fields of a class or a struct (declared fields only, declared order, a parent's fields first).
+- The tree-sitter grammar accepts a call on an indexed value, `fs[0]()`.
+- Doom: when its standard places have no WAD, the search of the home directory works (the module's own `find` function was shadowing the program).
 - **Doom, in dksh** (`examples/doom/`). A walk through the real levels of a Doom WAD you own, read in place: a BSP software renderer with textured walls, floors and ceilings, sky, lighting and sprites; collision, doors, pickups, a pistol, the status bar and sound effects (played by `aplay`, `paplay` or `pw-play`). `doom.dksh` draws in the terminal (Kitty graphics, half blocks or text); `doom-ffi.dksh` shows it in an SDL2 window through `ffi`, with real key-down and key-up events. `tests/doom.sh` plays its rules without a terminal (it skips without a WAD). `Esc` opens the menu, as in the game (resume, restart the level, quit). No moving monsters, lifts, teleporters or music.
 - **`~+` and `~-` are an error** that names `cwd()` and `env.OLDPWD`. They used to read as the home directory followed by `+` or `-`, a wrong path with no message.
 - **JSON and bad UTF-8.** `json.stringify` writes a byte that is not valid UTF-8 as U+FFFD (it used to write the byte, which is not JSON), and `json.parse` refuses such input, as `yaml.parse` and `toml.parse` already did.

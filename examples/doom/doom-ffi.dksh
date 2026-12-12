@@ -40,7 +40,7 @@ const HELD = {
 	"7": "right", "79": "right", "20": "strafeleft", "8": "straferight",
 }
 
-const wadFile = wad.find(len(opts.args) > 0 ? opts.args[0] : "")
+const wadFile = wad.locate(len(opts.args) > 0 ? opts.args[0] : "")
 if (opts.selftest) {
 	env.SDL_VIDEODRIVER = "dummy"
 } else if (env.SDL_VIDEODRIVER == null && env.DISPLAY == null && env.WAYLAND_DISPLAY == null) {

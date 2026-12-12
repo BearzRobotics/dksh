@@ -26,7 +26,7 @@ pub class Wad {
 
 # Where a WAD may be: the argument, the Steam libraries, the usual game folders,
 # the current directory, and as a last resort a search of the home directory.
-pub fn find(wanted) {
+pub fn locate(wanted) {
 	if (wanted != "") {
 		if (!isFile(wanted)) { error("no such file: ${wanted}") }
 		return wanted
@@ -57,7 +57,7 @@ pub fn find(wanted) {
 			if (isFile("${d}/${name}")) { return "${d}/${name}" }
 		}
 	}
-	var found = @(find ${home} /usr/share /opt -maxdepth 8 -iname "doom*.wad" -type f 2>/dev/null)
+	var found = @(sh -c 'find "$1" /usr/share /opt -maxdepth 8 -iname "doom*.wad" -type f 2>/dev/null; true' sh ${home})
 	if (len(found) > 0) { return found[0] }
 	error("no Doom WAD found; give its path: dksh doom.dksh /path/to/DOOM.WAD")
 }
