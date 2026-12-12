@@ -134,6 +134,10 @@ The system startup files' directory, instead of \fB/etc/dksh\fR.
 \fBDKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL\fR
 As described above.
 .TP
+\fBDKSH_LOG_LEVEL\fR
+\fBdebug\fR, \fBinfo\fR, \fBwarn\fR, \fBerror\fR or \fBoff\fR: the level of a script's \fBlog\fR
+lines until it sets another (default \fBinfo\fR).
+.TP
 \fBDKSH_UPDATE\fR
 For testing: when not empty, \fBtesting.snapshot\fR replaces a snapshot whose text
 differs. See \fBdksh\fR(1).

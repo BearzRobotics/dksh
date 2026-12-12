@@ -5042,6 +5042,20 @@ T}	T{
 .ad l
 run \fBfn()\fR and return the seconds it took, a float
 T}
+T{
+.ad l
+\fBtime.duration(text)\fR
+T}	T{
+.ad l
+seconds, as a float, for \fB"1h30m"\fR, \fB"90s"\fR, \fB"2d"\fR, \fB"1.5h"\fR, \fB"250ms"\fR, \fB"1d2h"\fR; units \fBns us ms s m h d w\fR; text that is not a duration is an error
+T}
+T{
+.ad l
+\fBtime.since(t)\fR
+T}	T{
+.ad l
+seconds from a datetime, or from seconds since 1970, to now
+T}
 .TE
 .PP
 Fields: \fByear month day hour minute second nanosecond offset\fR (minutes),
@@ -5408,6 +5422,209 @@ zsv.save("data.zsv", readFile("data.csv") |> from("csv"), {detect: true, md5: tr
 .PP
 An edit by hand can leave a partition map or checksum wrong: load with \fBcheck\fR
 to find out, and \fBzsv.save\fR the records again to rebuild them.
+.SS "Waiting, trying again and time limits"
+.PP
+Three global functions for scripts that run unattended. Each takes a function.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBretry(times, fn, {delay: 0, backoff: 1})\fR
+T}	T{
+.ad l
+call \fBfn\fR until it returns without an error, at most \fBtimes\fR calls; gives what it returned, and raises the last error when all of them failed. After a failure it waits \fBdelay\fR seconds; the wait is multiplied by \fBbackoff\fR each time. \fBexit\fR, Ctrl\-C and a \fBtimeout\fR that ran out are not tried again
+T}
+T{
+.ad l
+\fBwaitFor(fn, seconds, interval = 0.5)\fR
+T}	T{
+.ad l
+call \fBfn\fR (it must return true or false) every \fBinterval\fR seconds; \fBtrue\fR as soon as it says so, \fBfalse\fR when \fBseconds\fR have passed
+T}
+T{
+.ad l
+\fBtimeout(seconds, fn)\fR
+T}	T{
+.ad l
+call \fBfn\fR; when it takes longer, raise \fBtimed out after N seconds\fR (an error that \fBtry\fR catches)
+T}
+.TE
+.PP
+\fBtimeout\fR is checked between statements, while \fBsleep\fR waits and while a
+program runs. A program that \fBfn\fR started gets SIGTERM, and SIGKILL two seconds
+later when it is still there, so a hung \fBcurl\fR does not keep the script
+waiting. A loop whose body is empty has no statement to stop at. Limits nest, up to
+eight deep.
+.PP
+.RS 4
+.nf
+var tries = 0
+var port = retry(4, fn() {
+	tries += 1
+	if (tries < 3) { error("not ready") }
+	return 8080
+})
+print("${port} after ${tries} tries\en")
+try {
+	timeout(0.1, fn() { sleep(5) })
+} catch (e) {
+	print("${e.message}\en")
+}
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+8080 after 3 tries
+timed out after 0.1 seconds
+.fi
+.RE
+.SS "Checksums: hash"
+.PP
+\fBhash.sha256(text)\fR and \fBhash.sha256File(path)\fR give the SHA\-256 as 64
+lowercase hexadecimal digits; the file is read in pieces. Only sha256 is
+there: \fBsha256sum\fR is one command away for the rest.
+.PP
+.RS 4
+.nf
+print("${hash.sha256("abc")}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+.fi
+.RE
+.SS "Logging: log"
+.PP
+For scripts that run from cron or a service unit: levelled lines that say what
+the script is doing, on standard error, so standard output stays for the
+result.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBlog.debug(msg...)\fR, \fBlog.info(msg...)\fR, \fBlog.warn(msg...)\fR, \fBlog.error(msg...)\fR
+T}	T{
+.ad l
+write \fBLEVEL: msg\fR to standard error; several arguments are joined with spaces, as \fBprint\fR does; nothing when the level is below the current one
+T}
+T{
+.ad l
+\fBlog.fatal(msg...)\fR
+T}	T{
+.ad l
+write \fBFATAL: msg\fR, even when the level is \fBoff\fR, then end the script with status 1, as \fBexit(1)\fR does
+T}
+T{
+.ad l
+\fBlog.setup(options = {})\fR
+T}	T{
+.ad l
+change the options given: \fBlevel\fR, \fBtimestamps\fR, \fBname\fR, \fBfile\fR, \fBjournal\fR (below); an unknown option is an error
+T}
+T{
+.ad l
+\fBlog.level()\fR, \fBlog.level(name)\fR
+T}	T{
+.ad l
+the current level's name, or set it
+T}
+.TE
+.PP
+The levels are \fBdebug\fR, \fBinfo\fR (the default), \fBwarn\fR, \fBerror\fR and \fBoff\fR. The
+environment variable \fBDKSH_LOG_LEVEL\fR sets the level before the script says
+anything; \fBlog.setup\fR or \fBlog.level\fR overrides it. The label is colored (gray,
+cyan, yellow, red, bold red for fatal) only when standard error is a terminal,
+\fBNO_COLOR\fR is empty and \fBTERM\fR is not \fBdumb\fR.
+.PP
+.TS
+allbox;
+lw(16n) lx.
+T{
+.ad l
+\fBOption\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBlevel\fR
+T}	T{
+.ad l
+one of the five levels
+T}
+T{
+.ad l
+\fBtimestamps\fR
+T}	T{
+.ad l
+\fBtrue\fR: lines on the screen start with the time, \fB2026\-12\-11T19:30:00\-05:00 WARN: msg\fR
+T}
+T{
+.ad l
+\fBname\fR
+T}	T{
+.ad l
+what the journal files the lines under (default \fBdksh\fR)
+T}
+T{
+.ad l
+\fBfile\fR
+T}	T{
+.ad l
+a path: every line that passes the level is appended there, without color and always with the timestamp. A path that cannot be written is an error at once
+T}
+T{
+.ad l
+\fBjournal\fR
+T}	T{
+.ad l
+\fBtrue\fR: also run \fBlogger \-t NAME \-p user.LEVEL \-\- msg\fR for each line. Skipped silently when \fBlogger\fR is not on \fBPATH\fR; it never fails the script
+T}
+.TE
+.PP
+.RS 4
+.nf
+log.setup({level: "warn"})
+log.info("not shown")
+log.warn("disk is", "90% full")
+print("${log.level()}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+WARN: disk is 90% full
+warn
+.fi
+.RE
 .SS "Checks and report lines for tests: testing"
 .PP
 The group is for the \fBtest\fR blocks that \fBdksh \-\-test\fR runs (see
@@ -5510,10 +5727,10 @@ run \fBfn\fR collecting garbage every \fBn\fR allocations; returns what \fBfn\fR
 T}
 T{
 .ad l
-\fBtesting.passed(msg)\fR, \fBtesting.failed(msg)\fR, \fBtesting.note(msg)\fR, \fBtesting.warn(msg)\fR, \fBtesting.section(title)\fR
+\fBtesting.passed(msg)\fR, \fBtesting.failed(msg)\fR, \fBtesting.section(title)\fR
 T}	T{
 .ad l
-print \fBPASSED: msg\fR, \fBFAILED: msg\fR, \fBNOTE: msg\fR, \fBWARN: msg\fR or \fB== title ==\fR on standard output
+print \fBPASSED: msg\fR, \fBFAILED: msg\fR or \fB== title ==\fR on standard output
 T}
 .TE
 .PP
@@ -5539,9 +5756,9 @@ null
 .fi
 .RE
 .PP
-\fBReport lines.\fR The five report functions print one line on standard output.
+\fBReport lines.\fR The three report functions print one line on standard output.
 Several arguments are joined with spaces, as \fBprint\fR does. The labels are
-colored (green, red, gray, yellow, and the heading bold) only when standard
+colored (green and red, and the heading bold) only when standard
 output is a terminal, \fBNO_COLOR\fR is empty and \fBTERM\fR is not \fBdumb\fR; otherwise
 the lines are plain. \fBdksh \-\-test\fR colors its own \fBok\fR, \fBFAIL\fR and \fBskip\fR
 lines the same way.
@@ -5550,7 +5767,7 @@ lines the same way.
 .nf
 testing.section("parsing")
 testing.passed("parser works")
-testing.warn("slow on", "this machine")
+testing.failed("lexer", "broke", 3)
 .fi
 .RE
 .PP
@@ -5560,7 +5777,7 @@ Output:
 .nf
 == parsing ==
 PASSED: parser works
-WARN: slow on this machine
+FAILED: lexer broke 3
 .fi
 .RE
 .PP

@@ -1061,6 +1061,9 @@ Text by strftime conversions.
 .TP
 \fBtime.measure(fn)\fR
 Seconds fn() takes.
+.TP
+\fBtime.duration(text), time.since(t)\fR
+Seconds for text such as 1h30m or 250ms; seconds from a datetime (or seconds since 1970) to now.
 .PP
 Fields: year month day hour minute second nanosecond offset weekday unix. Datetimes compare, subtract to seconds, and move by adding or subtracting seconds (a date by whole days only).
 .SS JSON, TOML, YAML and XML
@@ -1398,6 +1401,9 @@ Set by the startup files that come with dksh (vi, and \-R so that less shows col
 .TP
 \fBTERMINFO, TERMINFO_DIRS\fR
 Where to look for terminfo entries, before the system's folders; ~/.terminfo is searched too.
+.TP
+\fBDKSH_LOG_LEVEL\fR
+debug, info, warn, error or off: the first level of the log group, until a script sets another.
 .TP
 \fBDKSH_GC_STRESS, DKSH_FMT_UNCHECKED\fR
 For testing: run the garbage collector every N allocations; make dksh fmt skip its own check of the result.

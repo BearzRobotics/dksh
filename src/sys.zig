@@ -7,6 +7,7 @@
 const std = @import("std");
 const linux = std.os.linux;
 const signals = @import("signals.zig");
+const deadline = @import("deadline.zig");
 
 pub const fd_t = linux.fd_t;
 pub const pid_t = linux.pid_t;
@@ -99,6 +100,7 @@ pub fn read(fd: fd_t, buf: []u8) Error!usize {
     while (true) {
         const rc = linux.read(fd, buf.ptr, buf.len);
         if (linux.errno(rc) == .INTR) {
+            deadline.service();
             if (fd == 0 and interrupt_reads and signals.interruptPending()) return error.SysError;
             continue;
         }
@@ -177,7 +179,10 @@ pub fn waitpidOrInterrupt(pid: pid_t, flags: u32) Error!?WaitResult {
         if (interrupt_reads and signals.interruptPending()) return null;
         var st: i32 = 0;
         const rc = linux.waitpid(pid, &st, flags);
-        if (linux.errno(rc) == .INTR) continue;
+        if (linux.errno(rc) == .INTR) {
+            deadline.service();
+            continue;
+        }
         const r = try check(rc);
         return .{ .pid = @intCast(r), .status = @bitCast(st) };
     }
@@ -188,7 +193,10 @@ pub fn waitpid(pid: pid_t, flags: u32) Error!WaitResult {
     while (true) {
         var st: i32 = 0;
         const rc = linux.waitpid(pid, &st, flags);
-        if (linux.errno(rc) == .INTR) continue;
+        if (linux.errno(rc) == .INTR) {
+            deadline.service();
+            continue;
+        }
         const r = try check(rc);
         return .{ .pid = @intCast(r), .status = @bitCast(st) };
     }

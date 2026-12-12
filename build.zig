@@ -115,6 +115,9 @@ pub fn build(b: *std.Build) void {
     // The `testing` group and the options of `dksh --test`.
     const testing_tests = b.addSystemCommand(&.{"tests/testing.py"});
     testing_tests.addArtifactArg(exe);
+    // The `log` group, retry, waitFor, timeout, time.duration and `hash`.
+    const glue_tests = b.addSystemCommand(&.{"tests/glue.py"});
+    glue_tests.addArtifactArg(exe);
     // Flowcharts: the drawing, the graph and real runs must agree.
     const flow_tests = b.addSystemCommand(&.{"tests/flowchart.py"});
     flow_tests.addArtifactArg(exe);
@@ -165,6 +168,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&ghostty_tests.step);
     spec_step.dependOn(&template_tests.step);
     spec_step.dependOn(&testing_tests.step);
+    spec_step.dependOn(&glue_tests.step);
     spec_step.dependOn(&spec.step);
     spec_step.dependOn(&examples.step);
     spec_step.dependOn(&hint_tests.step);

@@ -1,5 +1,3 @@
 == parsing ==
 PASSED: parser works
 FAILED: lexer broke 3
-NOTE: uses the sample file
-WARN: slow

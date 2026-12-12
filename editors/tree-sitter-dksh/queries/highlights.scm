@@ -75,9 +75,9 @@
     "chars" "collect" "cwd" "endsWith" "error" "exists" "exit" "float" "fromAscii" "glob"
     "indexOf" "input" "insert" "int" "isAscii" "isDir" "isFile" "isInstance" "isLink" "isUtf8"
     "join" "keys" "kill" "len" "lower" "map" "nonAscii" "pipeStatus" "pop" "print" "printErr"
-    "push" "readFile" "readLines" "readStdin" "regex" "remove" "replace" "shellQuote" "sleep"
-    "split" "startsWith" "str" "toAscii" "trap" "trim" "type" "upper" "values" "width"
-    "writeFile"))
+    "push" "readFile" "readLines" "readStdin" "regex" "remove" "replace" "retry" "shellQuote"
+    "sleep" "split" "startsWith" "str" "timeout" "toAscii" "trap" "trim" "type" "upper" "values"
+    "waitFor" "width" "writeFile"))
 ; END functions
 
 ; BEGIN commands
@@ -90,8 +90,8 @@
 ; BEGIN groups
 (member_expression object: (identifier) @module.builtin
   (#any-of? @module.builtin
-    "bytes" "cli" "json" "math" "path" "sys" "term" "testing" "time" "toml" "ui" "xml" "yaml"
-    "ziggy" "zsv"))
+    "bytes" "cli" "hash" "json" "log" "math" "path" "sys" "term" "testing" "time" "toml" "ui"
+    "xml" "yaml" "ziggy" "zsv"))
 ; END groups
 
 ; ---- operators and punctuation

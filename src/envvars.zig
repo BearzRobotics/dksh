@@ -24,6 +24,7 @@ pub const list = [_]Var{
     .{ .name = "DKSH_GC_STRESS", .use = .reads, .summary = "testing only: collect garbage every N allocations" },
     .{ .name = "DKSH_HISTORY_WARNING", .use = .reads, .summary = "off: no warning when history cannot be saved" },
     .{ .name = "DKSH_JOB_WARNING", .use = .reads, .summary = "off: no warning when process groups are refused" },
+    .{ .name = "DKSH_LOG_LEVEL", .use = .reads, .summary = "debug, info, warn, error or off: the level of log" },
     .{ .name = "DKSH_SYSCONFDIR", .use = .reads, .summary = "the system startup files' directory, not /etc/dksh" },
     .{ .name = "DKSH_TABLES", .use = .reads, .summary = "off: programs with a description print their text" },
     .{ .name = "DKSH_UPDATE", .use = .reads, .summary = "testing: rewrite the snapshots that differ" },

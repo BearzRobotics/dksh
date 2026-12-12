@@ -127,6 +127,10 @@ DKSH_SYSCONFDIR
 DKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL
 : As described above.
 
+DKSH_LOG_LEVEL
+: `debug`, `info`, `warn`, `error` or `off`: the level of a script's `log`
+  lines until it sets another (default `info`).
+
 DKSH_UPDATE
 : For testing: when not empty, `testing.snapshot` replaces a snapshot whose text
   differs. See **dksh**(1).

@@ -69,7 +69,7 @@ let s:functions = ['assert', 'breakpoint', 'pipeStatus', 'print', 'printErr',
       \ 'collect', 'split', 'join', 'trim', 'startsWith',
       \ 'endsWith', 'replace', 'upper', 'lower', 'exists', 'isFile',
       \ 'isDir', 'isLink', 'readFile', 'writeFile', 'appendFile', 'glob', 'cwd',
-      \ 'exit', 'error', 'trap', 'kill', 'sleep', 'readLines', 'readStdin',
+      \ 'exit', 'error', 'trap', 'kill', 'sleep', 'retry', 'waitFor', 'timeout', 'readLines', 'readStdin',
       \ 'shellQuote', 'insert', 'remove', 'indexOf', 'chars', 'width', 'Error',
       \ 'CommandError', 'FileError', 'capture', 'toAscii', 'fromAscii', 'isAscii',
       \ 'isUtf8', 'nonAscii']

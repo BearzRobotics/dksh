@@ -17,6 +17,7 @@ const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
 const prompts = @import("prompt.zig");
 const signals = @import("signals.zig");
+const deadline = @import("deadline.zig");
 const term = @import("term.zig");
 const chars = @import("text.zig");
 const seq = @import("seq.zig");
@@ -794,6 +795,10 @@ pub const Interp = struct {
     }
 
     pub fn execStmt(ip: *Interp, s: *const Stmt, env: *Env) Error!void {
+        if (deadline.fired()) {
+            deadline.service();
+            if (deadline.takeExpired()) |secs| return ip.raise(s.span, "timed out after {d} seconds", .{secs});
+        }
         if (signals.anyPending()) {
             try ip.checkInterrupt();
             try ip.runTraps();
