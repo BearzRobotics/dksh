@@ -966,6 +966,7 @@ Pieces of a word:
 | `@(cmd)` | output of `cmd` as an array of lines, spliced as separate arguments (whole word only) |
 | `@name` | splice an array (whole word only) |
 | `~`, `~user` | home directory (start of a word only) |
+| `~+`, `~-` | an error: bash's current and previous directory are `cwd()` and `env.OLDPWD` here |
 | `*  ?  [abc]  [a-z]  [!x]` | glob characters (unquoted only) |
 | `'...'`, `"..."`, `\x` | quoting |
 

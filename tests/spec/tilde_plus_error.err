@@ -1,0 +1,5 @@
+error: `~+` and `~-` are bash; the current directory is `cwd()` (or the command `pwd`) and the previous one is `env.OLDPWD` (`cd -` goes back)
+ --> tilde_plus_error.dksh:2:6
+  |
+2 | echo ~+
+  |      ^

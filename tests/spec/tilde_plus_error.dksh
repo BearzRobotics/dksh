@@ -1,0 +1,2 @@
+# ~+ is bash: dksh says what to use instead.
+echo ~+

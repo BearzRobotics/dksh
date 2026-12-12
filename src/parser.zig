@@ -2208,6 +2208,11 @@ pub const Parser = struct {
                     if (p.pos == start) {
                         p.pos += 1;
                         const s = p.pos;
+                        // bash's ~+ and ~- (this and the previous directory) are not dksh: say so, rather than
+                        // reading `~` as the home directory with a stray `+` or `-` after it.
+                        const edge = p.pos + 1 >= p.src.len or p.src[p.pos + 1] == '/' or p.src[p.pos + 1] == ' ' or p.src[p.pos + 1] == '\n' or p.src[p.pos + 1] == '\t';
+                        if (p.pos < p.src.len and (p.src[p.pos] == '+' or p.src[p.pos] == '-') and edge)
+                            return p.fail(start, "`~+` and `~-` are bash; the current directory is `cwd()` (or the command `pwd`) and the previous one is `env.OLDPWD` (`cd -` goes back)", .{});
                         while (p.pos < p.src.len and (isIdentChar(p.src[p.pos]) or p.src[p.pos] == '-' or p.src[p.pos] == '.')) p.pos += 1;
                         parts.append(mem.gpa, .{ .tilde = p.src[s..p.pos] }) catch oom();
                     } else {
