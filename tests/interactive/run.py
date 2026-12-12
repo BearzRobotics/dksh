@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Interactive tests (SPEC 10): drive dksh through a pty with keystrokes."""
 import re
-import json, os, subprocess, sys, tempfile, shutil
+import json, os, subprocess, sys, tempfile, shutil, time
 
 GNU_LS = b"GNU" in subprocess.run(["ls", "--version"], capture_output=True).stdout
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -671,7 +671,12 @@ try:
     run(s, "test -e odd/\t")
     out = run(s, "\r")
     check("tab quotes a file name holding a line break", "error" not in out and "... " not in out, out)
-    s.clear(); s.send('print(len("' + "x" * 8000 + '"))\r'); s.read(1.5)
+    s.clear()
+    # In pieces: NetBSD's pty drops what arrives faster than about a kilobyte at a time, whatever the reader is.
+    text = 'print(len("' + "x" * 8000 + '"))\r'
+    for i in range(0, len(text), 256):
+        s.send(text[i:i + 256]); time.sleep(0.02)
+    s.read(1.5)
     check("a long pasted line runs", "\n8000\n" in s.text(), s.text()[-200:])
     check("a pasted line is not redrawn per character", len(s.buf) < 60000, len(s.buf))
     s.close()

@@ -66,6 +66,27 @@ system keeps a package's configuration differs:
 
 Every one of them also needs the installed `dksh` listed in `/etc/shells` before `chsh` accepts it.
 
+## What differs between the systems
+
+Found by running dksh on each one; none of it is a dksh limit you can set.
+
+- **Terminal descriptions.** Linux, macOS and the pkgsrc and ports packages keep terminfo as a tree of files;
+  dksh reads those. NetBSD keeps them in one file, `/usr/share/misc/terminfo.cdb`, which dksh reads too (the
+  format is NetBSD's own, not ncurses'). FreeBSD's base system has no compiled terminfo at all (it uses
+  termcap): dksh then draws with the usual xterm sequences, which suits every terminal that is not a Linux
+  console or a VT100. `term.info()` says which description is in use. NetBSD's `xterm-256color` describes 8
+  colors, and dksh follows the description.
+- **Pictures by shared memory.** Where there is no `/dev/shm` (the BSDs, macOS) the object is made with
+  `shm_open`. macOS allows 31 characters in the name; the terminal protocol's name is longer, so
+  `medium: "sharedMemory"` is an error there. File and temporary-file transfer work.
+- **Pasting.** NetBSD's pseudo-terminal drops input that is written faster than about a kilobyte at a time,
+  whatever the reader does (a program that reads every byte at once loses them too). A paste of several
+  kilobytes into any program on NetBSD can lose its end; the tests paste in pieces.
+- **Job control.** The wait status of a continued process is written differently on each system; dksh asks
+  `sys.wasContinued`.
+- **System facts.** `sys.memory`, `uptime`, `loadavg`, `mounts` and `cpuCount` come from sysctl and the C
+  library (`src/bsdinfo.zig`). `available` memory is free plus inactive pages, an estimate.
+
 ## What a port touches
 
 | File | What is Linux-specific |
