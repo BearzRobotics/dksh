@@ -433,6 +433,11 @@ pub fn removeTree(gpa: std.mem.Allocator, path: []const u8) void {
     _ = linux.rmdir(z.ptr);
 }
 
+/// NetBSD keeps `readdir` for programs older than its 3.0 (a 32-bit inode number); the record layout std knows is `__readdir30`.
+const readdir = if (builtin.os.tag == .netbsd) struct {
+    extern "c" fn __readdir30(dir: *std.c.DIR) ?*std.c.dirent;
+}.__readdir30 else std.c.readdir;
+
 /// Names in directory `path` (no "." or ".."), unsorted.
 pub fn listDir(gpa: std.mem.Allocator, path: []const u8) ![][]u8 {
     if (comptime builtin.os.tag != .linux) {
@@ -445,7 +450,7 @@ pub fn listDir(gpa: std.mem.Allocator, path: []const u8) ![][]u8 {
         };
         defer _ = std.c.closedir(dir);
         var found: std.ArrayList([]u8) = .empty;
-        while (std.c.readdir(dir)) |entry| {
+        while (readdir(dir)) |entry| {
             const name = std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&entry.name)), 0);
             if (!std.mem.eql(u8, name, ".") and !std.mem.eql(u8, name, "..")) try found.append(gpa, try gpa.dupe(u8, name));
         }
