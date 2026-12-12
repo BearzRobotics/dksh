@@ -12,6 +12,7 @@ a different kind of system (no process groups, no `fork`) and is not a target.
 | NetBSD, OpenBSD | yes | not yet run | |
 | macOS (arm64, x86_64) | yes | in CI only (`.github/workflows/ci.yml`) | Apple allows macOS only on Apple hardware |
 | DragonFly, illumos | no | | Zig cannot provide a libc for them |
+| Redox | no | | blocked: Zig has no Redox target (`-target x86_64-redox` is `UnknownOperatingSystem`), and no stable libc ABI to build against |
 
 What a script can ask: `sys.platform()` says what this dksh was built for (`os`, `arch`, `abi`,
 `libc`), fixed at build time; `sys.os()` says what is installed (from `/etc/os-release`).
@@ -29,6 +30,14 @@ What a script can ask: `sys.platform()` says what this dksh was built for (`os`,
    guess.
 3. **A feature that cannot work elsewhere fails with a clear message**, not a
    crash: the debugger and `--postmortem` (they use `ptrace`) are the main case.
+
+### Redox
+
+Not started, and blocked outside dksh: this Zig (0.17.1) does not know Redox as an operating system, so there is nothing
+for `bsd.zig` to be compiled for. When Zig adds the target, the work is the same as for the BSDs (a first run of
+scripts through `bsd.zig` over `relibc`), plus what Redox does not have or does differently: `/proc` (it has schemes),
+`memfd`, full process groups and job control, `ptrace`. Until then the options are Zig's experimental C backend with
+Redox's own toolchain, or a hand-written target layer; neither is worth it. Revisit when Zig gains the target.
 
 ## How the port is built
 
