@@ -110,7 +110,7 @@ fn helperDied(ip: *Interp, span: Span) Error {
     if (helper_pid != 0) {
         if (sys.waitpid(helper_pid, 0)) |r| {
             const code = sys.exitStatus(r.status);
-            status = mem.print(" (status {d}{s})", .{ code, if (code > 128) ", a signal: the C library crashed" else "" });
+            status = mem.print(" (status {d}{s})", .{ code, if (code > 128) ", a signal: the C library crashed" else if (code == 127 or code == 126) ", it could not be run: it must be built for this system's C library (see -Dffi-target in docs/ffi.md)" else "" });
         } else |_| {}
         helper_pid = 0;
     }

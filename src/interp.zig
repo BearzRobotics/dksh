@@ -721,8 +721,7 @@ pub const Interp = struct {
                 }
                 break :blk 0;
             };
-            ip.runExitTrap();
-            sys.exit(st);
+            sys.exit(ip.runExitTrap() orelse st);
         }
         const r = sys.waitpid(pid, 0) catch return ip.raise(span, "wait failed", .{});
         const st = sys.exitStatus(r.status);
@@ -788,14 +787,17 @@ pub const Interp = struct {
         }
     }
 
-    /// Run the `trap("EXIT", fn)` handler, once.
-    pub fn runExitTrap(ip: *Interp) void {
+    /// Run the `trap("EXIT", fn)` handler, once. When the handler itself calls
+    /// `exit(n)`, that is the status the shell leaves with, and it is returned.
+    pub fn runExitTrap(ip: *Interp) ?u8 {
         defer testing.cleanup();
-        const handler = ip.exit_trap orelse return;
+        const handler = ip.exit_trap orelse return null;
         ip.exit_trap = null;
         _ = ip.callValue(handler, &.{.{ .str = "EXIT" }}, ip.exit_trap_span) catch |e| {
             if (e == error.Raise) ip.report();
+            if (e == error.Exit) return ip.exit_code;
         };
+        return null;
     }
 
     pub fn execStmt(ip: *Interp, s: *const Stmt, env: *Env) Error!void {

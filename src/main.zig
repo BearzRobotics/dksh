@@ -415,10 +415,10 @@ pub fn main(init: std.process.Init.Minimal) u8 {
 
     if (command) |src| {
         const st = if (run_tests and !checking) ip.runTests("-c", src, test_options) else runText(ip, "-c", src, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
-        ip.runExitTrap();
+        const final = ip.runExitTrap() orelse st;
         analysis.finish();
-        if (debugging and !checking) @import("debug.zig").ended(st);
-        return st;
+        if (debugging and !checking) @import("debug.zig").ended(final);
+        return final;
     }
     if (script) |path| {
         const text = sys.readFile(mem.gpa, path) catch {
@@ -427,14 +427,13 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         };
         if (foreignShebang(ip, path, text, rest.items, checking or run_tests or debugging)) |st| return st;
         const st = if (run_tests and !checking) ip.runTests(path, text, test_options) else runText(ip, path, text, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
-        ip.runExitTrap();
+        const final = ip.runExitTrap() orelse st;
         analysis.finish();
-        if (debugging and !checking) @import("debug.zig").ended(st);
-        return st;
+        if (debugging and !checking) @import("debug.zig").ended(final);
+        return final;
     }
     const st = @import("repl.zig").run(ip, login, force_interactive);
-    ip.runExitTrap();
-    return st;
+    return ip.runExitTrap() orelse st;
 }
 
 /// `environ` with the variables of `extra` set.

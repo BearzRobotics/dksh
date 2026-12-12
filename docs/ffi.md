@@ -146,8 +146,25 @@ out). It builds libffi from source, so the first build fetches that source. dksh
 looks for the helper beside itself, then in `/usr/libexec/dksh`,
 `/usr/lib/dksh`, `/usr/local/libexec/dksh`, `/usr/bin` and `/usr/local/bin`; the
 variable `DKSH_FFI` names it directly. Without it, `ffi` says so and nothing
-else is affected. The helper is a dynamic program, built for the machine's C
-library (glibc or musl).
+else is affected.
+
+The helper is always a **dynamic** program, because a static one cannot
+`dlopen`, and it must be built for the C library of the system it runs on. A
+helper built for glibc does not start on a musl system (the loader it names,
+`/lib64/ld-linux-x86-64.so.2`, is not there), and the other way round. dksh
+itself has no C library and runs anywhere, so only the helper has to match.
+`zig build` uses the machine it runs on; to build for another, name the target
+(it is dynamic musl, not static musl, and there is no static variant of the
+helper):
+
+```
+zig build -Dffi-target=x86_64-linux-musl     # for a musl system such as FenrirOS
+zig build -Dffi-target=x86_64-linux-gnu      # for a glibc system
+```
+
+A system that ships both static and dynamic musl needs the dynamic one: the
+helper's loader is `/lib/ld-musl-x86_64.so.1`. If dksh reports that the helper
+"could not be run", it was built for the wrong C library.
 
 ## The protocol
 

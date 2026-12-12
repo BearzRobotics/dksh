@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`dksh-ffi` for musl.** `-Dffi-target=x86_64-linux-musl` (or `-gnu`) builds the helper for the C library of the system it runs on; it is always dynamic. A helper built for glibc does not start on a musl system such as FenrirOS, and dksh now says so ("it could not be run") instead of only giving a status. `docs/ffi.md` explains it.
+- **An EXIT trap that calls `exit(n)` sets the exit status.** It used to be ignored, so the script left with the status it had before the trap.
 - **Running as init.** When dksh is process 1 it collects orphaned children as they die (a SIGCHLD handler that leaves the processes it started to `wait` and `jobs`), so scripts used as `init=` leave no zombies. New section "Running as init" in `docs/shell.md`.
 - **`ffi`: C libraries.** `ffi.open`, `ffi.fn`, `ffi.alloc`, `ffi.free`, `ffi.read`, `ffi.write`, `ffi.errno`, `ffi.close`. dksh itself still links no C library; the calls are made by a separate program, `dksh-ffi` (linked to libc and libffi, built from source by `zig build`, `-Dffi=false` leaves it out), started on first use over a socket pair. A crash in a C library kills only the helper. `docs/ffi.md` says why.
 - **`struct`.** `struct Point { x: int = 0  y: int = 0 }`: a value with typed fields (`string`, `int`, `float`, `bool`, or a struct or enum), copied when stored in a variable, a field, a list, a map or a parameter, compared by its fields, with methods and an implicit `self`, and no `extends`. `Point(1, 2)` or `Point(y: 5)`. `Name.unpack(layout, bytes)` and `value.pack(layout)` read and write the fields as bytes. `struct` is now a keyword.

@@ -1,0 +1,15 @@
+# An EXIT trap that calls exit(n) decides the status the script leaves with,
+# in the script and in a subshell.
+trap("EXIT", fn(sig) {
+	print("cleanup\n")
+	exit(3)
+})
+try {
+	subshell {
+		trap("EXIT", fn(sig) { exit(4) })
+		print("in subshell\n")
+	}
+} catch (e) {
+	print("${e.message}\n")
+}
+exit(0)

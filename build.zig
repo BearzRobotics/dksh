@@ -106,7 +106,14 @@ pub fn build(b: *std.Build) void {
     if (want_ffi) {
         // dksh's own target has no C ABI; a build for this machine uses the
         // machine's (glibc or musl, dynamic), and a cross build asks for -Dtarget with one.
-        const helper_target = if (target.result.abi == .none) b.graph.host else target;
+        // `-Dffi-target=x86_64-linux-musl` builds it for the C library of the
+        // machine it will run on (a musl system needs the musl one: a glibc
+        // helper does not start there). It is always linked dynamically, because
+        // a static program cannot dlopen.
+        const ffi_triple = b.option([]const u8, "ffi-target", "Target of the dksh-ffi helper, e.g. x86_64-linux-musl (default: this machine)");
+        const helper_target = if (ffi_triple) |t|
+            b.resolveTargetQuery(std.Target.Query.parse(.{ .arch_os_abi = t }) catch @panic("bad -Dffi-target"))
+        else if (target.result.abi == .none) b.graph.host else target;
         const libffi = b.lazyDependency("libffi", .{ .target = helper_target, .optimize = optimize });
         if (libffi) |dep| {
             const ffi_lib = dep.artifact("ffi");
@@ -115,7 +122,7 @@ pub fn build(b: *std.Build) void {
             const hmod = b.createModule(.{ .root_source_file = b.path("src/ffi/helper.zig"), .target = helper_target, .optimize = optimize, .link_libc = true });
             hmod.addImport("c", tc.createModule());
             hmod.linkLibrary(ffi_lib);
-            const helper = b.addExecutable(.{ .name = "dksh-ffi", .root_module = hmod });
+            const helper = b.addExecutable(.{ .name = "dksh-ffi", .root_module = hmod, .linkage = .dynamic });
             b.installArtifact(helper);
         }
     }
