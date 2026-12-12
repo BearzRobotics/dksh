@@ -46,7 +46,7 @@ def check(name, ok, detail=""):
 # What the terminal is described by: a compiled terminfo database. FreeBSD's base system has none (it uses
 # termcap), so a TERM that needs its description (linux and vt100 have no alternate screen) is not tested there.
 TERMINFO_DIRS = ["/etc/terminfo", "/lib/terminfo", "/usr/share/terminfo", "/usr/lib/terminfo", "/usr/local/share/terminfo", "/usr/pkg/share/terminfo"]
-HAS_TERMINFO = any(os.path.exists(d + "/l/linux") or os.path.exists(d + "/6c/linux") for d in TERMINFO_DIRS)
+HAS_TERMINFO = any(os.path.exists(d + "/l/linux") or os.path.exists(d + "/6c/linux") for d in TERMINFO_DIRS) or os.path.exists("/usr/share/misc/terminfo.cdb")  # NetBSD keeps them in one file
 skipped = []
 
 

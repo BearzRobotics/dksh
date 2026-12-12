@@ -128,6 +128,231 @@ pub fn parse(data: []const u8) ?Entry {
     return e;
 }
 
+// ================================================== NetBSD's terminfo.cdb
+//
+// NetBSD keeps every terminal in one file, /usr/share/misc/terminfo.cdb: a constant database (cdbr(3): a hash
+// table built once, with Bob Jenkins' hash) whose records are libterminfo's own layout, not ncurses'. The
+// layout is described in NetBSD's lib/libterminfo/term_private.h; the numbers below are the places of the
+// capabilities in its term.h. Everything read is data: every offset and length is checked.
+
+/// Where each capability is in NetBSD's table of strings (TICODE_*).
+const netbsd_places = [_]struct { Cap, u16 }{
+    .{ .clear, 17 },  .{ .el, 19 },    .{ .ed, 20 },    .{ .cup, 26 },   .{ .home, 28 },  .{ .civis, 29 }, .{ .cnorm, 32 },
+    .{ .cuu1, 35 },   .{ .bold, 52 },  .{ .smcup, 53 }, .{ .rev, 69 },   .{ .sgr0, 85 },  .{ .rmcup, 86 }, .{ .kbs, 123 },
+    .{ .kdch1, 136 }, .{ .kcud1, 138 }, .{ .kf1, 146 },  .{ .kf10, 155 }, .{ .kf2, 147 },  .{ .kf3, 148 },  .{ .kf4, 149 },
+    .{ .kf5, 150 },   .{ .kf6, 151 },  .{ .kf7, 152 },  .{ .kf8, 153 },  .{ .kf9, 154 },  .{ .khome, 211 }, .{ .kich1, 212 },
+    .{ .kcub1, 214 }, .{ .knp, 221 },  .{ .kpp, 224 },  .{ .kcuf1, 233 }, .{ .kcuu1, 269 }, .{ .cud, 302 },  .{ .cub, 307 },
+    .{ .cuf, 309 },   .{ .cuu, 312 },  .{ .kcbt, 125 }, .{ .kend, 140 }, .{ .kf11, 156 }, .{ .kf12, 157 }, .{ .kmous, 218 },
+    .{ .setaf, 347 },
+};
+const netbsd_colors_place = 14; // TICODE_colors, among the numbers
+
+fn le16(d: []const u8, at: usize) ?u16 {
+    if (at + 2 > d.len) return null;
+    return std.mem.readInt(u16, d[at..][0..2], .little);
+}
+
+fn le32(d: []const u8, at: usize) ?u32 {
+    if (at + 4 > d.len) return null;
+    return std.mem.readInt(u32, d[at..][0..4], .little);
+}
+
+fn jenkinsMix(a: *u32, b: *u32, c: *u32) void {
+    a.* -%= b.*;
+    a.* -%= c.*;
+    a.* ^= c.* >> 13;
+    b.* -%= c.*;
+    b.* -%= a.*;
+    b.* ^= a.* << 8;
+    c.* -%= a.*;
+    c.* -%= b.*;
+    c.* ^= b.* >> 13;
+    a.* -%= b.*;
+    a.* -%= c.*;
+    a.* ^= c.* >> 12;
+    b.* -%= c.*;
+    b.* -%= a.*;
+    b.* ^= a.* << 16;
+    c.* -%= a.*;
+    c.* -%= b.*;
+    c.* ^= b.* >> 5;
+    a.* -%= b.*;
+    a.* -%= c.*;
+    a.* ^= c.* >> 3;
+    b.* -%= c.*;
+    b.* -%= a.*;
+    b.* ^= a.* << 10;
+    c.* -%= a.*;
+    c.* -%= b.*;
+    c.* ^= b.* >> 15;
+}
+
+/// NetBSD's mi_vector_hash(3): three 32-bit hashes of `key`.
+pub fn vectorHash(key: []const u8, seed: u32) [3]u32 {
+    var a: u32 = 0x9e3779b9;
+    var b: u32 = 0x9e3779b9;
+    var c: u32 = seed;
+    var k = key;
+    while (k.len >= 12) {
+        a +%= std.mem.readInt(u32, k[0..4], .little);
+        b +%= std.mem.readInt(u32, k[4..8], .little);
+        c +%= std.mem.readInt(u32, k[8..12], .little);
+        jenkinsMix(&a, &b, &c);
+        k = k[12..];
+    }
+    c +%= @truncate(key.len);
+    // the rest, up to 11 bytes: the first eight into a and b, the others into c above its low byte
+    for (k, 0..) |byte, i| {
+        const v: u32 = byte;
+        switch (i) {
+            0...3 => a +%= v << @intCast(8 * i),
+            4...7 => b +%= v << @intCast(8 * (i - 4)),
+            else => c +%= v << @intCast(8 * (i - 8) + 8),
+        }
+    }
+    jenkinsMix(&a, &b, &c);
+    return .{ a, b, c };
+}
+
+fn cdbSize(n: u32) u32 {
+    return if (n < 0x100) 1 else if (n < 0x10000) 2 else 4;
+}
+
+fn cdbNumber(d: []const u8, at: usize, size: u32) ?u32 {
+    return switch (size) {
+        1 => if (at < d.len) @as(u32, d[at]) else null,
+        2 => if (le16(d, at)) |v| @as(u32, v) else null,
+        else => le32(d, at),
+    };
+}
+
+/// Record number `index` of a cdbr file, or null.
+fn cdbRecord(d: []const u8, index: u32) ?[]const u8 {
+    if (d.len < 40 or !std.mem.eql(u8, d[0..8], "NBCDB\n\x00\x01")) return null;
+    const data_size = le32(d, 24) orelse return null;
+    const entries = le32(d, 28) orelse return null;
+    const entries_index = le32(d, 32) orelse return null;
+    if (index >= entries) return null;
+    const offset_size = cdbSize(data_size);
+    const index_size = cdbSize(entries_index);
+    var offsets: usize = 40 + @as(usize, entries_index) * index_size;
+    if (offsets % offset_size != 0) offsets += offset_size - offsets % offset_size;
+    const data_at = offsets + (@as(usize, entries) + 1) * offset_size;
+    if (data_at + data_size > d.len) return null;
+    const start = cdbNumber(d, offsets + @as(usize, index) * offset_size, offset_size) orelse return null;
+    const end = cdbNumber(d, offsets + (@as(usize, index) + 1) * offset_size, offset_size) orelse return null;
+    if (start > end or end > data_size) return null;
+    return d[data_at + start ..][0 .. end - start];
+}
+
+/// What the file holds under `key` (the key's own bytes and the NUL after them): a candidate only; the
+/// database does not check the key, so the record must say it is for that name.
+fn cdbFind(d: []const u8, key: []const u8) ?[]const u8 {
+    if (d.len < 40) return null;
+    const entries = le32(d, 28) orelse return null;
+    const entries_index = le32(d, 32) orelse return null;
+    const seed = le32(d, 36) orelse return null;
+    if (entries == 0 or entries_index == 0) return null;
+    var padded: [128]u8 = undefined;
+    if (key.len + 1 > padded.len) return null;
+    @memcpy(padded[0..key.len], key);
+    padded[key.len] = 0;
+    const h = vectorHash(padded[0 .. key.len + 1], seed);
+    const index_size = cdbSize(entries_index);
+    var sum: u32 = 0;
+    for (h) |x| {
+        sum +%= cdbNumber(d, 40 + @as(usize, x % entries_index) * index_size, index_size) orelse return null;
+    }
+    return cdbRecord(d, sum % entries);
+}
+
+/// A count-prefixed string of a record: its bytes, with the NUL, and where the record goes on.
+fn counted(r: []const u8, at: usize) ?struct { []const u8, usize } {
+    const n = le16(r, at) orelse return null;
+    if (at + 2 + n > r.len) return null;
+    return .{ r[at + 2 ..][0..n], at + 2 + n };
+}
+
+fn nameMatches(name: []const u8, record_name: []const u8, aliases: []const u8) bool {
+    const own = std.mem.sliceTo(record_name, 0);
+    if (std.mem.eql(u8, own, name)) return true;
+    var it = std.mem.splitScalar(u8, std.mem.sliceTo(aliases, 0), '|');
+    while (it.next()) |a| if (a.len > 0 and std.mem.eql(u8, a, name)) return true;
+    return false;
+}
+
+/// The entry for `name` in the bytes of a terminfo.cdb file, its strings pointing into `file`.
+pub fn parseNetbsd(file: []const u8, name: []const u8) ?Entry {
+    var record = cdbFind(file, name) orelse return null;
+    if (record.len >= 5 and record[0] == 2) { // an alias: the number of the record it stands for
+        record = cdbRecord(file, le32(record, 1) orelse return null) orelse return null;
+    }
+    if (record.len == 0 or (record[0] != 1 and record[0] != 3)) return null;
+    const wide = record[0] == 3; // numbers of 32 bits
+    const record_name, var at = counted(record, 1) orelse return null;
+    const aliases, at = counted(record, at) orelse return null;
+    _, at = counted(record, at) orelse return null; // the description
+    if (!nameMatches(name, record_name, aliases)) return null;
+
+    var e: Entry = .{};
+    // Each block: its length (counting the count after it), the count, then the entries.
+    const flags_len = le16(record, at) orelse return null;
+    at += 2 + if (flags_len > 0) @as(usize, flags_len) else 0;
+    const nums_len = le16(record, at) orelse return null;
+    at += 2;
+    if (nums_len > 0) {
+        const block_end = at + nums_len;
+        if (block_end > record.len) return null;
+        var n = le16(record, at) orelse return null;
+        var p = at + 2;
+        while (n > 0) : (n -= 1) {
+            const index = le16(record, p) orelse return null;
+            const value: i32 = if (wide) @bitCast(le32(record, p + 2) orelse return null) else @as(i16, @bitCast(le16(record, p + 2) orelse return null));
+            p += if (wide) 6 else 4;
+            if (index == netbsd_colors_place and value > 0) e.colors = @intCast(value);
+        }
+        at = block_end;
+    }
+    const strs_len = le16(record, at) orelse return null;
+    at += 2;
+    if (strs_len > 0) {
+        if (at + strs_len > record.len) return null;
+        var n = le16(record, at) orelse return null;
+        var p = at + 2;
+        while (n > 0) : (n -= 1) {
+            const index = le16(record, p) orelse return null;
+            const text, p = counted(record, p + 2) orelse return null;
+            if (text.len < 2 or text.len - 1 > longest_string) continue; // empty, or too long
+            for (netbsd_places) |place| {
+                if (place[1] == index) e.strings.set(place[0], text[0 .. text.len - 1]);
+            }
+        }
+    }
+    return e;
+}
+
+const netbsd_database = "/usr/share/misc/terminfo.cdb";
+const longest_database = 8 * 1024 * 1024;
+
+fn inNetbsdDatabase(name: []const u8) ?Entry {
+    if (sys.kindOf(mem.gpa, netbsd_database) != .file) return null;
+    const fd = sys.open(mem.gpa, netbsd_database, .{ .CLOEXEC = true, .NONBLOCK = true, .NOCTTY = true }, 0) catch return null;
+    defer sys.close(fd);
+    var buf: std.ArrayList(u8) = .empty;
+    defer buf.deinit(mem.gpa);
+    var chunk: [16384]u8 = undefined;
+    while (buf.items.len <= longest_database) {
+        const n = sys.read(fd, &chunk) catch break;
+        if (n == 0) break;
+        buf.appendSlice(mem.gpa, chunk[0..n]) catch return null;
+    }
+    const found = parseNetbsd(buf.items, name) orelse return null;
+    // The strings point into the whole file: keep copies of just these.
+    var e: Entry = .{ .colors = found.colors };
+    for (std.enums.values(Cap)) |cap| e.strings.set(cap, mem.dupe(found.strings.get(cap)));
+    return e;
+}
+
 /// A terminal name must name a file, never a path.
 pub fn validName(name: []const u8) bool {
     if (name.len == 0 or name.len > 100 or name[0] == '.') return false;
@@ -166,7 +391,7 @@ fn systemEntry(name: []const u8) ?Entry {
     for (system_directories) |d| {
         if (inDirectory(d, name)) |e| return e;
     }
-    return null;
+    return inNetbsdDatabase(name); // only NetBSD has the file
 }
 
 /// ncurses' order: `$TERMINFO`, `~/.terminfo`, `$TERMINFO_DIRS` (an empty item
@@ -661,4 +886,29 @@ test "fewer colors" {
 test "names" {
     try testing.expect(validName("xterm-256color"));
     for ([_][]const u8{ "", "..", ".x", "a/b", "../../etc/passwd", "a b", "x\x1b" }) |n| try testing.expect(!validName(n));
+}
+
+test "NetBSD's vector hash" {
+    // t_mi_vector_hash.c of NetBSD (seed 0)
+    const cases = [_]struct { []const u8, [3]u32 }{
+        .{ "hello, world", .{ 0xd38f7f21, 0xbf6be9ab, 0x37a0e989 } },
+        .{ "", .{ 0x9b2ec03d, 0xdb2b69ae, 0xbd49d10d } },
+        .{ "a", .{ 0x9454baa3, 0xb711c708, 0x29eec818 } },
+        .{ "abcd", .{ 0x5f128df3, 0xf5a667a6, 0x5ae61fa5 } },
+        .{ "abcdefghi", .{ 0xe380defc, 0xfc35a811, 0x3a7b0a5f } },
+        .{ "abcdefghijkl", .{ 0x92253599, 0x7b6ff99e, 0x0b1b3ea5 } },
+        .{ "abcdefghijklmnop", .{ 0x2cf18103, 0x638c9268, 0xfa1ecf51 } },
+    };
+    for (cases) |c| try std.testing.expectEqual(c[1], vectorHash(c[0], 0));
+}
+
+test "hostile terminfo.cdb" {
+    var junk: [300]u8 = undefined;
+    var prng = std.Random.DefaultPrng.init(7);
+    for (0..200) |_| {
+        prng.random().bytes(&junk);
+        @memcpy(junk[0..8], "NBCDB\n\x00\x01");
+        _ = parseNetbsd(junk[0..prng.random().intRangeAtMost(usize, 0, junk.len)], "xterm");
+    }
+    try std.testing.expect(parseNetbsd("", "xterm") == null);
 }

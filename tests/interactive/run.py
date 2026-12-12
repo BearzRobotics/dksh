@@ -2,6 +2,8 @@
 """Interactive tests (SPEC 10): drive dksh through a pty with keystrokes."""
 import re
 import json, os, subprocess, sys, tempfile, shutil
+
+GNU_LS = b"GNU" in subprocess.run(["ls", "--version"], capture_output=True).stdout
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
 
@@ -624,8 +626,11 @@ try:
     run(s, "\x1b"); run(s, "\x15")
     out = run(s, "echo ls --almost\t\r", 1.5)
     check("words after echo are not another command's options", "--almost-all" not in out, out)
-    out = run(s, "ls --almost\t", 2.0)
-    check("options come from --help", "--almost-all" in out, out)
+    if GNU_LS:
+        out = run(s, "ls --almost\t", 2.0)
+        check("options come from --help", "--almost-all" in out, out)
+    else:
+        print("skip options come from --help: this system's ls is not GNU (no --almost-all)")
     run(s, "\x15")
     run(s, "mytool --\t\t", 1.5); run(s, "\x15")
     run(s, "mytool \t\t", 1.0); run(s, "\x1b"); run(s, "\x15")
