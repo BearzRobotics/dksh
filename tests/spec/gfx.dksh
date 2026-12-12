@@ -2,14 +2,14 @@
 # same pixels twice, and the text level has the shape of the picture.
 var b = gfx.buffer(64, 64)
 for (kind in ["cube", "sphere", "cone", "cylinder", "torus", "plane"]) {
-    for (mode in ["wire", "flat", "gouraud"]) {
-        gfx.clear(b)
-        gfx.render(b, [{mesh: gfx.mesh(kind), rotate: [0.6, 0.4, 0], color: 0xffffff}], {eye: [0, 0.5, 2.5]}, {mode: mode})
-        var first = gfx.checksum(b)
-        gfx.clear(b)
-        gfx.render(b, [{mesh: gfx.mesh(kind), rotate: [0.6, 0.4, 0], color: 0xffffff}], {eye: [0, 0.5, 2.5]}, {mode: mode})
-        print("${kind} ${mode} ${first == gfx.checksum(b)} ${first}\n")
-    }
+	for (mode in ["wire", "flat", "gouraud"]) {
+		gfx.clear(b)
+		gfx.render(b, [{mesh: gfx.mesh(kind), rotate: [0.6, 0.4, 0], color: 0xffffff}], {eye: [0, 0.5, 2.5]}, {mode: mode})
+		var first = gfx.checksum(b)
+		gfx.clear(b)
+		gfx.render(b, [{mesh: gfx.mesh(kind), rotate: [0.6, 0.4, 0], color: 0xffffff}], {eye: [0, 0.5, 2.5]}, {mode: mode})
+		print("${kind} ${mode} ${first == gfx.checksum(b)} ${first}\n")
+	}
 }
 gfx.clear(b)
 gfx.render(b, [{mesh: gfx.mesh("sphere"), color: 0xffffff}], {eye: [0, 0, 2.5]}, {mode: "flat"})
