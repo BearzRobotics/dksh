@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# only: linux -- the refusal is made with a Linux seccomp filter (x86-64)
 """A system that refuses setpgid (SELinux does on some images): dksh must say
 so once, keep working, and stay quiet when DKSH_JOB_WARNING=off.
 

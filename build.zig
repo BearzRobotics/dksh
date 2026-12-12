@@ -209,6 +209,13 @@ pub fn build(b: *std.Build) void {
     const doc_tests = b.addSystemCommand(&.{"tests/docs.py"});
     doc_tests.addArtifactArg(exe);
     doc_tests.has_side_effects = true; // reads documents the build does not track
+    // The suites that need a pseudo-terminal: the editor, history, the pager, the full-screen programs. They wait on
+    // timers, so they take several minutes. A suite for one system says so in its first lines (tests/run_interactive.py).
+    const interactive_tests = b.addSystemCommand(&.{"tests/run_interactive.py"});
+    interactive_tests.addArtifactArg(exe);
+    interactive_tests.has_side_effects = true; // reads files the build does not track
+    const interactive_step = b.step("interactive", "Run the pseudo-terminal suites (tests/interactive)");
+    interactive_step.dependOn(&interactive_tests.step);
     // The drift rule: the formatter, documents, highlighting and language server know what the compiler knows.
     const toolsync_tests = b.addSystemCommand(&.{"tests/toolsync.py"});
     toolsync_tests.addArtifactArg(exe);
@@ -222,6 +229,7 @@ pub fn build(b: *std.Build) void {
     // Tests that run ffi use the helper installed beside dksh.
     for ([_]*std.Build.Step.Run{ spec, examples, doc_tests }) |t| t.step.dependOn(b.getInstallStep());
     const spec_step = b.step("spec", "Run the golden tests, the help examples, and the document, hint, flowchart, language server, formatter and Ghostty tests");
+    spec_step.dependOn(&interactive_tests.step);
     spec_step.dependOn(&ghostty_tests.step);
     spec_step.dependOn(&template_tests.step);
     spec_step.dependOn(&testing_tests.step);

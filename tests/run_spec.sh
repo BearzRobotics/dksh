@@ -17,13 +17,22 @@ trap 'rm -rf "$tmp"' EXIT
 pass=0; fail=0; skipped=0
 os="$(uname -s | tr 'A-Z' 'a-z')"
 # Two conventions for systems that differ (docs/PORTING.md):
-#   NAME.only      the systems (words) a test is for; elsewhere it is skipped. For tests of GNU programs or of Linux
-#                  facts (/proc, signal numbers), not of dksh.
+#   NAME.only      one line, `systems -- reason`, for a test that is for some systems only; elsewhere it is skipped,
+#                  and said so by name. The systems are the lower case `uname -s` (linux freebsd netbsd openbsd
+#                  darwin). A reason is required. Prefer a portable test: this is for what cannot be.
 #   NAME.OS.out    (also .err, .status) the result on system OS, when it legitimately differs.
 golden() { if [ -f "$n.$os.$1" ]; then echo "$n.$os.$1"; else echo "$n.$1"; fi; }
 for t in *.dksh; do
     n="${t%.dksh}"
-    if [ -f "$n.only" ] && ! grep -qw "$os" "$n.only"; then skipped=$((skipped+1)); continue; fi
+    if [ -f "$n.only" ]; then
+        spec="$(head -n 1 "$n.only")"; systems="${spec%%--*}"; reason="${spec#*--}"
+        if [ "$reason" = "$spec" ] || [ -z "$(echo "$reason" | tr -d ' ')" ]; then
+            echo "FAIL $n: $n.only must say \`systems -- reason\`"; fail=$((fail+1)); continue
+        fi
+        if ! echo " $systems " | tr ',' ' ' | grep -qw "$os"; then
+            echo "skip $n: only $(echo $systems) (${reason# })"; skipped=$((skipped+1)); continue
+        fi
+    fi
     "$dksh" "$t" >"$tmp/out" 2>"$tmp/err"
     echo $? >"$tmp/status"
     if [ $bless = 1 ]; then

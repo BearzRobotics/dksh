@@ -30,7 +30,11 @@ subshell {
 	push(c.user, {name: "bob"})
 	toml.save("link.toml", c)
 	cat app.toml
-	stat -c '%a %F' app.toml link.toml
+	for (p in ["app.toml", "link.toml"]) {
+		var st = path.stat(p, {follow: false})
+		# (a symlink has no mode of its own: 777 on Linux, 755 on FreeBSD)
+		print("${st.type == "link" ? "-" : slice(st.perms, 1)} ${st.type}\n")
+	}
 	print("${toml.stringify({a: 1, t: {b: [1, [2, {c: 3}]]}, n: null})}\n")
 	json.save("c.json", {a: [1, 2], when: c.day})
 	cat c.json

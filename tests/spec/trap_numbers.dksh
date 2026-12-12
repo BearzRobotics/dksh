@@ -5,10 +5,14 @@ for (s in [15, "15", "TERM", "SIGTERM"]) {
 	trap(s)
 }
 print("${seen}\n")
-trap(10, fn(sig) { print("usr1 via 10: ${sig}\n") })
+# Signal numbers belong to the system: USR1 is 10 and STOP is 19 on Linux, 30 and 17 on the BSDs and macOS.
+const linux = sys.platform().os == "linux"
+const usr1 = linux ? 10 : 30
+const stop = linux ? 19 : 17
+trap(usr1, fn(sig) { print("usr1 via its number: ${sig}\n") })
 kill(sys.pid(), "USR1")
-kill(sys.pid(), 10)
-trap(10)
-for (bad in [9, 19, 0, 99, "NOPE", 1.5]) {
+kill(sys.pid(), usr1)
+trap(usr1)
+for (bad in [9, stop, 0, 99, "NOPE", 1.5]) {
 	try { trap(bad, fn(sig) { }) } catch (e) { print("${e.message}\n") }
 }

@@ -29,12 +29,12 @@ print("${readFile(f) == "hello\nworld\n"}\n")
 echo -n "no end" > $f
 print("${readFile(f) == "no end"}\n")
 try { echo gone > /nonexistent/dir/x } catch (e) { print("redirect failed: ${e.path}\n") }
-echo x | head -0
-print("${status(echo x | head -0)}\n")
+echo x | sh -c 'exit 0'
+print("${status(echo x | sh -c 'exit 0')}\n")
 echo a | cat | cat
 var n = $(echo one two)
 print("${n}\n")
 
 # command echo is the builtin; the path runs the program
 command echo still the builtin
-/bin/echo -e 'program\tstill works' | head -1
+/bin/echo 'program still works' | head -1

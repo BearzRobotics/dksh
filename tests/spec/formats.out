@@ -16,8 +16,8 @@ name = "ann"
 
 [[user]]
 name = "bob"
-640 regular file
-777 symbolic link
+640 file
+- link
 a = 1
 
 [t]

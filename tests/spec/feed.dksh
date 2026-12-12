@@ -14,7 +14,7 @@ mkdir other dest
 print("${len(names())}\n")
 
 var gone = odd |> where(n => n != "keep") |> map(n => ({path: n}))
-$gone |> cp -t dest
+$gone |> sh -c 'case $1 in --) shift;; esac; for f in "$@"; do cp -- "$f" dest/; done' sh
 $gone |> rm
 print("${names()}\n")
 print("${len(glob("dest/*"))}\n")

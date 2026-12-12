@@ -1,6 +1,6 @@
 ["TERM", "TERM", "TERM", "TERM"]
-usr1 via 10: USR1
-usr1 via 10: USR1
+usr1 via its number: USR1
+usr1 via its number: USR1
 KILL cannot be trapped
 STOP cannot be trapped
 signal number out of range: 0
