@@ -4,10 +4,10 @@
 //! `sys.loadavg`, `sys.ppid`, `sys.mounts`, and the file-system functions
 //! `path.stat`, `path.abs` and `path.expand`.
 //!
-//! LINUX ONLY: this file reads /proc, /sys and /etc/os-release and calls Linux
-//! system calls (statx, uname, getppid). A port to another system replaces this
-//! file and nothing else; the text parsing of the other new groups (envfile,
-//! ini, table) and the text-only path functions (pathx.zig) do not depend on it.
+//! On Linux this file reads /proc, /sys and /etc/os-release. On the BSDs and macOS the same facts come from
+//! bsdinfo.zig (sysctl and the C library) and the result has the same shape, with null for a fact the system
+//! does not have. The text parsing of the other new groups (envfile, ini, table) and the text-only path
+//! functions (pathx.zig) do not depend on it.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -15,6 +15,7 @@ const linux = @import("os.zig").linux;
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
+const bsdinfo = @import("bsdinfo.zig");
 const value = @import("value.zig");
 const datetime = @import("datetime.zig");
 const cdpath = @import("cdpath.zig");
@@ -93,6 +94,30 @@ pub fn osFromText(ip: *Interp, text: []const u8, file: []const u8, span: Span) E
     return .{ .map = m };
 }
 
+/// The BSDs and macOS have no os-release file (FreeBSD has had one only lately): say what uname says.
+fn osFromUname() Value {
+    var u: linux.utsname = undefined;
+    _ = linux.uname(&u);
+    const sysname = std.mem.sliceTo(&u.sysname, 0);
+    const release = mem.dupe(std.mem.sliceTo(&u.release, 0));
+    const id: []const u8, const name: []const u8 = if (std.mem.eql(u8, sysname, "Darwin")) .{ "macos", "macOS" } else .{ mem.dupe(lowerAscii(sysname)), mem.dupe(sysname) };
+    const m = Value.newMap();
+    m.put("id", str(id));
+    m.put("name", str(name));
+    m.put("like", .{ .array = Value.newArray() });
+    m.put("version", str(release));
+    m.put("versionId", str(mem.dupe(release[0 .. std.mem.indexOfScalar(u8, release, '-') orelse release.len])));
+    m.put("pretty", str(mem.print("{s} {s}", .{ name, release })));
+    m.put("codename", .null_);
+    return .{ .map = m };
+}
+
+fn lowerAscii(s: []const u8) []const u8 {
+    const out = mem.gpa.alloc(u8, s.len) catch @panic("out of memory");
+    for (s, 0..) |ch, i| out[i] = std.ascii.toLower(ch);
+    return out;
+}
+
 /// sys.os(): the operating system, from /etc/os-release.
 pub fn os(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
@@ -100,6 +125,7 @@ pub fn os(ip: *Interp, args: []const Value, span: Span) Error!Value {
         const text = sys.readFile(mem.gpa, file) catch continue;
         return osFromText(ip, text, file, span);
     }
+    if (builtin.os.tag != .linux) return osFromUname();
     return ip.raise(span, "cannot find /etc/os-release or /usr/lib/os-release", .{});
 }
 
@@ -198,6 +224,7 @@ pub fn cpuCount(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = ip;
     _ = args;
     _ = span;
+    if (builtin.os.tag != .linux) return .{ .int = bsdinfo.cpuCount() orelse 1 };
     if (sys.readFile(mem.gpa, "/sys/devices/system/cpu/online")) |text| {
         const n = countRanges(text);
         if (n > 0) return .{ .int = @intCast(n) };
@@ -232,6 +259,16 @@ fn optBytes(v: ?u64) Value {
 /// sys.memory(): {total, free, available, swapTotal, swapFree} in bytes.
 pub fn memory(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
+    if (builtin.os.tag != .linux) {
+        const b = bsdinfo.memory() orelse return ip.raise(span, "cannot read the memory figures of this system", .{});
+        const bm = Value.newMap();
+        bm.put("total", optBytes(b.total));
+        bm.put("free", optBytes(b.free));
+        bm.put("available", optBytes(b.available));
+        bm.put("swapTotal", optBytes(b.swap_total));
+        bm.put("swapFree", optBytes(b.swap_free));
+        return .{ .map = bm };
+    }
     const text = try readProc(ip, "/proc/meminfo", span);
     const m = Value.newMap();
     m.put("total", optBytes(meminfoBytes(text, "MemTotal")));
@@ -256,15 +293,22 @@ pub fn numberAt(text: []const u8, n: usize) ?f64 {
 
 pub fn uptime(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
+    if (builtin.os.tag != .linux) return .{ .float = bsdinfo.uptime() orelse return ip.raise(span, "cannot read the boot time of this system", .{}) };
     const text = try readProc(ip, "/proc/uptime", span);
     return .{ .float = numberAt(text, 0) orelse return ip.raise(span, "cannot read /proc/uptime: unexpected text", .{}) };
 }
 
 pub fn loadavg(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
+    const names = [_][]const u8{ "one", "five", "fifteen" };
+    if (builtin.os.tag != .linux) {
+        const l = bsdinfo.loadavg() orelse return ip.raise(span, "cannot read the load average of this system", .{});
+        const lm = Value.newMap();
+        for (names, 0..) |n, i| lm.put(n, .{ .float = l[i] });
+        return .{ .map = lm };
+    }
     const text = try readProc(ip, "/proc/loadavg", span);
     const m = Value.newMap();
-    const names = [_][]const u8{ "one", "five", "fifteen" };
     for (names, 0..) |n, i| {
         m.put(n, .{ .float = numberAt(text, i) orelse return ip.raise(span, "cannot read /proc/loadavg: unexpected text", .{}) });
     }
@@ -309,6 +353,19 @@ pub fn parseMount(gpa: std.mem.Allocator, line: []const u8) ?Mount {
 
 pub fn mounts(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
+    if (builtin.os.tag != .linux) {
+        const list = bsdinfo.mounts(mem.gpa) orelse return ip.raise(span, "cannot read the mounted file systems of this system", .{});
+        const bout = Value.newArray();
+        for (list) |mt| {
+            const m = Value.newMap();
+            m.put("device", str(mt.device));
+            m.put("mountpoint", str(mt.mountpoint));
+            m.put("type", str(mt.fstype));
+            m.put("options", str(mt.options));
+            bout.items.append(mem.gpa, .{ .map = m }) catch @panic("out of memory");
+        }
+        return .{ .array = bout };
+    }
     const text = try readProc(ip, "/proc/self/mounts", span);
     const out = Value.newArray();
     var lines = std.mem.splitScalar(u8, text, '\n');

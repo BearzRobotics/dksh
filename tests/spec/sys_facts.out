@@ -1,0 +1,8 @@
+true
+["total", "free", "available", "swapTotal", "swapFree"]
+int true true
+float true
+["one", "five", "fifteen"] float
+true ["device", "mountpoint", "type", "options"]
+true
+["id", "name", "like", "version", "versionId", "pretty", "codename"] string true
