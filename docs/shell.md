@@ -1851,7 +1851,8 @@ and note `chsh -s /bin/bash` is the way back.
 
 The profile dksh ships keeps the `PATH` the login gave, in its order, and adds
 at the end any of `/usr/local/sbin`, `/usr/local/bin`, `/usr/sbin`, `/usr/bin`,
-`/sbin` and `/bin` that is missing (bash's built-in default path has all six).
+`/sbin` and `/bin` that is missing (bash's built-in default path has all six); on NetBSD it also
+adds `/usr/pkg/sbin` and `/usr/pkg/bin`, where pkgsrc installs programs.
 Empty entries, which mean the current directory, are dropped.
 
 dksh never reads `/etc/profile` or `~/.profile` (they are `sh` syntax). Put
