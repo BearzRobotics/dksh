@@ -43,6 +43,18 @@ def check(name, ok, detail=""):
             print("    " + str(detail)[-2000:].replace("\n", "\n    "))
 
 
+# What the terminal is described by: a compiled terminfo database. FreeBSD's base system has none (it uses
+# termcap), so a TERM that needs its description (linux and vt100 have no alternate screen) is not tested there.
+TERMINFO_DIRS = ["/etc/terminfo", "/lib/terminfo", "/usr/share/terminfo", "/usr/lib/terminfo", "/usr/local/share/terminfo", "/usr/pkg/share/terminfo"]
+HAS_TERMINFO = any(os.path.exists(d + "/l/linux") or os.path.exists(d + "/6c/linux") for d in TERMINFO_DIRS)
+skipped = []
+
+
+def skip(name, why):
+    skipped.append(name)
+    print("skip %s: %s" % (name, why))
+
+
 def script(text):
     global number
     number += 1
@@ -1020,6 +1032,9 @@ for label, text, kw, env in (("--text", "help --text\nhelp --text cd", {}, {}),
 for term_name, kw in (("xterm-256color", {"graphics": "no"}), ("xterm-256color", {"graphics": "silent"}),
                       ("linux", {}), ("vt100", {}), ("screen", {"graphics": "no"}), ("tmux-256color", {"graphics": "no"})):
     label = "TERM=%s%s" % (term_name, " (%s)" % kw["graphics"] if kw else "")
+    if term_name in ("linux", "vt100") and not HAS_TERMINFO:
+        skip("help at the screen level, " + label, "no terminfo database on this system")
+        continue
     started = time.time()
     t = start("help\nprint(\"left\")", env={"TERM": term_name}, **kw)
     # the Linux console and vt100 have no alternate screen; the others do
@@ -1306,21 +1321,22 @@ def draw(name, key="x", env=None, graphics="no"):
     return t, code, got
 
 
-have = os.path.exists("/usr/share/terminfo") or os.path.exists("/lib/terminfo")
-check("a terminfo database to test with", have)
+if not HAS_TERMINFO:
+    skip("the linux console and vt100 drawing", "no terminfo database on this system")
 
 t, code, key = draw("xterm-256color", "\x1bOP")
 check("xterm-256color", code == 0 and b"level screen" in t.raw and b"\x1b[?1049h" in t.raw and b"\x1b[1;91m" in t.raw
       and b"\x1b[?1049l" in t.raw and key == "f1" and restored(t), state(t))
 t.close()
-t, code, key = draw("linux", "\x1b[[B")
-check("linux console", code == 0 and b"level screen" in t.raw and b"?1049" not in t.raw and b"\x1b[1;31m" in t.raw
-      and b"[1;91m" not in t.raw and key == "f2" and t.modes() == (True, True), state(t))
-t.close()
-t, code, key = draw("vt100", "\x1bOA")
-check("vt100 has no colors", code == 0 and b"level screen" in t.raw and b"?1049" not in t.raw and b"\x1b[1mhi" in t.raw
-      and b"[91m" not in t.raw and key == "up" and b"$<" not in t.raw, state(t))
-t.close()
+if HAS_TERMINFO:
+    t, code, key = draw("linux", "\x1b[[B")
+    check("linux console", code == 0 and b"level screen" in t.raw and b"?1049" not in t.raw and b"\x1b[1;31m" in t.raw
+          and b"[1;91m" not in t.raw and key == "f2" and t.modes() == (True, True), state(t))
+    t.close()
+    t, code, key = draw("vt100", "\x1bOA")
+    check("vt100 has no colors", code == 0 and b"level screen" in t.raw and b"?1049" not in t.raw and b"\x1b[1mhi" in t.raw
+          and b"[91m" not in t.raw and key == "up" and b"$<" not in t.raw, state(t))
+    t.close()
 for name in ("dumb", "unknown"):
     t, code, key = draw(name)
     check("%s is text only" % name, code == 0 and b"level text" in t.raw and b"cannot draw a screen" in t.raw
@@ -1456,5 +1472,5 @@ t.close()
 shutil.rmtree(HOME, ignore_errors=True)
 for name in failures:
     print("failed:", name)
-print("%d passed, %d failed" % (passed, failed))
+print("%d passed, %d failed, %d skipped" % (passed, failed, len(skipped)))
 sys.exit(1 if failed else 0)

@@ -160,7 +160,7 @@ fn inDirectory(directory: []const u8, name: []const u8) ?Entry {
     return null;
 }
 
-const system_directories = [_][]const u8{ "/etc/terminfo", "/lib/terminfo", "/usr/share/terminfo", "/usr/lib/terminfo" };
+const system_directories = [_][]const u8{ "/etc/terminfo", "/lib/terminfo", "/usr/share/terminfo", "/usr/lib/terminfo", "/usr/local/share/terminfo", "/usr/pkg/share/terminfo" };
 
 fn systemEntry(name: []const u8) ?Entry {
     for (system_directories) |d| {

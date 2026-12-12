@@ -12,6 +12,7 @@
 //! "file" is only read.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const linux = @import("os.zig").linux;
 const kitty = @import("kitty_zig");
 const mem = @import("mem.zig");
@@ -126,7 +127,10 @@ const Source = struct {
 
     /// Remove what the terminal did not take.
     fn cleanUp(s: Source) void {
-        if (s.made) |path| _ = linux.unlink(path.ptr);
+        const path = s.made orelse return;
+        if (s.medium == .shared_memory and builtin.os.tag != .linux) {
+            _ = std.c.shm_unlink(path.ptr);
+        } else _ = linux.unlink(path.ptr);
     }
 };
 
@@ -148,12 +152,19 @@ fn mediumOf(ip: *Interp, o: Options, name: []const u8, span: Span) Error!kitty.g
 fn makeFile(ip: *Interp, name: []const u8, directory: []const u8, data: []const u8, span: Span) Error![:0]const u8 {
     var random: [8]u8 = undefined;
     if (linux.errno(linux.getrandom(&random, random.len, 0)) != .SUCCESS) return ip.raise(span, "{s}: no random numbers", .{name});
+    // Where there is no /dev/shm (the BSDs, macOS) the object is made the way the terminal opens it: shm_open.
+    const posix_shm = builtin.os.tag != .linux and std.mem.eql(u8, directory, "/dev/shm");
     const path = sys.dupeZ(mem.gpa, mem.print("{s}/{s}-dksh-{x}", .{
-        directory,
+        if (posix_shm) "" else directory,
         kitty.graphics.temporary_file_marker,
         std.mem.readInt(u64, &random, .little),
     })) catch @panic("out of memory");
-    const fd = sys.open(mem.gpa, path, .{ .ACCMODE = .WRONLY, .CREAT = true, .EXCL = true, .NOFOLLOW = true, .CLOEXEC = true }, 0o600) catch
+    const fd: i32 = if (posix_shm) blk: {
+        const flags: c_int = @bitCast(std.c.O{ .ACCMODE = .WRONLY, .CREAT = true, .EXCL = true });
+        const r = std.c.shm_open(path.ptr, flags, @as(c_uint, 0o600));
+        if (r < 0) return ip.raise(span, "{s}: cannot make a shared memory object", .{name});
+        break :blk r;
+    } else sys.open(mem.gpa, path, .{ .ACCMODE = .WRONLY, .CREAT = true, .EXCL = true, .NOFOLLOW = true, .CLOEXEC = true }, 0o600) catch
         return ip.raise(span, "{s}: cannot make a file in {s}", .{ name, directory });
     defer sys.close(fd);
     var rest = data;
@@ -162,7 +173,7 @@ fn makeFile(ip: *Interp, name: []const u8, directory: []const u8, data: []const 
         const e = linux.errno(rc);
         if (e == .INTR) continue;
         if (e != .SUCCESS or rc == 0) {
-            _ = linux.unlink(path.ptr);
+            if (posix_shm) _ = std.c.shm_unlink(path.ptr) else _ = linux.unlink(path.ptr);
             return ip.raise(span, "{s}: cannot write to {s}", .{ name, directory });
         }
         rest = rest[rc..];
@@ -232,7 +243,7 @@ fn prepare(ip: *Interp, s: *Source, name: []const u8, span: Span) Error!void {
             // A POSIX shared memory object is a file here; its name is the
             // file's without the folder.
             s.made = try makeFile(ip, name, "/dev/shm", s.payload, span);
-            s.payload = s.made.?["/dev/shm".len..];
+            s.payload = if (builtin.os.tag == .linux) s.made.?["/dev/shm".len..] else s.made.?;
         },
         .direct, .file => {},
     }
