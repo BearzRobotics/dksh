@@ -1773,6 +1773,29 @@ status                 # 3
 var rc = status()      # the same number, in an expression
 ```
 
+## Running as init
+
+dksh is static and needs no libc, no loader and no shared library, so it can
+be the first process: boot with `init=/usr/bin/dksh` and give it a script, or
+a login shell on the console. As PID 1 it is only a shell. It does nothing that
+init does, so the script must:
+
+- **mount** `/proc`, `/sys`, `/dev` (and `/run`, `/tmp`) before anything needs
+  them: `mount -t proc proc /proc`, and so on;
+- **never exit**. If PID 1 exits the kernel panics. End the script with a loop
+  or an `exec` of a login shell, and make `exit` impossible to reach;
+- **reap orphans**. Every process whose parent dies is given to PID 1.
+  The interactive shell collects finished children before each prompt. A
+  script that is only running commands does not, and orphaned children stay as
+  zombies (`Z` in `ps`) until the shell reaches a prompt;
+- **handle signals yourself**. The kernel gives PID 1 no default action for
+  a signal it has no handler for, so Ctrl-C and `kill 1` do nothing unless the
+  script traps them.
+
+Checked on Linux in a PID namespace (`unshare -r -p -f --mount-proc dksh
+script.dksh`): `sys.pid()` is 1, and a child orphaned by `sh -c 'sleep 1 &'`
+stays a zombie in a script.
+
 ## Using dksh as your login shell
 
 dksh is a single static binary, so it can be a login shell even when

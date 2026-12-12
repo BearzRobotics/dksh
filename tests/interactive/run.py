@@ -226,6 +226,8 @@ try:
     open(home + "/.config/dksh/dkshrc.dksh", "w").write('fn prompt() { return "PS> " }\n')
     s = start(home)
 
+    out = run(s, "fn go(on: bool, --dry-run) {}\rgo \t\t\x15")
+    check("a bool parameter completes true and false", "true" in out and "false" in out, out)
     out = run(s, "command umas\t\r")
     check("completes a command name after `command`", "command umask" in out, out)
     out = run(s, "help --text path.jo\t\r")

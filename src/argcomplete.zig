@@ -2,6 +2,7 @@
 //! Completing a command's arguments: what dksh knows about a few common
 //! commands, and the options and subcommands in a system program's `--help`.
 
+const ast = @import("ast.zig");
 const std = @import("std");
 const linux = std.os.linux;
 const mem = @import("mem.zig");
@@ -561,8 +562,38 @@ pub fn arguments(ip: *Interp, all_words: []const []const u8, word: []const u8) ?
     if (words.len == 0) return null;
     // A script's own function of this name takes other arguments.
     if (ip.globals.lookup(words[0])) |slot| if (slot.value == .func) {
-        // Its flags, when one is being typed; otherwise file names.
-        if (word.len == 0 or word[0] != '-') return null;
+        // A bool parameter takes true or false: the next positional one, or the
+        // value of a flag just typed. Otherwise file names.
+        if (word.len == 0 or word[0] != '-') {
+            const params = slot.value.func.decl.params;
+            var want: ?ast.Param = null;
+            const prev = if (all_words.len > 1) all_words[all_words.len - 1] else "";
+            if (prev.len > 1 and prev[0] == '-') {
+                const bare = std.mem.trimStart(u8, prev, "-");
+                for (params) |p| if (p.flag and (std.mem.eql(u8, bare, p.name) or std.mem.eql(u8, bare, Interp.kebabOf(p.name)))) {
+                    want = p;
+                };
+            } else {
+                var at: usize = 0;
+                for (all_words[1..]) |w| {
+                    if (w.len > 0 and w[0] == '-') continue;
+                    at += 1;
+                }
+                var seen: usize = 0;
+                for (params) |p| {
+                    if (p.flag or p.rest) continue;
+                    if (seen == at) want = p;
+                    seen += 1;
+                }
+            }
+            if (want) |w| if (w.ty == .bool and !(w.flag and w.default == null)) {
+                var bl: List = .{ .word = word };
+                bl.name("true");
+                bl.name("false");
+                return .{ .list = bl.items.items, .files = false };
+            };
+            return null;
+        }
         var fl: List = .{ .word = word };
         for (slot.value.func.decl.params) |p| {
             if (!p.flag) continue;
