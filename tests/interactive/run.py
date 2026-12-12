@@ -672,13 +672,21 @@ try:
     out = run(s, "\r")
     check("tab quotes a file name holding a line break", "error" not in out and "... " not in out, out)
     s.clear()
-    # In pieces: NetBSD's pty drops what arrives faster than about a kilobyte at a time, whatever the reader is.
     text = 'print(len("' + "x" * 8000 + '"))\r'
-    for i in range(0, len(text), 256):
-        s.send(text[i:i + 256]); s.read(0.02)  # and take the echo meanwhile, or both ends wait for each other
+    paced = sys.platform.startswith("netbsd")
+    if paced:
+        # NetBSD's pty drops what arrives faster than about a kilobyte at a time, whatever the reader is: in pieces,
+        # taking the echo meanwhile (or both ends wait for each other).
+        for i in range(0, len(text), 256):
+            s.send(text[i:i + 256]); s.read(0.02)
+    else:
+        s.send(text)
     s.read(1.5)
     check("a long pasted line runs", "\n8000\n" in s.text(), s.text()[-200:])
-    check("a pasted line is not redrawn per character", len(s.buf) < 60000, len(s.buf))
+    if paced:
+        print("skip a pasted line is not redrawn per character: the paste had to arrive in pieces on this system")
+    else:
+        check("a pasted line is not redrawn per character", len(s.buf) < 60000, len(s.buf))
     s.close()
 
     # exit builtin and login profile
