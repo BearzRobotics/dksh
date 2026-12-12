@@ -1803,8 +1803,12 @@ policy uses for init.
 
 Checked on Linux in a PID namespace (`unshare -r -p -f --mount-proc dksh
 script.dksh`): `sys.pid()` is 1, and a child orphaned by `sh -c 'sleep 1 &'`
-is collected, not left as a zombie. It has not been run as the real init of a
-booted system by the test suite.
+is collected, not left as a zombie. It was also booted as the real PID 1 of a
+Linux kernel in qemu (`tests/qemu_init.sh dksh KERNEL`: an initramfs holding dksh
+as `/init` and a static busybox): it is process 1, collects the orphans, still
+gives `status()` the status of its own children, and the machine powers off
+cleanly. That script is not part of `zig build test`, because it needs a kernel
+image you can read.
 
 ## Using dksh as your login shell
 
