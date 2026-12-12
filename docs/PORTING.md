@@ -1,12 +1,20 @@
 # Platforms and porting
 
-dksh is built, tested and supported on **Linux** (x86_64 and aarch64), and that
-is all it is run on today. Other Unix-like systems (FreeBSD, OpenBSD, NetBSD,
-macOS, illumos) are **not excluded by design**: nothing in the language or the
-shell is Linux-specific on purpose. They are not supported yet because nobody has
-built the operating system layer for them, and nobody here runs them to test it.
-A port is welcome; this page says where the work is. Windows is a different kind
-of system (no process groups, no `fork`) and is not a target.
+dksh is built and tested on **Linux** (x86_64 and aarch64). A port to the BSD family and macOS
+is under way (branch `bsd-port`); this page says what is done and where the work is. Windows is
+a different kind of system (no process groups, no `fork`) and is not a target.
+
+| System | Builds | Runs the golden tests | Notes |
+|---|---|---|---|
+| Linux, no libc (the default) | yes | yes | one static binary, raw system calls |
+| Linux with glibc (`-Dlibc=true`) | yes | yes | for the prebuilt glibc binary |
+| FreeBSD 15 (x86_64) | yes | yes, in a virtual machine | links the system libc; tests of GNU programs and Linux facts are skipped |
+| NetBSD, OpenBSD | yes | not yet run | |
+| macOS (arm64, x86_64) | yes | in CI only (`.github/workflows/ci.yml`) | Apple allows macOS only on Apple hardware |
+| DragonFly, illumos | no | | Zig cannot provide a libc for them |
+
+What a script can ask: `sys.platform()` says what this dksh was built for (`os`, `arch`, `abi`,
+`libc`), fixed at build time; `sys.os()` says what is installed (from `/etc/os-release`).
 
 ## The rules that keep a port possible
 
@@ -21,6 +29,17 @@ of system (no process groups, no `fork`) and is not a target.
    guess.
 3. **A feature that cannot work elsewhere fails with a clear message**, not a
    crash: the debugger and `--postmortem` (they use `ptrace`) are the main case.
+
+## How the port is built
+
+`src/os.zig` is the one door: `os.linux` is `std.os.linux` on Linux, and `src/bsd.zig` elsewhere.
+`bsd.zig` gives the same names, with the same way of returning (a result that `errno` decodes), over
+the C library, so the rest of dksh does not know which system it is on. It grows by what the compiler
+asks for. A fact that has no equivalent is a clear error, not a guess.
+
+The golden tests (`tests/run_spec.sh`) have two conventions for systems that differ: `NAME.only`
+lists the systems a test is for (a test of a GNU program or of `/proc` is skipped elsewhere), and
+`NAME.OS.out` (also `.err`, `.status`) is the result on one system when it differs on purpose.
 
 ## What a port touches
 

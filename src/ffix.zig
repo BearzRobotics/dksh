@@ -115,7 +115,7 @@ fn abandon() void {
     if (sock) |s| sys.close(s);
     sock = null;
     if (helper_pid != 0) {
-        _ = std.os.linux.kill(helper_pid, .KILL);
+        _ = @import("os.zig").linux.kill(helper_pid, .KILL);
         _ = sys.waitpid(helper_pid, 0) catch {};
         helper_pid = 0;
     }

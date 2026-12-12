@@ -14,7 +14,7 @@
 //! but a program the script is waiting for is not interrupted.
 
 const std = @import("std");
-const linux = std.os.linux;
+const linux = @import("os.zig").linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const json = @import("json.zig");

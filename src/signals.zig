@@ -4,7 +4,8 @@
 //! statements, where it is safe to run arbitrary code.
 
 const std = @import("std");
-const linux = std.os.linux;
+const builtin = @import("builtin");
+const linux = @import("os.zig").linux;
 
 /// Bit n set = signal n arrived and has not been handled yet.
 pub var pending: u32 = 0;
@@ -37,7 +38,12 @@ pub fn takePending() u32 {
     return @atomicRmw(u32, &pending, .Xchg, 0, .monotonic);
 }
 
-pub const names = [_]struct { name: []const u8, sig: linux.SIG }{
+const Named = struct { name: []const u8, sig: linux.SIG };
+
+/// Signal names dksh knows. `PWR` is Linux's; the BSDs have no such signal (they have INFO and EMT instead).
+pub const names = common_names ++ if (builtin.os.tag == .linux) [_]Named{.{ .name = "PWR", .sig = .PWR }} else [_]Named{.{ .name = "INFO", .sig = .INFO }};
+
+const common_names = [_]Named{
     .{ .name = "HUP", .sig = .HUP },
     .{ .name = "INT", .sig = .INT },
     .{ .name = "QUIT", .sig = .QUIT },
@@ -66,7 +72,6 @@ pub const names = [_]struct { name: []const u8, sig: linux.SIG }{
     .{ .name = "VTALRM", .sig = .VTALRM },
     .{ .name = "PROF", .sig = .PROF },
     .{ .name = "IO", .sig = .IO },
-    .{ .name = "PWR", .sig = .PWR },
     .{ .name = "SYS", .sig = .SYS },
 };
 

@@ -63,8 +63,8 @@ fn onPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
     @import("term.zig").restoreNow();
     // Running out of memory is not a bug to show a trace for.
     if (std.mem.eql(u8, msg, "out of memory")) {
-        _ = std.os.linux.write(2, "dksh: out of memory\n", 20);
-        std.os.linux.exit_group(2);
+        _ = @import("os.zig").linux.write(2, "dksh: out of memory\n", 20);
+        @import("os.zig").linux.exit_group(2);
     }
     std.debug.defaultPanic(msg, first_trace_addr);
 }
@@ -72,7 +72,7 @@ fn onPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
 /// Started with standard input, output or error closed: put /dev/null there,
 /// so that no file or pipe opened later is taken for one of them.
 fn fillStandardStreams() void {
-    const linux = std.os.linux;
+    const linux = @import("os.zig").linux;
     for (0..3) |n| {
         if (linux.errno(linux.fcntl(@intCast(n), linux.F.GETFD, 0)) != .BADF) continue;
         // The lowest free number is `n`.

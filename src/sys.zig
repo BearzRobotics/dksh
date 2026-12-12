@@ -5,7 +5,8 @@
 //! touches raw `usize` syscall results or errno decoding.
 
 const std = @import("std");
-const linux = std.os.linux;
+const builtin = @import("builtin");
+const linux = @import("os.zig").linux;
 const signals = @import("signals.zig");
 const deadline = @import("deadline.zig");
 
@@ -227,6 +228,7 @@ fn onChild(_: linux.SIG) callconv(.c) void {
 
 /// Call once at startup: when this is process 1, collect orphans as they die.
 pub fn initReaper() void {
+    if (comptime builtin.os.tag != .linux) return; // the orphan reaper reads Linux's siginfo
     if (linux.getpid() != 1) return;
     init_mode = true;
     const act: linux.Sigaction = .{ .handler = .{ .handler = onChild }, .mask = linux.sigemptyset(), .flags = linux.SA.RESTART | linux.SA.NOCLDSTOP };
@@ -433,6 +435,22 @@ pub fn removeTree(gpa: std.mem.Allocator, path: []const u8) void {
 
 /// Names in directory `path` (no "." or ".."), unsorted.
 pub fn listDir(gpa: std.mem.Allocator, path: []const u8) ![][]u8 {
+    if (comptime builtin.os.tag != .linux) {
+        // The BSDs lay a directory record out each their own way: ask the C library.
+        const z = try dupeZ(gpa, path);
+        defer gpa.free(z);
+        const dir = std.c.opendir(z.ptr) orelse {
+            last_errno = linux.errno(@bitCast(-@as(isize, std.c._errno().*)));
+            return error.SysError;
+        };
+        defer _ = std.c.closedir(dir);
+        var found: std.ArrayList([]u8) = .empty;
+        while (std.c.readdir(dir)) |entry| {
+            const name = std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&entry.name)), 0);
+            if (!std.mem.eql(u8, name, ".") and !std.mem.eql(u8, name, "..")) try found.append(gpa, try gpa.dupe(u8, name));
+        }
+        return found.toOwnedSlice(gpa);
+    }
     const fd = try open(gpa, path, .{ .DIRECTORY = true, .CLOEXEC = true }, 0);
     defer close(fd);
     var names: std.ArrayList([]u8) = .empty;
@@ -560,7 +578,7 @@ pub fn writeAtomic(gpa: std.mem.Allocator, path: []const u8, data: []const u8) !
     }
     if (exists) {
         _ = linux.fchown(fd, sx.uid, sx.gid); // fails for others' files unless root
-        _ = try check(linux.fchmod(fd, sx.mode & 0o7777));
+        _ = try check(linux.fchmod(fd, @intCast(sx.mode & 0o7777)));
     }
     _ = try check(linux.fsync(fd));
     open_fd = false;

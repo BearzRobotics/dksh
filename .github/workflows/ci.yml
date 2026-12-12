@@ -1,0 +1,45 @@
+# Continuous integration. macOS first: it is the one system dksh is ported to that no developer machine here
+# can run (Apple's license allows macOS only on Apple hardware), so a real runner is the test bed.
+# The BSDs are tested in virtual machines by hand (docs/PORTING.md).
+name: CI
+
+on:
+  push:
+    branches: [main, bsd-port]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    name: macOS (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple silicon, and Intel (the last Intel runner image).
+        os: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      # build.zig defaults to Linux (no C library); `native` is this runner. macOS links libSystem.
+      # The FFI helper (libffi) is not part of this job yet.
+      - name: Build
+        run: zig build -Dtarget=native -Dffi=false
+
+      - name: What was built
+        run: |
+          file zig-out/bin/dksh
+          ./zig-out/bin/dksh --version
+          ./zig-out/bin/dksh -c 'print(sys.platform())'
+
+      - name: Unit tests
+        run: zig build test -Dtarget=native -Dffi=false
+
+      # Golden tests. Tests of GNU programs and Linux facts carry a NAME.only file and are skipped here;
+      # results that differ on purpose are NAME.darwin.out.
+      - name: Spec tests
+        run: tests/run_spec.sh zig-out/bin/dksh

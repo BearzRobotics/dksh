@@ -14,21 +14,28 @@ cd "${SPEC_DIR:-$root/tests/spec}" || exit 1
 export HOME=/nonexistent PATH=/usr/bin:/bin TZ=UTC LC_ALL=C DKSH_FFI="$root/zig-out/bin/dksh-ffi"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-pass=0; fail=0
+pass=0; fail=0; skipped=0
+os="$(uname -s | tr 'A-Z' 'a-z')"
+# Two conventions for systems that differ (docs/PORTING.md):
+#   NAME.only      the systems (words) a test is for; elsewhere it is skipped. For tests of GNU programs or of Linux
+#                  facts (/proc, signal numbers), not of dksh.
+#   NAME.OS.out    (also .err, .status) the result on system OS, when it legitimately differs.
+golden() { if [ -f "$n.$os.$1" ]; then echo "$n.$os.$1"; else echo "$n.$1"; fi; }
 for t in *.dksh; do
     n="${t%.dksh}"
+    if [ -f "$n.only" ] && ! grep -qw "$os" "$n.only"; then skipped=$((skipped+1)); continue; fi
     "$dksh" "$t" >"$tmp/out" 2>"$tmp/err"
     echo $? >"$tmp/status"
     if [ $bless = 1 ]; then
-        cp "$tmp/out" "$n.out"; cp "$tmp/err" "$n.err"; cp "$tmp/status" "$n.status"
+        cp "$tmp/out" "$(golden out)"; cp "$tmp/err" "$(golden err)"; cp "$tmp/status" "$(golden status)"
         continue
     fi
     ok=1
     for k in out err status; do
-        if ! cmp -s "$tmp/$k" "$n.$k"; then
+        if ! cmp -s "$tmp/$k" "$(golden $k)"; then
             ok=0
             echo "FAIL $n: $k differs"
-            diff "$tmp/$k" "$n.$k" | head -6
+            diff "$tmp/$k" "$(golden $k)" | head -6
         fi
     done
     # Parse-only mode must agree with the real run on syntax and name errors.
@@ -44,5 +51,5 @@ for t in *.dksh; do
     if [ $ok = 1 ]; then pass=$((pass+1)); else fail=$((fail+1)); fi
 done
 [ $bless = 1 ] && { echo "blessed"; exit 0; }
-echo "spec tests: $pass passed, $fail failed"
+echo "spec tests: $pass passed, $fail failed${skipped:+, $skipped skipped on $os}"
 [ $fail = 0 ]

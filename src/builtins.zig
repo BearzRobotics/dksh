@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const chars = @import("text.zig");
-const linux = std.os.linux;
+const linux = @import("os.zig").linux;
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -552,7 +552,7 @@ fn cmdDisown(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
 }
 
 /// A signal as `kill` takes it: 9, TERM, SIGTERM or term; 0 only asks.
-fn killSignal(text: []const u8) ?std.os.linux.SIG {
+fn killSignal(text: []const u8) ?@import("os.zig").linux.SIG {
     if (std.fmt.parseInt(u8, text, 10)) |n| {
         return if (n <= 64) @fromBackingInt(@intCast(n)) else null;
     } else |_| {}
@@ -594,7 +594,7 @@ fn killList(args: []const []const u8) u8 {
 fn cmdKill(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     _ = ip;
     _ = span;
-    var sig: std.os.linux.SIG = .TERM;
+    var sig: @import("os.zig").linux.SIG = .TERM;
     var i: usize = 1;
     if (i < argv.len and argv[i].len > 1 and argv[i][0] == '-' and !std.mem.eql(u8, argv[i], "--")) {
         const opt = argv[i][1..];
@@ -614,14 +614,14 @@ fn cmdKill(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     if (i >= argv.len) return badCount("kill", "missing argument");
     var status: u8 = 0;
     for (argv[i..]) |target| {
-        const result: std.os.linux.E = if (target.len > 0 and target[0] == '%')
+        const result: @import("os.zig").linux.E = if (target.len > 0 and target[0] == '%')
             jobs.signalJob(target, sig) orelse {
                 errOut("kill: no such job: {s}\n", .{target});
                 status = 1;
                 continue;
             }
-        else if (std.fmt.parseInt(std.os.linux.pid_t, target, 10)) |pid|
-            std.os.linux.errno(std.os.linux.kill(pid, sig))
+        else if (std.fmt.parseInt(@import("os.zig").linux.pid_t, target, 10)) |pid|
+            @import("os.zig").linux.errno(@import("os.zig").linux.kill(pid, sig))
         else |_| {
             errOut("kill: not a process or job: {s}\n", .{target});
             status = 1;
@@ -728,7 +728,7 @@ pub fn findExecutable(ip: *Interp, name: []const u8) ?[:0]const u8 {
     return cmdhash.find(ip, name, false);
 }
 
-const Limit = struct { flag: u8, res: std.os.linux.rlimit_resource, unit: u64, what: []const u8 };
+const Limit = struct { flag: u8, res: @import("os.zig").linux.rlimit_resource, unit: u64, what: []const u8 };
 
 /// Units follow bash: -f and -c count 512-byte blocks, -s -d -v -m -l kilobytes.
 const limits = [_]Limit{
@@ -745,8 +745,8 @@ const limits = [_]Limit{
 };
 
 fn showLimit(l: Limit, hard: bool) void {
-    var r: std.os.linux.rlimit = undefined;
-    if (std.os.linux.errno(std.os.linux.getrlimit(l.res, &r)) != .SUCCESS) return;
+    var r: @import("os.zig").linux.rlimit = undefined;
+    if (@import("os.zig").linux.errno(@import("os.zig").linux.getrlimit(l.res, &r)) != .SUCCESS) return;
     const v = if (hard) r.max else r.cur;
     if (v == std.math.maxInt(u64)) {
         sys.write(1, "unlimited\n");
@@ -791,8 +791,8 @@ fn cmdUlimit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     }
     if (all) {
         for (limits) |l| {
-            var r: std.os.linux.rlimit = undefined;
-            if (std.os.linux.errno(std.os.linux.getrlimit(l.res, &r)) != .SUCCESS) continue;
+            var r: @import("os.zig").linux.rlimit = undefined;
+            if (@import("os.zig").linux.errno(@import("os.zig").linux.getrlimit(l.res, &r)) != .SUCCESS) continue;
             const v = if (hard) r.max else r.cur;
             const text = if (v == std.math.maxInt(u64)) "unlimited" else mem.print("{d}", .{v / l.unit});
             sys.write(1, mem.print("-{c}: {s: <28} {s}\n", .{ l.flag, l.what, text }));
@@ -803,8 +803,8 @@ fn cmdUlimit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
         showLimit(which, hard and !soft);
         return 0;
     };
-    var r: std.os.linux.rlimit = undefined;
-    _ = std.os.linux.getrlimit(which.res, &r);
+    var r: @import("os.zig").linux.rlimit = undefined;
+    _ = @import("os.zig").linux.getrlimit(which.res, &r);
     const new: u64 = if (std.mem.eql(u8, text, "unlimited")) std.math.maxInt(u64) else blk: {
         const n = std.fmt.parseInt(u64, text, 10) catch return ip.raise(span, "ulimit: invalid limit: {s}", .{text});
         break :blk std.math.mul(u64, n, which.unit) catch return ip.raise(span, "ulimit: limit too large: {s}", .{text});
@@ -813,7 +813,7 @@ fn cmdUlimit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
     if (hard or !soft) r.max = new;
     if (soft or !hard) r.cur = new;
     if (!hard and !soft and r.cur > r.max) r.cur = r.max;
-    if (std.os.linux.errno(std.os.linux.setrlimit(which.res, &r)) != .SUCCESS) {
+    if (@import("os.zig").linux.errno(@import("os.zig").linux.setrlimit(which.res, &r)) != .SUCCESS) {
         errOut("ulimit: cannot set limit: operation not permitted\n", .{});
         return 1;
     }
@@ -1107,6 +1107,7 @@ const group_defs = [_]GroupDef{
         native("sys.scriptDir", 0, 0, lib.scriptDir),
         native("sys.ppid", 0, 0, sysinfo.ppid),
         native("sys.os", 0, 0, sysinfo.os),
+        native("sys.platform", 0, 0, sysinfo.platform),
         native("sys.which", 1, 1, sysinfo.which),
         native("sys.arch", 0, 0, sysinfo.arch),
         native("sys.kernel", 0, 0, sysinfo.kernel),
@@ -1818,7 +1819,7 @@ fn nError(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 // ------------------------------------------------- processes, time, signals
 
-fn sigArg(ip: *Interp, v: Value, span: Span) Error!std.os.linux.SIG {
+fn sigArg(ip: *Interp, v: Value, span: Span) Error!@import("os.zig").linux.SIG {
     return switch (v) {
         .int => |i| blk: {
             if (i <= 0 or i >= 32) return ip.raise(span, "signal number out of range: {d}", .{i});
@@ -1877,9 +1878,9 @@ fn nExpandPrompt(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nKill(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const pid = try needInt(ip, args[0], span, "pid");
-    const sig: std.os.linux.SIG = if (args.len > 1) try sigArg(ip, args[1], span) else .TERM;
-    const rc = std.os.linux.kill(@intCast(pid), sig);
-    const e = std.os.linux.errno(rc);
+    const sig: @import("os.zig").linux.SIG = if (args.len > 1) try sigArg(ip, args[1], span) else .TERM;
+    const rc = @import("os.zig").linux.kill(@intCast(pid), sig);
+    const e = @import("os.zig").linux.errno(rc);
     if (e != .SUCCESS) {
         return ip.raise(span, "kill {d}: {s}", .{ pid, if (e == .SRCH) "no such process" else if (e == .PERM) "permission denied" else "failed" });
     }
@@ -1906,14 +1907,14 @@ pub fn sleepFor(secs: f64) void {
     while (!signals.anyPending() and !term.wasInterrupted() and !deadline.fired()) {
         const left = @min(end - nowSeconds(.MONOTONIC), 0.1);
         if (left <= 0) break;
-        var piece: std.os.linux.timespec = .{ .sec = 0, .nsec = @intFromFloat(left * 1e9) };
-        _ = std.os.linux.nanosleep(&piece, null);
+        var piece: @import("os.zig").linux.timespec = .{ .sec = 0, .nsec = @intFromFloat(left * 1e9) };
+        _ = @import("os.zig").linux.nanosleep(&piece, null);
     }
 }
 
-fn nowSeconds(clock: std.os.linux.clockid_t) f64 {
-    var ts: std.os.linux.timespec = undefined;
-    _ = std.os.linux.clock_gettime(clock, &ts);
+fn nowSeconds(clock: @import("os.zig").linux.clockid_t) f64 {
+    var ts: @import("os.zig").linux.timespec = undefined;
+    _ = @import("os.zig").linux.clock_gettime(clock, &ts);
     return @as(f64, @floatFromInt(ts.sec)) + @as(f64, @floatFromInt(ts.nsec)) / 1e9;
 }
 

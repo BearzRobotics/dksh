@@ -140,8 +140,8 @@ pub fn fromUnix(ts: i64, nanosecond: u32, tz: ?[]const u8) ?DateTime {
 }
 
 pub fn now(tz: ?[]const u8) DateTime {
-    var ts: std.os.linux.timespec = undefined;
-    _ = std.os.linux.clock_gettime(.REALTIME, &ts);
+    var ts: @import("os.zig").linux.timespec = undefined;
+    _ = @import("os.zig").linux.clock_gettime(.REALTIME, &ts);
     return fromUnix(ts.sec, @intCast(ts.nsec), tz) orelse .{ .kind = .zoned };
 }
 

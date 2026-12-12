@@ -12,7 +12,7 @@
 //! "file" is only read.
 
 const std = @import("std");
-const linux = std.os.linux;
+const linux = @import("os.zig").linux;
 const kitty = @import("kitty_zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");

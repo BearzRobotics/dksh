@@ -5326,6 +5326,13 @@ map with \fBid\fR, \fBname\fR, \fBlike\fR (array), \fBversion\fR, \fBversionId\f
 T}
 T{
 .ad l
+\fBsys.platform()\fR
+T}	T{
+.ad l
+map with \fBos\fR (\fB"linux"\fR, \fB"freebsd"\fR, \fB"netbsd"\fR, \fB"openbsd"\fR), \fBarch\fR, \fBabi\fR and \fBlibc\fR (\fBtrue\fR when this dksh uses the system C library): what this dksh was built for, fixed at build time
+T}
+T{
+.ad l
 \fBsys.which(name)\fR
 T}	T{
 .ad l
@@ -5377,6 +5384,9 @@ var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the scrip
 .RE
 .PP
 \fBsys.os()\fR is for a script that has to act differently on different systems.
+\fBsys.platform()\fR is the other question: not what is installed, but what the dksh
+running the script was built for (\fBsys.platform().os == "freebsd"\fR). It never
+reads a file, so it answers the same on a machine without \fB/etc/os\-release\fR.
 Switch on \fBid\fR, the short lower case name, and use \fBlike\fR for a system based on
 another (\fBid\fR is \fB"linuxmint"\fR, \fBlike\fR is \fB["ubuntu", "debian"]\fR); show \fBname\fR or
 \fBpretty\fR to people.

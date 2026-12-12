@@ -10,7 +10,8 @@
 //! ini, table) and the text-only path functions (pathx.zig) do not depend on it.
 
 const std = @import("std");
-const linux = std.os.linux;
+const builtin = @import("builtin");
+const linux = @import("os.zig").linux;
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -123,6 +124,21 @@ pub fn which(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 // ------------------------------------------------------------ uname, ppid
+
+/// sys.platform(): what this dksh was built for, fixed when it was compiled. `sys.os()` says what is
+/// installed on the machine; this says what the program running the script is. A script
+/// that must act differently on Linux and on a BSD asks this one.
+pub fn platform(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = ip;
+    _ = args;
+    _ = span;
+    const m = Value.newMap();
+    m.put("os", str(@tagName(builtin.os.tag)));
+    m.put("arch", str(@tagName(builtin.cpu.arch)));
+    m.put("abi", str(@tagName(builtin.abi)));
+    m.put("libc", .{ .bool_ = builtin.link_libc });
+    return .{ .map = m };
+}
 
 pub fn arch(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = ip;

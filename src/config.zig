@@ -183,7 +183,7 @@ fn save(dir: []const u8, path: []const u8, text: []const u8) u8 {
     while (i <= dir.len) : (i += 1) {
         if (i == dir.len or dir[i] == '/') {
             const z = sys.dupeZ(mem.gpa, dir[0..i]) catch return 1;
-            _ = std.os.linux.mkdir(z, 0o755);
+            _ = @import("os.zig").linux.mkdir(z, 0o755);
         }
     }
     const fd = sys.open(mem.gpa, path, .{ .ACCMODE = .WRONLY, .CREAT = true, .TRUNC = true, .CLOEXEC = true }, 0o644) catch {

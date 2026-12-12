@@ -4,7 +4,7 @@
 //! (`time.duration`, `time.since`) and checksums (`hash.sha256`).
 
 const std = @import("std");
-const linux = std.os.linux;
+const linux = @import("os.zig").linux;
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");

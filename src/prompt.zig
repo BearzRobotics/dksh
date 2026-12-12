@@ -67,8 +67,8 @@ fn workingDir(ip: *Interp) []const u8 {
 
 fn ttyName() []const u8 {
     var buf: [128]u8 = undefined;
-    const n = std.os.linux.readlink("/proc/self/fd/0", &buf, buf.len);
-    if (std.os.linux.errno(n) != .SUCCESS) return "tty";
+    const n = @import("os.zig").linux.readlink("/proc/self/fd/0", &buf, buf.len);
+    if (@import("os.zig").linux.errno(n) != .SUCCESS) return "tty";
     return mem.dupe(std.fs.path.basename(buf[0..n]));
 }
 

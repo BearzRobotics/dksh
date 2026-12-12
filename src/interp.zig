@@ -201,8 +201,8 @@ pub const Interp = struct {
         source.env_map = env_map;
         // The main stack may grow to its limit below where it is now.
         var limit: usize = 8 << 20;
-        var r: std.os.linux.rlimit = undefined;
-        if (std.os.linux.errno(std.os.linux.getrlimit(.STACK, &r)) == .SUCCESS) limit = @intCast(@min(r.cur, 256 << 20));
+        var r: @import("os.zig").linux.rlimit = undefined;
+        if (@import("os.zig").linux.errno(@import("os.zig").linux.getrlimit(.STACK, &r)) == .SUCCESS) limit = @intCast(@min(r.cur, 256 << 20));
         ip.stack_floor = @frameAddress() -| (limit -| @min(coro.stack_margin, limit / 4));
         ip.declareErrorClasses();
         ip.declareFfiClasses();
@@ -306,7 +306,9 @@ pub const Interp = struct {
 
     /// A command failed, with this exit status.
     pub fn raiseCommand(ip: *Interp, span: Span, status: i64, argv: []const []const u8, comptime fmt: []const u8, args: anytype) Error {
-        ip.err = .{ .message = mem.print(fmt, args), .status = status, .span = span, .stack = ip.stackNow(), .kind = .command, .argv = argv };
+        // `argv` is often a temporary of the caller (`&.{name}`), gone when the caller returns; the error outlives it.
+        const kept = mem.gpa.dupe([]const u8, argv) catch @panic("out of memory");
+        ip.err = .{ .message = mem.print(fmt, args), .status = status, .span = span, .stack = ip.stackNow(), .kind = .command, .argv = kept };
         return error.Raise;
     }
 
@@ -771,7 +773,7 @@ pub const Interp = struct {
     /// of the user's wants it.
     pub fn promptInterrupt(ip: *Interp) bool {
         return ip.interactive and !ip.in_child and signals.interruptPending() and
-            !ip.traps.contains(@backingInt(std.os.linux.SIG.INT));
+            !ip.traps.contains(@backingInt(@import("os.zig").linux.SIG.INT));
     }
 
     /// For loops that run no statement which would notice Ctrl-C.
@@ -791,10 +793,10 @@ pub const Interp = struct {
         while (true) : (n += 1) {
             if (bits & (@as(u32, 1) << n) != 0) {
                 if (ip.debug) |d| {
-                    if (n == @backingInt(std.os.linux.SIG.INT) and !ip.traps.contains(n)) d.interrupt(ip);
+                    if (n == @backingInt(@import("os.zig").linux.SIG.INT) and !ip.traps.contains(n)) d.interrupt(ip);
                 }
                 if (ip.traps.get(n)) |handler| {
-                    const sig: std.os.linux.SIG = @fromBackingInt(@intCast(n));
+                    const sig: @import("os.zig").linux.SIG = @fromBackingInt(@intCast(n));
                     _ = try ip.callValue(handler, &.{.{ .str = signals.nameOf(sig) }}, ip.trap_spans[n]);
                 }
             }

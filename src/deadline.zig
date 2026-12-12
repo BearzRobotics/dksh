@@ -14,7 +14,7 @@
 //! This file knows nothing of the interpreter, so that `sys.zig` can use it.
 
 const std = @import("std");
-const linux = std.os.linux;
+const linux = @import("os.zig").linux;
 
 /// Set by the SIGALRM handler; cleared by `service`.
 var alarm: bool = false;

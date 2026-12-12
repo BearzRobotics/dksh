@@ -2371,6 +2371,7 @@ The programs `test` and `` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
 | `sys.uid()`, `sys.isRoot()` | the user id of the process; whether it is 0 (root, or a program started with `sudo`) |
 | `sys.scriptDir()` | absolute directory of the file the call is written in; `null` at the prompt and in `-c` |
 | `sys.os()` | map with `id`, `name`, `like` (array), `version`, `versionId`, `pretty` and `codename`, from `/etc/os-release`; a field the file lacks is `null` |
+| `sys.platform()` | map with `os` (`"linux"`, `"freebsd"`, `"netbsd"`, `"openbsd"`), `arch`, `abi` and `libc` (`true` when this dksh uses the system C library): what this dksh was built for, fixed at build time |
 | `sys.which(name)` | the full path of a program on `PATH`, or `null` |
 | `sys.arch()`, `sys.kernel()` | the machine type (`x86_64`) and the kernel release |
 | `sys.cpuCount()`, `sys.memory()` | processors online; map of `total`, `free`, `available`, `swapTotal`, `swapFree` in bytes |
@@ -2383,6 +2384,9 @@ The programs `test` and `` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
     var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the script
 
 `sys.os()` is for a script that has to act differently on different systems.
+`sys.platform()` is the other question: not what is installed, but what the dksh
+running the script was built for (`sys.platform().os == "freebsd"`). It never
+reads a file, so it answers the same on a machine without `/etc/os-release`.
 Switch on `id`, the short lower case name, and use `like` for a system based on
 another (`id` is `"linuxmint"`, `like` is `["ubuntu", "debian"]`); show `name` or
 `pretty` to people.

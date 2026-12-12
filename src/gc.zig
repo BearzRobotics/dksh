@@ -18,7 +18,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const linux = std.os.linux;
+const linux = @import("os.zig").linux;
 const coro = @import("coro.zig");
 const Alignment = std.mem.Alignment;
 
@@ -368,8 +368,38 @@ fn drainMarks() void {
     }
 }
 
+fn scanObject(info: *std.c.dl_phdr_info, _: usize, _: ?*anyopaque) callconv(.c) c_int {
+    if (comptime builtin.os.tag.isDarwin()) return 1; // (Mach-O has no program headers; scanDataSegments does not come here)
+    const phdrs = info.phdr;
+    var i: usize = 0;
+    while (i < info.phnum) : (i += 1) {
+        const ph = phdrs[i];
+        if (ph.type != .LOAD or !ph.flags.W) continue;
+        const start = @as(usize, @intCast(info.addr)) + @as(usize, @intCast(ph.vaddr));
+        scanRange(start, start + @as(usize, @intCast(ph.memsz)));
+    }
+    return 1; // the first object is the executable; stop there
+}
+
 /// Scan the writable PT_LOAD segments (.data and .bss) of the executable.
 fn scanDataSegments() void {
+    if (comptime builtin.os.tag.isDarwin()) {
+        // Mach-O: the writable data of the main executable is its __DATA segment.
+        const mach = struct {
+            extern "c" fn _dyld_get_image_header(index: u32) ?*const anyopaque;
+            extern "c" fn getsegmentdata(header: *const anyopaque, segname: [*:0]const u8, size: *c_ulong) ?[*]u8;
+        };
+        const header = mach._dyld_get_image_header(0) orelse return; // image 0 is the executable
+        var size: c_ulong = 0;
+        const data = mach.getsegmentdata(header, "__DATA", &size) orelse return;
+        scanRange(@intFromPtr(data), @intFromPtr(data) + size);
+        return;
+    }
+    if (comptime builtin.os.tag != .linux) {
+        // No auxiliary vector here: the C library lists the loaded objects, the executable first.
+        _ = std.c.dl_iterate_phdr(&scanObject, null);
+        return;
+    }
     const phdr_addr = linux.getauxval(std.elf.AT.PHDR);
     const phnum = linux.getauxval(std.elf.AT.PHNUM);
     const phent = linux.getauxval(std.elf.AT.PHENT);

@@ -776,7 +776,7 @@ name hides it (`-n` warns).
 | `url` | `encode`, `decode` |
 | `gfx` | `buffer`, `free`, `size`, `clear`, `pixel`, `get`, `line`, `rect`, `mesh`, `loadObj`, `freeMesh`, `render`, `checksum`, `bytes`, `text`, `blocks`, `show` |
 | `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin`, `seed`, `sum`, `sqrt`, `pow`, `hypot`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log`, `log2`, `log10`, `sign`, `clamp`, `avg`, `median`, `stddev`; constants `pi`, `e`, `tau` |
-| `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir`, `ppid`, `os`, `which`, `arch`, `kernel`, `cpuCount`, `memory`, `uptime`, `loadavg`, `mounts` |
+| `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir`, `ppid`, `os`, `platform`, `which`, `arch`, `kernel`, `cpuCount`, `memory`, `uptime`, `loadavg`, `mounts` |
 | `cli` | `parse` |
 | `testing` | `passed`, `failed`, `section`, `eq`, `ne`, `throws`, `approx`, `matches`, `skip`, `tempDir`, `tempFile`, `env`, `snapshot`, `bench`, `gc`, `noLeak`, `gcStress` |
 | `bytes` | `len`, `slice`, `get`, `toInts`, `fromInts`, `hex`, `fromHex`, `pack`, `unpack`, `formatSize` |

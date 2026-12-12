@@ -458,7 +458,7 @@ pub fn statusMeaning(status: i64) []const u8 {
 
 /// A `help:` line for a file that could not be opened. `writing` is true for
 /// a file the program tried to create or change.
-pub fn fileHint(path: []const u8, e: std.os.linux.E, writing: bool) []const u8 {
+pub fn fileHint(path: []const u8, e: @import("os.zig").linux.E, writing: bool) []const u8 {
     return switch (e) {
         .NOENT => noEntry(path, writing),
         .ACCES, .PERM => if (writing)

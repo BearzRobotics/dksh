@@ -10,12 +10,16 @@ pub fn build(b: *std.Build) void {
         .default_target = .{ .cpu_arch = .x86_64, .os_tag = .linux, .abi = .none },
     });
     const optimize = b.standardOptimizeOption(.{});
+    // Linux: no libc, raw system calls (docs/PORTING.md). The BSDs and macOS do not promise stable
+    // raw system calls, so they link the system libc; -Dlibc=true asks for that on Linux too
+    // (a glibc build), -Dlibc=false is the default there.
+    const link_libc = b.option(bool, "libc", "link the C library (default: yes except on Linux)") orelse (target.result.os.tag != .linux);
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
-        .link_libc = false,
+        .link_libc = link_libc,
         // The collector scans the stack by frame; rbp/x29 must never hold a heap pointer.
         .omit_frame_pointer = false,
     });

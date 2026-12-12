@@ -15,7 +15,7 @@ const width = @import("width.zig");
 
 const Value = value.Value;
 const Span = ast.Span;
-const linux = std.os.linux;
+const linux = @import("os.zig").linux;
 
 pub const Format = enum { off, json, calls };
 

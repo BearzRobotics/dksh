@@ -8,7 +8,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const linux = std.os.linux;
+const linux = @import("os.zig").linux;
 
 const stack_size: usize = 10 << 20;
 const guard_size: usize = 64 << 10;

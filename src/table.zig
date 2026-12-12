@@ -4,7 +4,7 @@
 
 const std = @import("std");
 const colors = @import("colors.zig");
-const linux = std.os.linux;
+const linux = @import("os.zig").linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const source = @import("source.zig");
