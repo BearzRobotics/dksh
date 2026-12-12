@@ -846,6 +846,25 @@ Output:
     [10, 20, 30]
     ["-l", "--color", "/tmp"]
 
+**Commands of several words.** A quoted name of two or three words makes a
+subcommand, as `git status` is the command `git` with the word `status`. It is
+called as a command only, and the longest name that exists wins, so
+`str shout x` runs `fn "str shout"` even when a `str` exists. Flags, types,
+`--help` and completion work as for any `fn`.
+
+    # Say something loudly.
+    fn "str shout"(text, --times: int = 1) {
+    	for (i in 0..times) {
+    		print("${upper(text)}!\n")
+    	}
+    }
+    str shout hello --times 2
+
+Output:
+
+    HELLO!
+    HELLO!
+
 ## Producers: `yield`
 
 A function with `yield` in it is a **producer**. Calling it does not run it: it

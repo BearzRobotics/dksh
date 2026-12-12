@@ -1297,6 +1297,23 @@ pub const Parser = struct {
         const start = p.pos;
         p.pos += 2;
         p.skipWs();
+        // `fn "str shout"(s)`: a command of several words, called as `str shout x`.
+        if (p.pos < p.src.len and p.src[p.pos] == '"') {
+            const q = p.pos;
+            const end = std.mem.indexOfScalarPos(u8, p.src, q + 1, '"') orelse return p.fail(q, "the name is not closed", .{});
+            const text = p.src[q + 1 .. end];
+            var words: usize = 0;
+            var it = std.mem.splitScalar(u8, text, ' ');
+            while (it.next()) |w| {
+                words += 1;
+                if (w.len == 0) return p.fail(q, "a command name has single spaces between words", .{});
+                for (w) |c| if (!(std.ascii.isAlphanumeric(c) or c == '_' or c == '-')) return p.fail(q, "a command name has letters, digits, `_` and `-` in its words", .{});
+            }
+            if (words < 2 or words > 3) return p.fail(q, "a quoted name is two or three words; for one word write it without quotes", .{});
+            p.pos = end + 1;
+            const d = try p.parseFnRest(start, text, false);
+            return .{ .span = p.span(start), .kind = .{ .fn_decl = d } };
+        }
         const name = try p.declName("a function name");
         p.declare(name);
         const d = try p.parseFnRest(start, name, false);

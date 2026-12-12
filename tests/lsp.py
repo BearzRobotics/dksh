@@ -492,6 +492,11 @@ if True:
         check("a command with -lp offers -l and -p", {"-l", "-p"} <= set(labels("jobs -§\n")), None)
         check("an option replaces from the dash", [i for i in where("cd -§\n") if i["label"] == "-L"][0]["textEdit"]["range"]["start"]["character"] == 3, None)
         check("jobs offers no files", labels("jobs §\n") == [], None)
+        os.makedirs(os.path.join(docdir, "lib"), exist_ok=True)
+        with open(os.path.join(docdir, "lib", "disks.dksh"), "w") as f:
+            f.write('pub const version = "1"\nconst hidden = 2\npub fn listDevices() { return [] }\npub class Device { var name = "" }\n')
+        L = labels('import "lib/disks" as disks\ndisks.§\n')
+        check("an imported file offers its pub names after the alias", {"version", "listDevices", "Device"} <= set(L) and "hidden" not in L, L)
         check("a function of the document offers its flags", {"--port", "--dry-run", "-v"} <= set(labels("fn deploy(host, --port: int = 22, --dry-run, -v) { }\ndeploy -§\n")), labels("fn deploy(host, --port: int = 22, --dry-run, -v) { }\ndeploy -§\n"))
         check("help offers topics (the list is capped, so a prefix narrows it)", "cd" in set(labels("help c§\n")) and "print" in set(labels("help pri§\n")), None)
         check("class body offers declarations only", labels("class K {\n\t§\n}\n") == ["const", "fn", "pub", "var"], labels("class K {\n\t§\n}\n"))

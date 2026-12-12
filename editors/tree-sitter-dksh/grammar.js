@@ -134,7 +134,9 @@ module.exports = grammar({
     labeled_loop: $ => seq($.loop_label, ':', choice($.while_statement, $.for_statement)),
     loop_label: $ => $.identifier,
 
-    function_declaration: $ => seq('fn', field('name', $.identifier), $.parameters, $.block),
+    function_declaration: $ => seq('fn', field('name', choice($.identifier, $.subcommand_name)), $.parameters, $.block),
+
+    subcommand_name: _ => /"[A-Za-z0-9_-]+( [A-Za-z0-9_-]+){1,2}"/,
 
     parameters: $ => seq('(', optional(list($, choice($.parameter, $.rest_parameter))), ')'),
     parameter: $ => seq(

@@ -1553,6 +1553,33 @@ Output:
 ["\-l", "\-\-color", "/tmp"]
 .fi
 .RE
+.PP
+\fBCommands of several words.\fR A quoted name of two or three words makes a
+subcommand, as \fBgit status\fR is the command \fBgit\fR with the word \fBstatus\fR. It is
+called as a command only, and the longest name that exists wins, so
+\fBstr shout x\fR runs \fBfn "str shout"\fR even when a \fBstr\fR exists. Flags, types,
+\fB\-\-help\fR and completion work as for any \fBfn\fR.
+.PP
+.RS 4
+.nf
+# Say something loudly.
+fn "str shout"(text, \-\-times: int = 1) {
+	for (i in 0..times) {
+		print("${upper(text)}!\en")
+	}
+}
+str shout hello \-\-times 2
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+HELLO!
+HELLO!
+.fi
+.RE
 .SS "Producers: yield"
 .PP
 A function with \fByield\fR in it is a \fBproducer\fR. Calling it does not run it: it

@@ -377,11 +377,26 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
         } else args = args[1..];
         skip_funcs = true;
     }
-    const name = args[0];
+    var name = args[0];
     if (name.len == 0) return ip.raise(cmd.words[0].span, "empty command name", .{});
 
     var target: Target = .missing;
+    // A function with a name of several words (`fn "str shout"`): the longest wins.
     if (!skip_funcs) {
+        var n: usize = @min(args.len, 3);
+        while (n >= 2 and target == .missing) : (n -= 1) {
+            const joined = std.mem.join(mem.gpa, " ", args[0..n]) catch @panic("out of memory");
+            if (env.lookup(joined)) |v| if (v.value == .func) {
+                target = .{ .func = v.value.func };
+                name = joined;
+                const rest = mem.gpa.alloc([]const u8, args.len - n + 1) catch @panic("out of memory");
+                rest[0] = joined;
+                @memcpy(rest[1..], args[n..]);
+                args = rest;
+            };
+        }
+    }
+    if (!skip_funcs and target == .missing) {
         if (env.lookup(name)) |v| {
             if (v.value == .func) target = .{ .func = v.value.func };
         }

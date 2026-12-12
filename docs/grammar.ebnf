@@ -55,7 +55,9 @@ whileStmt    = "while" , condition , block ;
 condition    = "(" , expr , ")"  |  commandList ;                (* a "{" word ends the command *)
 forStmt      = "for" , "(" , ( name "in" expr [ ".." expr ]
                              | [ varDecl | assignment | expr ] ";" [ expr ] ";" [ assignment | expr ] ) , ")" , block ;
-fnDecl       = "fn" , name , "(" , [ params ] , ")" , block ;
+fnDecl       = "fn" , ( name | subName ) , "(" , [ params ] , ")" , block ;
+subName      = "\"" , cmdWord , " " , cmdWord , [ " " , cmdWord ] , "\"" ;   (* a command of two or three words *)
+cmdWord      = ( letter | digit | "_" | "-" ) , { letter | digit | "_" | "-" } ;
 params       = param , { "," , param } , [ "," , restParam ] | restParam ;
 restParam    = "..." , name ;
 param        = ( name | flag ) , [ ":" , paramType ] , [ "=" , expr ] ;

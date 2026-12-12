@@ -214,6 +214,8 @@ const Document = struct {
     marks: []const Mark,
     file: u16,
     decls: []const Decl = &.{},
+    /// The `pub` names of the files it imports.
+    modules: []const complete.Module = &.{},
 };
 
 var documents: std.StringHashMapUnmanaged(*Document) = .empty;
@@ -432,11 +434,104 @@ fn analyze(uri: []const u8, d: *Document) void {
         var c: Collector = .{ .text = d.text, .scope = .{ .file = d.file, .start = 0, .end = std.math.maxInt(u32) } };
         for (s) |st| c.stmt(st);
         d.decls = c.list.items;
+        d.modules = readModules(uri, s);
         if (repairs == 0) for (resolver.resolve(s)) |r| {
             addDiagnostic(d, list, r.span, if (r.warning) 2 else 1, r.code, r.message, r.hint);
         };
     }
     publish(uri, list);
+}
+
+// ------------------------------------------------------------------ imports
+
+/// An imported file already read: its source slot is kept, as ids are limited.
+const Cached = struct { file: u16 };
+var module_cache: std.StringHashMapUnmanaged(Cached) = .empty;
+const max_modules = 32;
+
+fn environValue(name: []const u8) []const u8 {
+    for (environ) |e| {
+        const s = std.mem.span(e);
+        if (s.len > name.len and s[name.len] == '=' and std.mem.eql(u8, s[0..name.len], name)) return s[name.len + 1 ..];
+    }
+    return "";
+}
+
+fn moduleAt(path: []const u8) ?[]const u8 {
+    if (sys.kindOf(mem.gpa, path) == .file) return path;
+    const with_suffix = mem.print("{s}.dksh", .{path});
+    if (sys.kindOf(mem.gpa, with_suffix) == .file) return with_suffix;
+    const entry = mem.print("{s}/main.dksh", .{path});
+    if (sys.kindOf(mem.gpa, entry) == .file) return entry;
+    return null;
+}
+
+/// Where `import "path"` finds its file, by the rules of the language.
+fn findModule(dir: []const u8, path: []const u8) ?[]const u8 {
+    if (path.len == 0) return null;
+    if (std.fs.path.isAbsolute(path)) return moduleAt(path);
+    if (std.mem.indexOfScalar(u8, path, '/') != null and dir.len > 0) {
+        var rest = path;
+        while (std.mem.startsWith(u8, rest, "./")) rest = std.mem.trimStart(u8, rest[2..], "/");
+        const near = std.fs.path.join(mem.gpa, &.{ dir, rest }) catch return null;
+        if (moduleAt(near)) |found| return found;
+    }
+    const data_home = environValue("XDG_DATA_HOME");
+    const user_lib = if (data_home.len > 0) mem.print("{s}/dksh/lib", .{data_home}) else mem.print("{s}/.local/share/dksh/lib", .{environValue("HOME")});
+    for ([_][]const u8{ user_lib, "/usr/local/share/dksh/lib", "/usr/share/dksh/lib" }) |lib| {
+        const cand = std.fs.path.join(mem.gpa, &.{ lib, path }) catch continue;
+        if (moduleAt(cand)) |found| return found;
+    }
+    return null;
+}
+
+fn publicKind(s: ast.Stmt) ?struct { name: []const u8, kind: DeclKind } {
+    return switch (s.kind) {
+        .var_decl => |d| .{ .name = d.name, .kind = if (d.is_const) .constant else .variable },
+        .fn_decl => |f| .{ .name = f.name, .kind = .function },
+        .class_decl => |k| .{ .name = k.name, .kind = .class },
+        .enum_decl => |e| .{ .name = e.name, .kind = .enum_ },
+        else => null,
+    };
+}
+
+fn lineAt(text: []const u8, at: usize) []const u8 {
+    var s = @min(at, text.len);
+    while (s > 0 and text[s - 1] != '\n') s -= 1;
+    var e = s;
+    while (e < text.len and text[e] != '\n' and e - s < 160) e += 1;
+    return std.mem.trim(u8, text[s..e], " \t\r{");
+}
+
+/// The `pub` names of every file the document imports (one level: a module's
+/// own imports are its business).
+fn readModules(uri: []const u8, stmts: []const ast.Stmt) []const complete.Module {
+    var out: std.ArrayList(complete.Module) = .empty;
+    const dir = documentDir(uri);
+    for (stmts) |st| {
+        if (st.kind != .import or out.items.len >= max_modules) continue;
+        const im = st.kind.import;
+        const found = findModule(dir, im.path) orelse continue;
+        const text = sys.readFile(mem.gpa, found) catch continue;
+        if (text.len > max_document) continue;
+        const key = mem.dupe(found);
+        const slot = module_cache.get(key) orelse blk: {
+            if (module_cache.count() >= max_modules * 4) break :blk null;
+            const f = source.add("<import>", "");
+            module_cache.put(mem.gpa, key, .{ .file = f }) catch oom();
+            break :blk Cached{ .file = f };
+        } orelse continue;
+        source.set(slot.file, text);
+        const parsed = parser.parseFile(slot.file) catch continue;
+        var members: std.ArrayList(complete.Member) = .empty;
+        for (parsed) |ps| {
+            if (!ps.is_pub) continue;
+            const k = publicKind(ps) orelse continue;
+            members.append(mem.gpa, .{ .name = k.name, .kind = @enumFromInt(@intFromEnum(k.kind)), .detail = lineAt(text, ps.span.start) }) catch oom();
+        }
+        out.append(mem.gpa, .{ .alias = im.alias, .members = members.items }) catch oom();
+    }
+    return out.items;
 }
 
 fn publish(uri: []const u8, list: List) void {
@@ -622,6 +717,7 @@ fn completion(uri: []const u8, d: *const Document, offset: usize) Value {
     const result = complete.complete(.{
         .text = d.text,
         .decls = decls,
+        .modules = d.modules,
         .offset = offset,
         .snippets = client_snippets,
         .environ = environ,

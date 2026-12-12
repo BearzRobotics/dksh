@@ -1,0 +1,9 @@
+HELLO!
+HELLO!
+syncing
+Say something loudly.
+
+usage: str shout text [--times int]
+
+  text
+  --times (int)

@@ -30,8 +30,22 @@ pub const Decl = struct {
     parent: ?usize = null,
 };
 
+/// A `pub` name of an imported file, offered after `alias.`.
+pub const Member = struct {
+    name: []const u8,
+    kind: DeclKind,
+    detail: []const u8,
+};
+
+pub const Module = struct {
+    alias: []const u8,
+    members: []const Member,
+};
+
 pub const Input = struct {
     text: []const u8,
+    /// The files the document imports, read for their `pub` names.
+    modules: []const Module = &.{},
     decls: []const Decl,
     offset: usize,
     /// The client can insert snippets.
@@ -1085,6 +1099,15 @@ fn addMembers(b: *Builder, owner: []const u8) void {
         if (insideClass(in)) |c| addClassMembers(b, c, g_fits);
         return;
     }
+
+    for (in.modules) |m| if (std.mem.eql(u8, m.alias, owner)) {
+        for (m.members) |x| {
+            var item: Item = .{ .label = x.name, .kind = itemKind(x.kind), .detail = x.detail, .description = declKindName(x.kind) };
+            if (x.kind == .class) item.commit_dot = true;
+            b.push(item, g_fits, 0);
+        }
+        return;
+    };
 
     var keys: std.ArrayList([]const u8) = .empty;
     if (findDeclNamed(in, owner, true)) |ci| {
