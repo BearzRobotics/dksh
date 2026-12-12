@@ -6,6 +6,8 @@
 dksh="$(readlink -f "${1:-zig-out/bin/dksh}")"
 cd "$(dirname "$0")/.." || exit 1
 doom="examples/doom/doom.dksh"
+# The window test needs the dksh-ffi helper, which `zig build` installs beside the installed dksh, not beside the one in the build cache.
+[ -z "${DKSH_FFI:-}" ] && [ -x zig-out/bin/dksh-ffi ] && export DKSH_FFI="$PWD/zig-out/bin/dksh-ffi"
 wadarg="${DOOM_WAD:-}"
 if ! "$dksh" "$doom" --list $wadarg >/dev/null 2>&1; then echo "doom: skipped (no Doom WAD found; DOOM_WAD names one)"; exit 0; fi
 fail=0
@@ -22,6 +24,6 @@ case_ "the exit switch"            "level complete"                       --at 2
 case_ "the pistol kills an imp"    "kills 1; killed a monster"            --at 3300,-3472,0 --keys "$(printf 'f.....%.0s' {1..14})"     # 14 shots: even 5 damage each kills its 60 health
 out="$("$dksh" examples/doom/doom-ffi.dksh --selftest $wadarg 2>&1 | tail -2 | tr '\n' ' ')"
 if [[ "$out" == *"identical"*"moved the player: true; key up stopped it: true"* ]]; then echo "ok   doom: the SDL window through ffi"
-elif [[ "$out" == *"libSDL2"* || "$out" == *"dksh-ffi"* || "$out" == *"cannot"* ]]; then echo "doom: window test skipped (no SDL2 or dksh-ffi)"
+elif [[ "$out" == *"libSDL2"* || "$out" == *"dksh-ffi"* || "$out" == *"helper"* ]]; then echo "doom: window test skipped (no SDL2 or dksh-ffi)"
 else echo "FAIL doom: window: $out"; fail=1; fi
 exit $fail

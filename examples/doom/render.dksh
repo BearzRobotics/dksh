@@ -487,8 +487,9 @@ pub fn drawSprites() {
 }
 
 # A patch (a status bar, a weapon) drawn with its corner at (x, y) in pixels of
-# a 320 x 200 screen, scaled to this one.
-pub fn drawPatch(p, x, y) {
+# a 320 x 200 screen, scaled to this one. Rows from `limit` down (a picture row,
+# not a 320 x 200 one) are not drawn: the weapon stops where the status bar begins.
+pub fn drawPatch(p, x, y, limit) {
 	var sx = W / 320.0
 	var sy = sx * ASPECT
 	var lut = lutFor(0)
@@ -501,7 +502,7 @@ pub fn drawPatch(p, x, y) {
 			var data = post[1]
 			for (yy in ya..yb) {
 				var j = int((yy + 0.5) / sy - y) - post[0]
-				if (j >= 0 && j < bytes.len(data) && yy >= 0 && yy < H) {
+				if (j >= 0 && j < bytes.len(data) && yy >= 0 && yy < limit) {
 					for (xx in xa..xb) { gfx.pixel(buf, xx, yy, lut[bytes.get(data, j)]) }
 				}
 			}

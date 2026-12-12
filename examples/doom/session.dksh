@@ -58,7 +58,7 @@ fn number(value, xRight, y) {
 	for (k in 0..len(text)) {
 		var p = pics("STTNUM${slice(text, len(text) - 1 - k, 1)}")
 		x -= p.w
-		render.drawPatch(p, x, y)
+		render.drawPatch(p, x, y, render.size()[1])
 	}
 }
 
@@ -71,9 +71,9 @@ fn weapon() {
 	var by = g.moved > 0.0 ? math.abs(math.sin(g.bob)) * 4.0 : 0.0
 	if (g.flash > 0.34) {
 		var f = pics("PISFA0")
-		render.drawPatch(f, 1 - f.left + bx, 31 - f.top + by)
+		render.drawPatch(f, 1 - f.left + bx, 31 - f.top + by, render.barRow())
 	}
-	render.drawPatch(p, 1 - p.left + bx, 31 - p.top + by)
+	render.drawPatch(p, 1 - p.left + bx, 31 - p.top + by, render.barRow())
 }
 
 # The status bar sits under the 3D view, which never draws over it, so it is
@@ -84,14 +84,14 @@ fn statusBar() {
 	barShown = now
 	var sz = render.size()
 	gfx.rect(buf, 0, render.barRow(), sz[0], sz[1] - render.barRow(), 0)     # the scaled bar may leave a row bare
-	render.drawPatch(pics("STBAR"), 0, 168)
-	render.drawPatch(pics("STARMS"), 104, 168)
-	render.drawPatch(pics("STFST01"), 143, 168)
+	render.drawPatch(pics("STBAR"), 0, 168, sz[1])
+	render.drawPatch(pics("STARMS"), 104, 168, sz[1])
+	render.drawPatch(pics("STFST01"), 143, 168, sz[1])
 	number(g.ammo, 44, 171)
 	number(g.health, 90, 171)
-	render.drawPatch(pics("STTPRCNT"), 90, 171)
+	render.drawPatch(pics("STTPRCNT"), 90, 171, sz[1])
 	number(g.armor, 221, 171)
-	render.drawPatch(pics("STTPRCNT"), 221, 171)
+	render.drawPatch(pics("STTPRCNT"), 221, 171, sz[1])
 }
 
 # Draw one frame of the game into the picture.
@@ -103,8 +103,8 @@ pub fn draw() {
 }
 
 pub fn writePicture(target) {
-	var size = render.size()
-	writeFile(target, "P7\nWIDTH ${size[0]}\nHEIGHT ${size[1]}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n")
+	var dim = render.size()
+	writeFile(target, "P7\nWIDTH ${dim[0]}\nHEIGHT ${dim[1]}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n")
 	appendFile(target, gfx.bytes(buf))
 }
 
