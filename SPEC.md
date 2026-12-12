@@ -323,7 +323,9 @@ bytes.
   output arrives item by item, as records when a description file applies and
   as lines otherwise. There a bare word is a command and a variable is `$name`.
   `$( )` around a chain evaluates to its value. Stages
-  (`docs/PLAN-stages.md`) follow `|>`, with `.field` for a field
+  (`docs/PLAN-stages.md`; later additions: `drop`, `takeWhile`, `skipWhile`, `chunks`,
+  `window`, `upsert`, `transpose`, `join`, `items`, `find`, `union`, `intersect`,
+  `except`) follow `|>`, with `.field` for a field
   of the current item. A field that no record has is an error. See
   `docs/decisions/0003-structured-pipeline.md`.
 - A program may follow `|>`. Records are given to it as the files they name:
@@ -771,7 +773,7 @@ name hides it (`-n` warns).
 | `base64` | `encode`, `decode` |
 | `url` | `encode`, `decode` |
 | `gfx` | `buffer`, `free`, `size`, `clear`, `pixel`, `get`, `line`, `rect`, `mesh`, `loadObj`, `freeMesh`, `render`, `checksum`, `bytes`, `text`, `blocks`, `show` |
-| `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin`, `seed`, `sum`, `sqrt`, `pow`, `hypot`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log`, `log2`, `log10`, `sign`, `clamp`; constants `pi`, `e`, `tau` |
+| `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin`, `seed`, `sum`, `sqrt`, `pow`, `hypot`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log`, `log2`, `log10`, `sign`, `clamp`, `avg`, `median`, `stddev`; constants `pi`, `e`, `tau` |
 | `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir`, `ppid`, `os`, `which`, `arch`, `kernel`, `cpuCount`, `memory`, `uptime`, `loadavg`, `mounts` |
 | `cli` | `parse` |
 | `testing` | `passed`, `failed`, `section`, `eq`, `ne`, `throws`, `approx`, `matches`, `skip`, `tempDir`, `tempFile`, `env`, `snapshot`, `bench`, `gc`, `noLeak`, `gcStress` |

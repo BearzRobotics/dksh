@@ -1872,10 +1872,24 @@ the same from the end
 T}
 T{
 .ad l
-\fBskip(n)\fR
+\fBskip(n)\fR, \fBdrop(n)\fR
 T}	T{
 .ad l
-all but the first \fBn\fR
+all but the first \fBn\fR, all but the last \fBn\fR
+T}
+T{
+.ad l
+\fBtakeWhile(cond)\fR, \fBskipWhile(cond)\fR
+T}	T{
+.ad l
+the items before, and from, the first one for which \fBcond\fR is false
+T}
+T{
+.ad l
+\fBchunks(n)\fR, \fBwindow(n)\fR
+T}	T{
+.ad l
+the items in lists of \fBn\fR, and every run of \fBn\fR in a row
 T}
 T{
 .ad l
@@ -1921,10 +1935,10 @@ the field names; the names with their types
 T}
 T{
 .ad l
-\fBinsert("n", v)\fR, \fBupdate("n", v)\fR
+\fBinsert("n", v)\fR, \fBupdate("n", v)\fR, \fBupsert("n", v)\fR
 T}	T{
 .ad l
-add or change a field; \fBv\fR may be a function of the record
+add, change, or set (add when missing) a field; \fBv\fR may be a function of the record
 T}
 T{
 .ad l
@@ -1995,6 +2009,41 @@ T{
 T}	T{
 .ad l
 add a record's fields; pairs
+T}
+T{
+.ad l
+\fBjoin(other, .key)\fR
+T}	T{
+.ad l
+records of two lists that share a key value, as one record (\fB{left: true}\fR keeps unmatched rows)
+T}
+T{
+.ad l
+\fBtranspose\fR
+T}	T{
+.ad l
+a list of records as a record of lists, and back
+T}
+T{
+.ad l
+\fBitems\fR
+T}	T{
+.ad l
+a record as a list of \fB{key, value}\fR
+T}
+T{
+.ad l
+\fBfind("text")\fR
+T}	T{
+.ad l
+the items, or records with a field, that show the text; case ignored
+T}
+T{
+.ad l
+\fBunion(list)\fR, \fBintersect(list)\fR, \fBexcept(list)\fR
+T}	T{
+.ad l
+set operations; each item once
 T}
 T{
 .ad l
@@ -5273,6 +5322,13 @@ T{
 T}	T{
 .ad l
 \-1, 0 or 1; x held between two limits; the total of a list
+T}
+T{
+.ad l
+\fBmath.avg(list)\fR, \fBmath.median(list)\fR, \fBmath.stddev(list)\fR
+T}	T{
+.ad l
+the mean, the middle value, and the standard deviation (of the whole list)
 T}
 T{
 .ad l

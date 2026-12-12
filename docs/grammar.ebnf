@@ -40,7 +40,9 @@ stageName    = "where" | "first" | "last" | "skip" | "uniq" | "any" | "all" | "c
              | "select" | "reject" | "get" | "columns" | "sortBy" | "groupBy" | "reverse"
              | "map" | "each" | "insert" | "update" | "rename" | "default" | "flatten"
              | "enumerate" | "append" | "prepend" | "merge" | "zip" | "count" | "measure"
-             | "reduce" | "schema" | "tap" | "from" | "to" | "lines" | "table" | "list" ;
+             | "reduce" | "schema" | "tap" | "from" | "to" | "lines" | "table" | "list"
+             | "drop" | "takeWhile" | "skipWhile" | "chunks" | "window" | "upsert" | "transpose"
+             | "join" | "items" | "find" | "union" | "intersect" | "except" ;
 stageArgs    = stageArg , { "," , stageArg } ;
 stageArg     = expr ;   (* a leading "." name is a field of the current item; an argument using
                            one is a function of the item.  Also in the first call of any "|>" step. *)

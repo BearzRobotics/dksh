@@ -1,0 +1,17 @@
+[1, 2, 3] [1, 2] [3, 4, 1]
+[[1, 2], [3, 4], [5]] [[1, 2, 3], [2, 3, 4]] []
+[true, false, true] {name: "Ann", age: 1, team: "a"}
+{name: ["Ann", "Bob", "Cy"], age: [31, 25, 40], team: ["a", "b", "a"]}
+3
+["Ann:Zed", "Cy:Zed"]
+3 1
+[{key: "a", value: 1}, {key: "b", value: 2}]
+["Bob"] ["Apple"]
+[1, 2, 3, 4] [2, 3] [1, 3]
+3.0 3.0 2.5 2.0
+chunks takes a size of 1 or more
+drop takes a list or a sequence, got int
+the condition must be true or false, got int
+usage: join(other, .key) or join(other, .leftKey, .rightKey), and {left: true} to keep unmatched rows
+transpose on a record needs a list in every field, got int
+math.median of nothing

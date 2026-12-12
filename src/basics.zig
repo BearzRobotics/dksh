@@ -162,3 +162,42 @@ pub fn formatSize(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (tenth == @floor(tenth)) return .{ .str = mem.print("{s}{d} {s}", .{ sign, @as(i64, @intFromFloat(tenth)), names[k] }) };
     return .{ .str = mem.print("{s}{d:.1} {s}", .{ sign, tenth, names[k] }) };
 }
+
+fn numbers(ip: *Interp, who: []const u8, v: Value, span: Span) Error![]f64 {
+    if (v != .array) return ip.raise(span, "{s}: needs a list of numbers, got {s}", .{ who, v.typeName() });
+    if (v.array.items.items.len == 0) return ip.raise(span, "{s} of nothing", .{who});
+    const out = mem.gpa.alloc(f64, v.array.items.items.len) catch @panic("out of memory");
+    for (v.array.items.items, out) |x, *o| o.* = switch (x) {
+        .int => |i| @floatFromInt(i),
+        .float => |f| f,
+        else => return ip.raise(span, "{s}: needs numbers, got {s}", .{ who, x.typeName() }),
+    };
+    return out;
+}
+
+/// `math.avg(list)`: the mean, as a float.
+pub fn avg(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const xs = try numbers(ip, "math.avg", args[0], span);
+    var total: f64 = 0;
+    for (xs) |x| total += x;
+    return .{ .float = total / @as(f64, @floatFromInt(xs.len)) };
+}
+
+/// `math.median(list)`: the middle value; the mean of the two middle ones for an even count.
+pub fn median(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const xs = try numbers(ip, "math.median", args[0], span);
+    std.mem.sort(f64, xs, {}, std.sort.asc(f64));
+    const n = xs.len;
+    return .{ .float = if (n % 2 == 1) xs[n / 2] else (xs[n / 2 - 1] + xs[n / 2]) / 2 };
+}
+
+/// `math.stddev(list)`: the standard deviation of the whole list (divided by n, not n - 1).
+pub fn stddev(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const xs = try numbers(ip, "math.stddev", args[0], span);
+    var total: f64 = 0;
+    for (xs) |x| total += x;
+    const mean = total / @as(f64, @floatFromInt(xs.len));
+    var sq: f64 = 0;
+    for (xs) |x| sq += (x - mean) * (x - mean);
+    return .{ .float = @sqrt(sq / @as(f64, @floatFromInt(xs.len))) };
+}

@@ -122,7 +122,9 @@ let s:stages = ['where', 'first', 'select', 'sortBy', 'map', 'from', 'to',
       \ 'last', 'skip', 'uniq', 'any', 'all', 'compact', 'reject', 'get',
       \ 'columns', 'groupBy', 'reverse', 'each', 'insert', 'update', 'rename',
       \ 'default', 'flatten', 'enumerate', 'append', 'prepend', 'merge', 'zip',
-      \ 'count', 'measure', 'reduce', 'schema', 'tap', 'lines', 'table', 'list']
+      \ 'count', 'measure', 'reduce', 'schema', 'tap', 'lines', 'table', 'list',
+      \ 'drop', 'takeWhile', 'skipWhile', 'chunks', 'window', 'upsert', 'transpose',
+      \ 'join', 'items', 'find', 'union', 'intersect', 'except']
 " END stages
 
 " --- comments ------------------------------------------------------------

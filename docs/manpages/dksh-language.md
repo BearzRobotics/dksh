@@ -1034,14 +1034,16 @@ the item (`where`, `sortBy`, `groupBy`, `uniq`, `any`, `all`, `each`, `map`,
 | `where(cond)` | the items for which it is true |
 | `first(n)`, `first` | the first `n` items; without `n`, the first item or `null` |
 | `last(n)`, `last` | the same from the end |
-| `skip(n)` | all but the first `n` |
+| `skip(n)`, `drop(n)` | all but the first `n`, all but the last `n` |
+| `takeWhile(cond)`, `skipWhile(cond)` | the items before, and from, the first one for which `cond` is false |
+| `chunks(n)`, `window(n)` | the items in lists of `n`, and every run of `n` in a row |
 | `uniq`, `uniq(.a)` | the first of each equal item; no sorting needed |
 | `any(cond)`, `all(cond)` | `true` or `false` |
 | `compact`, `compact(.a)` | without nulls, or records where `.a` is null |
 | `select(.a, .b)`, `reject(.a)` | only, or all but, those fields |
 | `get(.a)`, `get("a.b")` | the value of a field |
 | `columns`, `schema` | the field names; the names with their types |
-| `insert("n", v)`, `update("n", v)` | add or change a field; `v` may be a function of the record |
+| `insert("n", v)`, `update("n", v)`, `upsert("n", v)` | add, change, or set (add when missing) a field; `v` may be a function of the record |
 | `rename("a", "b")`, `default("a", v)` | rename a field; fill in a missing or null one |
 | `sortBy(.a, ...)` | sorted by fields or by a function; missing values last |
 | `groupBy(.a)` | records `{key, count, items}` |
@@ -1052,6 +1054,11 @@ the item (`where`, `sortBy`, `groupBy`, `uniq`, `any`, `all`, `each`, `map`,
 | `enumerate` | records `{index, item}` |
 | `append(x)`, `prepend(x)` | more items, from values or lists |
 | `merge(r)`, `zip(list)` | add a record's fields; pairs |
+| `join(other, .key)` | records of two lists that share a key value, as one record (`{left: true}` keeps unmatched rows) |
+| `transpose` | a list of records as a record of lists, and back |
+| `items` | a record as a list of `{key, value}` |
+| `find("text")` | the items, or records with a field, that show the text; case ignored |
+| `union(list)`, `intersect(list)`, `except(list)` | set operations; each item once |
 | `count`, `measure(.a)` | how many; `{count, sum, min, max, avg}` |
 | `reduce(f, start)` | one value from all |
 | `from(fmt)`, `from("csv", {types: false})`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"zsv"`, `"toml"`, `"yaml"`, `"xml"` or `"ziggy"` |
@@ -2379,6 +2386,7 @@ names and other people's text are safe to draw. `print` does not filter them.
 | `math.sin`, `math.cos`, `math.tan`, `math.asin`, `math.acos`, `math.atan`, `math.atan2(y, x)` | trigonometry, in radians |
 | `math.exp(x)`, `math.log(x, base?)`, `math.log2(x)`, `math.log10(x)` | exponent and logarithms (`log` is natural without a base) |
 | `math.sign(x)`, `math.clamp(x, low, high)`, `math.sum(list)` | -1, 0 or 1; x held between two limits; the total of a list |
+| `math.avg(list)`, `math.median(list)`, `math.stddev(list)` | the mean, the middle value, and the standard deviation (of the whole list) |
 | `math.pi`, `math.e`, `math.tau` | constants |
 | `math.seed(n)`, `math.seed()` | make `math.random` repeatable, or go back to the system's numbers |
 

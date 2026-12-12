@@ -381,6 +381,8 @@ module.exports = grammar({
       'get', 'columns', 'sortBy', 'groupBy', 'reverse', 'map', 'each', 'insert', 'update',
       'rename', 'default', 'flatten', 'enumerate', 'append', 'prepend', 'merge', 'zip',
       'count', 'measure', 'reduce', 'schema', 'tap', 'from', 'to', 'lines', 'table', 'list',
+      'drop', 'takeWhile', 'skipWhile', 'chunks', 'window', 'upsert', 'transpose', 'join',
+      'items', 'find', 'union', 'intersect', 'except',
     ),
   },
 });

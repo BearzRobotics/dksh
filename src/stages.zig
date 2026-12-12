@@ -16,6 +16,7 @@ const seq = @import("seq.zig");
 const structured = @import("structured.zig");
 const table = @import("table.zig");
 const sys = @import("sys.zig");
+const extra = @import("stages2.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -28,7 +29,7 @@ pub const names = [_][]const u8{
     "each",    "insert", "update", "rename",  "default", "flatten", "enumerate", "append",
     "prepend", "merge",  "zip",    "count",   "measure", "reduce",  "schema",    "tap",
     "from",    "to",     "lines",  "table",   "list",
-};
+} ++ extra.names;
 
 pub fn isStage(name: []const u8) bool {
     for (names) |s| if (std.mem.eql(u8, s, name)) return true;
@@ -53,7 +54,7 @@ fn push(a: *value.Array, v: Value) void {
 }
 
 /// A new list that shows and names files as `like` did.
-fn listLike(like: ?*const value.Array) *value.Array {
+pub fn listLike(like: ?*const value.Array) *value.Array {
     const a = Value.newArray();
     if (like) |l| {
         a.columns = l.columns;
@@ -221,7 +222,7 @@ pub fn fieldsUsed(f: Value) []const []const u8 {
 }
 
 /// The name in a `.name` argument (`.a.b` too), or in a string.
-fn fieldName(ip: *Interp, name: []const u8, v: Value, span: Span) Error![]const u8 {
+pub fn fieldName(ip: *Interp, name: []const u8, v: Value, span: Span) Error![]const u8 {
     if (v == .str) return v.str;
     if (v == .func) {
         const d = v.func.decl;
@@ -248,14 +249,14 @@ fn fieldNames(ip: *Interp, name: []const u8, args: []const Value, span: Span) Er
     return out;
 }
 
-fn needCall(ip: *Interp, f: Value, span: Span) Error!void {
+pub fn needCall(ip: *Interp, f: Value, span: Span) Error!void {
     switch (f) {
         .func, .native, .bound, .class => {},
         else => return ip.raise(span, "expected a function or `.field`, got {s}", .{f.typeName()}),
     }
 }
 
-fn isCall(f: Value) bool {
+pub fn isCall(f: Value) bool {
     return f == .func or f == .native or f == .bound or f == .class;
 }
 
@@ -698,11 +699,11 @@ fn each(ip: *Interp, name: []const u8, input: Value, span: Span, ctx: anytype, c
     return ended;
 }
 
-fn arity(ip: *Interp, name: []const u8, args: []const Value, min: usize, max: usize, how: []const u8, span: Span) Error!void {
+pub fn arity(ip: *Interp, name: []const u8, args: []const Value, min: usize, max: usize, how: []const u8, span: Span) Error!void {
     if (args.len < min or args.len > max) return ip.raise(span, "usage: {s}{s}", .{ name, how });
 }
 
-fn countArg(ip: *Interp, name: []const u8, args: []const Value, span: Span) Error!usize {
+pub fn countArg(ip: *Interp, name: []const u8, args: []const Value, span: Span) Error!usize {
     if (args.len != 1 or args[0] != .int or args[0].int < 0) return ip.raise(span, "{s} takes how many", .{name});
     return @intCast(args[0].int);
 }
@@ -787,7 +788,7 @@ fn sortKeys(ip: *Interp, items: []Key, tmp: []Key, span: Span) Error!void {
 }
 
 /// The value `by` names in `item`: a field or a function of it.
-fn keyOf(ip: *Interp, what: []const u8, by: Value, item: Value, span: Span) Error!Value {
+pub fn keyOf(ip: *Interp, what: []const u8, by: Value, item: Value, span: Span) Error!Value {
     if (by == .str) {
         if (!isRecord(item)) return ip.raise(span, "{s}(\"{s}\") needs records, got {s}", .{ what, by.str, item.typeName() });
         return lookupPath(item, by.str) orelse .null_;
@@ -1220,6 +1221,7 @@ fn draw(ip: *Interp, input: Value, args: []const Value, listing: bool, span: Spa
 
 /// `input |> name(args)`.
 pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, span: Span) Error!Value {
+    if (extra.has(name)) return extra.run(ip, name, input, args, span);
     const Name = enum { where, first, last, skip, uniq, any, all, compact, select, reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update, rename, default, flatten, enumerate, append, prepend, merge, zip, count, measure, reduce, schema, tap, from, to, lines, table, list };
     switch (std.meta.stringToEnum(Name, name).?) {
         .from => return from(ip, input, args, span),
