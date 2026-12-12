@@ -31,7 +31,7 @@ the user's files come after them, so the user's choices win. Full guide:
 : Your description files. See **dksh-descriptions**(5).
 
 `$XDG_CONFIG_HOME`, `$XDG_STATE_HOME` and `$XDG_DATA_HOME` replace the `~/.config`,
-`~/.local/state` and `~/.local/share` parts. `DKSH_SYSCONFDIR` replaces `/etc/dksh`.
+`~/.local/state` and `~/.local/share` parts. `DKSH_SYSCONFDIR` replaces `/etc/dksh` (or the directory a packager built in with `-Dsysconfdir`).
 
 # WHAT COMES WITH DKSH
 

@@ -4,6 +4,18 @@ const std = @import("std");
 // The version lives in build.zig.zon and nowhere else in the code.
 const zon = @import("build.zig.zon");
 
+/// Where the system keeps the configuration of a program that is not part of its base: dksh as the system's own
+/// shell on Linux reads /etc/dksh; on the BSDs and macOS a package's files live under the package prefix.
+fn defaultSysconfdir(t: std.Target) []const u8 {
+    return switch (t.os.tag) {
+        .freebsd, .dragonfly => "/usr/local/etc/dksh",
+        .netbsd => "/usr/pkg/etc/dksh", // pkgsrc
+        .openbsd => "/etc/dksh", // ports keep their configuration in /etc
+        .macos => if (t.cpu.arch == .aarch64) "/opt/homebrew/etc/dksh" else "/usr/local/etc/dksh", // Homebrew
+        else => "/etc/dksh",
+    };
+}
+
 pub fn build(b: *std.Build) void {
     // No libc, ever (SPEC 4.2): the default target is freestanding of any C runtime.
     const target = b.standardTargetOptions(.{
@@ -37,6 +49,12 @@ pub fn build(b: *std.Build) void {
 
     const options = b.addOptions();
     options.addOption([]const u8, "version", zon.version);
+    // Where the binary looks for the system startup files. The target decides (defaultSysconfdir); a packager
+    // who keeps them elsewhere says so with -Dsysconfdir. DKSH_SYSCONFDIR in the environment still overrides it
+    // when dksh runs.
+    const sysconfdir = b.option([]const u8, "sysconfdir", "directory of the system startup files, built into dksh (default: by target, /etc/dksh on Linux)") orelse defaultSysconfdir(target.result);
+    if (sysconfdir.len == 0 or sysconfdir[0] != '/') @panic("-Dsysconfdir must be an absolute path");
+    options.addOption([]const u8, "sysconfdir", sysconfdir);
     mod.addOptions("build_options", options);
 
     const exe = b.addExecutable(.{ .name = "dksh", .root_module = mod });

@@ -29,8 +29,6 @@ fn configDir(ip: *Interp) []const u8 {
     return mem.print("{s}/.config/dksh", .{envStr(ip, "HOME") orelse ""});
 }
 
-/// Where the system's files are: `/etc/dksh`, or `DKSH_SYSCONFDIR` (for tests
-/// and for a packager who keeps them elsewhere).
 /// Run the hook `name` and then every function called `name_...`, in name order,
 /// so that a system file and the user's own file can each have one: the system's
 /// `precmd_10_title`, the user's `precmd_50_timer`, or just `precmd`. Errors
@@ -58,8 +56,10 @@ fn callHook(ip: *Interp, f: *value_mod.Func, args: []const Value) void {
     };
 }
 
+/// Where the system's files are: the directory built in (`-Dsysconfdir`, `/etc/dksh` unless a packager chose
+/// another), or `DKSH_SYSCONFDIR` (for tests, and for a system that keeps them elsewhere).
 fn systemDir(ip: *Interp) []const u8 {
-    return envStr(ip, "DKSH_SYSCONFDIR") orelse "/etc/dksh";
+    return envStr(ip, "DKSH_SYSCONFDIR") orelse @import("build_options").sysconfdir;
 }
 
 fn stateDir(ip: *Interp) []const u8 {

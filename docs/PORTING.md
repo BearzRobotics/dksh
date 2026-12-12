@@ -41,6 +41,22 @@ The golden tests (`tests/run_spec.sh`) have two conventions for systems that dif
 lists the systems a test is for (a test of a GNU program or of `/proc` is skipped elsewhere), and
 `NAME.OS.out` (also `.err`, `.status`) is the result on one system when it differs on purpose.
 
+### Where the system files go
+
+User files are `~/.config/dksh` and `~/.local/state/dksh` on every system. The system directory is built in, chosen by what dksh is built for (`build.zig`, `defaultSysconfdir`);
+`zig build -Dsysconfdir=DIR` changes it, and `DKSH_SYSCONFDIR` overrides it at run time. The place a
+system keeps a package's configuration differs:
+
+| System | `-Dsysconfdir` |
+|---|---|
+| Linux, dksh as the system shell | `/etc/dksh` |
+| FreeBSD | `/usr/local/etc/dksh` |
+| NetBSD (pkgsrc) | `/usr/pkg/etc/dksh` |
+| OpenBSD | `/etc/dksh` |
+| macOS (Homebrew) | `/opt/homebrew/etc/dksh` (Apple silicon), `/usr/local/etc/dksh` (Intel) |
+
+Every one of them also needs the installed `dksh` listed in `/etc/shells` before `chsh` accepts it.
+
 ## What a port touches
 
 | File | What is Linux-specific |

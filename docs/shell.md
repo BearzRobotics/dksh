@@ -238,7 +238,10 @@ instead of editing `dkshrc.dksh`. The files share the global scope, as `source`
 does, so what one defines the next one and your own file can use. A file with
 a mistake is reported with its name and skipped; the others still load. Files
 that do not end in `.dksh` are ignored. `DKSH_SYSCONFDIR` names another
-directory in place of `/etc/dksh`, which is how the examples here are tested.
+directory in place of `/etc/dksh`, which is how the examples here are tested. The
+built-in directory depends on what dksh was built for (`/etc/dksh` on Linux and OpenBSD,
+`/usr/local/etc/dksh` on FreeBSD, `/usr/pkg/etc/dksh` on NetBSD, Homebrew's `etc` on macOS);
+a packager can choose another with `zig build -Dsysconfdir=DIR`. The variable wins when set.
 
 A system baseline in `/etc/dksh/dkshrc.d/10-colors.dksh`:
 
@@ -1723,7 +1726,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `PS1`, `PS2`, `PROMPT_DIRTRIM` | the prompt (see [The prompt](#the-prompt)) |
 | `NO_COLOR` | no colors anywhere, when it is not empty; an empty value counts as unset |
 | `DKSH_COLORS` | colors, as `name=SGR:name=SGR`; a leading `+` adds to the ones set |
-| `DKSH_SYSCONFDIR` | where the system files are, instead of `/etc/dksh` |
+| `DKSH_SYSCONFDIR` | where the system files are, instead of the built-in directory (`/etc/dksh` on Linux; see above) |
 | `DKSH_TABLES` | `off`: no tables at the prompt |
 | `DKSH_TRACE_FILE` | a file that `-x` and `--trace` append to, instead of standard error |
 | `DKSH_TERM_LEVEL` | `screen` or `text`: lower the terminal level |

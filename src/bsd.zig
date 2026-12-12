@@ -249,6 +249,7 @@ pub fn waitpid(pid: pid_t, status: *i32, flags: u32) usize {
 const raw = struct {
     extern "c" fn getgroups(n: c_int, list: [*]gid_t) c_int;
     extern "c" fn uname(u: *utsname) c_int;
+    extern "c" fn __xuname(nmln: c_int, u: *utsname) c_int;
     extern "c" fn setitimer(which: c_int, new: *const itimerval, old: ?*itimerval) c_int;
     extern "c" fn madvise(addr: *anyopaque, len: usize, advice: c_int) c_int;
     extern "c" fn mprotect(addr: *anyopaque, len: usize, prot: c_int) c_int;
@@ -266,6 +267,8 @@ pub fn getgroups(n: usize, list: [*]gid_t) usize {
 /// The fields every BSD names alike; each is a fixed array of 256 bytes.
 pub const utsname = extern struct { sysname: [256]u8, nodename: [256]u8, release: [256]u8, version: [256]u8, machine: [256]u8 };
 pub fn uname(u: *utsname) usize {
+    // FreeBSD's `uname` is the old interface with 32-byte fields; `__xuname` takes the size the system uses today.
+    if (comptime builtin.os.tag == .freebsd) return ret(raw.__xuname(256, u));
     return ret(raw.uname(u));
 }
 pub fn getrlimit(res: rlimit_resource, lim: *rlimit) usize {
