@@ -82,6 +82,7 @@ check("Tab completes a category", "help files-and-paths" in typed(t, "help fil\t
 check("Tab completes `categories`", "help categories" in typed(t, "\x15help cat\t"), t.text())
 check("Tab completes a topic and a category", "help pipelines-and-stages" in typed(t, "\x15help pipel\t"), t.text())
 shown = typed(t, "\x15help t\t\t")
-check("Tab offers topics and categories together", "terminal-and-ui" in shown and "time" in shown and "term" in shown, shown)
+# The list is paged (12 rows), so only the first page is on screen: a category and topics from it are enough.
+check("Tab offers topics and categories together", "terminal-and-ui" in shown and "test" in shown and "term" in shown, shown)
 t.close()
 sys.exit(1 if failures else 0)

@@ -23,6 +23,9 @@ open(home + "/fail.dksh", "w").write("cat nosuchfile\n")
 os.makedirs(home + "/bin")
 open(home + "/bin/crash", "w").write("#!/bin/sh\nexit 139\n")
 os.chmod(home + "/bin/crash", 0o755)
+# `dksh` on the PATH is the one under test, not whatever the system has installed.
+os.symlink(DKSH, home + "/bin/dksh")
+ls_status = "2" if sys.platform.startswith("linux") else "1"  # GNU ls says 2 for a missing file, BSD ls says 1
 
 
 def session(extra=None):
@@ -56,7 +59,7 @@ try:
     check("in a pipeline the failing command is named", "status 1: false" in out and "-->" not in out, out)
     run(s, "fn f() { ls /nosuch }")
     out = run(s, "f")
-    check("inside a function typed at the prompt: the command and the function", "status 2: ls /nosuch (in f())" in out and "-->" not in out, out)
+    check("inside a function typed at the prompt: the command and the function", f"status {ls_status}: ls /nosuch (in f())" in out and "-->" not in out, out)
     out = run(s, "crash")
     check("a status with a meaning says it", "status 139 (crashed: segmentation fault" in out and "-->" not in out, out)
     out = run(s, "status")
