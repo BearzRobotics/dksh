@@ -1,0 +1,11 @@
+# JSON is Unicode text: bytes that are not valid UTF-8 are replaced when writing
+# it (U+FFFD, as jq does) and refused when reading it, like YAML and TOML.
+var bad = $(printf '\377abc')
+print(json.stringify(bad), "\n")
+print(json.stringify(["é", bad]), "\n")
+try {
+	json.parse(bad)
+} catch (e) {
+	print("refused\n")
+}
+print(json.parse(json.stringify(bad)), "\n")

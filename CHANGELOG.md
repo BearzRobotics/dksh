@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **JSON and bad UTF-8.** `json.stringify` writes a byte that is not valid UTF-8 as U+FFFD (it used to write the byte, which is not JSON), and `json.parse` refuses such input, as `yaml.parse` and `toml.parse` already did.
 - **`dksh-ffi` for musl.** `-Dffi-target=x86_64-linux-musl` (or `-gnu`) builds the helper for the C library of the system it runs on; it is always dynamic. A helper built for glibc does not start on a musl system such as FenrirOS, and dksh now says so ("it could not be run") instead of only giving a status. `docs/ffi.md` explains it.
 - **An EXIT trap that calls `exit(n)` sets the exit status.** It used to be ignored, so the script left with the status it had before the trap.
 - **Running as init.** When dksh is process 1 it collects orphaned children as they die (a SIGCHLD handler that leaves the processes it started to `wait` and `jobs`), so scripts used as `init=` leave no zombies. New section "Running as init" in `docs/shell.md`.

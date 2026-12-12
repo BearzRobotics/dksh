@@ -2852,7 +2852,7 @@ The five groups work the same way.
 | Function | Description |
 |---|---|
 | `json.parse(s)`, `toml.parse(s)` | text to values; errors say where |
-| `json.stringify(v, indent = 0)` | `indent` 1-16 pretty-prints; functions, objects and NaN are errors |
+| `json.stringify(v, indent = 0)` | `indent` 1-16 pretty-prints; functions, objects and NaN are errors; bytes that are not valid UTF-8 become U+FFFD |
 | `toml.stringify(map)` | a TOML document; a `null` entry is left out |
 | `json.load(path)`, `toml.load(path)` | read a file |
 | `json.save(path, v, indent = 2)`, `toml.save(path, map)` | write a file |

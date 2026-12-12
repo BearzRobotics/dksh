@@ -218,7 +218,28 @@ const Parser = struct {
 };
 
 /// Parse `text`; on failure returns null and fills `failure`.
+/// Where the first byte that is not valid UTF-8 is, or null.
+fn firstInvalid(s: []const u8) ?usize {
+    var i: usize = 0;
+    while (i < s.len) {
+        if (s[i] < 0x80) {
+            i += 1;
+            continue;
+        }
+        const n = std.unicode.utf8ByteSequenceLength(s[i]) catch return i;
+        if (i + n > s.len) return i;
+        _ = std.unicode.utf8Decode(s[i .. i + n]) catch return i;
+        i += n;
+    }
+    return null;
+}
+
 pub fn parse(text: []const u8, failure: *Failure) ?Value {
+    // JSON is Unicode text; the other text formats refuse bad bytes too.
+    if (firstInvalid(text)) |at| {
+        failure.* = .{ .message = "invalid UTF-8", .offset = at };
+        return null;
+    }
     var p: Parser = .{ .s = text };
     const v = p.val();
     if (v != null) {
@@ -239,7 +260,25 @@ pub fn writeQuoted(out: *std.ArrayList(u8), s: []const u8) void {
 
 fn quote(out: *std.ArrayList(u8), s: []const u8) void {
     out.append(mem.gpa, '"') catch {};
-    for (s) |c| switch (c) {
+    // A byte that is not valid UTF-8 cannot be in JSON: it becomes U+FFFD, as jq does.
+    var i: usize = 0;
+    while (i < s.len) : (i += 1) {
+        const c = s[i];
+        if (c >= 0x80) {
+            const n = std.unicode.utf8ByteSequenceLength(c) catch 0;
+            if (n > 0 and i + n <= s.len and std.unicode.utf8ValidateSlice(s[i .. i + n])) {
+                out.appendSlice(mem.gpa, s[i .. i + n]) catch {};
+                i += n - 1;
+            } else out.appendSlice(mem.gpa, "\u{FFFD}") catch {};
+            continue;
+        }
+        quoteAscii(out, c);
+    }
+    out.append(mem.gpa, '"') catch {};
+}
+
+fn quoteAscii(out: *std.ArrayList(u8), c: u8) void {
+    switch (c) {
         '"' => out.appendSlice(mem.gpa, "\\\"") catch {},
         '\\' => out.appendSlice(mem.gpa, "\\\\") catch {},
         '\n' => out.appendSlice(mem.gpa, "\\n") catch {},
@@ -249,8 +288,7 @@ fn quote(out: *std.ArrayList(u8), s: []const u8) void {
         12 => out.appendSlice(mem.gpa, "\\f") catch {},
         0...7, 11, 14...31 => out.print(mem.gpa, "\\u{x:0>4}", .{c}) catch {},
         else => out.append(mem.gpa, c) catch {},
-    };
-    out.append(mem.gpa, '"') catch {};
+    }
 }
 
 fn newline(out: *std.ArrayList(u8), indent: usize, level: usize) void {
