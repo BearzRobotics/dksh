@@ -240,7 +240,7 @@ a mistake is reported with its name and skipped; the others still load. Files
 that do not end in `.dksh` are ignored. `DKSH_SYSCONFDIR` names another
 directory in place of `/etc/dksh`, which is how the examples here are tested. The
 built-in directory depends on what dksh was built for (`/etc/dksh` on Linux and OpenBSD,
-`/usr/local/etc/dksh` on FreeBSD, `/usr/pkg/etc/dksh` on NetBSD, Homebrew's `etc` on macOS);
+`/usr/local/etc/dksh` on FreeBSD and macOS, `/usr/pkg/etc/dksh` on NetBSD);
 a packager can choose another with `zig build -Dsysconfdir=DIR`. The variable wins when set.
 
 A system baseline in `/etc/dksh/dkshrc.d/10-colors.dksh`:

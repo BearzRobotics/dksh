@@ -11,7 +11,7 @@ fn defaultSysconfdir(t: std.Target) []const u8 {
         .freebsd, .dragonfly => "/usr/local/etc/dksh",
         .netbsd => "/usr/pkg/etc/dksh", // pkgsrc
         .openbsd => "/etc/dksh", // ports keep their configuration in /etc
-        .macos => if (t.cpu.arch == .aarch64) "/opt/homebrew/etc/dksh" else "/usr/local/etc/dksh", // Homebrew
+        .macos => "/usr/local/etc/dksh", // macOS has no standard; a Homebrew formula passes its own -Dsysconfdir
         else => "/etc/dksh",
     };
 }

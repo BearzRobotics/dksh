@@ -53,7 +53,7 @@ system keeps a package's configuration differs:
 | FreeBSD | `/usr/local/etc/dksh` |
 | NetBSD (pkgsrc) | `/usr/pkg/etc/dksh` |
 | OpenBSD | `/etc/dksh` |
-| macOS (Homebrew) | `/opt/homebrew/etc/dksh` (Apple silicon), `/usr/local/etc/dksh` (Intel) |
+| macOS | `/usr/local/etc/dksh` (macOS has no standard; a Homebrew formula passes `-Dsysconfdir` for its own prefix, `/opt/homebrew/etc/dksh` on Apple silicon) |
 
 Every one of them also needs the installed `dksh` listed in `/etc/shells` before `chsh` accepts it.
 
