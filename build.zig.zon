@@ -24,6 +24,11 @@
             .url = "https://github.com/BearzRobotics/kitty-zig/archive/refs/tags/v0.2.0.tar.gz",
             .hash = "kitty-0.2.0-zf14I8qgAQB8C8SAbgqRhnAntTC8eZ7pTB60s3W9rnKo",
         },
+        .libffi = .{
+            .url = "https://github.com/allyourcodebase/libffi/archive/83c3b263ce55d3c05eebcced8c8d09d83b84c706.tar.gz",
+            .lazy = true,
+            .hash = "libffi-3.5.2-QhHaJ284AABQtosHkKkqtc3ckHlJhdXcVyV1-I7-xISv",
+        },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "data", "docs", "LICENSE", "README.md", "CHANGELOG.md", "SPEC.md" },
 }

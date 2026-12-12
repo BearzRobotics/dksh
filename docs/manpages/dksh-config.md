@@ -96,6 +96,10 @@ full report with the source box.
 : `off`: no one-time warning when the history file cannot be written (the
   session carries on with its history in memory).
 
+`DKSH_FFI`
+: The path of the `dksh-ffi` helper that the `ffi` group needs, when it is not
+  beside `dksh` or in `/usr/libexec/dksh`.
+
 `DKSH_JOB_WARNING`
 : `off`: no one-time warning when the system refuses `setpgid` (perhaps SELinux),
   and job control is limited.

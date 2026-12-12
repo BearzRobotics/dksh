@@ -1730,6 +1730,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `DKSH_COMPLETE_HELP` | `off`: Tab never runs a program's `--help` |
 | `DKSH_ERROR_STYLE` | `full`: at the prompt, a failed command prints the full report with the source box (the default is one line) |
 | `DKSH_HISTORY_WARNING` | `off`: no one-time warning when the history file cannot be written |
+| `DKSH_FFI` | the path of the `dksh-ffi` helper that `ffi` needs, when it is not beside `dksh` or in `/usr/libexec/dksh` |
 | `DKSH_JOB_WARNING` | `off`: no one-time warning when the system refuses `setpgid` (job control is then limited) |
 | `TERM`, `TERMINFO`, `TERMINFO_DIRS` | which terminal, and where its database is |
 | `TMUX` | set inside tmux; pictures then pass through it |

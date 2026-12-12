@@ -4840,6 +4840,75 @@ T}	T{
 all items of a sequence as an array (a copy, for an array)
 T}
 .TE
+.SS "C libraries: ffi"
+.PP
+\fBffi\fR calls functions of C shared libraries. dksh has no C library of its own, so a
+helper program, \fBdksh\-ffi\fR, does the calls; a crash in a C library kills only the
+helper. The whole story, with the reason for the separate program, is in
+ffi.md.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBDescription\fR
+T}
+T{
+.ad l
+\fBffi.open(path)\fR
+T}	T{
+.ad l
+load a shared library
+T}
+T{
+.ad l
+\fBffi.fn(lib, "name", ret, args, options)\fR
+T}	T{
+.ad l
+a function of the library, called like any function
+T}
+T{
+.ad l
+\fBffi.alloc(n)\fR, \fBffi.free(ptr)\fR
+T}	T{
+.ad l
+zeroed bytes in the helper, and their address
+T}
+T{
+.ad l
+\fBffi.read(ptr, n)\fR, \fBffi.write(ptr, bytes)\fR
+T}	T{
+.ad l
+bytes at an address
+T}
+T{
+.ad l
+\fBffi.errno()\fR, \fBffi.close()\fR
+T}	T{
+.ad l
+C \fBerrno\fR after the last call; stop the helper
+T}
+.TE
+.PP
+.RS 4
+.nf
+var m = ffi.open("libm.so.6")
+var pow = ffi.fn(m, "pow", "f64", ["f64", "f64"])
+print("${pow(2, 10)}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+1024.0
+.fi
+.RE
 .SS "Strings"
 .PP
 .TS

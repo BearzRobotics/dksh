@@ -101,7 +101,9 @@ def guide():
             lib.write(module)
             lib.flush()
             # The binary and the files are bound again: /tmp and /home are hidden.
-            command = box + ["--ro-bind", DKSH, "/tmp/bin/dksh",
+            helper = os.path.join(ROOT, "zig-out/bin/dksh-ffi")
+            more = ["--ro-bind", helper, "/tmp/bin/dksh-ffi"] if os.path.exists(helper) else []
+            command = box + more + ["--ro-bind", DKSH, "/tmp/bin/dksh",
                              "--ro-bind", source.name, "/tmp/w/ex.dksh",
                              "--ro-bind", lib.name, "/tmp/w/lib/disks.dksh",
                              "--chdir", "/tmp/w", "/tmp/bin/dksh", "ex.dksh"]
@@ -143,7 +145,7 @@ def guide():
 # says the example ends with that status (default 0). Files from `file=` blocks
 # last until the next `##` heading. Without bwrap the blocks are only parsed.
 
-RUNNABLE = ["docs/shell.md", "docs/advanced-scripting.md", "docs/design.md"]
+RUNNABLE = ["docs/shell.md", "docs/advanced-scripting.md", "docs/design.md", "docs/ffi.md"]
 SKIPPED = []
 
 
@@ -165,7 +167,9 @@ def blocks(text):
 
 
 def boxed(box, work, argv, timeout=30):
-    command = box + ["--ro-bind", DKSH, "/tmp/bin/dksh", "--bind", work, "/tmp/w",
+    helper = os.path.join(ROOT, "zig-out/bin/dksh-ffi")
+    more = ["--ro-bind", helper, "/tmp/bin/dksh-ffi"] if os.path.exists(helper) else []
+    command = box + more + ["--ro-bind", DKSH, "/tmp/bin/dksh", "--bind", work, "/tmp/w",
                      "--setenv", "PATH", "/tmp/w/bin:/tmp/bin:/usr/bin:/bin",
                      "--setenv", "XDG_DATA_HOME", "/tmp/w/data", "--chdir", "/tmp/w"] + argv
     return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,

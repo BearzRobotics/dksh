@@ -11,7 +11,7 @@ dksh="$(readlink -f "${1:-$root/zig-out/bin/dksh}")"
 bless=0
 [ "${2:-}" = "--bless" ] && bless=1
 cd "${SPEC_DIR:-$root/tests/spec}" || exit 1
-export HOME=/nonexistent PATH=/usr/bin:/bin TZ=UTC LC_ALL=C
+export HOME=/nonexistent PATH=/usr/bin:/bin TZ=UTC LC_ALL=C DKSH_FFI="$root/zig-out/bin/dksh-ffi"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 pass=0; fail=0

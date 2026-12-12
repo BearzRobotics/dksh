@@ -770,6 +770,7 @@ name hides it (`-n` warns).
 | `time` | `now`, `at`, `parse`, `format`, `measure`, `duration`, `since`, `formatDuration` |
 | `log` | `debug`, `info`, `warn`, `error`, `fatal`, `setup`, `level` |
 | `hash` | `sha256`, `sha256File`, `sha1`, `sha1File`, `sha512`, `sha512File`, `md5`, `md5File`, `crc32`, `crc32File` |
+| `ffi` | `open`, `fn`, `alloc`, `free`, `read`, `write`, `errno`, `close` (C libraries, through the helper `dksh-ffi`) |
 | `std` | every other group by name (`std.path.join`): the way back to a group a script hid |
 | `base64` | `encode`, `decode` |
 | `url` | `encode`, `decode` |

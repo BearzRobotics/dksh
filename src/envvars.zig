@@ -20,6 +20,7 @@ pub const list = [_]Var{
     .{ .name = "DKSH_COLORS", .use = .reads, .summary = "colors of the prompt line and messages" },
     .{ .name = "DKSH_COMPLETE_HELP", .use = .reads, .summary = "off: do not run --help to complete options" },
     .{ .name = "DKSH_ERROR_STYLE", .use = .reads, .summary = "full: the whole error box at the prompt too" },
+    .{ .name = "DKSH_FFI", .use = .reads, .summary = "the path of the dksh-ffi helper, when it is not beside dksh" },
     .{ .name = "DKSH_FMT_UNCHECKED", .use = .reads, .summary = "testing only: dksh fmt skips its own check" },
     .{ .name = "DKSH_GC_STRESS", .use = .reads, .summary = "testing only: collect garbage every N allocations" },
     .{ .name = "DKSH_HISTORY_WARNING", .use = .reads, .summary = "off: no warning when history cannot be saved" },

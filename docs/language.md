@@ -2516,6 +2516,31 @@ while (true) {
 | `where(arr, fn)` | elements for which `fn(x)` is `true`; on a sequence, a lazy sequence |
 | `collect(v)` | all items of a sequence as an array (a copy, for an array) |
 
+### C libraries: `ffi`
+
+`ffi` calls functions of C shared libraries. dksh has no C library of its own, so a
+helper program, `dksh-ffi`, does the calls; a crash in a C library kills only the
+helper. The whole story, with the reason for the separate program, is in
+[ffi.md](ffi.md).
+
+| Function | Description |
+|---|---|
+| `ffi.open(path)` | load a shared library |
+| `ffi.fn(lib, "name", ret, args, options)` | a function of the library, called like any function |
+| `ffi.alloc(n)`, `ffi.free(ptr)` | zeroed bytes in the helper, and their address |
+| `ffi.read(ptr, n)`, `ffi.write(ptr, bytes)` | bytes at an address |
+| `ffi.errno()`, `ffi.close()` | C `errno` after the last call; stop the helper |
+
+```dksh
+var m = ffi.open("libm.so.6")
+var pow = ffi.fn(m, "pow", "f64", ["f64", "f64"])
+print("${pow(2, 10)}\n")
+```
+
+```output
+1024.0
+```
+
 ### Strings
 
 | Function | Description |

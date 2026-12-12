@@ -505,3 +505,18 @@ pub fn groupNameOf(gid: u32) ?[]const u8 {
     }
     return null;
 }
+
+/// A connected pair of Unix sockets, close on exec.
+pub fn socketpair() Error![2]fd_t {
+    var fds: [2]fd_t = undefined;
+    _ = try check(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds));
+    return fds;
+}
+
+/// The path of the running program, or an empty string.
+pub fn selfPath(gpa: std.mem.Allocator) []const u8 {
+    var buf: [4096]u8 = undefined;
+    const rc = linux.readlink("/proc/self/exe", &buf, buf.len);
+    if (linux.errno(rc) != .SUCCESS) return "";
+    return gpa.dupe(u8, buf[0..rc]) catch "";
+}

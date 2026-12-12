@@ -13,6 +13,7 @@ const log = @import("log.zig");
 const glue = @import("glue.zig");
 const gfx = @import("gfx.zig");
 const bytesx = @import("bytesx.zig");
+const ffix = @import("ffix.zig");
 const mathx = @import("mathx.zig");
 const basics = @import("basics.zig");
 const encode = @import("encode.zig");
@@ -1037,6 +1038,7 @@ const hash_members = [_]value.Native{
 
 const group_defs = [_]GroupDef{
     .{ .name = "std", .members = &.{} },
+    .{ .name = "ffi", .members = &ffix.natives },
     .{ .name = "path", .members = &.{
         native("path.base", 1, 1, nBaseName),
         native("path.dir", 1, 1, nDirName),

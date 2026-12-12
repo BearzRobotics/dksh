@@ -79,6 +79,8 @@ pub fn build(b: *std.Build) void {
         .{ "docs/shell.md", "shell.md" },
         .{ "docs/advanced-scripting.md", "advanced-scripting.md" },
         .{ "docs/style.md", "style.md" },
+        .{ "docs/ffi.md", "ffi.md" },
+        .{ "docs/philosophy.md", "philosophy.md" },
         .{ "docs/ui-toolkit.md", "ui-toolkit.md" },
         .{ "docs/PACKAGING.md", "PACKAGING.md" },
         .{ "docs/grammar.ebnf", "grammar.ebnf" },
@@ -95,6 +97,28 @@ pub fn build(b: *std.Build) void {
     b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
     b.installDirectory(.{ .source_dir = b.path("examples/pacman"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/pacman" });
     b.installDirectory(.{ .source_dir = b.path("examples/ui-mouse"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/ui-mouse" });
+
+    // dksh-ffi: the helper that calls C libraries (docs/ffi.md says why it is a
+    // separate program). It is linked to the C library and libffi, so it is built
+    // for the C ABI of the machine even though dksh itself has none. `-Dffi=false`
+    // leaves it, and the libffi source it fetches, out.
+    const want_ffi = b.option(bool, "ffi", "Build the dksh-ffi helper (needs libffi, built from source)") orelse true;
+    if (want_ffi) {
+        // dksh's own target has no C ABI; a build for this machine uses the
+        // machine's (glibc or musl, dynamic), and a cross build asks for -Dtarget with one.
+        const helper_target = if (target.result.abi == .none) b.graph.host else target;
+        const libffi = b.lazyDependency("libffi", .{ .target = helper_target, .optimize = optimize });
+        if (libffi) |dep| {
+            const ffi_lib = dep.artifact("ffi");
+            const tc = b.addTranslateC(.{ .root_source_file = b.path("src/ffi/c.h"), .target = helper_target, .optimize = optimize, .link_libc = true });
+            tc.addIncludePath(ffi_lib.getEmittedIncludeTree());
+            const hmod = b.createModule(.{ .root_source_file = b.path("src/ffi/helper.zig"), .target = helper_target, .optimize = optimize, .link_libc = true });
+            hmod.addImport("c", tc.createModule());
+            hmod.linkLibrary(ffi_lib);
+            const helper = b.addExecutable(.{ .name = "dksh-ffi", .root_module = hmod });
+            b.installArtifact(helper);
+        }
+    }
 
     const run = b.addRunArtifact(exe);
     b.step("run", "Build and run dksh").dependOn(&run.step);
@@ -164,6 +188,8 @@ pub fn build(b: *std.Build) void {
     // Nothing dksh ships may need what Ghostty lacks.
     const ghostty_tests = b.addSystemCommand(&.{"tests/ghostty.py"});
     ghostty_tests.has_side_effects = true;
+    // Tests that run ffi use the helper installed beside dksh.
+    for ([_]*std.Build.Step.Run{ spec, examples, doc_tests }) |t| t.step.dependOn(b.getInstallStep());
     const spec_step = b.step("spec", "Run the golden tests, the help examples, and the document, hint, flowchart, language server, formatter and Ghostty tests");
     spec_step.dependOn(&ghostty_tests.step);
     spec_step.dependOn(&template_tests.step);

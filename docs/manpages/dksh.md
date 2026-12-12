@@ -348,6 +348,9 @@ DKSH_TABLES
 DKSH_COMPLETE_HELP
 : `off`: Tab never runs a program's `--help` to complete its options.
 
+DKSH_FFI
+: The path of the `dksh-ffi` helper (the `ffi` group), when it is not beside `dksh`.
+
 DKSH_HISTORY_WARNING, DKSH_JOB_WARNING
 : `off`: no one-time warning when the history file cannot be written, or when
   the system refuses `setpgid` and job control is limited.
