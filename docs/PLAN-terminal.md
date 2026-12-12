@@ -75,7 +75,7 @@ character width table is short and has no grapheme clusters.
 
 The language server and editor highlighting are long-term goals, after these.
 
-SPEC.md (sections 6 and 7), `docs/language.md` and `docs/dksh.1` change with
+SPEC.md (sections 6 and 7), `docs/language.md` and `docs/man/dksh.1` change with
 each step. Manual pages follow `docs/manpages/template.md`, leaving out the
 sections that do not apply. Screen behaviour is tested through a pty, as
 `tests/interactive/run.py` does.

@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
+- **`docs/llm.md` and `llms.txt`.** A cheat sheet for language models (and people in a hurry) writing dksh, with examples the tests run.
 - **Faster.** Variable lookup skips scopes that cannot hold the name, a loop reuses the scope of its passes unless a function or class made in it still holds it, group names are looked up in a table, and the memory allocator finds its size class and slot without searching or dividing. About 18% less time on the Doom renderer and 25% fewer cycles over a mix of loops, lists, maps, methods and drawing (measured on an Intel N95). `tests/spec/loop_scope_reuse.dksh` keeps closures made in a loop honest; `tests/spec/object_fields.dksh` pins what a script can see of the fields of a class or a struct (declared fields only, declared order, a parent's fields first).
 - The tree-sitter grammar accepts a call on an indexed value, `fs[0]()`.
 - Doom: when its standard places have no WAD, the search of the home directory works (the module's own `find` function was shadowing the program).

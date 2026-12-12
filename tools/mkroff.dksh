@@ -10,7 +10,7 @@
 # (and the other Markdown page readers) and installed as they are. This turns the
 # same text into the form that man(1) reads, so that `man dksh-config` works on
 # a system whose man program does not know Markdown. dksh(1) is not made here: it
-# is written in roff by hand (docs/dksh.1).
+# is written in roff by hand (docs/man/dksh.1).
 #
 # It reads the part of Markdown the pages use: headings, paragraphs, indented and
 # fenced code, bullet and numbered lists, tables, definition lists (a line, then

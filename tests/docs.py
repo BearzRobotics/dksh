@@ -145,7 +145,7 @@ def guide():
 # says the example ends with that status (default 0). Files from `file=` blocks
 # last until the next `##` heading. Without bwrap the blocks are only parsed.
 
-RUNNABLE = ["docs/shell.md", "docs/advanced-scripting.md", "docs/design.md", "docs/ffi.md"]
+RUNNABLE = ["docs/shell.md", "docs/advanced-scripting.md", "docs/design.md", "docs/ffi.md", "docs/llm.md"]
 SKIPPED = []
 
 
@@ -289,7 +289,7 @@ def runnable_pages():
 # ---- other examples ------------------------------------------------------
 
 def man_blocks():
-    text = read("docs/dksh.1")
+    text = read("docs/man/dksh.1")
     for m in re.finditer(r"^\.nf\n(.*?)^\.fi", text, re.S | re.M):
         code = m.group(1).replace(r"\e", "\0").replace(r"\-", "-").replace(r"\&", "")
         code = code.replace(r"\(aq", "'").replace("\0", "\\")
@@ -307,7 +307,7 @@ def other_examples():
         # Fragments may use names they do not declare, and nothing else.
         codes = re.findall(r"^error(?:\[(E\d+)\])?:", r.stderr, re.M)
         if r.returncode and any(c not in ("E0001", "E0003") for c in codes):
-            fail(f"docs/dksh.1:{line}: does not parse: {r.stderr.splitlines()[0]}")
+            fail(f"docs/man/dksh.1:{line}: does not parse: {r.stderr.splitlines()[0]}")
     page = read("docs/manpages/dksh-terminal.md")
     section = page.split("# EXAMPLES", 1)[1].split("\n# ", 1)[0]
     code = "".join(l[4:] + "\n" for l in section.split("\n") if l.startswith("    ") or not l)
@@ -502,23 +502,23 @@ def facts():
         fail(f"--version says {out!r}, build.zig.zon {version}")
     if f"/v{version}/dksh-{version}.tar.gz" not in read("README.md"):
         fail(f"README.md: the fetch address is not for {version}")
-    if f"\"dksh {version}\"" not in read("docs/dksh.1"):
-        fail(f"docs/dksh.1: the .TH line is not for {version}")
+    if f"\"dksh {version}\"" not in read("docs/man/dksh.1"):
+        fail(f"docs/man/dksh.1: the .TH line is not for {version}")
 
     usage = subprocess.run([DKSH, "--help"], capture_output=True, text=True).stdout
-    man = read("docs/dksh.1").replace("\\", "")
+    man = read("docs/man/dksh.1").replace("\\", "")
     guide_text = read("docs/language.md")
     for option in set(re.findall(r"^  (-[-\w]+)", usage, re.M)):
         if option not in man:
-            fail(f"docs/dksh.1 does not mention {option}")
+            fail(f"docs/man/dksh.1 does not mention {option}")
         if option not in guide_text and option not in read("docs/shell.md"):
             fail(f"docs/language.md and docs/shell.md do not mention {option}")
 
     if shutil.which("groff"):
-        r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/dksh.1")],
+        r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/man/dksh.1")],
                            capture_output=True, text=True)
         if r.stderr:
-            fail(f"docs/dksh.1: groff: {r.stderr}")
+            fail(f"docs/man/dksh.1: groff: {r.stderr}")
 
     for name in sorted(os.listdir(os.path.join(ROOT, "src/descriptions"))):
         program = name[:-5]
@@ -559,11 +559,11 @@ def facts():
 
     # The roff page and the Markdown page describe the same options, exit
     # statuses and startup files.
-    roff = read("docs/dksh.1").replace("\\-", "-")
+    roff = read("docs/man/dksh.1").replace("\\-", "-")
     md = read("docs/manpages/dksh.md")
     for opt in re.findall(r"^-(?:-[a-z-]+|[a-z])", md, re.M) + re.findall(r"^(--[a-z-]+)", md, re.M):
         if opt not in roff:
-            fail(f"docs/dksh.1 does not mention the option {opt} that dksh.md has")
+            fail(f"docs/man/dksh.1 does not mention the option {opt} that dksh.md has")
     roff_options = roff[roff.index(".SH OPTIONS"):roff.index(".SH SHEBANG")]
     for opt in re.findall(r"(?<![\w-])(--[a-z][a-z-]+)", roff_options):
         if opt not in md and opt not in ("--help",):

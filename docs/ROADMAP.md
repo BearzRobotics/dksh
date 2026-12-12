@@ -200,6 +200,18 @@ Left from the stress test: a byte-order mark at the start of a script is not
 skipped; after Ctrl-Z a pipeline job can be listed by its last command only;
 Ctrl-Z inside a function stops one command and the function goes on.
 
+## After 0.10.0 (released in 0.11.0)
+
+Done: structured stages, `struct`, `ffi` with the separate `dksh-ffi` helper
+(pointers and libraries that remember their helper, explicit crash recovery, a
+protocol number, views over C memory), the PID 1 reaper, Doom in dksh, a faster
+interpreter (scope masks, loop scope reuse, size-class allocator), the cheat sheet
+for language models (`docs/llm.md`, `llms.txt`).
+
+Left: fixed-slot field layout for objects (an internal change, the `object_fields`
+spec pins the behaviour), a byte-order mark at the start of a script, and the
+stress-test leftovers above.
+
 ## For discussion later: a shell-neutral structured-pipe spec
 
 Raised on 2026-12-11. Not started, and not to be started until dksh's own

@@ -16,7 +16,7 @@ version="$(sed -n 's/.*\.version = "\([^"]*\)".*/\1/p' build.zig.zon)"
 
 fail=0
 grep -q "^## $version\$" CHANGELOG.md || { echo "CHANGELOG.md has no '## $version' section" >&2; fail=1; }
-grep -q "dksh $version" docs/dksh.1    || { echo "docs/dksh.1 .TH line does not say 'dksh $version'" >&2; fail=1; }
+grep -q "dksh $version" docs/man/dksh.1    || { echo "docs/man/dksh.1 .TH line does not say 'dksh $version'" >&2; fail=1; }
 [ -z "$(git status --porcelain)" ]     || { echo "the working tree is not clean; commit first" >&2; fail=1; }
 [ $fail = 0 ] || exit 1
 

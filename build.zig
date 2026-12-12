@@ -47,7 +47,7 @@ pub fn build(b: *std.Build) void {
     // What useradd copies into a new account's home.
     b.installFile("data/skel/profile.dksh", "etc/skel/.config/dksh/profile.dksh");
     b.installFile("data/skel/dkshrc.dksh", "etc/skel/.config/dksh/dkshrc.dksh");
-    b.installFile("docs/dksh.1", "share/man/man1/dksh.1");
+    b.installFile("docs/man/dksh.1", "share/man/man1/dksh.1");
     // The same pages in Markdown, named NAME.SECTION.md (what dkman reads).
     const md_pages = [_][3][]const u8{
         .{ "docs/manpages/dksh.md", "share/man/man1", "dksh.1.md" },

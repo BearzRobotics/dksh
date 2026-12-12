@@ -178,7 +178,7 @@ A change that gives dksh a second way to do something has to pass these:
    option or error code is not finished until each tool that reads dksh knows
    it: update **fmt** (`src/fmt.zig`, and a case in `tests/toolsync.py` for new
    syntax), the **docs** (`docs/language.md`, `docs/shell.md`, the man pages
-   `docs/dksh.1` and `docs/manpages/`, the help text), the **highlighting**
+   `docs/man/dksh.1` and `docs/manpages/`, the help text), the **highlighting**
    (Vim in `editors/vim`, Microsoft Edit in `editors/msedit` followed by
    `make-patch.sh`, tree-sitter in `editors/tree-sitter-dksh` followed by
    `python3 gen.py`) and the **language server** (`src/lsp.zig`; most of it is

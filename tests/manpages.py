@@ -5,7 +5,7 @@
 Usage: manpages.py /path/to/dksh
 
 What each page must hold, checked against the sources:
-  dksh(1), roff (docs/dksh.1) and Markdown (docs/manpages/dksh.md):
+  dksh(1), roff (docs/man/dksh.1) and Markdown (docs/manpages/dksh.md):
     every builtin command, every environment variable (src/envvars.zig, the one
     list), every option of `dksh --help`, the `dksh fmt` command, `--explain`
     and the highest error code;
@@ -49,7 +49,7 @@ def has(text, name):
     return re.search(r"(?<![\w.$-])" + re.escape(name) + r"(?![\w])", text) is not None
 
 
-roff_page = roff(read("docs/dksh.1"))
+roff_page = roff(read("docs/man/dksh.1"))
 pages = {
     "dksh(1) roff": roff_page,
     "dksh(1) markdown": read("docs/manpages/dksh.md"),
@@ -164,11 +164,11 @@ if shutil.which("groff"):
         r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", "-t", "-k", os.path.join(ROOT, "docs/man", name)], capture_output=True, text=True)
         check("groff has no warnings for docs/man/" + name, r.stderr.strip() == "", r.stderr)
 if shutil.which("groff"):
-    r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/dksh.1")], capture_output=True, text=True)
-    check("groff has no warnings for docs/dksh.1", r.stderr.strip() == "", r.stderr)
+    r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/man/dksh.1")], capture_output=True, text=True)
+    check("groff has no warnings for docs/man/dksh.1", r.stderr.strip() == "", r.stderr)
 if shutil.which("mandoc"):
-    r = subprocess.run(["mandoc", "-T", "lint", "-W", "warning", os.path.join(ROOT, "docs/dksh.1")], capture_output=True, text=True)
-    check("mandoc -T lint has no warnings for docs/dksh.1", r.stdout.strip() == "" and r.stderr.strip() == "", r.stdout + r.stderr)
+    r = subprocess.run(["mandoc", "-T", "lint", "-W", "warning", os.path.join(ROOT, "docs/man/dksh.1")], capture_output=True, text=True)
+    check("mandoc -T lint has no warnings for docs/man/dksh.1", r.stdout.strip() == "" and r.stderr.strip() == "", r.stdout + r.stderr)
 
 for f in failures:
     pass

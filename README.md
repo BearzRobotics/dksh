@@ -164,7 +164,7 @@ Documentation: start at [docs/README.md](docs/README.md); [docs/philosophy.md](d
 [shell guide](docs/shell.md) is for using dksh, the
 [language reference](docs/language.md) for writing it,
 [advanced scripting](docs/advanced-scripting.md) for larger scripts, and there
-are the [grammar](docs/grammar.ebnf), the [man page](docs/dksh.1) and the full
+are the [grammar](docs/grammar.ebnf), the [man page](docs/man/dksh.1) and the full
 design in [SPEC.md](SPEC.md).
 
 ## A note on AI

@@ -1,0 +1,13 @@
+# dksh
+
+> dksh is a static, pure-Zig Unix shell with a C-like scripting language. It links no C library; it runs where the system is broken.
+
+Start with the cheat sheet, then the reference. Every code block in these documents is run by the tests.
+
+- [dksh for language models](docs/llm.md): the shape of the language, and what differs from what you expect
+- [The dksh language](docs/language.md): every keyword, type, operator and standard library function
+- [Grammar](docs/grammar.ebnf): the exact syntax
+- [The dksh shell](docs/shell.md): prompt, history, completion, jobs, tables
+- [Advanced scripting](docs/advanced-scripting.md): modules, errors, data, processes, tests
+- [Calling C libraries](docs/ffi.md): ffi, pointers, views, the helper program
+- [Examples](examples/README.md): small runnable scripts

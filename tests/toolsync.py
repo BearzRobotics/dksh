@@ -70,7 +70,7 @@ def roff(t):
     return re.sub(r"\\f[BIRP]", " ", t).replace("\\-", "-")
 
 
-man_roff = roff(read("docs/dksh.1"))
+man_roff = roff(read("docs/man/dksh.1"))
 man_md = "".join(read("docs/manpages/" + f) for f in sorted(os.listdir(os.path.join(ROOT, "docs/manpages"))) if f.endswith(".md"))
 man_all = man_roff + man_md
 
@@ -87,7 +87,7 @@ for c in CODES:
     check(f"docs/language.md lists the error code {c}", c in lang)
 for opt in OPTIONS:
     check(f"docs/shell.md documents {opt}", opt in shell)
-    check(f"the man page dksh.1 documents {opt}", opt.replace("-", "\\-") in read("docs/dksh.1") or opt in man_roff)
+    check(f"the man page dksh.1 documents {opt}", opt.replace("-", "\\-") in read("docs/man/dksh.1") or opt in man_roff)
     check(f"README.md or docs/shell.md or the man pages mention {opt}", opt in readme + shell + man_all)
 table = re.findall(r"^\| `(-[^`]*)`", shell, re.M)
 table_opts = {o for row in table for o in re.findall(r"(?<![\w-])(--?[A-Za-z][\w-]*)", row)}
