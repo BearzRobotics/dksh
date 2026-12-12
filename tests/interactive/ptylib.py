@@ -21,7 +21,11 @@ class Session:
     def send(self, data):
         if isinstance(data, str):
             data = data.encode()
-        os.write(self.fd, data)
+        try:
+            os.write(self.fd, data)
+        except OSError as e:  # the child has gone and closed its end: NetBSD says EIO, Linux accepts the bytes
+            if e.errno != 5:
+                raise
 
     def read(self, timeout=1.0):
         """Read whatever arrives until `timeout` seconds of silence."""

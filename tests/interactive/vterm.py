@@ -194,7 +194,11 @@ class Terminal:
                 pass
 
     def send(self, data):
-        os.write(self.fd, data.encode() if isinstance(data, str) else data)
+        try:
+            os.write(self.fd, data.encode() if isinstance(data, str) else data)
+        except OSError as e:  # the child has gone and closed its end: NetBSD says EIO, Linux accepts the bytes
+            if e.errno != 5:
+                raise
 
     def graphics_answers(self):
         """Answer graphics commands that did not ask for silence, when the

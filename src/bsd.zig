@@ -54,7 +54,11 @@ pub const Sigaction = c.Sigaction;
 pub const W = struct {
     pub const NOHANG: u32 = 1;
     pub const UNTRACED: u32 = 2;
-    pub const CONTINUED: u32 = 4;
+    pub const CONTINUED: u32 = switch (builtin.os.tag) {
+        .netbsd, .macos => 0x10,
+        .openbsd => 8,
+        else => 4, // FreeBSD, DragonFly
+    };
     pub fn IFEXITED(s: u32) bool {
         return (s & 0o177) == 0;
     }
