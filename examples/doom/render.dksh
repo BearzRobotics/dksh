@@ -325,11 +325,11 @@ fn drawSeg(s) {
 			if (yf > yc) {
 				if (midT != null) {
 					var tw = midT.w
-					var ui = int(u) % tw
-					if (ui < 0) { ui += tw }
+					var ci = int(u) % tw
+					if (ci < 0) { ci += tw }
 					var v = midA - pz - (CY - yc) * inv + yoff
 					v = v - midT.h * math.floor(v / midT.h)
-					wallColumn(x, yc, yf, midT.cols[ui], midT.h, v, inv, lut)
+					wallColumn(x, yc, yf, midT.cols[ci], midT.h, v, inv, lut)
 				} else {
 					gfx.rect(buf, x, yc, 1, yf - yc, lut[96])
 				}
@@ -346,21 +346,21 @@ fn drawSeg(s) {
 			if (ybf < yc) { ybf = yc }
 			if (upT != null && ybc > yc) {
 				var tw = upT.w
-				var ui = int(u) % tw
-				if (ui < 0) { ui += tw }
+				var ci = int(u) % tw
+				if (ci < 0) { ci += tw }
 				var v = upA - pz - (CY - yc) * inv + yoff
 				v = v - upT.h * math.floor(v / upT.h)
-				wallColumn(x, yc, ybc, upT.cols[ui], upT.h, v, inv, lut)
+				wallColumn(x, yc, ybc, upT.cols[ci], upT.h, v, inv, lut)
 			} else if (ybc > yc && !skyHere) {
 				gfx.rect(buf, x, yc, 1, ybc - yc, lut[96])
 			}
 			if (loT != null && ybf < yf) {
 				var tw = loT.w
-				var ui = int(u) % tw
-				if (ui < 0) { ui += tw }
+				var ci = int(u) % tw
+				if (ci < 0) { ci += tw }
 				var v = loA - pz - (CY - ybf) * inv + yoff
 				v = v - loT.h * math.floor(v / loT.h)
-				wallColumn(x, ybf, yf, loT.cols[ui], loT.h, v, inv, lut)
+				wallColumn(x, ybf, yf, loT.cols[ci], loT.h, v, inv, lut)
 			} else if (ybf < yf) {
 				gfx.rect(buf, x, ybf, 1, yf - ybf, lut[96])
 			}

@@ -43,17 +43,17 @@ pub fn file(name) {
 	var rate = head[1]
 	var count = math.max(0, math.min(head[2], bytes.len(d) - 8) - 32)
 	var samples = bytes.slice(d, 8 + 16, count)
-	var path = "${dir}/${name}.wav"
-	writeFile(path, bytes.pack("<4sI4s4sIHHIIHH4sI", ["RIFF", 36 + count, "WAVE", "fmt ", 16, 1, 1, rate, rate, 1, 8, "data", count]))
-	appendFile(path, samples)
-	made[name] = path
-	return path
+	var target = "${dir}/${name}.wav"
+	writeFile(target, bytes.pack("<4sI4s4sIHHIIHH4sI", ["RIFF", 36 + count, "WAVE", "fmt ", 16, 1, 1, rate, rate, 1, 8, "data", count]))
+	appendFile(target, samples)
+	made[name] = target
+	return target
 }
 
 pub fn play(name) {
 	if (dir == "") { return }
-	var path = file(name)
-	if (path == null) { return }
+	var target = file(name)
+	if (target == null) { return }
 	var quiet = player == "aplay" ? "-q" : ""
-	sh -c "${player} ${quiet} '${path}' > /dev/null 2>&1 &"
+	sh -c "${player} ${quiet} '${target}' > /dev/null 2>&1 &"
 }

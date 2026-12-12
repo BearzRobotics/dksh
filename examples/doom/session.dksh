@@ -49,6 +49,8 @@ pub fn open(wadArg, mapArg, width, at) {
 		g.floor = L.secFloor[g.sector]
 	}
 	barShown = ""
+	game.say(g, "w s move  a d turn  q e sidestep  space use  f fire  r run  Esc quit")
+	g.messageTime = 12.0
 	return g
 }
 

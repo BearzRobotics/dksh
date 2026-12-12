@@ -20,7 +20,7 @@ const opts = cli.parse({
 	scale: {default: 3, help: "how many window pixels one picture pixel gets"},
 	sound: {default: "", help: "the program that plays sounds; \"off\" for none"},
 	selftest: {default: false, help: "open a window with SDL's dummy video driver, draw one frame, read the pixels back and check them, then exit"},
-}, {about: "Doom in an SDL2 window, through ffi.\n\nKeys (held keys work): w s or up down move, a d or left right turn, q e step sideways, shift runs,\nspace opens doors and switches, f fires, Esc quits."})
+}, {about: "Doom in an SDL2 window, through ffi.\n\nKeys (held keys work): w s or up down move, a d or left right turn, q e step sideways, shift runs,\nspace opens doors and switches, f or Ctrl fires, Esc quits."})
 
 # SDL's constants
 const INIT_VIDEO = 0x20
@@ -104,7 +104,7 @@ fn handleEvents() {
 		if (str(code) in HELD) { game.hold(g, HELD[str(code)], down) }
 		if (code == 225 || code == 229) { g.run = down }
 		if (down && code == 44) { game.use(g) }
-		if (down && code == 9) { game.fire(g, session.pics) }
+		if (down && (code == 9 || code == 224 || code == 228)) { game.fire(g, session.pics) }     # f, or either Ctrl
 	}
 }
 

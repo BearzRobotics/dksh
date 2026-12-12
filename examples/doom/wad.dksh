@@ -62,12 +62,12 @@ pub fn find(wanted) {
 	error("no Doom WAD found; give its path: dksh doom.dksh /path/to/DOOM.WAD")
 }
 
-pub fn open(path) {
+pub fn open(target) {
 	var w = Wad()
-	w.path = path
-	w.data = readFile(path)
+	w.path = target
+	w.data = readFile(target)
 	var h = Header.unpack("<4sii", bytes.slice(w.data, 0, 12))
-	if (h.kind != "IWAD" && h.kind != "PWAD") { error("${path} is not a WAD file") }
+	if (h.kind != "IWAD" && h.kind != "PWAD") { error("${target} is not a WAD file") }
 	var raw = bytes.unpack("<${h.count * 4}i", w.data, h.dir)    # one call for the whole directory
 	for (i in 0..h.count) {
 		var name = bytes.unpack("<8z", w.data, h.dir + i * 16 + 8)[0]
