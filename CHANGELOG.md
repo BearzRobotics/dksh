@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Facts about the system.** `sys.os()` (id, name, like, version, versionId, pretty, codename, from `/etc/os-release`), `sys.which(name)`, `sys.arch()`, `sys.kernel()`, `sys.cpuCount()`, `sys.memory()`, `sys.uptime()`, `sys.loadavg()`, `sys.mounts()` and `sys.ppid()`. They read `/proc`, `/sys` and `/etc/os-release` and are the Linux-only part of the library, kept in `src/sysinfo.zig`.
+- **`path.stat(p)`** (size, mode, perms, owner, group, times, type, links), **`path.ext`**, **`path.stem`**, **`path.abs`** and **`path.expand`**.
+- **Three groups for system text files.** `envfile` (`KEY=value` files such as `/etc/os-release` and `.env`), `ini` (INI files and systemd units; `{duplicates: "list"}` for repeated keys) and `table` (the columns of `ps`, `df` and `ss`: `columns`, `skip`, `separator`, `fixed`, `types`, `header`). `envfile` and `ini` have `parse`, `stringify`, `load` and `save`; `save` replaces the whole file. `table` only reads.
+
 - **`testing` grows into a test toolkit.** `testing.eq` and `testing.ne` show both values (and for lists and maps the first place they differ), `testing.throws(fn, pattern)`, `testing.approx`, `testing.matches`, `testing.skip(reason)`, `testing.tempDir` and `testing.tempFile` (removed when the test ends), `testing.env({...}, fn)`, `testing.snapshot(name, value)` (`DKSH_UPDATE` accepts a change), `testing.bench`, and checks of the garbage collector: `testing.gc()`, `testing.noLeak(fn)` (memory that keeps growing) and `testing.gcStress(n, fn)`.
 - **`dksh --test` options:** `--filter=TEXT`, `--times`, `--memory` (change in live memory of each test), `--gc-stress=N` and `--json` (one JSON document). A skipped test prints `skip name (reason)`, and the summary adds `, N skipped` when any did; a run without these prints what it printed before.
 

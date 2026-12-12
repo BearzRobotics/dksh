@@ -262,7 +262,12 @@ pub fn typeOf(gpa: std.mem.Allocator, path: []const u8) Error!?[]const u8 {
             return error.SysError;
         },
     }
-    return switch (sx.mode & linux.S.IFMT) {
+    return typeName(sx.mode);
+}
+
+/// The name `path.type` gives for the type bits of a file mode.
+pub fn typeName(mode: u32) []const u8 {
+    return switch (mode & linux.S.IFMT) {
         linux.S.IFREG => "file",
         linux.S.IFDIR => "dir",
         linux.S.IFLNK => "link",

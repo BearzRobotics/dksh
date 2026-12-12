@@ -561,6 +561,12 @@ test {
     _ = @import("hints.zig");
     _ = @import("lsp.zig");
     _ = @import("ziggy.zig");
+    _ = @import("envfile.zig");
+    _ = @import("ini.zig");
+    _ = @import("tablefmt.zig");
+    _ = @import("textfiles.zig");
+    _ = @import("pathx.zig");
+    _ = @import("sysinfo.zig");
     _ = @import("analysis.zig");
     _ = @import("parser.zig");
     _ = @import("regex.zig");

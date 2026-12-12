@@ -1045,6 +1045,55 @@ Bob,27
 .RE
 .PP
 Data formats has more, including the zsv column types.
+.SS "Read system files and ask about the system"
+.PP
+Files such as \fB/etc/os\-release\fR hold \fBKEY=value\fR lines, and units and \fB.conf\fR
+files are INI. \fBenvfile\fR and \fBini\fR read them into maps, and \fBtable\fR reads the
+columns that \fBps\fR and \fBdf\fR print. All three work on text, so a script can be
+tried on a sample. Every value is a string.
+.PP
+File \fBunit.service\fR:
+.PP
+.RS 4
+.nf
+[Unit]
+Description=A thing
+After=network.target
+
+[Service]
+ExecStart=/bin/a
+ExecStart=/bin/b
+
+var unit = ini.load("unit.service", {duplicates: "list"})
+print("${unit.Unit.Description[0]}\en")
+print("${len(unit.Service.ExecStart)} commands\en")
+
+var env = envfile.parse("NAME=\e"My OS\e"\enID=myos # the short name\en")
+print("${env.NAME} ${env.ID}\en")
+
+var rows = table.parse("USER  PID COMMAND\enroot    1 /sbin/init splash\enme    204 vim a.txt\en", {types: true})
+for (r in rows) { print("${r.PID + 1} ${r.COMMAND}\en") }
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+A thing
+2 commands
+My OS myos
+2 /sbin/init splash
+205 vim a.txt
+.fi
+.RE
+.PP
+For facts that are not in a file you write, ask \fBsys\fR: \fBsys.os()\fR for the
+system (switch on its \fBid\fR, such as \fB"ubuntu"\fR, and show \fBname\fR to people),
+\fBsys.which("curl")\fR for whether a program is installed (a path, or \fBnull\fR),
+\fBsys.memory()\fR, \fBsys.cpuCount()\fR, \fBsys.mounts()\fR and \fBpath.stat(p)\fR for a
+file's owner, permissions and times. They read the system when called, and they
+are Linux facts.
 .SS "Sort, filter and group records"
 .PP
 After \fB|>\fR, each line or record goes through stages. A leading dot names a field

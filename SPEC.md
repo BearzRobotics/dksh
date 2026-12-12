@@ -757,12 +757,14 @@ name hides it (`-n` warns).
 
 | Group | Functions |
 |---|---|
-| `path` | `base`, `dir`, `short`, `join`, `type` |
+| `path` | `base`, `dir`, `short`, `join`, `type`, `ext`, `stem`, `abs`, `expand`, `stat` |
 | `json`, `toml`, `yaml`, `xml`, `ziggy` | `parse`, `stringify`, `load`, `save` |
+| `envfile`, `ini` | `parse`, `stringify`, `load`, `save`: strings only; `save` replaces the file whole |
+| `table` | `parse` (reads only) |
 | `zsv` | `parse`, `stringify`, `load`, `save`, `schema`: format version 0 |
 | `time` | `now`, `at`, `parse`, `format`, `measure` |
 | `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin` |
-| `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir` |
+| `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir`, `ppid`, `os`, `which`, `arch`, `kernel`, `cpuCount`, `memory`, `uptime`, `loadavg`, `mounts` |
 | `cli` | `parse` |
 | `testing` | `passed`, `failed`, `note`, `warn`, `section`, `eq`, `ne`, `throws`, `approx`, `matches`, `skip`, `tempDir`, `tempFile`, `env`, `snapshot`, `bench`, `gc`, `noLeak`, `gcStress` |
 | `bytes` | `len`, `slice` |
@@ -772,6 +774,11 @@ name hides it (`-n` warns).
 The `datetime` type is described in `docs/decisions/0002-date-time.md`, the XML
 mapping in `docs/decisions/0004-xml.md`. TOML, YAML and XML are read and written
 with toml-zig, yaml-zig and xml-zig.
+
+The `sys` facts (`os`, `memory`, `mounts`, ...), `path.stat`, `path.abs` and
+`path.expand` read the running system and are the only functions of this group
+that are Linux-specific; they are in `src/sysinfo.zig`. `envfile`, `ini`,
+`table`, `path.ext` and `path.stem` work on text and are not.
 
 The terminal functions are described in `docs/manpages/dksh-terminal.md`. They
 keep these promises:
