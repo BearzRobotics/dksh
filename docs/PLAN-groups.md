@@ -1,0 +1,125 @@
+# Plan: one place for every built-in function
+
+Proposed 2026-12-12 for the owner to decide. Nothing here is built.
+
+## Why
+
+`docs/PLAN-stdlib.md` decided that new functions are grouped and that some make sense ungrouped, to be
+examined later. The groups grew (24 now); the ungrouped functions did not move. Today 311 functions are
+documented: 246 live in groups and **65 are bare**. A script cannot tell from a name where a function lives, and the bare names
+are ordinary words (`keys`, `values`, `type`, `input`, `join`, `slice`, `width`, `insert`, `timeout`, `error`,
+`map`...) that scripts use as variable names. A variable hides the function for the rest of its scope, and
+`insert` and `map` are also names of stages in `|>`, `join` is also a stage, `kill`, `sleep` and `exit` are also
+commands. Nothing in the wild uses dksh yet (PLAN-stdlib.md), so moving them costs the least now.
+
+## What exists
+
+Groups, by size: `ui` 48, `math` 31, `term` 23, `sys` 18, `gfx` 17, `testing` 17, `path` 10, `hash` 10,
+`bytes` 10, `ffi` 8, `time` 8, `log` 7, `zsv` 5; the data formats `json` `toml` `yaml` `xml` `ziggy` `ini`
+`envfile` all have `parse` `stringify` `load` `save` (4 each); `base64` and `url` have `encode` and
+`decode`; `table` and `cli` have `parse`.
+
+Bare functions, by what they do (65):
+
+| Kind | Names |
+|---|---|
+| Text (21) | `regex` `split` `join` `trim` `slice` `repeat` `ord` `chr` `startsWith` `endsWith` `replace` `upper` `lower` `shellQuote` `chars` `width` `toAscii` `fromAscii` `isAscii` `isUtf8` `nonAscii` |
+| Files and paths (10) | `exists` `isFile` `isDir` `isLink` `readFile` `writeFile` `appendFile` `readLines` `glob` `cwd` |
+| Errors and debugging (9) | `error` `assert` `breakpoint` `retry` `waitFor` `timeout` and the classes `Error` `CommandError` `FileError` |
+| Lists and maps (8) | `len` `push` `pop` `keys` `values` `collect` `remove` `indexOf` |
+| Language (6) | `type` `int` `float` `str` `bool` `isInstance` |
+| Input and output (4) | `print` `printErr` `input` `readStdin` |
+| System and processes (4) | `exit` `trap` `kill` `sleep` |
+| Pipelines (3) | `pipeStatus` `map` `insert` |
+
+## What is missing or inconsistent
+
+1. **No group for text.** The strings are the largest bare family, and the docs already speak of a `text`
+   group that does not exist.
+2. **No group for errors or debugging.** `error`, `assert`, `breakpoint`, `retry`, `waitFor`, `timeout` are
+   bare; `log.error` and `log.debug` exist beside them with other meanings (`log.error` writes a line,
+   `error` raises); `testing.*` holds `gc`, `noLeak` and `gcStress`, which are debugging tools; `pipeStatus` is
+   about the last pipeline.
+3. **Files are in two places.** `path` has `stat`, `abs`, `expand`; the questions about the same path
+   (`exists`, `isFile`, `isDir`, `isLink`) and `glob` are bare; reading and writing contents are bare.
+   PLAN-stdlib.md refused an `fs` group because commands do the work; these few functions are what remain.
+4. **`sys` is half of the system.** `sys` answers questions about the machine and the process, but `exit`,
+   `trap`, `kill`, `sleep`, `cwd` are bare and `sleep` also belongs to `time`.
+5. **Things that are useful outside tests live in `testing`:** `tempDir`, `tempFile`, `env`.
+6. **Formatting is scattered:** `math.hex/oct/bin`, `bytes.formatSize`, `time.formatDuration`, `path.short`,
+   `text.width` (bare `width`). Each is in the domain of its argument, which is right; it only needs a rule
+   (below).
+7. **Same word, different meaning:** `bytes.len` / `len`, `bytes.slice` / `slice`, `bytes.hex` / `math.hex`,
+   `hash.*` / the shell command `hash`, `log.level` / `term.level`.
+
+## The rule
+
+A function is bare only if it is one of three things:
+
+- **a type or its conversion:** `int` `float` `str` `bool` `type` `isInstance`, the classes `Error`
+  `CommandError` `FileError`, and `regex`;
+- **the language's own words:** `print` `printErr` `input` `len` `assert` `error` `exit`;
+- **a stage in `|>`** (those have their own namespace and stay as they are).
+
+Everything else is in a group named for what its argument is or what it acts on. Names that a script is
+likely to use as variables are not worth reserving.
+
+## Proposal
+
+New groups, and what moves into them. Old names go away and say where they went (see Mechanics).
+
+| Group | Receives | Notes |
+|---|---|---|
+| `text` (new) | `split` `join` `trim` `slice` `repeat` `ord` `chr` `startsWith` `endsWith` `replace` `upper` `lower` `shellQuote` `chars` `width` `toAscii` `fromAscii` `isAscii` `isUtf8` `nonAscii` | `text.width` is the display width. `len` stays bare: it is the one word every collection answers. |
+| `list` (new) | `push` `pop` `insert` `remove` `indexOf` `collect` `keys` `values` | `indexOf` is for lists and text alike and lives here. `keys` and `values` could be a `map` group instead; `list` for both is simpler. |
+| `file` (new) | `readFile`→`file.read`, `writeFile`→`file.write`, `appendFile`→`file.append`, `readLines`→`file.lines`, `readStdin`→`file.stdin`, `testing.tempDir/tempFile`→`file.tempDir/tempFile` | "load/save" stay for structured data, "read/write" for raw text. |
+| `path` | `exists` `isFile` `isDir` `isLink` `glob` | the questions about a path |
+| `sys` | `cwd` `trap` `kill` | they act on the process; `exit` stays bare, as a language word |
+| `time` | `sleep` | |
+| `debug` (new) | `breakpoint` `pipeStatus` `testing.gc` `testing.noLeak` `testing.gcStress` | what a person uses to find a fault |
+| `flow` (new) | `retry` `waitFor` `timeout` | the three for scripts that run unattended (docs/language.md); the name is the weakest in this plan |
+| `testing` | keeps its assertions and `bench` `snapshot` `skip` `section` | |
+| `log` | unchanged | `log.error` stays: it writes. `error()` raises. |
+
+Left as they are: the format groups, `base64`, `url`, `hash`, `bytes`, `math`, `term`, `ui`, `gfx`, `ffi`,
+`table`, `cli`. Of the groups that exist, `bytes` is the only one that mixes two ideas (binary data, and
+`formatSize` for a size in bytes); `formatSize` could move to `math`, but it reads well where it is.
+
+After the move 11 bare functions remain (`print` `printErr` `input` `type` `int` `float` `str` `bool` `isInstance`
+`len` `exit`, plus `assert` `error` `regex` and the three classes, which are names of types).
+
+## Decisions for the owner
+
+1. **How far:** the rule above, or keep the everyday few (`push`, `keys`, `values`, `split`, `join`, `trim`)
+   bare because shell scripts use them constantly? I recommend the rule: the point is that a name tells where
+   it lives.
+2. **`text` or `str`** for the text group. `str(x)` is the conversion; `str.split` would put a function and a
+   group on one name. I recommend `text`.
+3. **`list` for both lists and maps,** or `list` and `map`.
+4. **The name `flow`.**
+5. **When:** one release that moves everything, after the port is merged. Doing it in pieces makes every
+   script change several times.
+
+## Mechanics
+
+- **Old names say where they went.** PLAN-stdlib.md promised this and the code has no such table yet: add one
+  (`oldName → new.name`) and make the error for an undefined variable consult it, in the style of `E0128`
+  ("Bash punctuation"): ``error: `split` is now `text.split` ``. Names that are variables in the script are
+  not touched.
+- **A migrator, so that the release does not need hand editing:** `dksh fmt --migrate` rewrites a file's calls
+  to the new names. The formatter already parses and rewrites scripts; it knows what is a call and what is a
+  variable. Run over `examples/`, `data/`, `tests/` and the docs it makes the repository itself the test.
+- **One table drives everything:** the move table, the help entries, the completion data, the VS Code grammar,
+  the language server and the manual pages all come from the same word lists. `tests/toolsync.py`,
+  `tests/docs.py` and `tests/manpages.py` already fail when they disagree, which is the safety net.
+- **Release notes** announce each new group name, since a script may already use it as a variable
+  (docs/language.md, "Names of the built-in groups"). `text`, `list`, `file`, `debug` and `flow` are all
+  plausible variable names: `dksh -n` warns for them in the same way it does for `path`.
+- **`std.` stays** as the way to reach a group a variable has hidden.
+
+## Order
+
+1. Merge the BSD port first: this plan touches almost every file the port touched.
+2. Write the move table and the error that reads it; no function moves yet.
+3. Move one family (text), run the migrator over the repository, fix what it shows, then the rest.
+4. Update `docs/language.md`, SPEC.md 7.2, the manual pages and the release notes in the same change.
