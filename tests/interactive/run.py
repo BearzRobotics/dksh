@@ -675,7 +675,7 @@ try:
     # In pieces: NetBSD's pty drops what arrives faster than about a kilobyte at a time, whatever the reader is.
     text = 'print(len("' + "x" * 8000 + '"))\r'
     for i in range(0, len(text), 256):
-        s.send(text[i:i + 256]); time.sleep(0.02)
+        s.send(text[i:i + 256]); s.read(0.02)  # and take the echo meanwhile, or both ends wait for each other
     s.read(1.5)
     check("a long pasted line runs", "\n8000\n" in s.text(), s.text()[-200:])
     check("a pasted line is not redrawn per character", len(s.buf) < 60000, len(s.buf))
