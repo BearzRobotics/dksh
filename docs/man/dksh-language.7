@@ -747,8 +747,31 @@ Scope is \fBlexical and block\-based\fR: a variable declared inside \fB{ }\fR is
 after the closing brace. Shadowing an outer variable is allowed (and \fBdksh \-n\fR
 warns about it).
 .PP
+\fBNames of the built\-in groups.\fR \fBpath\fR, \fBtime\fR, \fBjson\fR, \fBtext\fR... are not
+reserved: \fBvar path = "/tmp"\fR is allowed, and the variable then hides the group
+for the rest of that scope. At the top of a file this is warned about on every
+run, because the group is gone for the whole file; inside a function it is said
+only by \fBdksh \-n\fR. The group is still there as \fBstd.NAME\fR, so \fBstd.path.join(a,
+b)\fR works while \fBpath\fR is a string. \fBpath.join\fR stays the normal way to write
+it; \fBstd.\fR is only for the case where you hid the name. New groups can take a
+name a script already uses, so each is announced in the release notes.
+.PP
 .RS 4
 .nf
+fn show() {
+	var path = "/tmp"
+	print("${path} ${std.path.join("a", "b")}\en")
+}
+show()
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+/tmp a/b
+
 var x = "outer"
 if (true) {
 	var x = "inner"      # a new variable

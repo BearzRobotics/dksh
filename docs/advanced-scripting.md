@@ -660,11 +660,11 @@ For patterns, `regex(...)` builds a regular expression and `=~` tests a
 string against it:
 
 ```dksh run
-var log = "2026-12-09 ERROR db timeout after 30s"
-var m = regex("(\\d+)s").match(log)
+var entry = "2026-12-09 ERROR db timeout after 30s"
+var m = regex("(\\d+)s").match(entry)
 print("${m != null}\n")
-print("${log =~ "ERROR"}\n")
-print("${regex("[0-9]+").replace(log, "N")}\n")
+print("${entry =~ "ERROR"}\n")
+print("${regex("[0-9]+").replace(entry, "N")}\n")
 print("${regex(" +").split("a  b   c")}\n")
 ```
 
@@ -1250,14 +1250,14 @@ pub class Timer {
 ```
 
 ```dksh run
-import "lib/log" as log
+import "lib/log" as applog
 
-log.log("debug", "hidden: the level is info")
-log.log("info", "shown")
-log.setLevel("debug")
-log.log("debug", "shown now")
+applog.log("debug", "hidden: the level is info")
+applog.log("info", "shown")
+applog.setLevel("debug")
+applog.log("debug", "shown now")
 
-var t = log.Timer()
+var t = applog.Timer()
 print("${t.seconds() >= 0.0}\n")
 ```
 
@@ -1272,16 +1272,16 @@ once, however many files import it, and nobody outside can change its
 variables, only call its `pub` functions. Asking for a private name is an error:
 
 ```dksh run status=1
-import "lib/log" as log
-print("${log.names}\n")
+import "lib/log" as applog
+print("${applog.names}\n")
 ```
 
 ```output
-error: `names` is not `pub` in module log
+error: `names` is not `pub` in module applog
  --> _example.dksh:2:10
   |
-2 | print("${log.names}\n")
-  |          ^^^^^^^^^
+2 | print("${applog.names}\n")
+  |          ^^^^^^^^^^^^
 ```
 
 A bare name (`import "util" as u`) is searched in `$XDG_DATA_HOME/dksh/lib`

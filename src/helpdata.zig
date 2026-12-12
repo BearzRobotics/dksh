@@ -174,6 +174,7 @@ pub const entries = [_]Entry{
     .{ .name = "bytes", .kind = .group, .category = "Text and strings", .usage = "bytes.NAME(...)", .summary = "Strings counted in bytes, for binary data." },
     .{ .name = "term", .kind = .group, .category = "Terminal and UI", .usage = "term.NAME(...)", .summary = "The terminal." },
     .{ .name = "ui", .kind = .group, .category = "Terminal and UI", .usage = "ui.NAME(...)", .summary = "Widgets, layout and a canvas that work at every terminal level." },
+    .{ .name = "std", .kind = .group, .category = "Language", .usage = "std.GROUP.NAME(...)", .summary = "Every built-in group under one name: the way back to one a script hid." },
     .{ .name = "math", .kind = .group, .category = "Language", .usage = "math.NAME(...)", .summary = "Numbers." },
     .{ .name = "testing", .kind = .group, .category = "Modules and tools", .usage = "testing.NAME(...)", .summary = "Checks and report lines for tests: eq, throws, skip, temporary files, snapshots, bench and garbage-collector checks." },
     .{ .name = "cli", .kind = .group, .category = "Modules and tools", .usage = "cli.NAME(...)", .summary = "Script arguments." },

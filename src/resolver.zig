@@ -102,7 +102,11 @@ const Resolver = struct {
     }
 
     fn declare(r: *Resolver, name: []const u8, span: Span) void {
-        if (warn_shadow and builtins.isGroup(name)) r.warn(span, "`{s}` hides the built-in group of that name", .{name});
+        // At the top of a file this is always said: the group is not reachable
+        // by its name for the rest of the file. Inside a function, only with -n.
+        if ((warn_shadow or r.scopes.items.len == 2) and builtins.isGroup(name) and !std.mem.eql(u8, name, "std")) {
+            r.warn(span, "`{s}` hides the built-in group of that name; it is still `std.{s}`", .{ name, name });
+        }
         if (warn_shadow and std.mem.eql(u8, name, "input")) r.warn(span, "`input` hides the built-in function of that name", .{});
         if (warn_shadow and r.scopes.items.len > 1) {
             var i = r.scopes.items.len - 1;

@@ -47,7 +47,7 @@ stageArgs    = stageArg , { "," , stageArg } ;
 stageArg     = expr ;   (* a leading "." name is a field of the current item; an argument using
                            one is a function of the item.  Also in the first call of any "|>" step. *)
 subst        = "$(" , ( commandList | chainSource , pipeTail ) , ")" ;
-group        = "path" | "json" | "toml" | "envfile" | "ini" | "table" | "yaml" | "xml" | "ziggy" | "zsv" | "time" | "math" | "sys" | "cli" | "testing" | "log" | "hash" | "base64" | "url" | "gfx" | "bytes" | "term" | "ui" ;
+group        = "path" | "json" | "toml" | "envfile" | "ini" | "table" | "yaml" | "xml" | "ziggy" | "zsv" | "time" | "math" | "sys" | "cli" | "testing" | "log" | "hash" | "base64" | "url" | "gfx" | "bytes" | "term" | "ui" | "std" ;
 
 ifStmt       = "if" , condition , block , { "else" "if" , condition , block } , [ "else" , block ] ;
 loop         = [ name , ":" ] , ( whileStmt | forStmt ) ;

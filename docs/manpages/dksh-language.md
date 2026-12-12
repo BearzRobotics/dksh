@@ -301,6 +301,25 @@ Scope is **lexical and block-based**: a variable declared inside `{ }` is gone
 after the closing brace. Shadowing an outer variable is allowed (and `dksh -n`
 warns about it).
 
+**Names of the built-in groups.** `path`, `time`, `json`, `text`... are not
+reserved: `var path = "/tmp"` is allowed, and the variable then hides the group
+for the rest of that scope. At the top of a file this is warned about on every
+run, because the group is gone for the whole file; inside a function it is said
+only by `dksh -n`. The group is still there as `std.NAME`, so `std.path.join(a,
+b)` works while `path` is a string. `path.join` stays the normal way to write
+it; `std.` is only for the case where you hid the name. New groups can take a
+name a script already uses, so each is announced in the release notes.
+
+    fn show() {
+    	var path = "/tmp"
+    	print("${path} ${std.path.join("a", "b")}\n")
+    }
+    show()
+
+Output:
+
+    /tmp a/b
+
     var x = "outer"
     if (true) {
     	var x = "inner"      # a new variable

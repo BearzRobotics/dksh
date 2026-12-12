@@ -11,8 +11,8 @@ fn counter() {
 var next = counter()
 next(); next()
 print("${next()}\n")
-var table = {double: fn(x) { return x * 2 }}
-print("${table.double(21)}\n")
+var ops = {double: fn(x) { return x * 2 }}
+print("${ops.double(21)}\n")
 fn show(a, b = "dflt") { print("show: ${a} ${b}\n") }
 show one
 show one two

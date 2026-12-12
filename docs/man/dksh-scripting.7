@@ -807,11 +807,11 @@ string against it:
 .PP
 .RS 4
 .nf
-var log = "2026\-12\-09 ERROR db timeout after 30s"
-var m = regex("(\e\ed+)s").match(log)
+var entry = "2026\-12\-09 ERROR db timeout after 30s"
+var m = regex("(\e\ed+)s").match(entry)
 print("${m != null}\en")
-print("${log =~ "ERROR"}\en")
-print("${regex("[0\-9]+").replace(log, "N")}\en")
+print("${entry =~ "ERROR"}\en")
+print("${regex("[0\-9]+").replace(entry, "N")}\en")
 print("${regex(" +").split("a  b   c")}\en")
 .fi
 .RE
@@ -1555,14 +1555,14 @@ pub class Timer {
 	fn seconds() { return time.now() \- self.started }
 }
 
-import "lib/log" as log
+import "lib/log" as applog
 
-log.log("debug", "hidden: the level is info")
-log.log("info", "shown")
-log.setLevel("debug")
-log.log("debug", "shown now")
+applog.log("debug", "hidden: the level is info")
+applog.log("info", "shown")
+applog.setLevel("debug")
+applog.log("debug", "shown now")
 
-var t = log.Timer()
+var t = applog.Timer()
 print("${t.seconds() >= 0.0}\en")
 .fi
 .RE
@@ -1583,8 +1583,8 @@ variables, only call its \fBpub\fR functions. Asking for a private name is an er
 .PP
 .RS 4
 .nf
-import "lib/log" as log
-print("${log.names}\en")
+import "lib/log" as applog
+print("${applog.names}\en")
 .fi
 .RE
 .PP
@@ -1592,11 +1592,11 @@ Output (exit status 1):
 .PP
 .RS 4
 .nf
-error: `names` is not `pub` in module log
+error: `names` is not `pub` in module applog
  \-\-> _example.dksh:2:10
   |
-2 | print("${log.names}\en")
-  |          ^^^^^^^^^
+2 | print("${applog.names}\en")
+  |          ^^^^^^^^^^^^
 .fi
 .RE
 .PP

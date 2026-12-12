@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Hidden groups.** A top-level `var`, `const`, `fn` or `import` that takes the name of a built-in group (`path`, `text`, `table`, `log`, ...) now warns on every run, and says the group is still there as `std.NAME`. New group `std` holds every other group (`std.path.join`). Names stay unreserved. Inside a function the warning is still only for `dksh -n`.
 - **Commands of several words.** `fn "str shout"(text) { ... }` makes a subcommand called as `str shout hello`; the longest name that exists wins.
 - **Language server reads imports.** After `alias.` the editor offers the `pub` names of the imported file.
 - **More stages.** `drop(n)`, `takeWhile(cond)`, `skipWhile(cond)`, `chunks(n)`, `window(n)`, `upsert("field", v)`, `transpose` (a list of records as a record of lists, and back), `join(other, .key)` (with `{left: true}`), `items` (a record as `{key, value}` pairs), `find("text")`, and the set operations `union`, `intersect` and `except`. Also `math.avg`, `math.median` and `math.stddev`.

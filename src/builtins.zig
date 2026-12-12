@@ -1036,6 +1036,7 @@ const hash_members = [_]value.Native{
 } ++ encode.hash_natives;
 
 const group_defs = [_]GroupDef{
+    .{ .name = "std", .members = &.{} },
     .{ .name = "path", .members = &.{
         native("path.base", 1, 1, nBaseName),
         native("path.dir", 1, 1, nDirName),
@@ -1229,6 +1230,13 @@ pub fn findGroup(name: []const u8) ?*value.Group {
         g.* = .{ .name = def.name };
         for (def.members) |*n| {
             g.members.put(mem.gpa, n.name[def.name.len + 1 ..], .{ .native = n }) catch @panic("out of memory");
+        }
+        if (std.mem.eql(u8, def.name, "std")) {
+            // Every other group, under its name: the way back to one a script hid.
+            for (&group_defs) |*other| {
+                if (std.mem.eql(u8, other.name, "std")) continue;
+                if (findGroup(other.name)) |og| g.members.put(mem.gpa, other.name, .{ .group = og }) catch @panic("out of memory");
+            }
         }
         if (std.mem.eql(u8, def.name, "math")) {
             for (mathx.constants) |c| g.members.put(mem.gpa, c.name, .{ .float = c.v }) catch @panic("out of memory");
