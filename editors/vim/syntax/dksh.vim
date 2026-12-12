@@ -43,7 +43,7 @@ let s:kw_exception = ['try', 'catch', 'finally']
 " END keywords-exception
 
 " BEGIN keywords-declaration
-let s:kw_declaration = ['fn', 'class', 'enum', 'extends', 'subshell']
+let s:kw_declaration = ['fn', 'class', 'struct', 'enum', 'extends', 'subshell']
 " END keywords-declaration
 
 " BEGIN keywords-include
@@ -179,7 +179,7 @@ execute 'syn match dkshCommand /' . s:start . s:word . s:notword . s:notuse . '/
 execute 'syn match dkshBuiltinCmd /\%(' . s:after . '\|^\s*\)\@<=\%(' . join(s:commands, '\|') . '\)\>' . s:notword . '(\@!/'
 
 syn match dkshFuncDef /\%(\<fn\s\+\)\@<=\h\w*/
-syn match dkshTypeDef /\%(\<\%(class\|enum\|extends\)\s\+\)\@<=\h\w*/
+syn match dkshTypeDef /\%(\<\%(class\|struct\|enum\|extends\)\s\+\)\@<=\h\w*/
 " outer: for (...)
 syn match dkshLabel   /^\s*\zs\h\w*\ze:\s*\%(for\|while\)\>/
 

@@ -528,7 +528,12 @@ const Resolver = struct {
         r.declare(c.name, c.span);
         r.push(&.{});
         defer r.pop();
-        for (c.fields) |f| r.expr(f.init);
+        for (c.fields) |f| {
+            if (f.ty_name.len > 0 and !std.mem.eql(u8, f.ty_name, c.name) and !r.known(f.ty_name)) {
+                r.err(f.span, "unknown type `{s}` for field `{s}`; the types are string, int, float, bool, or the name of a struct or enum", .{ f.ty_name, f.name });
+            }
+            if (f.has_init) r.expr(f.init);
+        }
         for (c.methods) |m| {
             r.function(m, true);
             if (c.parent != null and std.mem.eql(u8, m.name, "init") and !callsSuperInit(m.body)) {

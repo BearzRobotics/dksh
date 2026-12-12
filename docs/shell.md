@@ -1792,6 +1792,14 @@ init does, so the script must:
   a signal it has no handler for, so Ctrl-C and `kill 1` do nothing unless the
   script traps them.
 
+**SELinux.** On a system with SELinux in enforcing mode, booting with
+`init=/usr/bin/dksh` needed `enforcing=0` on the kernel command line to work.
+The likely cause is that the policy expects `/usr/bin/dksh` to be labeled as an
+init executable, so that the kernel's first process moves into the init domain;
+a shell has no such label. This has not been looked into. Either boot with
+`enforcing=0` (or `selinux=0`) while testing, or give the file the label the
+policy uses for init.
+
 Checked on Linux in a PID namespace (`unshare -r -p -f --mount-proc dksh
 script.dksh`): `sys.pid()` is 1, and a child orphaned by `sh -c 'sleep 1 &'`
 stays a zombie in a script.

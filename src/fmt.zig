@@ -257,7 +257,7 @@ const Layout = struct {
     fn operandEnd(l: *const Layout, t: Tok) bool {
         switch (t.kind) {
             .string, .command => return true,
-            .word => return t.member or !l.wordIn(t, &.{ "return", "yield", "in", "orelse", "else", "try", "defer", "if", "while", "for", "switch", "catch", "var", "const", "fn", "class", "enum", "test", "import", "subshell", "finally", "pub" }),
+            .word => return t.member or !l.wordIn(t, &.{ "return", "yield", "in", "orelse", "else", "try", "defer", "if", "while", "for", "switch", "catch", "var", "const", "fn", "class", "struct", "enum", "test", "import", "subshell", "finally", "pub" }),
             .punct => return l.is(t, ")") or l.is(t, "]") or l.is(t, "}"),
             else => return false,
         }

@@ -815,7 +815,7 @@ pub const Interp = struct {
                 if (env.local(d.name) != null and !ip.reloads(env, d.name)) {
                     return ip.raiseHint(.already_declared, mem.print("to change it, drop `var`: `{s} = ...`", .{d.name}), s.span, "`{s}` is already declared in this scope", .{d.name});
                 }
-                ip.declare(env, d.name, v, d.is_const);
+                ip.declare(env, d.name, copyStruct(v), d.is_const);
             },
             .assign => |a| try ip.execAssign(s, a, env),
             .if_ => |i| {
@@ -1041,7 +1041,15 @@ pub const Interp = struct {
         switch (obj) {
             .object => |o| {
                 const slot = o.fields.getPtr(name) orelse return ip.raise(span, "{s} has no field `{s}`", .{ o.class.name, name });
-                slot.* = v;
+                if (o.class.is_struct) {
+                    for (o.class.fields) |f| {
+                        if (std.mem.eql(u8, f.name, name)) {
+                            slot.* = copyStruct(try ip.checkField(o.class, f, v, span));
+                            return;
+                        }
+                    }
+                }
+                slot.* = copyStruct(v);
             },
             .map => |mp| try ip.storeKey(mp, name, v, span),
             else => return ip.raise(span, "cannot assign to a field of {s}", .{obj.typeName()}),
@@ -1078,7 +1086,7 @@ pub const Interp = struct {
             .ident => |name| {
                 const slot = env.lookup(name) orelse return ip.raiseHint(.assign_undeclared, "", target.span, "`{s}` is not declared; use `var {s} = ...`", .{ name, name });
                 if (slot.is_const) return ip.raiseHint(.assign_constant, "declare it with `var` if it has to change", target.span, "cannot assign to constant `{s}`", .{name});
-                slot.value = v;
+                slot.value = copyStruct(v);
                 if (name.len == 3 or name.len == 6) prompts.touch(name);
             },
             .member => |m| try ip.storeMember(try ip.eval(m.obj, env), m.name, v, target.span),
@@ -1088,9 +1096,9 @@ pub const Interp = struct {
                 switch (obj) {
                     .array => |arr| {
                         const i = try ip.arrayIndex(arr.items.items.len, idx, ix.idx.span);
-                        arr.items.items[i] = v;
+                        arr.items.items[i] = copyStruct(v);
                     },
-                    .map => |mp| try ip.storeKey(mp, try ip.mapKey(idx, ix.idx.span), v, target.span),
+                    .map => |mp| try ip.storeKey(mp, try ip.mapKey(idx, ix.idx.span), copyStruct(v), target.span),
                     else => return ip.raise(target.span, "cannot index-assign into {s}", .{obj.typeName()}),
                 }
             },
@@ -1217,7 +1225,7 @@ pub const Interp = struct {
             }
         }
         const cls = mem.gpa.create(value.Class) catch @panic("out of memory");
-        cls.* = .{ .name = c.name, .parent = parent, .fields = c.fields, .env = env, .is_error = if (parent) |p| p.is_error else false };
+        cls.* = .{ .name = c.name, .parent = parent, .fields = c.fields, .env = env, .is_error = if (parent) |p| p.is_error else false, .is_struct = c.is_struct };
         for (c.methods) |m| {
             const f = mem.gpa.create(value.Func) catch @panic("out of memory");
             f.* = .{ .decl = m, .env = env, .owner = cls };
@@ -1226,7 +1234,79 @@ pub const Interp = struct {
         ip.declare(env, c.name, .{ .class = cls }, true);
     }
 
+    /// A struct is copied where it is stored: in a variable, a field, a list, a
+    /// map, a parameter. A class object, or anything else, is the same value.
+    pub fn copyStruct(v: Value) Value {
+        if (v != .object or !v.object.class.is_struct) return v;
+        const copy = mem.gpa.create(value.Object) catch @panic("out of memory");
+        copy.* = .{ .class = v.object.class };
+        for (v.object.fields.keys(), v.object.fields.values()) |k, fv| {
+            copy.fields.put(mem.gpa, k, copyStruct(fv)) catch @panic("out of memory");
+        }
+        return .{ .object = copy };
+    }
+
+    /// Does `v` fit the declared type of field `f` of a struct? Gives it as
+    /// the field holds it (an int is a float where a float is declared).
+    fn checkField(ip: *Interp, cls: *value.Class, f: ast.FieldDecl, v: Value, at: Span) Error!Value {
+        if (f.ty) |t| {
+            const ok = switch (t) {
+                .string => v == .str,
+                .int => v == .int,
+                .float => v == .float or v == .int,
+                .bool => v == .bool_,
+            };
+            if (!ok) return ip.raise(at, "{s}.{s} must be {s}, got {s}", .{ cls.name, f.name, t.word(), v.typeName() });
+            if (t == .float and v == .int) return .{ .float = @floatFromInt(v.int) };
+            return v;
+        }
+        if (f.ty_name.len > 0) {
+            const ok = switch (v) {
+                .object => |o| std.mem.eql(u8, o.class.name, f.ty_name),
+                .enum_value => |e| std.mem.eql(u8, e.owner.name, f.ty_name),
+                else => false,
+            };
+            if (!ok) return ip.raise(at, "{s}.{s} must be a {s}, got {s}", .{ cls.name, f.name, f.ty_name, v.typeName() });
+        }
+        return v;
+    }
+
+    /// `Name(1, 2)` or `Name(count: 3)`: the fields in order, or by name; the
+    /// ones with a default may be left out.
+    fn instantiateStruct(ip: *Interp, cls: *value.Class, args: []const Value, named: []const NamedArg, span: Span) Error!Value {
+        const fields = cls.fields;
+        if (args.len > fields.len) return ip.raise(span, "{s} has {d} field(s), but was given {d} value(s)", .{ cls.name, fields.len, args.len });
+        for (named) |n| {
+            var known = false;
+            for (fields) |f| {
+                if (std.mem.eql(u8, f.name, n.name)) known = true;
+            }
+            if (!known) return ip.raise(span, "{s} has no field `{s}`", .{ cls.name, n.name });
+        }
+        const obj = mem.gpa.create(value.Object) catch @panic("out of memory");
+        obj.* = .{ .class = cls };
+        for (fields, 0..) |f, i| {
+            const given = findNamed(named, f.name);
+            var v: Value = undefined;
+            if (i < args.len) {
+                if (given != null) return ip.raise(span, "`{s}` is given twice: by position and by name", .{f.name});
+                v = args[i];
+            } else if (given) |g| {
+                v = g;
+            } else if (f.has_init) {
+                v = try ip.eval(f.init, cls.env);
+            } else return ip.raise(span, "{s} needs a value for `{s}`: {s}({s}: ...)", .{ cls.name, f.name, cls.name, f.name });
+            v = try ip.checkField(cls, f, v, span);
+            obj.fields.put(mem.gpa, f.name, copyStruct(v)) catch @panic("out of memory");
+        }
+        return .{ .object = obj };
+    }
+
     fn instantiate(ip: *Interp, cls: *value.Class, args: []const Value, span: Span) Error!Value {
+        const named = ip.named;
+        ip.named = &.{};
+        if (cls.is_struct) return ip.instantiateStruct(cls, args, named, span);
+        if (named.len > 0) return ip.raise(span, "named arguments are for functions declared with fn, and for struct", .{});
         const obj = mem.gpa.create(value.Object) catch @panic("out of memory");
         obj.* = .{ .class = cls };
         // Root-most class first so field order follows inheritance.
@@ -1411,7 +1491,7 @@ pub const Interp = struct {
             .ident => |name| return ip.lookupName(name, env, e.span),
             .array => |items| {
                 const arr = Value.newArray();
-                for (items) |it| arr.items.append(mem.gpa, try ip.eval(it, env)) catch @panic("out of memory");
+                for (items) |it| arr.items.append(mem.gpa, copyStruct(try ip.eval(it, env))) catch @panic("out of memory");
                 return .{ .array = arr };
             },
             .map => |entries| return ip.evalMap(entries, env),
@@ -1769,6 +1849,36 @@ pub const Interp = struct {
         ip.err.hint = if (near.get()) |n| mem.print("`{s}` has no field `{s}`; there is `{s}`", .{ object, name, n }) else mem.print("`{s}` has no field `{s}`", .{ object, name });
     }
 
+    /// `Name.unpack(layout, bytes)` and `value.pack(layout)` of a struct: the
+    /// fields in the order declared, read or written as `bytes.unpack` and
+    /// `bytes.pack` do.
+    fn structNative(ip: *Interp, cls: *value.Class, obj: ?*value.Object, unpack: bool) Value {
+        _ = ip;
+        const n = mem.gpa.create(value.Native) catch @panic("out of memory");
+        n.* = .{ .name = if (unpack) "struct.unpack" else "struct.pack", .min_args = if (unpack) 3 else 2, .max_args = if (unpack) 3 else 2, .call = if (unpack) structUnpack else structPack };
+        const b = mem.gpa.create(value.Bound) catch @panic("out of memory");
+        b.* = .{ .recv = if (obj) |o| .{ .object = o } else .{ .class = cls }, .native = n };
+        return .{ .bound = b };
+    }
+
+    fn structUnpack(ip: *Interp, args: []const Value, span: Span) Error!Value {
+        const cls = args[0].class;
+        const group = builtins.findGroup("bytes").?;
+        const list = try ip.callValue(group.members.get("unpack").?, &.{ args[1], args[2] }, span);
+        if (list != .array or list.array.items.items.len != cls.fields.len) {
+            return ip.raise(span, "{s}.unpack: the layout gives {d} value(s), the struct has {d} field(s)", .{ cls.name, if (list == .array) list.array.items.items.len else 0, cls.fields.len });
+        }
+        return ip.instantiateStruct(cls, list.array.items.items, &.{}, span);
+    }
+
+    fn structPack(ip: *Interp, args: []const Value, span: Span) Error!Value {
+        const o = args[0].object;
+        const group = builtins.findGroup("bytes").?;
+        const values = Value.newArray();
+        for (o.fields.values()) |fv| values.items.append(mem.gpa, fv) catch @panic("out of memory");
+        return ip.callValue(group.members.get("pack").?, &.{ args[1], .{ .array = values } }, span);
+    }
+
     pub fn getMember(ip: *Interp, obj: Value, name: []const u8, span: Span) Error!Value {
         switch (obj) {
             .enum_type => |en| {
@@ -1786,7 +1896,12 @@ pub const Interp = struct {
                 return ip.raise(span, "{s} {s} has no `{s}`", .{ if (g.module) "module" else "group", g.name, name });
             },
             .datetime => |d| return ip.dateField(d.*, name, span),
+            .class => |c| {
+                if (c.is_struct and std.mem.eql(u8, name, "unpack")) return ip.structNative(c, null, true);
+                return ip.raiseHint(.no_members, "", span, "a class has no members to read; make one first, as in `{s}(...)`", .{c.name});
+            },
             .object => |o| {
+                if (o.class.is_struct and !o.fields.contains(name) and std.mem.eql(u8, name, "pack")) return ip.structNative(o.class, o, false);
                 if (o.fields.get(name)) |v| return v;
                 if (o.class.findMethod(name)) |m| {
                     const bound = mem.gpa.create(value.Func) catch @panic("out of memory");
@@ -1879,7 +1994,7 @@ pub const Interp = struct {
         // A script function copies its arguments into its scope, so a few can
         // stay on the stack. Anything else may keep the slice.
         var few: [4]Value = undefined;
-        const direct = method != null or callee == .func;
+        const direct = method != null or callee == .func or (callee == .class and callee.class.is_struct);
         var n_named: usize = 0;
         for (arg_es) |a| {
             if (a.kind == .named) n_named += 1;
@@ -2102,7 +2217,7 @@ pub const Interp = struct {
                 pos += 1;
             }
             if (p.ty) |t| v = try ip.checkParam(f, p, t, v, at);
-            scope.declare(p.name, v, false);
+            scope.declare(p.name, copyStruct(v), false);
         }
         if (has_rest) {
             const rest = Value.newArray();

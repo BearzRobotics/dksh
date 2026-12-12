@@ -411,13 +411,14 @@ fn stmt(o: *Out, s: *const ast.Stmt, depth: usize) void {
             w(o, ")", .{});
         },
         .class_decl => |c| {
-            w(o, "(class {s}", .{c.name});
+            w(o, "({s} {s}", .{ if (c.is_struct) "struct" else "class", c.name });
             if (c.parent) |p| w(o, " extends {s}", .{p});
             w(o, "\n", .{});
             for (c.fields) |f| {
                 pad(o, depth + 1);
                 w(o, "(field {s} ", .{f.name});
-                expr(o, f.init);
+                if (c.is_struct) w(o, "{s} ", .{if (f.ty) |t| @tagName(t) else f.ty_name});
+                if (f.has_init) expr(o, f.init) else w(o, "required", .{});
                 w(o, ")\n", .{});
             }
             for (c.methods) |m| {

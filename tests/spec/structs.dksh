@@ -1,0 +1,55 @@
+# struct: a value that is copied, with typed fields; compared by its fields
+enum Mode { fast, slow }
+struct Point {
+	x: int = 0
+	y: int = 0
+	fn move(dx, dy) {
+		self.x += dx
+		self.y += dy
+	}
+	fn describe() { return "(${self.x}, ${self.y})" }
+}
+struct Shape {
+	name: string
+	origin: Point = Point()
+	scale: float = 1
+	mode: Mode = Mode.fast
+}
+var a = Point(1, 2)
+var b = a
+b.move(10, 10)
+print("${a.describe()} ${b.describe()} ${a == b} ${a == Point(1, 2)}\n")
+print("${a}\n")
+var s = Shape(name: "box")
+var t = s
+t.origin.x = 5
+print("${s.origin.x} ${t.origin.x} ${s.scale} ${type(s.scale)}\n")
+var list = [a, b]
+list[0].x = 99
+print("${a.x} ${list[0].x}\n")
+fn bump(p) {
+	p.x = 1000
+	return p
+}
+var c = bump(a)
+print("${a.x} ${c.x}\n")
+for (bad in [
+	fn() { var x = Point("a") },
+	fn() { var x = Shape() },
+	fn() { var x = Point(1, 2, 3) },
+	fn() { var x = Point(z: 1) },
+	fn() { var p = Point()
+		p.x = "no" },
+	fn() { var x = Shape(name: "a", mode: 3) },
+]) {
+	try { bad() } catch (e) { print("${e.message}\n") }
+}
+struct Header {
+	magic: string
+	count: int
+	offset: int
+}
+var raw = bytes.pack("<4sii", ["IWAD", 2306, 12371396])
+var hd = Header.unpack("<4sii", raw)
+print("${hd} ${hd.pack("<4sii") == raw}\n")
+try { Header.unpack("<4s", raw) } catch (e) { print("${e.message}\n") }

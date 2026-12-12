@@ -6,6 +6,11 @@ var mask = 0xAF | 0b1010 ^ 0o17
 
 enum State { running, stopped }
 
+struct Point {
+	x: int = 0
+	y: int = 0
+}
+
 class DiskFull extends Error {
 	var need = 0
 	fn init(need) { super.init("disk full"); self.need = need }

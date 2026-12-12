@@ -1925,6 +1925,79 @@ Single inheritance with `extends` and `super`:
 - `isInstance(obj, Class)` is true for the class and every class that
   extends it.
 
+# STRUCTS
+
+A `struct` is data: a value with typed fields that is **copied** when you store
+it. A `class` (above) is a thing with identity: assigning it shares one object.
+
+    struct Point {
+    	x: int = 0
+    	y: int = 0
+
+    	fn move(dx, dy) {
+    		self.x += dx
+    		self.y += dy
+    	}
+    }
+
+    var a = Point(1, 2)
+    var b = a                   # a copy
+    b.move(10, 10)
+    print("${a} ${b} ${a == Point(1, 2)}\n")
+    var named = Point(y: 5)     # fields by name; the others take their default
+    print("${named}\n")
+
+Output:
+
+    Point {x: 1, y: 2} Point {x: 11, y: 12} true
+    Point {x: 0, y: 5}
+
+- A field is written `name: type` with an optional `= default`. The types are
+  `string`, `int`, `float` and `bool`, or the name of another `struct` or an
+  `enum`. A field without a default must be given: `Point(...)` names the one
+  that is missing. A value of the wrong type is an error, when it is built and
+  when the field is assigned later. An `int` given to a `float` field becomes a
+  float.
+- `Name(a, b)` fills the fields in the order declared; `Name(y: 5)` by name.
+- **Copies.** Storing a struct in a variable, a field, a list, a map or a
+  parameter copies it, and the copy holds copies of its inner structs. A function
+  that changes its parameter changes its own copy. A method changes the struct
+  it was called on, through `self`.
+- `==` compares the fields; two classes are equal only when they are the same
+  object.
+- A struct has methods and an implicit `self`, as a class does, but no `extends`:
+  to reuse another, hold it in a field.
+- **Bytes.** `Header.unpack(layout, bytes)` reads the fields in the order
+  declared from the bytes, as `bytes.unpack` does; `h.pack(layout)` writes them.
+
+    struct Header {
+    	magic: string
+    	count: int
+    	offset: int
+    }
+
+    var raw = bytes.pack("<4sii", ["IWAD", 2306, 12371396])
+    var h = Header.unpack("<4sii", raw)
+    print("${h.count} ${h.pack("<4sii") == raw}\n")
+
+Output:
+
+    2306 true
+
+**Which to use.**
+
+| | `struct` | `class` |
+|---|---|---|
+| assignment | copies | shares one object |
+| fields | typed, with defaults | untyped, with a default value |
+| inheritance | none; hold it in a field | `extends` |
+| equality | by field values | the same object |
+| bytes | `Name.unpack`, `value.pack` | none |
+
+Use a struct for a record: a point, a header, a configuration. Use a class for
+something with identity or behaviour that others share: a connection, a window,
+an error.
+
 # MODULES
 
     # lib/disks.dksh

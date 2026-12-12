@@ -3965,6 +3965,156 @@ Redeclaring a parent's field in the child is an error.
 .IP \(bu 2
 \fBisInstance(obj, Class)\fR is true for the class and every class that
 extends it.
+.SH "STRUCTS"
+.PP
+A \fBstruct\fR is data: a value with typed fields that is \fBcopied\fR when you store
+it. A \fBclass\fR (above) is a thing with identity: assigning it shares one object.
+.PP
+.RS 4
+.nf
+struct Point {
+	x: int = 0
+	y: int = 0
+
+	fn move(dx, dy) {
+		self.x += dx
+		self.y += dy
+	}
+}
+
+var a = Point(1, 2)
+var b = a                   # a copy
+b.move(10, 10)
+print("${a} ${b} ${a == Point(1, 2)}\en")
+var named = Point(y: 5)     # fields by name; the others take their default
+print("${named}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+Point {x: 1, y: 2} Point {x: 11, y: 12} true
+Point {x: 0, y: 5}
+.fi
+.RE
+.IP \(bu 2
+A field is written \fBname: type\fR with an optional \fB= default\fR. The types are
+\fBstring\fR, \fBint\fR, \fBfloat\fR and \fBbool\fR, or the name of another \fBstruct\fR or an
+\fBenum\fR. A field without a default must be given: \fBPoint(...)\fR names the one
+that is missing. A value of the wrong type is an error, when it is built and
+when the field is assigned later. An \fBint\fR given to a \fBfloat\fR field becomes a
+float.
+.IP \(bu 2
+\fBName(a, b)\fR fills the fields in the order declared; \fBName(y: 5)\fR by name.
+.IP \(bu 2
+\fBCopies.\fR Storing a struct in a variable, a field, a list, a map or a
+parameter copies it, and the copy holds copies of its inner structs. A function
+that changes its parameter changes its own copy. A method changes the struct
+it was called on, through \fBself\fR.
+.IP \(bu 2
+\fB==\fR compares the fields; two classes are equal only when they are the same
+object.
+.IP \(bu 2
+A struct has methods and an implicit \fBself\fR, as a class does, but no \fBextends\fR:
+to reuse another, hold it in a field.
+.IP \(bu 2
+\fBBytes.\fR \fBHeader.unpack(layout, bytes)\fR reads the fields in the order
+declared from the bytes, as \fBbytes.unpack\fR does; \fBh.pack(layout)\fR writes them.
+.PP
+.RS 4
+.nf
+struct Header {
+	magic: string
+	count: int
+	offset: int
+}
+
+var raw = bytes.pack("<4sii", ["IWAD", 2306, 12371396])
+var h = Header.unpack("<4sii", raw)
+print("${h.count} ${h.pack("<4sii") == raw}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+2306 true
+.fi
+.RE
+.PP
+\fBWhich to use.\fR
+.PP
+.TS
+allbox;
+lw(15n) lx lx.
+T{
+.ad l
+\fB\fR
+T}	T{
+.ad l
+\fB\fBstruct\fR\fR
+T}	T{
+.ad l
+\fB\fBclass\fR\fR
+T}
+T{
+.ad l
+assignment
+T}	T{
+.ad l
+copies
+T}	T{
+.ad l
+shares one object
+T}
+T{
+.ad l
+fields
+T}	T{
+.ad l
+typed, with defaults
+T}	T{
+.ad l
+untyped, with a default value
+T}
+T{
+.ad l
+inheritance
+T}	T{
+.ad l
+none; hold it in a field
+T}	T{
+.ad l
+\fBextends\fR
+T}
+T{
+.ad l
+equality
+T}	T{
+.ad l
+by field values
+T}	T{
+.ad l
+the same object
+T}
+T{
+.ad l
+bytes
+T}	T{
+.ad l
+\fBName.unpack\fR, \fBvalue.pack\fR
+T}	T{
+.ad l
+none
+T}
+.TE
+.PP
+Use a struct for a record: a point, a header, a configuration. Use a class for
+something with identity or behaviour that others share: a connection, a window,
+an error.
 .SH "MODULES"
 .PP
 .RS 4

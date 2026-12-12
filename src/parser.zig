@@ -30,7 +30,7 @@ pub const Diag = struct { message: []const u8, span: Span, code: ?hints.Code = n
 pub var diag: Diag = .{ .message = "", .span = .{} };
 
 pub const keywords = [_][]const u8{
-    "var", "const", "if", "while", "for", "fn", "class", "return", "break", "continue", "try", "import", "subshell", "yield", "enum", "switch", "defer",
+    "var", "const", "if", "while", "for", "fn", "class", "return", "break", "continue", "try", "import", "subshell", "yield", "enum", "switch", "defer", "struct",
 };
 
 fn oom() noreturn {
@@ -542,7 +542,8 @@ pub const Parser = struct {
             if (std.mem.eql(u8, id, "while") and (spaced or after == '(')) return p.parseWhile();
             if (std.mem.eql(u8, id, "for") and (spaced or after == '(')) return p.parseFor();
             if (std.mem.eql(u8, id, "fn") and spaced) return p.parseFnStmt();
-            if (std.mem.eql(u8, id, "class") and spaced) return p.parseClass();
+            if (std.mem.eql(u8, id, "class") and spaced) return p.parseClass(false);
+            if (std.mem.eql(u8, id, "struct") and spaced) return p.parseClass(true);
             if (std.mem.eql(u8, id, "enum") and spaced) return p.parseEnum();
             if (std.mem.eql(u8, id, "switch") and (spaced or after == '(')) {
                 const e = try p.parseSwitch();
@@ -1320,16 +1321,17 @@ pub const Parser = struct {
         return .{ .span = p.span(start), .kind = .{ .fn_decl = d } };
     }
 
-    fn parseClass(p: *Parser) ParseError!Stmt {
+    fn parseClass(p: *Parser, is_struct: bool) ParseError!Stmt {
         const start = p.pos;
-        p.pos += 5;
+        p.pos += if (is_struct) @as(usize, 6) else 5;
         p.skipWs();
-        const name = try p.declName("a class name");
+        const name = try p.declName(if (is_struct) "a struct name" else "a class name");
         p.declare(name);
         p.skipWs();
         var parent: ?[]const u8 = null;
         if (p.peekIdent()) |kw| {
             if (std.mem.eql(u8, kw, "extends")) {
+                if (is_struct) return p.fail(p.pos, "a struct has no parent; to reuse another, hold it in a field", .{});
                 p.pos += 7;
                 p.skipWs();
                 parent = p.readIdent() orelse return p.fail(p.pos, "expected a parent class name", .{});
@@ -1352,9 +1354,33 @@ pub const Parser = struct {
                 break;
             }
             const mstart = p.pos;
-            const kw = p.readIdent() orelse return p.fail(p.pos, "expected `var` or `fn` in class body", .{});
+            const kw = p.readIdent() orelse {
+                if (is_struct) return p.fail(p.pos, "expected a field `name: type` or `fn` in struct body", .{});
+                return p.fail(p.pos, "expected `var` or `fn` in class body", .{});
+            };
             p.skipWs();
-            if (std.mem.eql(u8, kw, "var")) {
+            if (is_struct and !std.mem.eql(u8, kw, "fn")) {
+                // `name: type`, or `name: type = default`
+                if (p.peekc() != ':') return p.fail(p.pos, "a struct field is written `{s}: type`, as in `{s}: int = 0`", .{ kw, kw });
+                p.pos += 1;
+                p.skipWs();
+                const tw = p.pos;
+                const tname = p.readIdent() orelse return p.fail(p.pos, "expected the type of the field: string, int, float, bool, or a struct or enum", .{});
+                var field: ast.FieldDecl = .{ .name = kw, .init = undefined, .span = p.span(mstart) };
+                if (std.meta.stringToEnum(ast.ParamType, tname)) |t| field.ty = t else field.ty_name = tname;
+                _ = tw;
+                p.skipWs();
+                if (p.peekc() == '=') {
+                    p.pos += 1;
+                    p.skipWs();
+                    field.init = try p.parseExpr();
+                } else {
+                    field.has_init = false;
+                    field.init = p.newExpr(mstart, .{ .null_ = {} });
+                }
+                field.span = p.span(mstart);
+                fields.append(mem.gpa, field) catch oom();
+            } else if (std.mem.eql(u8, kw, "var")) {
                 const fname = p.readIdent() orelse return p.fail(p.pos, "expected a field name", .{});
                 try p.expectEquals();
                 const init_expr = try p.parseExpr();
@@ -1368,7 +1394,7 @@ pub const Parser = struct {
             }
         }
         const d = mem.gpa.create(ast.ClassDecl) catch oom();
-        d.* = .{ .span = p.span(start), .name = name, .parent = parent, .fields = fields.items, .methods = methods.items };
+        d.* = .{ .span = p.span(start), .name = name, .parent = parent, .fields = fields.items, .methods = methods.items, .is_struct = is_struct };
         return .{ .span = p.span(start), .kind = .{ .class_decl = d } };
     }
 

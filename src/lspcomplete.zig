@@ -200,7 +200,7 @@ fn braceKind(text: []const u8, pos: usize) FrameKind {
     var head = std.mem.trimStart(u8, text[ls..q], " \t");
     if (std.mem.startsWith(u8, head, "pub ")) head = std.mem.trimStart(u8, head[4..], " \t");
     const w = firstWord(head);
-    if (std.mem.eql(u8, w, "class")) return .class_body;
+    if (std.mem.eql(u8, w, "class") or std.mem.eql(u8, w, "struct")) return .class_body;
     if (std.mem.eql(u8, w, "enum")) return .enum_body;
     const last = lastWord(text[ls..q]);
     if (isOneOf(last, &.{ "else", "try", "finally", "subshell", "defer", "do" })) return .block;
@@ -719,6 +719,7 @@ const keyword_snippets = [_]struct { word: []const u8, body: []const u8 }{
     .{ .word = "const", .body = "const ${1:name} = $0" },
     .{ .word = "fn", .body = "fn ${1:name}(${2:args}) {\n\t$0\n}" },
     .{ .word = "class", .body = "class ${1:Name} {\n\t$0\n}" },
+    .{ .word = "struct", .body = "struct ${1:Name} {\n\t${2:field}: ${3:int} = ${4:0}\n\t$0\n}" },
     .{ .word = "enum", .body = "enum ${1:Name} { ${2:first}, ${3:second} }" },
     .{ .word = "import", .body = "import \"${1:path}\" as ${2:name}" },
     .{ .word = "if", .body = "if (${1:condition}) {\n\t$0\n}" },
@@ -1289,7 +1290,7 @@ pub fn complete(in: Input) Result {
             for ([_][]const u8{ "fn", "var", "const", "pub" }) |k| addKeyword(&b, k, 0);
         },
         .after_pub => {
-            for ([_][]const u8{ "fn", "var", "const", "class", "enum" }) |k| addKeyword(&b, k, 0);
+            for ([_][]const u8{ "fn", "var", "const", "class", "struct", "enum" }) |k| addKeyword(&b, k, 0);
         },
         .after_else => addKeyword(&b, "if", 0),
         .expression => {

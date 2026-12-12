@@ -425,10 +425,10 @@ fn plainStmtNode(s: *const ast.Stmt) *Node {
         },
         .fn_decl => |d| fnNode(d, mem.print("fn {s}", .{d.name})),
         .class_decl => |c| blk: {
-            const k = node("class {s}{s}{s}", .{ c.name, if (c.parent != null) " extends " else "", c.parent orelse "" });
+            const k = node("{s} {s}{s}{s}", .{ if (c.is_struct) "struct" else "class", c.name, if (c.parent != null) " extends " else "", c.parent orelse "" });
             for (c.fields) |f| {
-                const fk = node("field {s}", .{f.name});
-                fk.add(exprNode(f.init));
+                const fk = if (c.is_struct) node("field {s}: {s}", .{ f.name, if (f.ty) |t| @tagName(t) else f.ty_name }) else node("field {s}", .{f.name});
+                if (f.has_init) fk.add(exprNode(f.init));
                 k.add(fk);
             }
             for (c.methods) |m| k.add(fnNode(m, mem.print("method {s}", .{m.name})));

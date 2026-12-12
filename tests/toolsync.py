@@ -135,6 +135,7 @@ with tempfile.TemporaryDirectory() as work:
     # constructs the grammar has; each must survive a round trip
     CASES = {
         "class": 'class A extends B {\n    var x = 1\n    fn f() {\n        return self.x\n    }\n}\n',
+        "struct": "struct P {\n    x: int = 0\n    fn f() {\n        return self.x\n    }\n}\n",
         "enum": "enum Color { red, green }\n",
         "switch": "var v = switch (x) {\n    1, 2 => \"a\"\n    else => \"b\"\n}\n",
         "try": "try {\n    f()\n} catch (e: CommandError) {\n    print(e)\n} finally {\n    g()\n}\n",

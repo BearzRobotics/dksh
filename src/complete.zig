@@ -14,7 +14,7 @@ const Interp = @import("interp.zig").Interp;
 
 const Item = editor.Item;
 
-const keywords = [_][]const u8{ "var", "const", "if", "else", "while", "for", "fn", "class", "return", "break", "continue", "try", "catch", "import", "yield", "enum", "switch", "defer" };
+const keywords = [_][]const u8{ "var", "const", "if", "else", "while", "for", "fn", "class", "struct", "return", "break", "continue", "try", "catch", "import", "yield", "enum", "switch", "defer" };
 
 fn lessItem(_: void, a: Item, b: Item) bool {
     return std.mem.lessThan(u8, a.shown, b.shown);

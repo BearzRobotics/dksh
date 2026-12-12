@@ -10,11 +10,11 @@ terminator   = newline | ";" ;                   (* the "&" of a commandList als
 (* A statement that ends in "}" needs no terminator before the next one. *)
 
 statement    = pubDecl | varDecl | unpack | assignment | ifStmt | loop | fnDecl
-             | classDecl | enumDecl | switch | returnStmt | yieldStmt | tryStmt
+             | classDecl | structDecl | enumDecl | switch | returnStmt | yieldStmt | tryStmt
              | deferStmt | subshellStmt | importStmt | testBlock
              | ( "break" | "continue" ) , [ ":" , name ] | callStmt | chainStmt | commandList ;
 
-pubDecl      = "pub" , ( constDecl | fnDecl | classDecl | enumDecl ) ;   (* top level of a file only *)
+pubDecl      = "pub" , ( constDecl | fnDecl | classDecl | structDecl | enumDecl ) ;   (* top level of a file only *)
 constDecl    = "const" , ( name | "[" , name , { "," , name } , "]" ) , "=" , expr ;
 varDecl      = ( "var" | "const" ) , name , "=" , expr ;
 unpack       = ( "var" | "const" ) , "[" , name , { "," , name } , "]" , "=" , expr ;
@@ -66,6 +66,9 @@ flagWord     = lower , { lower | digit } ;
 paramType    = "string" | "int" | "float" | "bool" ;
 classDecl    = "class" , name , [ "extends" , name ] , "{" , { classMember , { terminator } } , "}" ;
 classMember  = "var" , name , "=" , expr | fnDecl ;
+structDecl   = "struct" , name , "{" , { structMember , { terminator } } , "}" ;
+structMember = name , ":" , structType , [ "=" , expr ] | fnDecl ;
+structType   = paramType | name ;                  (* a struct or an enum *)
 returnStmt   = "return" , [ expr ] ;             (* no expr in a function that yields *)
 (* Top level only. "test", the name and "{" are on one line, the name is quoted
    with no "$" or "\", and whitespace or a newline follows the "{". Anything

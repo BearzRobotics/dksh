@@ -1,0 +1,13 @@
+(1, 2) (11, 12) false true
+Point {x: 1, y: 2}
+0 5 1.0 float
+1 99
+1 1000
+Point.x must be an int, got string
+Shape needs a value for `name`: Shape(name: ...)
+Point has 2 field(s), but was given 3 value(s)
+Point has no field `z`
+Point.x must be an int, got string
+Shape.mode must be a Mode, got int
+Header {magic: "IWAD", count: 2306, offset: 12371396} true
+Header.unpack: the layout gives 1 value(s), the struct has 3 field(s)

@@ -203,7 +203,7 @@
         },
         {
           "name": "keyword.declaration.dksh",
-          "match": "\\b(subshell|extends|import|class|enum|as|fn)\\b"
+          "match": "\\b(subshell|extends|import|struct|class|enum|as|fn)\\b"
         },
         {
           "name": "keyword.declaration.dksh",
@@ -225,7 +225,7 @@
           }
         },
         {
-          "match": "\\b(class|enum|extends)\\s+([A-Za-z_]\\w*)",
+          "match": "\\b(class|struct|enum|extends)\\s+([A-Za-z_]\\w*)",
           "captures": {
             "1": {
               "name": "keyword.declaration.dksh"
@@ -349,7 +349,7 @@
         },
         {
           "name": "entity.name.command.dksh",
-          "match": "^\\s*(?!(?:continue|subshell|extends|finally|import|orelse|return|switch|break|catch|class|const|defer|false|while|yield|else|enum|null|true|for|pub|try|var|as|fn|if|in|test)\\b)[A-Za-z_./~][-\\w./+~]*(?=\\s|$)(?!\\s*(?:[-+*/%&|^]?=[^=~]|\\(|:))"
+          "match": "^\\s*(?!(?:continue|subshell|extends|finally|import|orelse|return|struct|switch|break|catch|class|const|defer|false|while|yield|else|enum|null|true|for|pub|try|var|as|fn|if|in|test)\\b)[A-Za-z_./~][-\\w./+~]*(?=\\s|$)(?!\\s*(?:[-+*/%&|^]?=[^=~]|\\(|:))"
         }
       ]
     }

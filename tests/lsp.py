@@ -500,7 +500,7 @@ if True:
         check("a function of the document offers its flags", {"--port", "--dry-run", "-v"} <= set(labels("fn deploy(host, --port: int = 22, --dry-run, -v) { }\ndeploy -§\n")), labels("fn deploy(host, --port: int = 22, --dry-run, -v) { }\ndeploy -§\n"))
         check("help offers topics (the list is capped, so a prefix narrows it)", "cd" in set(labels("help c§\n")) and "print" in set(labels("help pri§\n")), None)
         check("class body offers declarations only", labels("class K {\n\t§\n}\n") == ["const", "fn", "pub", "var"], labels("class K {\n\t§\n}\n"))
-        check("after pub", set(labels("class K {\n\tpub §\n}\n")) == {"fn", "var", "const", "class", "enum"} or set(labels("pub §\n")) == {"fn", "var", "const", "class", "enum"}, None)
+        check("after pub", set(labels("class K {\n\tpub §\n}\n")) == {"fn", "var", "const", "class", "enum"} or set(labels("pub §\n")) == {"fn", "var", "const", "class", "struct", "enum"}, None)
         check("nothing is offered for a new name", labels("var §\n") == [] and labels("fn §\n") == [] and labels("class §\n") == [], None)
         check("nothing is offered in a fn signature", labels("fn go(§) {\n}\n") == [], None)
         check("nothing is offered for the loop variable", labels("for (§) {\n}\n") == [] and labels("for (it§) {\n}\n") == [], None)

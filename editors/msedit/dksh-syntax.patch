@@ -2,7 +2,7 @@ diff --git a/assets/highlighting-tests/dksh.dksh b/assets/highlighting-tests/dks
 new file mode 100644
 --- /dev/null
 +++ b/assets/highlighting-tests/dksh.dksh
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,63 @@
 +#!/usr/bin/env dksh
 +# A tour of the syntax, for checking highlighting.
 +import "./lib" as lib
@@ -10,6 +10,11 @@ new file mode 100644
 +var mask = 0xAF | 0b1010 ^ 0o17
 +
 +enum State { running, stopped }
++
++struct Point {
++	x: int = 0
++	y: int = 0
++}
 +
 +class DiskFull extends Error {
 +	var need = 0
@@ -140,7 +145,7 @@ new file mode 100644
 +            if /\s+([A-Za-z_]\w*)/ {
 +                yield $1 as method;
 +            }
-+        } else if /(?:class|enum|extends)\>/ {
++        } else if /(?:class|struct|enum|extends)\>/ {
 +            yield keyword.other;
 +            if /\s+([A-Za-z_]\w*)/ {
 +                yield $1 as storage.type;
@@ -190,7 +195,7 @@ new file mode 100644
 +        if /\s*\{[^}]*\}/ {
 +            yield other;
 +        }
-+    } else if /class\>/ {
++    } else if /(?:class|struct)\>/ {
 +        yield keyword.other;
 +        if /\s+([A-Za-z_]\w*)/ {
 +            yield $1 as storage.type;

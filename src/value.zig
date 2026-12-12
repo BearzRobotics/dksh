@@ -160,6 +160,8 @@ pub const Class = struct {
     env: *Env,
     /// `Error` and the classes that extend it.
     is_error: bool = false,
+    /// A `struct`: copied when stored, compared by its fields.
+    is_struct: bool = false,
 
     pub fn findMethod(self: *Class, name: []const u8) ?*Func {
         var c: ?*Class = self;
@@ -367,6 +369,16 @@ fn show(buf: *std.ArrayList(u8), v: Value, quote_strings: bool, open: *Open) voi
                 defer open.len -= 1;
                 show(buf, message, false, open);
             }
+        } else if (o.class.is_struct) {
+            buf.print(mem.gpa, "{s} {{", .{o.class.name}) catch {};
+            if (!open.enter(@intFromPtr(o))) return buf.appendSlice(mem.gpa, "...}") catch {};
+            defer open.len -= 1;
+            for (o.fields.keys(), o.fields.values(), 0..) |k, fv, i| {
+                if (i > 0) buf.appendSlice(mem.gpa, ", ") catch {};
+                buf.print(mem.gpa, "{s}: ", .{k}) catch {};
+                show(buf, fv, true, open);
+            }
+            buf.append(mem.gpa, '}') catch {};
         } else buf.print(mem.gpa, "<{s} object>", .{o.class.name}) catch {},
         .class => |c| buf.print(mem.gpa, "<class {s}>", .{c.name}) catch {},
         .seq => |q| buf.print(mem.gpa, "<sequence {s}>", .{q.name()}) catch {},
@@ -404,7 +416,16 @@ pub fn equal(a: Value, b: Value) bool {
         .native => |x| return b == .native and b.native == x,
         .bound => |x| return b == .bound and b.bound == x,
         .regex => |x| return b == .regex and b.regex == x,
-        .object => |x| return b == .object and b.object == x,
+        .object => |x| {
+            if (b != .object) return false;
+            if (b.object == x) return true;
+            if (!x.class.is_struct or x.class != b.object.class) return false;
+            for (x.fields.keys(), x.fields.values()) |k, v| {
+                const w = b.object.fields.get(k) orelse return false;
+                if (!equal(v, w)) return false;
+            }
+            return true;
+        },
         .class => |x| return b == .class and b.class == x,
         .seq => |x| return b == .seq and b.seq == x,
         .enum_type => |x| return b == .enum_type and b.enum_type == x,

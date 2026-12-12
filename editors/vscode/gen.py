@@ -96,7 +96,7 @@ grammar = {
             rule("keyword.declaration.dksh", r"\btest\b(?=\s+[\"'])")]},
         "definition": {"patterns": [
             {"match": r"\b(fn)\s+([A-Za-z_]\w*)", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.function.dksh"}}},
-            {"match": r"\b(class|enum|extends)\s+([A-Za-z_]\w*)", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.type.dksh"}}}]},
+            {"match": r"\b(class|struct|enum|extends)\s+([A-Za-z_]\w*)", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.type.dksh"}}}]},
         "builtin": {"patterns": [
             rule("support.function.library.dksh", r"\b(%s)\.(?:%s)\b" % (alt(members), alt({m for ms in members.values() for m in ms}))),
             rule("support.function.stage.dksh", r"(?<=\|>)\s*\b(%s)\b" % alt(stages)),

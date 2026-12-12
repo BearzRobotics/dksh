@@ -224,7 +224,17 @@ pub const FnDecl = struct {
     item_paths: []const []const u8 = &.{},
 };
 
-pub const FieldDecl = struct { name: []const u8, init: *Expr, span: Span };
+/// A field of a class (`var n = 0`) or of a struct (`n: int = 0`). A struct field
+/// has a type: `ty` for string, int, float and bool, `ty_name` for a struct or an
+/// enum. `has_init` is false for a struct field that must be given.
+pub const FieldDecl = struct {
+    name: []const u8,
+    init: *Expr,
+    span: Span,
+    ty: ?ParamType = null,
+    ty_name: []const u8 = "",
+    has_init: bool = true,
+};
 
 pub const ClassDecl = struct {
     span: Span,
@@ -232,6 +242,8 @@ pub const ClassDecl = struct {
     parent: ?[]const u8,
     fields: []const FieldDecl,
     methods: []const *FnDecl,
+    /// `struct`: a value that is copied, with typed fields and no parent.
+    is_struct: bool = false,
 };
 
 /// `catch (name)` or `catch (name: Type)`.

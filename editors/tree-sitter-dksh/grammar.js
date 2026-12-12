@@ -81,6 +81,7 @@ module.exports = grammar({
       $.labeled_loop,
       $.function_declaration,
       $.class_declaration,
+      $.struct_declaration,
       $.enum_declaration,
       $.switch_statement,
       $.return_statement,
@@ -99,7 +100,7 @@ module.exports = grammar({
 
     block: $ => seq('{', repeat(choice($._statement, $._terminator)), '}'),
 
-    pub_declaration: $ => seq('pub', choice($.variable_declaration, $.function_declaration, $.class_declaration, $.enum_declaration)),
+    pub_declaration: $ => seq('pub', choice($.variable_declaration, $.function_declaration, $.class_declaration, $.struct_declaration, $.enum_declaration)),
 
     variable_declaration: $ => seq(choice('var', 'const'), field('name', $.identifier), '=', field('value', $._expression_or_pipe)),
 
@@ -153,6 +154,12 @@ module.exports = grammar({
       '{', repeat(choice($.field_declaration, $.function_declaration, $._terminator)), '}',
     ),
     field_declaration: $ => seq('var', $.identifier, '=', $._expression),
+
+    struct_declaration: $ => seq(
+      'struct', field('name', $.type_identifier),
+      '{', repeat(choice($.struct_field, $.function_declaration, $._terminator)), '}',
+    ),
+    struct_field: $ => seq($.identifier, ':', $.type_identifier, optional(seq('=', $._expression))),
     type_identifier: $ => $.identifier,
 
     enum_declaration: $ => seq('enum', field('name', $.type_identifier), '{', repeat(choice($.enum_member, ',', $._terminator)), '}'),
