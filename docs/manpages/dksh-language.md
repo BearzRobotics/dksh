@@ -1974,7 +1974,7 @@ The functions `printf` and `sprintf` are gone.
 # STANDARD LIBRARY REFERENCE
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
-`yaml`, `xml`, `ziggy`, `zsv`, `time`, `math`, `sys`, `cli`, `testing`, `bytes`, `term` and `ui`. A variable with a group's name
+`yaml`, `xml`, `ziggy`, `zsv`, `envfile`, `ini`, `table`, `time`, `math`, `sys`, `cli`, `testing`, `bytes`, `term` and `ui`. A variable with a group's name
 hides the group. Writing `path.base(x)` where `path` is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); `dksh -n` also warns where
@@ -2087,6 +2087,10 @@ To handle lines as they arrive, before the input ends, loop on `input`:
 | `path.base(p)`, `path.dir(p)` | `path.base("/usr/lib/libc.so")` is `libc.so`, `path.dir` is `/usr/lib` |
 | `path.join(a, b, ...)` | parts joined with one `/`; empty parts are skipped, and a later `/` does not start over |
 | `path.short(p)` | replace the home directory prefix with `~` |
+| `path.ext(p)`, `path.stem(p)` | the extension with its dot, and the name without it: `path.ext("a.tar.gz")` is `.gz`, `path.stem` is `a.tar`; `.bashrc` has no extension |
+| `path.abs(p)` | absolute and tidy, from the current directory; `.`, `..` and repeated slashes go, links are not followed, the path need not exist |
+| `path.expand(p)` | a leading `~` or `~user` replaced by a home directory; anything else unchanged |
+| `path.stat(p, {follow: true})` | map with `size`, `mode`, `perms` (`"0644"`), `uid`, `gid`, `owner`, `group`, `mtime`, `atime`, `ctime`, `type` and `links`; `null` when there is nothing there |
 
 In an `if`, ask about the link first when it matters:
 
@@ -2128,10 +2132,44 @@ The programs `test` and `` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
 | `sys.user()` | map with `name`, `uid`, `gid`, `home` and `groups` (names) |
 | `sys.uid()`, `sys.isRoot()` | the user id of the process; whether it is 0 (root, or a program started with `sudo`) |
 | `sys.scriptDir()` | absolute directory of the file the call is written in; `null` at the prompt and in `-c` |
+| `sys.os()` | map with `id`, `name`, `like` (array), `version`, `versionId`, `pretty` and `codename`, from `/etc/os-release`; a field the file lacks is `null` |
+| `sys.which(name)` | the full path of a program on `PATH`, or `null` |
+| `sys.arch()`, `sys.kernel()` | the machine type (`x86_64`) and the kernel release |
+| `sys.cpuCount()`, `sys.memory()` | processors online; map of `total`, `free`, `available`, `swapTotal`, `swapFree` in bytes |
+| `sys.uptime()`, `sys.loadavg()` | seconds since boot; map of `one`, `five`, `fifteen` |
+| `sys.mounts()` | array of `{device, mountpoint, type, options}` |
+| `sys.ppid()` | the parent process id |
 
     if ("sudo" in sys.user().groups) { print("may use sudo\n") }
     if (!sys.isRoot()) { printErr("run this with sudo\n") }
     var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the script
+
+`sys.os()` is for a script that has to act differently on different systems.
+Switch on `id`, the short lower case name, and use `like` for a system based on
+another (`id` is `"linuxmint"`, `like` is `["ubuntu", "debian"]`); show `name` or
+`pretty` to people.
+
+    fn packageTool(os) {
+    	for (id in [os.id] + os.like) {
+    		switch (id) {
+    			"debian", "ubuntu" => { return "apt" }
+    			"fedora", "rhel" => { return "dnf" }
+    			"arch" => { return "pacman" }
+    			else => {}
+    		}
+    	}
+    	return null
+    }
+
+    var os = sys.os()
+    var tool = packageTool(os)
+    if (tool == null) { error("do not know how to install on ${os.pretty}") }
+    if (sys.which("curl") == null) { print("curl is missing; install it with ${tool}\n") }
+
+The facts come from the files the system keeps (`/proc`, `/sys`,
+`/etc/os-release`), so they are Linux facts, and each call reads them again.
+`sys.memory().available` is what a program can use without swapping; `free` is
+only the memory nobody has touched.
 
 ## Terminal screens
 
@@ -2368,6 +2406,59 @@ twice and an integer beyond 64 bits are errors, and text may hold any bytes
 (a byte that is not UTF-8 is written `\xNN`). Nesting is limited to 200 levels.
 The mapping and what it loses are in
 decisions/0006-ziggy.md.
+
+## System text files: `envfile`, `ini` and `table`
+
+The files and tool output a system administrator reads most are not JSON. Three
+groups read them without a hand-written parser. They work on text, so they behave
+the same everywhere.
+
+**`envfile`** reads `KEY=value` files: `/etc/os-release`, `/etc/default/*`,
+`/etc/environment`, `.env`. `envfile.parse(text)` and `envfile.load(path)` give a
+map of strings; `envfile.stringify(map)` and `envfile.save(path, map)` write one.
+
+- A line is `KEY=value`, with `export ` allowed before the name. Blank lines and `#` comments are skipped.
+- `'single quotes'` are literal. `"double quotes"` read `\"`, `\\`, `\n`, `\$` and ``\` ``. An unquoted value runs to the end of the line, and a ` #` after it starts a comment.
+- Nothing is expanded: `PATH=$HOME/bin` gives the text `$HOME/bin`.
+- Every value is a string (convert with `int()`), a repeated name keeps the last value, and a line that is not an assignment is an error that says its line and column.
+- `save` and `stringify` take strings only, quote a value only when it needs it, and replace the file whole, so comments in it are lost.
+
+**`ini`** reads INI files, systemd units, `.gitconfig` and `.desktop` files.
+`[section]` lines become maps inside the result; keys before the first section are
+entries of the result itself.
+
+    var unit = ini.parse("[Unit]\nDescription = A thing\n\n[Service]\nExecStart=/bin/a\nExecStart=/bin/b\n", {duplicates: "list"})
+    print("${unit.Unit.Description[0]} ${unit.Service.ExecStart}\n")   # A thing ["/bin/a", "/bin/b"]
+
+- `key = value` and `key: value` both work; names and values are trimmed and double quotes around a value are removed. `;` and `#` start a comment only at the start of a line.
+- Every value is a string. A section that appears twice is merged.
+- A repeated key keeps the last value. With `{duplicates: "list"}` **every** value is an array of all its values (so the type does not depend on the data); that is how to read a unit that repeats `ExecStart`.
+- `ini.load(path, options)` reads a file and `ini.save(path, map)` writes one. `ini.stringify(map)` and `ini.save` write plain entries first, then a `[section]` for each map. A value is a string or an array of strings (repeated keys). Nothing deeper than a section can be written. `save` replaces the file whole, so comments are lost.
+
+**`table`** reads what `ps`, `df`, `ss`, `free` and `mount` print. `table.parse(text,
+options)` gives an array of maps, one per row; it only reads, because nothing wants a table
+written back.
+
+    var rows = table.parse("USER  PID COMMAND\nroot    1 /sbin/init splash\nme    204 vim a.txt\n")
+    print("${rows[1].USER} ${rows[1].PID} ${rows[1].COMMAND}\n")   # me 204 vim a.txt
+
+By default the first line names the columns, white space separates them, and the
+last column takes the rest of the line, so a command with arguments stays whole. A
+cell that a short line has no room for is `""`.
+
+| Option | Meaning |
+|---|---|
+| `columns: [names]` | name the columns yourself: for a header with spaces, as in `df` (`Mounted on`). The first line is then data, unless `header: true` says to drop it |
+| `skip: n` | drop the first `n` lines (a banner) |
+| `separator: ":"` | one character between columns, as in `/etc/passwd`; there is then no header unless `header: true`, and unnamed columns are `column1`, `column2`, ... |
+| `fixed: true` | cut every line where a header word starts, for left-aligned columns whose values hold spaces |
+| `types: true` | turn whole numbers and decimals into numbers (`"007"` and `"49%"` stay strings) |
+| `header: bool` | whether the first line is a header |
+
+An option that does not exist is an error, and `fixed` cannot be combined with `separator`.
+
+    var df = table.parse(capture(df -P).out, {columns: ["filesystem", "blocks", "used", "available", "capacity", "mount"], header: true, types: true})
+    for (d in df) { if (d.available < 1000000) { print("${d.mount} is nearly full\n") } }
 
 ## zsv: CSV with types
 

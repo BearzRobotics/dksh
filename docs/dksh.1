@@ -993,6 +993,15 @@ Is p itself a symbolic link.
 \fBpath.type(p)\fR
 What p itself is: "file", "dir", "link", "blockDevice", "charDevice", "pipe" or "socket", and null when there is nothing there.
 .TP
+\fBpath.ext(p), path.stem(p)\fR
+The extension with its dot and the name without it. A leading dot is part of the name: .bashrc has no extension.
+.TP
+\fBpath.abs(p), path.expand(p)\fR
+Absolute and tidy from the current directory, by looking at the text only; a leading ~ or ~user replaced by a home directory.
+.TP
+\fBpath.stat(p, {follow: true})\fR
+Map with size, mode, perms, uid, gid, owner, group, mtime, atime, ctime, type and links; null when there is nothing there.
+.TP
 \fBreadFile(p), writeFile(p, s), appendFile(p, s)\fR
 Read, write or append a whole file.
 .TP
@@ -1035,6 +1044,12 @@ Signals and waiting.
 .TP
 \fBsys.hostName(), sys.pid(), sys.user(), sys.uid(), sys.isRoot(), sys.scriptDir()\fR
 Host name; process id; map with name, uid, gid, home and groups; directory of the file the call is in (null for \-c and the prompt).
+.TP
+\fBsys.os(), sys.which(name), sys.arch(), sys.kernel()\fR
+The system from /etc/os-release (map of id, name, like, version, versionId, pretty, codename); the full path of a program on PATH or null; machine type; kernel release.
+.TP
+\fBsys.cpuCount(), sys.memory(), sys.uptime(), sys.loadavg(), sys.mounts(), sys.ppid()\fR
+Processors online; map of total, free, available, swapTotal and swapFree in bytes; seconds since boot; map of one, five and fifteen; array of {device, mountpoint, type, options}; parent process id.
 .TP
 \fBterm.expandPrompt(template)\fR
 What PS1 would show for a template.
@@ -1085,6 +1100,8 @@ var cfg = json.parse('{"name": "dksh", "port": 8080}')
 cfg.port += 1
 print("${json.stringify(cfg)}\en")              # {"name":"dksh","port":8081}
 .fi
+.PP
+envfile and ini have parse, stringify, load and save, for KEY=value files and INI files (every value is a string; save replaces the file whole). table.parse(text, options) reads the columns of ps, df and ss into an array of maps; its options are columns, skip, separator, fixed, types and header.
 .PP
 yaml, xml and ziggy have the same four functions. yaml.save keeps comments, as
 toml.save does. An XML element is {tag, attrs, content}; comments and the

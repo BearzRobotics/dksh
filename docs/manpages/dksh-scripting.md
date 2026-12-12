@@ -804,6 +804,48 @@ Output:
 
 Data formats has more, including the zsv column types.
 
+## Read system files and ask about the system
+
+Files such as `/etc/os-release` hold `KEY=value` lines, and units and `.conf`
+files are INI. `envfile` and `ini` read them into maps, and `table` reads the
+columns that `ps` and `df` print. All three work on text, so a script can be
+tried on a sample. Every value is a string.
+
+File `unit.service`:
+
+    [Unit]
+    Description=A thing
+    After=network.target
+
+    [Service]
+    ExecStart=/bin/a
+    ExecStart=/bin/b
+
+    var unit = ini.load("unit.service", {duplicates: "list"})
+    print("${unit.Unit.Description[0]}\n")
+    print("${len(unit.Service.ExecStart)} commands\n")
+
+    var env = envfile.parse("NAME=\"My OS\"\nID=myos # the short name\n")
+    print("${env.NAME} ${env.ID}\n")
+
+    var rows = table.parse("USER  PID COMMAND\nroot    1 /sbin/init splash\nme    204 vim a.txt\n", {types: true})
+    for (r in rows) { print("${r.PID + 1} ${r.COMMAND}\n") }
+
+Output:
+
+    A thing
+    2 commands
+    My OS myos
+    2 /sbin/init splash
+    205 vim a.txt
+
+For facts that are not in a file you write, ask `sys`: `sys.os()` for the
+system (switch on its `id`, such as `"ubuntu"`, and show `name` to people),
+`sys.which("curl")` for whether a program is installed (a path, or `null`),
+`sys.memory()`, `sys.cpuCount()`, `sys.mounts()` and `path.stat(p)` for a
+file's owner, permissions and times. They read the system when called, and they
+are Linux facts.
+
 ## Sort, filter and group records
 
 After `|>`, each line or record goes through stages. A leading dot names a field

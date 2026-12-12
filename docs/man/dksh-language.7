@@ -4186,7 +4186,7 @@ The functions \fBprintf\fR and \fBsprintf\fR are gone.
 .SH "STANDARD LIBRARY REFERENCE"
 .PP
 Common functions are global. The rest are in groups: \fBpath\fR, \fBjson\fR, \fBtoml\fR,
-\fByaml\fR, \fBxml\fR, \fBziggy\fR, \fBzsv\fR, \fBtime\fR, \fBmath\fR, \fBsys\fR, \fBcli\fR, \fBtesting\fR, \fBbytes\fR, \fBterm\fR and \fBui\fR. A variable with a group's name
+\fByaml\fR, \fBxml\fR, \fBziggy\fR, \fBzsv\fR, \fBenvfile\fR, \fBini\fR, \fBtable\fR, \fBtime\fR, \fBmath\fR, \fBsys\fR, \fBcli\fR, \fBtesting\fR, \fBbytes\fR, \fBterm\fR and \fBui\fR. A variable with a group's name
 hides the group. Writing \fBpath.base(x)\fR where \fBpath\fR is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); \fBdksh \-n\fR also warns where
@@ -4674,6 +4674,34 @@ T}	T{
 .ad l
 replace the home directory prefix with \fB~\fR
 T}
+T{
+.ad l
+\fBpath.ext(p)\fR, \fBpath.stem(p)\fR
+T}	T{
+.ad l
+the extension with its dot, and the name without it: \fBpath.ext("a.tar.gz")\fR is \fB.gz\fR, \fBpath.stem\fR is \fBa.tar\fR; \fB.bashrc\fR has no extension
+T}
+T{
+.ad l
+\fBpath.abs(p)\fR
+T}	T{
+.ad l
+absolute and tidy, from the current directory; \fB.\fR, \fB..\fR and repeated slashes go, links are not followed, the path need not exist
+T}
+T{
+.ad l
+\fBpath.expand(p)\fR
+T}	T{
+.ad l
+a leading \fB~\fR or \fB~user\fR replaced by a home directory; anything else unchanged
+T}
+T{
+.ad l
+\fBpath.stat(p, {follow: true})\fR
+T}	T{
+.ad l
+map with \fBsize\fR, \fBmode\fR, \fBperms\fR (\fB"0644"\fR), \fBuid\fR, \fBgid\fR, \fBowner\fR, \fBgroup\fR, \fBmtime\fR, \fBatime\fR, \fBctime\fR, \fBtype\fR and \fBlinks\fR; \fBnull\fR when there is nothing there
+T}
 .TE
 .PP
 In an \fBif\fR, ask about the link first when it matters:
@@ -4803,6 +4831,55 @@ T}	T{
 .ad l
 absolute directory of the file the call is written in; \fBnull\fR at the prompt and in \fB\-c\fR
 T}
+T{
+.ad l
+\fBsys.os()\fR
+T}	T{
+.ad l
+map with \fBid\fR, \fBname\fR, \fBlike\fR (array), \fBversion\fR, \fBversionId\fR, \fBpretty\fR and \fBcodename\fR, from \fB/etc/os\-release\fR; a field the file lacks is \fBnull\fR
+T}
+T{
+.ad l
+\fBsys.which(name)\fR
+T}	T{
+.ad l
+the full path of a program on \fBPATH\fR, or \fBnull\fR
+T}
+T{
+.ad l
+\fBsys.arch()\fR, \fBsys.kernel()\fR
+T}	T{
+.ad l
+the machine type (\fBx86_64\fR) and the kernel release
+T}
+T{
+.ad l
+\fBsys.cpuCount()\fR, \fBsys.memory()\fR
+T}	T{
+.ad l
+processors online; map of \fBtotal\fR, \fBfree\fR, \fBavailable\fR, \fBswapTotal\fR, \fBswapFree\fR in bytes
+T}
+T{
+.ad l
+\fBsys.uptime()\fR, \fBsys.loadavg()\fR
+T}	T{
+.ad l
+seconds since boot; map of \fBone\fR, \fBfive\fR, \fBfifteen\fR
+T}
+T{
+.ad l
+\fBsys.mounts()\fR
+T}	T{
+.ad l
+array of \fB{device, mountpoint, type, options}\fR
+T}
+T{
+.ad l
+\fBsys.ppid()\fR
+T}	T{
+.ad l
+the parent process id
+T}
 .TE
 .PP
 .RS 4
@@ -4812,6 +4889,37 @@ if (!sys.isRoot()) { printErr("run this with sudo\en") }
 var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the script
 .fi
 .RE
+.PP
+\fBsys.os()\fR is for a script that has to act differently on different systems.
+Switch on \fBid\fR, the short lower case name, and use \fBlike\fR for a system based on
+another (\fBid\fR is \fB"linuxmint"\fR, \fBlike\fR is \fB["ubuntu", "debian"]\fR); show \fBname\fR or
+\fBpretty\fR to people.
+.PP
+.RS 4
+.nf
+fn packageTool(os) {
+	for (id in [os.id] + os.like) {
+		switch (id) {
+			"debian", "ubuntu" => { return "apt" }
+			"fedora", "rhel" => { return "dnf" }
+			"arch" => { return "pacman" }
+			else => {}
+		}
+	}
+	return null
+}
+
+var os = sys.os()
+var tool = packageTool(os)
+if (tool == null) { error("do not know how to install on ${os.pretty}") }
+if (sys.which("curl") == null) { print("curl is missing; install it with ${tool}\en") }
+.fi
+.RE
+.PP
+The facts come from the files the system keeps (\fB/proc\fR, \fB/sys\fR,
+\fB/etc/os\-release\fR), so they are Linux facts, and each call reads them again.
+\fBsys.memory().available\fR is what a program can use without swapping; \fBfree\fR is
+only the memory nobody has touched.
 .SS "Terminal screens"
 .PP
 \fBterm\fR writes to the terminal and reads keys; \fBui\fR is a toolkit whose widgets,
@@ -5243,6 +5351,122 @@ twice and an integer beyond 64 bits are errors, and text may hold any bytes
 (a byte that is not UTF\-8 is written \fB\exNN\fR). Nesting is limited to 200 levels.
 The mapping and what it loses are in
 decisions/0006\-ziggy.md.
+.SS "System text files: envfile, ini and table"
+.PP
+The files and tool output a system administrator reads most are not JSON. Three
+groups read them without a hand\-written parser. They work on text, so they behave
+the same everywhere.
+.PP
+\fB\fBenvfile\fR\fR reads \fBKEY=value\fR files: \fB/etc/os\-release\fR, \fB/etc/default/*\fR,
+\fB/etc/environment\fR, \fB.env\fR. \fBenvfile.parse(text)\fR and \fBenvfile.load(path)\fR give a
+map of strings; \fBenvfile.stringify(map)\fR and \fBenvfile.save(path, map)\fR write one.
+.IP \(bu 2
+A line is \fBKEY=value\fR, with \fBexport \fR allowed before the name. Blank lines and \fB#\fR comments are skipped.
+.IP \(bu 2
+\fB'single quotes'\fR are literal. \fB"double quotes"\fR read \fB\e"\fR, \fB\e\e\fR, \fB\en\fR, \fB\e$\fR and `\fB\e\fR `\fB. An unquoted value runs to the end of the line, and a \fR #` after it starts a comment.
+.IP \(bu 2
+Nothing is expanded: \fBPATH=$HOME/bin\fR gives the text \fB$HOME/bin\fR.
+.IP \(bu 2
+Every value is a string (convert with \fBint()\fR), a repeated name keeps the last value, and a line that is not an assignment is an error that says its line and column.
+.IP \(bu 2
+\fBsave\fR and \fBstringify\fR take strings only, quote a value only when it needs it, and replace the file whole, so comments in it are lost.
+.PP
+\fB\fBini\fR\fR reads INI files, systemd units, \fB.gitconfig\fR and \fB.desktop\fR files.
+\fB[section]\fR lines become maps inside the result; keys before the first section are
+entries of the result itself.
+.PP
+.RS 4
+.nf
+var unit = ini.parse("[Unit]\enDescription = A thing\en\en[Service]\enExecStart=/bin/a\enExecStart=/bin/b\en", {duplicates: "list"})
+print("${unit.Unit.Description[0]} ${unit.Service.ExecStart}\en")   # A thing ["/bin/a", "/bin/b"]
+.fi
+.RE
+.IP \(bu 2
+\fBkey = value\fR and \fBkey: value\fR both work; names and values are trimmed and double quotes around a value are removed. \fB;\fR and \fB#\fR start a comment only at the start of a line.
+.IP \(bu 2
+Every value is a string. A section that appears twice is merged.
+.IP \(bu 2
+A repeated key keeps the last value. With \fB{duplicates: "list"}\fR \fBevery\fR value is an array of all its values (so the type does not depend on the data); that is how to read a unit that repeats \fBExecStart\fR.
+.IP \(bu 2
+\fBini.load(path, options)\fR reads a file and \fBini.save(path, map)\fR writes one. \fBini.stringify(map)\fR and \fBini.save\fR write plain entries first, then a \fB[section]\fR for each map. A value is a string or an array of strings (repeated keys). Nothing deeper than a section can be written. \fBsave\fR replaces the file whole, so comments are lost.
+.PP
+\fB\fBtable\fR\fR reads what \fBps\fR, \fBdf\fR, \fBss\fR, \fBfree\fR and \fBmount\fR print. \fBtable.parse(text,
+options)\fR gives an array of maps, one per row; it only reads, because nothing wants a table
+written back.
+.PP
+.RS 4
+.nf
+var rows = table.parse("USER  PID COMMAND\enroot    1 /sbin/init splash\enme    204 vim a.txt\en")
+print("${rows[1].USER} ${rows[1].PID} ${rows[1].COMMAND}\en")   # me 204 vim a.txt
+.fi
+.RE
+.PP
+By default the first line names the columns, white space separates them, and the
+last column takes the rest of the line, so a command with arguments stays whole. A
+cell that a short line has no room for is \fB""\fR.
+.PP
+.TS
+allbox;
+lw(22n) lx.
+T{
+.ad l
+\fBOption\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+\fBcolumns: [names]\fR
+T}	T{
+.ad l
+name the columns yourself: for a header with spaces, as in \fBdf\fR (\fBMounted on\fR). The first line is then data, unless \fBheader: true\fR says to drop it
+T}
+T{
+.ad l
+\fBskip: n\fR
+T}	T{
+.ad l
+drop the first \fBn\fR lines (a banner)
+T}
+T{
+.ad l
+\fBseparator: ":"\fR
+T}	T{
+.ad l
+one character between columns, as in \fB/etc/passwd\fR; there is then no header unless \fBheader: true\fR, and unnamed columns are \fBcolumn1\fR, \fBcolumn2\fR, ...
+T}
+T{
+.ad l
+\fBfixed: true\fR
+T}	T{
+.ad l
+cut every line where a header word starts, for left\-aligned columns whose values hold spaces
+T}
+T{
+.ad l
+\fBtypes: true\fR
+T}	T{
+.ad l
+turn whole numbers and decimals into numbers (\fB"007"\fR and \fB"49%"\fR stay strings)
+T}
+T{
+.ad l
+\fBheader: bool\fR
+T}	T{
+.ad l
+whether the first line is a header
+T}
+.TE
+.PP
+An option that does not exist is an error, and \fBfixed\fR cannot be combined with \fBseparator\fR.
+.PP
+.RS 4
+.nf
+var df = table.parse(capture(df \-P).out, {columns: ["filesystem", "blocks", "used", "available", "capacity", "mount"], header: true, types: true})
+for (d in df) { if (d.available < 1000000) { print("${d.mount} is nearly full\en") } }
+.fi
+.RE
 .SS "zsv: CSV with types"
 .PP
 zsv <https://codeberg.org/jangorecki/zsv> is CSV whose header row also says

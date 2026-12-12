@@ -26,6 +26,7 @@ pub const tasks = [_]Task{
     .{ .title = "Save text as ASCII", .words = "ascii utf8 utf-8 toAscii fromAscii isAscii isUtf8 nonAscii transliterate accents unicode escape save encoding convert" },
     .{ .title = "Work with numbers", .words = "number int float math hex octal binary bit round floor integer" },
     .{ .title = "Read and write data files", .words = "json toml yaml xml ziggy csv zsv parse load save stringify config file data" },
+    .{ .title = "Read system files and ask about the system", .words = "os-release envfile ini table ps df ss systemd unit conf sys.os sys.which sys.memory sys.mounts path.stat administrator install package distribution ubuntu debian" },
     .{ .title = "Sort, filter and group records", .words = "sort filter group records pipeline stages where sortBy groupBy select |> table" },
     .{ .title = "Work with dates and times", .words = "date time datetime format parse now clock" },
     .{ .title = "Time how long something takes", .words = "timing measure benchmark sleep wait seconds" },

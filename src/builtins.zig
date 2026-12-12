@@ -20,6 +20,9 @@ const jobs = @import("jobs.zig");
 const lib = @import("lib.zig");
 const ascii = @import("ascii.zig");
 const formats = @import("formats.zig");
+const sysinfo = @import("sysinfo.zig");
+const pathx = @import("pathx.zig");
+const textfiles = @import("textfiles.zig");
 const help = @import("help.zig");
 const cdpath = @import("cdpath.zig");
 const datetime = @import("datetime.zig");
@@ -1025,6 +1028,11 @@ const group_defs = [_]GroupDef{
         native("path.short", 1, 1, nShortPath),
         native("path.join", 1, many, lib.pathJoin),
         native("path.type", 1, 1, nPathType),
+        native("path.ext", 1, 1, pathx.pathExt),
+        native("path.stem", 1, 1, pathx.pathStem),
+        native("path.abs", 1, 1, sysinfo.pathAbs),
+        native("path.expand", 1, 1, sysinfo.pathExpand),
+        native("path.stat", 1, 2, sysinfo.pathStat),
     } },
     .{ .name = "json", .members = &.{
         native("json.parse", 1, 1, formats.jsonParse),
@@ -1079,6 +1087,31 @@ const group_defs = [_]GroupDef{
         native("sys.uid", 0, 0, lib.sysUid),
         native("sys.isRoot", 0, 0, lib.isRoot),
         native("sys.scriptDir", 0, 0, lib.scriptDir),
+        native("sys.ppid", 0, 0, sysinfo.ppid),
+        native("sys.os", 0, 0, sysinfo.os),
+        native("sys.which", 1, 1, sysinfo.which),
+        native("sys.arch", 0, 0, sysinfo.arch),
+        native("sys.kernel", 0, 0, sysinfo.kernel),
+        native("sys.cpuCount", 0, 0, sysinfo.cpuCount),
+        native("sys.memory", 0, 0, sysinfo.memory),
+        native("sys.uptime", 0, 0, sysinfo.uptime),
+        native("sys.loadavg", 0, 0, sysinfo.loadavg),
+        native("sys.mounts", 0, 0, sysinfo.mounts),
+    } },
+    .{ .name = "envfile", .members = &.{
+        native("envfile.parse", 1, 1, textfiles.envfileParse),
+        native("envfile.stringify", 1, 1, textfiles.envfileStringify),
+        native("envfile.load", 1, 1, textfiles.envfileLoad),
+        native("envfile.save", 2, 2, textfiles.envfileSave),
+    } },
+    .{ .name = "ini", .members = &.{
+        native("ini.parse", 1, 2, textfiles.iniParseFn),
+        native("ini.stringify", 1, 1, textfiles.iniStringify),
+        native("ini.load", 1, 2, textfiles.iniLoad),
+        native("ini.save", 2, 2, textfiles.iniSave),
+    } },
+    .{ .name = "table", .members = &.{
+        native("table.parse", 1, 2, textfiles.tableParse),
     } },
     .{ .name = "bytes", .members = &.{
         native("bytes.len", 1, 1, nByteLen),
