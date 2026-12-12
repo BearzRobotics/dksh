@@ -72,7 +72,7 @@ let s:functions = ['assert', 'breakpoint', 'pipeStatus', 'print', 'printErr',
       \ 'exit', 'error', 'trap', 'kill', 'sleep', 'retry', 'waitFor', 'timeout', 'readLines', 'readStdin',
       \ 'shellQuote', 'insert', 'remove', 'indexOf', 'chars', 'width', 'Error',
       \ 'CommandError', 'FileError', 'capture', 'toAscii', 'fromAscii', 'isAscii',
-      \ 'isUtf8', 'nonAscii']
+      \ 'isUtf8', 'nonAscii', 'slice', 'repeat', 'ord', 'chr']
 " END functions
 
 " Library groups and their members: `path.base`, `json.parse`, ...

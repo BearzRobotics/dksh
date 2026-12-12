@@ -492,7 +492,7 @@ if True:
         check("a command with -lp offers -l and -p", {"-l", "-p"} <= set(labels("jobs -§\n")), None)
         check("an option replaces from the dash", [i for i in where("cd -§\n") if i["label"] == "-L"][0]["textEdit"]["range"]["start"]["character"] == 3, None)
         check("jobs offers no files", labels("jobs §\n") == [], None)
-        check("help offers topics", {"cd", "print"} <= set(labels("help §\n")), None)
+        check("help offers topics (the list is capped, so a prefix narrows it)", "cd" in set(labels("help c§\n")) and "print" in set(labels("help pri§\n")), None)
         check("class body offers declarations only", labels("class K {\n\t§\n}\n") == ["const", "fn", "pub", "var"], labels("class K {\n\t§\n}\n"))
         check("after pub", set(labels("class K {\n\tpub §\n}\n")) == {"fn", "var", "const", "class", "enum"} or set(labels("pub §\n")) == {"fn", "var", "const", "class", "enum"}, None)
         check("nothing is offered for a new name", labels("var §\n") == [] and labels("fn §\n") == [] and labels("class §\n") == [], None)

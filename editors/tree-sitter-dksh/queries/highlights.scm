@@ -72,12 +72,12 @@
 (call_expression function: (identifier) @function.builtin
   (#any-of? @function.builtin
     "CommandError" "Error" "FileError" "appendFile" "assert" "bool" "breakpoint" "capture"
-    "chars" "collect" "cwd" "endsWith" "error" "exists" "exit" "float" "fromAscii" "glob"
+    "chars" "chr" "collect" "cwd" "endsWith" "error" "exists" "exit" "float" "fromAscii" "glob"
     "indexOf" "input" "insert" "int" "isAscii" "isDir" "isFile" "isInstance" "isLink" "isUtf8"
-    "join" "keys" "kill" "len" "lower" "map" "nonAscii" "pipeStatus" "pop" "print" "printErr"
-    "push" "readFile" "readLines" "readStdin" "regex" "remove" "replace" "retry" "shellQuote"
-    "sleep" "split" "startsWith" "str" "timeout" "toAscii" "trap" "trim" "type" "upper" "values"
-    "waitFor" "width" "writeFile"))
+    "join" "keys" "kill" "len" "lower" "map" "nonAscii" "ord" "pipeStatus" "pop" "print"
+    "printErr" "push" "readFile" "readLines" "readStdin" "regex" "remove" "repeat" "replace"
+    "retry" "shellQuote" "sleep" "slice" "split" "startsWith" "str" "timeout" "toAscii" "trap"
+    "trim" "type" "upper" "values" "waitFor" "width" "writeFile"))
 ; END functions
 
 ; BEGIN commands
@@ -90,8 +90,8 @@
 ; BEGIN groups
 (member_expression object: (identifier) @module.builtin
   (#any-of? @module.builtin
-    "bytes" "cli" "envfile" "gfx" "hash" "ini" "json" "log" "math" "path" "sys" "table" "term"
-    "testing" "time" "toml" "ui" "xml" "yaml" "ziggy" "zsv"))
+    "base64" "bytes" "cli" "envfile" "gfx" "hash" "ini" "json" "log" "math" "path" "sys" "table"
+    "term" "testing" "time" "toml" "ui" "url" "xml" "yaml" "ziggy" "zsv"))
 ; END groups
 
 ; ---- operators and punctuation

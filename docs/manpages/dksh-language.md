@@ -2080,6 +2080,10 @@ To handle lines as they arrive, before the input ends, loop on `input`:
 | `split(s, sep)` | array of pieces; `sep = ""` splits into characters |
 | `join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
 | `trim(s)` | strip leading and trailing whitespace |
+| `slice(s, start, length)` | part of a string, counted in characters (also works on lists); a negative `start` counts from the end, and what lies outside is left out |
+| `repeat(s, n)` | the string `n` times (there is no `*` for strings) |
+| `ord(s)`, `chr(n)` | the code point of a one-character string, and the character of a code point |
+| `bytes.formatSize(n, {si})` | `1536` as `1.5 KiB` (`1.5 kB` with `si: true`) |
 | `startsWith(s, p)`, `endsWith(s, p)` | tests; `sub in s` asks whether `s` holds `sub` |
 | `replace(s, old, new)` | replace every occurrence (`old` must not be empty) |
 | `upper(s)`, `lower(s)` | ASCII case conversion |
@@ -2301,6 +2305,12 @@ names and other people's text are safe to draw. `print` does not filter them.
 | `math.random()` | float from 0 up to 1 |
 | `math.random(n)`, `math.random(a, b)` | int from 0 (or `a`) up to, not including, `n` (or `b`) |
 | `math.hex(n, bits?)`, `math.oct`, `math.bin` | text with prefix; with `bits`, padded and two's complement |
+| `math.sqrt(x)`, `math.pow(a, b)`, `math.hypot(a, b)` | root, power (whole when both are whole; there is no `**`) and hypotenuse; the root of a negative number is an error, not NaN |
+| `math.sin`, `math.cos`, `math.tan`, `math.asin`, `math.acos`, `math.atan`, `math.atan2(y, x)` | trigonometry, in radians |
+| `math.exp(x)`, `math.log(x, base?)`, `math.log2(x)`, `math.log10(x)` | exponent and logarithms (`log` is natural without a base) |
+| `math.sign(x)`, `math.clamp(x, low, high)`, `math.sum(list)` | -1, 0 or 1; x held between two limits; the total of a list |
+| `math.pi`, `math.e`, `math.tau` | constants |
+| `math.seed(n)`, `math.seed()` | make `math.random` repeatable, or go back to the system's numbers |
 
     print("${math.hex(175)} ${math.oct(175)} ${math.bin(175)}\n")   # 0xaf 0o257 0b10101111
     print("${math.bin(-1, 8)} ${math.hex(-175)}\n")               # 0b11111111 -0xaf
@@ -2318,6 +2328,7 @@ A `datetime` is one of the four kinds TOML has: with an offset
 | `time.format(format = "%Y-%m-%d %H:%M:%S", when = now)` | text via `strftime` conversions; `when` is a datetime or seconds |
 | `time.measure(fn)` | run `fn()` and return the seconds it took, a float |
 | `time.duration(text)` | seconds, as a float, for `"1h30m"`, `"90s"`, `"2d"`, `"1.5h"`, `"250ms"`, `"1d2h"`; units `ns us ms s m h d w`; text that is not a duration is an error |
+| `time.formatDuration(seconds)` | seconds as `1h 30m 5s` (`250ms` under a second): the other way from `time.duration` |
 | `time.since(t)` | seconds from a datetime, or from seconds since 1970, to now |
 
 Fields: `year month day hour minute second nanosecond offset` (minutes),
@@ -2581,6 +2592,25 @@ Output:
 
     8080 after 3 tries
     timed out after 0.1 seconds
+
+## Encodings and more checksums
+
+`base64.encode(s, {url, pad})` and `base64.decode(text)` convert between bytes
+and base64 text; `url: true` uses the URL-safe alphabet and `pad: false` leaves
+off the `=`. Decoding reads either alphabet, with or without padding.
+`url.encode(s)` and `url.decode(s)` do percent-encoding (everything except
+letters, digits and `-_.~` becomes `%XX`). `hash` has `hash.sha1`, `hash.sha512`, `hash.md5`
+and `hash.crc32` besides `sha256`, each also with a file form (`hash.sha1File`, `hash.sha512File`, `hash.md5File`, `hash.crc32File`); md5 and sha1 are for
+comparing with a published number, not for security. Compression (gzip, xz) is
+left to the programs that do it.
+
+    print("${base64.encode("hello, world")} ${url.encode("a b&c")}\n")
+    print("${hash.md5("abc")}\n")
+
+Output:
+
+    aGVsbG8sIHdvcmxk a%20b%26c
+    900150983cd24fb0d6963f7d28e17f72
 
 ## Checksums: `hash`
 

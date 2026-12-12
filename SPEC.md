@@ -749,7 +749,7 @@ Global:
 | Output and input | `print(...)`, `printErr(...)`, `write(...)`, `input(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `insert(arr, i, v)`, `remove(arr or map, i or key)`, `indexOf(v, x)`, `keys(map)`, `values(map)`, `map(arr, fn)`, `collect(seq)`; `where(arr, f)`, `sortBy(arr, ...)`, `groupBy`, `uniq` and the other item stages also work as functions with the list first (the stage `|>` form is the same call) |
-| Strings | `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12), `width(s)`, `toAscii(s, options)`, `fromAscii(s, options)`, `isAscii(s)`, `isUtf8(s)`, `nonAscii(s)` |
+| Strings | `slice(s, start, length)`, `repeat(s, n)`, `ord(s)`, `chr(n)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12), `width(s)`, `toAscii(s, options)`, `fromAscii(s, options)`, `isAscii(s)`, `isUtf8(s)`, `nonAscii(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `isLink(p)`, `path.type(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `glob(pattern)`, `cwd()` |
 | Control | `assert(cond, message = null)`, `breakpoint()`, `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `retry(times, fn, options = {})`, `waitFor(fn, seconds, interval = 0.5)`, `timeout(seconds, fn)`, `pipeStatus()`, `status(cmd)`, `capture(cmd)` |
 
@@ -765,15 +765,17 @@ name hides it (`-n` warns).
 | `envfile`, `ini` | `parse`, `stringify`, `load`, `save`: strings only; `save` replaces the file whole |
 | `table` | `parse` (reads only) |
 | `zsv` | `parse`, `stringify`, `load`, `save`, `schema`: format version 0 |
-| `time` | `now`, `at`, `parse`, `format`, `measure`, `duration`, `since` |
+| `time` | `now`, `at`, `parse`, `format`, `measure`, `duration`, `since`, `formatDuration` |
 | `log` | `debug`, `info`, `warn`, `error`, `fatal`, `setup`, `level` |
-| `hash` | `sha256`, `sha256File` |
+| `hash` | `sha256`, `sha256File`, `sha1`, `sha1File`, `sha512`, `sha512File`, `md5`, `md5File`, `crc32`, `crc32File` |
+| `base64` | `encode`, `decode` |
+| `url` | `encode`, `decode` |
 | `gfx` | `buffer`, `free`, `size`, `clear`, `pixel`, `get`, `line`, `rect`, `mesh`, `loadObj`, `freeMesh`, `render`, `checksum`, `bytes`, `text`, `blocks`, `show` |
-| `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin` |
+| `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin`, `seed`, `sum`, `sqrt`, `pow`, `hypot`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log`, `log2`, `log10`, `sign`, `clamp`; constants `pi`, `e`, `tau` |
 | `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir`, `ppid`, `os`, `which`, `arch`, `kernel`, `cpuCount`, `memory`, `uptime`, `loadavg`, `mounts` |
 | `cli` | `parse` |
 | `testing` | `passed`, `failed`, `section`, `eq`, `ne`, `throws`, `approx`, `matches`, `skip`, `tempDir`, `tempFile`, `env`, `snapshot`, `bench`, `gc`, `noLeak`, `gcStress` |
-| `bytes` | `len`, `slice`, `get`, `toInts`, `fromInts`, `hex`, `fromHex`, `pack`, `unpack` |
+| `bytes` | `len`, `slice`, `get`, `toInts`, `fromInts`, `hex`, `fromHex`, `pack`, `unpack`, `formatSize` |
 | `term` | `isTerminal`, `level`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `mouse`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
 | `ui` | `box`, `label`, `text`, `list`, `status`, `progress`, `menu`, `confirm`, `input`, `view`, `drawBox`, `drawLabel`, `drawText`, `drawList`, `drawStatus`, `drawProgress`, `plain`, `wrap`, `textLevel`, `active`, `caps`, `level`, `split`, `center`, `margin`, `canvas`, `layer`, `dropLayer`, `clearLayer`, `put`, `fill`, `frame`, `sprite`, `putSprite`, `flush`, `redraw`, `fit`, `lines`, `stats`, `run`, `hit`, `rowAt`, `clicks`, `drag`, `animation`, `advance`, `frameOf`, `spinner` |
 

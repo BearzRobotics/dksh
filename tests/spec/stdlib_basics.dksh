@@ -1,0 +1,28 @@
+# math, slice/repeat/ord/chr, formatting helpers, encodings
+print("${math.sqrt(2)} ${math.pow(2, 10)} ${math.pow(2, -1)} ${math.hypot(3, 4)}\n")
+print("${math.pi} ${math.e} ${math.tau}\n")
+print("${math.sin(0)} ${math.cos(0)} ${math.atan2(1, 1) == math.pi / 4} ${math.log(8, 2)} ${math.log10(1000)}\n")
+print("${math.sign(-3)} ${math.clamp(15, 0, 10)} ${math.sum([1, 2.5])}\n")
+math.seed(42)
+var a = [math.random(100), math.random(100)]
+math.seed(42)
+print("${a == [math.random(100), math.random(100)]}\n")
+print("${slice("héllo wörld", 1, 4)}|${slice("hello", -3)}|${slice("hi", 5)}|${slice([1, 2, 3, 4, 5], 1, 2)}\n")
+print("${repeat("ab", 3)} ${ord("€")} ${chr(8364)}\n")
+print("${time.formatDuration(5405)} ${time.formatDuration(90061)} ${time.formatDuration(0.25)} ${time.formatDuration(0)}\n")
+print("${bytes.formatSize(3)} ${bytes.formatSize(1536)} ${bytes.formatSize(12408292)} ${bytes.formatSize(1500, {si: true})}\n")
+print("${base64.encode("hello, world")} ${base64.encode("hi?>", {url: true, pad: false})} ${base64.decode("aGk_Pg")}\n")
+print("${url.encode("a b&c=d/é~")} ${url.decode("a%20b%26c%3Dd%2F%C3%A9+")}\n")
+print("${hash.md5("abc")} ${hash.sha1("abc")} ${hash.crc32("abc")}\n")
+for (bad in [
+	fn() { math.sqrt(-1) },
+	fn() { math.pow(10, 30) },
+	fn() { math.log(0) },
+	fn() { chr(-1) },
+	fn() { ord("ab") },
+	fn() { repeat("a", -1) },
+	fn() { base64.decode("a") },
+	fn() { url.decode("%zz") },
+]) {
+	try { bad() } catch (e) { print("${e.message}\n") }
+}

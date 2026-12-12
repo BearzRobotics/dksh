@@ -1,0 +1,20 @@
+1.4142135623730951 1024 0.5 5.0
+3.141592653589793 2.718281828459045 6.283185307179586
+0.0 1.0 true 3.0 3.0
+-1 10 3.5
+true
+éllo|llo||[2, 3]
+ababab 8364 €
+1h 30m 5s 1d 1h 1m 1s 250ms 0s
+3 B 1.5 KiB 11.8 MiB 1.5 kB
+aGVsbG8sIHdvcmxk aGk_Pg hi?>
+a%20b%26c%3Dd%2F%C3%A9~ a b&c=d/é+
+900150983cd24fb0d6963f7d28e17f72 a9993e364706816aba3e25717850c26c9cd0d89d 352441c2
+math.sqrt(-1) is not a number
+math.pow: integer overflow
+math.log(0): the number must be above 0
+chr: -1 is not a character
+ord: needs exactly one character
+repeat: the count must not be negative
+base64.decode: not valid base64
+url.decode: a % needs two hex digits

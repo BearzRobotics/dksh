@@ -13,6 +13,9 @@ const log = @import("log.zig");
 const glue = @import("glue.zig");
 const gfx = @import("gfx.zig");
 const bytesx = @import("bytesx.zig");
+const mathx = @import("mathx.zig");
+const basics = @import("basics.zig");
+const encode = @import("encode.zig");
 const deadline = @import("deadline.zig");
 const glob = @import("glob.zig");
 const value = @import("value.zig");
@@ -982,6 +985,10 @@ const natives = [_]value.Native{
     native("split", 2, 2, nSplit),
     native("join", 2, 2, nJoin),
     native("trim", 1, 1, nTrim),
+    native("slice", 2, 3, basics.slice),
+    native("repeat", 2, 2, basics.repeat),
+    native("ord", 1, 1, basics.ord),
+    native("chr", 1, 1, basics.chr),
     native("startsWith", 2, 2, nStartsWith),
     native("endsWith", 2, 2, nEndsWith),
     native("replace", 3, 3, nReplace),
@@ -1022,6 +1029,11 @@ const natives = [_]value.Native{
 // ------------------------------------------------------------------ groups
 
 const GroupDef = struct { name: []const u8, members: []const value.Native };
+
+const hash_members = [_]value.Native{
+    native("hash.sha256", 1, 1, glue.sha256),
+    native("hash.sha256File", 1, 1, glue.sha256File),
+} ++ encode.hash_natives;
 
 const group_defs = [_]GroupDef{
     .{ .name = "path", .members = &.{
@@ -1081,6 +1093,7 @@ const group_defs = [_]GroupDef{
         native("time.measure", 1, 1, nTime),
         native("time.duration", 1, 1, glue.duration),
         native("time.since", 1, 1, glue.since),
+        native("time.formatDuration", 1, 1, basics.formatDuration),
     } },
     .{ .name = "sys", .members = &.{
         native("sys.hostName", 0, 0, nHostName),
@@ -1118,6 +1131,7 @@ const group_defs = [_]GroupDef{
     .{ .name = "bytes", .members = &.{
         native("bytes.len", 1, 1, nByteLen),
         native("bytes.slice", 3, 3, nByteSlice),
+        native("bytes.formatSize", 1, 2, basics.formatSize),
         bytesx.natives[0],
         bytesx.natives[1],
         bytesx.natives[2],
@@ -1162,6 +1176,24 @@ const group_defs = [_]GroupDef{
         native("math.hex", 1, 2, lib.hex),
         native("math.oct", 1, 2, lib.oct),
         native("math.bin", 1, 2, lib.bin),
+        native("math.seed", 0, 1, lib.seed),
+        native("math.sum", 1, 1, basics.sum),
+        mathx.natives[0],
+        mathx.natives[1],
+        mathx.natives[2],
+        mathx.natives[3],
+        mathx.natives[4],
+        mathx.natives[5],
+        mathx.natives[6],
+        mathx.natives[7],
+        mathx.natives[8],
+        mathx.natives[9],
+        mathx.natives[10],
+        mathx.natives[11],
+        mathx.natives[12],
+        mathx.natives[13],
+        mathx.natives[14],
+        mathx.natives[15],
     } },
     .{ .name = "cli", .members = &.{
         native("cli.parse", 1, 2, lib.cliParse),
@@ -1169,10 +1201,9 @@ const group_defs = [_]GroupDef{
     .{ .name = "testing", .members = &testing.natives },
     .{ .name = "log", .members = &log.natives },
     .{ .name = "gfx", .members = &gfx.natives },
-    .{ .name = "hash", .members = &.{
-        native("hash.sha256", 1, 1, glue.sha256),
-        native("hash.sha256File", 1, 1, glue.sha256File),
-    } },
+    .{ .name = "hash", .members = &hash_members },
+    .{ .name = "base64", .members = &encode.base64_natives },
+    .{ .name = "url", .members = &encode.url_natives },
 };
 
 var groups: [group_defs.len]?*value.Group = @splat(null);
@@ -1195,6 +1226,9 @@ pub fn findGroup(name: []const u8) ?*value.Group {
         g.* = .{ .name = def.name };
         for (def.members) |*n| {
             g.members.put(mem.gpa, n.name[def.name.len + 1 ..], .{ .native = n }) catch @panic("out of memory");
+        }
+        if (std.mem.eql(u8, def.name, "math")) {
+            for (mathx.constants) |c| g.members.put(mem.gpa, c.name, .{ .float = c.v }) catch @panic("out of memory");
         }
         slot.* = g;
         return g;

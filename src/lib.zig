@@ -189,7 +189,17 @@ pub fn round(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return toWhole(ip, args[0], span, .round);
 }
 
+/// After `math.seed(n)` the numbers come from a generator that n starts, so a
+/// test or a game can repeat a run; `math.seed()` goes back to the system's.
+var seeded: ?std.Random.Xoshiro256 = null;
+
+pub fn seed(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    seeded = if (args.len == 0 or args[0] == .null_) null else std.Random.Xoshiro256.init(@bitCast(try needInt(ip, args[0], span, "seed")));
+    return .null_;
+}
+
 fn randomBits(ip: *Interp, span: Span) Error!u64 {
+    if (seeded) |*g| return g.next();
     var buf: [8]u8 = undefined;
     while (true) {
         const rc = linux.getrandom(&buf, buf.len, 0);

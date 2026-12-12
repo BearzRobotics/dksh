@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Standard library gaps.** `math`: `sqrt`, `pow`, `hypot`, `sin`/`cos`/`tan`/`asin`/`acos`/`atan`/`atan2`, `exp`, `log`/`log2`/`log10`, `sign`, `clamp`, `sum`, `seed` (a repeatable `math.random`) and the constants `math.pi`, `math.e`, `math.tau`. Strings and lists: `slice`, `repeat`, `ord`, `chr`. Readable numbers: `time.formatDuration` (`1h 30m 5s`) and `bytes.formatSize` (`1.5 KiB`). New groups `base64` and `url`, and `hash.sha1`, `sha512`, `md5`, `crc32` (each with a `File` form).
 - **`bytes` conversions.** `bytes.get`, `bytes.toInts`, `bytes.fromInts`, `bytes.hex`, `bytes.fromHex`, and `bytes.pack` / `bytes.unpack`, which read and write fixed layouts (`"<4sii"`: little or big endian, 8 to 64 bit integers, floats, fixed strings) as binary files and C structures lay them out.
 - **`gfx` group: DOS-level 3D.** A software rasterizer with a z-buffer: `gfx.buffer`, 2D drawing (`pixel`, `line`, `rect`), meshes (`cube`, `sphere`, `cone`, `cylinder`, `torus`, `plane`, or `gfx.loadObj`), and `gfx.render(buffer, scene, camera, {mode})` in wire, flat or Gouraud shading. `gfx.show` draws at the level the terminal has: Kitty pixels, true-color half blocks, or characters. `gfx.checksum` names exact pixels for tests.
 - **`PATH = ...` hint.** A bash-style assignment to a name that was never declared now suggests `var PATH = "/sys:${env.PATH}:/x"`: a `$NAME` in the value becomes `${env.NAME}`.

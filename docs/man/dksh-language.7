@@ -4563,6 +4563,34 @@ strip leading and trailing whitespace
 T}
 T{
 .ad l
+\fBslice(s, start, length)\fR
+T}	T{
+.ad l
+part of a string, counted in characters (also works on lists); a negative \fBstart\fR counts from the end, and what lies outside is left out
+T}
+T{
+.ad l
+\fBrepeat(s, n)\fR
+T}	T{
+.ad l
+the string \fBn\fR times (there is no \fB*\fR for strings)
+T}
+T{
+.ad l
+\fBord(s)\fR, \fBchr(n)\fR
+T}	T{
+.ad l
+the code point of a one\-character string, and the character of a code point
+T}
+T{
+.ad l
+\fBbytes.formatSize(n, {si})\fR
+T}	T{
+.ad l
+\fB1536\fR as \fB1.5 KiB\fR (\fB1.5 kB\fR with \fBsi: true\fR)
+T}
+T{
+.ad l
 \fBstartsWith(s, p)\fR, \fBendsWith(s, p)\fR
 T}	T{
 .ad l
@@ -5127,6 +5155,48 @@ T}	T{
 .ad l
 text with prefix; with \fBbits\fR, padded and two's complement
 T}
+T{
+.ad l
+\fBmath.sqrt(x)\fR, \fBmath.pow(a, b)\fR, \fBmath.hypot(a, b)\fR
+T}	T{
+.ad l
+root, power (whole when both are whole; there is no \fB**\fR) and hypotenuse; the root of a negative number is an error, not NaN
+T}
+T{
+.ad l
+\fBmath.sin\fR, \fBmath.cos\fR, \fBmath.tan\fR, \fBmath.asin\fR, \fBmath.acos\fR, \fBmath.atan\fR, \fBmath.atan2(y, x)\fR
+T}	T{
+.ad l
+trigonometry, in radians
+T}
+T{
+.ad l
+\fBmath.exp(x)\fR, \fBmath.log(x, base?)\fR, \fBmath.log2(x)\fR, \fBmath.log10(x)\fR
+T}	T{
+.ad l
+exponent and logarithms (\fBlog\fR is natural without a base)
+T}
+T{
+.ad l
+\fBmath.sign(x)\fR, \fBmath.clamp(x, low, high)\fR, \fBmath.sum(list)\fR
+T}	T{
+.ad l
+\-1, 0 or 1; x held between two limits; the total of a list
+T}
+T{
+.ad l
+\fBmath.pi\fR, \fBmath.e\fR, \fBmath.tau\fR
+T}	T{
+.ad l
+constants
+T}
+T{
+.ad l
+\fBmath.seed(n)\fR, \fBmath.seed()\fR
+T}	T{
+.ad l
+make \fBmath.random\fR repeatable, or go back to the system's numbers
+T}
 .TE
 .PP
 .RS 4
@@ -5191,6 +5261,13 @@ T{
 T}	T{
 .ad l
 seconds, as a float, for \fB"1h30m"\fR, \fB"90s"\fR, \fB"2d"\fR, \fB"1.5h"\fR, \fB"250ms"\fR, \fB"1d2h"\fR; units \fBns us ms s m h d w\fR; text that is not a duration is an error
+T}
+T{
+.ad l
+\fBtime.formatDuration(seconds)\fR
+T}	T{
+.ad l
+seconds as \fB1h 30m 5s\fR (\fB250ms\fR under a second): the other way from \fBtime.duration\fR
 T}
 T{
 .ad l
@@ -5747,6 +5824,32 @@ Output:
 .nf
 8080 after 3 tries
 timed out after 0.1 seconds
+.fi
+.RE
+.SS "Encodings and more checksums"
+.PP
+\fBbase64.encode(s, {url, pad})\fR and \fBbase64.decode(text)\fR convert between bytes
+and base64 text; \fBurl: true\fR uses the URL\-safe alphabet and \fBpad: false\fR leaves
+off the \fB=\fR. Decoding reads either alphabet, with or without padding.
+\fBurl.encode(s)\fR and \fBurl.decode(s)\fR do percent\-encoding (everything except
+letters, digits and \fB\-_.~\fR becomes \fB%XX\fR). \fBhash\fR has \fBhash.sha1\fR, \fBhash.sha512\fR, \fBhash.md5\fR
+and \fBhash.crc32\fR besides \fBsha256\fR, each also with a file form (\fBhash.sha1File\fR, \fBhash.sha512File\fR, \fBhash.md5File\fR, \fBhash.crc32File\fR); md5 and sha1 are for
+comparing with a published number, not for security. Compression (gzip, xz) is
+left to the programs that do it.
+.PP
+.RS 4
+.nf
+print("${base64.encode("hello, world")} ${url.encode("a b&c")}\en")
+print("${hash.md5("abc")}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+aGVsbG8sIHdvcmxk a%20b%26c
+900150983cd24fb0d6963f7d28e17f72
 .fi
 .RE
 .SS "Checksums: hash"
