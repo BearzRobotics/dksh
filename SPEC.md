@@ -768,6 +768,7 @@ name hides it (`-n` warns).
 | `time` | `now`, `at`, `parse`, `format`, `measure`, `duration`, `since` |
 | `log` | `debug`, `info`, `warn`, `error`, `fatal`, `setup`, `level` |
 | `hash` | `sha256`, `sha256File` |
+| `gfx` | `buffer`, `free`, `size`, `clear`, `pixel`, `get`, `line`, `rect`, `mesh`, `loadObj`, `freeMesh`, `render`, `checksum`, `bytes`, `text`, `blocks`, `show` |
 | `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin` |
 | `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir`, `ppid`, `os`, `which`, `arch`, `kernel`, `cpuCount`, `memory`, `uptime`, `loadavg`, `mounts` |
 | `cli` | `parse` |

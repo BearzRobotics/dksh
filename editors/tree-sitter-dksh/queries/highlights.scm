@@ -90,7 +90,7 @@
 ; BEGIN groups
 (member_expression object: (identifier) @module.builtin
   (#any-of? @module.builtin
-    "bytes" "cli" "envfile" "hash" "ini" "json" "log" "math" "path" "sys" "table" "term"
+    "bytes" "cli" "envfile" "gfx" "hash" "ini" "json" "log" "math" "path" "sys" "table" "term"
     "testing" "time" "toml" "ui" "xml" "yaml" "ziggy" "zsv"))
 ; END groups
 

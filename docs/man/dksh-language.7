@@ -5733,6 +5733,97 @@ Output:
 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 .fi
 .RE
+.SS "3D pictures: gfx"
+.PP
+A software rasterizer, DOS\-style: a pixel buffer, meshes, a camera, and a
+z\-buffer. The scene and the camera are plain values; only the inner loops are
+native, so it is slow next to a graphics card and fast enough to turn a cube.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBWhat it does\fR
+T}
+T{
+.ad l
+\fBgfx.buffer(w, h)\fR, \fBgfx.free(b)\fR, \fBgfx.size(b)\fR
+T}	T{
+.ad l
+make, release and measure a pixel buffer (colors are \fB0xRRGGBB\fR or \fB[r, g, b]\fR)
+T}
+T{
+.ad l
+\fBgfx.clear(b, color)\fR, \fBgfx.pixel(b, x, y, color)\fR, \fBgfx.get(b, x, y)\fR, \fBgfx.line(b, x0, y0, x1, y1, color)\fR, \fBgfx.rect(b, x, y, w, h, color)\fR
+T}	T{
+.ad l
+2D drawing; \fBy\fR grows downward and everything is clipped
+T}
+T{
+.ad l
+\fBgfx.mesh(kind, {segments})\fR, \fBgfx.loadObj(path)\fR, \fBgfx.freeMesh(m)\fR
+T}	T{
+.ad l
+\fBcube\fR, \fBsphere\fR, \fBcone\fR, \fBcylinder\fR, \fBtorus\fR, \fBplane\fR, or a Wavefront OBJ file
+T}
+T{
+.ad l
+\fBgfx.render(b, scene, camera, options)\fR
+T}	T{
+.ad l
+draw \fB[{mesh, at, rotate, scale, color}]\fR seen from \fB{eye, target, fov}\fR; \fBmode\fR is \fB"wire"\fR, \fB"flat"\fR or \fB"gouraud"\fR
+T}
+T{
+.ad l
+\fBgfx.checksum(b)\fR, \fBgfx.bytes(b)\fR
+T}	T{
+.ad l
+the exact pixels as a number (for tests) or as RGBA bytes (for \fBterm.image\fR or a file)
+T}
+T{
+.ad l
+\fBgfx.text(b, {width})\fR, \fBgfx.blocks(b, {width})\fR, \fBgfx.show(b, {width})\fR
+T}	T{
+.ad l
+the picture as characters, as true\-color half blocks, or on the terminal at the best level it has
+T}
+.TE
+.PP
+\fBgfx.show\fR asks \fBterm.level()\fR: on a terminal with Kitty graphics it sends the
+pixels, on any other screen it draws two pixels per cell with the half block,
+and without a terminal it prints characters. The same script therefore works
+over ssh and in a pipe. In a scene \fBx\fR goes right, \fBy\fR up, and a camera at
+\fB[0, 0, 3]\fR looks at the origin; rotations are radians. A triangle with a corner
+closer than 0.05 to the camera is left out rather than clipped.
+.PP
+.RS 4
+.nf
+var b = gfx.buffer(96, 48)
+var scene = [
+    {mesh: gfx.mesh("sphere"), at: [\-0.7, 0, 0], color: 0xffffff},
+    {mesh: gfx.mesh("cube"), at: [0.8, 0, 0], rotate: [0.4, 0.6, 0], color: 0xffffff},
+]
+gfx.render(b, scene, {eye: [0, 1.2, 3.2], fov: 50}, {mode: "gouraud"})
+print(gfx.text(b, {width: 48}))
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+                          \-==###\-
+                =*%#+:   .:=#@@@@@+\-
+               +#%@@@%:  :::::*@@%%#+
+               \-+*###*. .::::::====:
+                .:\-\-:     ::::\-==\-.
+                           .:\-\-:.
+.fi
+.RE
 .SS "Logging: log"
 .PP
 For scripts that run from cron or a service unit: levelled lines that say what

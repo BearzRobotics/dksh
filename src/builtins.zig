@@ -11,6 +11,7 @@ const source = @import("source.zig");
 const testing = @import("testing.zig");
 const log = @import("log.zig");
 const glue = @import("glue.zig");
+const gfx = @import("gfx.zig");
 const deadline = @import("deadline.zig");
 const glob = @import("glob.zig");
 const value = @import("value.zig");
@@ -1159,6 +1160,7 @@ const group_defs = [_]GroupDef{
     } },
     .{ .name = "testing", .members = &testing.natives },
     .{ .name = "log", .members = &log.natives },
+    .{ .name = "gfx", .members = &gfx.natives },
     .{ .name = "hash", .members = &.{
         native("hash.sha256", 1, 1, glue.sha256),
         native("hash.sha256File", 1, 1, glue.sha256File),

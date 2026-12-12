@@ -2573,6 +2573,45 @@ Output:
 
     ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 
+## 3D pictures: `gfx`
+
+A software rasterizer, DOS-style: a pixel buffer, meshes, a camera, and a
+z-buffer. The scene and the camera are plain values; only the inner loops are
+native, so it is slow next to a graphics card and fast enough to turn a cube.
+
+| Function | What it does |
+|---|---|
+| `gfx.buffer(w, h)`, `gfx.free(b)`, `gfx.size(b)` | make, release and measure a pixel buffer (colors are `0xRRGGBB` or `[r, g, b]`) |
+| `gfx.clear(b, color)`, `gfx.pixel(b, x, y, color)`, `gfx.get(b, x, y)`, `gfx.line(b, x0, y0, x1, y1, color)`, `gfx.rect(b, x, y, w, h, color)` | 2D drawing; `y` grows downward and everything is clipped |
+| `gfx.mesh(kind, {segments})`, `gfx.loadObj(path)`, `gfx.freeMesh(m)` | `cube`, `sphere`, `cone`, `cylinder`, `torus`, `plane`, or a Wavefront OBJ file |
+| `gfx.render(b, scene, camera, options)` | draw `[{mesh, at, rotate, scale, color}]` seen from `{eye, target, fov}`; `mode` is `"wire"`, `"flat"` or `"gouraud"` |
+| `gfx.checksum(b)`, `gfx.bytes(b)` | the exact pixels as a number (for tests) or as RGBA bytes (for `term.image` or a file) |
+| `gfx.text(b, {width})`, `gfx.blocks(b, {width})`, `gfx.show(b, {width})` | the picture as characters, as true-color half blocks, or on the terminal at the best level it has |
+
+`gfx.show` asks `term.level()`: on a terminal with Kitty graphics it sends the
+pixels, on any other screen it draws two pixels per cell with the half block,
+and without a terminal it prints characters. The same script therefore works
+over ssh and in a pipe. In a scene `x` goes right, `y` up, and a camera at
+`[0, 0, 3]` looks at the origin; rotations are radians. A triangle with a corner
+closer than 0.05 to the camera is left out rather than clipped.
+
+    var b = gfx.buffer(96, 48)
+    var scene = [
+        {mesh: gfx.mesh("sphere"), at: [-0.7, 0, 0], color: 0xffffff},
+        {mesh: gfx.mesh("cube"), at: [0.8, 0, 0], rotate: [0.4, 0.6, 0], color: 0xffffff},
+    ]
+    gfx.render(b, scene, {eye: [0, 1.2, 3.2], fov: 50}, {mode: "gouraud"})
+    print(gfx.text(b, {width: 48}))
+
+Output:
+
+                              -==###-
+                    =*%#+:   .:=#@@@@@+-
+                   +#%@@@%:  :::::*@@%%#+
+                   -+*###*. .::::::====:
+                    .:--:     ::::-==-.
+                               .:--:.
+
 ## Logging: `log`
 
 For scripts that run from cron or a service unit: levelled lines that say what

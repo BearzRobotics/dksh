@@ -1,0 +1,37 @@
+cube wire true 1943549718901969189
+cube flat true 346889507839055804
+cube gouraud true 346889507839055804
+sphere wire true 2898938999768052684
+sphere flat true 3473417331167277814
+sphere gouraud true 1784989955187625200
+cone wire true 3789093585244138757
+cone flat true 4093731777512257348
+cone gouraud true 4093731777512257348
+cylinder wire true 1696849598280566429
+cylinder flat true 4326257714631683366
+cylinder gouraud true 4326257714631683366
+torus wire true 1248218147721514636
+torus flat true 1163842903292462912
+torus gouraud true 216661684323062010
+plane wire true 1030548184013265788
+plane flat true 2796317348929757416
+plane gouraud true 2796317348929757416
+                                
+                                
+                                
+                                
+                                
+             -**##=.            
+           :*##%%@@@+           
+          .=++**##%%%-          
+           :--=++*+++:          
+           ..::---=-:           
+              .....             
+                                
+                                
+                                
+                                
+                                
+gfx.render: no such mesh; gfx.mesh("cube") makes one
+gfx.buffer: a buffer is 1 to 4096 pixels on a side, and at most 16777216 pixels
+gfx.mesh: no shape "teapot"; cube, sphere, cone, cylinder, torus or plane
