@@ -199,3 +199,40 @@ way: `--words` after a variable or function name were read as a decrement.
 Left from the stress test: a byte-order mark at the start of a script is not
 skipped; after Ctrl-Z a pipeline job can be listed by its last command only;
 Ctrl-Z inside a function stops one command and the function goes on.
+
+## For discussion later: a shell-neutral structured-pipe spec
+
+Raised on 2026-12-11. Not started, and not to be started until dksh's own
+structured pipeline (`|>`, description files, `--json-in`) has had more use and
+its bugs are found. The aim would be a spec that other shells and programs can
+adopt, without changing `|` (bytes) or dictating a `|>` syntax.
+
+The proposal that started it (a capability flag, environment variables or a
+control file descriptor to negotiate formats, JSON descriptions kept as
+compatibility adapters) has good principles and weaker mechanisms. Our view so
+far:
+
+- Keep `|` as bytes; make structured behavior explicit, and keep input and
+  output separate. Both are already so: the `|>` you type is the boundary, and a
+  description has `json_args` (output) and `json_in_args` (input).
+- Discovery by running the program (`--structured-capabilities`) has side
+  effects and startup cost, and few existing tools would add it. A static
+  description file is nothing to execute and covers tools that already have
+  `--json` (`lsblk`, `ip -j`, `systemctl`). Descriptions are the discovery
+  layer, not a stopgap. Environment variables leak to child processes; a control
+  descriptor is avoidable complexity.
+- What a neutral spec would hold: the description-file format (already in
+  `dksh-descriptions(5)`), one default framing (JSON Lines, with arrays and
+  "object holding the list" kept as legacy shapes), type conventions (dates,
+  sizes, non-UTF-8 paths, null), and error rules (malformed records reported
+  apart from the exit status; SIGPIPE and EPIPE).
+- The smallest step is publishing that text as its own repository, as with
+  regex-zig. No code change is needed. It only counts once a second consumer,
+  for example nushell reading `share/structured/*.json`, uses it.
+
+Questions to settle before drafting, by testing dksh itself: what happens when
+a program with a description writes invalid JSON; how a mixed `|` and `|>`
+pipeline is handled; how a description is matched to a program (by name as typed
+today, and whether the resolved path or a version should also count); and how
+color flags, user overrides and standard error interact with the inserted
+arguments.
