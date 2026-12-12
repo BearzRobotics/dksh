@@ -3297,8 +3297,9 @@ Using dksh as your login shell (\fBdksh\fR(1)).
 .PP
 \fBNo bash required.\fR dksh is one static binary with no libraries to find, so
 a script that uses only dksh and the system's programs runs on a minimal
-system, an initramfs, or a container with nothing else in it. dksh needs
-Linux; it has no Windows or macOS build.
+system, an initramfs, or a container with nothing else in it. dksh is built
+and tested on Linux; there is no build for other systems yet (see
+the porting notes).
 .PP
 Check what a script needs: \fBdksh \-n script.dksh\fR for the syntax, and
 \fBwhich NAME\fR in the shell for each program you call.

@@ -2397,8 +2397,9 @@ Output:
 
 **No bash required.** dksh is one static binary with no libraries to find, so
 a script that uses only dksh and the system's programs runs on a minimal
-system, an initramfs, or a container with nothing else in it. dksh needs
-Linux; it has no Windows or macOS build.
+system, an initramfs, or a container with nothing else in it. dksh is built
+and tested on Linux; there is no build for other systems yet (see
+the porting notes).
 
 Check what a script needs: `dksh -n script.dksh` for the syntax, and
 `which NAME` in the shell for each program you call.

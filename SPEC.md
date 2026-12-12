@@ -83,8 +83,11 @@ spec first.
 - **NSS, locales and DNS.** Users and groups come straight from `/etc/passwd`
   and `/etc/group` (see 4.2).
 - **A plugin or extension API.**
-- **Windows or macOS.** Linux only. Because no libc is linked, the same
-  binary runs on musl and glibc systems alike.
+- **Windows.** It has no process groups and no `fork`.
+- **Supporting other Unix-like systems today.** dksh is built and tested on
+  Linux only. Because no libc is linked, the same binary runs on musl and glibc
+  systems alike. FreeBSD, macOS and the like are not excluded by design, only
+  not done yet: see `docs/PORTING.md`.
 
 ## 3. Stack
 

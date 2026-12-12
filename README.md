@@ -20,7 +20,7 @@ for (d in @(ls -d /etc /home/*)) { backup(d) }
 
 It is one static binary written in pure Zig with **no libc and no
 runtime dependencies**, so it keeps working on a rescue system even when `/usr/lib`
-is damaged. Linux only (x86_64 and aarch64).
+is damaged. Built and tested on Linux (x86_64 and aarch64); other Unix-like systems are not excluded, only not ported yet (`docs/PORTING.md`).
 
 **Status:** early (0.x). All milestones in [SPEC.md](SPEC.md) are implemented, but
 it has had very little real-world use. Do not make it the login shell of a
