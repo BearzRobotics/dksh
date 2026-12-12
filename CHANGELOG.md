@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Running as init.** When dksh is process 1 it collects orphaned children as they die (a SIGCHLD handler that leaves the processes it started to `wait` and `jobs`), so scripts used as `init=` leave no zombies. New section "Running as init" in `docs/shell.md`.
 - **`ffi`: C libraries.** `ffi.open`, `ffi.fn`, `ffi.alloc`, `ffi.free`, `ffi.read`, `ffi.write`, `ffi.errno`, `ffi.close`. dksh itself still links no C library; the calls are made by a separate program, `dksh-ffi` (linked to libc and libffi, built from source by `zig build`, `-Dffi=false` leaves it out), started on first use over a socket pair. A crash in a C library kills only the helper. `docs/ffi.md` says why.
 - **`struct`.** `struct Point { x: int = 0  y: int = 0 }`: a value with typed fields (`string`, `int`, `float`, `bool`, or a struct or enum), copied when stored in a variable, a field, a list, a map or a parameter, compared by its fields, with methods and an implicit `self`, and no `extends`. `Point(1, 2)` or `Point(y: 5)`. `Name.unpack(layout, bytes)` and `value.pack(layout)` read and write the fields as bytes. `struct` is now a keyword.
 - **Hidden groups.** A top-level `var`, `const`, `fn` or `import` that takes the name of a built-in group (`path`, `text`, `table`, `log`, ...) now warns on every run, and says the group is still there as `std.NAME`. New group `std` holds every other group (`std.path.join`). Names stay unreserved. Inside a function the warning is still only for `dksh -n`.

@@ -156,7 +156,81 @@ pub var partial_line = false;
 
 pub fn fork() Error!pid_t {
     partial_line = false; // a program that runs writes its own lines
-    return @intCast(try check(linux.fork()));
+    if (!init_mode) return @intCast(try check(linux.fork()));
+    // As PID 1: record the child before SIGCHLD can say anything about it.
+    var chld = linux.sigemptyset();
+    linux.sigaddset(&chld, .CHLD);
+    var old: linux.sigset_t = undefined;
+    _ = linux.sigprocmask(linux.SIG.BLOCK, &chld, &old);
+    const rc = linux.fork();
+    if (linux.errno(rc) != .SUCCESS) {
+        _ = linux.sigprocmask(linux.SIG.SETMASK, &old, null);
+        _ = try check(rc);
+        unreachable;
+    }
+    const pid: pid_t = @intCast(rc);
+    if (pid == 0) {
+        // The child is no init: its own children are its own.
+        init_mode = false;
+        const dfl: linux.Sigaction = .{ .handler = .{ .handler = linux.SIG.DFL }, .mask = linux.sigemptyset(), .flags = 0 };
+        _ = linux.sigaction(.CHLD, &dfl, null);
+    } else remember(pid);
+    _ = linux.sigprocmask(linux.SIG.SETMASK, &old, null);
+    return pid;
+}
+
+// ----------------------------------------------------------- running as PID 1
+
+/// True when dksh is process 1: every process whose parent dies becomes its
+/// child, and someone must collect them. See docs/shell.md "Running as init".
+pub var init_mode = false;
+
+/// The processes this shell started and has not yet waited for. The reaper
+/// leaves them alone, so it never takes a status a wait is waiting for.
+var known: [1024]std.atomic.Value(pid_t) = @splat(.init(0));
+var known_full = false;
+
+fn remember(pid: pid_t) void {
+    for (&known) |*slot| {
+        if (slot.cmpxchgStrong(0, pid, .seq_cst, .seq_cst) == null) return;
+    }
+    known_full = true; // more than we can track: the reaper stops, rather than steal
+}
+
+fn forget(pid: pid_t) void {
+    if (!init_mode or pid <= 0) return;
+    for (&known) |*slot| {
+        if (slot.cmpxchgStrong(pid, 0, .seq_cst, .seq_cst) == null) return;
+    }
+}
+
+fn isKnown(pid: pid_t) bool {
+    for (&known) |*slot| {
+        if (slot.load(.seq_cst) == pid) return true;
+    }
+    return false;
+}
+
+fn onChild(_: linux.SIG) callconv(.c) void {
+    if (known_full) return;
+    while (true) {
+        var info: linux.siginfo_t = undefined;
+        info.fields.common.first.piduid.pid = 0;
+        const rc = linux.waitid(.ALL, 0, &info, linux.W.EXITED | linux.W.NOHANG | linux.W.NOWAIT, null);
+        if (linux.errno(rc) != .SUCCESS) return;
+        const pid = info.fields.common.first.piduid.pid;
+        if (pid == 0 or isKnown(pid)) return;
+        var st: i32 = 0;
+        _ = linux.waitpid(pid, &st, linux.W.NOHANG);
+    }
+}
+
+/// Call once at startup: when this is process 1, collect orphans as they die.
+pub fn initReaper() void {
+    if (linux.getpid() != 1) return;
+    init_mode = true;
+    const act: linux.Sigaction = .{ .handler = .{ .handler = onChild }, .mask = linux.sigemptyset(), .flags = linux.SA.RESTART | linux.SA.NOCLDSTOP };
+    _ = linux.sigaction(.CHLD, &act, null);
 }
 
 pub fn exit(status: u8) noreturn {
@@ -184,6 +258,7 @@ pub fn waitpidOrInterrupt(pid: pid_t, flags: u32) Error!?WaitResult {
             continue;
         }
         const r = try check(rc);
+        if (r > 0 and (@as(u32, @bitCast(st)) & 0x7f) != 0x7f) forget(@intCast(r));
         return .{ .pid = @intCast(r), .status = @bitCast(st) };
     }
 }
@@ -198,6 +273,7 @@ pub fn waitpid(pid: pid_t, flags: u32) Error!WaitResult {
             continue;
         }
         const r = try check(rc);
+        if (r > 0 and (@as(u32, @bitCast(st)) & 0x7f) != 0x7f) forget(@intCast(r));
         return .{ .pid = @intCast(r), .status = @bitCast(st) };
     }
 }

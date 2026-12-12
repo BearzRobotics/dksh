@@ -215,6 +215,10 @@ pub fn build(b: *std.Build) void {
     cli.addArtifactArg(exe);
     cli.step.dependOn(b.getInstallStep());
     b.step("cli", "Run the command-line option tests").dependOn(&cli.step);
+    // dksh as process 1, in a PID namespace: orphans are collected, statuses are not stolen.
+    const init_tests = b.addSystemCommand(&.{"tests/init_reap.sh"});
+    init_tests.addArtifactArg(exe);
+    spec_step.dependOn(&init_tests.step);
 
     const tests = b.addTest(.{ .root_module = mod });
     b.step("test", "Run unit tests").dependOn(&b.addRunArtifact(tests).step);
