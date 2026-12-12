@@ -281,6 +281,15 @@ pub fn waitpid(pid: pid_t, flags: u32) Error!WaitResult {
 }
 
 /// Decode a wait status into a shell exit status (128+sig for signals).
+/// A wait status that says "continued", which each system writes its own way.
+pub fn wasContinued(status: u32) bool {
+    return switch (builtin.os.tag) {
+        .freebsd, .dragonfly => status == 0x13, // SIGCONT
+        .macos => status == (0x13 << 8 | 0o177), // stopped, by SIGCONT
+        else => status == 0xffff, // Linux, NetBSD, OpenBSD
+    };
+}
+
 pub fn exitStatus(status: u32) u8 {
     if (linux.W.IFEXITED(status)) return linux.W.EXITSTATUS(status);
     if (linux.W.IFSIGNALED(status)) return 128 +% @as(u8, @intCast(@backingInt(linux.W.TERMSIG(status))));

@@ -345,7 +345,7 @@ pub fn reapAndReport() void {
         for (table.items) |j| {
             for (j.pids, 0..) |pid, i| {
                 if (pid != r.pid) continue;
-                if (r.status == 0xffff) { // WIFCONTINUED (must precede the stopped test)
+                if (sys.wasContinued(r.status)) { // must precede the stopped test
                     j.state = .running;
                 } else if (linux.W.IFSTOPPED(r.status)) {
                     j.state = .stopped;
