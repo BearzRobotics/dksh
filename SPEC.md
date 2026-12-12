@@ -773,7 +773,7 @@ name hides it (`-n` warns).
 | `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir`, `ppid`, `os`, `which`, `arch`, `kernel`, `cpuCount`, `memory`, `uptime`, `loadavg`, `mounts` |
 | `cli` | `parse` |
 | `testing` | `passed`, `failed`, `section`, `eq`, `ne`, `throws`, `approx`, `matches`, `skip`, `tempDir`, `tempFile`, `env`, `snapshot`, `bench`, `gc`, `noLeak`, `gcStress` |
-| `bytes` | `len`, `slice` |
+| `bytes` | `len`, `slice`, `get`, `toInts`, `fromInts`, `hex`, `fromHex`, `pack`, `unpack` |
 | `term` | `isTerminal`, `level`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `mouse`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
 | `ui` | `box`, `label`, `text`, `list`, `status`, `progress`, `menu`, `confirm`, `input`, `view`, `drawBox`, `drawLabel`, `drawText`, `drawList`, `drawStatus`, `drawProgress`, `plain`, `wrap`, `textLevel`, `active`, `caps`, `level`, `split`, `center`, `margin`, `canvas`, `layer`, `dropLayer`, `clearLayer`, `put`, `fill`, `frame`, `sprite`, `putSprite`, `flush`, `redraw`, `fit`, `lines`, `stats`, `run`, `hit`, `rowAt`, `clicks`, `drag`, `animation`, `advance`, `frameOf`, `spinner` |
 

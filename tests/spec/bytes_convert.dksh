@@ -1,0 +1,26 @@
+# bytes: numbers, hex and fixed layouts
+print("${bytes.get("AB", 0)} ${bytes.get("AB", -1)}\n")
+print("${bytes.toInts("Hi!")} ${bytes.toInts("Hi!", 1, 1)}\n")
+print("${bytes.fromInts([0, 255]) == bytes.fromHex("00ff")}\n")
+print("${bytes.hex(bytes.fromInts([0, 15, 255]))}\n")
+var p = bytes.pack("<bBhHiIqQ", [-1, 255, -2, 65535, -3, 4294967295, -4, 5])
+print("${bytes.hex(p)}\n${bytes.unpack("<bBhHiIqQ", p)}\n")
+var q = bytes.pack(">hHI", [-2, 258, 16909060])
+print("${bytes.hex(q)} ${bytes.unpack(">hHI", q)}\n")
+print("${bytes.unpack("<fd", bytes.pack("<fd", [1.5, -2.25]))}\n")
+print("${bytes.unpack("<4s8zx2B", bytes.pack("<4s8zx2B", ["WAD!", "E1M1", 1, 2]))}\n")
+print("${bytes.unpack("<B", "abc", 2)}\n")
+for (bad in [
+	fn() { bytes.get("a", 1) },
+	fn() { bytes.pack("b", [128]) },
+	fn() { bytes.pack("B", [-1]) },
+	fn() { bytes.pack("2B", [1]) },
+	fn() { bytes.pack("4s", ["toolong"]) },
+	fn() { bytes.unpack("<i", "abc") },
+	fn() { bytes.unpack("<y", "abc") },
+	fn() { bytes.fromInts([256]) },
+	fn() { bytes.fromHex("abc") },
+	fn() { bytes.fromHex("zz") },
+]) {
+	try { bad() } catch (e) { print("${e.message}\n") }
+}

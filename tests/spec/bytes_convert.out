@@ -1,0 +1,20 @@
+65 66
+[72, 105, 33] [105]
+true
+000fff
+fffffefffffffdfffffffffffffffcffffffffffffff0500000000000000
+[-1, 255, -2, 65535, -3, 4294967295, -4, 5]
+fffe010201020304 [-2, 258, 16909060]
+[1.5, -2.25]
+["WAD!", "E1M1", 1, 2]
+[99]
+bytes.get: index 1 is outside 1 bytes
+bytes.pack: 128 does not fit in b (-128 to 127)
+bytes.pack: -1 does not fit in B (0 to 255)
+bytes.pack: the layout takes 2 values, got 1
+bytes.pack: a string for 4s is at most 4 bytes
+bytes.unpack: the layout is 4 bytes; 3 are there from offset 0
+bytes.unpack: no layout code 'y'; the codes are b B h H i I q Q f d x s z
+bytes.fromInts: item 0 is not a number from 0 to 255
+bytes.fromHex: an odd number of digits
+bytes.fromHex: 'z' is not a hex digit

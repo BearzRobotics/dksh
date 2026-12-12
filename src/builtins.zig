@@ -12,6 +12,7 @@ const testing = @import("testing.zig");
 const log = @import("log.zig");
 const glue = @import("glue.zig");
 const gfx = @import("gfx.zig");
+const bytesx = @import("bytesx.zig");
 const deadline = @import("deadline.zig");
 const glob = @import("glob.zig");
 const value = @import("value.zig");
@@ -1117,6 +1118,13 @@ const group_defs = [_]GroupDef{
     .{ .name = "bytes", .members = &.{
         native("bytes.len", 1, 1, nByteLen),
         native("bytes.slice", 3, 3, nByteSlice),
+        bytesx.natives[0],
+        bytesx.natives[1],
+        bytesx.natives[2],
+        bytesx.natives[3],
+        bytesx.natives[4],
+        bytesx.natives[5],
+        bytesx.natives[6],
     } },
     .{ .name = "term", .members = &.{
         native("term.readPassword", 0, 1, nReadPassword),

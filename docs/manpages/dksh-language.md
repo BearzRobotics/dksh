@@ -398,6 +398,26 @@ For binary data, or wherever the size in bytes matters, use `bytes.len` and
     print("${bytes.len("héllo")}\n")                    # 6
     print("${bytes.len(bytes.slice("héllo", 0, 2))}\n")   # 2   (an h and half of the é)
 
+Between bytes and numbers there are `bytes.get(s, i)`, `bytes.toInts(s)`,
+`bytes.fromInts(list)`, `bytes.hex(s)` and `bytes.fromHex(text)`; and for
+fixed layouts, the ones binary files and C structures use, `bytes.unpack` and
+`bytes.pack`. A layout is a string of codes: `b B h H i I q Q` are 8, 16, 32 and
+64 bit integers (lower case signed), `f d` floats, `x` a zero byte, `4s` a
+string of exactly 4 bytes and `8z` one that stops at its first zero byte. A
+leading `<` (the default) or `>` picks little or big endian, and a number
+repeats a code. A number that does not fit is an error.
+
+    var header = bytes.pack("<4sii", ["IWAD", 2306, 12371396])
+    print("${bytes.hex(header)}\n")
+    print("${bytes.unpack("<4sii", header)}\n")
+    print("${bytes.unpack(">hH", bytes.fromHex("fffe fffe"))}\n")
+
+Output:
+
+    49574144020900004475bc00
+    ["IWAD", 2306, 12371396]
+    [-2, 65534]
+
 Indexing an all-ASCII string takes the same time anywhere in it. In other
 strings dksh walks from the last position used, so loops over `s[i]` are fine
 in either direction, while jumping about a very long one costs time in
@@ -2056,6 +2076,7 @@ To handle lines as they arrive, before the input ends, loop on `input`:
 | `chars(s)` | array of the characters |
 | `width(s)` | columns the string takes on a terminal |
 | `bytes.len(s)`, `bytes.slice(s, start, length)` | like `len` and a slice, counting bytes |
+| `bytes.get`, `bytes.toInts`, `bytes.fromInts`, `bytes.hex`, `bytes.fromHex`, `bytes.pack`, `bytes.unpack` | bytes to and from numbers, hex text and fixed layouts |
 | `split(s, sep)` | array of pieces; `sep = ""` splits into characters |
 | `join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
 | `trim(s)` | strip leading and trailing whitespace |

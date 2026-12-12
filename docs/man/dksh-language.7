@@ -913,6 +913,34 @@ print("${bytes.len(bytes.slice("héllo", 0, 2))}\en")   # 2   (an h and half of 
 .fi
 .RE
 .PP
+Between bytes and numbers there are \fBbytes.get(s, i)\fR, \fBbytes.toInts(s)\fR,
+\fBbytes.fromInts(list)\fR, \fBbytes.hex(s)\fR and \fBbytes.fromHex(text)\fR; and for
+fixed layouts, the ones binary files and C structures use, \fBbytes.unpack\fR and
+\fBbytes.pack\fR. A layout is a string of codes: \fBb B h H i I q Q\fR are 8, 16, 32 and
+64 bit integers (lower case signed), \fBf d\fR floats, \fBx\fR a zero byte, \fB4s\fR a
+string of exactly 4 bytes and \fB8z\fR one that stops at its first zero byte. A
+leading \fB<\fR (the default) or \fB>\fR picks little or big endian, and a number
+repeats a code. A number that does not fit is an error.
+.PP
+.RS 4
+.nf
+var header = bytes.pack("<4sii", ["IWAD", 2306, 12371396])
+print("${bytes.hex(header)}\en")
+print("${bytes.unpack("<4sii", header)}\en")
+print("${bytes.unpack(">hH", bytes.fromHex("fffe fffe"))}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+49574144020900004475bc00
+["IWAD", 2306, 12371396]
+[\-2, 65534]
+.fi
+.RE
+.PP
 Indexing an all\-ASCII string takes the same time anywhere in it. In other
 strings dksh walks from the last position used, so loops over \fBs[i]\fR are fine
 in either direction, while jumping about a very long one costs time in
@@ -4504,6 +4532,13 @@ T{
 T}	T{
 .ad l
 like \fBlen\fR and a slice, counting bytes
+T}
+T{
+.ad l
+\fBbytes.get\fR, \fBbytes.toInts\fR, \fBbytes.fromInts\fR, \fBbytes.hex\fR, \fBbytes.fromHex\fR, \fBbytes.pack\fR, \fBbytes.unpack\fR
+T}	T{
+.ad l
+bytes to and from numbers, hex text and fixed layouts
 T}
 T{
 .ad l
