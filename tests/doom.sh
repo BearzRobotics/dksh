@@ -22,8 +22,8 @@ case_ "a closed door blocks"       "at 1508,-2496 facing 0"               --at 1
 case_ "an opened door lets through" "at 1850,-2496 facing 0 in sector 15" --at 1470,-2496,0 --keys "wwwww ..............wwwwwwwwwwwwwwwwww"
 case_ "the exit switch"            "level complete"                       --at 2940,-4768,180 --keys " "
 case_ "the pistol kills an imp"    "kills 1; killed a monster"            --at 3300,-3472,0 --keys "$(printf 'f.....%.0s' {1..14})"     # 14 shots: even 5 damage each kills its 60 health
-out="$("$dksh" examples/doom/doom-ffi.dksh --selftest $wadarg 2>&1 | tail -2 | tr '\n' ' ')"
-if [[ "$out" == *"identical"*"moved the player: true; key up stopped it: true"* ]]; then echo "ok   doom: the SDL window through ffi"
+out="$("$dksh" examples/doom/doom-ffi.dksh --selftest $wadarg 2>&1 | tail -3 | tr '\n' ' ')"
+if [[ "$out" == *"identical"*"moved the player: true; key up stopped it: true"*"menu: opens true, closes true, restart true, quit true"* ]]; then echo "ok   doom: the SDL window through ffi"
 elif [[ "$out" == *"libSDL2"* || "$out" == *"dksh-ffi"* || "$out" == *"helper"* ]]; then echo "doom: window test skipped (no SDL2 or dksh-ffi)"
 else echo "FAIL doom: window: $out"; fail=1; fi
 exit $fail

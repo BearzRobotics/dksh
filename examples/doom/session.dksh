@@ -12,6 +12,11 @@ var g = null
 var buf = null
 var mapName = ""
 var barShown = ""
+var openArgs = []
+var menuOn = false
+var menuSel = 0
+const ITEMS = ["RESUME", "RESTART LEVEL", "QUIT"]
+const FONT = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_"
 
 pub fn pics(name) { return tex.patch(T, name) }
 pub fn state() { return g }
@@ -20,6 +25,8 @@ pub fn map() { return mapName }
 
 # Open the WAD (or find one), load a map, and make the game for it.
 pub fn open(wadArg, mapArg, width, at) {
+	openArgs = [wadArg, mapArg, width, at]
+	menuOn = false
 	var w = wad.open(wad.find(wadArg))
 	mapName = mapArg != "" ? upper(mapArg) : wad.maps(w)[0]
 	var L = level.load(w, mapName)
@@ -49,7 +56,7 @@ pub fn open(wadArg, mapArg, width, at) {
 		g.floor = L.secFloor[g.sector]
 	}
 	barShown = ""
-	game.say(g, "w s move  a d turn  q e sidestep  space use  f fire  r run  Esc quit")
+	game.say(g, "w s move  a d turn  q e sidestep  space use  f fire  r run  Esc menu")
 	g.messageTime = 12.0
 	return g
 }
@@ -96,12 +103,72 @@ fn statusBar() {
 	render.drawPatch(pics("STTPRCNT"), 221, 171, sz[1])
 }
 
+# ------------------------------------------------------------------ the menu
+
+pub fn menuOpen() { return menuOn }
+
+# A key (named as the terminal names it): Esc opens the menu and closes it again;
+# up and down choose; enter picks. Answers "quit", "restart" or "".
+pub fn menuKey(k) {
+	if (!menuOn) {
+		if (k == "escape") {
+			menuOn = true
+			menuSel = 0
+			for (a in ["forward", "back", "left", "right", "strafeleft", "straferight"]) { game.hold(g, a, false) }
+		}
+		return ""
+	}
+	if (k == "escape") { menuOn = false }
+	if (k == "up" || k == "w") { menuSel = (menuSel + len(ITEMS) - 1) % len(ITEMS) }
+	if (k == "down" || k == "s") { menuSel = (menuSel + 1) % len(ITEMS) }
+	if (k == "enter" || k == " ") {
+		menuOn = false
+		if (menuSel == 1) {
+			open(openArgs[0], openArgs[1], openArgs[2], openArgs[3])
+			return "restart"
+		}
+		if (menuSel == 2) { return "quit" }
+	}
+	return ""
+}
+
+# A line of text in Doom's own letters, its corner at (x, y) of a 320 x 200 screen.
+fn drawText(text, x, y) {
+	var h = render.size()[1]
+	var at = x
+	for (i in 0..len(text)) {
+		var c = slice(text, i, 1)
+		var n = 0
+		for (j in 0..len(FONT)) { if (slice(FONT, j, 1) == c) { n = 33 + j } }
+		if (n == 0) {
+			at += 4
+		} else {
+			var p = pics("STCFN${n:03d}")
+			render.drawPatch(p, at, y, h)
+			at += p.w
+		}
+	}
+}
+
+fn drawMenu() {
+	var dim = render.size()
+	var sx = dim[0] / 320.0
+	var sy = sx * 1.2
+	gfx.rect(buf, int(64 * sx), int(16 * sy), int(192 * sx), int(126 * sy), 0x808080)
+	gfx.rect(buf, int(66 * sx), int(18 * sy), int(188 * sx), int(122 * sy), 0x000000)
+	var title = pics("M_DOOM")
+	render.drawPatch(title, int((320 - title.w) / 2), 20, dim[1])
+	for (i in 0..len(ITEMS)) { drawText(ITEMS[i], 100, 74 + i * 18) }
+	render.drawPatch(pics("M_SKULL1"), 72, 68 + menuSel * 18, dim[1])
+}
+
 # Draw one frame of the game into the picture.
 pub fn draw() {
 	render.frame(g.x, g.y, g.floor, g.angle)
 	render.drawSprites()
 	weapon()
 	statusBar()
+	if (menuOn) { drawMenu() }
 }
 
 pub fn writePicture(target) {

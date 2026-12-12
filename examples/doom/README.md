@@ -32,7 +32,7 @@ newer `gfx` and `bytes` functions).
 | `space` | open a door, press a switch (the exit switch ends the level) |
 | `f` | fire the pistol |
 | `r` | toggle running (shift, in the window version) |
-| `Esc` | quit |
+| `Esc` | the menu: resume, restart the level, quit (up, down, enter choose; `Esc` again goes back to the game). `Ctrl-C` quits at once in the terminal; closing the window quits |
 
 `doom-ffi.dksh` needs a window system (X11 or Wayland). On a bare Linux console
 without one, SDL can draw straight to the screen with `SDL_VIDEODRIVER=kmsdrm`

@@ -20,7 +20,7 @@ const opts = cli.parse({
 	scale: {default: 3, help: "how many window pixels one picture pixel gets"},
 	sound: {default: "", help: "the program that plays sounds; \"off\" for none"},
 	selftest: {default: false, help: "open a window with SDL's dummy video driver, draw one frame, read the pixels back and check them, then exit"},
-}, {about: "Doom in an SDL2 window, through ffi.\n\nKeys (held keys work): w s or up down move, a d or left right turn, q e step sideways, shift runs,\nspace opens doors and switches, f or Ctrl fires, Esc quits."})
+}, {about: "Doom in an SDL2 window, through ffi.\n\nKeys (held keys work): w s or up down move, a d or left right turn, q e step sideways, shift runs,\nspace opens doors and switches, f or Ctrl fires, Esc opens the menu (resume, restart the level, quit; up down and enter choose); closing the window quits."})
 
 # SDL's constants
 const INIT_VIDEO = 0x20
@@ -50,8 +50,7 @@ if (opts.selftest) {
 	printErr("(it needs access to the DRM device, and not another program using the screen).\n")
 	exit(2)
 }
-const g = session.open(wadFile, opts.map, opts.width, "")
-const buf = session.picture()
+var g = session.open(wadFile, opts.map, opts.width, "")
 const size = session.size()
 const scale = opts.selftest ? 1 : opts.scale       # the self-test reads the window back, so it is the picture's own size
 
@@ -83,13 +82,14 @@ const event = ffi.alloc(64)
 
 # The picture goes to the window: its bytes into the helper's memory, into the texture, onto the screen.
 fn show() {
-	ffi.write(pixels, gfx.bytes(buf))
+	ffi.write(pixels, gfx.bytes(session.picture()))
 	updateTexture(texture, 0, pixels, size[0] * 4)
 	renderCopy(renderer, texture, 0, 0)
 	present(renderer)
 }
 
 var quit = false
+const MENU = {"41": "escape", "40": "enter", "44": "enter", "82": "up", "26": "up", "81": "down", "22": "down"}
 
 # Take every event SDL has: the window closing, keys going down and up.
 fn handleEvents() {
@@ -99,7 +99,13 @@ fn handleEvents() {
 		if (e[0] != KEY_DOWN && e[0] != KEY_UP) { continue }
 		var down = e[0] == KEY_DOWN
 		var code = e[5]
-		if (code == 41 && down) { quit = true }
+		if (down && (code == 41 || session.menuOpen())) {
+			if (e[4] != 0 || !(str(code) in MENU)) { continue }
+			var r = session.menuKey(MENU[str(code)])
+			if (r == "quit") { quit = true }
+			if (r == "restart") { g = session.state() }
+			continue
+		}
 		if (e[4] != 0) { continue }                                  # a repeat of a key already down
 		if (str(code) in HELD) { game.hold(g, HELD[str(code)], down) }
 		if (code == 225 || code == 229) { g.run = down }
@@ -113,7 +119,7 @@ if (opts.selftest) {
 	show()
 	var back = ffi.alloc(size[0] * size[1] * 4)
 	readPixels(renderer, 0, PIXEL_ABGR8888, back, size[0] * 4)
-	var same = ffi.read(back, size[0] * size[1] * 4) == gfx.bytes(buf)
+	var same = ffi.read(back, size[0] * size[1] * 4) == gfx.bytes(session.picture())
 	print("SDL window ${size[0] * scale}x${size[1] * scale}: the ${size[0]}x${size[1]} picture sent through ffi and read back: ${same ? "identical" : "DIFFERENT"}\n")
 	ffi.free(back)
 	# keys: a pushed "w goes down" moves the player until "w goes up"
@@ -134,7 +140,29 @@ if (opts.selftest) {
 	game.tick(g, 0.2, session.pics)
 	var stopped = g.x == x1 && g.y == y1
 	print("key down moved the player: ${moving}; key up stopped it: ${stopped}\n")
-	same = same && moving && stopped
+	# the menu: Esc opens it, Esc closes it, Esc + down + enter restarts the level, Esc + up + enter quits
+	key(KEY_DOWN, 41)
+	var opened = session.menuOpen()
+	key(KEY_DOWN, 41)
+	var closed = !session.menuOpen()
+	g.angle += 1.0
+	session.draw()                      # the picture is now a turned view: a restart must bring the window back to the start
+	key(KEY_DOWN, 41)
+	key(KEY_DOWN, 81)
+	key(KEY_DOWN, 40)
+	var restarted = !session.menuOpen() && g.x == 1056.0
+	session.draw()
+	show()                              # the restart made a new picture; the window must show that one
+	var after = ffi.alloc(size[0] * size[1] * 4)
+	readPixels(renderer, 0, PIXEL_ABGR8888, after, size[0] * 4)
+	restarted = restarted && ffi.read(after, size[0] * size[1] * 4) == gfx.bytes(session.picture())
+	ffi.free(after)
+	key(KEY_DOWN, 41)
+	key(KEY_DOWN, 82)
+	key(KEY_DOWN, 40)
+	var left = quit
+	print("menu: opens ${opened}, closes ${closed}, restart ${restarted}, quit ${left}\n")
+	same = same && moving && stopped && opened && closed && restarted && left
 	ffi.free(pixels)
 	ffi.free(event)
 	quitSdl()

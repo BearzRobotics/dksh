@@ -24,7 +24,7 @@ const opts = cli.parse({
 	bench: {default: 0, help: "draw this many frames while turning, print how long they took, and exit"},
 	list: {default: false, help: "list the maps in the WAD and exit"},
 	sound: {default: "", help: "the program that plays sounds (aplay, paplay, pw-play); \"off\" for none; found by itself by default"},
-}, {about: "Doom, written in dksh.\n\nKeys: w s or up down move, a d or left right turn, q e step sideways, space opens\ndoors and switches, f fires, r toggles running, Esc quits.\n\nWith --keys, each character is a key held for a tenth of a second: w s a d q e as above,\nspace uses, f fires, r toggles running, and . waits."})
+}, {about: "Doom, written in dksh.\n\nKeys: w s or up down move, a d or left right turn, q e step sideways, space opens\ndoors and switches, f fires, r toggles running, Esc opens the menu (resume, restart the level, quit; up down and enter choose), Ctrl-C quits at once.\n\nWith --keys, each character is a key held for a tenth of a second: w s a d q e as above,\nspace uses, f fires, r toggles running, and . waits."})
 
 # ------------------------------------------------------------ loading
 
@@ -33,8 +33,7 @@ if (opts.list) {
 	for (m in wad.maps(wad.open(wadFile))) { print("${m}\n") }
 	exit(0)
 }
-const g = session.open(wadFile, opts.map, opts.width, opts.at)
-const buf = session.picture()
+var g = session.open(wadFile, opts.map, opts.width, opts.at)
 const mapName = session.map()
 const pics = session.pics
 
@@ -99,25 +98,35 @@ term.screen(fn() {
 		while (true) {
 			var k = term.readKey(0, {ctrlC: true})
 			if (k == null) { break }
-			if (k == "escape" || k == "ctrl-c" || k == "eof") {
+			if (k == "ctrl-c" || k == "eof") {
 				quit = true
 				break
 			}
 			if (k == "resize") { term.clear() }
+			if (k == "escape" || session.menuOpen()) {
+				var r = session.menuKey(k)
+				if (r == "quit") {
+					quit = true
+					break
+				}
+				if (r == "restart") { g = session.state() }
+				continue
+			}
 			key(k)
 		}
 		var now = time.now()
 		var dt = math.min(0.1, time.since(last))
 		last = now
-		game.tick(g, dt, pics)
+		if (!session.menuOpen()) { game.tick(g, dt, pics) }
 		for (name in session.sounds()) { sound.play(name) }
 		session.draw()
 		var size = term.size()
 		var cells = math.min(size.columns, int((size.rows - 2) * 2.6))
 		term.moveTo(1, 1)
-		gfx.show(buf, {width: cells})
+		gfx.show(session.picture(), {width: cells})
 		term.moveTo(1, size.rows)
-		term.write("${session.status()}   ${(1.0 / math.max(0.001, dt)):.0f} fps   ")
+		var line = "${session.status()}   ${(1.0 / math.max(0.001, dt)):.0f} fps"
+		term.write("${slice(line, 0, math.min(len(line), size.columns - 1))}${repeat(" ", math.max(0, size.columns - 1 - len(line)))}")
 	}
 })
 sound.stop()
