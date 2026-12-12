@@ -2258,6 +2258,8 @@ A `datetime` is one of the four kinds TOML has: with an offset
 | `time.parse(text)` | any of the four forms above |
 | `time.format(format = "%Y-%m-%d %H:%M:%S", when = now)` | text via `strftime` conversions; `when` is a datetime or seconds |
 | `time.measure(fn)` | run `fn()` and return the seconds it took, a float |
+| `time.duration(text)` | seconds, as a float, for `"1h30m"`, `"90s"`, `"2d"`, `"1.5h"`, `"250ms"`, `"1d2h"`; units `ns us ms s m h d w`; text that is not a duration is an error |
+| `time.since(t)` | seconds from a datetime, or from seconds since 1970, to now |
 
 Fields: `year month day hour minute second nanosecond offset` (minutes),
 `weekday`, `unix` (seconds). A part the value does not have is `null`.
@@ -2434,6 +2436,89 @@ in a `str` column. Options:
 An edit by hand can leave a partition map or checksum wrong: load with `check`
 to find out, and `zsv.save` the records again to rebuild them.
 
+## Waiting, trying again and time limits
+
+Three global functions for scripts that run unattended. Each takes a function.
+
+| Function | Description |
+|---|---|
+| `retry(times, fn, {delay: 0, backoff: 1})` | call `fn` until it returns without an error, at most `times` calls; gives what it returned, and raises the last error when all of them failed. After a failure it waits `delay` seconds; the wait is multiplied by `backoff` each time. `exit`, Ctrl-C and a `timeout` that ran out are not tried again |
+| `waitFor(fn, seconds, interval = 0.5)` | call `fn` (it must return true or false) every `interval` seconds; `true` as soon as it says so, `false` when `seconds` have passed |
+| `timeout(seconds, fn)` | call `fn`; when it takes longer, raise `timed out after N seconds` (an error that `try` catches) |
+
+`timeout` is checked between statements, while `sleep` waits and while a
+program runs. A program that `fn` started gets SIGTERM, and SIGKILL two seconds
+later when it is still there, so a hung `curl` does not keep the script
+waiting. A loop whose body is empty has no statement to stop at. Limits nest, up to
+eight deep.
+
+    var tries = 0
+    var port = retry(4, fn() {
+    	tries += 1
+    	if (tries < 3) { error("not ready") }
+    	return 8080
+    })
+    print("${port} after ${tries} tries\n")
+    try {
+    	timeout(0.1, fn() { sleep(5) })
+    } catch (e) {
+    	print("${e.message}\n")
+    }
+
+Output:
+
+    8080 after 3 tries
+    timed out after 0.1 seconds
+
+## Checksums: `hash`
+
+`hash.sha256(text)` and `hash.sha256File(path)` give the SHA-256 as 64
+lowercase hexadecimal digits; the file is read in pieces. Only sha256 is
+there: `sha256sum` is one command away for the rest.
+
+    print("${hash.sha256("abc")}\n")
+
+Output:
+
+    ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+
+## Logging: `log`
+
+For scripts that run from cron or a service unit: levelled lines that say what
+the script is doing, on standard error, so standard output stays for the
+result.
+
+| Function | Description |
+|---|---|
+| `log.debug(msg...)`, `log.info(msg...)`, `log.warn(msg...)`, `log.error(msg...)` | write `LEVEL: msg` to standard error; several arguments are joined with spaces, as `print` does; nothing when the level is below the current one |
+| `log.fatal(msg...)` | write `FATAL: msg`, even when the level is `off`, then end the script with status 1, as `exit(1)` does |
+| `log.setup(options = {})` | change the options given: `level`, `timestamps`, `name`, `file`, `journal` (below); an unknown option is an error |
+| `log.level()`, `log.level(name)` | the current level's name, or set it |
+
+The levels are `debug`, `info` (the default), `warn`, `error` and `off`. The
+environment variable `DKSH_LOG_LEVEL` sets the level before the script says
+anything; `log.setup` or `log.level` overrides it. The label is colored (gray,
+cyan, yellow, red, bold red for fatal) only when standard error is a terminal,
+`NO_COLOR` is empty and `TERM` is not `dumb`.
+
+| Option | Description |
+|---|---|
+| `level` | one of the five levels |
+| `timestamps` | `true`: lines on the screen start with the time, `2026-12-11T19:30:00-05:00 WARN: msg` |
+| `name` | what the journal files the lines under (default `dksh`) |
+| `file` | a path: every line that passes the level is appended there, without color and always with the timestamp. A path that cannot be written is an error at once |
+| `journal` | `true`: also run `logger -t NAME -p user.LEVEL -- msg` for each line. Skipped silently when `logger` is not on `PATH`; it never fails the script |
+
+    log.setup({level: "warn"})
+    log.info("not shown")
+    log.warn("disk is", "90% full")
+    print("${log.level()}\n")
+
+Output:
+
+    WARN: disk is 90% full
+    warn
+
 ## Checks and report lines for tests: `testing`
 
 The group is for the `test` blocks that `dksh --test` runs (see
@@ -2454,7 +2539,7 @@ the plain check; these show what was wrong.
 | `testing.gc()` | collect garbage now; `{live, collections}`, `live` in bytes |
 | `testing.noLeak(fn, {runs: 50, slack: 262144})` | fail when calling `fn` keeps growing live memory (see below); returns `{growth, perRun}` |
 | `testing.gcStress(n, fn)` | run `fn` collecting garbage every `n` allocations; returns what `fn` returns |
-| `testing.passed(msg)`, `testing.failed(msg)`, `testing.note(msg)`, `testing.warn(msg)`, `testing.section(title)` | print `PASSED: msg`, `FAILED: msg`, `NOTE: msg`, `WARN: msg` or `== title ==` on standard output |
+| `testing.passed(msg)`, `testing.failed(msg)`, `testing.section(title)` | print `PASSED: msg`, `FAILED: msg` or `== title ==` on standard output |
 
     try { testing.eq([1, [2, 3]], [1, [2, 4]]) } catch (e) { print("${e.message}\n") }
     print("${testing.throws(fn() { error("disk full") }, "full")}\n")
@@ -2470,22 +2555,22 @@ Output:
     hi
     null
 
-**Report lines.** The five report functions print one line on standard output.
+**Report lines.** The three report functions print one line on standard output.
 Several arguments are joined with spaces, as `print` does. The labels are
-colored (green, red, gray, yellow, and the heading bold) only when standard
+colored (green and red, and the heading bold) only when standard
 output is a terminal, `NO_COLOR` is empty and `TERM` is not `dumb`; otherwise
 the lines are plain. `dksh --test` colors its own `ok`, `FAIL` and `skip`
 lines the same way.
 
     testing.section("parsing")
     testing.passed("parser works")
-    testing.warn("slow on", "this machine")
+    testing.failed("lexer", "broke", 3)
 
 Output:
 
     == parsing ==
     PASSED: parser works
-    WARN: slow on this machine
+    FAILED: lexer broke 3
 
 **Memory.** dksh frees memory with a collector, so a program cannot lose
 memory; what `noLeak` finds is memory that something still refers to, such as a

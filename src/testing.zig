@@ -42,8 +42,6 @@ fn fail(ip: *Interp, span: Span, comptime fmt: []const u8, args: anytype) Error 
 pub const natives = [_]value.Native{
     native("passed", 1, many, passed),
     native("failed", 1, many, failed),
-    native("note", 1, many, note),
-    native("warn", 1, many, warn),
     native("section", 1, many, section),
     native("eq", 2, 3, eq),
     native("ne", 2, 3, ne),
@@ -182,14 +180,6 @@ fn passed(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn failed(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return line(ip, args, span, "31", "FAILED:");
-}
-
-fn note(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return line(ip, args, span, "90", "NOTE:");
-}
-
-fn warn(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return line(ip, args, span, "33", "WARN:");
 }
 
 fn section(ip: *Interp, args: []const Value, span: Span) Error!Value {

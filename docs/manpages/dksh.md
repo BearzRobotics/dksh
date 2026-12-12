@@ -352,6 +352,10 @@ DKSH_HISTORY_WARNING, DKSH_JOB_WARNING
 : `off`: no one-time warning when the history file cannot be written, or when
   the system refuses `setpgid` and job control is limited.
 
+DKSH_LOG_LEVEL
+: `debug`, `info`, `warn`, `error` or `off`: the level of a script's `log` lines
+  until it sets another (default `info`).
+
 DKSH_GC_STRESS, DKSH_FMT_UNCHECKED
 : For testing: run the garbage collector every N allocations; make `dksh fmt`
   skip its own check of the result.

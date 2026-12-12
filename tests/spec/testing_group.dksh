@@ -1,5 +1,3 @@
 testing.section("parsing")
 testing.passed("parser works")
 testing.failed("lexer", "broke", 3)
-testing.note("uses the sample file")
-testing.warn("slow")

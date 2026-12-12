@@ -1731,6 +1731,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `TERM`, `TERMINFO`, `TERMINFO_DIRS` | which terminal, and where its database is |
 | `TMUX` | set inside tmux; pictures then pass through it |
 | `COLUMNS`, `LINES` | the size when there is no terminal to ask: the width of tables, and what `term.size()` gives (80 and 24 if unset) |
+| `DKSH_LOG_LEVEL` | `debug`, `info`, `warn`, `error` or `off`: the level of the `log` group until a script sets another (default `info`) |
 | `DKSH_GC_STRESS` | for testing: run the garbage collector every N allocations |
 | `DKSH_UPDATE` | for testing: `testing.snapshot` replaces a snapshot that differs |
 | `XDG_CONFIG_HOME` | startup files (default `~/.config`) |

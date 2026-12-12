@@ -28,11 +28,12 @@ the shell part is the same as everywhere. Comments start with `#`, not `//`.
 9. [Running programs](#running-programs)
 10. [Signals and traps](#signals-and-traps)
 11. [Jobs](#jobs)
-12. [Tests](#tests)
-13. [Debugging](#debugging)
-14. [Speed and memory](#speed-and-memory)
-15. [Portability](#portability)
-16. [Patterns and mistakes](#patterns-and-mistakes)
+12. [Logging and retrying in admin scripts](#logging-and-retrying-in-admin-scripts)
+13. [Tests](#tests)
+14. [Debugging](#debugging)
+15. [Speed and memory](#speed-and-memory)
+16. [Portability](#portability)
+17. [Patterns and mistakes](#patterns-and-mistakes)
 
 ## The shape of a script
 
@@ -2110,6 +2111,137 @@ second 3
 
 For parallel work with results, run each piece in a function with `&` and
 collect the output files afterwards.
+
+## Logging and retrying in admin scripts
+
+A script that runs from cron or a service unit has nobody watching it. It
+should say what it is doing, wait for things that are not ready yet, and give up
+on things that hang. Standard output is for the result; the lines about
+progress go to standard error through the `log` group, so a pipe or a file that
+catches the result stays clean.
+
+```dksh run
+log.setup({level: "debug"})
+log.debug("reading the settings")
+log.info("starting", 3, "jobs")
+log.warn("disk is", "90% full")
+log.error("cannot reach", "db1")
+print("result\n")
+```
+
+```output
+DEBUG: reading the settings
+INFO: starting 3 jobs
+WARN: disk is 90% full
+ERROR: cannot reach db1
+result
+```
+
+The level (`debug`, `info`, `warn`, `error`, `off`) decides what is written, and
+the environment can set it before the script runs: `DKSH_LOG_LEVEL=debug
+./backup.dksh`. On a terminal the labels are colored; `NO_COLOR` turns that off.
+`log.fatal` writes the line and ends the script with status 1, which is what a
+cron mail should say when the work cannot go on:
+
+```dksh run status=1
+fn needFile(path) {
+	if (!isFile(path)) { log.fatal("missing", path) }
+}
+needFile("/nonexistent/settings.toml")
+print("not reached\n")
+```
+
+```output
+FATAL: missing /nonexistent/settings.toml
+```
+
+For a record that outlives the run, `log.setup({file: "/var/log/backup.log",
+timestamps: true, name: "backup", journal: true})` appends every line that
+passes the level to the file (plain, with its time), and hands it to the system
+journal through `logger` when that program is installed. `log.setup` changes
+only the options it is given.
+
+**Trying again.** Some failures pass: a service that is still starting, a lock
+that is held for a moment. `retry(times, fn, {delay, backoff})` calls the
+function until it returns without an error. When the last try fails, that error
+is the one the script sees.
+
+```dksh run
+var tries = 0
+var answer = retry(5, fn() {
+	tries += 1
+	log.info("try", tries)
+	if (tries < 3) { error("not ready") }
+	return "up"
+}, {delay: 0.01, backoff: 2})
+print("${answer} after ${tries} tries\n")
+```
+
+```output
+INFO: try 1
+INFO: try 2
+INFO: try 3
+up after 3 tries
+```
+
+`waitFor(fn, seconds, interval = 0.5)` asks a question until the answer is yes or
+the time is up; it gives `true` or `false`, and what to do about `false` is
+yours to say.
+
+```dksh run
+var count = 0
+var ready = waitFor(fn() {
+	count += 1
+	return count >= 3
+}, 5, 0.01)
+if (!ready) { log.fatal("the service never came up") }
+print("ready\n")
+```
+
+```output
+ready
+```
+
+**Time limits.** `timeout(seconds, fn)` stops work that hangs. It raises
+`timed out after N seconds`, which `try` catches. A program that the function
+started is sent SIGTERM, and SIGKILL two seconds later if it is still running,
+so it does not stay behind.
+
+```dksh run
+try {
+	timeout(0.2, fn() { sh -c "sleep 30" })
+} catch (e) {
+	log.error(e.message)
+}
+print("went on\n")
+```
+
+```output
+ERROR: timed out after 0.2 seconds
+went on
+```
+
+The limit is checked between statements, while `sleep` waits and while a
+program runs; a loop with an empty body has no statement to stop at. Put a
+`retry` outside a `timeout` to give each try its own limit. `time.duration`
+turns text from a config file into seconds (`time.duration("1h30m")` is
+`5400.0`), and `time.since(t)` is the seconds from a datetime or a file's
+modification time in seconds to now.
+
+**Checksums.** `hash.sha256(text)` and `hash.sha256File(path)` give the SHA-256
+as lowercase hexadecimal, for checking a download or noticing that a file
+changed.
+
+```dksh run
+writeFile("download.bin", "abc")
+var want = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+if (hash.sha256File("download.bin") != want) { log.fatal("checksum differs") }
+print("checksum ok\n")
+```
+
+```output
+checksum ok
+```
 
 ## Tests
 

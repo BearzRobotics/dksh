@@ -2689,6 +2689,172 @@ second 3
 .PP
 For parallel work with results, run each piece in a function with \fB&\fR and
 collect the output files afterwards.
+.SH "LOGGING AND RETRYING IN ADMIN SCRIPTS"
+.PP
+A script that runs from cron or a service unit has nobody watching it. It
+should say what it is doing, wait for things that are not ready yet, and give up
+on things that hang. Standard output is for the result; the lines about
+progress go to standard error through the \fBlog\fR group, so a pipe or a file that
+catches the result stays clean.
+.PP
+.RS 4
+.nf
+log.setup({level: "debug"})
+log.debug("reading the settings")
+log.info("starting", 3, "jobs")
+log.warn("disk is", "90% full")
+log.error("cannot reach", "db1")
+print("result\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+DEBUG: reading the settings
+INFO: starting 3 jobs
+WARN: disk is 90% full
+ERROR: cannot reach db1
+result
+.fi
+.RE
+.PP
+The level (\fBdebug\fR, \fBinfo\fR, \fBwarn\fR, \fBerror\fR, \fBoff\fR) decides what is written, and
+the environment can set it before the script runs: \fBDKSH_LOG_LEVEL=debug
+\&./backup.dksh\fR. On a terminal the labels are colored; \fBNO_COLOR\fR turns that off.
+\fBlog.fatal\fR writes the line and ends the script with status 1, which is what a
+cron mail should say when the work cannot go on:
+.PP
+.RS 4
+.nf
+fn needFile(path) {
+	if (!isFile(path)) { log.fatal("missing", path) }
+}
+needFile("/nonexistent/settings.toml")
+print("not reached\en")
+.fi
+.RE
+.PP
+Output (exit status 1):
+.PP
+.RS 4
+.nf
+FATAL: missing /nonexistent/settings.toml
+.fi
+.RE
+.PP
+For a record that outlives the run, \fBlog.setup({file: "/var/log/backup.log",
+timestamps: true, name: "backup", journal: true})\fR appends every line that
+passes the level to the file (plain, with its time), and hands it to the system
+journal through \fBlogger\fR when that program is installed. \fBlog.setup\fR changes
+only the options it is given.
+.PP
+\fBTrying again.\fR Some failures pass: a service that is still starting, a lock
+that is held for a moment. \fBretry(times, fn, {delay, backoff})\fR calls the
+function until it returns without an error. When the last try fails, that error
+is the one the script sees.
+.PP
+.RS 4
+.nf
+var tries = 0
+var answer = retry(5, fn() {
+	tries += 1
+	log.info("try", tries)
+	if (tries < 3) { error("not ready") }
+	return "up"
+}, {delay: 0.01, backoff: 2})
+print("${answer} after ${tries} tries\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+INFO: try 1
+INFO: try 2
+INFO: try 3
+up after 3 tries
+.fi
+.RE
+.PP
+\fBwaitFor(fn, seconds, interval = 0.5)\fR asks a question until the answer is yes or
+the time is up; it gives \fBtrue\fR or \fBfalse\fR, and what to do about \fBfalse\fR is
+yours to say.
+.PP
+.RS 4
+.nf
+var count = 0
+var ready = waitFor(fn() {
+	count += 1
+	return count >= 3
+}, 5, 0.01)
+if (!ready) { log.fatal("the service never came up") }
+print("ready\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+ready
+.fi
+.RE
+.PP
+\fBTime limits.\fR \fBtimeout(seconds, fn)\fR stops work that hangs. It raises
+\fBtimed out after N seconds\fR, which \fBtry\fR catches. A program that the function
+started is sent SIGTERM, and SIGKILL two seconds later if it is still running,
+so it does not stay behind.
+.PP
+.RS 4
+.nf
+try {
+	timeout(0.2, fn() { sh \-c "sleep 30" })
+} catch (e) {
+	log.error(e.message)
+}
+print("went on\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+ERROR: timed out after 0.2 seconds
+went on
+.fi
+.RE
+.PP
+The limit is checked between statements, while \fBsleep\fR waits and while a
+program runs; a loop with an empty body has no statement to stop at. Put a
+\fBretry\fR outside a \fBtimeout\fR to give each try its own limit. \fBtime.duration\fR
+turns text from a config file into seconds (\fBtime.duration("1h30m")\fR is
+\fB5400.0\fR), and \fBtime.since(t)\fR is the seconds from a datetime or a file's
+modification time in seconds to now.
+.PP
+\fBChecksums.\fR \fBhash.sha256(text)\fR and \fBhash.sha256File(path)\fR give the SHA\-256
+as lowercase hexadecimal, for checking a download or noticing that a file
+changed.
+.PP
+.RS 4
+.nf
+writeFile("download.bin", "abc")
+var want = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+if (hash.sha256File("download.bin") != want) { log.fatal("checksum differs") }
+print("checksum ok\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+checksum ok
+.fi
+.RE
 .SH "TESTS"
 .PP
 A \fBtest\fR block sits next to the code it checks. Run normally, the file ignores

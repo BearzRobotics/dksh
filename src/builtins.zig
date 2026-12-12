@@ -9,6 +9,9 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const source = @import("source.zig");
 const testing = @import("testing.zig");
+const log = @import("log.zig");
+const glue = @import("glue.zig");
+const deadline = @import("deadline.zig");
 const glob = @import("glob.zig");
 const value = @import("value.zig");
 const seq = @import("seq.zig");
@@ -993,6 +996,9 @@ const natives = [_]value.Native{
     native("trap", 1, 2, nTrap),
     native("kill", 1, 2, nKill),
     native("sleep", 1, 1, nSleep),
+    native("retry", 2, 3, glue.retry),
+    native("waitFor", 2, 3, glue.waitFor),
+    native("timeout", 2, 2, glue.timeout),
     native("readLines", 0, 1, nReadLines),
     native("readStdin", 0, 0, nReadStdin),
     native("shellQuote", 1, 1, nShellQuote),
@@ -1063,6 +1069,8 @@ const group_defs = [_]GroupDef{
         native("time.parse", 1, 1, lib.timeParse),
         native("time.format", 0, 2, lib.timeFormat),
         native("time.measure", 1, 1, nTime),
+        native("time.duration", 1, 1, glue.duration),
+        native("time.since", 1, 1, glue.since),
     } },
     .{ .name = "sys", .members = &.{
         native("sys.hostName", 0, 0, nHostName),
@@ -1117,6 +1125,11 @@ const group_defs = [_]GroupDef{
         native("cli.parse", 1, 2, lib.cliParse),
     } },
     .{ .name = "testing", .members = &testing.natives },
+    .{ .name = "log", .members = &log.natives },
+    .{ .name = "hash", .members = &.{
+        native("hash.sha256", 1, 1, glue.sha256),
+        native("hash.sha256File", 1, 1, glue.sha256File),
+    } },
 };
 
 var groups: [group_defs.len]?*value.Group = @splat(null);
@@ -1781,14 +1794,19 @@ fn nSleep(ip: *Interp, args: []const Value, span: Span) Error!Value {
     // A trapped signal or Ctrl-C ends the sleep early so it is acted on
     // promptly; being stopped and continued does not. Slept in short pieces,
     // because a signal that arrives just before a piece does not cut it short.
+    sleepFor(secs);
+    return .null_;
+}
+
+/// Sleep `secs`, or until a signal or a time limit asks for attention.
+pub fn sleepFor(secs: f64) void {
     const end = nowSeconds(.MONOTONIC) + secs;
-    while (!signals.anyPending() and !term.wasInterrupted()) {
+    while (!signals.anyPending() and !term.wasInterrupted() and !deadline.fired()) {
         const left = @min(end - nowSeconds(.MONOTONIC), 0.1);
         if (left <= 0) break;
         var piece: std.os.linux.timespec = .{ .sec = 0, .nsec = @intFromFloat(left * 1e9) };
         _ = std.os.linux.nanosleep(&piece, null);
     }
-    return .null_;
 }
 
 fn nowSeconds(clock: std.os.linux.clockid_t) f64 {
