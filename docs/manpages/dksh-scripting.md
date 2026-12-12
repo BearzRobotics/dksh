@@ -2054,6 +2054,123 @@ Output (exit status 1):
     ok   still runs
     1 passed, 1 failed
 
+## Seeing what went wrong
+
+`assert(a == b)` only says that it failed. `testing.eq(actual, expected)` shows
+both values, and for lists and maps the first place they differ; `testing.ne`,
+`testing.throws(fn, pattern)` (the function must raise, and its message must
+fit the pattern), `testing.approx(a, b, eps)` and `testing.matches(s, regex)`
+are the other checks. The whole group is in the language reference, under
+"Checks and report lines for tests".
+
+File `checks.dksh`:
+
+    fn parsePort(s) {
+    	var p = int(s)
+    	if (p < 1 || p > 65535) { error("port out of range: ${p}") }
+    	return p
+    }
+
+    test "ports" {
+    	testing.eq(parsePort("80"), 80)
+    	testing.throws(fn() { parsePort("99999") }, "out of range")
+    }
+
+    test "wrong on purpose" {
+    	testing.eq(parsePort("81"), 80)
+    }
+
+Run:
+
+    dksh --test checks.dksh 2>&1
+
+Output (exit status 1):
+
+    ok   ports
+    error: testing.eq: expected 80, got 81
+      --> checks.dksh:13:2
+       |
+    13 |     testing.eq(parsePort("81"), 80)
+       |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    FAIL wrong on purpose
+    1 passed, 1 failed
+
+## Skipping, fixtures, snapshots
+
+`testing.skip("reason")` ends the test as skipped, not failed; the run prints
+`skip name (reason)` and ends with `1 passed, 0 failed, 1 skipped`. A skip is
+not a failure, so the exit status stays 0.
+
+`testing.tempDir()` and `testing.tempFile(text)` give a new directory or file
+in a private folder that is removed when the test ends, so a test does not
+need `defer`. `testing.env({NAME: "value"}, fn)` runs `fn` with environment
+variables set and puts them back afterwards.
+
+`testing.snapshot(name, value)` compares a value with `snapshots/NAME.snap`
+next to the file. The first run writes it; later runs fail with a line diff
+when the value changed. To accept a change, run once with `DKSH_UPDATE=1`.
+Read the diff in the version control system before committing the new file.
+
+File `snap.dksh`:
+
+    test "report" {
+    	testing.snapshot("report", {name: "dksh", tags: ["shell", "zig"]})
+    }
+
+Run:
+
+    dksh --test snap.dksh
+    dksh --test snap.dksh
+    cat snapshots/report.snap
+
+Output:
+
+    NOTE: snapshot report written
+    ok   report
+    1 passed, 0 failed
+    ok   report
+    1 passed, 0 failed
+    {
+      "name": "dksh",
+      "tags": [
+        "shell",
+        "zig"
+      ]
+    }
+
+## Timing and memory
+
+`testing.bench(fn, {runs: 10, warmup: 1})` returns `{min, median, mean, max,
+runs}` in seconds. `testing.noLeak(fn)` fails when calling `fn` many times
+keeps growing the live memory, and `testing.gcStress(n, fn)` runs `fn` with a
+garbage collection every `n` allocations; `testing.gc()` collects and returns
+`{live, collections}`. The memory checks look for what is still referred to,
+not for lost memory: dksh has a collector.
+
+## Choosing and reporting
+
+| Option | Effect |
+|---|---|
+| `--filter=TEXT` | run only the tests whose name holds `TEXT` |
+| `--times` | add the time each test took: `ok   name (0.012s)` |
+| `--memory` | add the change in live memory of each test: `ok   name +12.0 KB` |
+| `--gc-stress=N` | collect garbage every `N` allocations while the tests run |
+| `--json` | print one JSON document instead of lines: `{tests: [{name, status, seconds, error?, reason?}], passed, failed, skipped}`; the tests' own output goes to standard error |
+
+Run:
+
+    dksh --test --filter=report snap.dksh
+    dksh --test --json snap.dksh | grep -E '"(status|passed|failed|skipped)"'
+
+Output:
+
+    ok   report
+    1 passed, 0 failed
+          "status": "ok",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+
 Tips:
 
 - Tests share the file's variables, so build fixtures in the block itself.

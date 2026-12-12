@@ -313,6 +313,35 @@ pub fn writeFile(gpa: std.mem.Allocator, path: []const u8, data: []const u8, app
     try writeAll(fd, data);
 }
 
+/// Make the directory `path` (one level) with `mode`.
+pub fn mkdir(gpa: std.mem.Allocator, path: []const u8, mode: linux.mode_t) Error!void {
+    const z = dupeZ(gpa, path) catch {
+        last_errno = .NOMEM;
+        return error.SysError;
+    };
+    defer gpa.free(z);
+    _ = try check(linux.mkdir(z.ptr, mode));
+}
+
+/// Remove `path`: a file, a link (not followed), or a directory with all it
+/// holds. Best effort: what cannot be removed is left.
+pub fn removeTree(gpa: std.mem.Allocator, path: []const u8) void {
+    const kind = (typeOf(gpa, path) catch return) orelse return;
+    const z = dupeZ(gpa, path) catch return;
+    defer gpa.free(z);
+    if (!std.mem.eql(u8, kind, "dir")) {
+        _ = linux.unlink(z.ptr);
+        return;
+    }
+    _ = linux.chmod(z.ptr, 0o700);
+    const names = listDir(gpa, path) catch &[_][]u8{};
+    for (names) |name| {
+        const child = std.fmt.allocPrint(gpa, "{s}/{s}", .{ path, name }) catch continue;
+        removeTree(gpa, child);
+    }
+    _ = linux.rmdir(z.ptr);
+}
+
 /// Names in directory `path` (no "." or ".."), unsorted.
 pub fn listDir(gpa: std.mem.Allocator, path: []const u8) ![][]u8 {
     const fd = try open(gpa, path, .{ .DIRECTORY = true, .CLOEXEC = true }, 0);

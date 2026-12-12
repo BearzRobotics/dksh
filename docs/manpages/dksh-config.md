@@ -127,6 +127,10 @@ DKSH_SYSCONFDIR
 DKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL
 : As described above.
 
+DKSH_UPDATE
+: For testing: when not empty, `testing.snapshot` replaces a snapshot whose text
+  differs. See **dksh**(1).
+
 DKSH_TRACE_FILE
 : A file that `-x` and `--trace` append to, instead of standard error. See
   **dksh**(1).

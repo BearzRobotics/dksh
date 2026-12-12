@@ -112,6 +112,9 @@ pub fn build(b: *std.Build) void {
     // The VS Code extension's templates must be valid dksh and run.
     const template_tests = b.addSystemCommand(&.{"tests/templates.py"});
     template_tests.addArtifactArg(exe);
+    // The `testing` group and the options of `dksh --test`.
+    const testing_tests = b.addSystemCommand(&.{"tests/testing.py"});
+    testing_tests.addArtifactArg(exe);
     // Flowcharts: the drawing, the graph and real runs must agree.
     const flow_tests = b.addSystemCommand(&.{"tests/flowchart.py"});
     flow_tests.addArtifactArg(exe);
@@ -161,6 +164,7 @@ pub fn build(b: *std.Build) void {
     const spec_step = b.step("spec", "Run the golden tests, the help examples, and the document, hint, flowchart, language server, formatter and Ghostty tests");
     spec_step.dependOn(&ghostty_tests.step);
     spec_step.dependOn(&template_tests.step);
+    spec_step.dependOn(&testing_tests.step);
     spec_step.dependOn(&spec.step);
     spec_step.dependOn(&examples.step);
     spec_step.dependOn(&hint_tests.step);

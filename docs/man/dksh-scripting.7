@@ -2797,6 +2797,190 @@ ok   still runs
 1 passed, 1 failed
 .fi
 .RE
+.SS "Seeing what went wrong"
+.PP
+\fBassert(a == b)\fR only says that it failed. \fBtesting.eq(actual, expected)\fR shows
+both values, and for lists and maps the first place they differ; \fBtesting.ne\fR,
+\fBtesting.throws(fn, pattern)\fR (the function must raise, and its message must
+fit the pattern), \fBtesting.approx(a, b, eps)\fR and \fBtesting.matches(s, regex)\fR
+are the other checks. The whole group is in the language reference, under
+"Checks and report lines for tests".
+.PP
+File \fBchecks.dksh\fR:
+.PP
+.RS 4
+.nf
+fn parsePort(s) {
+	var p = int(s)
+	if (p < 1 || p > 65535) { error("port out of range: ${p}") }
+	return p
+}
+
+test "ports" {
+	testing.eq(parsePort("80"), 80)
+	testing.throws(fn() { parsePort("99999") }, "out of range")
+}
+
+test "wrong on purpose" {
+	testing.eq(parsePort("81"), 80)
+}
+.fi
+.RE
+.PP
+Run:
+.PP
+.RS 4
+.nf
+dksh \-\-test checks.dksh 2>&1
+.fi
+.RE
+.PP
+Output (exit status 1):
+.PP
+.RS 4
+.nf
+ok   ports
+error: testing.eq: expected 80, got 81
+  \-\-> checks.dksh:13:2
+   |
+13 |     testing.eq(parsePort("81"), 80)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FAIL wrong on purpose
+1 passed, 1 failed
+.fi
+.RE
+.SS "Skipping, fixtures, snapshots"
+.PP
+\fBtesting.skip("reason")\fR ends the test as skipped, not failed; the run prints
+\fBskip name (reason)\fR and ends with \fB1 passed, 0 failed, 1 skipped\fR. A skip is
+not a failure, so the exit status stays 0.
+.PP
+\fBtesting.tempDir()\fR and \fBtesting.tempFile(text)\fR give a new directory or file
+in a private folder that is removed when the test ends, so a test does not
+need \fBdefer\fR. \fBtesting.env({NAME: "value"}, fn)\fR runs \fBfn\fR with environment
+variables set and puts them back afterwards.
+.PP
+\fBtesting.snapshot(name, value)\fR compares a value with \fBsnapshots/NAME.snap\fR
+next to the file. The first run writes it; later runs fail with a line diff
+when the value changed. To accept a change, run once with \fBDKSH_UPDATE=1\fR.
+Read the diff in the version control system before committing the new file.
+.PP
+File \fBsnap.dksh\fR:
+.PP
+.RS 4
+.nf
+test "report" {
+	testing.snapshot("report", {name: "dksh", tags: ["shell", "zig"]})
+}
+.fi
+.RE
+.PP
+Run:
+.PP
+.RS 4
+.nf
+dksh \-\-test snap.dksh
+dksh \-\-test snap.dksh
+cat snapshots/report.snap
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+NOTE: snapshot report written
+ok   report
+1 passed, 0 failed
+ok   report
+1 passed, 0 failed
+{
+  "name": "dksh",
+  "tags": [
+    "shell",
+    "zig"
+  ]
+}
+.fi
+.RE
+.SS "Timing and memory"
+.PP
+\fBtesting.bench(fn, {runs: 10, warmup: 1})\fR returns \fB{min, median, mean, max,
+runs}\fR in seconds. \fBtesting.noLeak(fn)\fR fails when calling \fBfn\fR many times
+keeps growing the live memory, and \fBtesting.gcStress(n, fn)\fR runs \fBfn\fR with a
+garbage collection every \fBn\fR allocations; \fBtesting.gc()\fR collects and returns
+\fB{live, collections}\fR. The memory checks look for what is still referred to,
+not for lost memory: dksh has a collector.
+.SS "Choosing and reporting"
+.PP
+.TS
+allbox;
+lw(19n) lx.
+T{
+.ad l
+\fBOption\fR
+T}	T{
+.ad l
+\fBEffect\fR
+T}
+T{
+.ad l
+\fB\-\-filter=TEXT\fR
+T}	T{
+.ad l
+run only the tests whose name holds \fBTEXT\fR
+T}
+T{
+.ad l
+\fB\-\-times\fR
+T}	T{
+.ad l
+add the time each test took: \fBok   name (0.012s)\fR
+T}
+T{
+.ad l
+\fB\-\-memory\fR
+T}	T{
+.ad l
+add the change in live memory of each test: \fBok   name +12.0 KB\fR
+T}
+T{
+.ad l
+\fB\-\-gc\-stress=N\fR
+T}	T{
+.ad l
+collect garbage every \fBN\fR allocations while the tests run
+T}
+T{
+.ad l
+\fB\-\-json\fR
+T}	T{
+.ad l
+print one JSON document instead of lines: \fB{tests: [{name, status, seconds, error?, reason?}], passed, failed, skipped}\fR; the tests' own output goes to standard error
+T}
+.TE
+.PP
+Run:
+.PP
+.RS 4
+.nf
+dksh \-\-test \-\-filter=report snap.dksh
+dksh \-\-test \-\-json snap.dksh | grep \-E '"(status|passed|failed|skipped)"'
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+ok   report
+1 passed, 0 failed
+      "status": "ok",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0
+.fi
+.RE
 .PP
 Tips:
 .IP \(bu 2

@@ -54,9 +54,13 @@ the source and listed by `tests/docs.py`.
 | `--profile[=FILE]` | run, then report the time per function and program: a table, or JSON in `FILE` |
 | `--dump-ast` | parse and resolve, then print the syntax tree (S-expressions with `line:col`) instead of running |
 | `--test` | run the script's `test` blocks (see [Testing a script](#testing-a-script)) |
+| `--filter=TEXT` | with `--test`: only the tests whose name holds `TEXT` |
+| `--times` | with `--test`: the time each test took |
+| `--memory` | with `--test`: the change in live memory of each test |
+| `--gc-stress=N` | with `--test`: collect garbage every `N` allocations while the tests run |
 | `--debug` | run under the debugger (see [The debugger](#the-debugger)) |
 | `--ex COMMAND` | with `--debug` or `--postmortem`: a debugger command to run; repeat it for more. No terminal is needed |
-| `--json` | with `--debug` or `--postmortem`: the debugger writes one JSON object a line (see [Debugging without a terminal](#debugging-without-a-terminal)) |
+| `--json` | with `--debug` or `--postmortem`: the debugger writes one JSON object a line (see [Debugging without a terminal](#debugging-without-a-terminal)); with `--test`: the results as one JSON document |
 | `--dap` | speak the Debug Adapter Protocol on standard input and output, for editors; the editor's launch request names the script (see [Debugging from an editor](#debugging-from-an-editor-dap)) |
 | `--dump-on-error=FILE` | when an error ends the script, write the error, the calls and their variables to `FILE` (see [Crash dumps](#crash-dumps)) |
 | `--postmortem FILE` | look at a crash dump with the debugger's commands; nothing runs |
@@ -1017,6 +1021,18 @@ ok   doubles
   with no `$` in the name. `test -d dir` and `test "$a" = b` are the program
   `test`, as always.
 - Tests in imported files are not run.
+- `testing.skip(reason)` ends a test as skipped (`skip name (reason)`); the
+  summary then ends `, N skipped`, and the status stays 0.
+- `--filter=TEXT` runs only the tests whose name holds the text. `--times` and
+  `--memory` add the time and the change in live memory to each line.
+  `--gc-stress=N` collects garbage every `N` allocations while the tests run.
+  `--json` prints `{tests: [{name, status, seconds, error?, reason?}], passed,
+  failed, skipped}` as one document (the tests' own output then goes to
+  standard error).
+- The `testing` group has checks that show their values (`testing.eq`,
+  `throws`, `approx`, `matches`), temporary files, snapshots, `bench` and
+  memory checks: see the language reference, "Checks and report lines for
+  tests", and the chapter Tests in the scripting guide.
 
 
 ### The debugger
@@ -1716,6 +1732,7 @@ dksh reads these. Anything else is for the programs it starts.
 | `TMUX` | set inside tmux; pictures then pass through it |
 | `COLUMNS`, `LINES` | the size when there is no terminal to ask: the width of tables, and what `term.size()` gives (80 and 24 if unset) |
 | `DKSH_GC_STRESS` | for testing: run the garbage collector every N allocations |
+| `DKSH_UPDATE` | for testing: `testing.snapshot` replaces a snapshot that differs |
 | `XDG_CONFIG_HOME` | startup files (default `~/.config`) |
 | `XDG_STATE_HOME` | the history (default `~/.local/state`) |
 | `XDG_DATA_HOME`, `XDG_DATA_DIRS` | descriptions and modules |

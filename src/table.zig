@@ -101,7 +101,7 @@ fn contains(list: []const []const u8, name: []const u8) bool {
     return false;
 }
 
-fn size(out: *std.ArrayList(u8), n: i64) void {
+pub fn size(out: *std.ArrayList(u8), n: i64) void {
     if (n < 1024) return out.print(mem.gpa, "{d} B", .{n}) catch oom();
     var x: f64 = @floatFromInt(n);
     var unit: usize = 0;
