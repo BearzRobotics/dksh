@@ -1,0 +1,180 @@
+# level.dksh - a map: its geometry, its sectors and the BSP tree that orders them.
+#
+# Every lump of a map is a table of fixed-size records. Each lump is read with a
+# single bytes.unpack and kept as plain lists of numbers (one list per field),
+# because the renderer reads them for every wall of every frame.
+import "./wad" as wad
+
+pub class Level {
+	var name = ""
+	# vertexes
+	var vx = []
+	var vy = []
+	# linedefs
+	var ldV1 = []
+	var ldV2 = []
+	var ldFlags = []
+	var ldSpecial = []
+	var ldTag = []
+	var ldFront = []
+	var ldBack = []
+	# sidedefs
+	var sdX = []
+	var sdY = []
+	var sdUpper = []
+	var sdLower = []
+	var sdMid = []
+	var sdSector = []
+	# sectors
+	var secFloor = []
+	var secCeil = []
+	var secFloorTex = []
+	var secCeilTex = []
+	var secLight = []
+	var secSpecial = []
+	var secTag = []
+	# segs
+	var segV1 = []
+	var segV2 = []
+	var segLine = []
+	var segSide = []          # 0 = along the linedef's front, 1 = along its back
+	var segOffset = []
+	var segFront = []         # the sector this seg is a wall of
+	var segBack = []          # the sector behind it, or -1 for a solid wall
+	var segFrontSide = []     # the sidedef that is its front
+	# subsectors
+	var ssCount = []
+	var ssFirst = []
+	# nodes
+	var nodeX = []
+	var nodeY = []
+	var nodeDX = []
+	var nodeDY = []
+	var nodeBox = []          # 8 numbers a node: top, bottom, left, right of each child
+	var nodeRight = []
+	var nodeLeft = []
+	# things
+	var thX = []
+	var thY = []
+	var thAngle = []
+	var thType = []
+	var thFlags = []
+}
+
+fn signed(v) { return v > 32767 ? v - 65536 : v }
+
+pub fn load(w, name) {
+	var L = Level()
+	L.name = name
+	var d = wad.mapLump(w, name, "VERTEXES")
+	var n = bytes.len(d) / 4
+	var v = bytes.unpack("<${n * 2}h", d)
+	for (i in 0..n) {
+		push(L.vx, v[i * 2])
+		push(L.vy, v[i * 2 + 1])
+	}
+
+	d = wad.mapLump(w, name, "LINEDEFS")
+	n = bytes.len(d) / 14
+	v = bytes.unpack("<${n * 7}H", d)
+	for (i in 0..n) {
+		push(L.ldV1, v[i * 7])
+		push(L.ldV2, v[i * 7 + 1])
+		push(L.ldFlags, v[i * 7 + 2])
+		push(L.ldSpecial, v[i * 7 + 3])
+		push(L.ldTag, v[i * 7 + 4])
+		push(L.ldFront, v[i * 7 + 5] == 65535 ? -1 : v[i * 7 + 5])
+		push(L.ldBack, v[i * 7 + 6] == 65535 ? -1 : v[i * 7 + 6])
+	}
+
+	d = wad.mapLump(w, name, "SIDEDEFS")
+	n = bytes.len(d) / 30
+	for (i in 0..n) {
+		v = bytes.unpack("<hh8z8z8zH", d, i * 30)
+		push(L.sdX, v[0])
+		push(L.sdY, v[1])
+		push(L.sdUpper, v[2])
+		push(L.sdLower, v[3])
+		push(L.sdMid, v[4])
+		push(L.sdSector, v[5])
+	}
+
+	d = wad.mapLump(w, name, "SECTORS")
+	n = bytes.len(d) / 26
+	for (i in 0..n) {
+		v = bytes.unpack("<hh8z8zhhh", d, i * 26)
+		push(L.secFloor, v[0])
+		push(L.secCeil, v[1])
+		push(L.secFloorTex, v[2])
+		push(L.secCeilTex, v[3])
+		push(L.secLight, v[4])
+		push(L.secSpecial, v[5])
+		push(L.secTag, v[6])
+	}
+
+	d = wad.mapLump(w, name, "SEGS")
+	n = bytes.len(d) / 12
+	v = bytes.unpack("<${n * 6}H", d)
+	for (i in 0..n) {
+		var line = v[i * 6 + 3]
+		var side = v[i * 6 + 4]
+		var front = side == 0 ? L.ldFront[line] : L.ldBack[line]
+		var back = side == 0 ? L.ldBack[line] : L.ldFront[line]
+		push(L.segV1, v[i * 6])
+		push(L.segV2, v[i * 6 + 1])
+		push(L.segLine, line)
+		push(L.segSide, side)
+		push(L.segOffset, v[i * 6 + 5])
+		push(L.segFrontSide, front)
+		push(L.segFront, L.sdSector[front])
+		push(L.segBack, back < 0 ? -1 : L.sdSector[back])
+	}
+
+	d = wad.mapLump(w, name, "SSECTORS")
+	n = bytes.len(d) / 4
+	v = bytes.unpack("<${n * 2}H", d)
+	for (i in 0..n) {
+		push(L.ssCount, v[i * 2])
+		push(L.ssFirst, v[i * 2 + 1])
+	}
+
+	d = wad.mapLump(w, name, "NODES")
+	n = bytes.len(d) / 28
+	for (i in 0..n) {
+		v = bytes.unpack("<12h2H", d, i * 28)
+		push(L.nodeX, v[0])
+		push(L.nodeY, v[1])
+		push(L.nodeDX, v[2])
+		push(L.nodeDY, v[3])
+		for (k in 4..12) { push(L.nodeBox, v[k]) }
+		push(L.nodeRight, v[12])
+		push(L.nodeLeft, v[13])
+	}
+
+	d = wad.mapLump(w, name, "THINGS")
+	n = bytes.len(d) / 10
+	v = bytes.unpack("<${n * 5}h", d)
+	for (i in 0..n) {
+		push(L.thX, v[i * 5])
+		push(L.thY, v[i * 5 + 1])
+		push(L.thAngle, v[i * 5 + 2])
+		push(L.thType, v[i * 5 + 3])
+		push(L.thFlags, v[i * 5 + 4])
+	}
+	return L
+}
+
+# The subsector that holds a point: walk down the tree, taking the side the point is on.
+pub fn subsectorAt(L, x, y) {
+	var node = len(L.nodeX) - 1
+	while (true) {
+		var side = (x - L.nodeX[node]) * L.nodeDY[node] - (y - L.nodeY[node]) * L.nodeDX[node]
+		var child = side > 0 ? L.nodeRight[node] : L.nodeLeft[node]
+		if (child >= 32768) { return child - 32768 }
+		node = child
+	}
+}
+
+pub fn sectorAt(L, x, y) {
+	return L.segFront[L.ssFirst[subsectorAt(L, x, y)]]
+}

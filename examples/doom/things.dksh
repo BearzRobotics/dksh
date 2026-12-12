@@ -1,0 +1,63 @@
+# things.dksh - what a thing number in the map means: its sprite and its kind.
+#
+# Each entry is [sprite prefix, frame letter, kind]. The kind says what the
+# player does with it: a monster is shot, an item is picked up, a decoration is
+# only scenery, and an obstacle also stops the player (a barrel, a column).
+
+pub const TABLE = {
+	# monsters
+	"3004": ["POSS", "A", "monster"], "9": ["SPOS", "A", "monster"], "3001": ["TROO", "A", "monster"],
+	"3002": ["SARG", "A", "monster"], "58": ["SARG", "A", "monster"], "3006": ["SKUL", "A", "monster"],
+	"3005": ["HEAD", "A", "monster"], "3003": ["BOSS", "A", "monster"], "16": ["CYBR", "A", "monster"],
+	"7": ["SPID", "A", "monster"], "65": ["CPOS", "A", "monster"], "66": ["SKEL", "A", "monster"],
+	"67": ["FATT", "A", "monster"], "68": ["BSPI", "A", "monster"], "69": ["BOS2", "A", "monster"],
+	"71": ["PAIN", "A", "monster"], "84": ["SSWV", "A", "monster"],
+	# weapons, ammunition, health, armor, powerups
+	"2001": ["SHOT", "A", "weapon"], "2002": ["MGUN", "A", "weapon"], "2003": ["LAUN", "A", "weapon"],
+	"2004": ["PLAS", "A", "weapon"], "2005": ["CSAW", "A", "weapon"], "2006": ["BFUG", "A", "weapon"],
+	"2007": ["CLIP", "A", "ammo"], "2008": ["SHEL", "A", "ammo"], "2010": ["ROCK", "A", "ammo"],
+	"2047": ["CELL", "A", "ammo"], "2048": ["AMMO", "A", "ammo"], "2049": ["SBOX", "A", "ammo"],
+	"2046": ["BROK", "A", "ammo"], "17": ["CELP", "A", "ammo"], "8": ["BPAK", "A", "ammo"],
+	"2011": ["STIM", "A", "health"], "2012": ["MEDI", "A", "health"], "2014": ["BON1", "A", "health"],
+	"2015": ["BON2", "A", "armor"], "2018": ["ARM1", "A", "armor"], "2019": ["ARM2", "A", "armor"],
+	"2013": ["SOUL", "A", "health"], "83": ["MEGA", "A", "health"], "2022": ["PINV", "A", "power"],
+	"2023": ["PSTR", "A", "power"], "2024": ["PINS", "A", "power"], "2025": ["SUIT", "A", "power"],
+	"2026": ["PMAP", "A", "power"], "2045": ["PVIS", "A", "power"],
+	# keys
+	"5": ["BKEY", "A", "key"], "13": ["RKEY", "A", "key"], "6": ["YKEY", "A", "key"],
+	"38": ["RSKU", "A", "key"], "39": ["YSKU", "A", "key"], "40": ["BSKU", "A", "key"],
+	# scenery that blocks
+	"2028": ["COLU", "A", "obstacle"], "2035": ["BAR1", "A", "obstacle"], "48": ["ELEC", "A", "obstacle"],
+	"30": ["COL1", "A", "obstacle"], "31": ["COL2", "A", "obstacle"], "32": ["COL3", "A", "obstacle"],
+	"33": ["COL4", "A", "obstacle"], "36": ["COL5", "A", "obstacle"], "37": ["COL6", "A", "obstacle"],
+	"35": ["CBRA", "A", "obstacle"], "41": ["CEYE", "A", "obstacle"], "42": ["FSKU", "A", "obstacle"],
+	"43": ["TRE1", "A", "obstacle"], "44": ["TBLU", "A", "obstacle"], "45": ["TGRN", "A", "obstacle"],
+	"46": ["TRED", "A", "obstacle"], "47": ["SMIT", "A", "obstacle"], "54": ["TRE2", "A", "obstacle"],
+	"55": ["SMBT", "A", "obstacle"], "56": ["SMGT", "A", "obstacle"], "57": ["SMRT", "A", "obstacle"],
+	"70": ["FCAN", "A", "obstacle"], "85": ["TLMP", "A", "obstacle"], "86": ["TLP2", "A", "obstacle"],
+	# scenery you walk through
+	"34": ["CAND", "A", "decoration"], "10": ["PLAY", "W", "decoration"], "12": ["PLAY", "W", "decoration"],
+	"15": ["PLAY", "N", "decoration"], "18": ["POSS", "L", "decoration"], "19": ["SPOS", "L", "decoration"],
+	"20": ["TROO", "M", "decoration"], "21": ["SARG", "N", "decoration"], "22": ["HEAD", "L", "decoration"],
+	"23": ["SKUL", "K", "decoration"], "24": ["POL5", "A", "decoration"], "25": ["POL1", "A", "obstacle"],
+	"26": ["POL6", "A", "obstacle"], "27": ["POL4", "A", "obstacle"], "28": ["POL2", "A", "obstacle"],
+	"29": ["POL3", "A", "obstacle"], "49": ["GOR1", "A", "obstacle"], "50": ["GOR2", "A", "obstacle"],
+	"51": ["GOR3", "A", "obstacle"], "52": ["GOR4", "A", "obstacle"], "53": ["GOR5", "A", "obstacle"],
+	"59": ["GOR2", "A", "decoration"], "60": ["GOR4", "A", "decoration"], "61": ["GOR3", "A", "decoration"],
+	"62": ["GOR5", "A", "decoration"], "63": ["GOR1", "A", "decoration"], "79": ["POB1", "A", "decoration"],
+	"80": ["POB2", "A", "decoration"], "81": ["BRS1", "A", "decoration"], "72": ["KEEN", "A", "obstacle"],
+	# things that are not drawn (starts, teleport targets) are simply absent
+}
+
+# The sprite lump for a prefix and frame, facing the viewer: PREFIX + frame + 0
+# (one picture for every angle) or + 1 (the front of a monster).
+pub fn spriteName(names, prefix, frame) {
+	for (rot in ["0", "1"]) {
+		var n = "${prefix}${frame}${rot}"
+		if (n in names) { return n }
+	}
+	for (n in names) {
+		if (slice(n, 0, 5) == "${prefix}${frame}" && len(n) == 8 && slice(n, 6, 1) == frame && slice(n, 7, 1) == "0") { return n }
+	}
+	return null
+}

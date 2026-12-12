@@ -17,6 +17,7 @@ or `chmod +x` it and run it directly (each has a `#!/usr/bin/dksh` line).
 | `structs.dksh` | structs: typed fields, copies, `==` by fields, bytes into a struct |
 | `commands.dksh` | a `fn` as a command: flags, types, named arguments, `--help`, a two-word command |
 | `ffi.dksh` | calling C libraries with `ffi` (needs `dksh-ffi`) |
+| `doom/` | a walk through the real Doom levels in a software renderer written in dksh, in the terminal and (through `ffi` and SDL2) in a window; needs a Doom WAD you own (see its README) |
 | `screen.dksh` | a full-screen menu with `term` and `ui`, and a picture where the terminal shows them |
 | `tetris/` | a Tetris that draws pictures, colored cells or text by what the terminal can do (see its README) |
 | `trap_cleanup.dksh` | `trap("EXIT", ...)` cleanup that runs even on failure (exits 1 by design) |

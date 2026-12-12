@@ -1,0 +1,59 @@
+# sound.dksh - the game's sound effects, played by a program on the system.
+#
+# A sound in a WAD is a DMX lump: a 8-byte header (format 3, the sample rate, the
+# number of samples) and unsigned 8-bit samples, 16 bytes of padding at each
+# end. Each is written once as a WAV file in a temporary directory and played by
+# whichever of aplay (util-terminal's, or ALSA's), paplay or pw-play is installed.
+# The player is started as `sh -c 'player file &'`, so it belongs to init when it
+# ends, and this script has no finished children to collect.
+import "./wad" as wad
+
+var w = null
+var dir = ""
+var player = ""
+var made = {}
+
+# Find a player: the one asked for, or the first that exists.
+pub fn start(wadFile, wanted) {
+	w = wadFile
+	if (wanted == "off") { return false }
+	var candidates = wanted != "" ? [wanted] : ["aplay", "paplay", "pw-play"]
+	for (c in candidates) {
+		if (status(sh -c "command -v ${c} > /dev/null 2>&1") == 0) {
+			player = c
+			dir = $(mktemp -d)
+			return true
+		}
+	}
+	return false
+}
+
+pub fn stop() {
+	if (dir != "") { rm -rf $dir }
+	dir = ""
+}
+
+# The WAV file for a sound ("DSPISTOL"), made on first use; null when the WAD has none.
+pub fn file(name) {
+	if (name in made) { return made[name] }
+	made[name] = null
+	if (!wad.has(w, name)) { return null }
+	var d = wad.lump(w, name)
+	var head = bytes.unpack("<HHI", d)
+	var rate = head[1]
+	var count = math.max(0, math.min(head[2], bytes.len(d) - 8) - 32)
+	var samples = bytes.slice(d, 8 + 16, count)
+	var path = "${dir}/${name}.wav"
+	writeFile(path, bytes.pack("<4sI4s4sIHHIIHH4sI", ["RIFF", 36 + count, "WAVE", "fmt ", 16, 1, 1, rate, rate, 1, 8, "data", count]))
+	appendFile(path, samples)
+	made[name] = path
+	return path
+}
+
+pub fn play(name) {
+	if (dir == "") { return }
+	var path = file(name)
+	if (path == null) { return }
+	var quiet = player == "aplay" ? "-q" : ""
+	sh -c "${player} ${quiet} '${path}' > /dev/null 2>&1 &"
+}

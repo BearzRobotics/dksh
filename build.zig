@@ -95,6 +95,7 @@ pub fn build(b: *std.Build) void {
         b.installFile(b.fmt("editors/vim/{s}/dksh.vim", .{dir}), b.fmt("share/vim/vimfiles/{s}/dksh.vim", .{dir}));
     }
     b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
+    b.installDirectory(.{ .source_dir = b.path("examples/doom"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/doom" });
     b.installDirectory(.{ .source_dir = b.path("examples/pacman"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/pacman" });
     b.installDirectory(.{ .source_dir = b.path("examples/ui-mouse"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/ui-mouse" });
 
@@ -226,6 +227,11 @@ pub fn build(b: *std.Build) void {
     const init_tests = b.addSystemCommand(&.{"tests/init_reap.sh"});
     init_tests.addArtifactArg(exe);
     spec_step.dependOn(&init_tests.step);
+
+    // The Doom example's rules, when a Doom WAD can be found (it says "skipped" otherwise).
+    const doom_tests = b.addSystemCommand(&.{"tests/doom.sh"});
+    doom_tests.addArtifactArg(exe);
+    spec_step.dependOn(&doom_tests.step);
 
     const tests = b.addTest(.{ .root_module = mod });
     b.step("test", "Run unit tests").dependOn(&b.addRunArtifact(tests).step);

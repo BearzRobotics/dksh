@@ -1,0 +1,167 @@
+#!/usr/bin/env dksh
+# Doom in a window: the same game as doom.dksh, shown by SDL2 through `ffi`.
+#     dksh examples/doom/doom-ffi.dksh [options] [DOOM.WAD]
+#
+# The terminal version can only see a key being pressed, so a held key moves in
+# bursts. A window gets "down" and "up" for every key, so here a key held is a
+# key held. SDL2 is a C library; dksh calls it through the dksh-ffi helper (see
+# docs/ffi.md), which is the point of this example: a window, a texture and
+# keyboard events from a library dksh itself has no code for.
+#
+# It needs libSDL2 and the dksh-ffi helper beside dksh.
+import "./wad" as wad
+import "./game" as game
+import "./session" as session
+import "./sound" as sound
+
+const opts = cli.parse({
+	map: {default: "", help: "the map to enter (E1M1, MAP01, ...); the first one by default"},
+	width: {default: 240, help: "the picture's width in pixels (the window shows it larger); its height is three quarters of that"},
+	scale: {default: 3, help: "how many window pixels one picture pixel gets"},
+	sound: {default: "", help: "the program that plays sounds; \"off\" for none"},
+	selftest: {default: false, help: "open a window with SDL's dummy video driver, draw one frame, read the pixels back and check them, then exit"},
+}, {about: "Doom in an SDL2 window, through ffi.\n\nKeys (held keys work): w s or up down move, a d or left right turn, q e step sideways, shift runs,\nspace opens doors and switches, f fires, Esc quits."})
+
+# SDL's constants
+const INIT_VIDEO = 0x20
+const WINDOWPOS_CENTERED = 0x2FFF0000
+const WINDOW_SHOWN = 4
+const RENDERER_SOFTWARE = 1
+const RENDERER_ACCELERATED_VSYNC = 6
+const PIXEL_ABGR8888 = 376840196         # bytes R, G, B, A in memory: what gfx.bytes gives
+const TEXTURE_STREAMING = 1
+const EVENT_QUIT = 0x100
+const KEY_DOWN = 0x300
+const KEY_UP = 0x301
+
+# Scancodes, and what each does while held.
+const HELD = {
+	"26": "forward", "82": "forward", "22": "back", "81": "back", "4": "left", "80": "left",
+	"7": "right", "79": "right", "20": "strafeleft", "8": "straferight",
+}
+
+const wadFile = wad.find(len(opts.args) > 0 ? opts.args[0] : "")
+if (opts.selftest) {
+	env.SDL_VIDEODRIVER = "dummy"
+} else if (env.SDL_VIDEODRIVER == null && env.DISPLAY == null && env.WAYLAND_DISPLAY == null) {
+	printErr("doom-ffi opens a window, and there is no window system here (no DISPLAY or WAYLAND_DISPLAY).\n")
+	printErr("In a terminal, play with doom.dksh, which draws in the terminal itself. On a bare Linux\n")
+	printErr("console SDL can draw straight to the screen: SDL_VIDEODRIVER=kmsdrm dksh doom-ffi.dksh\n")
+	printErr("(it needs access to the DRM device, and not another program using the screen).\n")
+	exit(2)
+}
+const g = session.open(wadFile, opts.map, opts.width, "")
+const buf = session.picture()
+const size = session.size()
+const scale = opts.selftest ? 1 : opts.scale       # the self-test reads the window back, so it is the picture's own size
+
+const sdl = ffi.open("libSDL2-2.0.so.0")
+const init = ffi.fn(sdl, "SDL_Init", "i32", ["u32"])
+const getError = ffi.fn(sdl, "SDL_GetError", "cstr", [])
+const createWindow = ffi.fn(sdl, "SDL_CreateWindow", "ptr", ["cstr", "i32", "i32", "i32", "i32", "u32"])
+const createRenderer = ffi.fn(sdl, "SDL_CreateRenderer", "ptr", ["ptr", "i32", "u32"])
+const createTexture = ffi.fn(sdl, "SDL_CreateTexture", "ptr", ["ptr", "u32", "i32", "i32", "i32"])
+const updateTexture = ffi.fn(sdl, "SDL_UpdateTexture", "i32", ["ptr", "ptr", "ptr", "i32"])
+const renderCopy = ffi.fn(sdl, "SDL_RenderCopy", "i32", ["ptr", "ptr", "ptr", "ptr"])
+const present = ffi.fn(sdl, "SDL_RenderPresent", "void", ["ptr"])
+const readPixels = ffi.fn(sdl, "SDL_RenderReadPixels", "i32", ["ptr", "ptr", "u32", "ptr", "i32"])
+const pollEvent = ffi.fn(sdl, "SDL_PollEvent", "i32", ["ptr"])
+const setTitle = ffi.fn(sdl, "SDL_SetWindowTitle", "void", ["ptr", "cstr"])
+const quitSdl = ffi.fn(sdl, "SDL_Quit", "void", [])
+
+fn check(what, result) {
+	if (result == 0) { error("${what} failed: ${getError()}") }
+	return result
+}
+
+if (init(INIT_VIDEO) != 0) { error("SDL_Init failed: ${getError()}") }
+const window = check("SDL_CreateWindow", createWindow("Doom (dksh)", WINDOWPOS_CENTERED, WINDOWPOS_CENTERED, size[0] * scale, size[1] * scale, WINDOW_SHOWN))
+const renderer = check("SDL_CreateRenderer", createRenderer(window, -1, opts.selftest ? RENDERER_SOFTWARE : RENDERER_ACCELERATED_VSYNC))
+const texture = check("SDL_CreateTexture", createTexture(renderer, PIXEL_ABGR8888, TEXTURE_STREAMING, size[0], size[1]))
+const pixels = ffi.alloc(size[0] * size[1] * 4)
+const event = ffi.alloc(64)
+
+# The picture goes to the window: its bytes into the helper's memory, into the texture, onto the screen.
+fn show() {
+	ffi.write(pixels, gfx.bytes(buf))
+	updateTexture(texture, 0, pixels, size[0] * 4)
+	renderCopy(renderer, texture, 0, 0)
+	present(renderer)
+}
+
+var quit = false
+
+# Take every event SDL has: the window closing, keys going down and up.
+fn handleEvents() {
+	while (pollEvent(event) != 0) {
+		var e = bytes.unpack("<IIIBBxxi", ffi.read(event, 20))     # type, time, window, state, repeat, scancode
+		if (e[0] == EVENT_QUIT) { quit = true }
+		if (e[0] != KEY_DOWN && e[0] != KEY_UP) { continue }
+		var down = e[0] == KEY_DOWN
+		var code = e[5]
+		if (code == 41 && down) { quit = true }
+		if (e[4] != 0) { continue }                                  # a repeat of a key already down
+		if (str(code) in HELD) { game.hold(g, HELD[str(code)], down) }
+		if (code == 225 || code == 229) { g.run = down }
+		if (down && code == 44) { game.use(g) }
+		if (down && code == 9) { game.fire(g, session.pics) }
+	}
+}
+
+if (opts.selftest) {
+	session.draw()
+	show()
+	var back = ffi.alloc(size[0] * size[1] * 4)
+	readPixels(renderer, 0, PIXEL_ABGR8888, back, size[0] * 4)
+	var same = ffi.read(back, size[0] * size[1] * 4) == gfx.bytes(buf)
+	print("SDL window ${size[0] * scale}x${size[1] * scale}: the ${size[0]}x${size[1]} picture sent through ffi and read back: ${same ? "identical" : "DIFFERENT"}\n")
+	ffi.free(back)
+	# keys: a pushed "w goes down" moves the player until "w goes up"
+	var pushEvent = ffi.fn(sdl, "SDL_PushEvent", "i32", ["ptr"])
+	fn key(type, code) {
+		ffi.write(event, bytes.pack("<IIIBBxxi", [type, 0, 0, type == KEY_DOWN ? 1 : 0, 0, code]) + bytes.pack("<36x", []))
+		pushEvent(event)
+		handleEvents()
+	}
+	var x0 = g.x
+	var y0 = g.y
+	key(KEY_DOWN, 26)
+	game.tick(g, 0.2, session.pics)
+	var moving = math.abs(g.x - x0) + math.abs(g.y - y0) > 20.0
+	key(KEY_UP, 26)
+	var x1 = g.x
+	var y1 = g.y
+	game.tick(g, 0.2, session.pics)
+	var stopped = g.x == x1 && g.y == y1
+	print("key down moved the player: ${moving}; key up stopped it: ${stopped}\n")
+	same = same && moving && stopped
+	ffi.free(pixels)
+	ffi.free(event)
+	quitSdl()
+	ffi.close()
+	exit(same ? 0 : 1)
+}
+
+const soundOn = sound.start(wadFile, opts.sound)
+var last = time.now()
+var titleAt = 0.0
+while (!quit && !g.exited) {
+	handleEvents()
+	var dt = math.min(0.1, time.since(last))
+	last = time.now()
+	game.tick(g, dt, session.pics)
+	for (name in session.sounds()) { sound.play(name) }
+	session.draw()
+	show()
+	titleAt -= dt
+	if (titleAt <= 0.0) {
+		setTitle(window, "Doom (dksh)  ${session.status()}  ${(1.0 / math.max(0.001, dt)):.0f} fps")
+		titleAt = 0.5
+	}
+}
+sound.stop()
+ffi.free(pixels)
+ffi.free(event)
+quitSdl()
+ffi.close()
+print("${session.map()}: ${g.kills} kills, ${g.items} items, ${g.shots} shots${g.exited ? ", level complete" : ""}\n")

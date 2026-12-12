@@ -1,0 +1,124 @@
+#!/usr/bin/env dksh
+# Doom, in dksh. Run it as
+#     dksh examples/doom/doom.dksh [options] [DOOM.WAD]
+#
+# Everything is dksh: the WAD is read and parsed here (wad.dksh, level.dksh,
+# textures.dksh), the picture is drawn by a software renderer that walks the
+# map's BSP tree (render.dksh), and the player, doors and items are in
+# game.dksh. It needs a Doom WAD you own; it is read where it is, never copied,
+# and found by itself in the Steam folders and the usual game directories.
+#
+# It is far slower than the real game and has no sound and no monsters that
+# move or bite: it is a walk through the real levels with the real pictures.
+import "./wad" as wad
+import "./game" as game
+import "./session" as session
+import "./sound" as sound
+
+const opts = cli.parse({
+	map: {default: "", help: "the map to enter (E1M1, MAP01, ...); the first one by default"},
+	width: {default: 240, help: "the picture's width in pixels; its height is three quarters of that (160 is fast, 320 is Doom's own size)"},
+	shot: {default: "", help: "write one picture to this file (a PAM image) and exit, instead of playing"},
+	keys: {default: "", help: "play these keys without a terminal, a tenth of a second each, then draw (see below)"},
+	at: {default: "", help: "start at X,Y,ANGLE (map units, degrees) instead of the player start"},
+	bench: {default: 0, help: "draw this many frames while turning, print how long they took, and exit"},
+	list: {default: false, help: "list the maps in the WAD and exit"},
+	sound: {default: "", help: "the program that plays sounds (aplay, paplay, pw-play); \"off\" for none; found by itself by default"},
+}, {about: "Doom, written in dksh.\n\nKeys: w s or up down move, a d or left right turn, q e step sideways, space opens\ndoors and switches, f fires, r toggles running, Esc quits.\n\nWith --keys, each character is a key held for a tenth of a second: w s a d q e as above,\nspace uses, f fires, r toggles running, and . waits."})
+
+# ------------------------------------------------------------ loading
+
+const wadFile = wad.find(len(opts.args) > 0 ? opts.args[0] : "")
+if (opts.list) {
+	for (m in wad.maps(wad.open(wadFile))) { print("${m}\n") }
+	exit(0)
+}
+const g = session.open(wadFile, opts.map, opts.width, opts.at)
+const buf = session.picture()
+const mapName = session.map()
+const pics = session.pics
+
+const HOLD = 0.17
+
+fn key(k) {
+	if (k == "w" || k == "up") { game.press(g, "forward", HOLD) }
+	if (k == "s" || k == "down") { game.press(g, "back", HOLD) }
+	if (k == "a" || k == "left") { game.press(g, "left", HOLD) }
+	if (k == "d" || k == "right") { game.press(g, "right", HOLD) }
+	if (k == "q") { game.press(g, "strafeleft", HOLD) }
+	if (k == "e") { game.press(g, "straferight", HOLD) }
+	if (k == " ") { game.use(g) }
+	if (k == "f" || k == "enter") { game.fire(g, pics) }
+	if (k == "r") { g.run = !g.run }
+}
+
+if (opts.keys != "" || opts.shot != "") {
+	for (i in 0..len(opts.keys)) {
+		var k = slice(opts.keys, i, 1)
+		if (k == ".") {
+			game.tick(g, 0.1, pics)
+		} else {
+			if (k == "w" || k == "s" || k == "a" || k == "d" || k == "q" || k == "e") {
+				key(k)
+				game.press(g, k == "w" ? "forward" : (k == "s" ? "back" : (k == "a" ? "left" : (k == "d" ? "right" : (k == "q" ? "strafeleft" : "straferight")))), 0.1)
+			} else { key(k) }
+			game.tick(g, 0.1, pics)
+		}
+	}
+	session.draw()
+	if (opts.shot != "") { session.writePicture(opts.shot) }
+	print("at ${int(g.x)},${int(g.y)} facing ${int(g.angle * 180.0 / math.pi) % 360} in sector ${g.sector}; health ${g.health} ammo ${g.ammo} kills ${g.kills}${g.message != "" ? "; " + g.message : ""}\n")
+	exit(0)
+}
+
+if (opts.bench > 0) {
+	var t0 = time.now()
+	for (i in 0..opts.bench) {
+		g.angle += 0.1
+		session.draw()
+	}
+	var secs = time.since(t0)
+	print("${opts.bench} frames in ${secs:.2f} s: ${opts.bench / secs:.1f} a second at ${opts.width} wide\n")
+	exit(0)
+}
+
+if (!term.isTerminal()) {
+	printErr("doom needs a terminal to play in; --shot FILE draws one picture, --bench N times the drawing\n")
+	exit(2)
+}
+
+# ------------------------------------------------------------ playing
+
+var quit = false
+const soundOn = sound.start(wad.open(wadFile), opts.sound)
+term.screen(fn() {
+	term.cursor(false)
+	term.clear()
+	var last = time.now()
+	while (!quit && !g.exited) {
+		while (true) {
+			var k = term.readKey(0, {ctrlC: true})
+			if (k == null) { break }
+			if (k == "escape" || k == "ctrl-c" || k == "eof") {
+				quit = true
+				break
+			}
+			if (k == "resize") { term.clear() }
+			key(k)
+		}
+		var now = time.now()
+		var dt = math.min(0.1, time.since(last))
+		last = now
+		game.tick(g, dt, pics)
+		for (name in session.sounds()) { sound.play(name) }
+		session.draw()
+		var size = term.size()
+		var cells = math.min(size.columns, int((size.rows - 2) * 2.6))
+		term.moveTo(1, 1)
+		gfx.show(buf, {width: cells})
+		term.moveTo(1, size.rows)
+		term.write("${session.status()}   ${(1.0 / math.max(0.001, dt)):.0f} fps   ")
+	}
+})
+sound.stop()
+print("${mapName}: ${g.kills} kills, ${g.items} items, ${g.shots} shots${g.exited ? ", level complete" : ""}\n")

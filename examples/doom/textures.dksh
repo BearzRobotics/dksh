@@ -1,0 +1,148 @@
+# textures.dksh - the palette, the light tables, wall textures, flats and sprites.
+#
+# A wall texture is made of patches. Each patch is a picture stored by columns:
+# a column is a list of "posts" (top, length, pixels). A texture is built here
+# once, the first time a wall asks for it, as one byte string per column, so the
+# renderer reads a pixel with a single bytes.get.
+import "./wad" as wad
+
+pub class Set {
+	var w = null
+	var palette = []            # 256 colors, 0xRRGGBB
+	var colormap = ""           # 34 light tables of 256 palette indexes
+	var luts = {}               # light table number -> 256 colors
+	var defs = {}               # texture name -> {w, h, patches}
+	var pnames = []
+	var made = {}               # texture name -> {w, h, cols}
+	var flats = {}              # flat name -> entry number
+	var flatData = {}           # flat name -> 4096 bytes
+	var flatColor = {}          # flat name -> average color
+	var patches = {}            # patch name -> decoded patch
+}
+
+pub fn load(w) {
+	var s = Set()
+	s.w = w
+	var pal = bytes.toInts(wad.lump(w, "PLAYPAL"), 0, 768)
+	for (i in 0..256) { push(s.palette, (pal[i * 3] << 16) | (pal[i * 3 + 1] << 8) | pal[i * 3 + 2]) }
+	s.colormap = wad.lump(w, "COLORMAP")
+	var pn = wad.lump(w, "PNAMES")
+	var count = bytes.unpack("<i", pn)[0]
+	for (i in 0..count) { push(s.pnames, upper(bytes.unpack("<8z", pn, 4 + i * 8)[0])) }
+	for (lumpName in ["TEXTURE1", "TEXTURE2"]) {
+		if (wad.has(w, lumpName)) { readDefs(s, wad.lump(w, lumpName)) }
+	}
+	s.flats = wad.between(w, "F_START", "F_END")
+	return s
+}
+
+fn readDefs(s, t) {
+	var n = bytes.unpack("<i", t)[0]
+	var offsets = bytes.unpack("<${n}i", t, 4)
+	for (i in 0..n) {
+		var o = offsets[i]
+		var head = bytes.unpack("<8zihhih", t, o)         # name, masked, width, height, (columndirectory), patch count
+		var patches = []
+		for (k in 0..head[5]) {
+			var p = bytes.unpack("<hhhhh", t, o + 22 + k * 10)
+			push(patches, {x: p[0], y: p[1], name: s.pnames[p[2]]})
+		}
+		s.defs[upper(head[0])] = {w: head[2], h: head[3], patches: patches}
+	}
+}
+
+# A light table as 256 colors. Table 0 is full bright, 31 nearly black.
+pub fn lut(s, n) {
+	if (n in s.luts) { return s.luts[n] }
+	var out = []
+	var idx = bytes.toInts(s.colormap, n * 256, 256)
+	for (i in 0..256) { push(out, s.palette[idx[i]]) }
+	s.luts[n] = out
+	return out
+}
+
+# A patch picture, decoded: {w, h, left, top, cols: [[ [top, bytes], ...], ...]}
+pub fn patch(s, name) {
+	if (name in s.patches) { return s.patches[name] }
+	var d = wad.lump(s.w, name)
+	var head = bytes.unpack("<hhhh", d)
+	var width = head[0]
+	var offs = bytes.unpack("<${width}i", d, 8)
+	var cols = []
+	for (x in 0..width) {
+		var posts = []
+		var at = offs[x]
+		while (true) {
+			var top = bytes.get(d, at)
+			if (top == 255) { break }
+			var length = bytes.get(d, at + 1)
+			push(posts, [top, bytes.slice(d, at + 3, length)])
+			at += length + 4
+		}
+		push(cols, posts)
+	}
+	var p = {w: width, h: head[1], left: head[2], top: head[3], cols: cols}
+	s.patches[name] = p
+	return p
+}
+
+# A wall texture as {w, h, cols}: one byte string of h palette indexes per column.
+pub fn texture(s, name) {
+	if (name == "-" || name == "") { return null }
+	name = upper(name)
+	if (name in s.made) { return s.made[name] }
+	if (!(name in s.defs)) { return null }
+	var d = s.defs[name]
+	var cols = []
+	for (x in 0..d.w) {
+		var col = []
+		for (y in 0..d.h) { push(col, 0) }
+		for (pt in d.patches) {
+			var p = patch(s, pt.name)
+			var px = x - pt.x
+			if (px < 0 || px >= p.w) { continue }
+			for (post in p.cols[px]) {
+				var top = pt.y + post[0]
+				var ints = bytes.toInts(post[1], 0, bytes.len(post[1]))
+				for (j in 0..len(ints)) {
+					var y = top + j
+					if (y >= 0 && y < d.h) { col[y] = ints[j] }
+				}
+			}
+		}
+		push(cols, bytes.fromInts(col))
+	}
+	var t = {w: d.w, h: d.h, cols: cols}
+	s.made[name] = t
+	return t
+}
+
+# A flat: 64 x 64 palette indexes, row by row.
+pub fn flat(s, name) {
+	if (name in s.flatData) { return s.flatData[name] }
+	if (!(name in s.flats)) { return null }
+	var d = wad.lump(s.w, s.flats[name])
+	s.flatData[name] = d
+	return d
+}
+
+# The color a flat looks like from a distance.
+pub fn average(s, name) {
+	if (name in s.flatColor) { return s.flatColor[name] }
+	var d = flat(s, name)
+	if (d == null) { return 0x404040 }
+	var r = 0
+	var g = 0
+	var b = 0
+	var n = 0
+	for (i in 0..256) {
+		var c = s.palette[bytes.get(d, i * 16 + 3)]
+		r += (c >> 16) & 255
+		g += (c >> 8) & 255
+		b += c & 255
+		n += 1
+	}
+	var out = ((r / n) << 16) | ((g / n) << 8) | (b / n)
+	s.flatColor[name] = out
+	return out
+}

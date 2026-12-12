@@ -1,0 +1,424 @@
+# game.dksh - the player and the world around it: moving, doors, items, shooting.
+#
+# The renderer only draws. Everything that changes is here: the player's place,
+# the doors (a door is a sector whose ceiling moves), the things on the floor
+# and the monsters that can be shot. A step of time is `tick(g, dt)`.
+import "./level" as level
+import "./render" as render
+import "./things" as things
+
+const RADIUS = 16.0             # how fat the player is
+const STEP = 24.0               # the highest step the player walks up
+const HEIGHT = 56.0             # the lowest ceiling the player fits under
+const WALK = 190.0              # map units a second
+const TURN = 110.0              # degrees a second
+const DOOR_SPEED = 70.0
+const DOOR_WAIT = 4.0
+
+pub class Door {
+	var sector = 0
+	var state = "opening"       # opening, open, closing
+	var target = 0.0
+	var wait = 0.0
+	var stay = false
+}
+
+pub class Game {
+	var L = null
+	var x = 0.0
+	var y = 0.0
+	var angle = 0.0             # radians, counterclockwise from east
+	var floor = 0
+	var sector = 0
+	var health = 100
+	var armor = 0
+	var ammo = 50
+	var keys = []
+	var kills = 0
+	var items = 0
+	var shots = 0
+	var message = ""
+	var messageTime = 0.0
+	var exited = false
+	var run = false
+	var act = {}                # action -> seconds it still has to run
+	var doors = []
+	var events = []             # sounds to play, by lump name, taken by whoever plays them
+	var sprites = []            # [x, y, sector, picture, kind, type, health, gone]
+	var names = {}              # sprite lump names
+	var flash = 0.0             # the pistol's firing animation
+	var bob = 0.0
+	var moved = 0.0
+}
+
+pub fn start(L, spritePics) {
+	var g = Game()
+	g.L = L
+	for (i in 0..len(L.thType)) {
+		if (L.thType[i] == 1) {
+			g.x = L.thX[i] + 0.0
+			g.y = L.thY[i] + 0.0
+			g.angle = L.thAngle[i] * math.pi / 180.0
+		}
+	}
+	g.sector = level.sectorAt(L, int(g.x), int(g.y))
+	g.floor = L.secFloor[g.sector]
+	return g
+}
+
+fn health(type) {
+	if (type == 3004) { return 20 }
+	if (type == 9) { return 30 }
+	if (type == 3001) { return 60 }
+	if (type == 3002 || type == 58) { return 150 }
+	if (type == 3006) { return 100 }
+	if (type == 3005) { return 400 }
+	return 1000
+}
+
+pub fn event(g, name) { push(g.events, name) }
+
+pub fn say(g, text) {
+	g.message = text
+	g.messageTime = 3.0
+}
+
+# ----------------------------------------------------------- collision
+
+# The squared distance from (px, py) to the segment (ax, ay)-(bx, by).
+fn segDist2(px, py, ax, ay, bx, by) {
+	var dx = bx - ax
+	var dy = by - ay
+	var len2 = dx * dx + dy * dy
+	var t = 0.0
+	if (len2 > 0.0) { t = ((px - ax) * dx + (py - ay) * dy) / len2 }
+	if (t < 0.0) { t = 0.0 }
+	if (t > 1.0) { t = 1.0 }
+	var cx = ax + t * dx - px
+	var cy = ay + t * dy - py
+	return cx * cx + cy * cy
+}
+
+# Can the player stand at (nx, ny)?
+fn fits(g, nx, ny) {
+	var L = g.L
+	var r2 = RADIUS * RADIUS
+	for (i in 0..len(L.ldV1)) {
+		var a = L.ldV1[i]
+		var b = L.ldV2[i]
+		var ax = L.vx[a]
+		var ay = L.vy[a]
+		var bx = L.vx[b]
+		var by = L.vy[b]
+		if (nx + RADIUS < math.min(ax, bx) || nx - RADIUS > math.max(ax, bx)) { continue }
+		if (ny + RADIUS < math.min(ay, by) || ny - RADIUS > math.max(ay, by)) { continue }
+		if (segDist2(nx, ny, ax, ay, bx, by) >= r2) { continue }
+		var back = L.ldBack[i]
+		if (back < 0 || (L.ldFlags[i] & 1) != 0) { return false }
+		var fs = L.sdSector[L.ldFront[i]]
+		var bs = L.sdSector[back]
+		var floorTop = math.max(L.secFloor[fs], L.secFloor[bs])
+		var ceilLow = math.min(L.secCeil[fs], L.secCeil[bs])
+		if (ceilLow - floorTop < HEIGHT) { return false }
+		if (floorTop - g.floor > STEP) { return false }
+	}
+	for (sp in g.sprites) {
+		if (sp[4] != "obstacle" || sp[7]) { continue }
+		var dx = sp[0] - nx
+		var dy = sp[1] - ny
+		if (dx * dx + dy * dy < 30.0 * 30.0) { return false }
+	}
+	return true
+}
+
+fn move(g, dx, dy) {
+	if (fits(g, g.x + dx, g.y + dy)) {
+		g.x += dx
+		g.y += dy
+	} else if (fits(g, g.x + dx, g.y)) {
+		g.x += dx
+	} else if (fits(g, g.x, g.y + dy)) {
+		g.y += dy
+	}
+}
+
+# ----------------------------------------------------------- doors
+
+fn lowestNeighborCeiling(L, sec) {
+	var low = 32000
+	for (i in 0..len(L.ldV1)) {
+		if (L.ldBack[i] < 0) { continue }
+		var fs = L.sdSector[L.ldFront[i]]
+		var bs = L.sdSector[L.ldBack[i]]
+		if (fs == sec && L.secCeil[bs] < low) { low = L.secCeil[bs] }
+		if (bs == sec && L.secCeil[fs] < low) { low = L.secCeil[fs] }
+	}
+	return low - 4.0
+}
+
+fn doorFor(g, sec) {
+	for (d in g.doors) {
+		if (d.sector == sec) { return d }
+	}
+	return null
+}
+
+# The line (if any) that the player is facing within `reach` units.
+fn faced(g, reach) {
+	var L = g.L
+	var ex = g.x + math.cos(g.angle) * reach
+	var ey = g.y + math.sin(g.angle) * reach
+	var best = -1
+	var bestT = 2.0
+	for (i in 0..len(L.ldV1)) {
+		var a = L.ldV1[i]
+		var b = L.ldV2[i]
+		var ax = L.vx[a] + 0.0
+		var ay = L.vy[a] + 0.0
+		var bx = L.vx[b] + 0.0
+		var by = L.vy[b] + 0.0
+		var rx = ex - g.x
+		var ry = ey - g.y
+		var sx = bx - ax
+		var sy = by - ay
+		var den = rx * sy - ry * sx
+		if (den == 0.0) { continue }
+		var t = ((ax - g.x) * sy - (ay - g.y) * sx) / den
+		var u = ((ax - g.x) * ry - (ay - g.y) * rx) / den
+		if (t >= 0.0 && t <= 1.0 && u >= 0.0 && u <= 1.0 && t < bestT) {
+			bestT = t
+			best = i
+		}
+	}
+	return best
+}
+
+pub fn use(g) {
+	var L = g.L
+	var i = faced(g, 64.0)
+	if (i < 0) { return }
+	var special = L.ldSpecial[i]
+	if (special == 11 || special == 51) {
+		g.exited = true
+		event(g, "DSSWTCHN")
+		say(g, "level complete")
+		return
+	}
+	var isDoor = special == 1 || special == 26 || special == 27 || special == 28 || (special >= 31 && special <= 34) || special == 117 || special == 118
+	if (!isDoor) {
+		if (L.ldBack[i] < 0) { event(g, "DSNOWAY") }
+		return
+	}
+	if (L.ldBack[i] < 0) { return }
+	var a = L.vx[L.ldV1[i]]
+	var b = L.vx[L.ldV2[i]]
+	# the door sector is the one on the far side of the line from the player
+	var cross = (L.vx[L.ldV2[i]] - L.vx[L.ldV1[i]]) * (g.y - L.vy[L.ldV1[i]]) - (L.vy[L.ldV2[i]] - L.vy[L.ldV1[i]]) * (g.x - L.vx[L.ldV1[i]])
+	var sec = cross < 0.0 ? L.sdSector[L.ldBack[i]] : L.sdSector[L.ldFront[i]]
+	var d = doorFor(g, sec)
+	if (d != null) {
+		if (d.state == "open" || d.state == "opening") {
+			d.state = "closing"
+			event(g, "DSDORCLS")
+		} else {
+			d.state = "opening"
+			event(g, "DSDOROPN")
+		}
+		return
+	}
+	d = Door()
+	d.sector = sec
+	d.target = lowestNeighborCeiling(L, sec)
+	d.stay = special >= 31 && special <= 34
+	push(g.doors, d)
+	event(g, "DSDOROPN")
+}
+
+fn updateDoors(g, dt) {
+	var L = g.L
+	for (d in g.doors) {
+		var c = L.secCeil[d.sector] + 0.0
+		if (d.state == "opening") {
+			c += DOOR_SPEED * dt
+			if (c >= d.target) {
+				c = d.target
+				d.state = "open"
+				d.wait = DOOR_WAIT
+			}
+		} else if (d.state == "open" && !d.stay) {
+			d.wait -= dt
+			if (d.wait <= 0.0) {
+				d.state = "closing"
+				event(g, "DSDORCLS")
+			}
+		} else if (d.state == "closing") {
+			c -= DOOR_SPEED * dt
+			if (c <= L.secFloor[d.sector]) {
+				c = L.secFloor[d.sector] + 0.0
+				d.state = "closed"
+			}
+		}
+		L.secCeil[d.sector] = c
+	}
+}
+
+# ----------------------------------------------------------- things
+
+fn pickUp(g, sp) {
+	var type = sp[5]
+	var kind = sp[4]
+	var took = false
+	if (kind == "health") {
+		if (type == 2014 || type == 2013 || type == 83) {
+			g.health = math.min(200, g.health + (type == 2014 ? 1 : 100))
+			took = true
+		} else if (g.health < 100) {
+			g.health = math.min(100, g.health + (type == 2011 ? 10 : 25))
+			took = true
+		}
+		if (took) { say(g, "picked up health") }
+	} else if (kind == "armor") {
+		var add = type == 2015 ? 1 : (type == 2018 ? 100 : 200)
+		if (g.armor < add || type == 2015) {
+			g.armor = math.min(200, type == 2015 ? g.armor + 1 : add)
+			took = true
+			say(g, "picked up armor")
+		}
+	} else if (kind == "ammo" || kind == "weapon") {
+		g.ammo = math.min(200, g.ammo + (type == 2007 ? 10 : (type == 2048 ? 50 : 20)))
+		took = true
+		say(g, "picked up ammo")
+	} else if (kind == "key" || kind == "power") {
+		took = true
+		say(g, "picked up an item")
+	}
+	if (took) {
+		sp[7] = true
+		g.items += 1
+		event(g, kind == "weapon" ? "DSWPNUP" : "DSITEMUP")
+	}
+}
+
+fn deadFrame(prefix) {
+	if (prefix == "POSS" || prefix == "SPOS" || prefix == "HEAD") { return "L" }
+	if (prefix == "TROO") { return "M" }
+	if (prefix == "SARG") { return "N" }
+	if (prefix == "SKUL") { return "K" }
+	return "A"
+}
+
+# Is there a wall between two points that the shot cannot pass?
+fn sightBlocked(g, x1, y1, x2, y2) {
+	var L = g.L
+	for (i in 0..len(L.ldV1)) {
+		var a = L.ldV1[i]
+		var b = L.ldV2[i]
+		var ax = L.vx[a] + 0.0
+		var ay = L.vy[a] + 0.0
+		var sx = L.vx[b] - ax
+		var sy = L.vy[b] - ay
+		var rx = x2 - x1
+		var ry = y2 - y1
+		var den = rx * sy - ry * sx
+		if (den == 0.0) { continue }
+		var t = ((ax - x1) * sy - (ay - y1) * sx) / den
+		var u = ((ax - x1) * ry - (ay - y1) * rx) / den
+		if (t < 0.0 || t > 1.0 || u < 0.0 || u > 1.0) { continue }
+		if (L.ldBack[i] < 0) { return true }
+		var fs = L.sdSector[L.ldFront[i]]
+		var bs = L.sdSector[L.ldBack[i]]
+		if (math.min(L.secCeil[fs], L.secCeil[bs]) - math.max(L.secFloor[fs], L.secFloor[bs]) < 8) { return true }
+	}
+	return false
+}
+
+pub fn fire(g, pics) {
+	if (g.ammo <= 0 || g.flash > 0.0) { return }
+	g.ammo -= 1
+	g.shots += 1
+	event(g, "DSPISTOL")
+	g.flash = 0.45
+	var c = math.cos(g.angle)
+	var s = math.sin(g.angle)
+	var best = null
+	var bestZ = 1.0e9
+	for (sp in g.sprites) {
+		if (sp[4] != "monster" || sp[7]) { continue }
+		var dx = sp[0] - g.x
+		var dy = sp[1] - g.y
+		var z = dx * c + dy * s
+		var r = dx * s - dy * c
+		if (z < 0.0 || z > 2000.0 || r > 24.0 || r < -24.0) { continue }
+		if (z < bestZ && !sightBlocked(g, g.x, g.y, sp[0], sp[1])) {
+			best = sp
+			bestZ = z
+		}
+	}
+	if (best != null) {
+		best[6] -= 5 * (1 + math.random(3))
+		if (best[6] <= 0) {
+			var e = things.TABLE[str(best[5])]
+			var n = things.spriteName(g.names, e[0], deadFrame(e[0]))
+			best[4] = "decoration"
+			if (n == null) { best[7] = true } else { best[3] = pics(n) }
+			g.kills += 1
+			event(g, "DSPODTH1")
+			say(g, "killed a monster")
+		}
+	}
+}
+
+# ----------------------------------------------------------- time
+
+# Hold an action down until it is released: a window reports keys going down and up.
+pub fn hold(g, action, on) {
+	g.act[action] = on ? 1.0e9 : 0.0
+}
+
+pub fn press(g, action, seconds) {
+	g.act[action] = seconds
+}
+
+pub fn tick(g, dt, pics) {
+	var L = g.L
+	var speed = g.run ? 1.9 : 1.0
+	var c = math.cos(g.angle)
+	var s = math.sin(g.angle)
+	var fwd = 0.0
+	var side = 0.0
+	for (name in g.act) {
+		var left = g.act[name]
+		if (left <= 0.0) { continue }
+		var d = math.min(dt, left)
+		g.act[name] = left - d
+		if (name == "forward") { fwd += d }
+		if (name == "back") { fwd -= d }
+		if (name == "left") { g.angle += TURN * speed * d * math.pi / 180.0 }
+		if (name == "right") { g.angle -= TURN * speed * d * math.pi / 180.0 }
+		if (name == "strafeleft") { side -= d }
+		if (name == "straferight") { side += d }
+	}
+	if (fwd != 0.0 || side != 0.0) {
+		c = math.cos(g.angle)
+		s = math.sin(g.angle)
+		var before = g.x + g.y
+		move(g, (c * fwd + s * side) * WALK * speed, (s * fwd - c * side) * WALK * speed)
+		g.bob += dt * 9.0 * speed
+		g.moved = 0.3
+	} else if (g.moved > 0.0) {
+		g.moved -= dt
+	}
+	updateDoors(g, dt)
+	g.sector = level.sectorAt(L, int(g.x), int(g.y))
+	g.floor = L.secFloor[g.sector]
+	for (sp in g.sprites) {
+		if (sp[7]) { continue }
+		if (sp[4] == "health" || sp[4] == "armor" || sp[4] == "ammo" || sp[4] == "weapon" || sp[4] == "key" || sp[4] == "power") {
+			var dx = sp[0] - g.x
+			var dy = sp[1] - g.y
+			if (dx * dx + dy * dy < 28.0 * 28.0) { pickUp(g, sp) }
+		}
+	}
+	if (g.flash > 0.0) { g.flash -= dt }
+	if (g.messageTime > 0.0) { g.messageTime -= dt }
+}

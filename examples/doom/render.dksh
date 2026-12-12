@@ -1,0 +1,510 @@
+# render.dksh - the software renderer: the BSP tree drawn front to back.
+#
+# The map is a binary tree of lines. Walking it from the player's side first
+# visits the walls nearest to farthest, so each screen column can be filled
+# once and then closed. For every wall (seg) the renderer projects its two ends
+# onto the screen and, per column, draws the wall pieces (a whole wall, or the
+# upper and lower parts above and below an opening) and fills the floor and
+# ceiling that the column shows before the wall.
+import "./level" as level
+import "./textures" as tex
+
+const EYE = 41                  # the eye is this far above the floor
+const NEAR = 1.0
+const ASPECT = 1.2              # Doom's pixels are taller than they are wide
+
+var W = 320
+var H = 240                     # the whole picture
+var VH = 202                    # the 3D view: the picture above the status bar
+var HALF = 160.0
+var CY = 120.0
+var FOCAL = 160.0
+var FOCALY = 192.0
+
+var buf = null
+var L = null
+var T = null
+var open = 0                    # columns not yet closed
+var top = []                    # per column: the first row still open
+var bot = []                    # per column: one past the last row still open
+var closed = []
+var depth = []                  # per column: how far the closing wall is
+var skyCol = []                 # per column: offset into the sky, in sky columns
+var skyTex = null
+var luts = []
+var dirx = []
+var diry = []
+var secFloorFlat = []
+var secCeilFlat = []
+
+# per seg, as numbers
+var sx1 = []
+var sy1 = []
+var sx2 = []
+var sy2 = []
+var slen = []
+var secStart = []               # the dark end of each sector's light range
+var secSky = []
+var secFloorIdx = []            # palette index that stands for each sector's floor
+var secCeilIdx = []
+
+var px = 0.0
+var py = 0.0
+var pz = 0.0
+var cosA = 1.0
+var sinA = 0.0
+var ang = 0.0
+
+pub fn setup(levelData, textures, width) {
+	L = levelData
+	T = textures
+	W = width
+	H = int(width * 0.75)
+	VH = H - int(32 * (W / 320.0) * ASPECT + 0.5)
+	HALF = W / 2.0
+	CY = VH / 2.0
+	FOCAL = W / 2.0
+	FOCALY = FOCAL * ASPECT
+	buf = gfx.buffer(W, H)
+	top = []
+	bot = []
+	closed = []
+	depth = []
+	skyCol = []
+	for (x in 0..W) {
+		push(top, 0)
+		push(bot, VH)
+		push(closed, false)
+		push(depth, 1.0e9)
+		push(dirx, 0.0)
+		push(diry, 0.0)
+		push(skyCol, int(math.atan2(0.0 + HALF - x - 0.5, FOCAL) * 1024.0 / (2.0 * math.pi)))
+	}
+	luts = []
+	for (i in 0..34) { push(luts, null) }
+	for (s in 0..len(L.segV1)) {
+		var a = L.segV1[s]
+		var b = L.segV2[s]
+		push(sx1, L.vx[a] + 0.0)
+		push(sy1, L.vy[a] + 0.0)
+		push(sx2, L.vx[b] + 0.0)
+		push(sy2, L.vy[b] + 0.0)
+		push(slen, math.sqrt((L.vx[b] - L.vx[a]) * (L.vx[b] - L.vx[a]) + (L.vy[b] - L.vy[a]) * (L.vy[b] - L.vy[a])))
+	}
+	for (s in 0..len(L.secFloor)) {
+		push(secStart, (15 - (L.secLight[s] >> 4)) * 4)
+		push(secSky, L.secCeilTex[s] == "F_SKY1")
+		push(secFloorIdx, nearestIndex(tex.average(T, L.secFloorTex[s])))
+		push(secCeilIdx, nearestIndex(tex.average(T, L.secCeilTex[s])))
+		push(secFloorFlat, tex.flat(T, upper(L.secFloorTex[s])))
+		push(secCeilFlat, tex.flat(T, upper(L.secCeilTex[s])))
+	}
+	skyTex = tex.texture(T, "SKY1")
+	return buf
+}
+
+# The palette index whose color is closest to a color.
+fn nearestIndex(c) {
+	var best = 0
+	var bestD = 1.0e12
+	var r = (c >> 16) & 255
+	var g = (c >> 8) & 255
+	var b = c & 255
+	for (i in 0..256) {
+		var p = T.palette[i]
+		var dr = ((p >> 16) & 255) - r
+		var dg = ((p >> 8) & 255) - g
+		var db = (p & 255) - b
+		var d = dr * dr + dg * dg + db * db
+		if (d < bestD) {
+			bestD = d
+			best = i
+		}
+	}
+	return best
+}
+
+fn lutFor(m) {
+	if (luts[m] == null) { luts[m] = tex.lut(T, m) }
+	return luts[m]
+}
+
+# The light table for a sector start and a distance: nearer is brighter.
+fn lightTable(start, z) {
+	var near = int(1280.0 / z)
+	if (near > 23) { near = 23 }
+	var m = start - near
+	if (m < 0) { m = 0 }
+	if (m > 31) { m = 31 }
+	return lutFor(m)
+}
+
+# For a surface `rise` units from the eye: the distance to the surface at each screen row.
+var rowCache = {}
+fn rowTable(rise) {
+	var key = int(rise * 4)
+	if (key in rowCache) { return rowCache[key] }
+	var t = []
+	for (y in 0..VH) {
+		var dy = y + 0.5 - CY
+		if (dy < 0.0) { dy = -dy }
+		if (dy < 0.01) { dy = 0.01 }
+		push(t, rise * FOCALY / dy)
+	}
+	rowCache[key] = t
+	return t
+}
+
+# Floor or ceiling rows [y0, y1) of column x, textured with a flat (64 x 64
+# texels). `rise` is how far the surface is from the eye. Each row is a ring of
+# the same distance around the player, so its light is set per band of rows.
+fn fill(x, y0, y1, rise, flat, idx, start) {
+	var zt = rowTable(rise)
+	var y = y0
+	if (flat == null) {
+		while (y < y1) {
+			var e = y + 12
+			if (e > y1) { e = y1 }
+			gfx.rect(buf, x, y, 1, e - y, lightTable(start, zt[y + (e - y) / 2])[idx])
+			y = e
+		}
+		return
+	}
+	var dx = dirx[x]
+	var dy = diry[x]
+	var ox = px + 131072.0
+	var oy = 131072.0 - py
+	while (y < y1) {
+		var e = y + 8
+		if (e > y1) { e = y1 }
+		var lut = lightTable(start, zt[y + (e - y) / 2])
+		var r = y
+		while (r < e) {
+			var z = zt[r]
+			gfx.rect(buf, x, r, 1, e - r > 1 ? 2 : 1, lut[bytes.get(flat, ((int(oy - z * dy) & 63) << 6) | (int(ox + z * dx) & 63))])
+			r += 2
+		}
+		y = e
+	}
+}
+
+fn sky(x, y0, y1) {
+	if (skyTex == null) {
+		gfx.rect(buf, x, y0, 1, y1 - y0, 0x4060a0)
+		return
+	}
+	var col = skyTex.cols[(skyCol[x] + baseSky) & 255]
+	var lut = lutFor(0)
+	var y = y0
+	while (y < y1) {
+		var row = int(100.0 + (y - CY) / ASPECT * 320.0 / W)
+		if (row < 0) { row = 0 }
+		if (row > 127) { row = 127 }
+		gfx.pixel(buf, x, y, lut[bytes.get(col, row)])
+		y += 1
+	}
+}
+var baseSky = 0
+
+# A wall piece in column x, rows [y0, y1). `v` is the texture row at y0, `dv` the step per row.
+fn wallColumn(x, y0, y1, col, th, v, dv, lut) {
+	var y = y0
+	while (y < y1) {
+		gfx.pixel(buf, x, y, lut[bytes.get(col, int(v) % th)])
+		v += dv
+		y += 1
+	}
+}
+
+fn drawSeg(s) {
+	var dx1 = sx1[s] - px
+	var dy1 = sy1[s] - py
+	var dx2 = sx2[s] - px
+	var dy2 = sy2[s] - py
+	var z1 = dx1 * cosA + dy1 * sinA
+	var z2 = dx2 * cosA + dy2 * sinA
+	if (z1 < NEAR && z2 < NEAR) { return }
+	var r1 = dx1 * sinA - dy1 * cosA
+	var r2 = dx2 * sinA - dy2 * cosA
+	var t1 = 0.0
+	var t2 = 1.0
+	if (z1 < NEAR) {
+		t1 = (NEAR - z1) / (z2 - z1)
+		r1 = r1 + (r2 - r1) * t1
+		z1 = NEAR
+	} else if (z2 < NEAR) {
+		t2 = (NEAR - z1) / (z2 - z1)
+		r2 = r1 + (r2 - r1) * t2
+		z2 = NEAR
+	}
+	var a1 = HALF + r1 * FOCAL / z1
+	var a2 = HALF + r2 * FOCAL / z2
+	if (a1 >= a2) { return }                     # seen from behind
+	var xs = math.ceil(a1 - 0.5)
+	var xe = math.ceil(a2 - 0.5)
+	if (xs < 0) { xs = 0 }
+	if (xe > W) { xe = W }
+	if (xs >= xe) { return }
+
+	var front = L.segFront[s]
+	var back = L.segBack[s]
+	var side = L.segFrontSide[s]
+	var line = L.segLine[s]
+	var flags = L.ldFlags[line]
+	var ff = L.secFloor[front] + 0.0
+	var fc = L.secCeil[front] + 0.0
+	var start = secStart[front]
+	var bf = 0.0
+	var bc = 0.0
+	var solid = back < 0
+	if (!solid) {
+		bf = L.secFloor[back] + 0.0
+		bc = L.secCeil[back] + 0.0
+		if (secSky[front] && secSky[back]) { bc = fc }      # no upper wall under the sky
+	}
+	var floorFlat = secFloorFlat[front]
+	var ceilFlat = secCeilFlat[front]
+	var floorIdx = secFloorIdx[front]
+	var ceilIdx = secCeilIdx[front]
+	var skyHere = secSky[front]
+	var yoff = L.sdY[side] + 0.0
+	var u0 = L.segOffset[s] + L.sdX[side] + 0.0
+	var ulen = slen[s]
+	var uA = u0 + t1 * ulen
+	var uB = u0 + t2 * ulen
+	var inv1 = 1.0 / z1
+	var inv2 = 1.0 / z2
+	var uz1 = uA * inv1
+	var uz2 = uB * inv2
+	var span = a2 - a1
+
+	# the textures this seg may draw
+	var midT = null
+	var upT = null
+	var loT = null
+	var midA = 0.0
+	var upA = 0.0
+	var loA = 0.0
+	if (solid) {
+		midT = tex.texture(T, L.sdMid[side])
+		if (midT != null) { midA = (flags & 16) != 0 ? ff + midT.h : fc }
+	} else {
+		if (bc < fc) {
+			upT = tex.texture(T, L.sdUpper[side])
+			if (upT != null) { upA = (flags & 8) != 0 ? fc : bc + upT.h }
+		}
+		if (bf > ff) {
+			loT = tex.texture(T, L.sdLower[side])
+			if (loT != null) { loA = (flags & 16) != 0 ? fc : bf }
+		}
+	}
+
+	for (x in xs..xe) {
+		if (closed[x]) { continue }
+		var a = (x + 0.5 - a1) / span
+		var invz = inv1 + a * (inv2 - inv1)
+		var z = 1.0 / invz
+		var scale = FOCALY * invz
+		var tp = top[x]
+		var bt = bot[x]
+		var yc = math.floor(CY - (fc - pz) * scale + 0.5)
+		var yf = math.floor(CY - (ff - pz) * scale + 0.5)
+		if (yc < tp) { yc = tp }
+		if (yc > bt) { yc = bt }
+		if (yf < tp) { yf = tp }
+		if (yf > bt) { yf = bt }
+		# the ceiling and the floor of this sector, the rows above and below the wall
+		if (yc > tp) {
+			if (skyHere) { sky(x, tp, yc) } else { fill(x, tp, yc, fc - pz, ceilFlat, ceilIdx, start) }
+		}
+		if (yf < bt) { fill(x, yf, bt, pz - ff, floorFlat, floorIdx, start) }
+		var lut = lightTable(start, z)
+		var u = (uz1 + a * (uz2 - uz1)) * z
+		var inv = z / FOCALY
+		if (solid) {
+			if (yf > yc) {
+				if (midT != null) {
+					var tw = midT.w
+					var ui = int(u) % tw
+					if (ui < 0) { ui += tw }
+					var v = midA - pz - (CY - yc) * inv + yoff
+					v = v - midT.h * math.floor(v / midT.h)
+					wallColumn(x, yc, yf, midT.cols[ui], midT.h, v, inv, lut)
+				} else {
+					gfx.rect(buf, x, yc, 1, yf - yc, lut[96])
+				}
+			}
+			closed[x] = true
+			depth[x] = z
+			open -= 1
+		} else {
+			var ybc = math.floor(CY - (bc - pz) * scale + 0.5)
+			var ybf = math.floor(CY - (bf - pz) * scale + 0.5)
+			if (ybc < yc) { ybc = yc }
+			if (ybc > yf) { ybc = yf }
+			if (ybf > yf) { ybf = yf }
+			if (ybf < yc) { ybf = yc }
+			if (upT != null && ybc > yc) {
+				var tw = upT.w
+				var ui = int(u) % tw
+				if (ui < 0) { ui += tw }
+				var v = upA - pz - (CY - yc) * inv + yoff
+				v = v - upT.h * math.floor(v / upT.h)
+				wallColumn(x, yc, ybc, upT.cols[ui], upT.h, v, inv, lut)
+			} else if (ybc > yc && !skyHere) {
+				gfx.rect(buf, x, yc, 1, ybc - yc, lut[96])
+			}
+			if (loT != null && ybf < yf) {
+				var tw = loT.w
+				var ui = int(u) % tw
+				if (ui < 0) { ui += tw }
+				var v = loA - pz - (CY - ybf) * inv + yoff
+				v = v - loT.h * math.floor(v / loT.h)
+				wallColumn(x, ybf, yf, loT.cols[ui], loT.h, v, inv, lut)
+			} else if (ybf < yf) {
+				gfx.rect(buf, x, ybf, 1, yf - ybf, lut[96])
+			}
+			top[x] = ybc
+			bot[x] = ybf
+			if (ybc >= ybf) {
+				closed[x] = true
+				depth[x] = z
+				open -= 1
+			}
+		}
+	}
+}
+
+fn drawSubsector(ss) {
+	var first = L.ssFirst[ss]
+	for (k in 0..L.ssCount[ss]) {
+		if (open <= 0) { return }
+		drawSeg(first + k)
+	}
+}
+
+fn walk(node) {
+	if (open <= 0) { return }
+	if (node >= 32768) {
+		drawSubsector(node - 32768)
+		return
+	}
+	var side = (px - L.nodeX[node]) * L.nodeDY[node] - (py - L.nodeY[node]) * L.nodeDX[node]
+	if (side > 0) {
+		walk(L.nodeRight[node])
+		walk(L.nodeLeft[node])
+	} else {
+		walk(L.nodeLeft[node])
+		walk(L.nodeRight[node])
+	}
+}
+
+# Draw one frame from (x, y) at height `floor` looking along `angle` (radians, counterclockwise from east).
+pub fn frame(x, y, floor, angle) {
+	px = x + 0.0
+	py = y + 0.0
+	pz = floor + EYE + 0.0
+	ang = angle
+	cosA = math.cos(angle)
+	sinA = math.sin(angle)
+	baseSky = int(angle * 1024.0 / (2.0 * math.pi))
+	for (i in 0..W) {
+		var cx = (i + 0.5 - HALF) / FOCAL
+		dirx[i] = cosA + sinA * cx
+		diry[i] = sinA - cosA * cx
+		top[i] = 0
+		bot[i] = VH
+		closed[i] = false
+		depth[i] = 1.0e9
+	}
+	open = W
+	gfx.rect(buf, 0, 0, W, VH, 0)
+	walk(len(L.nodeX) - 1)
+	return buf
+}
+
+pub fn size() { return [W, H] }
+
+# The picture the 3D view leaves for the status bar: its first row.
+pub fn barRow() { return VH }
+
+# ------------------------------------------------------------------ sprites
+
+var sprites = []                # [x, y, floorSector, picture, kind]
+
+pub fn setSprites(list) { sprites = list }
+
+fn byFarthest(a, b) { return b[5] - a[5] }
+
+# Draw the sprites that are in front of the player, farthest first. A sprite
+# column is hidden where a closed wall column is nearer.
+pub fn drawSprites() {
+	var seen = []
+	for (sp in sprites) {
+		if (sp[7]) { continue }                       # taken or killed
+		var dx = sp[0] - px
+		var dy = sp[1] - py
+		var z = dx * cosA + dy * sinA
+		if (z < 8.0) { continue }
+		var r = dx * sinA - dy * cosA
+		if (r > z * 1.4 || r < -z * 1.4) { continue }
+		push(seen, [sp, r, z, 0, 0, z])
+	}
+	seen = sortBy(seen, byFarthest)
+	for (e in seen) {
+		var sp = e[0]
+		var r = e[1]
+		var z = e[2]
+		var p = sp[3]
+		var sc = FOCAL / z
+		var scy = FOCALY / z
+		var xl = HALF + (r - p.left) * sc
+		var ytop = CY - (L.secFloor[sp[2]] + p.top - pz) * scy
+		var xs = math.floor(xl)
+		var xe = math.floor(xl + p.w * sc)
+		if (xs < 0) { xs = 0 }
+		if (xe > W) { xe = W }
+		var lut = lightTable(secStart[sp[2]], z)
+		var inv = 1.0 / sc
+		var invy = 1.0 / scy
+		for (x in xs..xe) {
+			if (depth[x] < z) { continue }
+			var tc = int((x + 0.5 - xl) * inv)
+			if (tc < 0 || tc >= p.w) { continue }
+			for (post in p.cols[tc]) {
+				var y0 = math.floor(ytop + post[0] * scy + 0.5)
+				var y1 = math.floor(ytop + (post[0] + bytes.len(post[1])) * scy + 0.5)
+				if (y0 < 0) { y0 = 0 }
+				if (y1 > VH) { y1 = VH }
+				var data = post[1]
+				for (y in y0..y1) {
+					var j = int((y + 0.5 - ytop) * invy) - post[0]
+					if (j >= 0 && j < bytes.len(data)) { gfx.pixel(buf, x, y, lut[bytes.get(data, j)]) }
+				}
+			}
+		}
+	}
+}
+
+# A patch (a status bar, a weapon) drawn with its corner at (x, y) in pixels of
+# a 320 x 200 screen, scaled to this one.
+pub fn drawPatch(p, x, y) {
+	var sx = W / 320.0
+	var sy = sx * ASPECT
+	var lut = lutFor(0)
+	for (c in 0..p.w) {
+		var xa = math.floor((x + c) * sx)
+		var xb = math.floor((x + c + 1) * sx)
+		for (post in p.cols[c]) {
+			var ya = math.floor((y + post[0]) * sy)
+			var yb = math.floor((y + post[0] + bytes.len(post[1])) * sy)
+			var data = post[1]
+			for (yy in ya..yb) {
+				var j = int((yy + 0.5) / sy - y) - post[0]
+				if (j >= 0 && j < bytes.len(data) && yy >= 0 && yy < H) {
+					for (xx in xa..xb) { gfx.pixel(buf, xx, yy, lut[bytes.get(data, j)]) }
+				}
+			}
+		}
+	}
+}

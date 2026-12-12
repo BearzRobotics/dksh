@@ -1,0 +1,125 @@
+# wad.dksh - read a Doom WAD file in place: header, lump directory, lumps.
+#
+# A WAD is a 12-byte header (the kind, how many lumps, where the directory is)
+# and a directory of 16-byte entries (position, size, 8-byte name). The file is
+# read where it is and never copied: `open` keeps its bytes in memory and a
+# lump is a slice of them.
+
+struct Header {
+	kind: string
+	count: int
+	dir: int
+}
+
+struct Entry {
+	pos: int
+	size: int
+	name: string
+}
+
+pub class Wad {
+	var path = ""
+	var data = ""
+	var entries = []
+	var index = {}          # lump name -> its (last) entry number, so a PWAD can replace
+}
+
+# Where a WAD may be: the argument, the Steam libraries, the usual game folders,
+# the current directory, and as a last resort a search of the home directory.
+pub fn find(wanted) {
+	if (wanted != "") {
+		if (!isFile(wanted)) { error("no such file: ${wanted}") }
+		return wanted
+	}
+	var home = env.HOME != null ? env.HOME : ""
+	var starts = ["${home}/.steam/debian-installation", "${home}/.steam/steam", "${home}/.local/share/Steam", "${home}/.var/app/com.valvesoftware.Steam/.local/share/Steam"]
+	var libraries = []
+	for (lib in starts) {
+		if (!(lib in libraries)) { push(libraries, lib) }
+		var vdf = "${lib}/steamapps/libraryfolders.vdf"
+		if (isFile(vdf)) {
+			for (line in split(readFile(vdf), "\n")) {
+				var m = regex('"path"\s+"([^"]+)"').match(line)
+				if (m != null && !(m[1] in libraries)) { push(libraries, m[1]) }
+			}
+		}
+	}
+	var folders = []
+	for (lib in libraries) {
+		for (game in ["Ultimate Doom", "Doom 2", "DOOM 2", "Final Doom", "Doom"]) {
+			push(folders, "${lib}/steamapps/common/${game}/base")
+			push(folders, "${lib}/steamapps/common/${game}")
+		}
+	}
+	for (d in ["${home}/.local/share/games/doom", "/usr/share/games/doom", "/usr/local/share/games/doom", "/usr/share/doom", "."]) { push(folders, d) }
+	for (d in folders) {
+		for (name in ["DOOM.WAD", "doom.wad", "DOOM1.WAD", "doom1.wad", "DOOM2.WAD", "doom2.wad"]) {
+			if (isFile("${d}/${name}")) { return "${d}/${name}" }
+		}
+	}
+	var found = @(find ${home} /usr/share /opt -maxdepth 8 -iname "doom*.wad" -type f 2>/dev/null)
+	if (len(found) > 0) { return found[0] }
+	error("no Doom WAD found; give its path: dksh doom.dksh /path/to/DOOM.WAD")
+}
+
+pub fn open(path) {
+	var w = Wad()
+	w.path = path
+	w.data = readFile(path)
+	var h = Header.unpack("<4sii", bytes.slice(w.data, 0, 12))
+	if (h.kind != "IWAD" && h.kind != "PWAD") { error("${path} is not a WAD file") }
+	var raw = bytes.unpack("<${h.count * 4}i", w.data, h.dir)    # one call for the whole directory
+	for (i in 0..h.count) {
+		var name = bytes.unpack("<8z", w.data, h.dir + i * 16 + 8)[0]
+		push(w.entries, Entry(raw[i * 4], raw[i * 4 + 1], name))
+		w.index[upper(name)] = i
+	}
+	return w
+}
+
+pub fn has(w, name) { return upper(name) in w.index }
+
+pub fn number(w, name) {
+	if (!(upper(name) in w.index)) { error("the WAD has no lump ${name}") }
+	return w.index[upper(name)]
+}
+
+# The bytes of a lump, by name or by entry number.
+pub fn lump(w, which) {
+	var e = w.entries[type(which) == "int" ? which : number(w, which)]
+	return bytes.slice(w.data, e.pos, e.size)
+}
+
+pub fn size(w, which) {
+	return w.entries[type(which) == "int" ? which : number(w, which)].size
+}
+
+# A lump of a map: the map's marker (E1M1, MAP01) is followed by its lumps.
+pub fn mapLump(w, map, name) {
+	var start = number(w, map)
+	for (i in (start + 1)..(start + 12)) {
+		if (w.entries[i].name == name) { return lump(w, i) }
+	}
+	error("map ${map} has no ${name}")
+}
+
+# The names of the maps in the WAD, in order.
+pub fn maps(w) {
+	var out = []
+	for (i in 0..len(w.entries)) {
+		var n = w.entries[i].name
+		if (regex('^(E\dM\d|MAP\d\d)$').test(n)) { push(out, n) }
+	}
+	return out
+}
+
+# The lumps between two markers, such as F_START and F_END (flats), as a map name -> entry number.
+pub fn between(w, from, to) {
+	var out = {}
+	var a = number(w, from)
+	var b = number(w, to)
+	for (i in (a + 1)..b) {
+		if (w.entries[i].size > 0) { out[w.entries[i].name] = i }
+	}
+	return out
+}
