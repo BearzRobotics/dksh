@@ -588,7 +588,9 @@ fn execExternal(ip: *Interp, st: Stage) noreturn {
         run_argv[1] = target_z.ptr;
         for (self_argv[1..st.argv.len], 0..) |a, i| run_argv[2 + i] = a;
         run_argv[st.argv.len + 1] = null;
-        _ = sys.execve("/proc/self/exe", @ptrCast(run_argv.ptr), buildEnvp(ip));
+        const me = sys.selfPath(mem.gpa);
+        const me_z = sys.dupeZ(mem.gpa, if (me.len > 0) me else "/proc/self/exe") catch sys.exit(127);
+        _ = sys.execve(me_z, @ptrCast(run_argv.ptr), buildEnvp(ip));
     }
     const msg = switch (e) {
         .NOENT => "No such file or directory",

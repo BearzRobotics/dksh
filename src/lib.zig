@@ -326,6 +326,14 @@ pub fn isRoot(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .bool_ = sys.getuid() == 0 };
 }
 
+/// sys.exe(): the absolute path of the running dksh, so a script can run the shell that runs it.
+pub fn exePath(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = args;
+    const p = sys.selfPath(mem.gpa);
+    if (p.len == 0) return ip.raise(span, "sys.exe: this system cannot say where the running program is", .{});
+    return str(p);
+}
+
 pub fn scriptDir(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = ip;
     _ = args;

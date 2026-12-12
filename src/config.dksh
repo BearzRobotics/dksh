@@ -2,7 +2,9 @@
 # `dksh config tui`: a menu over `dksh config`. It changes nothing itself: every
 # choice runs `dksh config set` or `reset`, so there is one way to write the file.
 
-fn settings() { return json.parse(capture(/proc/self/exe config list --json).out) }
+const me = sys.exe()
+
+fn settings() { return json.parse(capture($me config list --json).out) }
 
 fn change(s) {
 	const title = "${s.name}: ${s.about}"
@@ -20,7 +22,7 @@ fn change(s) {
 		args = text == "" ? ["reset", s.name] : ["set", s.name, text]
 	}
 	# A refusal stays on the screen until it has been read.
-	if (status(/proc/self/exe config @args) != 0) { input("Enter goes back: ") }
+	if (status($me config @args) != 0) { input("Enter goes back: ") }
 }
 
 var at = 0

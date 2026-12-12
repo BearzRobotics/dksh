@@ -1105,6 +1105,7 @@ const group_defs = [_]GroupDef{
         native("sys.uid", 0, 0, lib.sysUid),
         native("sys.isRoot", 0, 0, lib.isRoot),
         native("sys.scriptDir", 0, 0, lib.scriptDir),
+        native("sys.exe", 0, 0, lib.exePath),
         native("sys.ppid", 0, 0, sysinfo.ppid),
         native("sys.os", 0, 0, sysinfo.os),
         native("sys.platform", 0, 0, sysinfo.platform),

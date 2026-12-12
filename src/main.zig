@@ -85,6 +85,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     fillStandardStreams();
     sys.initReaper();
     const argv = init.args.vector;
+    if (argv.len > 0) sys.argv0 = std.mem.span(argv[0]);
     const env_block = init.environ.block.slice;
     const environ: []const [*:0]const u8 = @ptrCast(env_block);
     // Testing aid: collect every N allocations to expose missing GC roots.

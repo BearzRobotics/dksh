@@ -608,9 +608,61 @@ pub fn socketpair() Error![2]fd_t {
 }
 
 /// The path of the running program, or an empty string.
+/// How this program was started (argv[0]); set by `main`. Only OpenBSD, which has no way to ask the kernel,
+/// needs it.
+pub var argv0: []const u8 = "";
+var self_path: ?[]const u8 = null;
+
+/// The absolute path of this running program, or "" when the system cannot say. Each system has its own way:
+/// Linux `/proc/self/exe`, FreeBSD and NetBSD a `sysctl`, macOS `_NSGetExecutablePath`, OpenBSD argv[0] and `PATH`.
 pub fn selfPath(gpa: std.mem.Allocator) []const u8 {
+    if (self_path) |p| return p;
     var buf: [4096]u8 = undefined;
-    const rc = linux.readlink("/proc/self/exe", &buf, buf.len);
-    if (linux.errno(rc) != .SUCCESS) return "";
-    return gpa.dupe(u8, buf[0..rc]) catch "";
+    const found: []const u8 = switch (builtin.os.tag) {
+        .linux => blk: {
+            const rc = linux.readlink("/proc/self/exe", &buf, buf.len);
+            break :blk if (linux.errno(rc) != .SUCCESS) "" else buf[0..rc];
+        },
+        .freebsd, .dragonfly => sysctlPath(&buf, &.{ 1, 14, 12, -1 }), // CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, this process
+        .netbsd => sysctlPath(&buf, &.{ 1, 48, -1, 5 }), // CTL_KERN, KERN_PROC_ARGS, this process, KERN_PROC_PATHNAME
+        .macos, .ios => blk: {
+            var size: u32 = buf.len;
+            if (darwin._NSGetExecutablePath(&buf, &size) != 0) break :blk "";
+            break :blk std.mem.sliceTo(&buf, 0);
+        },
+        else => fromArgv0(gpa, &buf),
+    };
+    const kept = gpa.dupe(u8, found) catch return "";
+    self_path = kept;
+    return kept;
+}
+
+const darwin = struct {
+    extern "c" fn _NSGetExecutablePath(buf: [*]u8, size: *u32) c_int;
+};
+
+fn sysctlPath(buf: *[4096]u8, mib: []const c_int) []const u8 {
+    var len: usize = buf.len;
+    if (std.c.sysctl(mib.ptr, @intCast(mib.len), buf, &len, null, 0) != 0 or len == 0) return "";
+    return std.mem.sliceTo(buf[0..len], 0);
+}
+
+/// argv[0] made absolute: as it stands when it has a slash, otherwise the first match on `PATH`.
+fn fromArgv0(gpa: std.mem.Allocator, buf: *[4096]u8) []const u8 {
+    if (argv0.len == 0) return "";
+    var candidate: [4096]u8 = undefined;
+    if (std.mem.indexOfScalar(u8, argv0, '/') != null) {
+        const z = dupeZ(gpa, argv0) catch return "";
+        const r = std.c.realpath(z.ptr, buf) orelse return "";
+        return std.mem.sliceTo(r, 0);
+    }
+    const path = std.mem.span(std.c.getenv("PATH") orelse return "");
+    var dirs = std.mem.splitScalar(u8, path, ':');
+    while (dirs.next()) |dir| {
+        const full = std.fmt.bufPrintSentinel(&candidate, "{s}/{s}", .{ if (dir.len == 0) "." else dir, argv0 }, 0) catch continue;
+        if (!isExecutable(gpa, full)) continue;
+        const r = std.c.realpath(full.ptr, buf) orelse continue;
+        return std.mem.sliceTo(r, 0);
+    }
+    return "";
 }
