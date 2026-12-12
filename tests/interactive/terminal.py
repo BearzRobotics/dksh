@@ -1324,8 +1324,13 @@ def draw(name, key="x", env=None, graphics="no"):
 if not HAS_TERMINFO:
     skip("the linux console and vt100 drawing", "no terminfo database on this system")
 
+# NetBSD's xterm-256color describes 8 colors; dksh follows the description, so the bright red below is not drawn there.
+COLORS_256 = int(subprocess.run([DKSH, "-c", "print(term.info().colors)"], env=dict(ENV, TERM="xterm-256color"), capture_output=True, text=True).stdout.strip() or 0)
 t, code, key = draw("xterm-256color", "\x1bOP")
-check("xterm-256color", code == 0 and b"level screen" in t.raw and b"\x1b[?1049h" in t.raw and b"\x1b[1;91m" in t.raw
+if COLORS_256 < 256:
+    skip("xterm-256color drawing", "this system's description of it has %d colors" % COLORS_256)
+else:
+  check("xterm-256color", code == 0 and b"level screen" in t.raw and b"\x1b[?1049h" in t.raw and b"\x1b[1;91m" in t.raw
       and b"\x1b[?1049l" in t.raw and key == "f1" and restored(t), state(t))
 t.close()
 if HAS_TERMINFO:
