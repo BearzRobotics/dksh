@@ -4,6 +4,7 @@
 //! otherwise or with `--text`.
 
 const std = @import("std");
+const cmdargs = @import("cmdargs.zig");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -868,6 +869,13 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         if (codeEntry(name)) |c| {
             showCode(&o, c, paint);
             continue;
+        }
+        // A function of the script or the startup files, with the comment above it.
+        if (ip.globals.lookup(name)) |v| {
+            if (v.value == .func and v.value.func.decl.name.len > 0) {
+                put(&o, "{s}", .{cmdargs.helpText(v.value.func)});
+                continue;
+            }
         }
         var found = false;
         for (entries) |e| {

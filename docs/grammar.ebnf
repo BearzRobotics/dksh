@@ -56,7 +56,10 @@ forStmt      = "for" , "(" , ( name "in" expr [ ".." expr ]
 fnDecl       = "fn" , name , "(" , [ params ] , ")" , block ;
 params       = param , { "," , param } , [ "," , restParam ] | restParam ;
 restParam    = "..." , name ;
-param        = name , [ "=" , expr ] ;
+param        = ( name | flag ) , [ ":" , paramType ] , [ "=" , expr ] ;
+flag         = "--" , flagWord , { "-" , flagWord } | "-" , letter ;   (* --dry-run  -v ; a flag with no default is a switch *)
+flagWord     = lower , { lower | digit } ;
+paramType    = "string" | "int" | "float" | "bool" ;
 classDecl    = "class" , name , [ "extends" , name ] , "{" , { classMember , { terminator } } , "}" ;
 classMember  = "var" , name , "=" , expr | fnDecl ;
 returnStmt   = "return" , [ expr ] ;             (* no expr in a function that yields *)
@@ -103,7 +106,8 @@ binop        = "||" | "&&" | "==" | "!=" | "=~" | "!~" | "<" | "<=" | ">" | ">="
 unary        = ( "!" | "-" | "~" ) , unary | postfix ;
 postfix      = primary , { "(" [ args ] ")" | "[" expr "]" | "[" slice "]" | "." name } ;
 slice        = expr ".." [ expr ] | ".." expr ;
-args         = expr , { "," , expr } ;
+args         = arg , { "," , arg } ;
+arg          = [ name , ":" ] , expr ;          (* name: value follows the positional ones; only calls of fn functions *)
 primary      = number | string | name | "true" | "false" | "null"
              | "[" [ args ] "]" | "{" [ mapEntry , { "," , mapEntry } ] "}"
              | "(" expr ")" | "fn" "(" [ params ] ")" block | arrow | switch

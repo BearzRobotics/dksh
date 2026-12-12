@@ -831,6 +831,7 @@ const Scan = struct {
                 s.expr(t.a);
                 s.expr(t.b);
             },
+            .named => |n| s.expr(n.value),
             .call => |c| {
                 switch (c.callee.kind) {
                     .ident => |n| if (isKnown(n)) s.ref(.call, n, "", e.span),

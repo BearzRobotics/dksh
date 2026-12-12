@@ -1145,7 +1145,41 @@ fn addMembers(b: *Builder, owner: []const u8) void {
 // ------------------------------------------------------------------ options of commands
 
 /// The options a builtin command takes, read from its help entry.
+/// The flags a function of the document declares: `--dry-run`, `-v`.
+fn addFunctionFlags(b: *Builder, cmd: []const u8, range: usize) bool {
+    for (b.in.decls) |x| {
+        if (x.kind != .function or x.parent != null or !std.mem.eql(u8, x.name, cmd)) continue;
+        const text = b.in.text;
+        var i = x.at_start;
+        while (i < text.len and text[i] != '(') i += 1;
+        var depth: usize = 0;
+        while (i < text.len) : (i += 1) {
+            const c = text[i];
+            if (c == '(') depth += 1;
+            if (c == ')') {
+                depth -= 1;
+                if (depth == 0) break;
+            }
+            if (c != '-' or depth != 1) continue;
+            // only at the start of a parameter
+            var k = i;
+            while (k > 0 and (text[k - 1] == ' ' or text[k - 1] == '\t')) k -= 1;
+            if (k == 0 or (text[k - 1] != '(' and text[k - 1] != ',' and text[k - 1] != '\n')) continue;
+            var j = i + 1;
+            if (j < text.len and text[j] == '-') j += 1;
+            const s = j;
+            while (j < text.len and (std.ascii.isAlphanumeric(text[j]) or text[j] == '-')) j += 1;
+            if (j == s) continue;
+            pushOption(b, text[i..j], "", range);
+            i = j - 1;
+        }
+        return true;
+    }
+    return false;
+}
+
 fn addOptions(b: *Builder, cmd: []const u8, range: usize) void {
+    if (addFunctionFlags(b, cmd, range)) return;
     var entry: ?help.Entry = null;
     for (help.entries) |e| if (e.kind == .command and std.mem.eql(u8, e.name, cmd)) {
         entry = e;

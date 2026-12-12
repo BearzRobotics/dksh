@@ -776,6 +776,76 @@ A function can be called **as an expression** or **as a command**.
 - Inside a pipeline, or with a background `&`, the function runs in a forked
   child, so changes it makes to variables do not persist.
 
+## Flags, types and named arguments
+
+A function can be called as a command with flags, and as an expression with
+named arguments; both reach the same parameters.
+
+    # Deploy a host.
+    fn deploy(
+    	host,                # the machine to deploy to
+    	--port: int = 22,    # the ssh port
+    	--dry-run,           # show what would happen, do nothing
+    ) {
+    	print("${host}:${port} dry=${dryRun}\n")
+    }
+
+    deploy web1                          # as a command: words, flags
+    deploy web1 --port 2222 --dry-run
+    deploy("web2", port: 8022)           # as an expression: name: value
+    help deploy
+
+Output:
+
+    web1:22 dry=false
+    web1:2222 dry=true
+    web2:8022 dry=false
+    Deploy a host.
+
+    usage: deploy host [--port int] [--dry-run]
+
+      host  the machine to deploy to
+      --port (int)  the ssh port
+      --dry-run  show what would happen, do nothing
+
+- **A flag** is declared with `--` and lower case words joined by hyphens:
+  `--dry-run`, or with one dash and a letter, `-v`. After a command it is typed
+  as declared: `--port 2222` (or `--port=2222`), `--dry-run`, `-v`. In the body
+  it is a variable named in camelCase, `dryRun`, and as an expression argument
+  it is `dryRun: true`.
+- **A switch** is a flag with no default: `false` unless given. A flag that
+  takes a value needs a default, as in `--port: int = 22`.
+- **A type** after a parameter, `port: int`, is `string`, `int`, `float` or
+  `bool`. A word typed after a command is converted (`2222` to an int) and a
+  mismatch is an error that names the parameter; an expression call is checked
+  the same way. An `int` may be given where a `float` is declared. Without a
+  type, a command call gives strings, as before.
+- **A named argument**, `deploy("web2", port: 8022)`, may follow the positional
+  ones and may name any parameter; naming one that was also given by position
+  is an error.
+- **Help.** The comment lines directly above `fn` and the comment after each
+  parameter are the function's help: `help deploy` and `deploy --help` print
+  them with the usage line. Completion offers the flags after `-` or `--`, in
+  the shell and in editors.
+- **The pipeline.** `items |> f(x)` calls `f(items, x)`: the piped value is the
+  first argument, so there is nothing special to write for it, and named
+  arguments work there too. After a `|` the function reads its input with
+  `readStdin()`.
+- **Wrapping a program.** A function whose last parameter is `...rest` passes on
+  every word it was not told about, flags included, and does not take `--help`
+  for itself.
+
+    fn scale(items, --by: int = 2) { return items |> map(x => x * by) }
+    print("${[1, 2, 3] |> scale(by: 10)}\n")
+
+    fn ll(...rest) { print("${rest}\n") }
+    ll -l --color /tmp               # a rest parameter takes every word, flags too
+
+Output:
+
+    [10, 20, 30]
+    ["-l", "--color", "/tmp"]
+
 ## Producers: `yield`
 
 A function with `yield` in it is a **producer**. Calling it does not run it: it

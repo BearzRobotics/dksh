@@ -60,6 +60,8 @@ pub const Expr = struct {
         binary: struct { op: BinOp, l: *Expr, r: *Expr },
         ternary: struct { c: *Expr, a: *Expr, b: *Expr },
         call: struct { callee: *Expr, args: []const *Expr },
+        /// `name: value` in the arguments of a call.
+        named: struct { name: []const u8, value: *Expr },
         index: struct { obj: *Expr, idx: *Expr },
         /// `obj[lo..hi]`, `obj[lo..]` or `obj[..hi]`: a copy of that part.
         slice: struct { obj: *Expr, lo: ?*Expr, hi: ?*Expr },
@@ -177,12 +179,42 @@ pub const CommandList = struct {
 // ----------------------------------------------------------------- statements
 
 /// `rest` is `...name`, always last: an array of the remaining arguments.
-pub const Param = struct { name: []const u8, default: ?*Expr, rest: bool = false };
+/// What a parameter may be declared to hold: `port: int`.
+pub const ParamType = enum {
+    string,
+    int,
+    float,
+    bool,
+
+    pub fn word(t: ParamType) []const u8 {
+        return switch (t) {
+            .string => "a string",
+            .int => "an int",
+            .float => "a float",
+            .bool => "a bool",
+        };
+    }
+};
+
+/// A parameter. A `flag` is declared `--dry-run` or `-v`: it is given by name,
+/// as `--dry-run` or `--port 22` after a command, or `dryRun: true` in a call.
+/// A flag with no default is a switch: false unless given.
+pub const Param = struct {
+    name: []const u8,
+    default: ?*Expr,
+    rest: bool = false,
+    flag: bool = false,
+    ty: ?ParamType = null,
+    /// The comment after it on the same line.
+    doc: []const u8 = "",
+};
 
 pub const FnDecl = struct {
     span: Span,
     name: []const u8,
     params: []const Param,
+    /// The comment lines directly above it.
+    doc: []const u8 = "",
     body: []const Stmt,
     /// The body has a `yield`: calling it gives a sequence.
     is_producer: bool = false,

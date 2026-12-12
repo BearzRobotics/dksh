@@ -1462,6 +1462,97 @@ it fails where that is looked at (see Errors).
 .IP \(bu 2
 Inside a pipeline, or with a background \fB&\fR, the function runs in a forked
 child, so changes it makes to variables do not persist.
+.SS "Flags, types and named arguments"
+.PP
+A function can be called as a command with flags, and as an expression with
+named arguments; both reach the same parameters.
+.PP
+.RS 4
+.nf
+# Deploy a host.
+fn deploy(
+	host,                # the machine to deploy to
+	\-\-port: int = 22,    # the ssh port
+	\-\-dry\-run,           # show what would happen, do nothing
+) {
+	print("${host}:${port} dry=${dryRun}\en")
+}
+
+deploy web1                          # as a command: words, flags
+deploy web1 \-\-port 2222 \-\-dry\-run
+deploy("web2", port: 8022)           # as an expression: name: value
+help deploy
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+web1:22 dry=false
+web1:2222 dry=true
+web2:8022 dry=false
+Deploy a host.
+
+usage: deploy host [\-\-port int] [\-\-dry\-run]
+
+  host  the machine to deploy to
+  \-\-port (int)  the ssh port
+  \-\-dry\-run  show what would happen, do nothing
+.fi
+.RE
+.IP \(bu 2
+\fBA flag\fR is declared with \fB\-\-\fR and lower case words joined by hyphens:
+\fB\-\-dry\-run\fR, or with one dash and a letter, \fB\-v\fR. After a command it is typed
+as declared: \fB\-\-port 2222\fR (or \fB\-\-port=2222\fR), \fB\-\-dry\-run\fR, \fB\-v\fR. In the body
+it is a variable named in camelCase, \fBdryRun\fR, and as an expression argument
+it is \fBdryRun: true\fR.
+.IP \(bu 2
+\fBA switch\fR is a flag with no default: \fBfalse\fR unless given. A flag that
+takes a value needs a default, as in \fB\-\-port: int = 22\fR.
+.IP \(bu 2
+\fBA type\fR after a parameter, \fBport: int\fR, is \fBstring\fR, \fBint\fR, \fBfloat\fR or
+\fBbool\fR. A word typed after a command is converted (\fB2222\fR to an int) and a
+mismatch is an error that names the parameter; an expression call is checked
+the same way. An \fBint\fR may be given where a \fBfloat\fR is declared. Without a
+type, a command call gives strings, as before.
+.IP \(bu 2
+\fBA named argument\fR, \fBdeploy("web2", port: 8022)\fR, may follow the positional
+ones and may name any parameter; naming one that was also given by position
+is an error.
+.IP \(bu 2
+\fBHelp.\fR The comment lines directly above \fBfn\fR and the comment after each
+parameter are the function's help: \fBhelp deploy\fR and \fBdeploy \-\-help\fR print
+them with the usage line. Completion offers the flags after \fB\-\fR or \fB\-\-\fR, in
+the shell and in editors.
+.IP \(bu 2
+\fBThe pipeline.\fR \fBitems |> f(x)\fR calls \fBf(items, x)\fR: the piped value is the
+first argument, so there is nothing special to write for it, and named
+arguments work there too. After a \fB|\fR the function reads its input with
+\fBreadStdin()\fR.
+.IP \(bu 2
+\fBWrapping a program.\fR A function whose last parameter is \fB...rest\fR passes on
+every word it was not told about, flags included, and does not take \fB\-\-help\fR
+for itself.
+.PP
+.RS 4
+.nf
+fn scale(items, \-\-by: int = 2) { return items |> map(x => x * by) }
+print("${[1, 2, 3] |> scale(by: 10)}\en")
+
+fn ll(...rest) { print("${rest}\en") }
+ll \-l \-\-color /tmp               # a rest parameter takes every word, flags too
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+[10, 20, 30]
+["\-l", "\-\-color", "/tmp"]
+.fi
+.RE
 .SS "Producers: yield"
 .PP
 A function with \fByield\fR in it is a \fBproducer\fR. Calling it does not run it: it

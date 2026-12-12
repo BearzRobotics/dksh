@@ -288,6 +288,8 @@ const Gap = struct {
     ternary: u32,
     /// `prev` is the `:` of `break :name` or `continue :name`.
     after_label: bool,
+    /// Inside a flag in a parameter list: `--dry-run` is one word, not a subtraction.
+    in_flag: bool,
 
     fn spaces(g: Gap) u32 {
         const l = g.l;
@@ -296,6 +298,7 @@ const Gap = struct {
         if (c.kind == .comment) return if (c.sp > 0) c.sp else 1;
         if (c.kind == .cont) return 1;
         const keep: u32 = if (c.sp > 0) 1 else 0;
+        if (g.in_flag and c.sp == 0 and (c.kind == .word or l.is(c, "-"))) return 0;
         if (p.kind == .punct) {
             if (l.is(p, "(") or l.is(p, "[")) return 0;
             // `{ }` and `{}` of a block stay as written: after a command, `{}` is a word
@@ -390,6 +393,7 @@ fn layout(src: []const u8, toks: []Tok, width: u8) []const u8 {
     var out: Out = .{};
     var frames: std.ArrayList(Frame) = .empty;
     var prev_unary = false;
+    var in_flag = false;
     // open `?`s outside every bracket
     var root_ternary: u32 = 0;
     var i: usize = 0;
@@ -439,12 +443,21 @@ fn layout(src: []const u8, toks: []Tok, width: u8) []const u8 {
                 .spaced = if (top) |f| f.spaced else false,
                 .ternary = if (top) |f| f.ternary else root_ternary,
                 .after_label = i >= 2 and l.is(toks[i - 1], ":") and l.wordIn(toks[i - 2], &.{ "break", "continue" }),
+                .in_flag = in_flag,
             };
             const n = g.spaces();
             for (0..n) |_| out.put(" ");
         }
         // the token itself (a `\` that ends a line leaves the newline to the next token)
         if (t.kind == .cont) out.put("\\") else out.put(l.text(t));
+        // a flag of a parameter list: `--dry-run` or `-v` after `(` or `,`
+        if (in_flag and t.sp == 0 and t.nl == 0 and (t.kind == .word or l.is(t, "-"))) {
+            // still in the flag
+        } else if (t.kind == .punct and (l.is(t, "--") or l.is(t, "-")) and i + 1 < toks.len and toks[i + 1].kind == .word and toks[i + 1].sp == 0 and toks[i + 1].nl == 0) {
+            var k = i;
+            while (k > 0 and toks[k - 1].kind == .comment) k -= 1;
+            in_flag = k > 0 and (l.is(toks[k - 1], "(") or l.is(toks[k - 1], ","));
+        } else in_flag = false;
         // brackets and ternaries
         prev_unary = false;
         if (t.kind == .punct) {

@@ -130,6 +130,11 @@ fn exprNode(e: *const ast.Expr) *Node {
             n.add(exprNode(t.b));
             return n;
         },
+        .named => |nm| {
+            const n = node("named", .{});
+            n.add(exprNode(nm.value));
+            return n;
+        },
         .call => |c| {
             const n = node("call", .{});
             n.add(exprNode(c.callee));

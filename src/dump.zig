@@ -90,6 +90,11 @@ fn expr(o: *Out, e: *const ast.Expr) void {
             expr(o, t.b);
             w(o, ")", .{});
         },
+        .named => |n| {
+            w(o, "(named {s} ", .{n.name});
+            expr(o, n.value);
+            w(o, ")", .{});
+        },
         .call => |c| {
             w(o, "(call ", .{});
             expr(o, c.callee);

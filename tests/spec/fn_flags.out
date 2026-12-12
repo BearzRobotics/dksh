@@ -1,0 +1,38 @@
+web1 22 false false
+web1 2222 true true
+web2 8022 false false
+--odd-name 22 false false
+web3 1 true false
+web4 22 false true
+Deploy a host.
+
+usage: deploy host [--port int] [--dry-run] [-v]
+
+  host  the machine
+  --port (int)  the ssh port
+  --dry-run  do nothing
+  -v
+Deploy a host.
+
+usage: deploy host [--port int] [--dry-run] [-v]
+
+  host  the machine
+  --port (int)  the ssh port
+  --dry-run  do nothing
+  -v
+1 5 3
+7 2 1
+[1, 2, 3] 2 9
+null
+42 1.5 true
+8 2.0 false
+6 2.0 true
+["-l", "--color", "--help", "/tmp"]
+deploy: no flag --bogus; its flags are --port, --dry-run, -v
+deploy: the flag --port needs a value
+deploy: `port` must be a whole number, got 'x'
+count: `n` must be a whole number, got 'x'
+deploy expects 1 argument(s), got 0
+f has no parameter `z`
+`a` is given twice: by position and by name
+count: `n` must be an int, got string

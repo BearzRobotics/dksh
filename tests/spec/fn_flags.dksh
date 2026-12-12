@@ -1,0 +1,42 @@
+# fn: flags, types, named arguments, help, wrapping
+
+# Deploy a host.
+fn deploy(
+	host,                # the machine
+	--port: int = 22,    # the ssh port
+	--dry-run,           # do nothing
+	-v,
+) {
+	print("${host} ${port} ${dryRun} ${v}\n")
+}
+
+deploy web1
+deploy web1 --port 2222 --dry-run -v
+deploy --port=8022 web2
+deploy -- --odd-name
+deploy("web3", port: 1, dryRun: true)
+deploy("web4", v: true)
+help deploy
+deploy --help
+
+fn f(a, b = 2, c = 3) { print("${a} ${b} ${c}\n") }
+f(1, b: 5)
+f(c: 1, a: 7)
+print("${[1, 2, 3] |> f(c: 9)}\n")
+
+fn count(n: int, scale: float = 1.5, on: bool = true) { print("${n * 2} ${scale} ${on}\n") }
+count 21
+count 4 2 false
+count(3, scale: 2)
+
+fn wrap(...rest) { print("${rest}\n") }
+wrap -l --color --help /tmp
+
+try { deploy web1 --bogus } catch (e) { print("${e.message}\n") }
+try { deploy web1 --port } catch (e) { print("${e.message}\n") }
+try { deploy web1 --port x } catch (e) { print("${e.message}\n") }
+try { count x } catch (e) { print("${e.message}\n") }
+try { deploy } catch (e) { print("${e.message}\n") }
+try { f(1, z: 3) } catch (e) { print("${e.message}\n") }
+try { f(1, a: 2) } catch (e) { print("${e.message}\n") }
+try { count("x") } catch (e) { print("${e.message}\n") }

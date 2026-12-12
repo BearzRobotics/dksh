@@ -137,7 +137,13 @@ module.exports = grammar({
     function_declaration: $ => seq('fn', field('name', $.identifier), $.parameters, $.block),
 
     parameters: $ => seq('(', optional(list($, choice($.parameter, $.rest_parameter))), ')'),
-    parameter: $ => seq($.identifier, optional(seq('=', $._expression))),
+    parameter: $ => seq(
+      choice($.identifier, $.flag),
+      optional(seq(':', alias(choice('string', 'int', 'float', 'bool'), $.type_name))),
+      optional(seq('=', $._expression)),
+    ),
+    // --dry-run, -v
+    flag: _ => token(seq('-', choice(/[a-zA-Z]/, seq('-', /[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*/)))),
     rest_parameter: $ => seq('...', $.identifier),
 
     class_declaration: $ => seq(
@@ -321,7 +327,8 @@ module.exports = grammar({
       optional($.arguments),
       ')',
     )),
-    arguments: $ => list($, $._expression_or_pipe),
+    arguments: $ => list($, choice($.named_argument, $._expression_or_pipe)),
+    named_argument: $ => seq(field('name', $.identifier), ':', $._expression),
 
     member_expression: $ => prec(PREC.postfix, seq(field('object', $._primary), field('property', $.property))),
     index_expression: $ => prec(PREC.postfix, seq(field('object', $._primary), $._index_open, $._expression, ']')),

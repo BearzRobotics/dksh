@@ -1123,6 +1123,51 @@ pub const Parser = struct {
         return p.parseAssignOrCall();
     }
 
+    /// The text of a `# comment` that follows on this line, without the `#`.
+    fn trailingComment(p: *Parser) []const u8 {
+        var i = p.pos;
+        while (i < p.src.len and (p.src[i] == ' ' or p.src[i] == '\t')) i += 1;
+        if (i >= p.src.len or p.src[i] != '#') return "";
+        var j = i;
+        while (j < p.src.len and p.src[j] != '\n') j += 1;
+        return std.mem.trim(u8, p.src[i + 1 .. j], " \t\r");
+    }
+
+    /// The comment lines directly above the line `at` is on, joined.
+    fn docAbove(p: *Parser, pos: usize) []const u8 {
+        var line_start = pos;
+        while (line_start > 0 and p.src[line_start - 1] != '\n') line_start -= 1;
+        var lines: std.ArrayList([]const u8) = .empty;
+        var end = line_start;
+        while (end > 0) {
+            // the line before: src[prev .. end - 1] (end - 1 is its newline)
+            var prev = end - 1;
+            while (prev > 0 and p.src[prev - 1] != '\n') prev -= 1;
+            const text = std.mem.trim(u8, p.src[prev .. end - 1], " \t\r");
+            if (text.len == 0 or text[0] != '#') break;
+            if (std.mem.startsWith(u8, text, "#!")) break;
+            lines.append(mem.gpa, std.mem.trim(u8, text[1..], " \t")) catch oom();
+            end = prev;
+        }
+        std.mem.reverse([]const u8, lines.items);
+        return std.mem.join(mem.gpa, "\n", lines.items) catch oom();
+    }
+
+    /// `--dry-run` as `dryRun`.
+    fn camelOf(kebab: []const u8) []const u8 {
+        var out: std.ArrayList(u8) = .empty;
+        var up = false;
+        for (kebab) |c| {
+            if (c == '-') {
+                up = true;
+            } else {
+                out.append(mem.gpa, if (up) std.ascii.toUpper(c) else c) catch oom();
+                up = false;
+            }
+        }
+        return out.items;
+    }
+
     fn parseParams(p: *Parser) ParseError![]const ast.Param {
         try p.expect('(');
         p.nest += 1;
@@ -1134,18 +1179,62 @@ pub const Parser = struct {
             const rest = p.startsWith("...");
             if (rest) p.pos += 3;
             const at_name = p.pos;
-            const name = try p.declName("a parameter name");
+            var is_flag = false;
+            var name: []const u8 = undefined;
+            if (!rest and p.startsWith("--")) {
+                // --dry-run: lower case words joined by hyphens
+                is_flag = true;
+                p.pos += 2;
+                const from = p.pos;
+                while (p.pos < p.src.len and (std.ascii.isLower(p.src[p.pos]) or std.ascii.isDigit(p.src[p.pos]) or p.src[p.pos] == '-')) p.pos += 1;
+                const word = p.src[from..p.pos];
+                var ok = word.len > 0;
+                var it = std.mem.splitScalar(u8, word, '-');
+                while (it.next()) |part| {
+                    if (part.len == 0 or !std.ascii.isLower(part[0])) ok = false;
+                }
+                if (!ok) return p.fail(at_name, "a flag is written in lower case words joined by hyphens: `--dry-run`", .{});
+                name = camelOf(word);
+                p.checkName(at_name, name) catch return error.Parse;
+            } else if (!rest and p.peekc() == '-' and p.pos + 1 < p.src.len and std.ascii.isAlphabetic(p.src[p.pos + 1])) {
+                // -v: a single letter
+                is_flag = true;
+                name = p.src[p.pos + 1 .. p.pos + 2];
+                p.pos += 2;
+                if (p.pos < p.src.len and (std.ascii.isAlphanumeric(p.src[p.pos]) or p.src[p.pos] == '_' or p.src[p.pos] == '-'))
+                    return p.fail(at_name, "a short flag is one letter: `-v`; a longer one is written `--verbose`", .{});
+            } else {
+                name = try p.declName("a parameter name");
+            }
             for (list.items) |other| {
                 if (!std.mem.eql(u8, name, "_") and std.mem.eql(u8, other.name, name)) return p.fail(at_name, "`{s}` is listed twice", .{name});
             }
+            // skipWs steps over comments, so the one that documents this parameter is read first
+            var doc = p.trailingComment();
             p.skipWs();
+            var ty: ?ast.ParamType = null;
+            if (p.peekc() == ':' and p.at(1) != ':') {
+                if (rest) return p.fail(p.pos, "`...{s}` cannot have a type", .{name});
+                p.pos += 1;
+                p.skipWs();
+                const tw = p.pos;
+                const word = p.readIdent() orelse return p.fail(tw, "expected a type: string, int, float or bool", .{});
+                ty = std.meta.stringToEnum(ast.ParamType, word) orelse return p.fail(tw, "`{s}` is not a type; the types are string, int, float and bool", .{word});
+                p.skipWs();
+            }
             var def: ?*Expr = null;
             if (p.peekc() == '=') {
                 if (rest) return p.fail(p.pos, "`...{s}` cannot have a default", .{name});
                 p.pos += 1;
                 def = try p.parseExpr();
             }
-            list.append(mem.gpa, .{ .name = name, .default = def, .rest = rest }) catch oom();
+            if (is_flag and def == null) {
+                // a flag with no default is a switch
+                if (ty != null and ty.? != .bool) return p.fail(at_name, "the flag `{s}` holds {s} and needs a default: `{s}: int = 0`; a flag with no default is a switch", .{ name, ty.?.word(), name });
+                ty = .bool;
+            }
+            if (doc.len == 0) doc = p.trailingComment();
+            list.append(mem.gpa, .{ .name = name, .default = def, .rest = rest, .flag = is_flag, .ty = ty, .doc = doc }) catch oom();
             if (rest) {
                 p.skipWs();
                 if (p.peekc() == ',') return p.fail(p.pos, "`...{s}` must be the last parameter", .{name});
@@ -1154,6 +1243,7 @@ pub const Parser = struct {
             p.skipWs();
             if (p.peekc() == ',') {
                 p.pos += 1;
+                if (list.items[list.items.len - 1].doc.len == 0) list.items[list.items.len - 1].doc = p.trailingComment();
                 p.skipWs();
             } else break;
         }
@@ -1199,7 +1289,7 @@ pub const Parser = struct {
             if (is_method and std.mem.eql(u8, name, "init")) return p.fail(start, "`init` cannot use `yield`", .{});
         }
         const d = mem.gpa.create(ast.FnDecl) catch oom();
-        d.* = .{ .span = p.span(start), .name = name, .params = params, .body = body, .is_producer = is_producer };
+        d.* = .{ .span = p.span(start), .name = name, .params = params, .doc = p.docAbove(start), .body = body, .is_producer = is_producer };
         return d;
     }
 
@@ -2402,6 +2492,30 @@ pub const Parser = struct {
 
     /// An argument of a call after `|>`. One that uses `.field` becomes a
     /// function of the item.
+    /// At `name:` in an argument list: the name and where the value starts.
+    fn namedArgAhead(p: *Parser) ?struct { name: []const u8, value_at: usize } {
+        var i = p.pos;
+        if (i >= p.src.len or !(std.ascii.isAlphabetic(p.src[i]) or p.src[i] == '_')) return null;
+        while (i < p.src.len and (std.ascii.isAlphanumeric(p.src[i]) or p.src[i] == '_')) i += 1;
+        var j = i;
+        while (j < p.src.len and (p.src[j] == ' ' or p.src[j] == '\t')) j += 1;
+        if (j < p.src.len and p.src[j] == ':' and (j + 1 >= p.src.len or p.src[j + 1] != ':'))
+            return .{ .name = p.src[p.pos..i], .value_at = j + 1 };
+        return null;
+    }
+
+    /// One argument of a call: `name: value`, or a value.
+    fn parseCallArg(p: *Parser, field_arg: bool) ParseError!*Expr {
+        if (p.namedArgAhead()) |n| {
+            const from = p.pos;
+            p.pos = n.value_at;
+            p.skipWs();
+            const v = try p.parseExpr();
+            return p.newExpr(from, .{ .named = .{ .name = n.name, .value = v } });
+        }
+        return if (field_arg) try p.parseStageArg() else try p.parseExpr();
+    }
+
     fn parseStageArg(p: *Parser) ParseError!*Expr {
         const start = p.pos;
         const saved_arg = p.field_arg;
@@ -2543,7 +2657,7 @@ pub const Parser = struct {
                 while (p.peekc() != ')') {
                     if (p.eof()) return p.fail(p.pos, "unexpected end of input in argument list", .{});
                     const field_arg = stage_call or (as_stage and args.items.len > 0);
-                    args.append(mem.gpa, if (field_arg) try p.parseStageArg() else try p.parseExpr()) catch oom();
+                    args.append(mem.gpa, try p.parseCallArg(field_arg)) catch oom();
                     p.skipWs();
                     if (p.peekc() == ',') {
                         p.pos += 1;

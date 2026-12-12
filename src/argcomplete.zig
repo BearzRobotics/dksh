@@ -560,7 +560,18 @@ pub fn arguments(ip: *Interp, all_words: []const []const u8, word: []const u8) ?
     }
     if (words.len == 0) return null;
     // A script's own function of this name takes other arguments.
-    if (ip.globals.lookup(words[0])) |slot| if (slot.value == .func) return null;
+    if (ip.globals.lookup(words[0])) |slot| if (slot.value == .func) {
+        // Its flags, when one is being typed; otherwise file names.
+        if (word.len == 0 or word[0] != '-') return null;
+        var fl: List = .{ .word = word };
+        for (slot.value.func.decl.params) |p| {
+            if (!p.flag) continue;
+            const text = if (p.name.len == 1) mem.print("-{s}", .{p.name}) else mem.print("--{s}", .{Interp.kebabOf(p.name)});
+            fl.add(.{ .text = text, .shown = if (p.doc.len > 0) mem.print("{s}  {s}", .{ text, p.doc }) else null, .append = if (p.default == null) " " else " " });
+        }
+        if (fl.items.items.len == 0) return null;
+        return .{ .list = fl.items.items, .files = false };
+    };
     const name = std.fs.path.basename(words[0]);
     var l: List = .{ .word = word };
     if (word.len > 0 and word[0] == '-' and words.len == 1 and !std.mem.eql(u8, name, "kill") and builtinOptions(name, &l)) {

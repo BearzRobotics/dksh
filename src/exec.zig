@@ -488,6 +488,8 @@ fn applyRedirs(redirs: []const Redir) bool {
 
 // ------------------------------------------------------------------ execution
 
+const cmdargs = @import("cmdargs.zig");
+
 fn strArgs(argv: []const []const u8) []const Value {
     const vals = mem.gpa.alloc(Value, argv.len) catch @panic("out of memory");
     for (argv, 0..) |a, i| vals[i] = .{ .str = a };
@@ -502,7 +504,14 @@ fn runLocal(ip: *Interp, st: Stage) Error!u8 {
     defer ip.status_depth = depth;
     switch (st.target) {
         .func => |f| {
-            _ = try ip.callFunc(f, f.self_obj, strArgs(st.argv[1..]), st.span);
+            // A function that declares flags or types sorts its words by them.
+            if (cmdargs.wantsHelp(f, st.argv[1..])) {
+                sys.write(1, cmdargs.helpText(f));
+                return 0;
+            }
+            const bound = try cmdargs.bind(ip, f, st.argv[1..], st.span);
+            ip.named = bound.named;
+            _ = try ip.callFunc(f, f.self_obj, bound.args, st.span);
             return 0;
         },
         .builtin => |b| {

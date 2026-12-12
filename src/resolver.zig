@@ -615,6 +615,7 @@ const Resolver = struct {
                 r.expr(t.a);
                 r.expr(t.b);
             },
+            .named => |n| r.expr(n.value),
             .call => |c| {
                 r.expr(c.callee);
                 for (c.args) |a| r.expr(a);

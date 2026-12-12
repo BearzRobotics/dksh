@@ -116,6 +116,8 @@ pub const max_depth = 600;
 /// The fields of a datetime.
 pub const DateField = enum { year, month, day, hour, minute, second, nanosecond, offset, weekday, unix };
 
+pub const NamedArg = struct { name: []const u8, value: Value };
+
 pub const Interp = struct {
     /// Holds `env` and `args`; parent of every script and module scope.
     base: *Env,
@@ -132,6 +134,8 @@ pub const Interp = struct {
     /// `exit`, past any `catch`, but the shell stays.
     interrupting: bool = false,
     ret: Value = .null_,
+    /// The named arguments of the call being made, taken by `callBody`.
+    named: []const NamedArg = &.{},
     /// How many enums have been declared, which numbers them.
     enum_count: u64 = 0,
     /// The status of each step of the last `|` pipeline.
@@ -1418,6 +1422,7 @@ pub const Interp = struct {
                 if (c != .bool_) return ip.notBool(t.c.span, c);
                 return ip.eval(if (c.bool_) t.a else t.b, env);
             },
+            .named => return ip.raise(e.span, "`name: value` belongs in the arguments of a call to a function declared with fn", .{}),
             .call => |c| return ip.evalCall(e, c.callee, c.args, env),
             .index => |ix| return ip.evalIndex(e, ix, env),
             .slice => |sl| return ip.evalSlice(e, sl, env),
@@ -1875,11 +1880,33 @@ pub const Interp = struct {
         // stay on the stack. Anything else may keep the slice.
         var few: [4]Value = undefined;
         const direct = method != null or callee == .func;
-        const args = if (direct and arg_es.len <= few.len)
-            few[0..arg_es.len]
+        var n_named: usize = 0;
+        for (arg_es) |a| {
+            if (a.kind == .named) n_named += 1;
+        }
+        const n_pos = arg_es.len - n_named;
+        const args = if (direct and n_pos <= few.len)
+            few[0..n_pos]
         else
-            mem.gpa.alloc(Value, arg_es.len) catch @panic("out of memory");
-        for (arg_es, 0..) |a, i| args[i] = try ip.eval(a, env);
+            mem.gpa.alloc(Value, n_pos) catch @panic("out of memory");
+        var named: []NamedArg = &.{};
+        if (n_named > 0) {
+            if (!direct) return ip.raise(e.span, "named arguments (`name: value`) are for functions declared with fn", .{});
+            named = mem.gpa.alloc(NamedArg, n_named) catch @panic("out of memory");
+        }
+        var pi: usize = 0;
+        var ni: usize = 0;
+        for (arg_es) |a| {
+            if (a.kind == .named) {
+                named[ni] = .{ .name = a.kind.named.name, .value = try ip.eval(a.kind.named.value, env) };
+                ni += 1;
+            } else {
+                if (ni > 0) return ip.raise(a.span, "a value after a named argument: put the named ones last", .{});
+                args[pi] = try ip.eval(a, env);
+                pi += 1;
+            }
+        }
+        if (n_named > 0) ip.named = named;
         if (method) |f| return ip.callScript(f, receiver, args, e.span);
         return ip.callValue(callee, args, e.span);
     }
@@ -1928,15 +1955,62 @@ pub const Interp = struct {
         return mem.print("{d} to {d}", .{ min, max });
     }
 
+    fn hasNamed(named: []const NamedArg, name: []const u8) bool {
+        return findNamed(named, name) != null;
+    }
+
+    fn findNamed(named: []const NamedArg, name: []const u8) ?Value {
+        for (named) |n| if (std.mem.eql(u8, n.name, name)) return n.value;
+        return null;
+    }
+
+    /// `dryRun` as `dry-run`, the way a flag is typed after a command.
+    pub fn kebabOf(name: []const u8) []const u8 {
+        var o: std.ArrayList(u8) = .empty;
+        for (name) |c| {
+            if (std.ascii.isUpper(c)) {
+                o.append(mem.gpa, '-') catch @panic("out of memory");
+                o.append(mem.gpa, std.ascii.toLower(c)) catch @panic("out of memory");
+            } else o.append(mem.gpa, c) catch @panic("out of memory");
+        }
+        return o.items;
+    }
+
+    /// A parameter as it is declared: `host`, `port = ...`, `--dry-run`, `--port: int = ...`.
+    pub fn paramText(p: ast.Param) []const u8 {
+        const dots: []const u8 = if (p.rest) "..." else "";
+        const dash: []const u8 = if (!p.flag) "" else if (p.name.len == 1) "-" else "--";
+        const shown = if (p.flag and p.name.len > 1) kebabOf(p.name) else p.name;
+        const typed: []const u8 = if (p.ty != null and !(p.flag and p.default == null)) mem.print(": {s}", .{@tagName(p.ty.?)}) else "";
+        return mem.print("{s}{s}{s}{s}{s}", .{ dots, dash, shown, typed, if (p.default != null) " = ..." else "" });
+    }
+
     /// How a function was declared, for the argument count error.
     fn signature(name: []const u8, params: []const ast.Param) []const u8 {
         var o: std.ArrayList(u8) = .empty;
         o.print(mem.gpa, "it is declared as `{s}(", .{name}) catch {};
         for (params, 0..) |p, i| {
-            o.print(mem.gpa, "{s}{s}{s}{s}", .{ if (i > 0) ", " else "", if (p.rest) "..." else "", p.name, if (p.default != null) " = ..." else "" }) catch {};
+            o.print(mem.gpa, "{s}{s}", .{ if (i > 0) ", " else "", paramText(p) }) catch {};
         }
         o.appendSlice(mem.gpa, ")`") catch {};
         return o.items;
+    }
+
+    /// A value given to a typed parameter: the right type, or an error. An int
+    /// may be given where a float is declared.
+    fn checkParam(ip: *Interp, f: *value.Func, p: ast.Param, t: ast.ParamType, v: Value, at: Span) Error!Value {
+        const ok = switch (t) {
+            .string => v == .str,
+            .int => v == .int,
+            .float => v == .float or v == .int,
+            .bool => v == .bool_,
+        };
+        if (!ok) {
+            const name = if (f.decl.name.len > 0) f.decl.name else "function";
+            return ip.raise(at, "{s}: `{s}` must be {s}, got {s}", .{ name, p.name, t.word()[0..], v.typeName() });
+        }
+        if (t == .float and v == .int) return .{ .float = @floatFromInt(v.int) };
+        return v;
     }
 
     fn usageHint(name: []const u8) []const u8 {
@@ -1968,17 +2042,37 @@ pub const Interp = struct {
     fn callBody(ip: *Interp, f: *value.Func, self_obj: ?*value.Object, args: []const Value, span: Span) Error!Value {
         // The shell itself calls hooks with no span: point at the function.
         const at = if (span.end == 0) f.decl.span else span;
+        const named = ip.named;
+        ip.named = &.{};
         const all = f.decl.params;
         const has_rest = all.len > 0 and all[all.len - 1].rest;
-        const params = if (has_rest) all[0 .. all.len - 1] else all;
+        // The positional parameters are the ones given by position; flags are
+        // given by name only.
+        var npos: usize = 0;
         var required: usize = 0;
-        for (params) |p| {
-            if (p.default == null) required += 1;
+        for (all) |p| {
+            if (p.flag or p.rest) continue;
+            npos += 1;
+            if (p.default == null and !hasNamed(named, p.name)) required += 1;
         }
-        if (args.len < required or (!has_rest and args.len > params.len)) {
+        if (args.len < required or (!has_rest and args.len > npos)) {
             const name = if (f.decl.name.len > 0) f.decl.name else "function";
-            const wanted = if (has_rest) mem.print("at least {d}", .{required}) else if (required == params.len) mem.print("{d}", .{required}) else mem.print("{d} to {d}", .{ required, params.len });
+            var all_required: usize = 0;
+            for (all) |p| {
+                if (!p.flag and !p.rest and p.default == null) all_required += 1;
+            }
+            const wanted = if (has_rest) mem.print("at least {d}", .{required}) else if (all_required == npos) mem.print("{d}", .{npos}) else mem.print("{d} to {d}", .{ all_required, npos });
             return ip.raiseHint(.argument_count, signature(name, all), at, "{s} expects {s} argument(s), got {d}", .{ name, wanted, args.len });
+        }
+        for (named) |n| {
+            var known = false;
+            for (all) |p| {
+                if (!p.rest and std.mem.eql(u8, p.name, n.name)) known = true;
+            }
+            if (!known) {
+                const name = if (f.decl.name.len > 0) f.decl.name else "function";
+                return ip.raiseHint(.argument_count, signature(name, all), at, "{s} has no parameter `{s}`", .{ name, n.name });
+            }
         }
         if (ip.depth >= max_depth) return ip.raiseTip("a function keeps calling itself or a cycle of functions never stops; check the condition that ends the recursion", at, "stack overflow: calls nested more than {d} deep", .{max_depth});
         if (@frameAddress() < ip.stack_floor) return ip.raise(at, "stack overflow: out of stack space after {d} nested calls", .{ip.depth});
@@ -1991,13 +2085,28 @@ pub const Interp = struct {
             scope.declare("self", .{ .object = o }, true);
             if (f.owner) |ow| scope.declare("__owner", .{ .class = ow }, true);
         }
-        for (params, 0..) |p, i| {
-            const v: Value = if (i < args.len) args[i] else try ip.eval(p.default.?, scope);
+        var pos: usize = 0;
+        for (all) |p| {
+            if (p.rest) continue;
+            var v: Value = undefined;
+            const given = findNamed(named, p.name);
+            if (p.flag) {
+                v = if (given) |g| g else if (p.default) |d| try ip.eval(d, scope) else .{ .bool_ = false };
+            } else {
+                if (pos < args.len) {
+                    if (given != null) return ip.raise(at, "`{s}` is given twice: by position and by name", .{p.name});
+                    v = args[pos];
+                } else if (given) |g| {
+                    v = g;
+                } else v = try ip.eval(p.default.?, scope);
+                pos += 1;
+            }
+            if (p.ty) |t| v = try ip.checkParam(f, p, t, v, at);
             scope.declare(p.name, v, false);
         }
         if (has_rest) {
             const rest = Value.newArray();
-            if (args.len > params.len) rest.items.appendSlice(mem.gpa, args[params.len..]) catch @panic("out of memory");
+            if (args.len > npos) rest.items.appendSlice(mem.gpa, args[npos..]) catch @panic("out of memory");
             scope.declare(all[all.len - 1].name, .{ .array = rest }, false);
         }
         // A producer runs later, as its items are asked for.
