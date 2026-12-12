@@ -16,3 +16,8 @@ var count = int($(wc -l < "${dir}/fruit.txt"))
 print("total lines: ${count}\n")
 
 if grep -q cherry "${dir}/fruit.txt" { print("cherry found\n") }
+
+# Records from commands and lists can be joined like tables.
+var owners = [{name: "apple", owner: "Ann"}, {name: "cherry", owner: "Cy"}]
+var counts = lines |> uniq |> map(f => {name: f, letters: len(f)})
+print("${counts |> join(owners, .name) |> map(r => r.name + " " + r.owner)}\n")

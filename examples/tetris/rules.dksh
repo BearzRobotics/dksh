@@ -173,8 +173,8 @@ pub fn rotate(g, clockwise) {
 	var p = g.piece
 	if (p == null || p.kind == 3) { return false }
 	var to = clockwise ? (p.turn + 1) % 4 : (p.turn + 3) % 4
-	var table = p.kind == 0 ? KICKS_I : KICKS_JLSTZ
-	var row = table[kickRow(p.turn, clockwise)]
+	var kicks = p.kind == 0 ? KICKS_I : KICKS_JLSTZ
+	var row = kicks[kickRow(p.turn, clockwise)]
 	for (k in row) {
 		var dx = k[0]
 		var dy = -k[1]

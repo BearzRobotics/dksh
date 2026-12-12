@@ -75,7 +75,7 @@ to `$SHELL -c`.
 ### As a Zig dependency
 
 ```
-zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.10.1/dksh-0.10.1.tar.gz
+zig fetch --save https://github.com/BearzRobotics/dksh/releases/download/v0.11.0/dksh-0.11.0.tar.gz
 ```
 
 ```zig
@@ -88,8 +88,9 @@ b.installArtifact(dksh.artifact("dksh"));
 
 - Pipelines, redirection, globbing, job control, `&&` / `||`, command substitution.
 - A C-like language: `var`/`const`, real types, `if`/`while`/`for`, functions and
-  closures, classes with single inheritance, modules, `try`/`catch`/`finally`,
-  `trap`, `subshell`, JSON, `${value:.2f}`.
+  closures, classes with single inheritance, `struct` values with typed fields,
+  functions used as commands with `--flags`, modules, `try`/`catch`/`finally`,
+  `trap`, `subshell`, JSON, `${value:.2f}`, and calls into C libraries (`ffi`).
 - Structured pipelines: `ls |> where(.size > 1024) |> sortBy(.name)`, CSV, JSON,
   TOML, YAML, XML and Ziggy, and records handed to commands
   (`find . -name '*.o' |> rm`). A program such

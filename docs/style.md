@@ -120,8 +120,9 @@ after `{` or right before `}`, none at the end. The file ends in one newline.
 
 **Names.** `fmt` does not rename anything; the code in this repository uses
 `camelCase` for functions and variables (`readFile`, `nextDrop`),
-`UPPER_CASE` for constants (`MIN_COLUMNS`), and `CapitalCase` for classes and
-enums. **Line length** is not checked: break a long line where it reads best, with
+`UPPER_CASE` for constants (`MIN_COLUMNS`), and `CapitalCase` for classes,
+structs and enums. A variable is not named like a built-in group (`path`, `time`,
+`text`, `file`, `table`, `log`...): at the top of a file that is a warning. **Line length** is not checked: break a long line where it reads best, with
 a bracket, and the indentation follows.
 
 ## Using it

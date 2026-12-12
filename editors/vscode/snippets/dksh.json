@@ -103,6 +103,74 @@
       "print(\"\\${${3:item}.describe()}\\n\")$0"
     ]
   },
+  "Struct": {
+    "prefix": [
+      "struct"
+    ],
+    "description": "A struct: typed fields, a method, and a copy",
+    "body": [
+      "struct ${1:Point} {",
+      "\t${2:x}: int = 0",
+      "\t${3:y}: int = 0",
+      "",
+      "\tfn move(dx, dy) {",
+      "\t\tself.${2:x} += dx",
+      "\t\tself.${3:y} += dy",
+      "\t}",
+      "}",
+      "",
+      "var a = ${1:Point}(1, 2)",
+      "var b = a                       # a copy: changing b leaves a alone",
+      "b.move(10, 10)",
+      "print(\"\\${a} \\${b}\\n\")$0"
+    ]
+  },
+  "Command with flags": {
+    "prefix": [
+      "command",
+      "flags"
+    ],
+    "description": "A function used as a command: flags, types and --help from its comments",
+    "body": [
+      "# ${2:Say what the command does.}",
+      "fn ${1:deploy}(host, --port: int = 22, --dry-run) {   # the host to use",
+      "\tprint(\"${1:deploy} \\${host}:\\${port}\\n\")",
+      "}",
+      "",
+      "${1:deploy} ${3:example.org} --port 2222$0"
+    ]
+  },
+  "Binary file header": {
+    "prefix": [
+      "header",
+      "binary"
+    ],
+    "description": "Read a fixed layout from the start of a file into a struct",
+    "body": [
+      "struct ${1:Header} {",
+      "\tmagic: string",
+      "\tcount: int",
+      "}",
+      "",
+      "const target = len(args) > 0 ? args[0] : \"${2:data.bin}\"",
+      "var head = bytes.slice(readFile(target), 0, 8)",
+      "var h = ${1:Header}.unpack(\"<4si\", head)",
+      "print(\"\\${h.magic} \\${h.count}\\n\")$0"
+    ]
+  },
+  "C library": {
+    "prefix": [
+      "ffi",
+      "clib"
+    ],
+    "description": "Call a function of a C library (needs the dksh-ffi helper)",
+    "body": [
+      "var lib = ffi.open(\"${1:libm.so.6}\")",
+      "var ${2:pow} = ffi.fn(lib, \"${2:pow}\", \"f64\", [\"f64\", \"f64\"])",
+      "print(\"\\${${2:pow}(2, 10)}\\n\")",
+      "ffi.close()$0"
+    ]
+  },
   "Module": {
     "prefix": [
       "module",

@@ -1,5 +1,5 @@
 #!/usr/bin/dksh
-# classes.dksh - classes, inheritance and super.
+# classes.dksh - classes, inheritance and super; and a struct, which is copied.
 
 class Animal {
 	var name = ""
@@ -19,3 +19,18 @@ for (a in [Animal("Generic"), Dog("Rex"), Puppy("Bit")]) {
 	print("${a.speak()}\n")
 }
 print("${isInstance(Puppy("x"), Animal)} ${isInstance(Animal("x"), Dog)}\n")
+
+# A struct is data: assigning it copies, and == compares the fields.
+struct Point {
+	x: int = 0
+	y: int = 0
+
+	fn move(dx, dy) {
+		self.x += dx
+		self.y += dy
+	}
+}
+var a = Point(1, 2)
+var b = a
+b.move(10, 10)
+print("${a} ${b} ${a == Point(1, 2)}\n")

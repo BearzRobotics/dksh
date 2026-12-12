@@ -32,7 +32,7 @@ pub const tasks = [_]Task{
     .{ .title = "Time how long something takes", .words = "timing measure benchmark sleep wait seconds" },
     .{ .title = "Take arguments and options", .words = "arguments options flags cli.parse help argv parameters" },
     .{ .title = "Write functions", .words = "function fn default arguments return args rest" },
-    .{ .title = "Group data with classes and enums", .words = "class enum switch object method struct" },
+    .{ .title = "Group data with classes, structs and enums", .words = "class enum switch object method struct" },
     .{ .title = "Share code between files", .words = "import source module pub library include dot" },
     .{ .title = "Clean up when the script ends", .words = "cleanup trap defer exit finally signal" },
     .{ .title = "Run something in the background and wait for it", .words = "background job jobs wait & kill fg bg parallel" },

@@ -1,0 +1,39 @@
+#!/usr/bin/dksh
+# structs.dksh - structs: typed fields, copies, and reading bytes into a struct.
+
+enum Mode { fast, slow }
+
+struct Point {
+	x: int = 0
+	y: int = 0
+}
+
+struct Job {
+	name: string
+	at: Point = Point()
+	mode: Mode = Mode.fast
+	weight: float = 1
+}
+
+var a = Job(name: "build")
+var b = a                       # a copy: changing b leaves a alone
+b.at.x = 5
+b.mode = Mode.slow
+print("${a.at.x} ${b.at.x} ${a == b} ${a == Job(name: "build")}\n")
+
+try {
+	var bad = Job(name: "x", weight: "heavy")
+} catch (e) {
+	print("${e.message}\n")
+}
+
+# The same fields, read from bytes in a fixed layout (little endian, as in a file header).
+struct Header {
+	magic: string
+	count: int
+	offset: int
+}
+
+var raw = bytes.pack("<4sii", ["IWAD", 2306, 12371396])
+var h = Header.unpack("<4sii", raw)
+print("${h.magic} ${h.count} ${h.offset} ${h.pack("<4sii") == raw}\n")

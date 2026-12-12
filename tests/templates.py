@@ -92,6 +92,19 @@ with tempfile.TemporaryDirectory() as tmp:
     r = run([script("Data tool")], input='[{"name": "a", "size": 1}, {"name": "b", "size": 2}]')
     check("Data tool: a JSON list", r.returncode == 0 and r.stdout == "a\t1\nb\t2\n", r.stdout + r.stderr)
 
+    r = run([script("Struct")])
+    check("Struct runs and copies", r.returncode == 0 and "Point {x: 1, y: 2} Point {x: 11, y: 12}" in r.stdout, r.stdout + r.stderr)
+    r = run([script("Command with flags")])
+    check("Command with flags runs", r.returncode == 0 and "deploy example.org:2222" in r.stdout, r.stdout + r.stderr)
+    hdr = os.path.join(tmp, "h.bin")
+    open(hdr, "wb").write(b"IWAD\x02\x09\x00\x00")
+    r = run([script("Binary file header"), hdr])
+    check("Binary file header reads a file", r.returncode == 0 and r.stdout == "IWAD 2306\n", r.stdout + r.stderr)
+    if os.path.exists(os.path.join(root, "zig-out", "bin", "dksh-ffi")):
+        r = subprocess.run([dksh, script("C library")], capture_output=True, text=True, timeout=30,
+                           env=dict(os.environ, DKSH_FFI=os.path.join(root, "zig-out", "bin", "dksh-ffi")))
+        check("C library calls pow", r.returncode == 0 and r.stdout == "1024.0\n", r.stdout + r.stderr)
+
     r = run([script("Class")])
     check("Class runs", r.returncode == 0 and "Thing example" in r.stdout, r.stdout + r.stderr)
 

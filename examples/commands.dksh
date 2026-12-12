@@ -1,0 +1,23 @@
+#!/usr/bin/dksh
+# commands.dksh - a function as a command: flags, types, named arguments, help from comments.
+#
+# Try:  dksh examples/commands.dksh        (runs the calls below)
+# or load it and use the commands at the prompt:  source examples/commands.dksh
+
+# Copy files to a host (pretend).
+fn deploy(host, --port: int = 22, --dry-run, -v) {   # host to copy to
+	var how = dryRun ? "would copy" : "copy"
+	print("${how} to ${host}:${port}${v ? " (verbose)" : ""}\n")
+}
+
+# Say something loudly.
+fn "str shout"(text, --times: int = 1) {
+	for (i in 0..times) {
+		print("${upper(text)}!\n")
+	}
+}
+
+deploy web1 --port 2222 --dry-run     # as a command
+deploy("web2", port: 8022)            # as a function, with a named argument
+str shout hello --times 2             # a command of two words
+deploy --help                        # the comment above the fn is its help

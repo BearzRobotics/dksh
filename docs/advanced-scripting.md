@@ -169,6 +169,9 @@ Things to copy from it:
   script's output stays clean.
 - **A class holds state** that several functions share. Fields are declared
   with `var`; methods use `self`.
+- **A struct holds data.** `struct Point { x: int = 0 }` has typed fields and is
+  copied when stored, so a function that changes its argument cannot change the
+  caller's value. Use a struct for a record, a class for something with identity.
 - **`try` around one bad item** keeps one bad line from ending the run.
 - **`const`** for what never changes: assigning to it is an error (E0006), found
   before anything runs, also by `-n`.
@@ -1053,7 +1056,10 @@ An arrow function `x => expression` is a short function with one expression.
 With braces, `x => { return ... }`, it holds statements, and a block gives a
 value only through `return`.
 
-### Group data with classes and enums
+### Group data with classes, structs and enums
+
+A class is one object that every holder shares; a `struct` is a value that is
+copied, with typed fields (see "Structs" in the language guide).
 
 ```dksh run
 enum Level { debug, info, error }

@@ -25,3 +25,8 @@ var next = counter()
 next()
 next()
 print("counter: ${next()}\n")
+
+# Lists in pipelines: window, chunks, set operations and statistics.
+print("pairs:    ${nums |> window(2) |> map(w => w[1] - w[0])}\n")
+print("by three: ${nums |> chunks(3)}\n")
+print("common:   ${nums |> intersect([1, 2, 3, 4])} ${math.avg(nums)} ${math.median(nums)}\n")

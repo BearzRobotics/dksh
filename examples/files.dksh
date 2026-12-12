@@ -1,12 +1,13 @@
 #!/usr/bin/dksh
-# files.dksh DIR - walk a directory and report sizes. Uses a class for the report.
+# files.dksh DIR - walk a directory and report sizes. Uses a struct for the report.
 
 const dir = len(args) > 0 ? args[0] : "."
 if (!isDir(dir)) { error("not a directory: ${dir}") }
 
-class Tally {
-	var files = 0
-	var bytes = 0
+struct Tally {
+	files: int = 0
+	bytes: int = 0
+
 	fn add(size) {
 		self.files += 1
 		self.bytes += size
@@ -14,7 +15,7 @@ class Tally {
 }
 
 var t = Tally()
-for (path in @(find $dir -maxdepth 1 -type f)) {
-	t.add(int($(stat -c %s $path)))
+for (entry in @(find $dir -maxdepth 1 -type f)) {
+	t.add(int($(stat -c %s $entry)))
 }
 print("${dir}: ${t.files} files, ${t.bytes} bytes\n")

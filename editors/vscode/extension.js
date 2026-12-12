@@ -26,6 +26,10 @@ const TEMPLATES = [
   { label: "Data tool", detail: "read a JSON list and print fields", file: "dksh.json", name: "Data tool", language: "dksh" },
   { label: "Full-screen app", detail: "a list, keys and a status line (ui.run)", file: "dksh.json", name: "Full-screen app", language: "dksh" },
   { label: "Class", detail: "fields, a constructor and a method", file: "dksh.json", name: "Class", language: "dksh" },
+  { label: "Struct", detail: "typed fields, a method and a copy", file: "dksh.json", name: "Struct", language: "dksh" },
+  { label: "Command with flags", detail: "a function with --flags, types and --help", file: "dksh.json", name: "Command with flags", language: "dksh" },
+  { label: "Binary file header", detail: "read a fixed layout into a struct", file: "dksh.json", name: "Binary file header", language: "dksh" },
+  { label: "C library", detail: "call a C function with ffi", file: "dksh.json", name: "C library", language: "dksh" },
   { label: "Module", detail: "a file that others import", file: "dksh.json", name: "Module", language: "dksh" },
   { label: "Output description", detail: "tell dksh how to get records from a program", file: "json.json", name: "dksh output description", language: "json" },
 ];

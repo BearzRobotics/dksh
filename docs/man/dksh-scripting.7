@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-scripting.md. Do not edit.
-.TH DKSH\-SCRIPTING 7 "" "dksh 0.10.1" "dksh scripting"
+.TH DKSH\-SCRIPTING 7 "" "dksh 0.11.0" "dksh scripting"
 .ad l
 .SH "NAME"
 .PP
@@ -199,6 +199,10 @@ script's output stays clean.
 .IP \(bu 2
 \fBA class holds state\fR that several functions share. Fields are declared
 with \fBvar\fR; methods use \fBself\fR.
+.IP \(bu 2
+\fBA struct holds data.\fR \fBstruct Point { x: int = 0 }\fR has typed fields and is
+copied when stored, so a function that changes its argument cannot change the
+caller's value. Use a struct for a record, a class for something with identity.
 .IP \(bu 2
 \fB\fBtry\fR around one bad item\fR keeps one bad line from ending the run.
 .IP \(bu 2
@@ -1285,7 +1289,10 @@ welcome, Bob
 An arrow function \fBx => expression\fR is a short function with one expression.
 With braces, \fBx => { return ... }\fR, it holds statements, and a block gives a
 value only through \fBreturn\fR.
-.SS "Group data with classes and enums"
+.SS "Group data with classes, structs and enums"
+.PP
+A class is one object that every holder shares; a \fBstruct\fR is a value that is
+copied, with typed fields (see "Structs" in the language guide).
 .PP
 .RS 4
 .nf
