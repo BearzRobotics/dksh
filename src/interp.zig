@@ -29,6 +29,8 @@ const format = @import("format.zig");
 const lib = @import("lib.zig");
 const debug = @import("debug.zig");
 const analysis = @import("analysis.zig");
+const testing = @import("testing.zig");
+const gc = @import("gc.zig");
 
 const Value = value.Value;
 const Env = value.Env;
@@ -400,8 +402,8 @@ pub const Interp = struct {
 
     /// `dksh --test`: make the file's declarations, then run its `test` blocks.
     /// Other top-level statements are skipped, so testing a script does not
-    /// run the script. Returns 0 when every test passed.
-    pub fn runTests(ip: *Interp, name: []const u8, text: []const u8) u8 {
+    /// run the script. Returns 0 when no test failed.
+    pub fn runTests(ip: *Interp, name: []const u8, text: []const u8, opts: testing.RunOptions) u8 {
         const prog = parser.parseSource(name, text) catch |e| {
             reportParse(e);
             return 2;
@@ -433,27 +435,66 @@ pub const Interp = struct {
 
         var passed: usize = 0;
         var failed: usize = 0;
+        var skipped: usize = 0;
+        var results: std.ArrayList(testing.Result) = .empty;
+        const saved_stress = gc.stress;
+        if (opts.gc_stress > 0) gc.stress = opts.gc_stress;
+        defer gc.stress = saved_stress;
+        // With --json the tests' own output goes to standard error, so that
+        // standard output holds the document and nothing else.
+        const saved_out: sys.fd_t = if (opts.json) (sys.dup(1) catch -1) else -1;
+        if (opts.json) sys.dup2(2, 1) catch {};
         for (prog.stmts) |s| {
             if (s.kind != .test_) continue;
             const t = s.kind.test_;
+            if (opts.filter) |f| if (std.mem.indexOf(u8, t.name, f) == null) continue;
             if (analysis.active != null) analysis.statement(s.span);
-            var ok = true;
+            var r: testing.Result = .{ .name = t.name };
+            var live_before: i64 = 0;
+            if (opts.memory) {
+                gc.collect();
+                live_before = @intCast(gc.liveBytes());
+            }
+            testing.beginTest();
+            const started = testing.now();
             ip.execStmts(t.body, Env.create(env)) catch |e| switch (e) {
                 error.Raise => {
-                    ok = false;
+                    r.status = .fail;
+                    r.err = ip.err.message;
                     ip.report();
                 },
-                error.Exit => {
-                    ok = false;
-                    sys.write(2, source.render("error", mem.print("the test called exit({d})", .{ip.exit_code}), s.span));
+                error.Exit => if (testing.skip_reason) |why| {
+                    r.status = .skip;
+                    r.reason = why;
+                } else {
+                    r.status = .fail;
+                    r.err = mem.print("the test called exit({d})", .{ip.exit_code});
+                    sys.write(2, source.render("error", r.err, s.span));
                 },
                 error.Break, error.Continue, error.Return => {},
             };
-            if (ok) passed += 1 else failed += 1;
-            sys.write(1, mem.print("{s} {s}\n", .{ if (ok) source.styled(1, "32", "ok  ") else source.styled(1, "31", "FAIL"), t.name }));
+            r.seconds = testing.now() - started;
+            testing.endTest();
+            if (opts.memory) {
+                gc.collect();
+                r.memory = @as(i64, @intCast(gc.liveBytes())) - live_before;
+            }
+            switch (r.status) {
+                .ok => passed += 1,
+                .fail => failed += 1,
+                .skip => skipped += 1,
+            }
+            if (opts.json) {
+                results.append(mem.gpa, r) catch @panic("out of memory");
+            } else sys.write(1, testing.resultLine(opts, r));
         }
-        sys.write(1, source.styled(1, if (failed == 0) "32" else "31", mem.print("{d} passed, {d} failed", .{ passed, failed })));
-        sys.write(1, "\n");
+        if (opts.json) {
+            if (saved_out >= 0) {
+                sys.dup2(saved_out, 1) catch {};
+                sys.close(saved_out);
+            }
+            sys.write(1, testing.jsonReport(results.items, passed, failed, skipped));
+        } else sys.write(1, testing.summary(passed, failed, skipped));
         return if (failed == 0) 0 else 1;
     }
 
@@ -744,6 +785,7 @@ pub const Interp = struct {
 
     /// Run the `trap("EXIT", fn)` handler, once.
     pub fn runExitTrap(ip: *Interp) void {
+        defer testing.cleanup();
         const handler = ip.exit_trap orelse return;
         ip.exit_trap = null;
         _ = ip.callValue(handler, &.{.{ .str = "EXIT" }}, ip.exit_trap_span) catch |e| {
@@ -998,7 +1040,7 @@ pub const Interp = struct {
     }
 
     /// Set `map[key]`. In `env`, values are strings and null removes.
-    fn storeKey(ip: *Interp, map: *value.Map, key: []const u8, v: Value, span: Span) Error!void {
+    pub fn storeKey(ip: *Interp, map: *value.Map, key: []const u8, v: Value, span: Span) Error!void {
         if (map == ip.env_map) {
             // A program would be given something else than was set.
             if (key.len == 0 or std.mem.indexOfAny(u8, key, "=\x00") != null) return ip.raise(span, "an environment name cannot be empty or contain `=`", .{});

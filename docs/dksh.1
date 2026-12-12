@@ -74,7 +74,19 @@ With \-\-flowchart=svg or edges, show which function calls which: lines from eac
 Serve editors with the Language Server Protocol on standard input and output: the errors and warnings of \-n with their codes, completion, hover and signature help from the text of help, go to definition and document symbols within a file. Nothing in a document is run and imported files are not opened. After a syntax error only that one is reported. It formats a document (see FORMATTING SCRIPTS). Documents over 512 KiB are not checked.
 .TP
 \fB\-\-test\fR
-Run the script's test blocks: make its functions, classes, enums, imports and variables, skip its other statements, run each test "name" { } and exit 1 if any raised an error or called exit.
+Run the script's test blocks: make its functions, classes, enums, imports and variables, skip its other statements, run each test "name" { } and exit 1 if any raised an error or called exit. A test that calls testing.skip is reported as skipped, which is not a failure.
+.TP
+\fB\-\-filter=\fItext\fR
+With \fB\-\-test\fR, run only the tests whose name holds text.
+.TP
+\fB\-\-times\fR
+With \fB\-\-test\fR, add the time each test took to its line.
+.TP
+\fB\-\-memory\fR
+With \fB\-\-test\fR, add the change in live memory of each test to its line.
+.TP
+\fB\-\-gc\-stress=\fIn\fR
+With \fB\-\-test\fR, collect garbage every n allocations while the tests run.
 .TP
 \fB\-\-debug\fR
 Run the script, or the \-c string, under the debugger. See DEBUGGER.
@@ -83,7 +95,7 @@ Run the script, or the \-c string, under the debugger. See DEBUGGER.
 With \-\-debug or \-\-postmortem, a debugger command to run; repeat the option for more. No terminal is needed: the debugger talks on standard error. See DEBUGGER.
 .TP
 \fB\-\-json\fR
-With \-\-debug or \-\-postmortem, the debugger writes one JSON object on each line. See DEBUGGER.
+With \-\-debug or \-\-postmortem, the debugger writes one JSON object on each line. See DEBUGGER. With \fB\-\-test\fR, the results as one JSON document: tests (name, status, seconds, error or reason), passed, failed and skipped; the tests' own output then goes to standard error.
 .TP
 \fB\-\-dap\fR
 Speak the Debug Adapter Protocol on standard input and output, so that an editor can set breakpoints, step, and look at the calls and variables of a script. It takes no script: the editor's launch request names it, with its arguments, directory and environment. The script's standard input is empty and its output reaches the editor as output events. See DEBUGGER.
@@ -1389,6 +1401,9 @@ Where to look for terminfo entries, before the system's folders; ~/.terminfo is 
 .TP
 \fBDKSH_GC_STRESS, DKSH_FMT_UNCHECKED\fR
 For testing: run the garbage collector every N allocations; make dksh fmt skip its own check of the result.
+.TP
+\fBDKSH_UPDATE\fR
+For testing: when not empty, testing.snapshot replaces a snapshot whose text differs, instead of failing.
 .SH EXAMPLES
 .PP
 Back up each directory and report failures without stopping:

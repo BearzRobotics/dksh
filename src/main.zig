@@ -10,6 +10,7 @@ const analysis = @import("analysis.zig");
 const resolver = @import("resolver.zig");
 const flowchart = @import("flowchart.zig");
 const interp = @import("interp.zig");
+const testing = @import("testing.zig");
 const Interp = interp.Interp;
 
 const version = @import("build_options").version;
@@ -28,9 +29,13 @@ const usage =
     \\  --explain CODE explain an error code, such as E0001 (colored on a terminal)
     \\  --lsp         serve editors (Language Server Protocol) on stdin and stdout
     \\  --test        run the script's `test` blocks (declarations only otherwise)
+    \\  --filter=TEXT with --test, only the tests whose name holds TEXT
+    \\  --times       with --test, the time each test took
+    \\  --memory      with --test, the change in live memory of each test
+    \\  --gc-stress=N with --test, collect garbage every N allocations while the tests run
     \\  --debug       run under the debugger, stopping before the first statement
     \\  --ex COMMAND  with --debug, a debugger command to run (repeat it; no terminal needed)
-    \\  --json        with --debug or --postmortem, the debugger speaks JSON, a line each
+    \\  --json        with --debug or --postmortem, the debugger speaks JSON, a line each; with --test, the results as one JSON document
     \\  --dap         speak the Debug Adapter Protocol on stdin and stdout; the editor's launch request names the script
     \\  --dump-on-error=FILE  when an error ends the script, write a crash dump to FILE
     \\  --postmortem FILE  look at a crash dump with the debugger's commands; nothing runs
@@ -122,6 +127,8 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     var flow_columns: ?usize = null;
     var flow_calls: ?flowchart.CallsMode = null;
     var run_tests = false;
+    var test_options: testing.RunOptions = .{};
+    var test_option_given: ?[]const u8 = null;
     var debugging = false;
     var dap_mode = false;
     var debug_commands: std.ArrayList([]const u8) = .empty;
@@ -170,6 +177,26 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             dump_ast = true;
         } else if (!options_done and std.mem.eql(u8, a, "--test")) {
             run_tests = true;
+        } else if (!options_done and std.mem.startsWith(u8, a, "--filter=")) {
+            test_options.filter = a["--filter=".len..];
+            test_option_given = "--filter";
+            if (test_options.filter.?.len == 0) {
+                sys.write(2, "dksh: --filter needs some text from a test's name: --filter=parse\n");
+                return 2;
+            }
+        } else if (!options_done and std.mem.eql(u8, a, "--times")) {
+            test_options.times = true;
+            test_option_given = "--times";
+        } else if (!options_done and std.mem.eql(u8, a, "--memory")) {
+            test_options.memory = true;
+            test_option_given = "--memory";
+        } else if (!options_done and std.mem.startsWith(u8, a, "--gc-stress=")) {
+            test_options.gc_stress = std.fmt.parseInt(usize, a["--gc-stress=".len..], 10) catch 0;
+            test_option_given = "--gc-stress";
+            if (test_options.gc_stress == 0) {
+                sys.write(2, "dksh: --gc-stress needs a number of allocations, 1 or more: --gc-stress=100\n");
+                return 2;
+            }
         } else if (!options_done and std.mem.eql(u8, a, "--debug")) {
             debugging = true;
         } else if (!options_done and (std.mem.eql(u8, a, "--trace") or std.mem.startsWith(u8, a, "--trace="))) {
@@ -317,10 +344,17 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         sys.write(2, "dksh: --ex goes with --debug (or --postmortem): it gives the debugger its commands\n");
         return 2;
     }
-    if (debug_json and !debugging and postmortem_path == null) {
-        sys.write(2, "dksh: --json goes with --debug or --postmortem\n");
+    if (debug_json and !debugging and postmortem_path == null and !run_tests) {
+        sys.write(2, "dksh: --json goes with --debug, --postmortem or --test\n");
         return 2;
     }
+    if (test_option_given) |which| {
+        if (!run_tests) {
+            sys.write(2, mem.print("dksh: {s} goes with --test\n", .{which}));
+            return 2;
+        }
+    }
+    test_options.json = debug_json and run_tests;
     if (postmortem_path != null and (debugging or script != null or command != null or checking)) {
         sys.write(2, "dksh: --postmortem FILE looks at a crash dump; it takes no script and no --debug\n");
         return 2;
@@ -379,7 +413,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     }
 
     if (command) |src| {
-        const st = if (run_tests and !checking) ip.runTests("-c", src) else runText(ip, "-c", src, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
+        const st = if (run_tests and !checking) ip.runTests("-c", src, test_options) else runText(ip, "-c", src, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
         ip.runExitTrap();
         analysis.finish();
         if (debugging and !checking) @import("debug.zig").ended(st);
@@ -391,7 +425,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             return 127;
         };
         if (foreignShebang(ip, path, text, rest.items, checking or run_tests or debugging)) |st| return st;
-        const st = if (run_tests and !checking) ip.runTests(path, text) else runText(ip, path, text, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
+        const st = if (run_tests and !checking) ip.runTests(path, text, test_options) else runText(ip, path, text, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
         ip.runExitTrap();
         analysis.finish();
         if (debugging and !checking) @import("debug.zig").ended(st);
@@ -533,4 +567,5 @@ test {
     _ = @import("text.zig");
     _ = @import("time.zig");
     _ = @import("value.zig");
+    _ = @import("testing.zig");
 }

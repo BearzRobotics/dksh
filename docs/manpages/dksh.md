@@ -104,7 +104,20 @@ the `args` list.
   output. Nothing in a document is run.
 
 --test
-: Run the script's `test` blocks. Exit 1 if any failed.
+: Run the script's `test` blocks. Exit 1 if any failed. A test that calls
+  `testing.skip` is reported as skipped, which is not a failure.
+
+--filter=text
+: With `--test`, run only the tests whose name holds *text*.
+
+--times
+: With `--test`, add the time each test took to its line.
+
+--memory
+: With `--test`, add the change in live memory of each test to its line.
+
+--gc-stress=n
+: With `--test`, collect garbage every *n* allocations while the tests run.
 
 --debug
 : Run the script, or the `-c` string, under the debugger.
@@ -119,7 +132,9 @@ the `args` list.
 : With `--debug` or `--postmortem`, the debugger writes one JSON object on each
   line: `start`, `stop`, `frame`, `backtrace`, `locals`, `value`, `breakpoint`,
   `watchpoint`, `breakpoints`, `trace`, `output`, `note`, `prompt` and `exit`
-  events, for programs to read.
+  events, for programs to read. With `--test`, the results as one JSON
+  document: `{tests: [{name, status, seconds, error?, reason?}], passed,
+  failed, skipped}`; the tests' own output then goes to standard error.
 
 --dap
 : Speak the Debug Adapter Protocol on standard input and output, so that an
@@ -340,6 +355,10 @@ DKSH_HISTORY_WARNING, DKSH_JOB_WARNING
 DKSH_GC_STRESS, DKSH_FMT_UNCHECKED
 : For testing: run the garbage collector every N allocations; make `dksh fmt`
   skip its own check of the result.
+
+DKSH_UPDATE
+: For testing: when not empty, `testing.snapshot` replaces a snapshot whose
+  text differs, instead of failing.
 
 EDITOR, LESS
 : Set by the startup files that come with dksh (`vi`, and `-R` so that `less`

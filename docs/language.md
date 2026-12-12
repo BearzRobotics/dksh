@@ -2713,15 +2713,50 @@ zsv.save("data.zsv", readFile("data.csv") |> from("csv"), {detect: true, md5: tr
 An edit by hand can leave a partition map or checksum wrong: load with `check`
 to find out, and `zsv.save` the records again to rebuild them.
 
-### Report lines for tests: `testing`
+### Checks and report lines for tests: `testing`
 
-`testing.passed(msg)`, `testing.failed(msg)`, `testing.note(msg)`,
-`testing.warn(msg)` and `testing.section(title)` print one line on standard
-output: `PASSED: msg` (green label), `FAILED: msg` (red), `NOTE: msg` (gray),
-`WARN: msg` (yellow) and `== title ==` (bold). Several arguments are joined with
-spaces, as `print` does. The colors are on only when standard output is a
-terminal, `NO_COLOR` is empty and `TERM` is not `dumb`; otherwise the lines are
-plain. `dksh --test` colors its own `ok` and `FAIL` lines the same way.
+The group is for the `test` blocks that `dksh --test` runs (see
+[Tests](advanced-scripting.md#tests)), and works in any script. `assert` stays
+the plain check; these show what was wrong.
+
+| Function | Effect |
+|---|---|
+| `testing.eq(actual, expected, message = null)`, `testing.ne(actual, other, message = null)` | fail unless the values are equal (`ne`: unless they differ), and show both; for lists and maps also the first place they differ, as `at .a[2]: expected 3, got 4` |
+| `testing.throws(fn, pattern = null)` | fail unless `fn` raises an error; a string `pattern` must be in its message, a regex must match it; returns the message |
+| `testing.approx(a, b, eps = 1e-9)` | fail unless two numbers differ by at most `eps` |
+| `testing.matches(s, pattern)` | fail unless the string matches the regex (a string is taken as one) |
+| `testing.skip(reason)` | end the running test as skipped; only in a test block run with `--test` |
+| `testing.tempDir()`, `testing.tempFile(text = "")` | a new directory or file in a private directory under `$TMPDIR` (else `/tmp`); removed when the test ends, outside a test when the script ends |
+| `testing.env({NAME: "value", OTHER: null}, fn)` | run `fn` with those environment variables set (null removes), then put them back, also after an error; returns what `fn` returns |
+| `testing.snapshot(name, value)` | compare with `snapshots/NAME.snap` next to the file: a string as it is, anything else as indented JSON; a missing snapshot is written; a different one fails with a line diff, or is replaced when `DKSH_UPDATE` is set |
+| `testing.bench(fn, {runs: 10, warmup: 1})` | seconds per call as `{min, median, mean, max, runs}` |
+| `testing.gc()` | collect garbage now; `{live, collections}`, `live` in bytes |
+| `testing.noLeak(fn, {runs: 50, slack: 262144})` | fail when calling `fn` keeps growing live memory (see below); returns `{growth, perRun}` |
+| `testing.gcStress(n, fn)` | run `fn` collecting garbage every `n` allocations; returns what `fn` returns |
+| `testing.passed(msg)`, `testing.failed(msg)`, `testing.note(msg)`, `testing.warn(msg)`, `testing.section(title)` | print `PASSED: msg`, `FAILED: msg`, `NOTE: msg`, `WARN: msg` or `== title ==` on standard output |
+
+```dksh
+try { testing.eq([1, [2, 3]], [1, [2, 4]]) } catch (e) { print("${e.message}\n") }
+print("${testing.throws(fn() { error("disk full") }, "full")}\n")
+testing.approx(0.1 + 0.2, 0.3)
+testing.env({GREETING: "hi"}, fn() { print("${env.GREETING}\n") })
+print("${env.GREETING}\n")
+```
+
+```output
+testing.eq: expected [1, [2, 4]], got [1, [2, 3]]
+  at [1][1]: expected 4, got 3
+disk full
+hi
+null
+```
+
+**Report lines.** The five report functions print one line on standard output.
+Several arguments are joined with spaces, as `print` does. The labels are
+colored (green, red, gray, yellow, and the heading bold) only when standard
+output is a terminal, `NO_COLOR` is empty and `TERM` is not `dumb`; otherwise
+the lines are plain. `dksh --test` colors its own `ok`, `FAIL` and `skip`
+lines the same way.
 
 ```dksh
 testing.section("parsing")
@@ -2733,6 +2768,32 @@ testing.warn("slow on", "this machine")
 == parsing ==
 PASSED: parser works
 WARN: slow on this machine
+```
+
+**Memory.** dksh frees memory with a collector, so a program cannot lose
+memory; what `noLeak` finds is memory that something still refers to, such as a
+list that only grows or a cache that is never emptied. It calls `fn` once,
+collects, notes the live bytes, calls it `runs` more times, collects again, and
+fails when the live bytes grew by more than `slack`. The collector reads the
+machine stack for pointers, so it may keep a few dead objects alive; `slack` is
+how much growth to forgive, and a real leak shows as growth in proportion to
+`runs`. `gcStress` runs `fn` with a collection every `n` allocations, which
+finds values a program holds where the collector cannot see them; it is slow
+with a small `n`. `dksh --test --gc-stress=N` does it for all the tests, and
+`--memory` prints each test's change in live bytes.
+
+```dksh
+var cache = []
+fn grow() {
+	var row = []
+	for (i in 0..200) { push(row, i) }
+	push(cache, row)
+}
+try { testing.noLeak(grow, {runs: 20, slack: 1000}) } catch (e) { print("leak found\n") }
+```
+
+```output
+leak found
 ```
 
 ### Script arguments: `cli.parse`

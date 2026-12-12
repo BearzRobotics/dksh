@@ -721,8 +721,12 @@ has no entry or an example does not print what its entry says.
 `test "name" { }` at the top level of a file is skipped in a normal run.
 `dksh --test file` makes the file's functions, classes, enums, imports and
 variables, skips its other statements, runs the blocks in order and exits 1 if
-any raised or called `exit`. `assert(cond, message)` raises when `cond` is
-false. `test` followed by anything else remains the program `test`.
+any raised or called `exit`; a test that calls `testing.skip(reason)` is
+skipped, which is not a failure. `--filter=TEXT` runs the tests whose name holds
+the text, `--times` and `--memory` add the time and the change in live memory
+to each line, `--gc-stress=N` collects garbage every N allocations while the
+tests run, and `--json` prints the results as one JSON document. `assert(cond,
+message)` raises when `cond` is false. `test` followed by anything else remains the program `test`.
 
 A slice `x[a..b]`, `x[a..]` or `x[..b]` copies part of an array or string. The
 end is not included, negative bounds count from the end, and a bound outside
@@ -760,7 +764,7 @@ name hides it (`-n` warns).
 | `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin` |
 | `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir` |
 | `cli` | `parse` |
-| `testing` | `passed`, `failed`, `note`, `warn`, `section` |
+| `testing` | `passed`, `failed`, `note`, `warn`, `section`, `eq`, `ne`, `throws`, `approx`, `matches`, `skip`, `tempDir`, `tempFile`, `env`, `snapshot`, `bench`, `gc`, `noLeak`, `gcStress` |
 | `bytes` | `len`, `slice` |
 | `term` | `isTerminal`, `level`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `mouse`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
 | `ui` | `box`, `label`, `text`, `list`, `status`, `progress`, `menu`, `confirm`, `input`, `view`, `drawBox`, `drawLabel`, `drawText`, `drawList`, `drawStatus`, `drawProgress`, `plain`, `wrap`, `textLevel`, `active`, `caps`, `level`, `split`, `center`, `margin`, `canvas`, `layer`, `dropLayer`, `clearLayer`, `put`, `fill`, `frame`, `sprite`, `putSprite`, `flush`, `redraw`, `fit`, `lines`, `stats`, `run`, `hit`, `rowAt`, `clicks`, `drag`, `animation`, `advance`, `frameOf`, `spinner` |

@@ -4791,6 +4791,13 @@ map with \fBname\fR, \fBuid\fR, \fBgid\fR, \fBhome\fR and \fBgroups\fR (names)
 T}
 T{
 .ad l
+\fBsys.uid()\fR, \fBsys.isRoot()\fR
+T}	T{
+.ad l
+the user id of the process; whether it is 0 (root, or a program started with \fBsudo\fR)
+T}
+T{
+.ad l
 \fBsys.scriptDir()\fR
 T}	T{
 .ad l
@@ -4801,6 +4808,7 @@ T}
 .RS 4
 .nf
 if ("sudo" in sys.user().groups) { print("may use sudo\en") }
+if (!sys.isRoot()) { printErr("run this with sudo\en") }
 var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the script
 .fi
 .RE
@@ -5400,15 +5408,143 @@ zsv.save("data.zsv", readFile("data.csv") |> from("csv"), {detect: true, md5: tr
 .PP
 An edit by hand can leave a partition map or checksum wrong: load with \fBcheck\fR
 to find out, and \fBzsv.save\fR the records again to rebuild them.
-.SS "Report lines for tests: testing"
+.SS "Checks and report lines for tests: testing"
 .PP
-\fBtesting.passed(msg)\fR, \fBtesting.failed(msg)\fR, \fBtesting.note(msg)\fR,
-\fBtesting.warn(msg)\fR and \fBtesting.section(title)\fR print one line on standard
-output: \fBPASSED: msg\fR (green label), \fBFAILED: msg\fR (red), \fBNOTE: msg\fR (gray),
-\fBWARN: msg\fR (yellow) and \fB== title ==\fR (bold). Several arguments are joined with
-spaces, as \fBprint\fR does. The colors are on only when standard output is a
-terminal, \fBNO_COLOR\fR is empty and \fBTERM\fR is not \fBdumb\fR; otherwise the lines are
-plain. \fBdksh \-\-test\fR colors its own \fBok\fR and \fBFAIL\fR lines the same way.
+The group is for the \fBtest\fR blocks that \fBdksh \-\-test\fR runs (see
+Tests (\fBdksh\-scripting\fR(7))), and works in any script. \fBassert\fR stays
+the plain check; these show what was wrong.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBEffect\fR
+T}
+T{
+.ad l
+\fBtesting.eq(actual, expected, message = null)\fR, \fBtesting.ne(actual, other, message = null)\fR
+T}	T{
+.ad l
+fail unless the values are equal (\fBne\fR: unless they differ), and show both; for lists and maps also the first place they differ, as \fBat .a[2]: expected 3, got 4\fR
+T}
+T{
+.ad l
+\fBtesting.throws(fn, pattern = null)\fR
+T}	T{
+.ad l
+fail unless \fBfn\fR raises an error; a string \fBpattern\fR must be in its message, a regex must match it; returns the message
+T}
+T{
+.ad l
+\fBtesting.approx(a, b, eps = 1e\-9)\fR
+T}	T{
+.ad l
+fail unless two numbers differ by at most \fBeps\fR
+T}
+T{
+.ad l
+\fBtesting.matches(s, pattern)\fR
+T}	T{
+.ad l
+fail unless the string matches the regex (a string is taken as one)
+T}
+T{
+.ad l
+\fBtesting.skip(reason)\fR
+T}	T{
+.ad l
+end the running test as skipped; only in a test block run with \fB\-\-test\fR
+T}
+T{
+.ad l
+\fBtesting.tempDir()\fR, \fBtesting.tempFile(text = "")\fR
+T}	T{
+.ad l
+a new directory or file in a private directory under \fB$TMPDIR\fR (else \fB/tmp\fR); removed when the test ends, outside a test when the script ends
+T}
+T{
+.ad l
+\fBtesting.env({NAME: "value", OTHER: null}, fn)\fR
+T}	T{
+.ad l
+run \fBfn\fR with those environment variables set (null removes), then put them back, also after an error; returns what \fBfn\fR returns
+T}
+T{
+.ad l
+\fBtesting.snapshot(name, value)\fR
+T}	T{
+.ad l
+compare with \fBsnapshots/NAME.snap\fR next to the file: a string as it is, anything else as indented JSON; a missing snapshot is written; a different one fails with a line diff, or is replaced when \fBDKSH_UPDATE\fR is set
+T}
+T{
+.ad l
+\fBtesting.bench(fn, {runs: 10, warmup: 1})\fR
+T}	T{
+.ad l
+seconds per call as \fB{min, median, mean, max, runs}\fR
+T}
+T{
+.ad l
+\fBtesting.gc()\fR
+T}	T{
+.ad l
+collect garbage now; \fB{live, collections}\fR, \fBlive\fR in bytes
+T}
+T{
+.ad l
+\fBtesting.noLeak(fn, {runs: 50, slack: 262144})\fR
+T}	T{
+.ad l
+fail when calling \fBfn\fR keeps growing live memory (see below); returns \fB{growth, perRun}\fR
+T}
+T{
+.ad l
+\fBtesting.gcStress(n, fn)\fR
+T}	T{
+.ad l
+run \fBfn\fR collecting garbage every \fBn\fR allocations; returns what \fBfn\fR returns
+T}
+T{
+.ad l
+\fBtesting.passed(msg)\fR, \fBtesting.failed(msg)\fR, \fBtesting.note(msg)\fR, \fBtesting.warn(msg)\fR, \fBtesting.section(title)\fR
+T}	T{
+.ad l
+print \fBPASSED: msg\fR, \fBFAILED: msg\fR, \fBNOTE: msg\fR, \fBWARN: msg\fR or \fB== title ==\fR on standard output
+T}
+.TE
+.PP
+.RS 4
+.nf
+try { testing.eq([1, [2, 3]], [1, [2, 4]]) } catch (e) { print("${e.message}\en") }
+print("${testing.throws(fn() { error("disk full") }, "full")}\en")
+testing.approx(0.1 + 0.2, 0.3)
+testing.env({GREETING: "hi"}, fn() { print("${env.GREETING}\en") })
+print("${env.GREETING}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+testing.eq: expected [1, [2, 4]], got [1, [2, 3]]
+  at [1][1]: expected 4, got 3
+disk full
+hi
+null
+.fi
+.RE
+.PP
+\fBReport lines.\fR The five report functions print one line on standard output.
+Several arguments are joined with spaces, as \fBprint\fR does. The labels are
+colored (green, red, gray, yellow, and the heading bold) only when standard
+output is a terminal, \fBNO_COLOR\fR is empty and \fBTERM\fR is not \fBdumb\fR; otherwise
+the lines are plain. \fBdksh \-\-test\fR colors its own \fBok\fR, \fBFAIL\fR and \fBskip\fR
+lines the same way.
 .PP
 .RS 4
 .nf
@@ -5425,6 +5561,38 @@ Output:
 == parsing ==
 PASSED: parser works
 WARN: slow on this machine
+.fi
+.RE
+.PP
+\fBMemory.\fR dksh frees memory with a collector, so a program cannot lose
+memory; what \fBnoLeak\fR finds is memory that something still refers to, such as a
+list that only grows or a cache that is never emptied. It calls \fBfn\fR once,
+collects, notes the live bytes, calls it \fBruns\fR more times, collects again, and
+fails when the live bytes grew by more than \fBslack\fR. The collector reads the
+machine stack for pointers, so it may keep a few dead objects alive; \fBslack\fR is
+how much growth to forgive, and a real leak shows as growth in proportion to
+\fBruns\fR. \fBgcStress\fR runs \fBfn\fR with a collection every \fBn\fR allocations, which
+finds values a program holds where the collector cannot see them; it is slow
+with a small \fBn\fR. \fBdksh \-\-test \-\-gc\-stress=N\fR does it for all the tests, and
+\fB\-\-memory\fR prints each test's change in live bytes.
+.PP
+.RS 4
+.nf
+var cache = []
+fn grow() {
+	var row = []
+	for (i in 0..200) { push(row, i) }
+	push(cache, row)
+}
+try { testing.noLeak(grow, {runs: 20, slack: 1000}) } catch (e) { print("leak found\en") }
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+leak found
 .fi
 .RE
 .SS "Script arguments: cli.parse"

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **`testing` grows into a test toolkit.** `testing.eq` and `testing.ne` show both values (and for lists and maps the first place they differ), `testing.throws(fn, pattern)`, `testing.approx`, `testing.matches`, `testing.skip(reason)`, `testing.tempDir` and `testing.tempFile` (removed when the test ends), `testing.env({...}, fn)`, `testing.snapshot(name, value)` (`DKSH_UPDATE` accepts a change), `testing.bench`, and checks of the garbage collector: `testing.gc()`, `testing.noLeak(fn)` (memory that keeps growing) and `testing.gcStress(n, fn)`.
+- **`dksh --test` options:** `--filter=TEXT`, `--times`, `--memory` (change in live memory of each test), `--gc-stress=N` and `--json` (one JSON document). A skipped test prints `skip name (reason)`, and the summary adds `, N skipped` when any did; a run without these prints what it printed before.
+
 ## 0.10.1
 
 - **Warning E0129: `"$env.HOME"` in a string.** In a string `$name` takes only the name, so this printed the whole environment followed by `.HOME`. The warning suggests `${env.HOME}`.
