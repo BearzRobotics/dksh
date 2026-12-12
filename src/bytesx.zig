@@ -114,14 +114,14 @@ fn fromHex(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 // ------------------------------------------------------------------ layouts
 
-const Item = struct { code: u8, count: usize };
+pub const Item = struct { code: u8, count: usize };
 
-const Layout = struct {
+pub const Layout = struct {
     big: bool = false,
     items: std.ArrayList(Item) = .empty,
 };
 
-fn parseLayout(ip: *Interp, who: []const u8, text: []const u8, span: Span) Error!Layout {
+pub fn parseLayout(ip: *Interp, who: []const u8, text: []const u8, span: Span) Error!Layout {
     var l: Layout = .{};
     var i: usize = 0;
     if (i < text.len and (text[i] == '<' or text[i] == '>')) {
@@ -152,7 +152,7 @@ fn parseLayout(ip: *Interp, who: []const u8, text: []const u8, span: Span) Error
     return l;
 }
 
-fn width(code: u8) usize {
+pub fn width(code: u8) usize {
     return switch (code) {
         'b', 'B', 'x' => 1,
         'h', 'H' => 2,

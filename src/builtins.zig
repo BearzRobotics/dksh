@@ -1249,6 +1249,10 @@ pub fn findGroup(name: []const u8) ?*value.Group {
                 if (findGroup(other.name)) |og| g.members.put(mem.gpa, other.name, .{ .group = og }) catch @panic("out of memory");
             }
         }
+        if (std.mem.eql(u8, def.name, "ffi")) {
+            if (ffix.pointer_class) |c| g.members.put(mem.gpa, "Pointer", .{ .class = c }) catch @panic("out of memory");
+            if (ffix.library_class) |c| g.members.put(mem.gpa, "Library", .{ .class = c }) catch @panic("out of memory");
+        }
         if (std.mem.eql(u8, def.name, "math")) {
             for (mathx.constants) |c| g.members.put(mem.gpa, c.name, .{ .float = c.v }) catch @panic("out of memory");
         }

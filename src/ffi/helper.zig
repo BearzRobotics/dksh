@@ -13,6 +13,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const build_options = @import("build_options");
 
 const gpa = std.heap.c_allocator;
 
@@ -133,7 +134,7 @@ fn hexDigit(n: u8) u8 {
 
 fn handle(fd: c_int, obj: std.json.ObjectMap) bool {
     const op = if (field(obj, "op")) |o| (if (o == .string) o.string else "") else "";
-    if (std.mem.eql(u8, op, "hello")) return reply(fd, "{\"ok\":true,\"name\":\"dksh-ffi\",\"protocol\":1}");
+    if (std.mem.eql(u8, op, "hello")) return reply(fd, "{\"ok\":true,\"implementation\":\"dksh-ffi\",\"protocol\":1,\"version\":\"" ++ build_options.version ++ "\"}");
     if (std.mem.eql(u8, op, "open")) {
         const path = if (field(obj, "path")) |p| (if (p == .string) p.string else "") else "";
         const z = zdupe(path) catch return fail(fd, "out of memory", .{});

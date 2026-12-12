@@ -1,0 +1,27 @@
+Library libc.so.6
+Pointer
+[1, 2, 3, 4]
+[3] true false 8
+null
+5
+an int as a ptr: strlen: argument 1 must be a Pointer (from ffi.alloc, or a function that returns ptr) or null, got int
+a null pointer: ffi.read: the pointer is null
+30
+[10, 20, 300, 40] 300
+Rect {x: 10, y: 20, w: 300, h: 99} 40
+99 true true
+a wrong type: Rect.w must be an int, got string
+a layout with too few values: Rect.at: the layout gives 2 value(s), the struct has 4 field(s)
+no such field: Rect has no field or method `depth`
+pointer: ffi: this pointer is from an earlier session of the helper program
+view: ffi: this view is from an earlier session of the helper program
+library: ffi: this library is from an earlier session of the helper program
+old library, new helper: ffi: this library is from an earlier session of the helper program
+old pointer, new helper: ffi: this pointer is from an earlier session of the helper program
+old view, new helper: ffi: this view is from an earlier session of the helper program
+7
+old function, new helper: ffi: this function is from an earlier session of the helper program
+crash: ffi: the helper program stopped (status 134, a signal: the C library crashed); its libraries, functions and memory are gone
+after the crash: ffi: the helper program stopped earlier, and everything it held (libraries, functions, memory) is gone
+still after the crash: ffi: the helper program stopped earlier, and everything it held (libraries, functions, memory) is gone
+Pointer

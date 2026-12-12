@@ -2528,8 +2528,9 @@ helper. The whole story, with the reason for the separate program, is in
 |---|---|
 | `ffi.open(path)` | load a shared library |
 | `ffi.fn(lib, "name", ret, args, options)` | a function of the library, called like any function |
-| `ffi.alloc(n)`, `ffi.free(ptr)` | zeroed bytes in the helper, and their address |
-| `ffi.read(ptr, n)`, `ffi.write(ptr, bytes)` | bytes at an address |
+| `ffi.alloc(n)`, `ffi.free(p)` | zeroed bytes in the helper, and an `ffi.Pointer` to them (`null` is `NULL`) |
+| `ffi.read(p, n)`, `ffi.write(p, bytes)` | bytes at a pointer |
+| `Struct.at(p, layout)` | a struct whose fields stay in C memory (a view) |
 | `ffi.errno()`, `ffi.close()` | C `errno` after the last call; stop the helper |
 
 ```dksh

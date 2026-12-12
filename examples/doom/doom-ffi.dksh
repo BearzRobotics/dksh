@@ -83,8 +83,8 @@ const event = ffi.alloc(64)
 # The picture goes to the window: its bytes into the helper's memory, into the texture, onto the screen.
 fn show() {
 	ffi.write(pixels, gfx.bytes(session.picture()))
-	updateTexture(texture, 0, pixels, size[0] * 4)
-	renderCopy(renderer, texture, 0, 0)
+	updateTexture(texture, null, pixels, size[0] * 4)
+	renderCopy(renderer, texture, null, null)
 	present(renderer)
 }
 
@@ -118,7 +118,7 @@ if (opts.selftest) {
 	session.draw()
 	show()
 	var back = ffi.alloc(size[0] * size[1] * 4)
-	readPixels(renderer, 0, PIXEL_ABGR8888, back, size[0] * 4)
+	readPixels(renderer, null, PIXEL_ABGR8888, back, size[0] * 4)
 	var same = ffi.read(back, size[0] * size[1] * 4) == gfx.bytes(session.picture())
 	print("SDL window ${size[0] * scale}x${size[1] * scale}: the ${size[0]}x${size[1]} picture sent through ffi and read back: ${same ? "identical" : "DIFFERENT"}\n")
 	ffi.free(back)
@@ -154,7 +154,7 @@ if (opts.selftest) {
 	session.draw()
 	show()                              # the restart made a new picture; the window must show that one
 	var after = ffi.alloc(size[0] * size[1] * 4)
-	readPixels(renderer, 0, PIXEL_ABGR8888, after, size[0] * 4)
+	readPixels(renderer, null, PIXEL_ABGR8888, after, size[0] * 4)
 	restarted = restarted && ffi.read(after, size[0] * size[1] * 4) == gfx.bytes(session.picture())
 	ffi.free(after)
 	key(KEY_DOWN, 41)

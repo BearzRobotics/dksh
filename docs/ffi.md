@@ -26,9 +26,9 @@ talks to it over a socket pair. There are three reasons to keep it apart, beyond
 the first:
 
 - **A crash stays in the helper.** A C library that crashes, or a pointer that
-  is wrong, kills `dksh-ffi` and nothing else. dksh reports the signal, and the
-  next call starts a fresh helper. A script that calls C code in its own process
-  would take the shell with it.
+  is wrong, kills `dksh-ffi` and nothing else. dksh reports the signal and asks
+  you to call `ffi.close()` before anything else (see [When the helper stops](#when-the-helper-stops-and-which-helper-it-is)).
+  A script that calls C code in its own process would take the shell with it.
 - **The shell stays small and static.** A system that never uses `ffi` loses
   nothing: no helper runs, and the library is not loaded.
 - **The same on every system.** The functions below are the same on Linux, and
@@ -44,15 +44,16 @@ called, or when dksh exits.
 
 | Call | Result |
 |---|---|
-| `ffi.open(path)` | a library; `""` is the C library the helper has already |
+| `ffi.open(path)` | an `ffi.Library`; `""` is the C library the helper has already |
 | `ffi.fn(lib, "name", ret, args, options)` | a function of that library, called like any function |
-| `ffi.alloc(n)`, `ffi.free(ptr)` | `n` zeroed bytes in the helper, and their address |
-| `ffi.read(ptr, n)`, `ffi.write(ptr, bytes)` | bytes at an address |
+| `ffi.alloc(n)`, `ffi.free(p)` | `n` zeroed bytes in the helper, and an `ffi.Pointer` to them |
+| `ffi.read(p, n)`, `ffi.write(p, bytes)` | bytes at a pointer |
 | `ffi.errno()` | C `errno` after the last call |
-| `ffi.close()` | stop the helper |
+| `ffi.close()` | stop the helper; also what to call after it crashed |
+| `Struct.at(p, layout)` | a struct whose fields stay in C memory (see [Views](#views-a-struct-that-stays-in-c-memory)) |
 
 **Types** are names: `void` (a result only), `i8 u8 i16 u16 i32 u32 i64 u64`,
-`f32 f64`, `ptr` (an address, an int), and `cstr` (a string: passed as a C string,
+`f32 f64`, `ptr` (an `ffi.Pointer`, or `null` for `NULL`), and `cstr` (a string: passed as a C string,
 or, as a result, copied out; `null` is a null pointer). A call with the wrong number of
 arguments, or a value that does not fit its type, is an error before anything
 is called. A function that takes a variable number of arguments, such as
@@ -116,7 +117,8 @@ or a `struct` and its `pack` and `unpack`, write them with `ffi.write`, pass the
 address, and read the result back with `ffi.read`.
 
 A `struct` makes the layout readable. Here C copies 8 bytes with `memcpy`, and
-the result is read back as the struct it was:
+the result is read back as the struct it was (to work on a struct in place, see
+[Views](#views-a-struct-that-stays-in-c-memory)):
 
 ```dksh
 struct Pair {
@@ -138,6 +140,148 @@ ffi.free(to)
 ```output
 Pair {a: 7, b: 9}
 ```
+
+## Pointers, and what outlives the helper
+
+Two different problems, two different answers. This section is the first.
+
+**The problem: a stale handle.** Everything C gives you lives in the helper
+program: a library you opened, a function you made, memory you allocated. The
+helper can stop (you call `ffi.close()`, or a library crashes it) and a new one
+can start. The new helper holds none of it, but a number that meant "library 0"
+or "address 0x5581..." in the old one would mean something else, or nothing, in
+the new one. Using it could read or write the wrong memory.
+
+**The answer: values that remember their helper.** `ffi.open` gives an
+`ffi.Library`, `ffi.fn` a function, `ffi.alloc` (and any C function that returns
+`ptr`) an `ffi.Pointer`. Each remembers which run of the helper it came from (its
+`generation`). Using one after that helper has stopped is an error that says so,
+and nothing is touched:
+
+```dksh
+var c = ffi.open("libc.so.6")
+var p = ffi.alloc(4)
+ffi.close()
+var c2 = ffi.open("libc.so.6")
+try {
+	ffi.read(p, 4)
+} catch (e) {
+	print("${e.message}\n")
+}
+ffi.close()
+```
+
+```output
+ffi: this pointer is from an earlier session of the helper program
+```
+
+An `ffi.Pointer` is a `struct` with the fields `address` and `generation`, and
+these methods:
+
+| | |
+|---|---|
+| `p.offset(n)` | the pointer `n` bytes further (there is no `p + n`) |
+| `p.read(n)`, `p.write(bytes)` | the same as `ffi.read(p, n)` and `ffi.write(p, bytes)` |
+| `p == q` | the same address in the same session |
+
+A `Pointer` is not a number, so an address is never taken for one by accident,
+and there is no limit on how wide an address may be. C's `NULL` is `null`: a
+function that returns `NULL` gives `null`, and `null` given to a `ptr` argument
+is `NULL`. A number given to a `ptr` argument is an error. `ffi.free(null)` is
+allowed, as `free(NULL)` is in C.
+
+## When the helper stops, and which helper it is
+
+This section is the second problem: the helper itself.
+
+**A crash is reported, and never hidden.** A C library can crash (`abort`, a bad
+pointer). Only the helper dies; dksh says so, with the signal if there was one:
+
+```
+ffi: the helper program stopped (status 134, a signal: the C library crashed); its
+libraries, functions and memory are gone
+```
+
+The helper is **not started again by itself**. Every later `ffi` call, except
+`ffi.close()`, is an error until you call `ffi.close()`, because a silent restart
+would hide that your libraries and memory were lost. A call that was running when
+the helper died is never repeated for you: it may have done part of its work. After
+`ffi.close()` you open the libraries again, make the functions again and allocate
+again. `ffi.close()` may be called any number of times, with or without a helper.
+
+**The helper must be the right one.** dksh and `dksh-ffi` agree on a *protocol
+number* before the first call; it changes only when a message between them
+changes, not with a release of either. If they differ, or the program is not a
+`dksh-ffi` at all, the call fails before anything else is done, and says which
+file and which numbers:
+
+```
+ffi: /usr/libexec/dksh/dksh-ffi speaks protocol 2, and this dksh needs protocol 1
+```
+
+A helper that answers with something that is not a message, or stops in the middle
+of one, is reported the same way; dksh never waits for it forever.
+
+Where these are tested: `tests/ffi_safety.sh` (with the real helper, and with a
+small stand-in program that misbehaves on purpose).
+
+## Views: a struct that stays in C memory
+
+Copying a struct (`unpack`, then `pack` and `write` back) is simple, and a round
+trip to the helper costs the same for 4 bytes or 4 000. But when the struct is big
+and you want a few of its fields, you do not want to copy all of it.
+`Struct.at(pointer, layout)` is a **view**: a struct whose fields are read and
+written where they lie, one field at a time. It takes the same layout as `unpack`
+and `pack` (a layout with only the codes that give one value each):
+
+```dksh
+struct Rect {
+	x: int
+	y: int
+	w: int
+	h: int
+}
+
+var p = ffi.alloc(16)
+ffi.write(p, bytes.pack("<4i", [10, 20, 30, 40]))
+var r = Rect.at(p, "<4i")
+print("${r.w}\n")        # reads 4 bytes, at offset 8
+r.w = 300                 # writes 4 bytes there
+print("${bytes.unpack("<4i", p.read(16))}\n")
+var copy = r.read()       # all of it, as a plain Rect, in one message
+copy.h = 99
+r.write(copy)             # and all of it back
+print("${r.h} ${r.pointer() == p}\n")
+ffi.free(p)
+```
+
+```output
+30
+[10, 20, 300, 40]
+99 true
+```
+
+| | |
+|---|---|
+| `r.field`, `r.field = v` | one field, read or written in C memory: one message each |
+| `r.read()` | all of the fields, copied into a plain struct: one message |
+| `r.write(s)` | all of the fields from a plain struct of the same kind: one message |
+| `r.pointer()` | where the view lies |
+
+**Copy or view?** Measured on a loaded machine, one message to the helper takes
+about 55 microseconds, and moving the bytes costs about 0.2 microseconds each: a
+copy of 64 bytes takes about 100 microseconds, of 512 bytes about 275, of 4 KB
+about 1 millisecond. So a view (one message per field) is cheaper than a copy when
+you want fewer than about 5 fields of a 512-byte struct, or fewer than about 18 of
+a 4 KB one; for a small struct, or when you want most of the fields, copy it with
+`r.read()` or `unpack`.
+
+A view checks its pointer on every access, so a view of memory from a helper that
+has stopped is an error, like a stale pointer. What a view does not do: it has no
+fields to list (`r.read()` gives a struct that has), a table or a stage sees
+nothing in it, and it cannot hold another struct (like `pack`, a layout is a flat
+list of numbers and strings). Two views are equal when they have the same address
+and layout.
 
 ## Installing the helper
 
@@ -172,3 +316,7 @@ For anyone writing another helper: each message is a 4-byte little-endian length
 and a JSON object, on file descriptor 3. The requests are `hello`, `open`,
 `sym`, `call`, `alloc`, `free`, `read` and `write`; each gets one reply,
 `{"ok": true, ...}` or `{"ok": false, "error": "..."}`. See `src/ffi/helper.zig`.
+
+The first message, `hello`, is answered with
+`{"ok": true, "implementation": "dksh-ffi", "protocol": 1, "version": "..."}`. dksh
+needs `protocol` to be exactly the number it knows, and `version` is only for people.

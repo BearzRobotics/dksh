@@ -1,0 +1,74 @@
+# ffi with the real helper: what a Pointer, a Library and a view are, and what happens to them when
+# the helper stops, is closed or starts again. No address is printed: they change from run to run.
+fn attempt(label, f) {
+	try {
+		f()
+	} catch (e) {
+		print("${label}: ${e.message}\n")
+	}
+}
+
+var c = ffi.open("libc.so.6")
+print("${type(c)} ${c.path}\n")
+var buf = ffi.alloc(16)
+print("${type(buf)}\n")
+ffi.write(buf, bytes.pack("<4i", [1, 2, 3, 4]))
+print("${bytes.unpack("<4i", ffi.read(buf, 16))}\n")
+var p8 = buf.offset(8)
+print("${bytes.unpack("<i", p8.read(4))} ${p8 == buf.offset(8)} ${p8 == buf} ${p8.address - buf.address}\n")
+
+# C gives a Pointer back, or null for NULL; null goes in as NULL
+var getenv = ffi.fn(c, "getenv", "ptr", ["cstr"])
+print("${getenv("DKSH_NO_SUCH_VARIABLE_X")}\n")
+var strlen = ffi.fn(c, "strlen", "u64", ["ptr"])
+ffi.write(buf, "hello\0")
+print("${strlen(buf)}\n")
+attempt("an int as a ptr", fn() { strlen(5) })
+attempt("a null pointer", fn() { ffi.read(null, 4) })
+ffi.free(null)
+
+# a view over C memory: a field is read and written where it lies
+struct Rect {
+	x: int
+	y: int
+	w: int
+	h: int
+}
+var r = Rect.at(buf, "<4i")
+ffi.write(buf, bytes.pack("<4i", [10, 20, 30, 40]))
+print("${r.w}\n")
+r.w = 300
+print("${bytes.unpack("<4i", ffi.read(buf, 16))} ${r.w}\n")
+var copy = r.read()
+copy.h = 99
+print("${copy} ${r.h}\n")
+r.write(copy)
+print("${r.h} ${r.pointer() == buf} ${r == Rect.at(buf, "<4i")}\n")
+attempt("a wrong type", fn() { r.w = "wide" })
+attempt("a layout with too few values", fn() { Rect.at(buf, "<2i") })
+attempt("no such field", fn() { print("${r.depth}\n") })
+
+# closed: everything the helper held is refused afterwards, whatever is done next
+ffi.close()
+ffi.close()
+attempt("pointer", fn() { ffi.read(buf, 4) })
+attempt("view", fn() { print("${r.w}\n") })
+attempt("library", fn() { ffi.fn(c, "abs", "i32", ["i32"]) })
+var c2 = ffi.open("libc.so.6")
+attempt("old library, new helper", fn() { ffi.fn(c, "abs", "i32", ["i32"]) })
+attempt("old pointer, new helper", fn() { ffi.read(buf, 4) })
+attempt("old view, new helper", fn() { print("${r.w}\n") })
+var abs = ffi.fn(c2, "abs", "i32", ["i32"])
+print("${abs(-7)}\n")
+ffi.close()
+attempt("old function, new helper", fn() { abs(-1) })
+
+# a crash: reported, and nothing starts again until ffi.close()
+var c3 = ffi.open("libc.so.6")
+var abort = ffi.fn(c3, "abort", "void")
+attempt("crash", fn() { abort() })
+attempt("after the crash", fn() { ffi.alloc(8) })
+attempt("still after the crash", fn() { ffi.open("libc.so.6") })
+ffi.close()
+print("${type(ffi.alloc(8))}\n")
+ffi.close()

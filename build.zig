@@ -122,6 +122,7 @@ pub fn build(b: *std.Build) void {
             tc.addIncludePath(ffi_lib.getEmittedIncludeTree());
             const hmod = b.createModule(.{ .root_source_file = b.path("src/ffi/helper.zig"), .target = helper_target, .optimize = optimize, .link_libc = true });
             hmod.addImport("c", tc.createModule());
+            hmod.addOptions("build_options", options);
             hmod.linkLibrary(ffi_lib);
             const helper = b.addExecutable(.{ .name = "dksh-ffi", .root_module = hmod, .linkage = .dynamic });
             b.installArtifact(helper);
@@ -232,6 +233,11 @@ pub fn build(b: *std.Build) void {
     const doom_tests = b.addSystemCommand(&.{"tests/doom.sh"});
     doom_tests.addArtifactArg(exe);
     spec_step.dependOn(&doom_tests.step);
+
+    // The safety of ffi: stale pointers, crashes, a helper of another protocol. Skips what needs the helper.
+    const ffi_safety = b.addSystemCommand(&.{"tests/ffi_safety.sh"});
+    ffi_safety.addArtifactArg(exe);
+    spec_step.dependOn(&ffi_safety.step);
 
     const tests = b.addTest(.{ .root_module = mod });
     b.step("test", "Run unit tests").dependOn(&b.addRunArtifact(tests).step);

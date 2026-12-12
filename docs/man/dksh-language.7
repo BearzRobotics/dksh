@@ -4880,17 +4880,24 @@ a function of the library, called like any function
 T}
 T{
 .ad l
-\fBffi.alloc(n)\fR, \fBffi.free(ptr)\fR
+\fBffi.alloc(n)\fR, \fBffi.free(p)\fR
 T}	T{
 .ad l
-zeroed bytes in the helper, and their address
+zeroed bytes in the helper, and an \fBffi.Pointer\fR to them (\fBnull\fR is \fBNULL\fR)
 T}
 T{
 .ad l
-\fBffi.read(ptr, n)\fR, \fBffi.write(ptr, bytes)\fR
+\fBffi.read(p, n)\fR, \fBffi.write(p, bytes)\fR
 T}	T{
 .ad l
-bytes at an address
+bytes at a pointer
+T}
+T{
+.ad l
+\fBStruct.at(p, layout)\fR
+T}	T{
+.ad l
+a struct whose fields stay in C memory (a view)
 T}
 T{
 .ad l

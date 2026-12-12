@@ -13,6 +13,7 @@ const resolver = @import("resolver.zig");
 const value = @import("value.zig");
 const exec = @import("exec.zig");
 const builtins = @import("builtins.zig");
+const ffix = @import("ffix.zig");
 const regex = @import("regex.zig");
 const jobs = @import("jobs.zig");
 const prompts = @import("prompt.zig");
@@ -204,6 +205,7 @@ pub const Interp = struct {
         if (std.os.linux.errno(std.os.linux.getrlimit(.STACK, &r)) == .SUCCESS) limit = @intCast(@min(r.cur, 256 << 20));
         ip.stack_floor = @frameAddress() -| (limit -| @min(coro.stack_margin, limit / 4));
         ip.declareErrorClasses();
+        ip.declareFfiClasses();
         return ip;
     }
 
@@ -219,6 +221,18 @@ pub const Interp = struct {
         ip.error_class = ip.base.lookup("Error").?.value.class;
         ip.command_error_class = ip.base.lookup("CommandError").?.value.class;
         ip.file_error_class = ip.base.lookup("FileError").?.value.class;
+    }
+
+    /// `ffi.Pointer` and `ffi.Library`: structs written in dksh (ffix.prelude), kept out of the scripts'
+    /// names: a script may have its own `Pointer`.
+    fn declareFfiClasses(ip: *Interp) void {
+        const env = Env.create(ip.base);
+        for (parser.parseBuiltin(ffix.prelude)) |s| {
+            const decl = s.kind.class_decl;
+            ip.declareClass(decl, env) catch unreachable;
+            const class = env.lookup(decl.name).?.value.class;
+            if (std.mem.eql(u8, decl.name, "Pointer")) ffix.pointer_class = class else ffix.library_class = class;
+        }
     }
 
     pub fn raise(ip: *Interp, span: Span, comptime fmt: []const u8, args: anytype) Error {
@@ -1043,6 +1057,7 @@ pub const Interp = struct {
     fn storeMember(ip: *Interp, obj: Value, name: []const u8, v: Value, span: Span) Error!void {
         switch (obj) {
             .object => |o| {
+                if (o.view) |vw| if (try ffix.viewStore(ip, o, vw, name, v, span)) return;
                 const slot = o.fields.getPtr(name) orelse return ip.raise(span, "{s} has no field `{s}`", .{ o.class.name, name });
                 if (o.class.is_struct) {
                     for (o.class.fields) |f| {
@@ -1243,7 +1258,7 @@ pub const Interp = struct {
     pub fn copyStruct(v: Value) Value {
         if (v != .object or !v.object.class.is_struct) return v;
         const copy = mem.gpa.create(value.Object) catch @panic("out of memory");
-        copy.* = .{ .class = v.object.class };
+        copy.* = .{ .class = v.object.class, .view = v.object.view };
         for (v.object.fields.keys(), v.object.fields.values()) |k, fv| {
             copy.fields.put(mem.gpa, k, copyStruct(fv)) catch @panic("out of memory");
         }
@@ -1252,7 +1267,7 @@ pub const Interp = struct {
 
     /// Does `v` fit the declared type of field `f` of a struct? Gives it as
     /// the field holds it (an int is a float where a float is declared).
-    fn checkField(ip: *Interp, cls: *value.Class, f: ast.FieldDecl, v: Value, at: Span) Error!Value {
+    pub fn checkField(ip: *Interp, cls: *value.Class, f: ast.FieldDecl, v: Value, at: Span) Error!Value {
         if (f.ty) |t| {
             const ok = switch (t) {
                 .string => v == .str,
@@ -1277,7 +1292,7 @@ pub const Interp = struct {
 
     /// `Name(1, 2)` or `Name(count: 3)`: the fields in order, or by name; the
     /// ones with a default may be left out.
-    fn instantiateStruct(ip: *Interp, cls: *value.Class, args: []const Value, named: []const NamedArg, span: Span) Error!Value {
+    pub fn instantiateStruct(ip: *Interp, cls: *value.Class, args: []const Value, named: []const NamedArg, span: Span) Error!Value {
         const fields = cls.fields;
         if (args.len > fields.len) return ip.raise(span, "{s} has {d} field(s), but was given {d} value(s)", .{ cls.name, fields.len, args.len });
         for (named) |n| {
@@ -1868,6 +1883,16 @@ pub const Interp = struct {
         return .{ .bound = b };
     }
 
+    /// `Struct.at(pointer, layout)`: see ffix.structAt.
+    fn structAtNative(ip: *Interp, cls: *value.Class) Value {
+        _ = ip;
+        const n = mem.gpa.create(value.Native) catch @panic("out of memory");
+        n.* = .{ .name = "struct.at", .min_args = 3, .max_args = 3, .call = ffix.structAt };
+        const b = mem.gpa.create(value.Bound) catch @panic("out of memory");
+        b.* = .{ .recv = .{ .class = cls }, .native = n };
+        return .{ .bound = b };
+    }
+
     fn structUnpack(ip: *Interp, args: []const Value, span: Span) Error!Value {
         const cls = args[0].class;
         const group = builtins.findGroup("bytes").?;
@@ -1905,9 +1930,11 @@ pub const Interp = struct {
             .datetime => |d| return ip.dateField(d.*, name, span),
             .class => |c| {
                 if (c.is_struct and std.mem.eql(u8, name, "unpack")) return ip.structNative(c, null, true);
+                if (c.is_struct and std.mem.eql(u8, name, "at")) return ip.structAtNative(c);
                 return ip.raiseHint(.no_members, "", span, "a class has no members to read; make one first, as in `{s}(...)`", .{c.name});
             },
             .object => |o| {
+                if (o.view) |vw| if (try ffix.viewMember(ip, o, vw, name, span)) |found| return found;
                 if (o.class.is_struct and !o.fields.contains(name) and std.mem.eql(u8, name, "pack")) return ip.structNative(o.class, o, false);
                 if (o.fields.get(name)) |v| return v;
                 if (o.class.findMethod(name)) |m| {

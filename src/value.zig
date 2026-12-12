@@ -250,9 +250,26 @@ pub const Group = struct {
     private: std.StringHashMapUnmanaged(void) = .empty,
 };
 
+/// A struct whose fields are in C memory (`Rect.at(pointer, layout)`): each field is read or written
+/// where it lies, when the script asks. There are no values in `Object.fields`.
+pub const View = struct {
+    address: u64,
+    /// The session of the helper program the address belongs to; a later session refuses it.
+    generation: u32,
+    /// The layout as given, for comparing and showing, and the bytes it covers.
+    layout: []const u8,
+    size: usize,
+    /// One per field of the struct, in order.
+    fields: []const ViewField,
+};
+
+/// Where a field lies, and how to read it: `format` is a layout of that one value, as `bytes.unpack` takes.
+pub const ViewField = struct { offset: usize, size: usize, format: []const u8 };
+
 pub const Object = struct {
     class: *Class,
     fields: std.StringArrayHashMapUnmanaged(Value) = .empty,
+    view: ?*const View = null,
     /// While a `catch` handles this error: where it was raised, so raising it
     /// again keeps that place.
     origin: ?*const anyopaque = null,
@@ -413,6 +430,8 @@ fn show(buf: *std.ArrayList(u8), v: Value, quote_strings: bool, open: *Open) voi
                 defer open.len -= 1;
                 show(buf, message, false, open);
             }
+        } else if (o.view) |vw| {
+            buf.print(mem.gpa, "{s} view at 0x{x}", .{ o.class.name, vw.address }) catch {};
         } else if (o.class.is_struct) {
             buf.print(mem.gpa, "{s} {{", .{o.class.name}) catch {};
             if (!open.enter(@intFromPtr(o))) return buf.appendSlice(mem.gpa, "...}") catch {};
@@ -464,6 +483,11 @@ pub fn equal(a: Value, b: Value) bool {
             if (b != .object) return false;
             if (b.object == x) return true;
             if (!x.class.is_struct or x.class != b.object.class) return false;
+            if (x.view != null or b.object.view != null) {
+                const l = x.view orelse return false;
+                const r = b.object.view orelse return false;
+                return l.address == r.address and l.generation == r.generation and std.mem.eql(u8, l.layout, r.layout);
+            }
             for (x.fields.keys(), x.fields.values()) |k, v| {
                 const w = b.object.fields.get(k) orelse return false;
                 if (!equal(v, w)) return false;

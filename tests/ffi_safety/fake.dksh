@@ -1,0 +1,23 @@
+# What dksh does when the helper program is not the one it expects, or goes away in the middle of a call.
+# The helper is tests/ffi_safety/fake_helper.py, set by DKSH_FFI; FAKE_MODE says how it misbehaves.
+fn attempt(label, f) {
+	try {
+		f()
+	} catch (e) {
+		print("${label}: ${e.message}\n")
+	}
+}
+
+var mode = env.FAKE_MODE
+if (mode == "good") {
+	var p = ffi.alloc(8)
+	print("${type(p)}\n")
+	ffi.close()
+} else {
+	attempt(mode, fn() { ffi.alloc(8) })
+	if (mode == "vanish" || mode == "truncated" || mode == "eof" || mode == "halfhello") {
+		attempt("then", fn() { ffi.alloc(8) })
+		ffi.close()
+		attempt("after close", fn() { ffi.alloc(8) })
+	}
+}
