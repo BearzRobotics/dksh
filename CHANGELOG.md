@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`PATH = ...` hint.** A bash-style assignment to a name that was never declared now suggests `var PATH = "/sys:${env.PATH}:/x"`: a `$NAME` in the value becomes `${env.NAME}`.
 - **`log` group.** `log.debug`, `log.info`, `log.warn` and `log.error` write `LEVEL: message` to standard error (the label colored only on a terminal, `NO_COLOR` respected); `log.fatal` writes `FATAL: message` and ends the script with status 1. `log.setup({level, timestamps, name, file, journal})` chooses the level (`debug`, `info`, `warn`, `error`, `off`), ISO 8601 timestamps, a log file, and the system journal through `logger` (skipped silently when it is missing); `log.level()` reads or sets the level. `DKSH_LOG_LEVEL` sets the first level.
 - **Glue for admin scripts.** `retry(times, fn, {delay, backoff})`, `waitFor(fn, seconds, interval)` and `timeout(seconds, fn)` (an alarm timer; stops statements, `sleep` and running programs, SIGTERM then SIGKILL), `time.duration("1h30m")`, `time.since(t)`, and the `hash` group: `hash.sha256(text)` and `hash.sha256File(path)`. See "Logging and retrying in admin scripts" in the scripting guide.
 - **Removed `testing.note` and `testing.warn`**: `log.info` and `log.warn` do that job, on standard error. `testing.passed`, `testing.failed` and `testing.section` stay.

@@ -18,6 +18,8 @@ dksh = os.path.abspath(sys.argv[1])
 
 CASES = [
     # bash habits
+    ('PATH = /sys:$PATH:/x', "E0003", '`var PATH = "/sys:${env.PATH}:/x"`', 'var PATH = "/sys:${env.PATH}:/x"'),
+    ('P = $HOME', "E0003", "`var P = env.HOME`", 'var P = env.HOME'),
     ('. /dev/null', "E0109", "`source FILE`", 'source /dev/null'),
     ('print("h: $env.HOME\\n")', "E0129", "`${env.HOME}`", 'print("h: ${env.HOME}\\n")'),
     ('var n = 0\n((n++))', "E0128", "`n++`", 'var n = 0\nn++'),

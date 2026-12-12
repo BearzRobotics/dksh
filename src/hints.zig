@@ -90,9 +90,34 @@ fn unquote(s: []const u8) []const u8 {
 }
 
 /// The right side of a bash-style assignment, written as a dksh expression.
+/// `$PATH:/x` as the string `"${env.PATH}:/x"`; null when the text has anything
+/// more than plain `$NAME`s (quotes, backslashes, `$(`, `${`, backticks).
+fn interpolated(rhs: []const u8) ?[]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    out.append(mem.gpa, '"') catch {};
+    var i: usize = 0;
+    while (i < rhs.len) {
+        const c = rhs[i];
+        if (c == '"' or c == '\\' or c == '`') return null;
+        if (c != '$') {
+            out.append(mem.gpa, c) catch {};
+            i += 1;
+            continue;
+        }
+        var j = i + 1;
+        while (j < rhs.len and (std.ascii.isAlphanumeric(rhs[j]) or rhs[j] == '_')) j += 1;
+        if (j == i + 1 or std.ascii.isDigit(rhs[i + 1])) return null;
+        out.print(mem.gpa, "${{env.{s}}}", .{rhs[i + 1 .. j]}) catch {};
+        i = j;
+    }
+    out.append(mem.gpa, '"') catch {};
+    return out.items;
+}
+
 pub fn expression(rhs: []const u8) []const u8 {
     if (rhs.len == 0) return "\"\"";
     if (rhs[0] == '$' and isName(rhs[1..])) return mem.print("env.{s}", .{rhs[1..]});
+    if (std.mem.indexOfScalar(u8, rhs, '$') != null) if (interpolated(rhs)) |text| return text;
     for (rhs) |c| {
         if (!(std.ascii.isAlphanumeric(c) or c == '_' or c == '.' or c == '/' or c == '-' or c == ':')) return rhs;
     }
