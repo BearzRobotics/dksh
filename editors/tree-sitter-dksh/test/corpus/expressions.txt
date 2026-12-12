@@ -300,3 +300,18 @@ var c = capture(date)
           (command
             (command_name
               (identifier))))))))
+
+==================
+a call on an indexed value
+==================
+var a = fs[0]()
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (call_expression
+      (index_expression
+        (identifier)
+        (number)))))

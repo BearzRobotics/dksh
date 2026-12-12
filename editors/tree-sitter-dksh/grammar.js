@@ -331,7 +331,7 @@ module.exports = grammar({
     ),
 
     call_expression: $ => prec(PREC.postfix, seq(
-      field('function', choice($.identifier, $.member_expression, $.call_expression, $.parenthesized_expression)),
+      field('function', choice($.identifier, $.member_expression, $.index_expression, $.call_expression, $.parenthesized_expression)),
       token.immediate('('),
       optional($.arguments),
       ')',
