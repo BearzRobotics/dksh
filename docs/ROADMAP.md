@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-12. The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
+Updated 2026-12-13. The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
 files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Owner's rules
@@ -19,29 +19,39 @@ tables and formats, speed, the debugger and DAP server, hints, flowcharts, the t
 support, documentation, a bug hunt, regular expressions, completion and descriptions, `dksh config`, `dksh fmt`,
 `struct`, `ffi`, Doom in dksh, the cheat sheet for language models. See CHANGELOG.md.
 
-## Next release: the BSDs and prebuilt binaries
+## Schedule
+
+One theme per release cycle, in this order. The owner changes it.
+
+| Release | Theme | What is in it |
+|---|---|---|
+| **0.12.0** | The BSDs and prebuilt binaries | FreeBSD, NetBSD, OpenBSD, macOS; prebuilt packages for Linux (musl, glibc) and the BSDs |
+| **0.13.0** | The standard library to script in | Regroup, shortcomings, every example and document, the editors and syntax highlighting (VS Code, tree-sitter, Vim, language server), then the full bug audit |
+| **0.14.0** | Tooling | Debugger, job control, `ffi`, descriptions, macOS extras, and the profiler (flamegraphs) |
+| **0.15.0** | Modules shipped as `.dksh` files | The systemd journal and the Windows-disk readers, loaded the way a user loads their own builtins |
+| later | Unscheduled | Ziggy, terminal and games, the shell-neutral structured-pipe spec, Redox (waits for upstream Zig) |
+
+## 0.12.0: the BSDs and prebuilt binaries (now)
 
 Goal: dksh runs everywhere Zig has a libc for, and the release ships binaries.
 
-- **Ported (branch `bsd-port`, not merged):** FreeBSD, NetBSD (golden and interactive tests pass on both), the
-  `sys.*` facts through sysctl, the terminal through terminfo (NetBSD's `terminfo.cdb` is read too), the
-  system startup directory by target, `sys.users`, `sys.groups`, `sys.services`, libxo descriptions for FreeBSD's
-  tools. macOS compiles and has a CI job that has never run.
-- **To do before the release:** OpenBSD (install a VM, memory and mount facts, run both suites); a table of each
-  BSD's configuration files against the dksh parser that reads them, and the gaps (`docs/PORTING.md`); the final run
-  of every suite on Linux, FreeBSD, NetBSD and OpenBSD; merge the branch.
-- **Prebuilt packages:** Linux musl and glibc, FreeBSD, NetBSD and OpenBSD (each with its `dksh-ffi` where the
-  system allows it), a checksum file, and a note to dkbuild.
-- **macOS:** unverified until the CI job runs; not a reason to hold the release.
-- **Redox** is not a priority. It lives on branch `redox` (a libc file option and the relibc differences in the
-  shim) until an upstream Zig supports the target; the owner is waiting to hear whether upstream support is
-  possible. What to do meanwhile: read how Redox keeps its configuration (`/etc`, `/scheme`) so the table above has a
-  Redox column, as for the BSDs.
+- **Ported (branch `bsd-port`, pushed):** FreeBSD 15 and NetBSD 11.1 (golden and interactive suites pass), OpenBSD 8.0
+  (golden 166/166; interactive suites down to the last fixes), macOS on Apple silicon and Intel (CI green: build, unit
+  tests, golden). `sys.*` facts through sysctl on every BSD, the terminal through terminfo (NetBSD's `terminfo.cdb`
+  too), the system startup directory by target, `sys.users`, `sys.groups`, `sys.services`, libxo descriptions for
+  FreeBSD's tools, the configuration-file tables (`docs/PORTING.md`).
+- **To do before the release:** the last run of every suite on Linux, FreeBSD, NetBSD and OpenBSD; the changelog and
+  version; prebuilt packages (Linux musl and glibc, FreeBSD, NetBSD, OpenBSD, each with its `dksh-ffi` where the system
+  allows it, and a checksum file); merge the branch into `main`; the release; a note to dkbuild.
+- **Known gaps, written down, not hidden:** `tests/spec/feed` is skipped on macOS (its file systems refuse non-UTF-8
+  names); `write_full` is skipped on macOS and OpenBSD (no `/dev/full`); macOS interactive suites have no runner.
+- **Redox** is not a priority. It lives on branch `redox` until an upstream Zig supports the target.
 
-## The release after: a stdlib to script in
+## 0.13.0: a stdlib to script in
 
 Goal, from the owner: a shell in which one can start scripting for real, because the standard library has stopped
-moving. The plan is `docs/PLAN-groups.md`.
+moving. The plan is `docs/PLAN-groups.md`. The full audit is the last step: the rework changes a lot of code, so an
+audit before it would be done twice.
 
 1. Merge the port first (the regrouping touches almost every file).
 2. Fill the table of moved names (`renamed()` in `builtins.zig`) so an old name says where it went; add
@@ -49,62 +59,84 @@ moving. The plan is `docs/PLAN-groups.md`.
 3. Move the families: `text`, `list`, `file`, `debug`, `flow`; the Unix core (`exit` `trap` `kill` `sleep` `cwd`
    `exists` `isFile` `isDir` `isLink` `glob` `readStdin` `input`) and the language words and types stay bare. No
    aliases: one way to do a thing.
-4. Design every function so that a new system (Redox is the next candidate) needs no rework of the library: the
-   rules are in `docs/PLAN-groups.md`, "Design for more systems".
-5. Look for every shortcoming of the standard library: functions that scripts keep rewriting, inconsistent names
-   and argument orders, errors that do not say enough, missing options, formats and system facts that only one
-   system has.
-6. Bring every example, document, manual page, the VS Code and tree-sitter grammars and the language server
-   to the new names.
-7. **A full bug audit of the source**, the last step of the stdlib rework and done after it: the rework changes a lot of
-   code, so an audit before it would have to be repeated. Tested on the test machine and every virtual machine, before the
-   release. (The release before this one, with the BSDs, is only tested on every system, not audited.)
-   Every suspected bug is first reproduced on the test machine (a virtual machine for the BSDs); a finding that cannot be
-   reproduced is dropped or noted, not fixed. Then the documents, manual pages, Vim, tree-sitter and VS Code files are
-   brought up to date, and the release is made.
+4. Design every function so that a new system (Redox is the next candidate) needs no rework of the library: the rules
+   are in `docs/PLAN-groups.md`, "Design for more systems", and "What Redox adds".
+5. Look for every shortcoming of the standard library: functions that scripts keep rewriting, inconsistent names and
+   argument orders, errors that do not say enough, missing options, formats and system facts that only one system has.
+6. Language small fixes that belong with it: a byte-order mark (the three bytes `EF BB BF` that some Windows editors
+   put at the start of a UTF-8 file) is not skipped at the start of a script, and fails the first line;
+   `complete_NAME` functions replace each other instead of chaining; fixed-slot field layout for objects.
+7. Editors, with the syntax highlighting: every example, document, manual page, the VS Code and tree-sitter grammars,
+   the Vim files and the language server brought to the new names; the Neovim and Helix settings tried in the
+   editors themselves; `.editorconfig` read by `dksh fmt`.
+8. **The full bug audit of the source**, last, tested on the test machine and every virtual machine. Every suspected
+   bug is first reproduced there (a finding that cannot be reproduced is dropped or noted, not fixed). Then the
+   documents and editor files are checked once more, and the release is made.
 
-## The release after that: rescue-disk modules
+## 0.14.0: tooling
 
-Idea from the owner, 2026-12-12; nothing is designed yet. Many Linux rescue disks are also used on Windows machines,
-so dksh could ship a few optional modules (like `examples/journal`, written in dksh, not part of the core) that read
-what an administrator needs from a Windows disk, offline and read-only first:
+One cycle for what was left of the tools; each item is independent.
 
-- **Registry hives** (`regf`: SYSTEM, SOFTWARE, SAM, SECURITY, NTUSER.DAT, and the boot configuration `BCD`): keys,
-  values, last-write times, and the questions people actually ask, such as installed programs, services and how they
-  start, the machine name and time zone, the Windows version, run-on-login entries, and the local accounts (names
-  and state, not passwords). Changing a hive (enabling a service, fixing a boot entry) only after reading works.
-- **Event logs** (`.evtx`) as records, so `|> where(.level == "error")` works on a dead system's logs.
-- **Disk layout:** MBR and GPT partition tables, filesystem signatures, and BitLocker detection (never an unlock),
-  for Linux disks as much as Windows ones.
-- **Other Windows files** that are plain data: `unattend.xml`, scheduled-task XML, `boot.ini`, `hosts`.
-- Mounting stays the system's job (`ntfs-3g`, `mount`): dksh reads the files, it does not reimplement a filesystem
-  driver.
-
-The modules are written in dksh over `bytes`, `file` and `hash`, which makes them a test of the standard library from the
-release before. Open questions for the owner: native Zig readers instead of dksh modules if the registry is too slow;
-which of these may write; whether they ship in the main package or apart.
-
-## Backlog
-
-Nothing here is scheduled. Items are what earlier phases left, with the stale ones removed.
-
-- Language: a byte-order mark at the start of a script is not skipped; fixed-slot field layout for objects (an
-  internal change, `object_fields` pins the behaviour); `complete_NAME` functions replace each other instead of
-  chaining.
-- Job control: after Ctrl-Z a pipeline job is listed by its last command only; Ctrl-Z inside a function stops one
+- **Debugger:** stopping inside `$( )`; pipelines and `&` jobs under DAP; data breakpoints in editors.
+- **Job control:** a pipeline job listed by its last command only after Ctrl-Z; Ctrl-Z inside a function stops one
   command and the function goes on.
-- Debugger: stopping inside `$( )`; pipelines and `&` jobs under DAP; data breakpoints in editors.
-- Editors: the Neovim and Helix settings tried in the editors themselves; `.editorconfig` read by `dksh fmt`.
+- **`ffi`:** the checks and tests of the hardening list that are still open (`docs/ffi.md`).
+- **Descriptions:** zfs (its JSON is keyed by name); the entries marked untested in the guide; more FreeBSD, NetBSD and
+  OpenBSD tools (those that print text go through `table.parse`).
+- **macOS extras:** a property-list reader (XML and binary) for launchd, preferences and `SystemVersion.plist`;
+  accounts through `dscl`; a description for `system_profiler -json`; the interactive suites on a Mac.
+- **Profiler (flamegraphs), from the owner, 2026-12-13:** run dksh and get a flamegraph of it running, to find what
+  to make faster. Two routes, to be decided by trying: (a) keep frame pointers in a profiling build so `perf record`
+  plus the usual FlameGraph tools show the Zig side; (b) built in: `dksh --profile FILE script` samples the dksh call
+  stack on a timer (a script's functions and the builtins they call) and writes folded stacks, and a small dksh
+  program turns them into an SVG or into a picture in the terminal. The first release of it only needs (b) for scripts.
+
+## 0.15.0: modules shipped as `.dksh` files
+
+The systemd journal (today `examples/journal`) and the Windows-disk readers (below) ship as real `.dksh` files, not
+as examples. They load the way a user loads their own custom builtins: a module is a file that `import` runs once, and a
+`dkshrc.d` drop-in (or a profile) imports it so that its functions are there in every shell. Needs designing: where
+the files install (a system module directory next to `share/dksh/`), the one-line drop-in that enables each, whether the
+functions appear as a group (`journal.read`), how a module says it needs `ffi` and a library (the journal does), and
+what it does when that is missing (a clear error, as `journal.available()` does now).
+
+- **The systemd journal:** `journal.read`, `journal.send`, the viewer; uses `ffi` and `libsystemd`.
+- **Windows-disk readers**, from the owner, 2026-12-12; many Linux rescue disks are also used on Windows machines.
+  Offline and read-only first:
+  - **Registry hives** (`regf`: SYSTEM, SOFTWARE, SAM, SECURITY, NTUSER.DAT, and the boot configuration `BCD`): keys,
+    values, last-write times, and the questions people ask, such as installed programs, services and how they start,
+    the machine name and time zone, the Windows version, run-on-login entries, and the local accounts (names and
+    state, not passwords). Changing a hive only after reading works.
+  - **Event logs** (`.evtx`) as records, so `|> where(.level == "error")` works on a dead system's logs.
+  - **Disk layout:** MBR and GPT partition tables, filesystem signatures, BitLocker detection (never an unlock).
+  - **Other plain Windows files:** `unattend.xml`, scheduled-task XML, `boot.ini`, `hosts`.
+  - Mounting stays the system's job (`ntfs-3g`, `mount`): dksh reads the files, it does not reimplement a driver.
+  - Open questions: native Zig readers if the registry is too slow in dksh; which of these may write.
+
+## Unscheduled
+
 - Ziggy: a schema reader; the parser as its own package.
-- Terminal and games: the mouse in games, pixel mouse coordinates, an indeterminate progress widget, animation in
-  the Tetris and Pacman effects, resending pictures only when a terminal loses them.
-- macOS: a property-list reader (XML and binary) for launchd, preferences and `SystemVersion.plist`; accounts through `dscl`;
-  a description for `system_profiler -json`.
-- Descriptions: zfs (its JSON is keyed by name); the entries marked untested in the guide; more FreeBSD, NetBSD
-  and OpenBSD tools (those that print text go through `table.parse`).
-- ffi: the checks and tests of the hardening list that are still open (`docs/ffi.md`).
-- The systemd journal (`examples/journal`) is an example and a test of `ffi`; whether it should become a library
-  that ships is for later.
+- Terminal and games: the mouse in games, pixel mouse coordinates, an indeterminate progress widget, animation in the
+  Tetris and Pacman effects, resending pictures only when a terminal loses them.
+- Redox: back on the schedule when an upstream Zig supports the target (branch `redox`, `docs/PORTING.md`).
+- The shell-neutral structured-pipe spec (below).
+
+## Work queue for the stretch of 2026-12-13 and 2026-12-14
+
+What Claude works through without being asked again, in order. Outward steps stay as the owner decided before: pushes
+of `bsd-port`, and the release of 0.12.0, are authorised; nothing else is pushed or published, and `main` is only
+merged for the release. Work for 0.13.0 happens on a branch.
+
+1. Finish 0.12.0: last runs on Linux, FreeBSD, NetBSD, OpenBSD; fix what they show; update this file, the changelog
+   and the version; push and read the macOS result.
+2. Build the prebuilt packages for every target, check each one starts on its system (the VMs; Linux musl and glibc
+   on the development machine and the test machine), write the checksum file.
+3. Merge into `main`, tag, publish the release with the packages, message dkbuild, update the memory notes.
+4. Start 0.13.0 on a branch: the `renamed()` table and `dksh fmt --migrate` first, then the families one at a time
+   (`text`, `list`, `file`, `debug`, `flow`), each with its tests, docs, manual pages and editor files in the same commit
+   (`tests/docs.py`, `toolsync.py`, `manpages.py` must pass).
+5. Take in the Redox scheme work-up when it arrives (a message from the Redox session) and check the design against it.
+6. Stop before the audit and report: the audit is the last step of 0.13.0 and starts after the library has settled.
 
 ## For discussion later: a shell-neutral structured-pipe spec
 
