@@ -110,7 +110,7 @@ CASES = [
     ('readonly y=abc', "E0109", '`const y = "abc"`', 'const y = "abc"'),
     ('read -p "Name? " name', "E0119", '`var name = input("Name? ")`', 'var name = input("Name? ")'),
     ('read -s pw', "E0119", "`var pw = term.readPassword()`", 'var pw = "x"'),
-    ('while read -r row { }', "E0119", "`for (row in readLines()) { }`", 'for (row in readLines()) { }'),
+    ('while read -r row { }', "E0119", "`for (row in file.lines()) { }`", 'for (row in file.lines()) { }'),
     ('var n = 1 // one', "E0120", "", 'var n = 1 # one'),
     ('var x = 1\nprint (x)', "E0122", "`print(x)`", 'var x = 1\nprint(x)'),
     ('print ("a", 1)', "E0122", '`print("a", 1)`', 'print("a", 1)'),
@@ -197,11 +197,11 @@ CASES = [
     ('exit abc', "E0023", "`exit 3`", 'exit 0'),
     ('import "./nosuch" as n', "E0021", "`/usr/share/dksh/lib`", 'var n = 1'),
     ('import "nosuch" as n', "E0021", "`nosuch/main.dksh`", 'var n = 1'),
-    ('var t = readFile("nosuch.txt")', "E0020", "`ls .`", 'var t = ""'),
-    ('writeFile("report.txt", "x")\nvar t = readFile("reprot.txt")', "E0020", "`report.txt`", 'writeFile("report.txt", "x")\nvar t = readFile("report.txt")'),
-    ('var t = readFile("/nosuch/dir/a.txt")', "E0020", "`/nosuch/dir`", 'var t = ""'),
-    ('writeFile("/nosuch/dir/a.txt", "x")', "E0020", "`mkdir -p /nosuch/dir`", 'writeFile("a.txt", "x")'),
-    ('var t = readFile("/etc")', "E0020", "is a folder", 'var t = ""'),
+    ('var t = file.read("nosuch.txt")', "E0020", "`ls .`", 'var t = ""'),
+    ('file.write("report.txt", "x")\nvar t = file.read("reprot.txt")', "E0020", "`report.txt`", 'file.write("report.txt", "x")\nvar t = file.read("report.txt")'),
+    ('var t = file.read("/nosuch/dir/a.txt")', "E0020", "`/nosuch/dir`", 'var t = ""'),
+    ('file.write("/nosuch/dir/a.txt", "x")', "E0020", "`mkdir -p /nosuch/dir`", 'file.write("a.txt", "x")'),
+    ('var t = file.read("/etc")', "E0020", "is a folder", 'var t = ""'),
     ('echo hi > /proc/nosuch/x', "E0020", "`mkdir -p /proc/nosuch`", 'echo hi > x.txt'),
     # text that is not in the format it was read as
     ('var x = json.parse("{a: 1}")', "E0022", "JSON keys are in double quotes", 'var x = json.parse("{\\"a\\": 1}")'),
@@ -281,7 +281,7 @@ if "there is no user named `nosuchuser`" not in r.stderr:
 r = run("mkdir work\ncd wrk")
 if "did you mean `work`" not in r.stderr:
     fail("cd suggests a folder of nearly the same name", "cd", r)
-r = run("writeFile(\"a.txt\", \"x\")\ncd a.txt")
+r = run("file.write(\"a.txt\", \"x\")\ncd a.txt")
 if "a file; `cd` takes a folder" not in r.stderr:
     fail("cd says a file is not a folder", "cd", r)
 for text, words in (('var x = null\nprint(x[0])', "check it, or give a fallback"), ('switch (3) { 1 => print(1) }', None), ('echo *.nomatch', "an empty list instead of an error"), ('env.X = 5', "`env.NAME = str(x)`"), ('echo ${NOPE}', None)):

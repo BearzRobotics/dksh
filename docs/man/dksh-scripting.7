@@ -105,8 +105,8 @@ class Tally {
 }
 
 var tally = Tally()
-for (file in glob(path.join(dir, "*.log"))) {
-	for (line in readLines(file)) {
+for (logfile in glob(path.join(dir, "*.log"))) {
+	for (line in file.lines(logfile)) {
 		try {
 			tally.add(line)
 		} catch (e) {
@@ -396,20 +396,20 @@ movement with no button down. See the ui toolkit (\fBdksh\-terminal\fR(7)) and
 \fBexamples/ui\-mouse/mouse.dksh\fR, a small paint program that also animates.
 .SS "Read the lines of a file, or of standard input"
 .PP
-\fBreadLines(path)\fR gives the lines of a file as a list. \fBreadLines()\fR with no
-path reads standard input. \fBreadFile(path)\fR gives the whole file as one string,
+\fBfile.lines(path)\fR gives the lines of a file as a list. \fBfile.lines()\fR with no
+path reads standard input. \fBfile.read(path)\fR gives the whole file as one string,
 and \fBreadStdin()\fR all of standard input.
 .PP
 File \fBlines.dksh\fR:
 .PP
 .RS 4
 .nf
-writeFile("fruit.txt", "apple\enbanana\encherry\en")
-for (line in readLines("fruit.txt")) {
+file.write("fruit.txt", "apple\enbanana\encherry\en")
+for (line in file.lines("fruit.txt")) {
 	print("got $line\en")
 }
-print("${len(readLines("fruit.txt"))} lines\en")
-for (line in readLines()) {
+print("${len(file.lines("fruit.txt"))} lines\en")
+for (line in file.lines()) {
 	print("from stdin: $line\en")
 }
 .fi
@@ -436,7 +436,7 @@ from stdin: two
 .fi
 .RE
 .PP
-\fBwriteFile(path, text)\fR replaces a file and \fBappendFile(path, text)\fR adds to
+\fBfile.write(path, text)\fR replaces a file and \fBfile.append(path, text)\fR adds to
 it. Both raise an error you can catch if the file cannot be written.
 .SS "Print and format output"
 .PP
@@ -502,7 +502,7 @@ with parentheses:
 .PP
 .RS 4
 .nf
-writeFile("note.txt", "hi\en")
+file.write("note.txt", "hi\en")
 mkdir \-p folder
 ln \-s note.txt shortcut
 ln \-s nowhere broken
@@ -890,7 +890,7 @@ line goes through \fBmap\fR:
 .PP
 .RS 4
 .nf
-writeFile("notes\-ascii.txt", text.toAscii(readFile("notes.txt")))
+file.write("notes\-ascii.txt", text.toAscii(file.read("notes.txt")))
 var lines = @(cat notes.txt)       # the lines of a program's output
 var clean = map(lines, text.toAscii)
 .fi
@@ -938,17 +938,17 @@ Every format has the same functions: \fBparse\fR for a string, \fBload\fR for a 
 var config = {name: "web", ports: [80, 443], debug: false}
 
 json.save("config.json", config)
-print("${readFile("config.json")}\en")
+print("${file.read("config.json")}\en")
 
 var back = json.load("config.json")
 print("${back.ports[1]}\en")
 
 toml.save("config.toml", config)
-print("${readFile("config.toml")}\en")
+print("${file.read("config.toml")}\en")
 print("${toml.load("config.toml").name}\en")
 
 yaml.save("config.yaml", config)
-print("${readFile("config.yaml")}\en")
+print("${file.read("config.yaml")}\en")
 .fi
 .RE
 .PP
@@ -1030,8 +1030,8 @@ in its header instead, so numbers come back as numbers whatever they look like.
 .RS 4
 .nf
 var rows = [{name: "Ann", age: 31}, {name: "Bob", age: 27}]
-writeFile("ages.zsv", zsv.stringify(rows))
-print("${readFile("ages.zsv")}\en")
+file.write("ages.zsv", zsv.stringify(rows))
+print("${file.read("ages.zsv")}\en")
 print("${$(cat ages.zsv |> from("zsv") |> where(.age > 30) |> get(.name) |> to("json"))}\en")
 .fi
 .RE
@@ -1850,12 +1850,12 @@ there work on values. Use \fBif install { }\fR.
 .SS "Pipelines"
 .PP
 A pipeline fails when any of its programs fails. The status of each step is in
-\fBpipeStatus()\fR:
+\fBdebug.pipeStatus()\fR:
 .PP
 .RS 4
 .nf
 var rc = status(sh \-c 'echo data; exit 1' | cat)
-print("${rc} ${pipeStatus()}\en")
+print("${rc} ${debug.pipeStatus()}\en")
 .fi
 .RE
 .PP
@@ -1960,7 +1960,7 @@ for (config in [{port: 8080}, {}, {port: "x"}]) {
 }
 
 try {
-	readFile("/nonexistent")
+	file.read("/nonexistent")
 } catch (e: FileError) {
 	print("file error: ${e.path}\en")
 } catch (e) {
@@ -1990,7 +1990,7 @@ and pass it on, raise a new error from the \fBcatch\fR:
 .nf
 fn load(name) {
 	try {
-		return readFile(name)
+		return file.read(name)
 	} catch (e: FileError) {
 		error("cannot load ${name}: ${e.message}")
 	}
@@ -2020,7 +2020,7 @@ right after the thing it undoes:
 .nf
 fn work() {
 	var lock = "work.lock"
-	writeFile(lock, str(sys.pid()))
+	file.write(lock, str(sys.pid()))
 	defer rm \-f $lock
 	defer print("released\en")
 
@@ -2119,8 +2119,8 @@ File \fBaccess.log\fR:
 10.0.0.1 POST /login 302
 10.0.0.3 GET /index.html 200
 
-fn requests(file) {
-	for (line in readLines(file)) {
+fn requests(name) {
+	for (line in file.lines(name)) {
 		var [ip, method, url, code] = text.split(line, " ")
 		yield {ip: ip, method: method, url: url, code: int(code)}
 	}
@@ -2285,7 +2285,7 @@ print("${config.server.port} ${config.limits}\en")
 
 config.server.port = 9090
 toml.save("app.toml", config)
-print("${readFile("app.toml")}\en")
+print("${file.read("app.toml")}\en")
 .fi
 .RE
 .PP
@@ -2388,7 +2388,7 @@ if it holds spaces, so quoting mistakes do not turn one file into two.
 .RS 4
 .nf
 var name = "my file.txt"
-writeFile(name, "x\en")
+file.write(name, "x\en")
 ls \-1 $name
 rm $name
 .fi
@@ -2408,7 +2408,7 @@ my file.txt
 .RS 4
 .nf
 var files = ["a b.txt", "c.txt"]
-for (f in files) { writeFile(f, "x\en") }
+for (f in files) { file.write(f, "x\en") }
 ls \-1 @files
 var count = $(ls \-1 @files | wc \-l)
 print("count: ${count}\en")
@@ -2598,7 +2598,7 @@ File \fBsvc.dksh\fR:
 .RS 4
 .nf
 const lock = "svc.lock"
-writeFile(lock, "x")
+file.write(lock, "x")
 trap("TERM", fn(sig) { print("stopping\en"); exit(0) })
 trap("EXIT", fn(sig) { rm \-f svc.lock; print("lock removed\en") })
 print("ready\en")
@@ -2678,7 +2678,7 @@ then \fBdefer\fR its removal on the next line, so no path out can leave it behin
 .nf
 var tmp = $(mktemp \-d)
 defer rm \-rf $tmp
-writeFile(path.join(tmp, "work"), "data")
+file.write(path.join(tmp, "work"), "data")
 print("${isDir(tmp)} ${len(glob(path.join(tmp, "*")))}\en")
 .fi
 .RE
@@ -2807,14 +2807,14 @@ journal through \fBlogger\fR when that program is installed. \fBlog.setup\fR cha
 only the options it is given.
 .PP
 \fBTrying again.\fR Some failures pass: a service that is still starting, a lock
-that is held for a moment. \fBretry(times, fn, {delay, backoff})\fR calls the
+that is held for a moment. \fBflow.retry(times, fn, {delay, backoff})\fR calls the
 function until it returns without an error. When the last try fails, that error
 is the one the script sees.
 .PP
 .RS 4
 .nf
 var tries = 0
-var answer = retry(5, fn() {
+var answer = flow.retry(5, fn() {
 	tries += 1
 	log.info("try", tries)
 	if (tries < 3) { error("not ready") }
@@ -2835,14 +2835,14 @@ up after 3 tries
 .fi
 .RE
 .PP
-\fBwaitFor(fn, seconds, interval = 0.5)\fR asks a question until the answer is yes or
+\fBflow.waitFor(fn, seconds, interval = 0.5)\fR asks a question until the answer is yes or
 the time is up; it gives \fBtrue\fR or \fBfalse\fR, and what to do about \fBfalse\fR is
 yours to say.
 .PP
 .RS 4
 .nf
 var count = 0
-var ready = waitFor(fn() {
+var ready = flow.waitFor(fn() {
 	count += 1
 	return count >= 3
 }, 5, 0.01)
@@ -2859,7 +2859,7 @@ ready
 .fi
 .RE
 .PP
-\fBTime limits.\fR \fBtimeout(seconds, fn)\fR stops work that hangs. It raises
+\fBTime limits.\fR \fBflow.timeout(seconds, fn)\fR stops work that hangs. It raises
 \fBtimed out after N seconds\fR, which \fBtry\fR catches. A program that the function
 started is sent SIGTERM, and SIGKILL two seconds later if it is still running,
 so it does not stay behind.
@@ -2867,7 +2867,7 @@ so it does not stay behind.
 .RS 4
 .nf
 try {
-	timeout(0.2, fn() { sh \-c "sleep 30" })
+	flow.timeout(0.2, fn() { sh \-c "sleep 30" })
 } catch (e) {
 	log.error(e.message)
 }
@@ -2897,7 +2897,7 @@ changed.
 .PP
 .RS 4
 .nf
-writeFile("download.bin", "abc")
+file.write("download.bin", "abc")
 var want = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 if (hash.sha256File("download.bin") != want) { log.fatal("checksum differs") }
 print("checksum ok\en")
@@ -3077,7 +3077,7 @@ FAIL wrong on purpose
 \fBskip name (reason)\fR and ends with \fB1 passed, 0 failed, 1 skipped\fR. A skip is
 not a failure, so the exit status stays 0.
 .PP
-\fBtesting.tempDir()\fR and \fBtesting.tempFile(text)\fR give a new directory or file
+\fBfile.tempDir()\fR and \fBfile.tempFile(text)\fR give a new directory or file
 in a private folder that is removed when the test ends, so a test does not
 need \fBdefer\fR. \fBtesting.env({NAME: "value"}, fn)\fR runs \fBfn\fR with environment
 variables set and puts them back afterwards.
@@ -3128,9 +3128,9 @@ ok   report
 .SS "Timing and memory"
 .PP
 \fBtesting.bench(fn, {runs: 10, warmup: 1})\fR returns \fB{min, median, mean, max,
-runs}\fR in seconds. \fBtesting.noLeak(fn)\fR fails when calling \fBfn\fR many times
-keeps growing the live memory, and \fBtesting.gcStress(n, fn)\fR runs \fBfn\fR with a
-garbage collection every \fBn\fR allocations; \fBtesting.gc()\fR collects and returns
+runs}\fR in seconds. \fBdebug.noLeak(fn)\fR fails when calling \fBfn\fR many times
+keeps growing the live memory, and \fBdebug.gcStress(n, fn)\fR runs \fBfn\fR with a
+garbage collection every \fBn\fR allocations; \fBdebug.gc()\fR collects and returns
 \fB{live, collections}\fR. The memory checks look for what is still referred to,
 not for lost memory: dksh has a collector.
 .SS "Choosing and reporting"
@@ -3215,7 +3215,7 @@ To test a script as a whole, run it with \fBcapture\fR:
 .PP
 .RS 4
 .nf
-writeFile("hello.dksh", "print(\e"hello\e", args)\en")
+file.write("hello.dksh", "print(\e"hello\e", args)\en")
 var r = capture(dksh hello.dksh a b)
 print("${r.status} ${r.out}\en")
 .fi
@@ -3329,7 +3329,7 @@ Output:
 \fB\-\-flowchart=svg\fR writes a picture. \fB\-\-tree\fR shows how dksh parsed a line.
 .PP
 \fBStop and look.\fR \fBdksh \-\-debug script.dksh\fR opens the debugger before the
-first statement, and \fBbreakpoint()\fR stops at that line. The commands are
+first statement, and \fBdebug.breakpoint()\fR stops at that line. The commands are
 gdb's and lldb's: \fBb\fR, \fBc\fR, \fBn\fR, \fBs\fR, \fBbt\fR, \fBp\fR, \fBinfo locals\fR, \fBfinish\fR.
 Conditions (\fBb total if len(numbers) == 0\fR), \fBwatch\fR, \fBtbreak\fR, \fBdisplay\fR and
 crash dumps (\fB\-\-dump\-on\-error\fR) are there too. The debugger asks a terminal for
@@ -3341,7 +3341,7 @@ guide (\fBdksh\fR(1)) has a worked session.
 .RS 4
 .nf
 fn average(numbers) {
-	breakpoint()          # stops here when run, with all the variables
+	debug.breakpoint()          # stops here when run, with all the variables
 	var sum = 0
 	for (n in numbers) { sum += n }
 	return sum / len(numbers)
@@ -3565,15 +3565,15 @@ A reader sees the old file or the new one, never half of one:
 .PP
 .RS 4
 .nf
-fn writeAtomic(file, text) {
-	var tmp = "${file}.tmp.${sys.pid()}"
+fn writeAtomic(name, content) {
+	var tmp = "${name}.tmp.${sys.pid()}"
 	defer rm \-f $tmp
-	writeFile(tmp, text)
-	mv $tmp $file
+	file.write(tmp, content)
+	mv $tmp $name
 }
 
 writeAtomic("state.json", json.stringify({runs: 3}))
-print("${readFile("state.json")}\en")
+print("${file.read("state.json")}\en")
 .fi
 .RE
 .PP

@@ -93,8 +93,8 @@ File `logsum.dksh`:
     }
 
     var tally = Tally()
-    for (file in glob(path.join(dir, "*.log"))) {
-    	for (line in readLines(file)) {
+    for (logfile in glob(path.join(dir, "*.log"))) {
+    	for (line in file.lines(logfile)) {
     		try {
     			tally.add(line)
     		} catch (e) {
@@ -314,18 +314,18 @@ movement with no button down. See the ui toolkit (**dksh-terminal**(7)) and
 
 ## Read the lines of a file, or of standard input
 
-`readLines(path)` gives the lines of a file as a list. `readLines()` with no
-path reads standard input. `readFile(path)` gives the whole file as one string,
+`file.lines(path)` gives the lines of a file as a list. `file.lines()` with no
+path reads standard input. `file.read(path)` gives the whole file as one string,
 and `readStdin()` all of standard input.
 
 File `lines.dksh`:
 
-    writeFile("fruit.txt", "apple\nbanana\ncherry\n")
-    for (line in readLines("fruit.txt")) {
+    file.write("fruit.txt", "apple\nbanana\ncherry\n")
+    for (line in file.lines("fruit.txt")) {
     	print("got $line\n")
     }
-    print("${len(readLines("fruit.txt"))} lines\n")
-    for (line in readLines()) {
+    print("${len(file.lines("fruit.txt"))} lines\n")
+    for (line in file.lines()) {
     	print("from stdin: $line\n")
     }
 
@@ -342,7 +342,7 @@ Output:
     from stdin: one
     from stdin: two
 
-`writeFile(path, text)` replaces a file and `appendFile(path, text)` adds to
+`file.write(path, text)` replaces a file and `file.append(path, text)` adds to
 it. Both raise an error you can catch if the file cannot be written.
 
 ## Print and format output
@@ -392,7 +392,7 @@ Output:
 `exists`, `isFile`, `isDir` and `isLink` answer yes or no. They go in an `if`
 with parentheses:
 
-    writeFile("note.txt", "hi\n")
+    file.write("note.txt", "hi\n")
     mkdir -p folder
     ln -s note.txt shortcut
     ln -s nowhere broken
@@ -683,7 +683,7 @@ Output:
 To save a file, convert the text first. For the output of a program, each
 line goes through `map`:
 
-    writeFile("notes-ascii.txt", text.toAscii(readFile("notes.txt")))
+    file.write("notes-ascii.txt", text.toAscii(file.read("notes.txt")))
     var lines = @(cat notes.txt)       # the lines of a program's output
     var clean = map(lines, text.toAscii)
 
@@ -721,17 +721,17 @@ Every format has the same functions: `parse` for a string, `load` for a file,
     var config = {name: "web", ports: [80, 443], debug: false}
 
     json.save("config.json", config)
-    print("${readFile("config.json")}\n")
+    print("${file.read("config.json")}\n")
 
     var back = json.load("config.json")
     print("${back.ports[1]}\n")
 
     toml.save("config.toml", config)
-    print("${readFile("config.toml")}\n")
+    print("${file.read("config.toml")}\n")
     print("${toml.load("config.toml").name}\n")
 
     yaml.save("config.yaml", config)
-    print("${readFile("config.yaml")}\n")
+    print("${file.read("config.yaml")}\n")
 
 Output:
 
@@ -793,8 +793,8 @@ in its header instead, so numbers come back as numbers whatever they look like.
 `zsv.stringify` chooses the types from the values:
 
     var rows = [{name: "Ann", age: 31}, {name: "Bob", age: 27}]
-    writeFile("ages.zsv", zsv.stringify(rows))
-    print("${readFile("ages.zsv")}\n")
+    file.write("ages.zsv", zsv.stringify(rows))
+    print("${file.read("ages.zsv")}\n")
     print("${$(cat ages.zsv |> from("zsv") |> where(.age > 30) |> get(.name) |> to("json"))}\n")
 
 Output:
@@ -1391,10 +1391,10 @@ there work on values. Use `if install { }`.
 ## Pipelines
 
 A pipeline fails when any of its programs fails. The status of each step is in
-`pipeStatus()`:
+`debug.pipeStatus()`:
 
     var rc = status(sh -c 'echo data; exit 1' | cat)
-    print("${rc} ${pipeStatus()}\n")
+    print("${rc} ${debug.pipeStatus()}\n")
 
 Output:
 
@@ -1442,7 +1442,7 @@ Output:
     }
 
     try {
-    	readFile("/nonexistent")
+    	file.read("/nonexistent")
     } catch (e: FileError) {
     	print("file error: ${e.path}\n")
     } catch (e) {
@@ -1464,7 +1464,7 @@ and pass it on, raise a new error from the `catch`:
 
     fn load(name) {
     	try {
-    		return readFile(name)
+    		return file.read(name)
     	} catch (e: FileError) {
     		error("cannot load ${name}: ${e.message}")
     	}
@@ -1487,7 +1487,7 @@ right after the thing it undoes:
 
     fn work() {
     	var lock = "work.lock"
-    	writeFile(lock, str(sys.pid()))
+    	file.write(lock, str(sys.pid()))
     	defer rm -f $lock
     	defer print("released\n")
 
@@ -1568,8 +1568,8 @@ File `access.log`:
     10.0.0.1 POST /login 302
     10.0.0.3 GET /index.html 200
 
-    fn requests(file) {
-    	for (line in readLines(file)) {
+    fn requests(name) {
+    	for (line in file.lines(name)) {
     		var [ip, method, url, code] = text.split(line, " ")
     		yield {ip: ip, method: method, url: url, code: int(code)}
     	}
@@ -1701,7 +1701,7 @@ File `app.toml`:
 
     config.server.port = 9090
     toml.save("app.toml", config)
-    print("${readFile("app.toml")}\n")
+    print("${file.read("app.toml")}\n")
 
 Output:
 
@@ -1781,7 +1781,7 @@ scripts.
 if it holds spaces, so quoting mistakes do not turn one file into two.
 
     var name = "my file.txt"
-    writeFile(name, "x\n")
+    file.write(name, "x\n")
     ls -1 $name
     rm $name
 
@@ -1793,7 +1793,7 @@ Output:
 `@(cmd)` is the lines of a command's output as a list:
 
     var files = ["a b.txt", "c.txt"]
-    for (f in files) { writeFile(f, "x\n") }
+    for (f in files) { file.write(f, "x\n") }
     ls -1 @files
     var count = $(ls -1 @files | wc -l)
     print("count: ${count}\n")
@@ -1914,7 +1914,7 @@ whatever reason.
 File `svc.dksh`:
 
     const lock = "svc.lock"
-    writeFile(lock, "x")
+    file.write(lock, "x")
     trap("TERM", fn(sig) { print("stopping\n"); exit(0) })
     trap("EXIT", fn(sig) { rm -f svc.lock; print("lock removed\n") })
     print("ready\n")
@@ -1970,7 +1970,7 @@ then `defer` its removal on the next line, so no path out can leave it behind:
 
     var tmp = $(mktemp -d)
     defer rm -rf $tmp
-    writeFile(path.join(tmp, "work"), "data")
+    file.write(path.join(tmp, "work"), "data")
     print("${isDir(tmp)} ${len(glob(path.join(tmp, "*")))}\n")
 
 Output:
@@ -2063,12 +2063,12 @@ journal through `logger` when that program is installed. `log.setup` changes
 only the options it is given.
 
 **Trying again.** Some failures pass: a service that is still starting, a lock
-that is held for a moment. `retry(times, fn, {delay, backoff})` calls the
+that is held for a moment. `flow.retry(times, fn, {delay, backoff})` calls the
 function until it returns without an error. When the last try fails, that error
 is the one the script sees.
 
     var tries = 0
-    var answer = retry(5, fn() {
+    var answer = flow.retry(5, fn() {
     	tries += 1
     	log.info("try", tries)
     	if (tries < 3) { error("not ready") }
@@ -2083,12 +2083,12 @@ Output:
     INFO: try 3
     up after 3 tries
 
-`waitFor(fn, seconds, interval = 0.5)` asks a question until the answer is yes or
+`flow.waitFor(fn, seconds, interval = 0.5)` asks a question until the answer is yes or
 the time is up; it gives `true` or `false`, and what to do about `false` is
 yours to say.
 
     var count = 0
-    var ready = waitFor(fn() {
+    var ready = flow.waitFor(fn() {
     	count += 1
     	return count >= 3
     }, 5, 0.01)
@@ -2099,13 +2099,13 @@ Output:
 
     ready
 
-**Time limits.** `timeout(seconds, fn)` stops work that hangs. It raises
+**Time limits.** `flow.timeout(seconds, fn)` stops work that hangs. It raises
 `timed out after N seconds`, which `try` catches. A program that the function
 started is sent SIGTERM, and SIGKILL two seconds later if it is still running,
 so it does not stay behind.
 
     try {
-    	timeout(0.2, fn() { sh -c "sleep 30" })
+    	flow.timeout(0.2, fn() { sh -c "sleep 30" })
     } catch (e) {
     	log.error(e.message)
     }
@@ -2127,7 +2127,7 @@ modification time in seconds to now.
 as lowercase hexadecimal, for checking a download or noticing that a file
 changed.
 
-    writeFile("download.bin", "abc")
+    file.write("download.bin", "abc")
     var want = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     if (hash.sha256File("download.bin") != want) { log.fatal("checksum differs") }
     print("checksum ok\n")
@@ -2268,7 +2268,7 @@ Output (exit status 1):
 `skip name (reason)` and ends with `1 passed, 0 failed, 1 skipped`. A skip is
 not a failure, so the exit status stays 0.
 
-`testing.tempDir()` and `testing.tempFile(text)` give a new directory or file
+`file.tempDir()` and `file.tempFile(text)` give a new directory or file
 in a private folder that is removed when the test ends, so a test does not
 need `defer`. `testing.env({NAME: "value"}, fn)` runs `fn` with environment
 variables set and puts them back afterwards.
@@ -2308,9 +2308,9 @@ Output:
 ## Timing and memory
 
 `testing.bench(fn, {runs: 10, warmup: 1})` returns `{min, median, mean, max,
-runs}` in seconds. `testing.noLeak(fn)` fails when calling `fn` many times
-keeps growing the live memory, and `testing.gcStress(n, fn)` runs `fn` with a
-garbage collection every `n` allocations; `testing.gc()` collects and returns
+runs}` in seconds. `debug.noLeak(fn)` fails when calling `fn` many times
+keeps growing the live memory, and `debug.gcStress(n, fn)` runs `fn` with a
+garbage collection every `n` allocations; `debug.gc()` collects and returns
 `{live, collections}`. The memory checks look for what is still referred to,
 not for lost memory: dksh has a collector.
 
@@ -2345,7 +2345,7 @@ Tips:
   `defer` its removal.
 - To test a script as a whole, run it with `capture`:
 
-    writeFile("hello.dksh", "print(\"hello\", args)\n")
+    file.write("hello.dksh", "print(\"hello\", args)\n")
     var r = capture(dksh hello.dksh a b)
     print("${r.status} ${r.out}\n")
 
@@ -2430,7 +2430,7 @@ Output:
 `--flowchart=svg` writes a picture. `--tree` shows how dksh parsed a line.
 
 **Stop and look.** `dksh --debug script.dksh` opens the debugger before the
-first statement, and `breakpoint()` stops at that line. The commands are
+first statement, and `debug.breakpoint()` stops at that line. The commands are
 gdb's and lldb's: `b`, `c`, `n`, `s`, `bt`, `p`, `info locals`, `finish`.
 Conditions (`b total if len(numbers) == 0`), `watch`, `tbreak`, `display` and
 crash dumps (`--dump-on-error`) are there too. The debugger asks a terminal for
@@ -2440,7 +2440,7 @@ can give it commands with `--ex` instead (`dksh --debug --ex 'b total' --ex c
 guide (**dksh**(1)) has a worked session.
 
     fn average(numbers) {
-    	breakpoint()          # stops here when run, with all the variables
+    	debug.breakpoint()          # stops here when run, with all the variables
     	var sum = 0
     	for (n in numbers) { sum += n }
     	return sum / len(numbers)
@@ -2602,15 +2602,15 @@ Output:
 **Write a file atomically.** Write to a temporary name next to it, then rename.
 A reader sees the old file or the new one, never half of one:
 
-    fn writeAtomic(file, text) {
-    	var tmp = "${file}.tmp.${sys.pid()}"
+    fn writeAtomic(name, content) {
+    	var tmp = "${name}.tmp.${sys.pid()}"
     	defer rm -f $tmp
-    	writeFile(tmp, text)
-    	mv $tmp $file
+    	file.write(tmp, content)
+    	mv $tmp $name
     }
 
     writeAtomic("state.json", json.stringify({runs: 3}))
-    print("${readFile("state.json")}\n")
+    print("${file.read("state.json")}\n")
 
 Output:
 

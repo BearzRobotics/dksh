@@ -28,7 +28,7 @@ fn picture() {
 		if (!term.hasGraphics()) {
 			term.write("This terminal shows no pictures.")
 		} else if (len(args) > 0) {
-			term.image(readFile(args[0]), {rows: 10})
+			term.image(file.read(args[0]), {rows: 10})
 		} else {
 			term.image(squares(), {format: "rgb", width: 32, height: 32, rows: 10})
 		}
@@ -54,7 +54,7 @@ while (true) {
 	} else if (choice == 1) {
 		picture()
 	} else if (choice == 2) {
-		ui.view(readFile(path.join(sys.scriptDir(), "screen.dksh")), {title: "screen.dksh"})
+		ui.view(file.read(path.join(sys.scriptDir(), "screen.dksh")), {title: "screen.dksh"})
 	} else {
 		break
 	}

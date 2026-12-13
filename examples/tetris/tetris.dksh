@@ -57,7 +57,7 @@ fn loadHigh() {
 	var file = scoreFile()
 	if (!isFile(file)) { return 0 }
 	try {
-		return int(text.trim(readFile(file)))
+		return int(text.trim(std.file.read(file)))
 	} catch (e) {
 		return 0
 	}
@@ -67,7 +67,7 @@ fn saveHigh(score) {
 	var file = scoreFile()
 	try {
 		mkdir -p ${path.dir(file)}
-		writeFile(file, "${score}\n")
+		std.file.write(file, "${score}\n")
 	} catch (e) {
 		printErr("tetris: cannot save the high score: ${e.message}\n")
 	}

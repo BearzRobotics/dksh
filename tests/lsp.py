@@ -466,7 +466,7 @@ if True:
         check("a value position has no statement keywords, commands or programs", not ({"var", "class", "import", "try", "cd", "zzprog"} & set(L)), L[:20])
         check("a value position offers your names first", L.index("total") < L.index("len"), L[:8])
         L = labels("print(to§)\n")
-        check("inside a call the names are offered too", "total" in L and "toAscii" in L, L)
+        check("inside a call the names are offered too", "total" in L and "toml" in L, L)
         L = labels("ls |> §\n")
         check("after |> come the stages and your functions", "where" in L and "helper" in L and "var" not in L and L.index("helper") < L.index("where") or "where" in L, L[:6])
         check("after |> a stage ranks above built-in functions", "where" in L and L.index("where") < L.index("len"), L[:12])

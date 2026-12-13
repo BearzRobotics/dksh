@@ -7,7 +7,7 @@ env.XDG_DATA_DIRS = dir
 env.XDG_DATA_HOME = dir
 
 fn names() { return glob("*") }
-fn make(list) { for (n in list) { writeFile(n, "x") } }
+fn make(list) { for (n in list) { file.write(n, "x") } }
 var odd = ["a b", "n\nl", "-rf", "--help", "*", "bad" + bytes.slice("é", 1, 1), "keep"]
 make(odd)
 mkdir other dest
@@ -20,7 +20,7 @@ print("${names()}\n")
 print("${len(glob("dest/*"))}\n")
 
 # Hexadecimal bytes name a file that is not UTF-8.
-writeFile("h" + bytes.slice("é", 1, 1), "x")
+file.write("h" + bytes.slice("é", 1, 1), "x")
 var h = [{path: "h\u{fffd}", path_bytes: "68a9"}]
 $h |> rm
 print("${names()}\n")

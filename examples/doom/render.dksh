@@ -72,32 +72,32 @@ pub fn setup(levelData, textures, width) {
 	depth = []
 	skyCol = []
 	for (x in 0..W) {
-		push(top, 0)
-		push(bot, VH)
-		push(closed, false)
-		push(depth, 1.0e9)
-		push(dirx, 0.0)
-		push(diry, 0.0)
-		push(skyCol, int(math.atan2(0.0 + HALF - x - 0.5, FOCAL) * 1024.0 / (2.0 * math.pi)))
+		std.list.push(top, 0)
+		std.list.push(bot, VH)
+		std.list.push(closed, false)
+		std.list.push(depth, 1.0e9)
+		std.list.push(dirx, 0.0)
+		std.list.push(diry, 0.0)
+		std.list.push(skyCol, int(math.atan2(0.0 + HALF - x - 0.5, FOCAL) * 1024.0 / (2.0 * math.pi)))
 	}
 	luts = []
-	for (i in 0..34) { push(luts, null) }
+	for (i in 0..34) { std.list.push(luts, null) }
 	for (s in 0..len(L.segV1)) {
 		var a = L.segV1[s]
 		var b = L.segV2[s]
-		push(sx1, L.vx[a] + 0.0)
-		push(sy1, L.vy[a] + 0.0)
-		push(sx2, L.vx[b] + 0.0)
-		push(sy2, L.vy[b] + 0.0)
-		push(slen, math.sqrt((L.vx[b] - L.vx[a]) * (L.vx[b] - L.vx[a]) + (L.vy[b] - L.vy[a]) * (L.vy[b] - L.vy[a])))
+		std.list.push(sx1, L.vx[a] + 0.0)
+		std.list.push(sy1, L.vy[a] + 0.0)
+		std.list.push(sx2, L.vx[b] + 0.0)
+		std.list.push(sy2, L.vy[b] + 0.0)
+		std.list.push(slen, math.sqrt((L.vx[b] - L.vx[a]) * (L.vx[b] - L.vx[a]) + (L.vy[b] - L.vy[a]) * (L.vy[b] - L.vy[a])))
 	}
 	for (s in 0..len(L.secFloor)) {
-		push(secStart, (15 - (L.secLight[s] >> 4)) * 4)
-		push(secSky, L.secCeilTex[s] == "F_SKY1")
-		push(secFloorIdx, nearestIndex(tex.average(T, L.secFloorTex[s])))
-		push(secCeilIdx, nearestIndex(tex.average(T, L.secCeilTex[s])))
-		push(secFloorFlat, tex.flat(T, text.upper(L.secFloorTex[s])))
-		push(secCeilFlat, tex.flat(T, text.upper(L.secCeilTex[s])))
+		std.list.push(secStart, (15 - (L.secLight[s] >> 4)) * 4)
+		std.list.push(secSky, L.secCeilTex[s] == "F_SKY1")
+		std.list.push(secFloorIdx, nearestIndex(tex.average(T, L.secFloorTex[s])))
+		std.list.push(secCeilIdx, nearestIndex(tex.average(T, L.secCeilTex[s])))
+		std.list.push(secFloorFlat, tex.flat(T, text.upper(L.secFloorTex[s])))
+		std.list.push(secCeilFlat, tex.flat(T, text.upper(L.secCeilTex[s])))
 	}
 	skyTex = tex.texture(T, "SKY1")
 	return buf
@@ -149,7 +149,7 @@ fn rowTable(rise) {
 		var dy = y + 0.5 - CY
 		if (dy < 0.0) { dy = -dy }
 		if (dy < 0.01) { dy = 0.01 }
-		push(t, rise * FOCALY / dy)
+		std.list.push(t, rise * FOCALY / dy)
 	}
 	rowCache[key] = t
 	return t
@@ -448,7 +448,7 @@ pub fn drawSprites() {
 		if (z < 8.0) { continue }
 		var r = dx * sinA - dy * cosA
 		if (r > z * 1.4 || r < -z * 1.4) { continue }
-		push(seen, [sp, r, z, 0, 0, z])
+		std.list.push(seen, [sp, r, z, 0, 0, z])
 	}
 	seen = sortBy(seen, byFarthest)
 	for (e in seen) {

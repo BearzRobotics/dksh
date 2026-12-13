@@ -63,21 +63,21 @@ let s:commands = ['cd', 'exit', 'source', 'set', 'jobs', 'fg', 'bg', 'wait',
 
 " Built-in functions: only when called, `name(`.
 " BEGIN functions
-let s:functions = ['assert', 'breakpoint', 'pipeStatus', 'print', 'printErr',
-      \ 'regex', 'input', 'type', 'int', 'float', 'str', 'bool',
-      \ 'isInstance', 'len', 'push', 'pop', 'keys', 'values', 'map',
-      \ 'collect', 'split', 'join', 'trim', 'startsWith',
-      \ 'endsWith', 'replace', 'upper', 'lower', 'exists', 'isFile',
-      \ 'isDir', 'isLink', 'readFile', 'writeFile', 'appendFile', 'glob', 'cwd',
-      \ 'exit', 'error', 'trap', 'kill', 'sleep', 'retry', 'waitFor', 'timeout', 'readLines', 'readStdin',
-      \ 'shellQuote', 'insert', 'remove', 'indexOf', 'chars', 'width', 'Error',
-      \ 'CommandError', 'FileError', 'capture', 'toAscii', 'fromAscii', 'isAscii',
-      \ 'isUtf8', 'nonAscii', 'slice', 'repeat', 'ord', 'chr']
+let s:functions = ['assert', 'print', 'printErr', 'regex',
+      \ 'input', 'type', 'int', 'float', 'str', 'bool', 'isInstance', 'len',
+      \ 'map', 'exists', 'isFile', 'isDir', 'isLink', 'glob', 'cwd', 'exit',
+      \ 'error', 'trap', 'kill', 'sleep',
+      \ 'readStdin', 'Error', 'CommandError', 'FileError', 'capture']
 " END functions
 
 " Library groups and their members: `path.base`, `json.parse`, ...
 " BEGIN modules
 let s:modules = {
+      \ 'debug': ['breakpoint', 'pipeStatus', 'gc', 'noLeak', 'gcStress'],
+      \ 'flow': ['retry', 'waitFor', 'timeout'],
+      \ 'text': ['split', 'join', 'trim', 'slice', 'repeat', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
+      \ 'list': ['push', 'pop', 'insert', 'remove', 'indexOf', 'collect', 'keys', 'values'],
+      \ 'file': ['read', 'write', 'append', 'lines', 'tempDir', 'tempFile'],
       \ 'path': ['base', 'dir', 'short', 'join', 'type'],
       \ 'json': ['parse', 'stringify', 'load', 'save'],
       \ 'yaml': ['parse', 'stringify', 'load', 'save'],

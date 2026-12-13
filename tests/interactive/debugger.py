@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The debugger (`dksh --debug`, `breakpoint()`), driven through a pty."""
+"""The debugger (`dksh --debug`, `debug.breakpoint()`), driven through a pty."""
 import os, shutil, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
@@ -154,7 +154,7 @@ try {
     # an uncaught error
     write("e.dksh", """fn load(p) {
     var tmp = p + "!"
-    return readFile(p)
+    return file.read(p)
 }
 fn setup(n) {
     return load("/nope/" + n)
@@ -196,12 +196,12 @@ try {
 
     # forked parts never stop
     write("f.dksh", """fn quiet() {
-    breakpoint()
+    debug.breakpoint()
     return 1
 }
 var x = $(quiet)
 quiet | cat
-subshell { breakpoint() }
+subshell { debug.breakpoint() }
 quiet &
 wait
 print("all done")
@@ -214,11 +214,11 @@ print("all done")
     check("and none of them stops", PROMPT not in out and "all done" in out, out)
     finish(s)
 
-    # breakpoint() with the script's input and output redirected
+    # debug.breakpoint() with the script's input and output redirected
     write("b.dksh", """var data = readStdin()
 fn work(n) {
     var local = n + 1
-    breakpoint()
+    debug.breakpoint()
     print("${local}\\n")
 }
 work(41)
@@ -227,7 +227,7 @@ print("data ${data}\\n")
     write("piped.sh", f'echo piped-input | "{DKSH}" b.dksh > out.txt\necho "status=$?"\ncat out.txt\n')
     s = start("piped.sh", program="/bin/sh")
     out = s.text()
-    check("breakpoint() stops, on the terminal", "breakpoint(): work() at b.dksh:4" in out, out)
+    check("debug.breakpoint() stops, on the terminal", "debug.breakpoint(): work() at b.dksh:4" in out, out)
     out = do(s, "bt")
     check("with the callers", "#1   top level at b.dksh:7" in out, out)
     check("commands come from the terminal, not stdin", '"piped-input\\n"' in do(s, "p data"))
@@ -252,9 +252,9 @@ print("data ${data}\\n")
     os.makedirs(home + "/.config/dksh", exist_ok=True)
     write(".config/dksh/dkshrc.dksh", 'fn prompt() { return "PS> " }\n')
     s = start(wait="PS> ")
-    do(s, 'fn f(a) { breakpoint(); print("after", a) }', wait="PS> ")
+    do(s, 'fn f(a) { debug.breakpoint(); print("after", a) }', wait="PS> ")
     out = do(s, "f(1)")
-    check("breakpoint() works at the prompt", "breakpoint(): f()" in out, out)
+    check("debug.breakpoint() works at the prompt", "debug.breakpoint(): f()" in out, out)
     s.clear(); s.send("q\r"); s.read(0.6)
     check("q at the prompt abandons the command", "after 1" not in s.text() and "PS> " in s.text(), s.text())
     s.clear(); s.send("print('still', 'here')\r"); s.read(0.6)

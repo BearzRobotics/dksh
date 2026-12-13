@@ -42,7 +42,7 @@ cd $d
 env.CDPATH = "$d/cp"
 cd proj > $d/said.txt
 print("CDPATH: ${rel(cwd())}\n")
-print("and cd says where it went: ${rel(text.trim(readFile("$d/said.txt")))}\n")
+print("and cd says where it went: ${rel(text.trim(file.read("$d/said.txt")))}\n")
 cd $d
 env.CDPATH = ":$d/cp"
 cd real

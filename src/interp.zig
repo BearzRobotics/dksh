@@ -1369,7 +1369,7 @@ pub const Interp = struct {
     fn iterHint(v: Value) []const u8 {
         return switch (v) {
             .int => "a number is not a range; to count up write `0..n`, as in `for (i in 0..5) { }`",
-            .str => "text is not a list; cut it first, such as `text.split(s, \",\")`, or read lines with `readLines(path)`",
+            .str => "text is not a list; cut it first, such as `text.split(s, \",\")`, or read lines with `file.lines(path)`",
             .null_ => "the value is null: a name that was never set or a missing key; check it, or give a fallback with `orelse`",
             else => "`for` goes over a list, a map, a range such as `0..n`, or a sequence",
         };
@@ -1927,6 +1927,10 @@ pub const Interp = struct {
             .group => |g| {
                 if (g.members.get(name)) |v| return v;
                 if (g.private.contains(name)) return ip.raise(span, "`{s}` is not `pub` in module {s}", .{ name, g.name });
+                if (!g.module) {
+                    const dotted = mem.print("{s}.{s}", .{ g.name, name });
+                    if (builtins.renamed(dotted)) |now| return ip.raiseHint(.renamed_function, mem.print("write `{s}`", .{now}), span, "`{s}` is now `{s}`", .{ dotted, now });
+                }
                 return ip.raise(span, "{s} {s} has no `{s}`", .{ if (g.module) "module" else "group", g.name, name });
             },
             .datetime => |d| return ip.dateField(d.*, name, span),

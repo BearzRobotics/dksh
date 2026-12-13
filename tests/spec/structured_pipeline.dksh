@@ -55,11 +55,11 @@ rm structured.d/out.tmp
 
 echo "-- the program is checked once, and never from the current directory"
 env.DKT_PROBES = here + "/probes.tmp"
-writeFile(env.DKT_PROBES, "")
+file.write(env.DKT_PROBES, "")
 touch $here/data/structured/dkt-recs.json   # a changed file is checked again
 dkt-recs |> first |> select(.name)
 dkt-recs |> first |> select(.name)
-print("${len(readLines(env.DKT_PROBES))}\n")
+print("${len(file.lines(env.DKT_PROBES))}\n")
 rm $env.DKT_PROBES
 env.XDG_DATA_HOME = "structured.d/cwd"
 env.XDG_DATA_DIRS = ".:structured.d/cwd:"

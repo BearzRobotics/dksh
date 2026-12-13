@@ -38,7 +38,7 @@ pub fn locate(wanted) {
 		if (!(lib in libraries)) { list.push(libraries, lib) }
 		var vdf = "${lib}/steamapps/libraryfolders.vdf"
 		if (isFile(vdf)) {
-			for (line in text.split(readFile(vdf), "\n")) {
+			for (line in text.split(file.read(vdf), "\n")) {
 				var m = regex('"path"\s+"([^"]+)"').match(line)
 				if (m != null && !(m[1] in libraries)) { list.push(libraries, m[1]) }
 			}
@@ -65,7 +65,7 @@ pub fn locate(wanted) {
 pub fn open(target) {
 	var w = Wad()
 	w.path = target
-	w.data = readFile(target)
+	w.data = file.read(target)
 	var h = Header.unpack("<4sii", bytes.slice(w.data, 0, 12))
 	if (h.kind != "IWAD" && h.kind != "PWAD") { error("${target} is not a WAD file") }
 	var raw = bytes.unpack("<${h.count * 4}i", w.data, h.dir)    # one call for the whole directory

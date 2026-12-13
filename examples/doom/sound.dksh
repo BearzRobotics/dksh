@@ -44,8 +44,8 @@ pub fn file(name) {
 	var count = math.max(0, math.min(head[2], bytes.len(d) - 8) - 32)
 	var samples = bytes.slice(d, 8 + 16, count)
 	var target = "${dir}/${name}.wav"
-	writeFile(target, bytes.pack("<4sI4s4sIHHIIHH4sI", ["RIFF", 36 + count, "WAVE", "fmt ", 16, 1, 1, rate, rate, 1, 8, "data", count]))
-	appendFile(target, samples)
+	file.write(target, bytes.pack("<4sI4s4sIHHIIHH4sI", ["RIFF", 36 + count, "WAVE", "fmt ", 16, 1, 1, rate, rate, 1, 8, "data", count]))
+	file.append(target, samples)
 	made[name] = target
 	return target
 }

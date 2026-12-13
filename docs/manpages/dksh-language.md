@@ -193,9 +193,9 @@ After `&&` and `||` in a command list you can write a command, a call, or
     	test $i -eq 3 && break
     	print("${i}\n")                                  # 1
     }
-    fn first_line(file) {
-    	test -f $file || return null              # a failed test leaves the function
-    	return readLines(file)
+    fn first_line(name) {
+    	test -f $name || return null              # a failed test leaves the function
+    	return file.lines(name)
     }
     test -d /nowhere || print("no such folder\n")   # a call handles the failure
 
@@ -923,11 +923,11 @@ returns a **sequence**, and the body runs only as items are asked for. Each
 - A producer gives values, not output, so it cannot be run as a command or put
   in a `|` pipeline.
 
-    fn lines(file) {
+    fn lines(name) {
     	try {
-    		for (line in readLines(file)) { yield text.trim(line) }
+    		for (line in file.lines(name)) { yield text.trim(line) }
     	} finally {
-    		print("done with ${file}\n")
+    		print("done with ${name}\n")
     	}
     }
 
@@ -1009,7 +1009,7 @@ expect:
 - `a | b | c` connects standard output to standard input. The pipeline
   **fails if any command in it fails**, not just the last one. (An upstream
   command killed by SIGPIPE, as in `yes | head -n 1`, does not count.)
-- `pipeStatus()` is an array with the status of each step of the last `|`
+- `debug.pipeStatus()` is an array with the status of each step of the last `|`
   pipeline run by this shell (not one inside `$( )`). A single command does not
   change it.
 - `a && b` runs `b` only if `a` succeeded, `a || b` only if it failed.
@@ -1145,7 +1145,7 @@ than they need. Given a string or a list they give a list. `zsv` with options
 (`check`, `partition`, `dense`) and the formats `json`, `toml`, `yaml`, `xml` and `ziggy`
 need the whole text. `jsonl` is read line by line as well.
 
-A JSON document may be of any size when it is read with `readFile(path) |>
+A JSON document may be of any size when it is read with `file.read(path) |>
 from("json")` or `json.load`. Read from a program (`cat big.json |>
 from("json")`), a single line longer than 16 MiB is refused with "wrote more
 than 16 MiB without ending a record", so that a program that never ends a line
@@ -1411,7 +1411,7 @@ argument. If the file cannot be opened, you get one error pointing at it:
 
 A bare `status` (a command) or `status()` (in an expression) is the exit status
 of the last command, as `$?` is in bash. Reading it does not change it. After
-a pipeline it is the pipeline's status; `pipeStatus()` has each step.
+a pipeline it is the pipeline's status; `debug.pipeStatus()` has each step.
 
     set +e
     sh -c 'exit 3'
@@ -1485,7 +1485,7 @@ mistakes stop the script either way.
 What `source` reads becomes part of the script, as with `. .\file` in pwsh:
 its functions, variables and classes can be used afterwards.
 
-    writeFile("lib.dksh", "var count = 1\nfn add(a, b) { return a + b }")
+    file.write("lib.dksh", "var count = 1\nfn add(a, b) { return a + b }")
     source lib.dksh
     count += 1
     print("${add(count, 1)}\n")       # 3
@@ -1708,7 +1708,7 @@ prints as its message.
     try { error("boom") } catch (e) { print("${e.message}\n") }               # boom
     try { false } catch (e) { print("${e.status} ${e.argv}\n") }                # 1 ["false"]
     try { print("${1 / 0}\n") } catch (e) { print("${e.message}\n") }                # division by zero
-    try { readFile("/nope") } catch (e) { print("${e.path}\n") }              # /nope
+    try { file.read("/nope") } catch (e) { print("${e.path}\n") }              # /nope
 
 `catch (e: Type)` takes only errors of that class and its subclasses. Several
 may follow one another; the first that matches runs. `catch (e)` takes all and
@@ -1783,7 +1783,7 @@ the signal arrives (a long-running foreground command finishes first).
 `trap("EXIT", fn)` runs when the shell exits, including after an error.
 
     const lock = "/tmp/myscript.lock"
-    writeFile(lock, str(sys.pid()))
+    file.write(lock, str(sys.pid()))
     trap("EXIT", fn(sig) { rm -f $lock })              # always remove the lock file
     trap("INT", fn(sig) { print("interrupted\n"); exit(130) })
     trap("USR1", fn(sig) { print("got ${sig}\n") })
@@ -2039,7 +2039,7 @@ pattern is compiled).
 
     const kv = regex('^(?<key>\w+)\s*=\s*(?<value>.*)$', "m")
 
-    for (line in readLines("/etc/os-release")) {
+    for (line in file.lines("/etc/os-release")) {
     	var m = kv.match(line)
     	if (m != null) {
     		print("${m.key} -> ${m.value}\n")
@@ -2200,10 +2200,10 @@ copying and deleting files, is a command.
 | `printErr(...)` | same, to standard error |
 | `input(prompt = "")` | read a line from standard input (`null` at end of input) |
 | `term.readPassword(prompt = "")` | like `input` with terminal echo off |
-| `readLines(path = "-")` | lines of a file, or of standard input for `"-"` |
+| `file.lines(path = "-")` | lines of a file, or of standard input for `"-"` |
 | `readStdin()` | all of standard input as a string |
 
-    for (line in readLines("/etc/hosts")) { if (line =~ '^127') { print("${line}\n") } }
+    for (line in file.lines("/etc/hosts")) { if (line =~ '^127') { print("${line}\n") } }
 
 ### Reading input
 
@@ -2213,13 +2213,13 @@ These take the place of bash's `read`.
 |---|---|
 | `read -p "Name? " name` | `var name = input("Name? ")` |
 | `read -s -p "Password: " pw` | `var pw = term.readPassword("Password: ")` |
-| `while read line; do ... done` | `for (line in readLines()) { ... }` |
+| `while read line; do ... done` | `for (line in file.lines()) { ... }` |
 | `all=$(cat)` | `var all = readStdin()` |
 
     var name = input("Name? ")             # null if the input has ended
     if (name != null) { print("hello ${name}\n") }
 
-    for (line in readLines()) {            # e.g. ls | dksh script.dksh
+    for (line in file.lines()) {            # e.g. ls | dksh script.dksh
     	print("got ${line}\n")
     }
 
@@ -2319,8 +2319,8 @@ Output:
 | `exists(p)`, `isFile(p)`, `isDir(p)` | tests; they follow a symbolic link, so a broken one does not exist |
 | `isLink(p)` | is `p` itself a symbolic link |
 | `path.type(p)` | what `p` itself is, see below; `null` when there is nothing |
-| `readFile(p)` | whole file as a string (error if unreadable) |
-| `writeFile(p, s)`, `appendFile(p, s)` | write or append |
+| `file.read(p)` | whole file as a string (error if unreadable) |
+| `file.write(p, s)`, `file.append(p, s)` | write or append |
 | `glob(pattern)` | sorted array of matching paths (empty if none; no error) |
 | `cwd()` | current directory |
 | `path.base(p)`, `path.dir(p)` | `path.base("/usr/lib/libc.so")` is `libc.so`, `path.dir` is `/usr/lib` |
@@ -2361,9 +2361,9 @@ The programs `test` and `` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
 |---|---|
 | `exit(status = 0)` | end the script |
 | `error(message)`, `error(obj)` | raise an error (see Errors) |
-| `pipeStatus()` | status of each step of the last pipeline |
+| `debug.pipeStatus()` | status of each step of the last pipeline |
 | `assert(cond, message = null)` | raise an error unless `cond` is `true` |
-| `breakpoint()` | stop in the debugger here (see [Testing and debugging (**dksh**(1))) |
+| `debug.breakpoint()` | stop in the debugger here (see [Testing and debugging (**dksh**(1))) |
 | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `trap(sig, fn)` | see Signals above |
 | `term.expandPrompt(template)` | what `PS1` would show for a template (see The prompt) |
 | `status(cmd)`, `capture(cmd)` | (special forms) run a command; see Capturing output and status |
@@ -2472,7 +2472,7 @@ Pictures use the Kitty graphics protocol. Ask first, and give your own text
 where there are none:
 
     if (term.hasGraphics()) {
-    	term.image(readFile("logo.png"), {rows: 8})
+    	term.image(file.read("logo.png"), {rows: 8})
     } else {
     	print("MyProgram\n")
     }
@@ -2734,7 +2734,7 @@ and `true`/`false` become numbers and booleans, and an empty field is `""`.
 | `csv.save(path, records)` | the file replaced as a whole, ending with a line break |
 
 `tsv.parse`, `tsv.stringify`, `tsv.load` and `tsv.save` do the same with a tab between fields. Use the
-stages (`readFile(p) |> from("csv")`) to read a stream as it arrives, and the groups for one value.
+stages (`file.read(p) |> from("csv")`) to read a stream as it arrives, and the groups for one value.
 
     var rows = csv.parse("name,qty\napple,3\npear,5\n")
     print("${rows[1].name} ${rows[0].qty + rows[1].qty}\n")
@@ -2804,8 +2804,8 @@ in a `str` column. Options:
 | `sep` | another separator than `,` |
 
     # Convert a CSV file, letting zsv find the types.
-    writeFile("data.csv", "n,name\n1,a\n")
-    zsv.save("data.zsv", readFile("data.csv") |> from("csv"), {detect: true, md5: true})
+    file.write("data.csv", "n,name\n1,a\n")
+    zsv.save("data.zsv", file.read("data.csv") |> from("csv"), {detect: true, md5: true})
 
 An edit by hand can leave a partition map or checksum wrong: load with `check`
 to find out, and `zsv.save` the records again to rebuild them.
@@ -2816,9 +2816,9 @@ Three global functions for scripts that run unattended. Each takes a function.
 
 | Function | Description |
 |---|---|
-| `retry(times, fn, {delay: 0, backoff: 1})` | call `fn` until it returns without an error, at most `times` calls; gives what it returned, and raises the last error when all of them failed. After a failure it waits `delay` seconds; the wait is multiplied by `backoff` each time. `exit`, Ctrl-C and a `timeout` that ran out are not tried again |
-| `waitFor(fn, seconds, interval = 0.5)` | call `fn` (it must return true or false) every `interval` seconds; `true` as soon as it says so, `false` when `seconds` have passed |
-| `timeout(seconds, fn)` | call `fn`; when it takes longer, raise `timed out after N seconds` (an error that `try` catches) |
+| `flow.retry(times, fn, {delay: 0, backoff: 1})` | call `fn` until it returns without an error, at most `times` calls; gives what it returned, and raises the last error when all of them failed. After a failure it waits `delay` seconds; the wait is multiplied by `backoff` each time. `exit`, Ctrl-C and a `timeout` that ran out are not tried again |
+| `flow.waitFor(fn, seconds, interval = 0.5)` | call `fn` (it must return true or false) every `interval` seconds; `true` as soon as it says so, `false` when `seconds` have passed |
+| `flow.timeout(seconds, fn)` | call `fn`; when it takes longer, raise `timed out after N seconds` (an error that `try` catches) |
 
 `timeout` is checked between statements, while `sleep` waits and while a
 program runs. A program that `fn` started gets SIGTERM, and SIGKILL two seconds
@@ -2827,14 +2827,14 @@ waiting. A loop whose body is empty has no statement to stop at. Limits nest, up
 eight deep.
 
     var tries = 0
-    var port = retry(4, fn() {
+    var port = flow.retry(4, fn() {
     	tries += 1
     	if (tries < 3) { error("not ready") }
     	return 8080
     })
     print("${port} after ${tries} tries\n")
     try {
-    	timeout(0.1, fn() { sleep(5) })
+    	flow.timeout(0.1, fn() { sleep(5) })
     } catch (e) {
     	print("${e.message}\n")
     }
@@ -2964,13 +2964,13 @@ the plain check; these show what was wrong.
 | `testing.approx(a, b, eps = 1e-9)` | fail unless two numbers differ by at most `eps` |
 | `testing.matches(s, pattern)` | fail unless the string matches the regex (a string is taken as one) |
 | `testing.skip(reason)` | end the running test as skipped; only in a test block run with `--test` |
-| `testing.tempDir()`, `testing.tempFile(text = "")` | a new directory or file in a private directory under `$TMPDIR` (else `/tmp`); removed when the test ends, outside a test when the script ends |
+| `file.tempDir()`, `file.tempFile(text = "")` | a new directory or file in a private directory under `$TMPDIR` (else `/tmp`); removed when the test ends, outside a test when the script ends |
 | `testing.env({NAME: "value", OTHER: null}, fn)` | run `fn` with those environment variables set (null removes), then put them back, also after an error; returns what `fn` returns |
 | `testing.snapshot(name, value)` | compare with `snapshots/NAME.snap` next to the file: a string as it is, anything else as indented JSON; a missing snapshot is written; a different one fails with a line diff, or is replaced when `DKSH_UPDATE` is set |
 | `testing.bench(fn, {runs: 10, warmup: 1})` | seconds per call as `{min, median, mean, max, runs}` |
-| `testing.gc()` | collect garbage now; `{live, collections}`, `live` in bytes |
-| `testing.noLeak(fn, {runs: 50, slack: 262144})` | fail when calling `fn` keeps growing live memory (see below); returns `{growth, perRun}` |
-| `testing.gcStress(n, fn)` | run `fn` collecting garbage every `n` allocations; returns what `fn` returns |
+| `debug.gc()` | collect garbage now; `{live, collections}`, `live` in bytes |
+| `debug.noLeak(fn, {runs: 50, slack: 262144})` | fail when calling `fn` keeps growing live memory (see below); returns `{growth, perRun}` |
+| `debug.gcStress(n, fn)` | run `fn` collecting garbage every `n` allocations; returns what `fn` returns |
 | `testing.passed(msg)`, `testing.failed(msg)`, `testing.section(title)` | print `PASSED: msg`, `FAILED: msg` or `== title ==` on standard output |
 
     try { testing.eq([1, [2, 3]], [1, [2, 4]]) } catch (e) { print("${e.message}\n") }
@@ -3022,7 +3022,7 @@ with a small `n`. `dksh --test --gc-stress=N` does it for all the tests, and
     	for (i in 0..200) { list.push(row, i) }
     	list.push(cache, row)
     }
-    try { testing.noLeak(grow, {runs: 20, slack: 1000}) } catch (e) { print("leak found\n") }
+    try { debug.noLeak(grow, {runs: 20, slack: 1000}) } catch (e) { print("leak found\n") }
 
 Output:
 
@@ -3082,7 +3082,7 @@ A log-rotation script using most of the language:
     const lock = "/tmp/rotate.lock"
 
     if (exists(lock)) { error("another rotation is running (${lock})") }
-    writeFile(lock, str(sys.pid()))
+    file.write(lock, str(sys.pid()))
     trap("EXIT", fn(sig) { rm -f $lock })
 
     class Report {
@@ -3114,7 +3114,7 @@ A log-rotation script using most of the language:
     	}
     }
 
-    writeFile("${logDir}/rotation-report.json", report.toJson())
+    file.write("${logDir}/rotation-report.json", report.toJson())
     print("${len(report.done)} compressed, ${len(report.failed)} failed, ${report.bytes} bytes\n")
     if (len(report.failed) > 0) { exit(1) }
 

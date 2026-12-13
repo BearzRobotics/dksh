@@ -138,14 +138,14 @@ dksh is one binary built from these modules:
 
 #### 4.1.1 Debugger
 
-`--debug` stops before the first statement; `breakpoint()` stops at its line.
+`--debug` stops before the first statement; `debug.breakpoint()` stops at its line.
 The commands are those gdb and lldb share: `b s n finish c bt frame p list
 info locals shell help q`, with their long names; an empty line repeats the
 last one.
 
 - Input and output are `/dev/tty`, never the script's streams, and the terminal
   modes are put back afterwards.
-- Without a terminal, `--debug` exits with status 2 and `breakpoint()` does
+- Without a terminal, `--debug` exits with status 2 and `debug.breakpoint()` does
   nothing.
 - A forked child (`$( )`, a `|` step, `subshell`, `&`) never stops; it says so.
 - Under `--debug`, an uncaught error stops for inspection after unwinding.
@@ -586,7 +586,7 @@ an error pointing at the offending part of the pattern.
 ```
 const kv = regex('^(?<key>\w+)\s*=\s*(?<value>.*)$', "m")
 
-for (line in text.split(readFile("/etc/dksh/settings"), "\n")) {
+for (line in text.split(file.read("/etc/dksh/settings"), "\n")) {
     var m = kv.match(line)
     if (m != null) {
         print("${m.key} -> ${m.value}")
@@ -748,12 +748,12 @@ Global:
 
 | Area | Functions |
 |---|---|
-| Output and input | `print(...)`, `printErr(...)`, `write(...)`, `input(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
+| Output and input | `print(...)`, `printErr(...)`, `write(...)`, `input(prompt = "")`, `file.lines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `list.push(arr, v)`, `list.pop(arr)`, `list.insert(arr, i, v)`, `list.remove(arr or map, i or key)`, `list.indexOf(v, x)`, `list.keys(map)`, `list.values(map)`, `map(arr, fn)`, `list.collect(seq)`; `where(arr, f)`, `sortBy(arr, ...)`, `groupBy`, `uniq` and the other item stages also work as functions with the list first (the stage `|>` form is the same call) |
 | Strings | `text.slice(s, start, length)`, `text.repeat(s, n)`, `text.ord(s)`, `text.chr(n)`, `text.chars(s)`, `text.split(s, sep)`, `text.join(arr, sep)`, `text.trim(s)`, `text.startsWith(s, p)`, `text.endsWith(s, p)`, `text.replace(s, old, new)`, `text.upper(s)`, `text.lower(s)`, `text.shellQuote(s)`, `regex(pattern, flags)` (5.12), `text.width(s)`, `text.toAscii(s, options)`, `text.fromAscii(s, options)`, `text.isAscii(s)`, `text.isUtf8(s)`, `text.nonAscii(s)` |
-| Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `isLink(p)`, `path.type(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `glob(pattern)`, `cwd()` |
-| Control | `assert(cond, message = null)`, `breakpoint()`, `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `retry(times, fn, options = {})`, `waitFor(fn, seconds, interval = 0.5)`, `timeout(seconds, fn)`, `pipeStatus()`, `status(cmd)`, `capture(cmd)` |
+| Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `isLink(p)`, `path.type(p)`, `file.read(p)`, `file.write(p, s)`, `file.append(p, s)`, `glob(pattern)`, `cwd()` |
+| Control | `assert(cond, message = null)`, `debug.breakpoint()`, `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `flow.retry(times, fn, options = {})`, `flow.waitFor(fn, seconds, interval = 0.5)`, `flow.timeout(seconds, fn)`, `debug.pipeStatus()`, `status(cmd)`, `capture(cmd)` |
 
 The classes `Error`, `CommandError` and `FileError` are global too (5.8).
 

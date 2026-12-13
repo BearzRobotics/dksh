@@ -131,7 +131,7 @@ ui.run({canvas: c, draw: fn(full) {
     ui.putSprite(c, "fg", 6, 0, "pip")
 }, key: fn(k) {
     n += 1
-    if (k == "q") { writeFile("%s", text.join(log, " ")); return "quit" }
+    if (k == "q") { file.write("%s", text.join(log, " ")); return "quit" }
     list.push(log, str(ui.stats(c).lastBytes))
 }})
 '''
@@ -196,7 +196,7 @@ ui.run({canvas: c, fps: 60, draw: fn(full) {
     ui.clearLayer(c, "stats")
     ui.put(c, "stats", 1, 9, "${score}", {bold: true})
 }, key: fn(k) {
-    if (k == "q") { writeFile("%s", report); return "quit" }
+    if (k == "q") { file.write("%s", report); return "quit" }
 }, tick: fn() {
     step = (step + 1) %% 16
     score += 40

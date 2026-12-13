@@ -105,9 +105,9 @@ case("matches", 'test "a" { testing.matches("v1.2", \'^v\\d\') }\ntest "b" { tes
 case("temp files go when the test ends", '''
 var seen = ""
 test "a" {
-	seen = testing.tempDir()
-	var f = testing.tempFile("hello")
-	assert(readFile(f) == "hello")
+	seen = file.tempDir()
+	var f = file.tempFile("hello")
+	assert(file.read(f) == "hello")
 	assert(isDir(seen))
 	seen = path.dir(f)
 }
@@ -155,34 +155,34 @@ test "a" {
 	assert(b.runs == 4 && b.min <= b.median && b.median <= b.max && b.mean >= b.min)
 }
 ''', expect_status=0)
-case("gc reports live bytes", 'test "a" { var s = testing.gc()\n assert(s.live > 0 && s.collections > 0) }\n', expect_status=0)
+case("gc reports live bytes", 'test "a" { var s = debug.gc()\n assert(s.live > 0 && s.collections > 0) }\n', expect_status=0)
 case("noLeak finds a list that only grows", '''
 var cache = []
 fn grow() {
 	var row = []
-	for (i in 0..200) { push(row, i) }
-	push(cache, row)
+	for (i in 0..200) { list.push(row, i) }
+	list.push(cache, row)
 }
-test "a" { testing.noLeak(grow, {runs: 20, slack: 1000}) }
-''', expect_status=1, expect_err="testing.noLeak: possible leak: live memory grew by")
+test "a" { debug.noLeak(grow, {runs: 20, slack: 1000}) }
+''', expect_status=1, expect_err="debug.noLeak: possible leak: live memory grew by")
 case("noLeak passes when memory is steady", '''
 fn steady() {
 	var row = []
-	for (i in 0..200) { push(row, i) }
+	for (i in 0..200) { list.push(row, i) }
 }
-test "a" { var r = testing.noLeak(steady)\n assert(r.growth < 262144) }
+test "a" { var r = debug.noLeak(steady)\n assert(r.growth < 262144) }
 ''', expect_status=0)
 case("gcStress returns the value and restores the setting", '''
 test "a" {
-	var n = testing.gcStress(20, fn() {
+	var n = debug.gcStress(20, fn() {
 		var t = []
-		for (i in 0..200) { push(t, "x${i}") }
+		for (i in 0..200) { list.push(t, "x${i}") }
 		return len(t)
 	})
 	testing.eq(n, 200)
 }
 ''', expect_status=0)
-case("a bad setting is named", 'test "a" { testing.noLeak(fn() { }, {runz: 3}) }\n', expect_status=1, expect_err="testing.noLeak: unknown setting `runz`")
+case("a bad setting is named", 'test "a" { debug.noLeak(fn() { }, {runz: 3}) }\n', expect_status=1, expect_err="debug.noLeak: unknown setting `runz`")
 
 # ---- the options of --test
 many = '''
@@ -193,8 +193,8 @@ test "gamma" { testing.skip("later") }
 case("--filter", many, ["--filter=a"], expect_status=1, expect_out="ok   alpha\nFAIL beta\nskip gamma (later)\n1 passed, 1 failed, 1 skipped\n")
 case("--filter narrows", many, ["--filter=alp"], expect_status=0, expect_out="ok   alpha\n1 passed, 0 failed\n")
 case("--times", 'test "a" { }\n', ["--times"], expect_status=0, regex_out=r"^ok   a \(\d+\.\d{3}s\)$")
-case("--memory", 'test "a" { var x = []\n for (i in 0..5000) { push(x, i) } }\ntest "b" { }\n', ["--memory"], expect_status=0, regex_out=r"^ok   a [+-]?\d+(\.\d)? (B|KB|MB)$")
-case("--gc-stress runs the tests", 'test "a" { var t = []\n for (i in 0..300) { push(t, "x${i}") }\n assert(len(t) == 300) }\n', ["--gc-stress=25"], expect_status=0, expect_out="ok   a\n1 passed, 0 failed\n")
+case("--memory", 'test "a" { var x = []\n for (i in 0..5000) { list.push(x, i) } }\ntest "b" { }\n', ["--memory"], expect_status=0, regex_out=r"^ok   a [+-]?\d+(\.\d)? (B|KB|MB)$")
+case("--gc-stress runs the tests", 'test "a" { var t = []\n for (i in 0..300) { list.push(t, "x${i}") }\n assert(len(t) == 300) }\n', ["--gc-stress=25"], expect_status=0, expect_out="ok   a\n1 passed, 0 failed\n")
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = os.path.realpath(tmp)

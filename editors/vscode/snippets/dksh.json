@@ -58,10 +58,10 @@
       "}",
       "",
       "if (len(opts.args) == 0) {",
-      "\tfor (line in readLines()) { handle(line) }",
+      "\tfor (line in file.lines()) { handle(line) }",
       "} else {",
-      "\tfor (file in opts.args) {",
-      "\t\tfor (line in readLines(file)) { handle(line) }",
+      "\tfor (name in opts.args) {",
+      "\t\tfor (line in file.lines(name)) { handle(line) }",
       "\t}",
       "}"
     ]
@@ -79,7 +79,7 @@
       "",
       "const opts = cli.parse({}, {about: \"Print fields of each record of a JSON list.\", name: \"${1:tool}\"})",
       "",
-      "const source = len(opts.args) == 0 ? readStdin() : readFile(opts.args[0])",
+      "const source = len(opts.args) == 0 ? readStdin() : file.read(opts.args[0])",
       "const records = json.parse(source)",
       "",
       "for (row in records) {",
@@ -153,7 +153,7 @@
       "}",
       "",
       "const target = len(args) > 0 ? args[0] : \"${2:data.bin}\"",
-      "var head = bytes.slice(readFile(target), 0, 8)",
+      "var head = bytes.slice(file.read(target), 0, 8)",
       "var h = ${1:Header}.unpack(\"<4si\", head)",
       "print(\"\\${h.magic} \\${h.count}\\n\")$0"
     ]

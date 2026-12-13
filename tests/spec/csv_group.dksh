@@ -3,8 +3,8 @@ var rows = csv.parse("name,qty,note\napple,3,\"red, ripe\"\npear,5,\n")
 print("${rows}\n")
 print("${csv.stringify(rows)}\n")
 print("${csv.parse("a,b\n1,2\n", {types: false})}\n")
-var file = "/tmp/dksh-csv-group-${sys.pid()}.csv"
-csv.save(file, rows)
-print("${csv.load(file) == rows} ${readFile(file) == csv.stringify(rows) + "\n"}\n")
-command rm -f $file
+var target = "/tmp/dksh-csv-group-${sys.pid()}.csv"
+csv.save(target, rows)
+print("${csv.load(target) == rows} ${file.read(target) == csv.stringify(rows) + "\n"}\n")
+command rm -f $target
 print("${tsv.parse("a\tb\n1\tx y\n")} ${tsv.stringify([{a: 1, b: "x y"}])}\n")

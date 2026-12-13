@@ -269,7 +269,7 @@ supported.
     })
 
     if (term.hasGraphics()) {
-        term.image(readFile("logo.png"), {rows: 8})
+        term.image(file.read("logo.png"), {rows: 8})
     } else {
         print("MyProgram\n")
     }

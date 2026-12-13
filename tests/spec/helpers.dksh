@@ -8,8 +8,8 @@ sleep(0)
 try { sleep("x") } catch (e) { print("${e.message}\n") }
 try { sleep(-1) } catch (e) { print("${e.message}\n") }
 var d = $(mktemp -d)
-writeFile("${d}/f", "one\ntwo\r\nthree")
-print("${readLines("${d}/f")}\n")
-try { readLines("${d}/missing") } catch (e) { print("missing file is an error\n") }
+file.write("${d}/f", "one\ntwo\r\nthree")
+print("${file.lines("${d}/f")}\n")
+try { file.lines("${d}/missing") } catch (e) { print("missing file is an error\n") }
 rm -rf $d
-print("${readLines("/dev/null")}\n")
+print("${file.lines("/dev/null")}\n")

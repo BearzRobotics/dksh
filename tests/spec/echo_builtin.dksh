@@ -25,9 +25,9 @@ print("${$(echo "a\tb") == "a\tb"} ${$(echo 'a\tb') == "a\\tb"} ${$(echo -e 'a\t
 var f = $(mktemp)
 echo hello > $f
 echo world >> $f
-print("${readFile(f) == "hello\nworld\n"}\n")
+print("${file.read(f) == "hello\nworld\n"}\n")
 echo -n "no end" > $f
-print("${readFile(f) == "no end"}\n")
+print("${file.read(f) == "no end"}\n")
 try { echo gone > /nonexistent/dir/x } catch (e) { print("redirect failed: ${e.path}\n") }
 echo x | sh -c 'exit 0'
 print("${status(echo x | sh -c 'exit 0')}\n")

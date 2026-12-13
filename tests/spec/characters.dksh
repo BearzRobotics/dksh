@@ -20,13 +20,13 @@ var x = "éé"; try { error(x) } catch (e) { print("${e.column}\n") }
 
 # A byte that is not UTF-8 is one character, and is kept as it is.
 printf 'a\377b\342\202z\0end' > bin.tmp
-var b = readFile("bin.tmp")
+var b = file.read("bin.tmp")
 print("${len(b)} ${bytes.len(b)}\n")
-writeFile("copy.tmp", b)
+file.write("copy.tmp", b)
 cmp bin.tmp copy.tmp && echo same
-writeFile("copy.tmp", b[0..3] + b[3..])
+file.write("copy.tmp", b[0..3] + b[3..])
 cmp bin.tmp copy.tmp && echo same after slicing
-writeFile("copy.tmp", bytes.slice(b, 0, 4) + bytes.slice(b, 4, bytes.len(b) - 4))
+file.write("copy.tmp", bytes.slice(b, 0, 4) + bytes.slice(b, 4, bytes.len(b) - 4))
 cmp bin.tmp copy.tmp && echo same after byte slicing
 touch "né.tmp"
 echo n?.tmp

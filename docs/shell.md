@@ -1049,7 +1049,7 @@ ok   doubles
 ### The debugger
 
 `dksh --debug script.dksh` stops before the first statement. A call to
-`breakpoint()` in a script stops at that line, with or without `--debug`. The
+`debug.breakpoint()` in a script stops at that line, with or without `--debug`. The
 commands are the ones gdb and lldb use, so practice carries over.
 
 The line shown at a stop is the one **about to run**.
@@ -1181,7 +1181,7 @@ Temporary breakpoint 3 at average.dksh:11
   or output does not disturb it. Without a terminal, `--debug` is an error
   unless it is given its commands with `--ex` (see
   [Debugging without a terminal](#debugging-without-a-terminal)), and
-  `breakpoint()` does nothing; so does a `breakpoint()` in a script whose
+  `debug.breakpoint()` does nothing; so does a `debug.breakpoint()` in a script whose
   standard input and standard error are both redirected.
 - `$( )`, the steps of a `|` pipeline, `subshell` and `&` run in separate
   processes. By default the debugger does not stop in them, and says so when it
@@ -1234,7 +1234,7 @@ each line has an `event`:
 | `prompt` | the debugger waits for a typed command (not with `--ex`) | |
 | `exit` | the script ended, or `q` | `status`, `reason` (`ended` or `quit`) |
 
-`reason` of a `stop` is `step`, `breakpoint`, `call` (a `breakpoint()` in the
+`reason` of a `stop` is `step`, `breakpoint`, `call` (a `debug.breakpoint()` in the
 script), `interrupt`, `watch` or `error`. `frames` lists the calls innermost
 first, each with `index`, `function` (null at the top level), `class`, `module`,
 `label`, `file` and `line`; `locals` lists `name`, `type` and `value` of the
@@ -1771,7 +1771,7 @@ to remove, `"NAME" in env`. `NAME=value cmd` sets one for one command.
 There is no `$?` variable. A bare `status` shows the exit status of the last
 command, and reading it does not change it, so `status` twice gives the same
 number. In an expression write `status()`. After a pipeline it is the
-pipeline's status (it fails if any step fails; `pipeStatus()` has every step).
+pipeline's status (it fails if any step fails; `debug.pipeStatus()` has every step).
 `status(cmd)` runs a command and gives its status without raising;
 `capture(cmd)` gives `out`, `err` and `status`.
 
@@ -1918,7 +1918,7 @@ so this table is mostly for reading ahead.
 | `unset X` | `env.X = null` |
 | `LANG=C sort f` | `LANG=C sort f` |
 | `case $x in ... esac` | `switch (x) { ... }` |
-| `${PIPESTATUS[@]}` | `pipeStatus()` |
+| `${PIPESTATUS[@]}` | `debug.pipeStatus()` |
 | `${X:-default}` | `env.X orelse "default"` (only when unset, not when empty) |
 | `$((a + b))` | `a + b` in expression mode: `var s = a + b` |
 | `${#arr[@]}` | `len(arr)` |
@@ -2061,7 +2061,7 @@ not.
 | `len(xs)` | `len(xs)` (counts characters in a string) |
 | `try: ... except E as e:` | `try { } catch (e: E) { }` |
 | `finally`, `raise` | `finally`, `error("...")` |
-| `with open(f) as h:` | `readFile(f)`, `writeFile(f, text)`, `defer` for cleanup |
+| `with open(f) as h:` | `file.read(f)`, `file.write(f, text)`, `defer` for cleanup |
 | `class B(A):` | `class B extends A { }` |
 | `import json`, `json.loads(s)` | built in: `json.parse(s)` |
 | `os.environ["HOME"]` | `env.HOME` |

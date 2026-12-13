@@ -134,7 +134,7 @@ for what, expr, phrase in (
         ("a bad option", "ziggy.stringify(1, {yes: true})", "one option, structs"),
         ("an option of the wrong type", "ziggy.stringify(1, {structs: 1})", "true or false"),
         ("options that are not a map", "ziggy.stringify(1, 2)", "map"),
-        ("a value that contains itself", "var a = []\npush(a, a)\nziggy.stringify(a)", "nested too deeply")):
+        ("a value that contains itself", "var a = []\nlist.push(a, a)\nziggy.stringify(a)", "nested too deeply")):
     r = run(expr)
     check("an error for " + what, r.returncode != 0 and phrase in r.stderr, (r.returncode, r.stderr[:300]))
 
@@ -142,11 +142,11 @@ for what, expr, phrase in (
 with tempfile.TemporaryDirectory() as d:
     r = run("""
 ziggy.save("c.ziggy", {name: "dksh", ports: [80, 443]}, {structs: true})
-print("${readFile("c.ziggy")}\\n")
+print("${file.read("c.ziggy")}\\n")
 print("${ziggy.load("c.ziggy") == {name: "dksh", ports: [80, 443]}}\\n")
 ziggy.save("d.ziggy", [1, 2])
-print("${readFile("d.ziggy")}\\n")
-writeFile("e.ziggy", ".a = 1,\\n.b = ,\\n")
+print("${file.read("d.ziggy")}\\n")
+file.write("e.ziggy", ".a = 1,\\n.b = ,\\n")
 try { ziggy.load("e.ziggy") } catch (e) { print("${e.message}\\n") }
 try { ziggy.load("missing.ziggy") } catch (e) { print("${type(e)}\\n") }
 """, cwd=d)

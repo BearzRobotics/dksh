@@ -88,4 +88,4 @@ var t = 0
 for (s in 1..21) { listing(s); t += bytes(h) }
 report("list 20 moves", t)
 
-writeFile(args[2], text.join(results, "\n") + "\n")
+file.write(args[2], text.join(results, "\n") + "\n")

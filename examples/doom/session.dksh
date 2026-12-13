@@ -43,7 +43,7 @@ pub fn open(wadArg, mapArg, width, at) {
 		var t = L.thType[i]
 		var hp = 1
 		if (e[2] == "monster") { hp = t == 3004 ? 20 : (t == 9 ? 30 : (t == 3001 ? 60 : (t == 3002 || t == 58 ? 150 : 100))) }
-		push(list, [L.thX[i], L.thY[i], level.sectorAt(L, L.thX[i], L.thY[i]), pics(n), e[2], t, hp, false])
+		std.list.push(list, [L.thX[i], L.thY[i], level.sectorAt(L, L.thX[i], L.thY[i]), pics(n), e[2], t, hp, false])
 	}
 	g.sprites = list
 	render.setSprites(list)
@@ -173,8 +173,8 @@ pub fn draw() {
 
 pub fn writePicture(target) {
 	var dim = render.size()
-	writeFile(target, "P7\nWIDTH ${dim[0]}\nHEIGHT ${dim[1]}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n")
-	appendFile(target, gfx.bytes(buf))
+	file.write(target, "P7\nWIDTH ${dim[0]}\nHEIGHT ${dim[1]}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n")
+	file.append(target, gfx.bytes(buf))
 }
 
 pub fn size() { return render.size() }

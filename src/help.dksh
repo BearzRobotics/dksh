@@ -21,9 +21,9 @@ fn arrange(headings, items) {
 	for (h in headings) {
 		var mine = where(items, t => t.category == h.name)
 		if (len(mine) == 0) { continue }
-		push(rows, {name: h.name, text: h.text, styled: h.styled, category: h.name, heading: true,
+		std.list.push(rows, {name: h.name, text: h.text, styled: h.styled, category: h.name, heading: true,
 			label: h.name})
-		for (t in mine) { push(rows, {name: t.name, text: t.text, styled: t.styled, category: t.category,
+		for (t in mine) { std.list.push(rows, {name: t.name, text: t.text, styled: t.styled, category: t.category,
 			heading: false, label: "  ${t.name}"}) }
 	}
 	return rows
@@ -46,7 +46,7 @@ fn matching(topics, query) {
 	if (len(words) == 0) { return arrange(headings, items) }
 	var byName = where(items, t => hasAll(std.text.lower(t.name), words))
 	var byText = where(items, t => !hasAll(std.text.lower(t.name), words) && hasAll(std.text.lower(t.name) + " " + std.text.lower(t.text), words))
-	for (t in byText) { push(byName, t) }
+	for (t in byText) { std.list.push(byName, t) }
 	return arrange(headings, byName)
 }
 

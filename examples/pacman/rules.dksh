@@ -56,7 +56,7 @@ pub fn parseMaze(text) {
 }
 
 pub fn loadMaze() {
-	return parseMaze(readFile(path.join(sys.scriptDir(), "maze.txt")))
+	return parseMaze(file.read(path.join(sys.scriptDir(), "maze.txt")))
 }
 
 pub const MAZE = loadMaze()

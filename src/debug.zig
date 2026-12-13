@@ -685,7 +685,7 @@ pub const Debugger = struct {
             switch (w) {
                 .step => {},
                 .breakpoint => out("\n{s} {d}, ", .{ if (hit.?.temp) "Temporary breakpoint" else "Breakpoint", hit.?.number }),
-                .call => out("\nbreakpoint(): ", .{}),
+                .call => out("\ndebug.breakpoint(): ", .{}),
                 .interrupt => out("\nInterrupted: ", .{}),
                 .watch => out("\n{s}", .{d.stop_note}),
                 .failed => {
@@ -2252,7 +2252,7 @@ pub fn breakpointCall(ip: *Interp, span: Span) Error!void {
         if (!d.follow_child) {
             if (!d.child_noted) {
                 d.child_noted = true;
-                tell(mem.print("dksh: breakpoint() at {s}:{d} does not stop: it runs in a separate process ($( ), a `|` step, subshell or &); set follow-fork child stops there\n", .{ source.get(span.file).name, d.lineOf(span) }));
+                tell(mem.print("dksh: debug.breakpoint() at {s}:{d} does not stop: it runs in a separate process ($( ), a `|` step, subshell or &); set follow-fork child stops there\n", .{ source.get(span.file).name, d.lineOf(span) }));
             }
             return;
         }

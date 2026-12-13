@@ -3,9 +3,9 @@ print("${text.startsWith("hello", "he")} ${text.endsWith("hello", "lo")} ${("ell
 print("${text.replace("a.b.c", ".", "/")} ${text.upper("MiXed")} ${text.lower("MiXed")}\n")
 print("${path.base("/usr/lib/libc.so")} ${path.dir("/usr/lib/libc.so")} ${path.base("/")} ${path.dir("file")}\n")
 var d = $(mktemp -d)
-writeFile("${d}/f.txt", "line1\n")
-appendFile("${d}/f.txt", "line2\n")
-print("${readFile("${d}/f.txt") == "line1\nline2\n"} ${exists("${d}/f.txt")} ${isFile("${d}/f.txt")} ${isDir(d)} ${exists("${d}/nope")}\n")
+file.write("${d}/f.txt", "line1\n")
+file.append("${d}/f.txt", "line2\n")
+print("${file.read("${d}/f.txt") == "line1\nline2\n"} ${exists("${d}/f.txt")} ${isFile("${d}/f.txt")} ${isDir(d)} ${exists("${d}/nope")}\n")
 print("${len(glob("${d}/*"))}\n")
 rm -rf $d
 print("${type(sys.pid())} ${len(sys.hostName()) > 0} ${cwd() == $(pwd)}\n")

@@ -17,13 +17,13 @@ subshell {
         # first
         name = "ann"
         """
-	writeFile("app.toml", text)
+	file.write("app.toml", text)
 	chmod 640 app.toml
 	ln -s app.toml link.toml
 	var c = toml.load("app.toml")
 	print("${c}\n")
 	toml.save("link.toml", c)
-	print("untouched when nothing changed: ${readFile("app.toml") == text}\n")
+	print("untouched when nothing changed: ${file.read("app.toml") == text}\n")
 	c.server.port = 8080
 	c.server.extra = "new"
 	c.mask = null
@@ -39,7 +39,7 @@ subshell {
 	json.save("c.json", {a: [1, 2], when: c.day})
 	cat c.json
 	print("${json.load("c.json")}\n")
-	writeFile("bad.toml", "broken = [\n")
+	file.write("bad.toml", "broken = [\n")
 	try { toml.save("bad.toml", {a: 1}) } catch (e) { print("${e.message}\n") }
 	cat bad.toml
 	var loop = {}

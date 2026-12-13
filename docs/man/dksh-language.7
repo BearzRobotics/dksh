@@ -426,9 +426,9 @@ for (i in [1, 2, 3]) {
 	test $i \-eq 3 && break
 	print("${i}\en")                                  # 1
 }
-fn first_line(file) {
-	test \-f $file || return null              # a failed test leaves the function
-	return readLines(file)
+fn first_line(name) {
+	test \-f $name || return null              # a failed test leaves the function
+	return file.lines(name)
 }
 test \-d /nowhere || print("no such folder\en")   # a call handles the failure
 .fi
@@ -1655,11 +1655,11 @@ in a \fB|\fR pipeline.
 .PP
 .RS 4
 .nf
-fn lines(file) {
+fn lines(name) {
 	try {
-		for (line in readLines(file)) { yield text.trim(line) }
+		for (line in file.lines(name)) { yield text.trim(line) }
 	} finally {
-		print("done with ${file}\en")
+		print("done with ${name}\en")
 	}
 }
 
@@ -1822,7 +1822,7 @@ sleep 10 &                       # run in the background
 \fBfails if any command in it fails\fR, not just the last one. (An upstream
 command killed by SIGPIPE, as in \fByes | head \-n 1\fR, does not count.)
 .IP \(bu 2
-\fBpipeStatus()\fR is an array with the status of each step of the last \fB|\fR
+\fBdebug.pipeStatus()\fR is an array with the status of each step of the last \fB|\fR
 pipeline run by this shell (not one inside \fB$( )\fR). A single command does not
 change it.
 .IP \(bu 2
@@ -2186,7 +2186,7 @@ than they need. Given a string or a list they give a list. \fBzsv\fR with option
 (\fBcheck\fR, \fBpartition\fR, \fBdense\fR) and the formats \fBjson\fR, \fBtoml\fR, \fByaml\fR, \fBxml\fR and \fBziggy\fR
 need the whole text. \fBjsonl\fR is read line by line as well.
 .PP
-A JSON document may be of any size when it is read with \fBreadFile(path) |>
+A JSON document may be of any size when it is read with \fBfile.read(path) |>
 from("json")\fR or \fBjson.load\fR. Read from a program (\fBcat big.json |>
 from("json")\fR), a single line longer than 16 MiB is refused with "wrote more
 than 16 MiB without ending a record", so that a program that never ends a line
@@ -2831,7 +2831,7 @@ print("${status(no\-such\-command\-xyz)}\en")           # 127   (status() never 
 .PP
 A bare \fBstatus\fR (a command) or \fBstatus()\fR (in an expression) is the exit status
 of the last command, as \fB$?\fR is in bash. Reading it does not change it. After
-a pipeline it is the pipeline's status; \fBpipeStatus()\fR has each step.
+a pipeline it is the pipeline's status; \fBdebug.pipeStatus()\fR has each step.
 .PP
 .RS 4
 .nf
@@ -3027,7 +3027,7 @@ its functions, variables and classes can be used afterwards.
 .PP
 .RS 4
 .nf
-writeFile("lib.dksh", "var count = 1\enfn add(a, b) { return a + b }")
+file.write("lib.dksh", "var count = 1\enfn add(a, b) { return a + b }")
 source lib.dksh
 count += 1
 print("${add(count, 1)}\en")       # 3
@@ -3716,7 +3716,7 @@ prints as its message.
 try { error("boom") } catch (e) { print("${e.message}\en") }               # boom
 try { false } catch (e) { print("${e.status} ${e.argv}\en") }                # 1 ["false"]
 try { print("${1 / 0}\en") } catch (e) { print("${e.message}\en") }                # division by zero
-try { readFile("/nope") } catch (e) { print("${e.path}\en") }              # /nope
+try { file.read("/nope") } catch (e) { print("${e.path}\en") }              # /nope
 .fi
 .RE
 .PP
@@ -3807,7 +3807,7 @@ the signal arrives (a long\-running foreground command finishes first).
 .RS 4
 .nf
 const lock = "/tmp/myscript.lock"
-writeFile(lock, str(sys.pid()))
+file.write(lock, str(sys.pid()))
 trap("EXIT", fn(sig) { rm \-f $lock })              # always remove the lock file
 trap("INT", fn(sig) { print("interrupted\en"); exit(130) })
 trap("USR1", fn(sig) { print("got ${sig}\en") })
@@ -4179,7 +4179,7 @@ pattern is compiled).
 .nf
 const kv = regex('^(?<key>\ew+)\es*=\es*(?<value>.*)$', "m")
 
-for (line in readLines("/etc/os\-release")) {
+for (line in file.lines("/etc/os\-release")) {
 	var m = kv.match(line)
 	if (m != null) {
 		print("${m.key} \-> ${m.value}\en")
@@ -4620,7 +4620,7 @@ like \fBinput\fR with terminal echo off
 T}
 T{
 .ad l
-\fBreadLines(path = "\-")\fR
+\fBfile.lines(path = "\-")\fR
 T}	T{
 .ad l
 lines of a file, or of standard input for \fB"\-"\fR
@@ -4636,7 +4636,7 @@ T}
 .PP
 .RS 4
 .nf
-for (line in readLines("/etc/hosts")) { if (line =~ '^127') { print("${line}\en") } }
+for (line in file.lines("/etc/hosts")) { if (line =~ '^127') { print("${line}\en") } }
 .fi
 .RE
 .SS "Reading input"
@@ -4672,7 +4672,7 @@ T{
 \fBwhile read line; do ... done\fR
 T}	T{
 .ad l
-\fBfor (line in readLines()) { ... }\fR
+\fBfor (line in file.lines()) { ... }\fR
 T}
 T{
 .ad l
@@ -4688,7 +4688,7 @@ T}
 var name = input("Name? ")             # null if the input has ended
 if (name != null) { print("hello ${name}\en") }
 
-for (line in readLines()) {            # e.g. ls | dksh script.dksh
+for (line in file.lines()) {            # e.g. ls | dksh script.dksh
 	print("got ${line}\en")
 }
 .fi
@@ -5123,14 +5123,14 @@ what \fBp\fR itself is, see below; \fBnull\fR when there is nothing
 T}
 T{
 .ad l
-\fBreadFile(p)\fR
+\fBfile.read(p)\fR
 T}	T{
 .ad l
 whole file as a string (error if unreadable)
 T}
 T{
 .ad l
-\fBwriteFile(p, s)\fR, \fBappendFile(p, s)\fR
+\fBfile.write(p, s)\fR, \fBfile.append(p, s)\fR
 T}	T{
 .ad l
 write or append
@@ -5259,7 +5259,7 @@ raise an error (see Errors)
 T}
 T{
 .ad l
-\fBpipeStatus()\fR
+\fBdebug.pipeStatus()\fR
 T}	T{
 .ad l
 status of each step of the last pipeline
@@ -5273,7 +5273,7 @@ raise an error unless \fBcond\fR is \fBtrue\fR
 T}
 T{
 .ad l
-\fBbreakpoint()\fR
+\fBdebug.breakpoint()\fR
 T}	T{
 .ad l
 stop in the debugger here (see [Testing and debugging (\fBdksh\fR(1)))
@@ -5522,7 +5522,7 @@ where there are none:
 .RS 4
 .nf
 if (term.hasGraphics()) {
-	term.image(readFile("logo.png"), {rows: 8})
+	term.image(file.read("logo.png"), {rows: 8})
 } else {
 	print("MyProgram\en")
 }
@@ -6115,7 +6115,7 @@ T}
 .TE
 .PP
 \fBtsv.parse\fR, \fBtsv.stringify\fR, \fBtsv.load\fR and \fBtsv.save\fR do the same with a tab between fields. Use the
-stages (\fBreadFile(p) |> from("csv")\fR) to read a stream as it arrives, and the groups for one value.
+stages (\fBfile.read(p) |> from("csv")\fR) to read a stream as it arrives, and the groups for one value.
 .PP
 .RS 4
 .nf
@@ -6303,8 +6303,8 @@ T}
 .RS 4
 .nf
 # Convert a CSV file, letting zsv find the types.
-writeFile("data.csv", "n,name\en1,a\en")
-zsv.save("data.zsv", readFile("data.csv") |> from("csv"), {detect: true, md5: true})
+file.write("data.csv", "n,name\en1,a\en")
+zsv.save("data.zsv", file.read("data.csv") |> from("csv"), {detect: true, md5: true})
 .fi
 .RE
 .PP
@@ -6326,21 +6326,21 @@ T}	T{
 T}
 T{
 .ad l
-\fBretry(times, fn, {delay: 0, backoff: 1})\fR
+\fBflow.retry(times, fn, {delay: 0, backoff: 1})\fR
 T}	T{
 .ad l
 call \fBfn\fR until it returns without an error, at most \fBtimes\fR calls; gives what it returned, and raises the last error when all of them failed. After a failure it waits \fBdelay\fR seconds; the wait is multiplied by \fBbackoff\fR each time. \fBexit\fR, Ctrl\-C and a \fBtimeout\fR that ran out are not tried again
 T}
 T{
 .ad l
-\fBwaitFor(fn, seconds, interval = 0.5)\fR
+\fBflow.waitFor(fn, seconds, interval = 0.5)\fR
 T}	T{
 .ad l
 call \fBfn\fR (it must return true or false) every \fBinterval\fR seconds; \fBtrue\fR as soon as it says so, \fBfalse\fR when \fBseconds\fR have passed
 T}
 T{
 .ad l
-\fBtimeout(seconds, fn)\fR
+\fBflow.timeout(seconds, fn)\fR
 T}	T{
 .ad l
 call \fBfn\fR; when it takes longer, raise \fBtimed out after N seconds\fR (an error that \fBtry\fR catches)
@@ -6356,14 +6356,14 @@ eight deep.
 .RS 4
 .nf
 var tries = 0
-var port = retry(4, fn() {
+var port = flow.retry(4, fn() {
 	tries += 1
 	if (tries < 3) { error("not ready") }
 	return 8080
 })
 print("${port} after ${tries} tries\en")
 try {
-	timeout(0.1, fn() { sleep(5) })
+	flow.timeout(0.1, fn() { sleep(5) })
 } catch (e) {
 	print("${e.message}\en")
 }
@@ -6683,7 +6683,7 @@ end the running test as skipped; only in a test block run with \fB\-\-test\fR
 T}
 T{
 .ad l
-\fBtesting.tempDir()\fR, \fBtesting.tempFile(text = "")\fR
+\fBfile.tempDir()\fR, \fBfile.tempFile(text = "")\fR
 T}	T{
 .ad l
 a new directory or file in a private directory under \fB$TMPDIR\fR (else \fB/tmp\fR); removed when the test ends, outside a test when the script ends
@@ -6711,21 +6711,21 @@ seconds per call as \fB{min, median, mean, max, runs}\fR
 T}
 T{
 .ad l
-\fBtesting.gc()\fR
+\fBdebug.gc()\fR
 T}	T{
 .ad l
 collect garbage now; \fB{live, collections}\fR, \fBlive\fR in bytes
 T}
 T{
 .ad l
-\fBtesting.noLeak(fn, {runs: 50, slack: 262144})\fR
+\fBdebug.noLeak(fn, {runs: 50, slack: 262144})\fR
 T}	T{
 .ad l
 fail when calling \fBfn\fR keeps growing live memory (see below); returns \fB{growth, perRun}\fR
 T}
 T{
 .ad l
-\fBtesting.gcStress(n, fn)\fR
+\fBdebug.gcStress(n, fn)\fR
 T}	T{
 .ad l
 run \fBfn\fR collecting garbage every \fBn\fR allocations; returns what \fBfn\fR returns
@@ -6806,7 +6806,7 @@ fn grow() {
 	for (i in 0..200) { list.push(row, i) }
 	list.push(cache, row)
 }
-try { testing.noLeak(grow, {runs: 20, slack: 1000}) } catch (e) { print("leak found\en") }
+try { debug.noLeak(grow, {runs: 20, slack: 1000}) } catch (e) { print("leak found\en") }
 .fi
 .RE
 .PP
@@ -6881,7 +6881,7 @@ const days = len(args) > 1 ? int(args[1]) : 7
 const lock = "/tmp/rotate.lock"
 
 if (exists(lock)) { error("another rotation is running (${lock})") }
-writeFile(lock, str(sys.pid()))
+file.write(lock, str(sys.pid()))
 trap("EXIT", fn(sig) { rm \-f $lock })
 
 class Report {
@@ -6913,7 +6913,7 @@ for (file in old) {
 	}
 }
 
-writeFile("${logDir}/rotation\-report.json", report.toJson())
+file.write("${logDir}/rotation\-report.json", report.toJson())
 print("${len(report.done)} compressed, ${len(report.failed)} failed, ${report.bytes} bytes\en")
 if (len(report.failed) > 0) { exit(1) }
 .fi

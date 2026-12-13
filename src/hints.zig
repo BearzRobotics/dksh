@@ -308,8 +308,8 @@ const bash_commands = [_][2][]const u8{
     .{ "unalias", "dksh has no aliases; a shortcut is a function, and `command NAME` runs the program past it" },
     .{ "shopt", "dksh has no shell options of that kind: a pattern that matches nothing is an error (`glob(p)` gives an empty list)" },
     .{ "getopts", "write `var o = cli.parse(args, {...})`; see `help cli.parse`" },
-    .{ "mapfile", "write `var lines = @(command)` or `var lines = readLines()`" },
-    .{ "readarray", "write `var lines = @(command)` or `var lines = readLines()`" },
+    .{ "mapfile", "write `var lines = @(command)` or `var lines = file.lines()`" },
+    .{ "readarray", "write `var lines = @(command)` or `var lines = file.lines()`" },
     .{ "pushd", "dksh has no directory stack: keep `var here = cwd()` and `cd $here`, or run in `subshell { cd dir; ... }`" },
     .{ "popd", "dksh has no directory stack: keep `var here = cwd()` and `cd $here`, or run in `subshell { cd dir; ... }`" },
     .{ "dirs", "dksh has no directory stack; `pwd` shows where you are" },
@@ -361,7 +361,7 @@ fn read(argv: []const []const u8, loop: bool) Hint {
         } else if (isName(a)) name = a;
     }
     const text = if (loop)
-        mem.print("to go over every line of input write `for ({s} in readLines()) {{ }}`", .{name})
+        mem.print("to go over every line of input write `for ({s} in file.lines()) {{ }}`", .{name})
     else
         mem.print("write `var {s} = {s}({s})`", .{ name, if (secret) "term.readPassword" else "input", if (prompt.len > 0) quoted(prompt) else "" });
     return .{ .code = .read_input, .text = text };
@@ -541,7 +541,7 @@ pub fn foreignName(name: []const u8) ?[]const u8 {
         .{ "is_file", "`isFile(path)` asks whether a path is a file" },
         .{ "getenv", "environment variables are read as `env.NAME`" },
         .{ "raw_input", "`input()` reads a line from standard input" },
-        .{ "open", "`readFile(path)` reads a file, `writeFile(path, text)` writes one" },
+        .{ "open", "`file.read(path)` reads a file, `file.write(path, text)` writes one" },
     };
     for (table) |t| if (std.mem.eql(u8, t[0], name)) return t[1];
     return null;

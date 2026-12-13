@@ -39,10 +39,10 @@ three results, three forms.
 | ask whether a command worked | `status(cmd)` | `capture(cmd).status` when you also want its output |
 | go on after a command fails | `cmd \|\| true` | `try { } catch (e) { }` when you need the error; `set +e` for a whole script |
 | ask about a path | `isFile(p)`, `isDir(p)`, `exists(p)` | `path.type(p)` for a `switch` on every kind. `test -f p` and `[ -f p ]` are for bash users |
-| read a file | `readFile(p)`, or `readLines(p)` for its lines | `cat p` is a program; `p` read in a pipeline is `cat p \|> lines` |
-| write a file | `writeFile(p, text)` | `cmd > p` for what a command prints |
+| read a file | `file.read(p)`, or `file.lines(p)` for its lines | `cat p` is a program; `p` read in a pipeline is `cat p \|> lines` |
+| write a file | `file.write(p, text)` | `cmd > p` for what a command prints |
 | read data in text you hold | `json.parse(s)` | `s \|> from("json")` in a chain |
-| read data from a file | `json.load(p)` | `readFile(p) \|> from("json")` |
+| read data from a file | `json.load(p)` | `file.read(p) \|> from("json")` |
 | read data from a command | `cmd \|> from("json")` | `json.parse($(cmd))` |
 | repeat | `for (x in list) { }` | `\|> each(f)` inside a chain; `while` for a condition |
 | write a function | `fn name(a) { }` | `x => x + 1` for a one-line function given to another function |
@@ -108,7 +108,7 @@ caught, status 1
 ### Files and data
 
 ```dksh run
-writeFile("t.json", json.stringify({a: 1}))
+file.write("t.json", json.stringify({a: 1}))
 print("${isFile("t.json")} ${path.type("t.json")} ${json.load("t.json").a}\n")
 var rec = $(cat t.json |> from("json"))
 print("${rec.a}\n")

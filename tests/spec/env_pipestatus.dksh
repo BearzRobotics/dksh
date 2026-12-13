@@ -36,15 +36,15 @@ echo K=v
 make=fine echo ok
 
 # the status of each step
-print("${pipeStatus()}\n")
+print("${debug.pipeStatus()}\n")
 sh -c 'exit 3' | sh -c 'exit 0' || true
-print("${pipeStatus()}\n")
+print("${debug.pipeStatus()}\n")
 true
-print("${pipeStatus()}\n")
+print("${debug.pipeStatus()}\n")
 try { sh -c 'exit 4' | cat | sh -c 'exit 5' } catch (e) {
-	print("${e.status} ${pipeStatus()}\n")
+	print("${e.status} ${debug.pipeStatus()}\n")
 }
 fn clean() { defer { true | true }; false | true || true; error("x") }
 try { clean() } catch (e) { }
-print("${pipeStatus()}\n")
-print("${status(false | false)} ${pipeStatus()}\n")
+print("${debug.pipeStatus()}\n")
+print("${status(false | false)} ${debug.pipeStatus()}\n")

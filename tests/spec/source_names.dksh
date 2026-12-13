@@ -1,7 +1,7 @@
 # Names from a sourced file are usable by a script that sources it.
 var dir = $(mktemp -d)
 cd $dir
-writeFile("lib.dksh", "var count = 1\nvar cfg = {\"port\": 1}\nvar items = [1]\nfn add(a, b) { return a + b }\nclass Base { fn hi() { print(\"hi\\n\") } }\n")
+file.write("lib.dksh", "var count = 1\nvar cfg = {\"port\": 1}\nvar items = [1]\nfn add(a, b) { return a + b }\nclass Base { fn hi() { print(\"hi\\n\") } }\n")
 
 # Used inside a function declared before the file is read.
 fn later() { return add(count, 1) }

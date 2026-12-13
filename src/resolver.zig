@@ -301,6 +301,20 @@ const Resolver = struct {
         r.mark(.env_in_string, mem.print("a field takes braces: `${{env.{s}}}`", .{field}));
     }
 
+    /// `testing.tempDir` after it moved to `file.tempDir`.
+    fn movedMember(r: *Resolver, span: Span, obj: *const Expr, field: []const u8) void {
+        if (obj.kind != .ident or !builtins.isGroup(obj.kind.ident)) return;
+        const dotted = mem.print("{s}.{s}", .{ obj.kind.ident, field });
+        const now = builtins.renamed(dotted) orelse return;
+        var i = r.scopes.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (r.scopes.items[i].visible.contains(obj.kind.ident)) return;
+        }
+        r.err(span, "`{s}` is now `{s}`", .{ dotted, now });
+        r.mark(.renamed_function, mem.print("write `{s}`", .{now}));
+    }
+
     fn hiddenGroup(r: *Resolver, span: Span, obj: *const Expr, field: []const u8) void {
         if (obj.kind != .ident) return;
         const name = obj.kind.ident;
@@ -639,6 +653,7 @@ const Resolver = struct {
                 if (sl.hi) |x| r.expr(x);
             },
             .member => |m| {
+                r.movedMember(e.span, m.obj, m.name);
                 r.hiddenGroup(e.span, m.obj, m.name);
                 r.expr(m.obj);
             },

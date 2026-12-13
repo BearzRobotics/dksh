@@ -29,7 +29,7 @@ const pages = [
 	{name: "dksh-terminal", section: "7", title: "dksh terminal toolkit"},
 ]
 
-const version = regex('\.version = "([^"]+)"').match(readFile(path.join(root, "build.zig.zon")))[1]
+const version = regex('\.version = "([^"]+)"').match(file.read(path.join(root, "build.zig.zon")))[1]
 
 # Text that goes into a roff line: a backslash and a hyphen are written the way
 # roff reads them literally.
@@ -223,12 +223,12 @@ fn convert(source, page) {
 var stale = []
 for (page in pages) {
 	var target = path.join(root, "docs", "man", "${page.name}.${page.section}")
-	var text = convert(readFile(path.join(root, "docs", "manpages", "${page.name}.md")), page)
+	var text = convert(file.read(path.join(root, "docs", "manpages", "${page.name}.md")), page)
 	if (opts.check) {
-		if (!isFile(target) || readFile(target) != text) { list.push(stale, target) }
+		if (!isFile(target) || file.read(target) != text) { list.push(stale, target) }
 	} else {
 		mkdir -p ${path.dir(target)}
-		writeFile(target, text)
+		file.write(target, text)
 	}
 }
 if (len(stale) > 0) {

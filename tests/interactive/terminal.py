@@ -115,7 +115,7 @@ for call, out in [('print("${ui.menu(["a"])}\\n")', b"1) a\nChoose [1]: null\n")
     p = piped(call)
     check("piped: %s asks on a line and gives the default" % call, p.returncode == 0 and p.stdout == out
           and (b"no input to answer with" in p.stderr or call.startswith("ui.view")) and b"\x1b" not in p.stdout, (p.stdout, p.stderr))
-p = piped('term.image(readFile("dot.png"))')
+p = piped('term.image(file.read("dot.png"))')
 check("piped: term.image refuses", p.returncode != 0 and b"no Kitty graphics" in p.stderr and p.stdout == b"", p.stderr)
 p = piped("help\nhelp cd")
 check("piped: help is text", p.returncode == 0 and b"\x1b" not in p.stdout and b"cd [-L|-P [-e]] [DIR]" in p.stdout, p.stdout[:300])
@@ -163,7 +163,7 @@ term.screen(fn() {
         if (k == "q") { break }
         list.push(got, k)
     }
-    writeFile("keys.txt", text.join(got, " "))
+    file.write("keys.txt", text.join(got, " "))
 })
 '''
 t = start(KEYS)
@@ -183,7 +183,7 @@ want = ("a é enter tab shift-tab backspace delete insert up down right left hom
 check("key names, and replies are not keys", code == 0 and got == want, repr(got))
 t.close()
 
-t = start('term.screen(fn() { var k = term.readKey(0.2)\n writeFile("to.txt", str(k)) })')
+t = start('term.screen(fn() { var k = term.readKey(0.2)\n file.write("to.txt", str(k)) })')
 t.wait()
 check("readKey times out with null", open(HOME + "/to.txt").read() == "null", state(t))
 t.close()
@@ -286,7 +286,7 @@ term.screen(fn() { term.write("busy")
  while (k == "resize") { term.clear()
   term.write("redrawn")
   k = term.readKey() }
- writeFile("susp.txt", k) })
+ file.write("susp.txt", k) })
 print("end\\n")
 '''
 t = Terminal([DKSH], env=dict(ENV), cwd=HOME)
@@ -323,7 +323,7 @@ t = start('''
 term.screen(fn() {
     stty echo icanon
     term.write("ready")
-    writeFile("k.txt", term.readKey(5) orelse "timeout")
+    file.write("k.txt", term.readKey(5) orelse "timeout")
 })
 ''')
 t.expect("ready")
@@ -391,16 +391,16 @@ t.close()
 t = start('''
 term.screen(fn() {
     term.write("busy")
-    breakpoint()
+    debug.breakpoint()
     var k = term.readKey()
-    writeFile("dbg.txt", k)
+    file.write("dbg.txt", k)
     term.write("back")
     term.readKey()
 })
 ''', args=("--debug",))
 check("the debugger stops before the script", t.expect("(dksh)"), state(t))
 t.send("c\r")
-check("breakpoint() inside a screen stops", t.expect("breakpoint():"), state(t))
+check("debug.breakpoint() inside a screen stops", t.expect("debug.breakpoint():"), state(t))
 t.settle(0.5)
 check("the debugger prompt is on the normal screen, in line mode",
       t.screen.alt is None and t.screen.cursor and t.modes() == (True, True), state(t))
@@ -558,10 +558,10 @@ for rows, cols in ((1, 1), (2, 5), (3, 12)):
 
 t = start('''
 term.screen(fn() {
-    var id = term.image(readFile("dot.png"), {columns: 4, rows: 2})
+    var id = term.image(file.read("dot.png"), {columns: 4, rows: 2})
     term.placeImage(id, {columns: 2, z: -1, crop: {x: 0, y: 0, width: 1, height: 1}})
     var raw = term.image("\\u{1}\\u{2}\\u{3}", {format: "rgb", width: 1, height: 1, show: false})
-    writeFile("ids.txt", "${id} ${raw}")
+    file.write("ids.txt", "${id} ${raw}")
     term.write("shown")
     term.readKey()
 })
@@ -580,20 +580,20 @@ check("leaving the screen deletes those pictures and no others",
       len(deletes) == 2 and all(any(("i=" + i).encode() in p for p in deletes) for i in ids), deletes)
 t.close()
 
-t = start('var id = term.image(readFile("dot.png"))\nterm.deleteImage(id)\nterm.image(readFile("dot.png"))\nterm.deleteImages()')
+t = start('var id = term.image(file.read("dot.png"))\nterm.deleteImage(id)\nterm.image(file.read("dot.png"))\nterm.deleteImages()')
 code = t.wait()
 check("deleteImage and deleteImages", code == 0 and sum(b"a=d" in p for p in t.screen.pictures) == 2, t.screen.pictures)
 t.close()
 
 for bad, why in (('term.image("hello")', "not PNG"), ('term.image("abc", {format: "rgb", width: 2, height: 2})', "bytes"),
-                 ('term.image("abc", {format: "gif"})', "format"), ('term.image(readFile("dot.png"), {colums: 1})', "unknown setting"),
-                 ('term.image(readFile("dot.png"), {columns: 0})', "start at 1"), ('term.placeImage("x")', "image id"),
+                 ('term.image("abc", {format: "gif"})', "format"), ('term.image(file.read("dot.png"), {colums: 1})', "unknown setting"),
+                 ('term.image(file.read("dot.png"), {columns: 0})', "start at 1"), ('term.placeImage("x")', "image id"),
                  ('ui.box({colour: 1})', "unknown setting"), ('term.style("x", {fg: "pink"})', "unknown color")):
     t = start(bad)
     code = t.wait()
     check("%s is refused" % bad, code != 0 and why in t.screen.text() and not any(b"a=T" in p for p in t.screen.pictures), state(t))
     t.close()
-t = start('term.image(readFile("dot.png"))', graphics="no")
+t = start('term.image(file.read("dot.png"))', graphics="no")
 code = t.wait()
 check("term.image without graphics raises", code != 0 and "no Kitty graphics" in t.screen.text() and not any(b"a=T" in p for p in t.screen.pictures), state(t))
 t.close()
@@ -615,8 +615,8 @@ def payload(p):
 t = start('''
 var a = term.image("${sys.scriptDir()}/dot.png", {medium: "file", start: 0, length: 10})
 var b = term.image("dot.png", {medium: "file"})
-var c = term.image(readFile("dot.png"), {medium: "tempFile"})
-var d = term.image(readFile("dot.png"), {medium: "sharedMemory"})
+var c = term.image(file.read("dot.png"), {medium: "tempFile"})
+var d = term.image(file.read("dot.png"), {medium: "sharedMemory"})
 print("sent\\n")
 ''')
 code = t.wait()
@@ -637,8 +637,8 @@ t.close()
 
 # Everything else a placement can say, and image numbers.
 t = start('''
-var base = term.image(readFile("dot.png"), {placement: 7, cellX: 2, cellY: 3})
-var chosen = term.image(readFile("dot.png"), {number: 5, show: false})
+var base = term.image(file.read("dot.png"), {placement: 7, cellX: 2, cellY: 3})
+var chosen = term.image(file.read("dot.png"), {number: 5, show: false})
 term.placeImage({number: 5}, {placement: 2, relative: {image: base, placement: 7, columns: -1, rows: 2}})
 term.placeImage(base, {virtual: true, columns: 3, rows: 2})
 term.placeholder(base, {columns: 3, rows: 2})
@@ -658,7 +658,7 @@ t.close()
 
 # Every way of deleting.
 t = start('''
-var id = term.image(readFile("dot.png"))
+var id = term.image(file.read("dot.png"))
 term.deleteImages({all: true, keep: true})
 term.deleteImages({image: id, placement: 3})
 term.deleteImages({image: {number: 4}})
@@ -698,11 +698,11 @@ t.close()
 # What the terminal refuses is an error a script can catch.
 t = start('''
 try {
-    term.image(readFile("dot.png"))
+    term.image(file.read("dot.png"))
 } catch (e) {
     print("caught ${e.message}\\n")
 }
-term.image(readFile("dot.png"), {check: false})
+term.image(file.read("dot.png"), {check: false})
 print("unchecked\\n")
 term.placeImage(1)
 ''')
@@ -714,24 +714,24 @@ check("a refusal is a dksh error", code != 0 and "caught term.image: the termina
 t.close()
 
 # Keys typed while an answer is awaited are not lost.
-t = start('var id = term.image(readFile("dot.png"))\nprint("keys ${term.readKey(3)} ${term.readKey(3)}\\n")', graphics="yes")
+t = start('var id = term.image(file.read("dot.png"))\nprint("keys ${term.readKey(3)} ${term.readKey(3)}\\n")', graphics="yes")
 t.extra_before_answer = b"ab"
 code = t.wait()
 check("typing during a question is kept", code == 0 and "keys a b" in t.screen.text(), state(t))
 t.close()
 
 # Under tmux the commands are wrapped, and the answers still arrive.
-t = start('term.image(readFile("dot.png"))\nprint("ok ${term.hasGraphics()}\\n")', env={"TMUX": "/x,1,0", "TERM": "tmux-256color"})
+t = start('term.image(file.read("dot.png"))\nprint("ok ${term.hasGraphics()}\\n")', env={"TMUX": "/x,1,0", "TERM": "tmux-256color"})
 code = t.wait()
 check("tmux passthrough", code == 0 and "ok true" in t.screen.text() and t.raw.count(b"\x1bPtmux;") >= 3
       and b"\x1b_Ga=T" not in t.raw.replace(b"\x1b\x1b", b""), state(t))
 t.close()
 
 for bad, why in (('term.image("/x", {medium: "temp"})', "medium is"),
-                 ('term.image(readFile("dot.png"), {start: 1})', "are for medium"),
+                 ('term.image(file.read("dot.png"), {start: 1})', "are for medium"),
                  ('term.image("nowhere", {medium: "file"})', "no file"),
-                 ('term.image(readFile("dot.png"), {id: 1, number: 2})', "not both"),
-                 ('term.image(readFile("dot.png"), {relative: {image: 1}})', "relative needs"),
+                 ('term.image(file.read("dot.png"), {id: 1, number: 2})', "not both"),
+                 ('term.image(file.read("dot.png"), {relative: {image: 1}})', "relative needs"),
                  ('term.deleteImages({all: true, row: 1})', "name one thing"),
                  ('term.deleteImages({placement: 1, row: 1})', "goes with"),
                  ('term.placeholder(1, {columns: 9999, rows: 1})', "from 1 to"),
@@ -1141,7 +1141,7 @@ t.close()
 # even when the shell is slow to say so: strace delays the shell's own calls
 # (without -f the programs it starts run freely).
 if shutil.which("strace") and subprocess.run(["strace", "-o", "/dev/null", "true"], capture_output=True).returncode == 0:
-    probe = script('appendFile("front.txt", "${term.isTerminal()}\\n")')
+    probe = script('file.append("front.txt", "${term.isTerminal()}\\n")')
     t = Terminal([shutil.which("strace"), "-o", "/dev/null", "-e", "trace=ioctl", "-e", "inject=ioctl:delay_enter=100000", DKSH],
                  env=dict(ENV), cwd=HOME)
     t.expect("$", 20)
@@ -1306,7 +1306,7 @@ try {
         term.moveTo(2, 1)
         term.write("hi", {fg: "bright-red", bold: true})
         var k = term.readKey()
-        writeFile("key.txt", str(k))
+        file.write("key.txt", str(k))
     })
 } catch (e) {
     print("${e.message}\\n")

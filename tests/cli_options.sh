@@ -31,7 +31,7 @@ echo survived')"
 # The debugger needs a terminal; setsid takes it away. (tests/interactive has the rest.)
 "$d" --debug >/dev/null 2>&1; check "--debug needs a script (status)" "2" "$?"
 check "--debug without a terminal" "dksh: --debug needs a terminal, or --ex COMMAND to give it commands (--ex 'b main' --ex c)" "$(setsid -w "$d" --debug -c 'print(1)' 2>&1 </dev/null)"
-check "breakpoint() without a terminal does nothing" "went on" "$(setsid -w "$d" -c 'breakpoint()
+check "debug.breakpoint() without a terminal does nothing" "went on" "$(setsid -w "$d" -c 'debug.breakpoint()
 print("went on")' 2>&1 </dev/null)"
 check "a script's own --debug reaches it" "true" "$("$d" -c 'print(cli.parse({}).debug)' --debug)"
 "$d" -n -c 'x = 1' >/dev/null 2>&1; check "-n reports errors (status)" "2" "$?"

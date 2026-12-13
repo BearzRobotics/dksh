@@ -49,14 +49,9 @@ pub const natives = [_]value.Native{
     native("approx", 2, 3, approx),
     native("matches", 2, 2, matches),
     native("skip", 1, 1, skip),
-    native("tempDir", 0, 0, tempDir),
-    native("tempFile", 0, 1, tempFile),
     native("env", 2, 2, scopedEnv),
     native("snapshot", 2, 2, snapshot),
     native("bench", 1, 2, bench),
-    native("gc", 0, 0, collect),
-    native("noLeak", 1, 2, noLeak),
-    native("gcStress", 2, 2, gcStress),
 };
 
 // ------------------------------------------------------------ the runner
@@ -416,27 +411,27 @@ pub fn cleanup() void {
     temp_count = 0;
 }
 
-/// `testing.tempDir()`: a new empty directory, removed when the test ends.
-fn tempDir(ip: *Interp, args: []const Value, span: Span) Error!Value {
+/// `file.tempDir()`: a new empty directory, removed when the test ends.
+pub fn tempDir(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
-    const root = try tempRoot(ip, span, "testing.tempDir");
+    const root = try tempRoot(ip, span, "file.tempDir");
     temp_count += 1;
     const path = mem.print("{s}/d{d}", .{ root, temp_count });
-    sys.mkdir(mem.gpa, path, 0o700) catch return ip.raise(span, "testing.tempDir: cannot make {s}: {s}", .{ path, sys.errnoText() });
+    sys.mkdir(mem.gpa, path, 0o700) catch return ip.raise(span, "file.tempDir: cannot make {s}: {s}", .{ path, sys.errnoText() });
     return .{ .str = path };
 }
 
-/// `testing.tempFile(text = "")`: a new file holding `text`, removed when the test ends.
-fn tempFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
+/// `file.tempFile(text = "")`: a new file holding `text`, removed when the test ends.
+pub fn tempFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
     var text: []const u8 = "";
     if (args.len > 0) {
-        if (args[0] != .str) return ip.raise(span, "testing.tempFile: the text must be a string, got {s}", .{args[0].typeName()});
+        if (args[0] != .str) return ip.raise(span, "file.tempFile: the text must be a string, got {s}", .{args[0].typeName()});
         text = args[0].str;
     }
-    const root = try tempRoot(ip, span, "testing.tempFile");
+    const root = try tempRoot(ip, span, "file.tempFile");
     temp_count += 1;
     const path = mem.print("{s}/f{d}", .{ root, temp_count });
-    sys.writeFile(mem.gpa, path, text, false) catch return ip.raise(span, "testing.tempFile: cannot write {s}: {s}", .{ path, sys.errnoText() });
+    sys.writeFile(mem.gpa, path, text, false) catch return ip.raise(span, "file.tempFile: cannot write {s}: {s}", .{ path, sys.errnoText() });
     return .{ .str = path };
 }
 
@@ -584,8 +579,8 @@ fn bench(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 // ------------------------------------------------------ garbage collector
 
-/// `testing.gc()`: collect now; `{live, collections}`, live in bytes.
-fn collect(ip: *Interp, args: []const Value, span: Span) Error!Value {
+/// `debug.gc()`: collect now; `{live, collections}`, live in bytes.
+pub fn collect(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = ip;
     _ = args;
     _ = span;
@@ -596,13 +591,13 @@ fn collect(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .map = m };
 }
 
-/// `testing.noLeak(fn, {runs: 50, slack: 262144})`: run `fn` once, note the
+/// `debug.noLeak(fn, {runs: 50, slack: 262144})`: run `fn` once, note the
 /// live memory after a collection, run it `runs` more times, collect again,
 /// and fail when memory grew by more than `slack` bytes. A collector that
 /// scans the stack for pointers may keep a few dead objects, so a small
 /// growth is not a leak: `slack` is how much to forgive.
-fn noLeak(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const who = "testing.noLeak";
+pub fn noLeak(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const who = "debug.noLeak";
     const f = try needFn(ip, args[0], span, who, "the first argument");
     const settings = try checkOptions(ip, args, 1, span, who, &.{ "runs", "slack" });
     const runs = try intSetting(ip, settings, "runs", 50, 1, span, who);
@@ -616,7 +611,7 @@ fn noLeak(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const growth: i64 = @as(i64, @intCast(gc.liveBytes())) - before;
     const per = @divTrunc(growth, runs);
     if (growth > slack) {
-        return fail(ip, span, "testing.noLeak: possible leak: live memory grew by {d} bytes over {d} runs (about {d} per run)", .{ growth, runs, per });
+        return fail(ip, span, "debug.noLeak: possible leak: live memory grew by {d} bytes over {d} runs (about {d} per run)", .{ growth, runs, per });
     }
     const m = Value.newMap();
     m.put("growth", .{ .int = growth });
@@ -624,10 +619,10 @@ fn noLeak(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .map = m };
 }
 
-/// `testing.gcStress(n, fn)`: run `fn` collecting garbage every `n`
+/// `debug.gcStress(n, fn)`: run `fn` collecting garbage every `n`
 /// allocations; returns what `fn` returns.
-fn gcStress(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const who = "testing.gcStress";
+pub fn gcStress(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const who = "debug.gcStress";
     const n = try needInt(ip, args[0], span, who, "n");
     if (n < 1) return ip.raise(span, "{s}: n must be at least 1, got {d}", .{ who, n });
     const f = try needFn(ip, args[1], span, who, "the second argument");

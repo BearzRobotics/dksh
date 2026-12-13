@@ -965,8 +965,6 @@ const many: u8 = 255;
 
 const natives = [_]value.Native{
     native("assert", 1, 2, nAssert),
-    native("breakpoint", 0, 0, nBreakpoint),
-    native("pipeStatus", 0, 0, nPipeStatus),
     native("print", 0, many, nPrint),
     native("printErr", 0, many, nPrintErr),
     native("regex", 1, 2, nRegex),
@@ -983,9 +981,6 @@ const natives = [_]value.Native{
     native("isFile", 1, 1, nIsFile),
     native("isDir", 1, 1, nIsDir),
     native("isLink", 1, 1, nIsLink),
-    native("readFile", 1, 1, nReadFile),
-    native("writeFile", 2, 2, nWriteFile),
-    native("appendFile", 2, 2, nAppendFile),
     native("glob", 1, 1, nGlob),
     native("cwd", 0, 0, nCwd),
     native("exit", 0, 1, nExit),
@@ -993,10 +988,6 @@ const natives = [_]value.Native{
     native("trap", 1, 2, nTrap),
     native("kill", 1, 2, nKill),
     native("sleep", 1, 1, nSleep),
-    native("retry", 2, 3, glue.retry),
-    native("waitFor", 2, 3, glue.waitFor),
-    native("timeout", 2, 2, glue.timeout),
-    native("readLines", 0, 1, nReadLines),
     native("readStdin", 0, 0, nReadStdin),
 };
 
@@ -1011,6 +1002,26 @@ const hash_members = [_]value.Native{
 
 const group_defs = [_]GroupDef{
     .{ .name = "std", .members = &.{} },
+    .{ .name = "flow", .members = &.{
+    native("flow.retry", 2, 3, glue.retry),
+    native("flow.waitFor", 2, 3, glue.waitFor),
+    native("flow.timeout", 2, 2, glue.timeout),
+    } },
+    .{ .name = "debug", .members = &.{
+    native("debug.gc", 0, 0, testing.collect),
+    native("debug.noLeak", 1, 2, testing.noLeak),
+    native("debug.gcStress", 2, 2, testing.gcStress),
+    native("debug.breakpoint", 0, 0, nBreakpoint),
+    native("debug.pipeStatus", 0, 0, nPipeStatus),
+    } },
+    .{ .name = "file", .members = &.{
+    native("file.tempDir", 0, 0, testing.tempDir),
+    native("file.tempFile", 0, 1, testing.tempFile),
+    native("file.read", 1, 1, nReadFile),
+    native("file.write", 2, 2, nWriteFile),
+    native("file.append", 2, 2, nAppendFile),
+    native("file.lines", 0, 1, nReadLines),
+    } },
     .{ .name = "list", .members = &.{
     native("list.push", 2, 2, nPush),
     native("list.pop", 1, 1, nPop),
@@ -1301,6 +1312,9 @@ pub fn renamed(name: []const u8) ?[]const u8 {
         .{ "pid", "sys.pid" },                    .{ "byteLen", "bytes.len" },
         .{ "byteSlice", "bytes.slice" },          .{ "readPassword", "term.readPassword" },
         .{ "expandPrompt", "term.expandPrompt" }, .{ "readLine", "input" },
+        .{ "testing.tempDir", "file.tempDir" }, .{ "testing.tempFile", "file.tempFile" }, .{ "testing.gc", "debug.gc" }, .{ "testing.noLeak", "debug.noLeak" }, .{ "testing.gcStress", "debug.gcStress" },
+        .{ "breakpoint", "debug.breakpoint" }, .{ "pipeStatus", "debug.pipeStatus" }, .{ "retry", "flow.retry" }, .{ "waitFor", "flow.waitFor" }, .{ "timeout", "flow.timeout" },
+        .{ "readFile", "file.read" }, .{ "writeFile", "file.write" }, .{ "appendFile", "file.append" }, .{ "readLines", "file.lines" },
         .{ "push", "list.push" }, .{ "pop", "list.pop" }, .{ "insert", "list.insert" }, .{ "remove", "list.remove" }, .{ "indexOf", "list.indexOf" }, .{ "collect", "list.collect" }, .{ "keys", "list.keys" }, .{ "values", "list.values" },
         .{ "split", "text.split" }, .{ "join", "text.join" }, .{ "trim", "text.trim" }, .{ "slice", "text.slice" }, .{ "repeat", "text.repeat" }, .{ "ord", "text.ord" }, .{ "chr", "text.chr" }, .{ "startsWith", "text.startsWith" }, .{ "endsWith", "text.endsWith" }, .{ "replace", "text.replace" }, .{ "upper", "text.upper" }, .{ "lower", "text.lower" }, .{ "shellQuote", "text.shellQuote" }, .{ "chars", "text.chars" }, .{ "width", "text.width" }, .{ "toAscii", "text.toAscii" }, .{ "fromAscii", "text.fromAscii" }, .{ "isAscii", "text.isAscii" }, .{ "isUtf8", "text.isUtf8" }, .{ "nonAscii", "text.nonAscii" },
     };

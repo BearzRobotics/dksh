@@ -314,7 +314,7 @@ pub const Parser = struct {
         if (!endsWithBlock(st)) {
             if (st.kind == .expr and st.kind.expr.kind == .call) {
                 p.skipWs();
-                if (p.peekc() == '>') return p.fail(p.pos, "a call cannot be redirected; use writeFile() or appendFile()", .{});
+                if (p.peekc() == '>') return p.fail(p.pos, "a call cannot be redirected; use file.write() or file.append()", .{});
             }
             if (st.kind == .command) try p.noSpaceBeforeParen(st.span.start);
             return p.endStmt();
@@ -485,6 +485,12 @@ pub const Parser = struct {
     fn groupCall(p: *Parser, id: []const u8) bool {
         if (!builtins.isGroup(id) or p.at(id.len) != '.') return false;
         var q = p.pos + id.len + 1;
+        // `std.text.split(...)`: the group a variable hid, reached by `std.`.
+        if (std.mem.eql(u8, id, "std")) {
+            var e = q;
+            while (e < p.src.len and isIdentChar(p.src[e])) e += 1;
+            if (e < p.src.len and p.src[e] == '.' and builtins.isGroup(p.src[q..e])) q = e + 1;
+        }
         const first = q;
         while (q < p.src.len and isIdentChar(p.src[q])) q += 1;
         if (q == first or q >= p.src.len) return false;

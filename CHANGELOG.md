@@ -13,6 +13,13 @@
   The stage `|> join(other, .key)` is not the function and keeps its name.
 - **The `list` group:** `list.push`, `list.pop`, `list.insert`, `list.remove`, `list.indexOf`, `list.collect`,
   `list.keys` and `list.values` (they work on lists and maps; the stage `|> insert(...)` is not the function).
+- **The `file` group:** `file.read`, `file.write`, `file.append`, `file.lines` (were `readFile`, `writeFile`,
+  `appendFile`, `readLines`) and `file.tempDir`, `file.tempFile` (were `testing.tempDir`, `testing.tempFile`).
+- **The `debug` group:** `debug.breakpoint`, `debug.pipeStatus`, and `debug.gc`, `debug.noLeak`,
+  `debug.gcStress` (were `testing.gc`, `testing.noLeak`, `testing.gcStress`).
+- **The `flow` group:** `flow.retry`, `flow.waitFor`, `flow.timeout`, the three a script that runs unattended needs.
+- **`std.group.fn(...)`** is a call at the start of a statement, so a script that hid a group with a variable can
+  still call it.
 - **`dksh fmt --migrate FILE...`** rewrites a script's calls to the new names (`--check` and `--diff` work with it).
   It uses the same analysis as `dksh -n`, so a variable that is called `split` is left alone, and a call is written
   `std.text.split` where a variable named `text` would hide the group.

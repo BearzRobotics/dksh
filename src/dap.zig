@@ -1228,7 +1228,7 @@ fn stopReason(d: *Debugger, why: ?debug.Why) struct { reason: []const u8, text: 
     return switch (w) {
         .step => .{ .reason = "step", .text = d.stop_note },
         .breakpoint => .{ .reason = "breakpoint", .text = d.stop_note },
-        .call => .{ .reason = "breakpoint", .text = "breakpoint() in the script" },
+        .call => .{ .reason = "breakpoint", .text = "debug.breakpoint() in the script" },
         .interrupt => .{ .reason = "pause", .text = "" },
         .failed => .{ .reason = "exception", .text = d.dump_error },
         .watch => .{ .reason = "breakpoint", .text = d.stop_note },
