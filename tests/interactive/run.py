@@ -438,7 +438,7 @@ try:
             ("input()", "var z = input(); echo af\"\"ter-read"),
     ]:
         run(s, line + "\r", 0.6)
-        s.send("\x03"); s.read(0.8)
+        s.send("\x03"); s.read(2.0)
         got = s.text()
         out = run(s, "echo still-\"here\"\r")
         check("Ctrl-C ends " + name, "still-here" in out and "after-" not in got and "caught" not in got and "error" not in got, got + out)
