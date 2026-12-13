@@ -174,3 +174,16 @@ designed against what the systems differ in, not against Linux:
 2. Fill `renamed()` with the move table; no function moves yet.
 3. Move one family (text), run the migrator over the repository, fix what it shows, then the rest.
 4. Update `docs/language.md`, SPEC.md 7.2, the manual pages and the release notes in the same change.
+
+## Review of the library for 0.13.0 (steps 4 and 5)
+
+A first pass over the 25 bare functions and the groups, for names, argument order and what other systems
+(BSDs, macOS, a later Redox port) need. Nothing here is a bug; these are the places a script author trips.
+
+- **File tests are bare, file reading is grouped.** `exists`, `isFile`, `isDir`, `isLink`, `glob` and `cwd` stay bare
+  (Unix core, like `test -f`), while `file.read` and friends are grouped. Every one takes a path string, so a
+  system whose paths name schemes (Redox `file:/...`) needs no change to them. Open: move the four tests into `file`?
+- **Two ways to read standard input:** `input()` reads a line, `readStdin()` all of it. Different jobs; kept.
+- **`map` is bare, `list` is a group.** `map` is lazy and works on any sequence, not only lists, so it stays bare.
+- **System facts are per system.** `sys.*` functions that a system cannot answer raise an error that names the
+  system (never a wrong value); the BSD and macOS runs of the golden tests check this.
