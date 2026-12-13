@@ -198,6 +198,14 @@ pub fn build(b: *std.Build) void {
     const edge_tests = b.addSystemCommand(&.{"tests/stdlib_edges.py"});
     edge_tests.addArtifactArg(exe);
     edge_tests.has_side_effects = true;
+    // The parser, the language server and the debug adapter given broken input (fixed seeds).
+    const fuzz_parser = b.addSystemCommand(&.{"tests/fuzz_parser.py"});
+    fuzz_parser.addArtifactArg(exe);
+    fuzz_parser.addArgs(&.{ "3000", "1" });
+    fuzz_parser.has_side_effects = true;
+    const fuzz_servers = b.addSystemCommand(&.{"tests/fuzz_servers.py"});
+    fuzz_servers.addArtifactArg(exe);
+    fuzz_servers.has_side_effects = true;
     // The manual pages say what the shell does: builtins, variables, options, keywords, escapes.
     const manpage_tests = b.addSystemCommand(&.{"tests/manpages.py"});
     manpage_tests.addArtifactArg(exe);
@@ -249,6 +257,8 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&dap_tests.step);
     spec_step.dependOn(&layout_tests.step);
     spec_step.dependOn(&edge_tests.step);
+    spec_step.dependOn(&fuzz_parser.step);
+    spec_step.dependOn(&fuzz_servers.step);
     spec_step.dependOn(&manpage_tests.step);
     spec_step.dependOn(&lsp_tests.step);
     spec_step.dependOn(&fmt_tests.step);
