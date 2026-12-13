@@ -3,3 +3,9 @@ for (s in ["yes", "No", "ON", "off", "y", "N", "1_000", "2024-01-01", "2024-01-0
 	var out = yaml.stringify({k: s})
 	print(text.trim(out), yaml.parse(out).k == s ? "" : "   NOT THE SAME", "\n")
 }
+
+# the same for map keys
+var keyed = {yes: 1, off: 2, "1_000": 3, "12:30": 4, plain: 5}
+var kout = yaml.stringify(keyed)
+print(kout)
+print(yaml.parse(kout) == keyed ? "keys round trip\n" : "KEYS CHANGED\n")

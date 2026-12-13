@@ -13,8 +13,8 @@
             .hash = "toml-0.4.0-dDatLG9BBAB97zJ1cEo-fK_yKQU_zLEaIXKvGGBcUvLD",
         },
         .yaml = .{
-            .url = "https://github.com/BearzRobotics/yaml-zig/releases/download/v0.4.0/yaml-0.4.0.tar.gz",
-            .hash = "yaml-0.4.0-fE0bW-aNBQDztjXa-ne_Udu71_KmnXWoUjyB4CtkP0JM",
+            .url = "https://github.com/BearzRobotics/yaml-zig/releases/download/v0.5.0/yaml-0.5.0.tar.gz",
+            .hash = "yaml-0.5.0-fE0bW3CaBQDfPvJLajn2G3u6MVTXpmlqgUE-fUDGqEYi",
         },
         .xml = .{
             .url = "https://github.com/BearzRobotics/xml-zig/releases/download/v0.4.0/xml-0.4.0.tar.gz",

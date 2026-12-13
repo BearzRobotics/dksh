@@ -17,3 +17,9 @@ k: a:b
 k: "2024"  
 k: 1.5.2  
 k: v1_0  
+"yes": 1
+"off": 2
+"1_000": 3
+"12:30": 4
+plain: 5
+keys round trip

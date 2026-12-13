@@ -18,7 +18,7 @@ HOME = tempfile.mkdtemp(prefix="dksh-odd-")
 ENV = {"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": HOME, "TERM": "xterm-256color", "LANG": "C.UTF-8",
        "XDG_STATE_HOME": HOME + "/state", "XDG_CONFIG_HOME": HOME + "/config", "NO_COLOR": "1"}
 passed = failed = 0
-rnd = random.Random(5)
+rnd = random.Random(7)
 
 
 def check(name, ok, detail=""):
