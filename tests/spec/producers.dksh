@@ -81,7 +81,7 @@ try { for (x in stubborn()) { break } } catch (e) { print("${e.message}\n") }
 
 # where a sequence does not fit
 try { len(count(1)) } catch (e) { print("${e.message}\n") }
-try { join(count(1), ",") } catch (e) { print("${e.message}\n") }
+try { text.join(count(1), ",") } catch (e) { print("${e.message}\n") }
 try { json.stringify(count(1)) } catch (e) { print("${e.message}\n") }
 try { echo $once } catch (e) { print("${e.message}\n") }
 try { count 3 } catch (e) { print("${e.message}\n") }

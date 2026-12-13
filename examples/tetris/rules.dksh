@@ -322,7 +322,7 @@ pub fn show(g) {
 		}
 		push(rows, line)
 	}
-	return join(rows, "\n")
+	return text.join(rows, "\n")
 }
 
 # ---- tests ---------------------------------------------------------------

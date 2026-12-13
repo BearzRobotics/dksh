@@ -399,7 +399,7 @@ other switches need \fBelse\fR. A member is written \fBState.running\fR and has
 .SS defer and unpacking
 .nf
 defer rm \-rf $work            # when this block is left, however it is left
-var [host, port] = split(line, ":")
+var [host, port] = text.split(line, ":")
 .fi
 .SS Slices
 .PP
@@ -952,11 +952,11 @@ Put in or take out an item; remove returns it.
 \fBindexOf(v, x)\fR
 Position of x in an array or string, or null.
 .TP
-\fBchars(s)\fR
+\fBtext.chars(s)\fR
 Array of the characters.
 .SS Strings
 .TP
-\fBwidth(s)\fR
+\fBtext.width(s)\fR
 Terminal columns the string takes: wide characters two, combining marks none.
 .TP
 \fBs[from..to]\fR
@@ -965,22 +965,22 @@ The characters from from up to to; a negative index counts from the end. substr 
 \fBbytes.len(s), bytes.slice(s, start, length)\fR
 The length in bytes, and length bytes from start.
 .TP
-\fBsplit(s, sep), join(arr, sep)\fR
+\fBtext.split(s, sep), text.join(arr, sep)\fR
 split with "" gives characters.
 .TP
-\fBtrim(s)\fR
+\fBtext.trim(s)\fR
 Strip whitespace at both ends.
 .TP
-\fBstartsWith(s, p), endsWith(s, p)\fR
+\fBtext.startsWith(s, p), text.endsWith(s, p)\fR
 Tests. To ask whether text, a list or a map holds x, write x in s.
 .TP
-\fBreplace(s, old, new)\fR
+\fBtext.replace(s, old, new)\fR
 Replace every occurrence.
 .TP
-\fBupper(s), lower(s)\fR
+\fBtext.upper(s), text.lower(s)\fR
 ASCII case conversion.
 .TP
-\fBshellQuote(s)\fR
+\fBtext.shellQuote(s)\fR
 s as one word that sh and dksh read back unchanged.
 .SS Files and paths
 .TP
@@ -1446,7 +1446,7 @@ for (d in glob("/home/*")) {
     }
 }
 if (len(failed) > 0) {
-    printErr("failed: ${join(failed, ", ")}\en")
+    printErr("failed: ${text.join(failed, ", ")}\en")
     exit(1)
 }
 .RE

@@ -82,7 +82,7 @@ try:
 
     nobin = HOME + "/nobin"
     os.makedirs(nobin, exist_ok=True)
-    long_text = 'ui.view(join(map(split(trim($(seq 100)), "\\n"), n => "line ${n}"), "\\n"), {title: "Log"})'
+    long_text = 'ui.view(text.join(map(text.split(text.trim($(seq 100)), "\\n"), n => "line ${n}"), "\\n"), {title: "Log"})'
     p = piped(long_text, b"", PATH=nobin + ":/usr/bin:/bin")
     check("text view writes the text", p.stdout.startswith(b"Log\n\nline 1\n") and p.stdout.endswith(b"line 100\n"), p.stdout[:60])
 
@@ -131,7 +131,7 @@ ui.run({canvas: c, draw: fn(full) {
     ui.putSprite(c, "fg", 6, 0, "pip")
 }, key: fn(k) {
     n += 1
-    if (k == "q") { writeFile("%s", join(log, " ")); return "quit" }
+    if (k == "q") { writeFile("%s", text.join(log, " ")); return "quit" }
     push(log, str(ui.stats(c).lastBytes))
 }})
 '''

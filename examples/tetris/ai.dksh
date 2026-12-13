@@ -101,7 +101,7 @@ test "the same seed plays the same game" {
 	assert(a.score == b.score && a.lines == b.lines)
 	# pressing the same keys makes the same game
 	var c = rules.newGame(5)
-	for (ch in chars(keys)) {
+	for (ch in text.chars(keys)) {
 		rules.act(c, ch == "w" ? "cw" : (ch == "d" ? "right" : (ch == "a" ? "left" : "hard")))
 	}
 	assert(c.score == a.score && c.board == a.board)

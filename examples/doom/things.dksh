@@ -57,7 +57,7 @@ pub fn spriteName(names, prefix, frame) {
 		if (n in names) { return n }
 	}
 	for (n in names) {
-		if (slice(n, 0, 5) == "${prefix}${frame}" && len(n) == 8 && slice(n, 6, 1) == frame && slice(n, 7, 1) == "0") { return n }
+		if (text.slice(n, 0, 5) == "${prefix}${frame}" && len(n) == 8 && text.slice(n, 6, 1) == frame && text.slice(n, 7, 1) == "0") { return n }
 	}
 	return null
 }

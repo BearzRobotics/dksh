@@ -53,7 +53,7 @@ fn key(k) {
 
 if (opts.keys != "" || opts.shot != "") {
 	for (i in 0..len(opts.keys)) {
-		var k = slice(opts.keys, i, 1)
+		var k = text.slice(opts.keys, i, 1)
 		if (k == ".") {
 			game.tick(g, 0.1, pics)
 		} else {
@@ -126,7 +126,7 @@ term.screen(fn() {
 		gfx.show(session.picture(), {width: cells})
 		term.moveTo(1, size.rows)
 		var line = "${session.status()}   ${(1.0 / math.max(0.001, dt)):.0f} fps"
-		term.write("${slice(line, 0, math.min(len(line), size.columns - 1))}${repeat(" ", math.max(0, size.columns - 1 - len(line)))}")
+		term.write("${text.slice(line, 0, math.min(len(line), size.columns - 1))}${text.repeat(" ", math.max(0, size.columns - 1 - len(line)))}")
 	}
 })
 sound.stop()

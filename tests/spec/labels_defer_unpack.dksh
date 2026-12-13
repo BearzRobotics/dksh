@@ -62,7 +62,7 @@ cmds()
 fn items() { defer print("producer defer\n"); yield 1; yield 2 }
 for (x in items()) { break }
 
-var [name, port] = split("host:8080", ":")
+var [name, port] = text.split("host:8080", ":")
 const [first, _, third] = [1, 2, 3]
 print("${name} ${port} ${first} ${third}\n")
 try { var [p, q] = [1] } catch (e) { print("${e.message}\n") }

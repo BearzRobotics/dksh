@@ -984,18 +984,6 @@ const natives = [_]value.Native{
     native("values", 1, 1, nValues),
     native("map", 2, 2, nMap),
     native("collect", 1, 1, nCollect),
-    native("split", 2, 2, nSplit),
-    native("join", 2, 2, nJoin),
-    native("trim", 1, 1, nTrim),
-    native("slice", 2, 3, basics.slice),
-    native("repeat", 2, 2, basics.repeat),
-    native("ord", 1, 1, basics.ord),
-    native("chr", 1, 1, basics.chr),
-    native("startsWith", 2, 2, nStartsWith),
-    native("endsWith", 2, 2, nEndsWith),
-    native("replace", 3, 3, nReplace),
-    native("upper", 1, 1, nUpper),
-    native("lower", 1, 1, nLower),
     native("exists", 1, 1, nExists),
     native("isFile", 1, 1, nIsFile),
     native("isDir", 1, 1, nIsDir),
@@ -1015,17 +1003,9 @@ const natives = [_]value.Native{
     native("timeout", 2, 2, glue.timeout),
     native("readLines", 0, 1, nReadLines),
     native("readStdin", 0, 0, nReadStdin),
-    native("shellQuote", 1, 1, nShellQuote),
     native("insert", 3, 3, lib.insert),
     native("remove", 2, 2, lib.remove),
     native("indexOf", 2, 2, lib.indexOf),
-    native("chars", 1, 1, lib.charsOf),
-    native("width", 1, 1, lib.widthOf),
-    native("toAscii", 1, 2, ascii.toAscii),
-    native("fromAscii", 1, 2, ascii.fromAscii),
-    native("isAscii", 1, 1, ascii.isAscii),
-    native("isUtf8", 1, 1, ascii.isUtf8),
-    native("nonAscii", 1, 1, ascii.nonAscii),
 };
 
 // ------------------------------------------------------------------ groups
@@ -1039,6 +1019,28 @@ const hash_members = [_]value.Native{
 
 const group_defs = [_]GroupDef{
     .{ .name = "std", .members = &.{} },
+    .{ .name = "text", .members = &.{
+    native("text.split", 2, 2, nSplit),
+    native("text.join", 2, 2, nJoin),
+    native("text.trim", 1, 1, nTrim),
+    native("text.slice", 2, 3, basics.slice),
+    native("text.repeat", 2, 2, basics.repeat),
+    native("text.ord", 1, 1, basics.ord),
+    native("text.chr", 1, 1, basics.chr),
+    native("text.startsWith", 2, 2, nStartsWith),
+    native("text.endsWith", 2, 2, nEndsWith),
+    native("text.replace", 3, 3, nReplace),
+    native("text.upper", 1, 1, nUpper),
+    native("text.lower", 1, 1, nLower),
+    native("text.shellQuote", 1, 1, nShellQuote),
+    native("text.chars", 1, 1, lib.charsOf),
+    native("text.width", 1, 1, lib.widthOf),
+    native("text.toAscii", 1, 2, ascii.toAscii),
+    native("text.fromAscii", 1, 2, ascii.fromAscii),
+    native("text.isAscii", 1, 1, ascii.isAscii),
+    native("text.isUtf8", 1, 1, ascii.isUtf8),
+    native("text.nonAscii", 1, 1, ascii.nonAscii),
+    } },
     .{ .name = "ffi", .members = &ffix.natives },
     .{ .name = "path", .members = &.{
         native("path.base", 1, 1, nBaseName),
@@ -1297,6 +1299,7 @@ pub fn renamed(name: []const u8) ?[]const u8 {
         .{ "pid", "sys.pid" },                    .{ "byteLen", "bytes.len" },
         .{ "byteSlice", "bytes.slice" },          .{ "readPassword", "term.readPassword" },
         .{ "expandPrompt", "term.expandPrompt" }, .{ "readLine", "input" },
+        .{ "split", "text.split" }, .{ "join", "text.join" }, .{ "trim", "text.trim" }, .{ "slice", "text.slice" }, .{ "repeat", "text.repeat" }, .{ "ord", "text.ord" }, .{ "chr", "text.chr" }, .{ "startsWith", "text.startsWith" }, .{ "endsWith", "text.endsWith" }, .{ "replace", "text.replace" }, .{ "upper", "text.upper" }, .{ "lower", "text.lower" }, .{ "shellQuote", "text.shellQuote" }, .{ "chars", "text.chars" }, .{ "width", "text.width" }, .{ "toAscii", "text.toAscii" }, .{ "fromAscii", "text.fromAscii" }, .{ "isAscii", "text.isAscii" }, .{ "isUtf8", "text.isUtf8" }, .{ "nonAscii", "text.nonAscii" },
     };
     for (moves) |m| if (std.mem.eql(u8, m[0], name)) return m[1];
     return null;

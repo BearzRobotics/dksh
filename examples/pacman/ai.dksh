@@ -93,7 +93,7 @@ pub fn play(g, ticks) {
 			rules.act(g, rules.DIR_NAMES[d])
 		}
 	}
-	return join(pressed, "")
+	return text.join(pressed, "")
 }
 
 # ---- tests ---------------------------------------------------------------

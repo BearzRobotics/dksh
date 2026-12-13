@@ -409,7 +409,7 @@ and is kept exactly.
 
     var s = "héllo"
     print("${len(s)} ${s[1]} ${s[1..3]}\n")    # 5 é él
-    print("${split("héé", "")}\n")        # ["h", "é", "é"]
+    print("${text.split("héé", "")}\n")        # ["h", "é", "é"]
 
 For binary data, or wherever the size in bytes matters, use `bytes.len` and
 `bytes.slice(s, start, length)`:
@@ -692,7 +692,7 @@ or `break` out of itself.
 
 ## Unpacking
 
-    var [host, port] = split("example.org:22", ":")
+    var [host, port] = text.split("example.org:22", ":")
     const [first, _, third] = [1, 2, 3]        # _ skips an item
 
 The array must have exactly as many items as there are names.
@@ -722,7 +722,7 @@ The array must have exactly as many items as there are names.
 A last parameter written `...name` collects the remaining arguments into an
 array, which may be empty.
 
-    fn tag(name, ...rest) { return "${name}: ${join(rest, " ")}" }
+    fn tag(name, ...rest) { return "${name}: ${text.join(rest, " ")}" }
     print("${tag("a", "b", "c")}\n")           # a: b c
 
 ## Arrow functions
@@ -872,9 +872,9 @@ called as a command only, and the longest name that exists wins, so
 `--help` and completion work as for any `fn`.
 
     # Say something loudly.
-    fn "str shout"(text, --times: int = 1) {
+    fn "str shout"(word, --times: int = 1) {
     	for (i in 0..times) {
-    		print("${upper(text)}!\n")
+    		print("${text.upper(word)}!\n")
     	}
     }
     str shout hello --times 2
@@ -925,7 +925,7 @@ returns a **sequence**, and the body runs only as items are asked for. Each
 
     fn lines(file) {
     	try {
-    		for (line in readLines(file)) { yield trim(line) }
+    		for (line in readLines(file)) { yield text.trim(line) }
     	} finally {
     		print("done with ${file}\n")
     	}
@@ -1199,8 +1199,8 @@ after a `|>`.
 - **`|` before `|>`.** The pipeline's output reaches the chain as items, one
   per line, so use a stage that works on items (`map(upper)`, `count()`,
   `where(...)`). A function that wants one string gets a sequence and fails:
-  `echo hi | cat |> upper()` is error E0018. To use the whole output as one
-  string, take it with `$( )`: `$(echo hi | cat) |> upper()`.
+  `echo hi | cat |> text.upper()` is error E0018. To use the whole output as one
+  string, take it with `$( )`: `$(echo hi | cat) |> text.upper()`.
 - **`|` after `|>` is an error**, ``a `|>` chain cannot continue with `|` ``.
   To send the values to a program, make that program the next stage with `|>`
   (see Giving items to a program), as in
@@ -1265,7 +1265,7 @@ columns are left out, or each record is listed one field a line;
 or those that arrive in the first fraction of a second from a slow source.
 `NO_COLOR` turns color off.
 
-`width(s)` says how many columns a string takes on a terminal. Some terminals
+`text.width(s)` says how many columns a string takes on a terminal. Some terminals
 draw some emoji differently.
 
 ### Description files
@@ -2150,7 +2150,7 @@ with printf's codes after the `:`. It works in strings and in a command's words.
 | `+`, space | a sign, or a space, before a positive number |
 | `0` | pad a number with zeros |
 | `#` | `0x`, `0b` or `0` before `x`, `b` or `o`; keep `g`'s zeros |
-| a number | the least width, in terminal columns, as `width()` counts |
+| a number | the least width, in terminal columns, as `text.width()` counts |
 | `.` and a number | digits after the point (`f`, `e`), significant digits (`g`), or the most characters of text |
 | type | `d i u` whole, `x X` hex, `o` octal, `b` binary, `f F e E g G a A` floating, `c` one character, `s` text |
 
@@ -2287,29 +2287,29 @@ Output:
 
 | Function | Description |
 |---|---|
-| `chars(s)` | array of the characters |
-| `width(s)` | columns the string takes on a terminal |
+| `text.chars(s)` | array of the characters |
+| `text.width(s)` | columns the string takes on a terminal |
 | `bytes.len(s)`, `bytes.slice(s, start, length)` | like `len` and a slice, counting bytes |
 | `bytes.get`, `bytes.toInts`, `bytes.fromInts`, `bytes.hex`, `bytes.fromHex`, `bytes.pack`, `bytes.unpack` | bytes to and from numbers, hex text and fixed layouts |
-| `split(s, sep)` | array of pieces; `sep = ""` splits into characters |
-| `join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
-| `trim(s)` | strip leading and trailing whitespace |
-| `slice(s, start, length)` | part of a string, counted in characters (also works on lists); a negative `start` counts from the end, and what lies outside is left out |
-| `repeat(s, n)` | the string `n` times (there is no `*` for strings) |
-| `ord(s)`, `chr(n)` | the code point of a one-character string, and the character of a code point |
+| `text.split(s, sep)` | array of pieces; `sep = ""` splits into characters |
+| `text.join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
+| `text.trim(s)` | strip leading and trailing whitespace |
+| `text.slice(s, start, length)` | part of a string, counted in characters (also works on lists); a negative `start` counts from the end, and what lies outside is left out |
+| `text.repeat(s, n)` | the string `n` times (there is no `*` for strings) |
+| `text.ord(s)`, `text.chr(n)` | the code point of a one-character string, and the character of a code point |
 | `bytes.formatSize(n, {si})` | `1536` as `1.5 KiB` (`1.5 kB` with `si: true`) |
-| `startsWith(s, p)`, `endsWith(s, p)` | tests; `sub in s` asks whether `s` holds `sub` |
-| `replace(s, old, new)` | replace every occurrence (`old` must not be empty) |
-| `upper(s)`, `lower(s)` | ASCII case conversion |
-| `shellQuote(s)` | `s` as one word that `sh` and dksh both read back unchanged |
-| `toAscii(s, {mode, replacement})` | `s` as ASCII: `"translit"` (default) writes readable text (é to e, ß to ss, — to --), `"escape"` keeps everything (`\u{e9}`), `"drop"`, `"strict"` (an error with line and column) |
-| `fromAscii(s, {form, unknown})` | reads `\u{e9}`, `\uXXXX`, `\UXXXXXXXX`, `\xHH` and `\\` back; `form: "html"` reads `&eacute;` and `&#233;` |
-| `isAscii(s)`, `isUtf8(s)` | is every byte ASCII; is `s` valid UTF-8 |
-| `nonAscii(s)` | the first character that is not ASCII as `{index, line, column, codepoint, char}`, or `null` |
+| `text.startsWith(s, p)`, `text.endsWith(s, p)` | tests; `sub in s` asks whether `s` holds `sub` |
+| `text.replace(s, old, new)` | replace every occurrence (`old` must not be empty) |
+| `text.upper(s)`, `text.lower(s)` | ASCII case conversion |
+| `text.shellQuote(s)` | `s` as one word that `sh` and dksh both read back unchanged |
+| `text.toAscii(s, {mode, replacement})` | `s` as ASCII: `"translit"` (default) writes readable text (é to e, ß to ss, — to --), `"escape"` keeps everything (`\u{e9}`), `"drop"`, `"strict"` (an error with line and column) |
+| `text.fromAscii(s, {form, unknown})` | reads `\u{e9}`, `\uXXXX`, `\UXXXXXXXX`, `\xHH` and `\\` back; `form: "html"` reads `&eacute;` and `&#233;` |
+| `text.isAscii(s)`, `text.isUtf8(s)` | is every byte ASCII; is `s` valid UTF-8 |
+| `text.nonAscii(s)` | the first character that is not ASCII as `{index, line, column, codepoint, char}`, or `null` |
 
-    print("${split("a,b,c", ",")} ${join(["x", 1, true], "-")} ${trim("  pad \n")}\n")
+    print("${text.split("a,b,c", ",")} ${text.join(["x", 1, true], "-")} ${text.trim("  pad \n")}\n")
     # ["a", "b", "c"] x-1-true pad
-    print("${replace("a.b.c", ".", "/")} ${upper("MiXed")} ${shellQuote("it's a file")}\n")
+    print("${text.replace("a.b.c", ".", "/")} ${text.upper("MiXed")} ${text.shellQuote("it's a file")}\n")
     # a/b/c MIXED 'it'\''s a file'
 
 ## Files and paths

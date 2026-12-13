@@ -141,7 +141,7 @@ print(x, y)')"
 check "a program after |> though its name is declared" "b" "$("$d" -c 'var grep = null
 printf "a\nb\n" |> grep b')"
 
-check "--option after && on a declared name" "RAN --x" "$("$d" -c 'fn grep(...a) { print("RAN", join(a, " ")) }
+check "--option after && on a declared name" "RAN --x" "$("$d" -c 'fn grep(...a) { print("RAN", text.join(a, " ")) }
 true && grep --x' 2>&1)"
 check "a blank after |> command does not change the meaning" 'var x = ("" |> command)' "$(printf 'var x = (""|> command )\n' | "$d" fmt -)"
 "$d" -n -c 'fn f(a, a) {}' 2>&1 | grep -q 'listed twice'; check "a parameter named twice is refused" "0" "$?"

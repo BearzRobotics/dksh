@@ -31,7 +31,7 @@ three results, three forms.
 | To | Use | The other forms |
 |---|---|---|
 | write a line of text | `print("${x}\n")` | `print` adds no newline. `echo x` ends its line and is for bash users; `printErr(x)` goes to standard error |
-| build text from values | `"hello ${name}"` | `join(list, sep)` for a list. `str(x)` converts one value |
+| build text from values | `"hello ${name}"` | `text.join(list, sep)` for a list. `str(x)` converts one value |
 | take part of a string or list | a slice, `s[1..3]` | none: `substr` is gone |
 | ask whether something is inside | `x in s` | none: `contains` is gone |
 | add to a list | `push(list, x)` | `list += [x]` also works |
@@ -56,7 +56,7 @@ print("hello, ")
 print("${name}\n")
 var words = ["a", "b"]
 push(words, "c")
-print("${join(words, "-")} ${"b" in words} ${"hello"[1..3]}\n")
+print("${text.join(words, "-")} ${"b" in words} ${"hello"[1..3]}\n")
 ```
 
 ```output
@@ -67,10 +67,10 @@ a-b-c true el
 ### Commands and their results
 
 ```dksh run
-var text = $(printf 'a\nb\n')
+var out = $(printf 'a\nb\n')
 var lines = @(printf 'a\nb\n')
 var all = capture(sh -c 'echo out; echo err >&2; exit 3')
-print("${len(text)} ${len(lines)} ${all.out} ${all.err} ${all.status}\n")
+print("${len(out)} ${len(lines)} ${all.out} ${all.err} ${all.status}\n")
 ```
 
 ```output

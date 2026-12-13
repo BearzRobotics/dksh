@@ -1369,7 +1369,7 @@ pub const Interp = struct {
     fn iterHint(v: Value) []const u8 {
         return switch (v) {
             .int => "a number is not a range; to count up write `0..n`, as in `for (i in 0..5) { }`",
-            .str => "text is not a list; cut it first, such as `split(s, \",\")`, or read lines with `readLines(path)`",
+            .str => "text is not a list; cut it first, such as `text.split(s, \",\")`, or read lines with `readLines(path)`",
             .null_ => "the value is null: a name that was never set or a missing key; check it, or give a fallback with `orelse`",
             else => "`for` goes over a list, a map, a range such as `0..n`, or a sequence",
         };

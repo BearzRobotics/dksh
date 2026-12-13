@@ -40,7 +40,7 @@ fn spinnerPixels(way) {
 			push(parts, near ? octal(255) + octal(200) + octal(40) + octal(255) : octal(0) + octal(0) + octal(0) + octal(0))
 		}
 	}
-	var escapes = join(parts, "")
+	var escapes = text.join(parts, "")
 	return $(printf $escapes)
 }
 

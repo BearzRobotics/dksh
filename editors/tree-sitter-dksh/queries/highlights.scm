@@ -72,12 +72,10 @@
 (call_expression function: (identifier) @function.builtin
   (#any-of? @function.builtin
     "CommandError" "Error" "FileError" "appendFile" "assert" "bool" "breakpoint" "capture"
-    "chars" "chr" "collect" "cwd" "endsWith" "error" "exists" "exit" "float" "fromAscii" "glob"
-    "indexOf" "input" "insert" "int" "isAscii" "isDir" "isFile" "isInstance" "isLink" "isUtf8"
-    "join" "keys" "kill" "len" "lower" "map" "nonAscii" "ord" "pipeStatus" "pop" "print"
-    "printErr" "push" "readFile" "readLines" "readStdin" "regex" "remove" "repeat" "replace"
-    "retry" "shellQuote" "sleep" "slice" "split" "startsWith" "str" "timeout" "toAscii" "trap"
-    "trim" "type" "upper" "values" "waitFor" "width" "writeFile"))
+    "collect" "cwd" "error" "exists" "exit" "float" "glob" "indexOf" "input" "insert" "int"
+    "isDir" "isFile" "isInstance" "isLink" "keys" "kill" "len" "map" "pipeStatus" "pop" "print"
+    "printErr" "push" "readFile" "readLines" "readStdin" "regex" "remove" "retry" "sleep" "str"
+    "timeout" "trap" "type" "values" "waitFor" "writeFile"))
 ; END functions
 
 ; BEGIN commands
@@ -91,8 +89,8 @@
 (member_expression object: (identifier) @module.builtin
   (#any-of? @module.builtin
     "base64" "bytes" "cli" "csv" "envfile" "ffi" "gfx" "hash" "ini" "json" "log" "math" "path"
-    "std" "sys" "table" "term" "testing" "time" "toml" "tsv" "ui" "url" "xml" "yaml" "ziggy"
-    "zsv"))
+    "std" "sys" "table" "term" "testing" "text" "time" "toml" "tsv" "ui" "url" "xml" "yaml"
+    "ziggy" "zsv"))
 ; END groups
 
 ; ---- operators and punctuation

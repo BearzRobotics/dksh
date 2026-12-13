@@ -8,7 +8,7 @@
 # Empty entries, which mean the current directory, are dropped.
 fn completePath(path) {
 	var dirs = []
-	for (d in split(path, ":")) {
+	for (d in text.split(path, ":")) {
 		if (d != "") { push(dirs, d) }
 	}
 	var standard = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]
@@ -20,7 +20,7 @@ fn completePath(path) {
 	for (d in standard) {
 		if (!(d in dirs)) { push(dirs, d) }
 	}
-	return join(dirs, ":")
+	return text.join(dirs, ":")
 }
 env.PATH = completePath(env.PATH orelse "")
 if (!("EDITOR" in env)) {

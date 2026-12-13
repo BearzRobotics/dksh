@@ -19,3 +19,10 @@ error[E0002]: `now` is now `time.now`
   |                            ^^^
 help: write `time.now`
 more: dksh --explain E0002
+error[E0002]: `split` is now `text.split`
+ --> err_renamed.dksh:4:10
+  |
+4 | print("${split("a,b", ",")}\n")
+  |          ^^^^^
+help: write `text.split`
+more: dksh --explain E0002

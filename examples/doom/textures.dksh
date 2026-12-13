@@ -28,7 +28,7 @@ pub fn load(w) {
 	s.colormap = wad.lump(w, "COLORMAP")
 	var pn = wad.lump(w, "PNAMES")
 	var count = bytes.unpack("<i", pn)[0]
-	for (i in 0..count) { push(s.pnames, upper(bytes.unpack("<8z", pn, 4 + i * 8)[0])) }
+	for (i in 0..count) { push(s.pnames, text.upper(bytes.unpack("<8z", pn, 4 + i * 8)[0])) }
 	for (lumpName in ["TEXTURE1", "TEXTURE2"]) {
 		if (wad.has(w, lumpName)) { readDefs(s, wad.lump(w, lumpName)) }
 	}
@@ -47,7 +47,7 @@ fn readDefs(s, t) {
 			var p = bytes.unpack("<hhhhh", t, o + 22 + k * 10)
 			push(patches, {x: p[0], y: p[1], name: s.pnames[p[2]]})
 		}
-		s.defs[upper(head[0])] = {w: head[2], h: head[3], patches: patches}
+		s.defs[text.upper(head[0])] = {w: head[2], h: head[3], patches: patches}
 	}
 }
 
@@ -89,7 +89,7 @@ pub fn patch(s, name) {
 # A wall texture as {w, h, cols}: one byte string of h palette indexes per column.
 pub fn texture(s, name) {
 	if (name == "-" || name == "") { return null }
-	name = upper(name)
+	name = text.upper(name)
 	if (name in s.made) { return s.made[name] }
 	if (!(name in s.defs)) { return null }
 	var d = s.defs[name]

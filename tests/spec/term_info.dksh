@@ -4,4 +4,4 @@ print("${term.info()}\n")
 env.TERM = "dumb"
 var i = term.info()
 print("${i.name} ${keys(i)} ${type(i.colors)} ${type(i.caps)}\n")
-print("${i.source == "built-in" || startsWith(i.source, "/")}\n")
+print("${i.source == "built-in" || text.startsWith(i.source, "/")}\n")

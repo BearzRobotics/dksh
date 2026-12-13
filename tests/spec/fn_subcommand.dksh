@@ -1,7 +1,7 @@
 # Say something loudly.
 fn "str shout"(text, --times: int = 1) {
 	for (i in 0..times) {
-		print("${upper(text)}!\n")
+		print("${std.text.upper(text)}!\n")
 	}
 }
 fn "git sync"() {

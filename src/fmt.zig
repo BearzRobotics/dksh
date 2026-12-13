@@ -21,16 +21,19 @@ const ast = @import("ast.zig");
 const interp = @import("interp.zig");
 const mem = @import("mem.zig");
 const parser = @import("parser.zig");
+const resolver = @import("resolver.zig");
 const source = @import("source.zig");
 const sys = @import("sys.zig");
 
 pub const usage =
-    \\usage: dksh fmt [--indent=N] [--check | --diff] FILE...
+    \\usage: dksh fmt [--indent=N] [--migrate] [--check | --diff] FILE...
     \\       dksh fmt -            read standard input, write the result to standard output
     \\
     \\Layout only: indentation, spacing, blank lines. Commands, strings and
     \\comments are left as written. Indentation is one tab per level.
     \\  --indent=N use N spaces (1 to 8) per level instead of a tab
+    \\  --migrate  instead of the layout, write the new names of functions that moved
+    \\             into groups (`split` is now `text.split`); nothing else changes
     \\  FILE...    rewrite each file in place (nothing is printed)
     \\  --check    change nothing; name the files that would change; exit 1 if any
     \\  --diff     change nothing; print what would change as a unified diff
@@ -702,12 +705,79 @@ fn unifiedDiff(name: []const u8, old: []const u8, new: []const u8) []const u8 {
     return out.items;
 }
 
+// ---------------------------------------------------------------- migration
+
+/// `text` with every call of a function that moved written by its new name. The
+/// resolver already knows a function from a variable of the same name (and says
+/// "`split` is now `text.split`" only for the function), so it is what finds them.
+/// Nothing but those names changes.
+pub fn migrate(name: []const u8, text: []const u8) Error![]const u8 {
+    // The resolver stops listing a name where one error already is (calls inside
+    // calls), so go again until nothing changes.
+    var now = text;
+    var round: usize = 0;
+    while (round < 20) : (round += 1) {
+        const next = try migrateOnce(name, now);
+        if (next.ptr == now.ptr) break;
+        now = next;
+    }
+    return now;
+}
+
+/// Whether the file declares a variable called `group`.
+fn hidden(diags: []const resolver.Diag, group: []const u8) bool {
+    for (diags) |d| {
+        if (!d.warning or !std.mem.startsWith(u8, d.message, "`")) continue;
+        const rest = d.message[1..];
+        if (std.mem.startsWith(u8, rest, group) and std.mem.startsWith(u8, rest[group.len..], "` hides the built-in group")) return true;
+    }
+    return false;
+}
+
+fn migrateOnce(name: []const u8, text: []const u8) Error![]const u8 {
+    const prog = parser.parseSource(name, text) catch return error.Syntax;
+    const Edit = struct { at: u32, end: u32, new: []const u8 };
+    var edits: std.ArrayList(Edit) = .empty;
+    // A variable named like the group hides it (`var text = ...`), and then
+    // `text.split` would be a field of the variable: those calls get `std.text.split`.
+    const saved = resolver.warn_shadow;
+    resolver.warn_shadow = true;
+    defer resolver.warn_shadow = saved;
+    const diags = resolver.resolve(prog.stmts);
+    for (diags) |d| {
+        if (d.warning or d.code == null or d.code.? != .renamed_function) continue;
+        const key = "` is now `";
+        const i = std.mem.indexOf(u8, d.message, key) orelse continue;
+        var new = std.mem.trimEnd(u8, d.message[i + key.len ..], "`");
+        if (std.mem.indexOfScalar(u8, new, '.')) |dot| {
+            if (hidden(diags, new[0..dot])) new = mem.print("std.{s}", .{new});
+        }
+        edits.append(mem.gpa, .{ .at = d.span.start, .end = d.span.end, .new = new }) catch @panic("out of memory");
+    }
+    if (edits.items.len == 0) return text;
+    std.mem.sort(Edit, edits.items, {}, struct {
+        fn less(_: void, a: Edit, b: Edit) bool {
+            return a.at > b.at;
+        }
+    }.less);
+    var out: std.ArrayList(u8) = .empty;
+    out.appendSlice(mem.gpa, text) catch @panic("out of memory");
+    var last: u32 = std.math.maxInt(u32);
+    for (edits.items) |e| {
+        if (e.end > last) continue; // the same place twice
+        out.replaceRange(mem.gpa, e.at, e.end - e.at, e.new) catch @panic("out of memory");
+        last = e.at;
+    }
+    return out.items;
+}
+
 // ------------------------------------------------------------------- the CLI
 
 /// `dksh fmt ...`; `args` are what follows `fmt`.
 pub fn run(args: []const []const u8) u8 {
     var check = false;
     var diff = false;
+    var migrating = false;
     var width: u8 = 0;
     var stdin = false;
     var files: std.ArrayList([]const u8) = .empty;
@@ -720,6 +790,8 @@ pub fn run(args: []const []const u8) u8 {
             return 0;
         } else if (!done and std.mem.eql(u8, a, "--check")) {
             check = true;
+        } else if (!done and std.mem.eql(u8, a, "--migrate")) {
+            migrating = true;
         } else if (!done and std.mem.eql(u8, a, "--diff")) {
             diff = true;
         } else if (!done and (std.mem.eql(u8, a, "--indent") or std.mem.startsWith(u8, a, "--indent="))) {
@@ -754,7 +826,7 @@ pub fn run(args: []const []const u8) u8 {
             sys.write(2, "dksh fmt: cannot read standard input\n");
             return 2;
         };
-        const result = formatWith("<stdin>", text, width) catch |e| return report(e, "<stdin>");
+        const result = (if (migrating) migrate("<stdin>", text) else formatWith("<stdin>", text, width)) catch |e| return report(e, "<stdin>");
         sys.write(1, result);
         return 0;
     }
@@ -766,7 +838,7 @@ pub fn run(args: []const []const u8) u8 {
             status = 2;
             continue;
         };
-        const result = formatWith(path, text, width) catch |e| {
+        const result = (if (migrating) migrate(path, text) else formatWith(path, text, width)) catch |e| {
             const rc = report(e, path);
             if (status == 0 or rc == 2) status = rc;
             continue;

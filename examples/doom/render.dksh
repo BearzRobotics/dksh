@@ -96,8 +96,8 @@ pub fn setup(levelData, textures, width) {
 		push(secSky, L.secCeilTex[s] == "F_SKY1")
 		push(secFloorIdx, nearestIndex(tex.average(T, L.secFloorTex[s])))
 		push(secCeilIdx, nearestIndex(tex.average(T, L.secCeilTex[s])))
-		push(secFloorFlat, tex.flat(T, upper(L.secFloorTex[s])))
-		push(secCeilFlat, tex.flat(T, upper(L.secCeilTex[s])))
+		push(secFloorFlat, tex.flat(T, text.upper(L.secFloorTex[s])))
+		push(secCeilFlat, tex.flat(T, text.upper(L.secCeilTex[s])))
 	}
 	skyTex = tex.texture(T, "SKY1")
 	return buf

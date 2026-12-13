@@ -12,8 +12,8 @@ var cfg = {port: 80}
 $cfg |> to("toml")
 var nested = [{a: [1, 2]}]
 $nested |> to("csv")
-var text = "one\ntwo\n"
-$text |> lines |> reverse
+var doc = "one\ntwo\n"
+$doc |> lines |> reverse
 
 fn attempt(f) { try { f() } catch (e) { print("${e.message}\n") } }
 attempt(fn() { printf 'a,b\n1\n' |> from("csv") })

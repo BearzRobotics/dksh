@@ -42,10 +42,10 @@ fn hasAll(hay, words) {
 fn matching(topics, query) {
 	var headings = where(topics, t => t.heading)
 	var items = where(topics, t => !t.heading)
-	var words = where(split(lower(query), " "), w => w != "")
+	var words = where(std.text.split(std.text.lower(query), " "), w => w != "")
 	if (len(words) == 0) { return arrange(headings, items) }
-	var byName = where(items, t => hasAll(lower(t.name), words))
-	var byText = where(items, t => !hasAll(lower(t.name), words) && hasAll(lower(t.name) + " " + lower(t.text), words))
+	var byName = where(items, t => hasAll(std.text.lower(t.name), words))
+	var byText = where(items, t => !hasAll(std.text.lower(t.name), words) && hasAll(std.text.lower(t.name) + " " + std.text.lower(t.text), words))
 	for (t in byText) { push(byName, t) }
 	return arrange(headings, byName)
 }
@@ -53,9 +53,9 @@ fn matching(topics, query) {
 # The query without its last word (Ctrl-W), or without its last character.
 fn dropWord(q) {
 	var n = len(q)
-	while (n > 0 && slice(q, n - 1, n) == " ") { n = n - 1 }
-	while (n > 0 && slice(q, n - 1, n) != " ") { n = n - 1 }
-	return slice(q, 0, n)
+	while (n > 0 && std.text.slice(q, n - 1, n) == " ") { n = n - 1 }
+	while (n > 0 && std.text.slice(q, n - 1, n) != " ") { n = n - 1 }
+	return std.text.slice(q, 0, n)
 }
 
 # The row of the next heading after row `from`, or the last row; or, going
@@ -146,7 +146,7 @@ fn browse(topics, start) {
 		# The search box is the first row inside the left frame.
 		var shownQuery = query
 		var room = side - 6
-		if (len(shownQuery) > room) { shownQuery = slice(shownQuery, len(shownQuery) - room, len(shownQuery)) }
+		if (len(shownQuery) > room) { shownQuery = std.text.slice(shownQuery, len(shownQuery) - room, len(shownQuery)) }
 		ui.label({x: 1, y: 2, width: side - 2, text: "> ${shownQuery}${inText ? "" : "_"}", reverse: !inText})
 		boxRect = {x: 1, y: 2, width: side - 2, height: 1}
 		listRect = {x: 1, y: 3, width: side - 2, height: height - 3}
@@ -213,7 +213,7 @@ fn browse(topics, start) {
 				return null
 			}
 			if (key == "backspace") {
-				if (query != "") { requery(slice(query, 0, len(query) - 1)) }
+				if (query != "") { requery(std.text.slice(query, 0, len(query) - 1)) }
 				return null
 			}
 			if (key == "ctrl-u") {
@@ -225,7 +225,7 @@ fn browse(topics, start) {
 				return null
 			}
 			var jumps = query == "" && (key == "[" || key == "]")
-			if (len(key) >= 1 && !jumps && !(key in KEYNAMES) && !startsWith(key, "ctrl-") && !startsWith(key, "alt-") && !startsWith(key, "shift-") && key != "tab") {
+			if (len(key) >= 1 && !jumps && !(key in KEYNAMES) && !std.text.startsWith(key, "ctrl-") && !std.text.startsWith(key, "alt-") && !std.text.startsWith(key, "shift-") && key != "tab") {
 				requery(query + key)
 				return null
 			}

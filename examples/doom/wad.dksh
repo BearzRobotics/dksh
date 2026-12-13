@@ -38,7 +38,7 @@ pub fn locate(wanted) {
 		if (!(lib in libraries)) { push(libraries, lib) }
 		var vdf = "${lib}/steamapps/libraryfolders.vdf"
 		if (isFile(vdf)) {
-			for (line in split(readFile(vdf), "\n")) {
+			for (line in text.split(readFile(vdf), "\n")) {
 				var m = regex('"path"\s+"([^"]+)"').match(line)
 				if (m != null && !(m[1] in libraries)) { push(libraries, m[1]) }
 			}
@@ -72,16 +72,16 @@ pub fn open(target) {
 	for (i in 0..h.count) {
 		var name = bytes.unpack("<8z", w.data, h.dir + i * 16 + 8)[0]
 		push(w.entries, Entry(raw[i * 4], raw[i * 4 + 1], name))
-		w.index[upper(name)] = i
+		w.index[text.upper(name)] = i
 	}
 	return w
 }
 
-pub fn has(w, name) { return upper(name) in w.index }
+pub fn has(w, name) { return text.upper(name) in w.index }
 
 pub fn number(w, name) {
-	if (!(upper(name) in w.index)) { error("the WAD has no lump ${name}") }
-	return w.index[upper(name)]
+	if (!(text.upper(name) in w.index)) { error("the WAD has no lump ${name}") }
+	return w.index[text.upper(name)]
 }
 
 # The bytes of a lump, by name or by entry number.

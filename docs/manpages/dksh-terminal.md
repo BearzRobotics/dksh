@@ -133,7 +133,7 @@ the one already open. With no input to read at the text level they give
 |---|---|
 | `caps()` | `{level, colors, unicode, pictures, mouse, size}` |
 | `level(option)` | the level, lowered by the standard `--level=` option |
-| `split(rect, direction, sizes)`, `center(rect, w, h)`, `margin(rect, n)` | layout of `{x, y, width, height}` rects |
+| `text.split(rect, direction, sizes)`, `center(rect, w, h)`, `margin(rect, n)` | layout of `{x, y, width, height}` rects |
 | `canvas(settings)`, `layer(c, name, settings)`, `dropLayer`, `clearLayer` | a grid made of layers |
 | `put(c, layer, x, y, text, style)`, `fill(...)`, `frame(...)` | draw on a layer |
 | `sprite(c, name, settings)`, `putSprite(c, layer, x, y, name)` | a picture with a character fallback |

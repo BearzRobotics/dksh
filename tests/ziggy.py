@@ -247,7 +247,7 @@ for (t in texts) {
         var text = ziggy.stringify(v)
         if (ziggy.stringify(ziggy.parse(text)) != text) { print("unstable ${json.stringify(t)}\\n") }
     } catch (e) {
-        if (!startsWith(e.message, "invalid Ziggy")) { print("odd error: ${e.message}\\n") }
+        if (!text.startsWith(e.message, "invalid Ziggy")) { print("odd error: ${e.message}\\n") }
         refused += 1
     }
 }

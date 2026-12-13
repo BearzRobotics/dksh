@@ -130,7 +130,7 @@ fn menuText(items, title, selected) {
 			noInput("ui.menu")
 			return null
 		}
-		var answer = trim(line)
+		var answer = std.text.trim(line)
 		if (answer == "") { return selected }
 		if (regex("^[0-9]+$").test(answer)) {
 			var n = int(answer)
@@ -140,13 +140,13 @@ fn menuText(items, title, selected) {
 			var found = null
 			var many = false
 			for (var i = 0; i < len(items); i++) {
-				var name = lower(ui.plain(str(items[i]), false))
-				if (name == lower(answer)) {
+				var name = std.text.lower(ui.plain(str(items[i]), false))
+				if (name == std.text.lower(answer)) {
 					found = i
 					many = false
 					break
 				}
-				if (len(name) >= len(answer) && name[0..len(answer)] == lower(answer)) {
+				if (len(name) >= len(answer) && name[0..len(answer)] == std.text.lower(answer)) {
 					if (found != null) { many = true } else { found = i }
 				}
 			}
@@ -167,9 +167,9 @@ fn uiMenu(items, settings = {}) {
 	var title = ui.plain(str(settings.title orelse ""), false)
 	var at = math.min(settings.selected orelse 0, len(items) - 1)
 	if (plainly()) { return menuText(items, title, at) }
-	var widest = width(title) + 2
+	var widest = std.text.width(title) + 2
 	for (item in items) {
-		widest = math.max(widest, width(ui.plain(str(item), false)) + 2)
+		widest = math.max(widest, std.text.width(ui.plain(str(item), false)) + 2)
 	}
 	var chosen = null
 	var top = 0
@@ -223,7 +223,7 @@ fn uiConfirm(question) {
 				noInput("ui.confirm")
 				return false
 			}
-			var answer = lower(trim(line))
+			var answer = std.text.lower(std.text.trim(line))
 			if (answer == "" || answer == "n" || answer == "no") { return false }
 			if (answer == "y" || answer == "yes") { return true }
 			printErr("answer y or n\n")
@@ -236,7 +236,7 @@ fn uiConfirm(question) {
 		while (true) {
 			fresh(seen)
 			var size = term.size()
-			var w = math.max(math.min(width(ui.plain(q, false)), size.columns - 6), 16)
+			var w = math.max(math.min(std.text.width(ui.plain(q, false)), size.columns - 6), 16)
 			var lines = ui.wrap(q, w)
 			var frame = uiCenter(room(), w + 4, len(lines) + 4)
 			var inner = inside(frame)
@@ -307,12 +307,12 @@ fn uiInput(prompt, settings = {}) {
 			var shown = typed
 			if (secret) {
 				shown = ""
-				for (c in chars(typed)) { shown += "•" }
+				for (c in std.text.chars(typed)) { shown += "•" }
 			}
-			while (width(shown) > inner.width - 1 && len(shown) > 0) { shown = shown[1..len(shown)] }
+			while (std.text.width(shown) > inner.width - 1 && len(shown) > 0) { shown = shown[1..len(shown)] }
 			ui.drawBox({x: frame.x, y: frame.y, width: frame.width, height: frame.height, title: shownPrompt})
 			ui.drawLabel({x: inner.x, y: inner.y, width: inner.width, text: shown})
-			ui.drawLabel({x: inner.x + width(shown), y: inner.y, width: 1, text: " ", reverse: true})
+			ui.drawLabel({x: inner.x + std.text.width(shown), y: inner.y, width: 1, text: " ", reverse: true})
 			var key = term.readKey(null, {ctrlC: settings.ctrlC orelse false})
 			if (type(key) == "map") { continue }
 			if (key == "enter") {
@@ -341,7 +341,7 @@ fn uiView(text, settings = {}) {
 	if (plainly()) {
 		var page = (title != "" ? "${title}\n\n" : "") + ui.plain(str(text))
 		if (len(page) == 0 || page[len(page) - 1] != "\n") { page += "\n" }
-		var tall = len(split(page, "\n")) > term.size().rows
+		var tall = len(std.text.split(page, "\n")) > term.size().rows
 		if (tall && term.isTerminal() && status(which less > /dev/null) == 0) {
 			less -R <<< $page
 		} else {

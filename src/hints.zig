@@ -175,9 +175,9 @@ fn bashSyntax(line: []const u8) ?[]const u8 {
         const name = leadingName(rest);
         if (name.len > 0 and rest.len > name.len) {
             const op = rest[name.len];
-            if (op == '^') return mem.print("write `${{upper({s})}}`", .{name});
-            if (op == ',') return mem.print("write `${{lower({s})}}`", .{name});
-            if (op == '#' or op == '%') return mem.print("cut text with `replace({s}, \"old\", \"\")` or a slice `{s}[start..end]`", .{ name, name });
+            if (op == '^') return mem.print("write `${{text.upper({s})}}`", .{name});
+            if (op == ',') return mem.print("write `${{text.lower({s})}}`", .{name});
+            if (op == '#' or op == '%') return mem.print("cut text with `text.replace({s}, \"old\", \"\")` or a slice `{s}[start..end]`", .{ name, name });
         }
     }
     if (has(line, "<(") or has(line, ">(")) return "dksh has no process substitution; capture with `$(command)`, or write to a file from `path.tempFile()`";
@@ -417,7 +417,7 @@ pub fn itemMethod(name: []const u8) []const u8 {
     const hint = method("x", name);
     if (hint.len == 0) return "";
     if (std.mem.eql(u8, name, "length") or std.mem.eql(u8, name, "size")) return "the items have no fields; write a function of the item: `x => len(x)`";
-    return mem.print("the items have no fields; write a function of the item: `x => {s}(x)`", .{name});
+    return mem.print("the items have no fields; write a function of the item: `x => {s}(x)`", .{builtins.renamed(name) orelse name});
 }
 
 /// `s.upper()`: functions take the value as their first argument.
@@ -428,7 +428,7 @@ pub fn method(object: []const u8, name: []const u8) []const u8 {
     if (std.mem.eql(u8, name, "filter")) return mem.print("write `where({s}, x => ...)`", .{object});
     if (std.mem.eql(u8, name, "substr")) return mem.print("cut text with a slice: `{s}[start..end]`", .{object});
     for ([_][]const u8{ "upper", "lower", "trim", "split", "join", "replace", "startsWith", "endsWith", "toAscii", "fromAscii", "isAscii", "isUtf8", "nonAscii", "len", "push", "pop", "map", "indexOf", "chars", "insert", "remove", "keys", "values" }) |f| {
-        if (std.mem.eql(u8, name, f)) return mem.print("functions take the value first: `{s}({s}, ...)`", .{ f, object });
+        if (std.mem.eql(u8, name, f)) return mem.print("functions take the value first: `{s}({s}, ...)`", .{ builtins.renamed(f) orelse f, object });
     }
     return "";
 }
@@ -524,7 +524,7 @@ pub fn foreignName(name: []const u8) ?[]const u8 {
         .{ "Null", "write `null`" },
         .{ "undefined", "write `null`" },
         .{ "append", "`push(list, x)` adds an item at the end" },
-        .{ "strip", "`trim(s)` removes whitespace at both ends" },
+        .{ "strip", "`text.trim(s)` removes whitespace at both ends" },
         .{ "substring", "cut text with a slice: `s[start..end]`" },
         .{ "write", "`write` is gone: `print(...)` writes its arguments separated by spaces and does not add a newline, so write `print(\"text\\n\")` for a line; `term.write(...)` writes to the terminal" },
         .{ "substr", "cut text with a slice: `s[start..end]`; `substr(s, 2, 3)` was `s[2..5]`" },
@@ -533,8 +533,8 @@ pub fn foreignName(name: []const u8) ?[]const u8 {
         .{ "sort", "`sortBy(items)` sorts the items themselves, `sortBy(items, .name)` by a field, `sortBy(items, (a, b) => a - b)` with a comparator" },
         .{ "range", "a range is written `0..n`, as in `for (i in 0..5) { }`" },
         .{ "sorted", "`sortBy(list)` gives a new sorted list" },
-        .{ "toUpperCase", "`upper(s)` makes ASCII capitals" },
-        .{ "toLowerCase", "`lower(s)` makes ASCII lower case" },
+        .{ "toUpperCase", "`text.upper(s)` makes ASCII capitals" },
+        .{ "toLowerCase", "`text.lower(s)` makes ASCII lower case" },
         .{ "isdir", "`isDir(path)` asks whether a path is a folder" },
         .{ "is_dir", "`isDir(path)` asks whether a path is a folder" },
         .{ "isfile", "`isFile(path)` asks whether a path is a file" },
@@ -580,7 +580,7 @@ pub fn typeMismatch(message: []const u8) ?Hint {
         if (text_got) return .{ .code = .argument_type, .text = "turn text into a number with `int(x)` or `float(x)`" };
     }
     if (wanted.has(head, "list or a sequence") or wanted.has(head, "must be an array") or wanted.has(head, "needs a sequence")) {
-        if (text_got) return .{ .code = .argument_type, .text = "cut the text into a list first, such as `split(s, \",\")`" };
+        if (text_got) return .{ .code = .argument_type, .text = "cut the text into a list first, such as `text.split(s, \",\")`" };
         if (scalar) return .{ .code = .argument_type, .text = "put it in a list: `[x]`" };
         if (std.mem.eql(u8, got, "map")) return .{ .code = .argument_type, .text = "a map is not a list; `values(m)` or `keys(m)` are lists" };
     }

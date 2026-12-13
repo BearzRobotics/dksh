@@ -4,7 +4,7 @@ mkdir -p $d/real/sub $d/cp/proj $d/-dash
 ln -s $d/real $d/link
 ln -s sub $d/real/subl
 
-fn rel(p) { return replace(p, d, "D") }
+fn rel(p) { return text.replace(p, d, "D") }
 
 cd $d/link
 print("logical: ${rel(cwd())} ${rel(env.PWD)}\n")
@@ -42,7 +42,7 @@ cd $d
 env.CDPATH = "$d/cp"
 cd proj > $d/said.txt
 print("CDPATH: ${rel(cwd())}\n")
-print("and cd says where it went: ${rel(trim(readFile("$d/said.txt")))}\n")
+print("and cd says where it went: ${rel(text.trim(readFile("$d/said.txt")))}\n")
 cd $d
 env.CDPATH = ":$d/cp"
 cd real

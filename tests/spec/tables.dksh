@@ -14,8 +14,8 @@ $one |> table
 var none = []
 print("${"[" + $($none |> table) + "]"}\n")
 var drawn = $($rows |> select("name") |> first(1) |> table)
-print("${len(split(drawn, "\n"))}\n")
-print("${width("abc")} ${width("日本")} ${width("é")} ${width("e\u{301}")} ${width("👍🏽")} ${width("a\tb")}\n")
+print("${len(text.split(drawn, "\n"))}\n")
+print("${text.width("abc")} ${text.width("日本")} ${text.width("é")} ${text.width("e\u{301}")} ${text.width("👍🏽")} ${text.width("a\tb")}\n")
 try {
 	var bad = [1, 2]
 	$bad |> table

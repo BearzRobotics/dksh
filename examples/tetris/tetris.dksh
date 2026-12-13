@@ -57,7 +57,7 @@ fn loadHigh() {
 	var file = scoreFile()
 	if (!isFile(file)) { return 0 }
 	try {
-		return int(trim(readFile(file)))
+		return int(text.trim(readFile(file)))
 	} catch (e) {
 		return 0
 	}
@@ -84,7 +84,7 @@ fn describe(g, high) {
 			live["${c[0]},${c[1]}"] = true
 		}
 	}
-	push(lines, "+" + join(repeat("--", W), "") + "+")
+	push(lines, "+" + text.join(repeat("--", W), "") + "+")
 	for (y in rules.HIDDEN..rules.HEIGHT) {
 		var row = "|"
 		for (x in 0..W) {
@@ -98,13 +98,13 @@ fn describe(g, high) {
 		}
 		push(lines, row + "|")
 	}
-	push(lines, "+" + join(repeat("--", W), "") + "+")
+	push(lines, "+" + text.join(repeat("--", W), "") + "+")
 	var next = []
 	for (i in 0..3) { push(next, NAMES[g.queue[i]]) }
 	var held = g.hold == null ? "-" : NAMES[g.hold]
 	push(lines, "score ${g.score}  lines ${g.lines}  level ${g.level}  best ${high}")
-	push(lines, "next ${join(next, " ")}  hold ${held}" + (g.over ? "  GAME OVER" : ""))
-	return join(lines, "\n")
+	push(lines, "next ${text.join(next, " ")}  hold ${held}" + (g.over ? "  GAME OVER" : ""))
+	return text.join(lines, "\n")
 }
 
 fn repeat(s, n) {
@@ -117,7 +117,7 @@ fn repeat(s, n) {
 const KEYS = {a: "left", h: "left", d: "right", l: "right", s: "down", j: "down", w: "cw", k: "cw", x: "cw", z: "ccw", " ": "hard", _: "hard", c: "hold", ".": "tick"}
 
 fn playKeys(g, keys) {
-	for (ch in chars(keys)) {
+	for (ch in text.chars(keys)) {
 		if (g.over) { break }
 		var action = KEYS[ch]
 		if (action != null) { rules.act(g, action) }
@@ -189,7 +189,7 @@ fn blockPixels(kind) {
 		}
 	}
 	# printf turns the escapes into the bytes.
-	var escapes = join(parts, "")
+	var escapes = text.join(parts, "")
 	return $(printf $escapes)
 }
 
@@ -344,7 +344,7 @@ fn message(c, lines) {
 	ui.fill(c, "popup", " ", {}, rect)
 	ui.frame(c, "popup", rect)
 	for (i in 0..len(lines)) {
-		var pad = (inner - width(lines[i])) / 2
+		var pad = (inner - text.width(lines[i])) / 2
 		ui.put(c, "popup", rect.x + 1 + pad, rect.y + 1 + i, lines[i])
 	}
 }
@@ -434,7 +434,7 @@ fn play() {
 		ui.clearLayer(c, "small")
 		if (small) {
 			ui.fill(c, "small", " ")
-			ui.put(c, "small", 0, 0, join(ui.wrap("Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
+			ui.put(c, "small", 0, 0, text.join(ui.wrap("Tetris needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
 			return
 		}
 		if (full) {

@@ -52,7 +52,7 @@ MEMBERS = [f for f in H.get("function", []) if "." in f]
 GROUPS = H.get("group", [])
 # names the language dropped; none may be documented as present (old-name hints keep them)
 REMOVED = ["filter", "sort", "substr", "contains"]
-check("helpdata.zig was read", len(COMMANDS) > 10 and len(PLAIN_FUNCTIONS) > 50 and len(STAGES) > 20 and len(KEYWORDS) > 10,
+check("helpdata.zig was read", len(COMMANDS) > 10 and len(PLAIN_FUNCTIONS) > 20 and len(STAGES) > 20 and len(KEYWORDS) > 10,
       {k: len(v) for k, v in H.items()})
 
 help_text = subprocess.run([dksh, "--help"], capture_output=True, text=True).stdout

@@ -146,7 +146,7 @@ t.wait()
 check("a line typed during detection is not lost", "line hello" in t.screen.text(), state(t))
 t.close()
 
-t = start(SHOW + '\nvar k = [term.readKey(2), term.readKey(2), term.readKey(2)]\nprint("keys ${join(k, ",")}\\n")', graphics="silent")
+t = start(SHOW + '\nvar k = [term.readKey(2), term.readKey(2), term.readKey(2)]\nprint("keys ${text.join(k, ",")}\\n")', graphics="silent")
 t.extra_before_answer = b"ab\x1b[A"
 t.wait()
 check("keys typed while a silent terminal is waited for are kept", "keys a,b,up" in t.screen.text(), state(t))
@@ -163,7 +163,7 @@ term.screen(fn() {
         if (k == "q") { break }
         push(got, k)
     }
-    writeFile("keys.txt", join(got, " "))
+    writeFile("keys.txt", text.join(got, " "))
 })
 '''
 t = start(KEYS)
@@ -536,7 +536,7 @@ t.send("Zoé x\x7f\x7f\r")
 t.wait()
 check("input edits and returns text", "name [Zoé]" in t.screen.text(), state(t))
 t.close()
-t = start('ui.view(join(map(split(trim($(seq 100)), "\\n"), n => "line ${n}"), "\\n"), {title: "Log"})\nprint("closed\\n")')
+t = start('ui.view(text.join(map(text.split(text.trim($(seq 100)), "\\n"), n => "line ${n}"), "\\n"), {title: "Log"})\nprint("closed\\n")')
 t.expect("line 1")
 t.send("\x1b[F")
 check("view scrolls to the end", t.expect("line 100"), state(t))

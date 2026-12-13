@@ -922,7 +922,7 @@ and is kept exactly.
 .nf
 var s = "héllo"
 print("${len(s)} ${s[1]} ${s[1..3]}\en")    # 5 é él
-print("${split("héé", "")}\en")        # ["h", "é", "é"]
+print("${text.split("héé", "")}\en")        # ["h", "é", "é"]
 .fi
 .RE
 .PP
@@ -1353,7 +1353,7 @@ or \fBbreak\fR out of itself.
 .PP
 .RS 4
 .nf
-var [host, port] = split("example.org:22", ":")
+var [host, port] = text.split("example.org:22", ":")
 const [first, _, third] = [1, 2, 3]        # _ skips an item
 .fi
 .RE
@@ -1397,7 +1397,7 @@ array, which may be empty.
 .PP
 .RS 4
 .nf
-fn tag(name, ...rest) { return "${name}: ${join(rest, " ")}" }
+fn tag(name, ...rest) { return "${name}: ${text.join(rest, " ")}" }
 print("${tag("a", "b", "c")}\en")           # a: b c
 .fi
 .RE
@@ -1586,9 +1586,9 @@ called as a command only, and the longest name that exists wins, so
 .RS 4
 .nf
 # Say something loudly.
-fn "str shout"(text, \-\-times: int = 1) {
+fn "str shout"(word, \-\-times: int = 1) {
 	for (i in 0..times) {
-		print("${upper(text)}!\en")
+		print("${text.upper(word)}!\en")
 	}
 }
 str shout hello \-\-times 2
@@ -1657,7 +1657,7 @@ in a \fB|\fR pipeline.
 .nf
 fn lines(file) {
 	try {
-		for (line in readLines(file)) { yield trim(line) }
+		for (line in readLines(file)) { yield text.trim(line) }
 	} finally {
 		print("done with ${file}\en")
 	}
@@ -2249,8 +2249,8 @@ ls /etc |> first(2) |> tr a\-z A\-Z          # values first, then a program
 \fB\fB|\fR before \fB|>\fR.\fR The pipeline's output reaches the chain as items, one
 per line, so use a stage that works on items (\fBmap(upper)\fR, \fBcount()\fR,
 \fBwhere(...)\fR). A function that wants one string gets a sequence and fails:
-\fBecho hi | cat |> upper()\fR is error E0018. To use the whole output as one
-string, take it with \fB$( )\fR: \fB$(echo hi | cat) |> upper()\fR.
+\fBecho hi | cat |> text.upper()\fR is error E0018. To use the whole output as one
+string, take it with \fB$( )\fR: \fB$(echo hi | cat) |> text.upper()\fR.
 .IP \(bu 2
 \fB\fB|\fR after \fB|>\fR is an error\fR, `\fBa \fR|>\fB chain cannot continue with \fR|\fB \fR\fB.
 To send the values to a program, make that program the next stage with \fR|>\fB
@@ -2324,7 +2324,7 @@ columns are left out, or each record is listed one field a line;
 or those that arrive in the first fraction of a second from a slow source.
 \fBNO_COLOR\fR turns color off.
 .PP
-\fBwidth(s)\fR says how many columns a string takes on a terminal. Some terminals
+\fBtext.width(s)\fR says how many columns a string takes on a terminal. Some terminals
 draw some emoji differently.
 .SS "Description files"
 .PP
@@ -4480,7 +4480,7 @@ T{
 a number
 T}	T{
 .ad l
-the least width, in terminal columns, as \fBwidth()\fR counts
+the least width, in terminal columns, as \fBtext.width()\fR counts
 T}
 T{
 .ad l
@@ -4947,14 +4947,14 @@ T}	T{
 T}
 T{
 .ad l
-\fBchars(s)\fR
+\fBtext.chars(s)\fR
 T}	T{
 .ad l
 array of the characters
 T}
 T{
 .ad l
-\fBwidth(s)\fR
+\fBtext.width(s)\fR
 T}	T{
 .ad l
 columns the string takes on a terminal
@@ -4975,42 +4975,42 @@ bytes to and from numbers, hex text and fixed layouts
 T}
 T{
 .ad l
-\fBsplit(s, sep)\fR
+\fBtext.split(s, sep)\fR
 T}	T{
 .ad l
 array of pieces; \fBsep = ""\fR splits into characters
 T}
 T{
 .ad l
-\fBjoin(arr, sep)\fR
+\fBtext.join(arr, sep)\fR
 T}	T{
 .ad l
 pieces joined with \fBsep\fR (elements converted to text)
 T}
 T{
 .ad l
-\fBtrim(s)\fR
+\fBtext.trim(s)\fR
 T}	T{
 .ad l
 strip leading and trailing whitespace
 T}
 T{
 .ad l
-\fBslice(s, start, length)\fR
+\fBtext.slice(s, start, length)\fR
 T}	T{
 .ad l
 part of a string, counted in characters (also works on lists); a negative \fBstart\fR counts from the end, and what lies outside is left out
 T}
 T{
 .ad l
-\fBrepeat(s, n)\fR
+\fBtext.repeat(s, n)\fR
 T}	T{
 .ad l
 the string \fBn\fR times (there is no \fB*\fR for strings)
 T}
 T{
 .ad l
-\fBord(s)\fR, \fBchr(n)\fR
+\fBtext.ord(s)\fR, \fBtext.chr(n)\fR
 T}	T{
 .ad l
 the code point of a one\-character string, and the character of a code point
@@ -5024,56 +5024,56 @@ T}	T{
 T}
 T{
 .ad l
-\fBstartsWith(s, p)\fR, \fBendsWith(s, p)\fR
+\fBtext.startsWith(s, p)\fR, \fBtext.endsWith(s, p)\fR
 T}	T{
 .ad l
 tests; \fBsub in s\fR asks whether \fBs\fR holds \fBsub\fR
 T}
 T{
 .ad l
-\fBreplace(s, old, new)\fR
+\fBtext.replace(s, old, new)\fR
 T}	T{
 .ad l
 replace every occurrence (\fBold\fR must not be empty)
 T}
 T{
 .ad l
-\fBupper(s)\fR, \fBlower(s)\fR
+\fBtext.upper(s)\fR, \fBtext.lower(s)\fR
 T}	T{
 .ad l
 ASCII case conversion
 T}
 T{
 .ad l
-\fBshellQuote(s)\fR
+\fBtext.shellQuote(s)\fR
 T}	T{
 .ad l
 \fBs\fR as one word that \fBsh\fR and dksh both read back unchanged
 T}
 T{
 .ad l
-\fBtoAscii(s, {mode, replacement})\fR
+\fBtext.toAscii(s, {mode, replacement})\fR
 T}	T{
 .ad l
 \fBs\fR as ASCII: \fB"translit"\fR (default) writes readable text (é to e, ß to ss, — to \-\-), \fB"escape"\fR keeps everything (\fB\eu{e9}\fR), \fB"drop"\fR, \fB"strict"\fR (an error with line and column)
 T}
 T{
 .ad l
-\fBfromAscii(s, {form, unknown})\fR
+\fBtext.fromAscii(s, {form, unknown})\fR
 T}	T{
 .ad l
 reads \fB\eu{e9}\fR, \fB\euXXXX\fR, \fB\eUXXXXXXXX\fR, \fB\exHH\fR and \fB\e\e\fR back; \fBform: "html"\fR reads \fB&eacute;\fR and \fB&#233;\fR
 T}
 T{
 .ad l
-\fBisAscii(s)\fR, \fBisUtf8(s)\fR
+\fBtext.isAscii(s)\fR, \fBtext.isUtf8(s)\fR
 T}	T{
 .ad l
 is every byte ASCII; is \fBs\fR valid UTF\-8
 T}
 T{
 .ad l
-\fBnonAscii(s)\fR
+\fBtext.nonAscii(s)\fR
 T}	T{
 .ad l
 the first character that is not ASCII as \fB{index, line, column, codepoint, char}\fR, or \fBnull\fR
@@ -5082,9 +5082,9 @@ T}
 .PP
 .RS 4
 .nf
-print("${split("a,b,c", ",")} ${join(["x", 1, true], "\-")} ${trim("  pad \en")}\en")
+print("${text.split("a,b,c", ",")} ${text.join(["x", 1, true], "\-")} ${text.trim("  pad \en")}\en")
 # ["a", "b", "c"] x\-1\-true pad
-print("${replace("a.b.c", ".", "/")} ${upper("MiXed")} ${shellQuote("it's a file")}\en")
+print("${text.replace("a.b.c", ".", "/")} ${text.upper("MiXed")} ${text.shellQuote("it's a file")}\en")
 # a/b/c MIXED 'it'\e''s a file'
 .fi
 .RE

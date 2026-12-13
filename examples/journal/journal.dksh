@@ -72,7 +72,7 @@ fn entry(j, cell) {
 		var text = ffi.read(data, n)
 		var at = indexOf(text, "=")
 		if (at < 0) { continue }
-		fields[slice(text, 0, at)] = slice(text, at + 1, len(text))
+		fields[std.text.slice(text, 0, at)] = std.text.slice(text, at + 1, len(text))
 	}
 	var when = 0.0
 	if (calls.realtime(j, cell) >= 0) { when = word(cell, 0) / 1000000.0 }

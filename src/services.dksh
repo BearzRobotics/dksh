@@ -6,15 +6,15 @@
 
 fn lines(text) {
 	var out = []
-	for (l in split(text, "\n")) {
-		var s = trim(l)
+	for (l in std.text.split(text, "\n")) {
+		var s = std.text.trim(l)
 		if (s != "") { push(out, s) }
 	}
 	return out
 }
 
 fn tail(path) {
-	var parts = split(path, "/")
+	var parts = std.text.split(path, "/")
 	return parts[len(parts) - 1]
 }
 
@@ -22,16 +22,16 @@ fn systemd() {
 	var units = json.parse(capture(systemctl list-units --type=service --all --no-pager --output=json).out)
 	var files = json.parse(capture(systemctl list-unit-files --type=service --no-pager --output=json).out)
 	var state = {}
-	for (f in files) { state[replace(f.unit_file, ".service", "")] = f.state }
+	for (f in files) { state[std.text.replace(f.unit_file, ".service", "")] = f.state }
 	var out = []
 	var seen = {}
 	for (u in units) {
-		var name = replace(u.unit, ".service", "")
+		var name = std.text.replace(u.unit, ".service", "")
 		seen[name] = true
 		push(out, {name: name, enabled: name in state ? state[name] == "enabled" : null, running: u.sub == "running", manager: "systemd"})
 	}
 	for (f in files) {
-		var name = replace(f.unit_file, ".service", "")
+		var name = std.text.replace(f.unit_file, ".service", "")
 		if (!(name in seen)) { push(out, {name: name, enabled: f.state == "enabled", running: false, manager: "systemd"}) }
 	}
 	return out
@@ -64,8 +64,8 @@ fn netbsd() {
 # macOS: `launchctl list` gives PID, status and label; a PID of "-" is a job that is not running.
 fn macos() {
 	var out = []
-	for (l in slice(lines(capture(launchctl list).out), 1)) {
-		var f = split(l, "\t")
+	for (l in std.text.slice(lines(capture(launchctl list).out), 1)) {
+		var f = std.text.split(l, "\t")
 		if (len(f) < 3) { continue }
 		push(out, {name: f[2], enabled: null, running: f[0] != "-", manager: "launchd"})
 	}

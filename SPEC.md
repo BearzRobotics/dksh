@@ -586,7 +586,7 @@ an error pointing at the offending part of the pattern.
 ```
 const kv = regex('^(?<key>\w+)\s*=\s*(?<value>.*)$', "m")
 
-for (line in split(readFile("/etc/dksh/settings"), "\n")) {
+for (line in text.split(readFile("/etc/dksh/settings"), "\n")) {
     var m = kv.match(line)
     if (m != null) {
         print("${m.key} -> ${m.value}")
@@ -751,7 +751,7 @@ Global:
 | Output and input | `print(...)`, `printErr(...)`, `write(...)`, `input(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `insert(arr, i, v)`, `remove(arr or map, i or key)`, `indexOf(v, x)`, `keys(map)`, `values(map)`, `map(arr, fn)`, `collect(seq)`; `where(arr, f)`, `sortBy(arr, ...)`, `groupBy`, `uniq` and the other item stages also work as functions with the list first (the stage `|>` form is the same call) |
-| Strings | `slice(s, start, length)`, `repeat(s, n)`, `ord(s)`, `chr(n)`, `chars(s)`, `split(s, sep)`, `join(arr, sep)`, `trim(s)`, `startsWith(s, p)`, `endsWith(s, p)`, `replace(s, old, new)`, `upper(s)`, `lower(s)`, `shellQuote(s)`, `regex(pattern, flags)` (5.12), `width(s)`, `toAscii(s, options)`, `fromAscii(s, options)`, `isAscii(s)`, `isUtf8(s)`, `nonAscii(s)` |
+| Strings | `text.slice(s, start, length)`, `text.repeat(s, n)`, `text.ord(s)`, `text.chr(n)`, `text.chars(s)`, `text.split(s, sep)`, `text.join(arr, sep)`, `text.trim(s)`, `text.startsWith(s, p)`, `text.endsWith(s, p)`, `text.replace(s, old, new)`, `text.upper(s)`, `text.lower(s)`, `text.shellQuote(s)`, `regex(pattern, flags)` (5.12), `text.width(s)`, `text.toAscii(s, options)`, `text.fromAscii(s, options)`, `text.isAscii(s)`, `text.isUtf8(s)`, `text.nonAscii(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `isLink(p)`, `path.type(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `glob(pattern)`, `cwd()` |
 | Control | `assert(cond, message = null)`, `breakpoint()`, `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `retry(times, fn, options = {})`, `waitFor(fn, seconds, interval = 0.5)`, `timeout(seconds, fn)`, `pipeStatus()`, `status(cmd)`, `capture(cmd)` |
 

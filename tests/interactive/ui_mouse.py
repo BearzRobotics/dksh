@@ -77,7 +77,7 @@ term.screen(fn() {
     }
 })
 for (e in seen) {
-    print(type(e) == "map" ? "${e.type} ${e.action} ${e.button} ${e.x},${e.y} [${join(e.mods, "+")}]\\n" : "key ${e}\\n")
+    print(type(e) == "map" ? "${e.type} ${e.action} ${e.button} ${e.x},${e.y} [${text.join(e.mods, "+")}]\\n" : "key ${e}\\n")
 }
 '''
     t = start(events % "true")
@@ -288,7 +288,7 @@ term.screen(fn() {
         check(label + ": a click on No", "answer false" in t.screen.text() and back(t), state(t))
         t.close()
 
-        view = 'ui.view(join(map(split(trim($(seq 100)), "\\n"), n => "line ${n}"), "\\n"), {title: "Log"})\nprint("done")'
+        view = 'ui.view(text.join(map(text.split(text.trim($(seq 100)), "\\n"), n => "line ${n}"), "\\n"), {title: "Log"})\nprint("done")'
         t = start(view, **env)
         t.expect("line 1")
         top = re.search(r"\bline 1\b", t.screen.text()) is not None
@@ -339,7 +339,7 @@ ui.run({canvas: c, hover: %s,
         if (e.action == "wheel-down") { return {quit: "wheel"} }
     },
     key: fn(k) { if (k == "q") { return "quit" } }})
-print("${join(log, " ")} moves ${moves}\\n")
+print("${text.join(log, " ")} moves ${moves}\\n")
 '''
     t = start(app % "true")
     t.expect("moves 0")
@@ -403,7 +403,7 @@ ui.run({canvas: c, fps: 20, animations: [a, once],
 var a = ui.animation(["x", "y", "z"], {fps: 2})
 var seen = []
 for (i in 0..8) { push(seen, ui.frameOf(a)); ui.advance(a, 0.25) }
-print("${join(seen, "")}\\n")
+print("${text.join(seen, "")}\\n")
 var b = ui.animation(["x", "y"], {fps: 1, loop: false})
 ui.advance(b, 10)
 print("${ui.frameOf(b)} ${b.done}\\n")

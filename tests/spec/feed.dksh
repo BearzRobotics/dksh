@@ -64,7 +64,7 @@ try { $missing |> rm 2> /dev/null } catch (e: CommandError) { print("rm status $
 print("${names()}\n")
 
 # Output of the command becomes items again.
-$k |> wc -c |> map(s => split(trim(s), " ")[0])
+$k |> wc -c |> map(s => text.split(text.trim(s), " ")[0])
 $k |> command cat
 print("\n")
 # Text is fed as lines.

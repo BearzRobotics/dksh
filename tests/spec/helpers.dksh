@@ -1,6 +1,6 @@
-print("${shellQuote("it's a file")} ${shellQuote("plain-1.txt")} ${shellQuote("")} ${shellQuote("a b")} ${shellQuote('$x;rm')}\n")
+print("${text.shellQuote("it's a file")} ${text.shellQuote("plain-1.txt")} ${text.shellQuote("")} ${text.shellQuote("a b")} ${text.shellQuote('$x;rm')}\n")
 const tricky = "tricky 'name' \$HOME"
-var q = shellQuote(tricky)
+var q = text.shellQuote(tricky)
 print("${$(sh -c "printf '%s' ${q}") == tricky}\n")
 var t = time.measure(fn() { sleep(0.05) })
 print("${t >= 0.05} ${t < 1.0} ${time.now().unix > 1700000000} ${type(time.now())}\n")

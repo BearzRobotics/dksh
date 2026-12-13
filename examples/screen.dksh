@@ -16,9 +16,9 @@ fn squares() {
 		for (x in 0..32) {
 			push(row, ((x / 8) + (y / 8)) % 2 < 1 ? "~  " : "  ~")
 		}
-		push(rows, join(row, ""))
+		push(rows, text.join(row, ""))
 	}
-	return join(rows, "")
+	return text.join(rows, "")
 }
 
 fn picture() {

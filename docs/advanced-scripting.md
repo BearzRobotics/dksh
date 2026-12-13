@@ -83,10 +83,10 @@ class Tally {
 	var skipped = 0
 
 	fn add(line) {
-		var words = split(line, " ")
+		var words = text.split(line, " ")
 		if (len(words) < 3) { error("not a log line: ${line}") }
 		var level = words[1]
-		var message = join(words[2..], " ")
+		var message = text.join(words[2..], " ")
 		self.levels[level] = (self.levels[level] orelse 0) + 1
 		if (level == "ERROR") {
 			self.errors[message] = (self.errors[message] orelse 0) + 1
@@ -636,12 +636,12 @@ two.log
 
 ```dksh run
 var line = "  alpha, beta ,gamma  "
-var parts = split(trim(line), ",")
+var parts = text.split(text.trim(line), ",")
 print("${parts}\n")
-print("${join(map(parts, p => trim(p)), "|")}\n")
-print("${upper("abc")} ${lower("ABC")} ${len("héllo")}\n")
-print("${replace("a-b-c", "-", "+")}\n")
-print("${"st" in "haystack"} ${startsWith("haystack", "hay")} ${endsWith("haystack", "ack")}\n")
+print("${text.join(map(parts, p => text.trim(p)), "|")}\n")
+print("${text.upper("abc")} ${text.lower("ABC")} ${len("héllo")}\n")
+print("${text.replace("a-b-c", "-", "+")}\n")
+print("${"st" in "haystack"} ${text.startsWith("haystack", "hay")} ${text.endsWith("haystack", "ack")}\n")
 print("${"haystack"[3..6]}\n")
 print("${indexOf("haystack", "st")}\n")
 ```
@@ -683,17 +683,17 @@ exponential time on any input.
 
 ### Save text as ASCII
 
-`toAscii(text)` writes readable ASCII: accents lose their marks, and the
+`text.toAscii(s)` writes readable ASCII: accents lose their marks, and the
 punctuation and signs people paste into a text have plain forms. `isAscii`
 asks first, and `nonAscii` says where the first other character is.
 
 ```dksh run
 var title = "Café — “naïve” €5 ½ ß"
-print("${toAscii(title)}\n")
-print("${isAscii(title)} ${isAscii(toAscii(title))}\n")
-var at = nonAscii(title)
+print("${text.toAscii(title)}\n")
+print("${text.isAscii(title)} ${text.isAscii(text.toAscii(title))}\n")
+var at = text.nonAscii(title)
 print("first non-ASCII character: line ${at.line} column ${at.column} is ${at.char}\n")
-print("${toAscii("日本 😀")} ${toAscii("日本 😀", {replacement: "_"})} ${toAscii("é1日2", {mode: "drop"})}\n")
+print("${text.toAscii("日本 😀")} ${text.toAscii("日本 😀", {replacement: "_"})} ${text.toAscii("é1日2", {mode: "drop"})}\n")
 ```
 
 ```output
@@ -710,10 +710,10 @@ removes what is not ASCII, and `"strict"` is an error that names the
 character, its line and its column.
 
 ```dksh run
-var text = "Zoë wrote: C:\\temp \u{2014} “ok”"
-var safe = toAscii(text, {mode: "escape"})
+var msg = "Zoë wrote: C:\\temp \u{2014} “ok”"
+var safe = text.toAscii(msg, {mode: "escape"})
 print("${safe}\n")
-print("${isAscii(safe)} ${fromAscii(safe) == text}\n")
+print("${text.isAscii(safe)} ${text.fromAscii(safe) == msg}\n")
 ```
 
 ```output
@@ -725,9 +725,9 @@ To save a file, convert the text first. For the output of a program, each
 line goes through `map`:
 
 ```dksh
-writeFile("notes-ascii.txt", toAscii(readFile("notes.txt")))
+writeFile("notes-ascii.txt", text.toAscii(readFile("notes.txt")))
 var lines = @(cat notes.txt)       # the lines of a program's output
-var clean = map(lines, toAscii)
+var clean = map(lines, text.toAscii)
 ```
 
 `fromAscii` also reads HTML entities when asked (`{form: "html"}`, or `"both"`),
@@ -998,7 +998,7 @@ if (len(opts.args) == 0) {
 for (name in opts.args) {
 	for (i in 0..opts.times) {
 		var line = "hello $name"
-		print("${opts.shout ? upper(line) : line}\n")
+		print("${opts.shout ? text.upper(line) : line}\n")
 	}
 }
 ```
@@ -1090,7 +1090,7 @@ names. `source file` runs a file in the current scope, so its functions and
 variables become yours.
 
 ```dksh file=tools.dksh
-pub fn shout(text) { return upper(text) + "!" }
+pub fn shout(s) { return text.upper(s) + "!" }
 fn hidden() { return 1 }
 var visible_after_source = "from tools"
 ```
@@ -1296,7 +1296,7 @@ A bare name (`import "util" as u`) is searched in `$XDG_DATA_HOME/dksh/lib`
 a user or a machine. The file may be `util`, `util.dksh` or `util/main.dksh`.
 
 ```dksh file=data/dksh/lib/util.dksh
-pub fn shout(s) { return upper(s) + "!" }
+pub fn shout(s) { return text.upper(s) + "!" }
 ```
 
 ```dksh run
@@ -1682,7 +1682,7 @@ structure on lines:
 ```dksh run
 fn requests(file) {
 	for (line in readLines(file)) {
-		var [ip, method, url, code] = split(line, " ")
+		var [ip, method, url, code] = text.split(line, " ")
 		yield {ip: ip, method: method, url: url, code: int(code)}
 	}
 }
@@ -1875,9 +1875,9 @@ CSV that also says what the columns are, so numbers come back as numbers:
 
 ```dksh run
 var rows = [{id: 1, name: "ann", score: 9.5}, {id: 2, name: "bob", score: null}]
-var text = rows |> to("zsv")
-print("${text}\n")
-var back = text |> from("zsv")
+var zdoc = rows |> to("zsv")
+print("${zdoc}\n")
+var back = zdoc |> from("zsv")
 print("${back}\n")
 print("${type(back[0].score)} ${type(back[0].id)}\n")
 ```
@@ -2645,8 +2645,8 @@ thousands of items. For very many, push the parts onto a list and `join`:
 ```dksh run
 var parts = []
 for (i in 0..50000) { push(parts, "line ${i}") }
-var text = join(parts, "\n")
-print("${len(parts)} ${len(text)}\n")
+var joined = text.join(parts, "\n")
+print("${len(parts)} ${len(joined)}\n")
 ```
 
 ```output
@@ -2753,7 +2753,7 @@ const opts = cli.parse({dry: {short: "n", default: false, type: "bool", help: "o
 
 fn doit(...cmd) {
 	if (opts.dry) {
-		print("would run: ${join(cmd, " ")}\n")
+		print("would run: ${text.join(cmd, " ")}\n")
 		return
 	}
 	command @cmd

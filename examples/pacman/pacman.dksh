@@ -62,7 +62,7 @@ fn loadHigh() {
 	var file = scoreFile()
 	if (!isFile(file)) { return 0 }
 	try {
-		return int(trim(readFile(file)))
+		return int(text.trim(readFile(file)))
 	} catch (e) {
 		return 0
 	}
@@ -83,14 +83,14 @@ fn saveHigh(score) {
 fn describe(g, high) {
 	var lines = rules.rows(g)
 	push(lines, rules.summary(g) + "  best ${high}")
-	return join(lines, "\n")
+	return text.join(lines, "\n")
 }
 
 # One key of --keys or of the text mode, as an action of the rules.
 const KEYS = {a: "left", h: "left", d: "right", l: "right", w: "up", k: "up", s: "down", j: "down", ".": "tick", _: "tick", " ": "tick"}
 
 fn playKeys(g, keys) {
-	for (ch in chars(keys)) {
+	for (ch in text.chars(keys)) {
 		if (g.over) { break }
 		var action = KEYS[ch]
 		if (action != null) { rules.act(g, action) }
@@ -235,7 +235,7 @@ fn makePicture(id) {
 			push(parts, octal(c[3]))
 		}
 	}
-	var escapes = join(parts, "")
+	var escapes = text.join(parts, "")
 	return $(printf $escapes)
 }
 
@@ -352,7 +352,7 @@ fn drawActors(c, g, f) {
 fn lives(g) {
 	var out = []
 	for (i in 0..g.lives) { push(out, "@") }
-	return join(out, " ")
+	return text.join(out, " ")
 }
 
 fn drawStats(c, g, high) {
@@ -371,7 +371,7 @@ fn drawStats(c, g, high) {
 	} else {
 		line = g.mode
 	}
-	ui.put(c, "stats", BOARD_X + (W * 2 + 2 - width(line)) / 2, STATUS_ROW, line, {dim: true})
+	ui.put(c, "stats", BOARD_X + (W * 2 + 2 - text.width(line)) / 2, STATUS_ROW, line, {dim: true})
 }
 
 # Everything that stays: frames, titles, the keys.
@@ -398,7 +398,7 @@ fn message(c, lines) {
 	ui.fill(c, "popup", " ", {}, rect)
 	ui.frame(c, "popup", rect)
 	for (i in 0..len(lines)) {
-		ui.put(c, "popup", rect.x + 1 + (inner - width(lines[i])) / 2, rect.y + 1 + i, lines[i])
+		ui.put(c, "popup", rect.x + 1 + (inner - text.width(lines[i])) / 2, rect.y + 1 + i, lines[i])
 	}
 }
 
@@ -468,7 +468,7 @@ fn play() {
 		ui.clearLayer(c, "small")
 		if (small) {
 			ui.fill(c, "small", " ")
-			ui.put(c, "small", 0, 0, join(ui.wrap("Pacman needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
+			ui.put(c, "small", 0, 0, text.join(ui.wrap("Pacman needs ${MIN_COLUMNS} by ${MIN_ROWS}; this is ${term.size().columns} by ${term.size().rows}. q or Esc quits.", term.size().columns), "\n"))
 			return
 		}
 		if (full) {

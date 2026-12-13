@@ -1,3 +1,4 @@
 # Functions that moved into groups say where they went.
 print("${baseName("/a/b")}\n")
 print("${jsonParse("1")} ${now()}\n")
+print("${split("a,b", ",")}\n")

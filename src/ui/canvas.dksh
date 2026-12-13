@@ -22,7 +22,7 @@ fn uiFrame(canvas, layer, rect, title = "", style = {}) {
 	ui.put(canvas, layer, x + inner + 1, last, "┘", style)
 	var shown = ui.plain(str(title), false)
 	if (shown != "" && inner >= 4) {
-		while (width(shown) > inner - 3) { shown = shown[0..len(shown) - 1] }
+		while (text.width(shown) > inner - 3) { shown = shown[0..len(shown) - 1] }
 		ui.put(canvas, layer, x + 2, y, " ${shown} ", style)
 	}
 }

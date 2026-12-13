@@ -28,7 +28,7 @@ pub fn open(wadArg, mapArg, width, at) {
 	openArgs = [wadArg, mapArg, width, at]
 	menuOn = false
 	var w = wad.open(wad.locate(wadArg))
-	mapName = mapArg != "" ? upper(mapArg) : wad.maps(w)[0]
+	mapName = mapArg != "" ? std.text.upper(mapArg) : wad.maps(w)[0]
 	var L = level.load(w, mapName)
 	T = tex.load(w)
 	buf = render.setup(L, T, width)
@@ -48,7 +48,7 @@ pub fn open(wadArg, mapArg, width, at) {
 	g.sprites = list
 	render.setSprites(list)
 	if (at != "") {
-		var p = split(at, ",")
+		var p = std.text.split(at, ",")
 		g.x = float(p[0])
 		g.y = float(p[1])
 		g.angle = float(p[2]) * math.pi / 180.0
@@ -65,7 +65,7 @@ fn number(value, xRight, y) {
 	var text = str(math.max(0, value))
 	var x = xRight
 	for (k in 0..len(text)) {
-		var p = pics("STTNUM${slice(text, len(text) - 1 - k, 1)}")
+		var p = pics("STTNUM${std.text.slice(text, len(text) - 1 - k, 1)}")
 		x -= p.w
 		render.drawPatch(p, x, y, render.size()[1])
 	}
@@ -137,9 +137,9 @@ fn drawText(text, x, y) {
 	var h = render.size()[1]
 	var at = x
 	for (i in 0..len(text)) {
-		var c = slice(text, i, 1)
+		var c = std.text.slice(text, i, 1)
 		var n = 0
-		for (j in 0..len(FONT)) { if (slice(FONT, j, 1) == c) { n = 33 + j } }
+		for (j in 0..len(FONT)) { if (std.text.slice(FONT, j, 1) == c) { n = 33 + j } }
 		if (n == 0) {
 			at += 4
 		} else {

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased (0.13.0)
+
+### Changed
+
+- **The `text` group.** The functions that work on strings moved into a new group: `text.split`, `text.join`,
+  `text.trim`, `text.slice`, `text.repeat`, `text.ord`, `text.chr`, `text.startsWith`, `text.endsWith`,
+  `text.replace`, `text.upper`, `text.lower`, `text.shellQuote`, `text.chars`, `text.width`, `text.toAscii`,
+  `text.fromAscii`, `text.isAscii`, `text.isUtf8` and `text.nonAscii`. The old bare names are gone and say where
+  they went (``error: `split` is now `text.split` ``). `text` is a name scripts often use for a variable: a
+  variable of that name hides the group (warned at the top of a file), and `std.text.split(...)` still reaches it.
+  The stage `|> join(other, .key)` is not the function and keeps its name.
+- **`dksh fmt --migrate FILE...`** rewrites a script's calls to the new names (`--check` and `--diff` work with it).
+  It uses the same analysis as `dksh -n`, so a variable that is called `split` is left alone, and a call is written
+  `std.text.split` where a variable named `text` would hide the group.
+
 ## 0.12.0
 
 - **dksh runs on FreeBSD, NetBSD, OpenBSD and macOS** (Intel and Apple silicon), as well as Linux. Build with

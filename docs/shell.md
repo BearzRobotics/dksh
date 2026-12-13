@@ -1869,13 +1869,13 @@ When the terminal hangs up, dksh sends SIGHUP to its jobs and exits.
 # /etc/dksh/profile.dksh
 fn completePath(path) {
 	var dirs = []
-	for (d in split(path, ":")) {
+	for (d in text.split(path, ":")) {
 		if (d != "") { push(dirs, d) }
 	}
 	for (d in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]) {
 		if (!(d in dirs)) { push(dirs, d) }
 	}
-	return join(dirs, ":")
+	return text.join(dirs, ":")
 }
 env.PATH = completePath(env.PATH orelse "")
 umask 022
@@ -1966,8 +1966,8 @@ Most of what zsh and bash share is in [Coming from bash](#coming-from-bash). Wha
 | `typeset x=5, local x=5` | `var x = 5 (inside a function it is local)` |
 | `typeset -A m; m[k]=v` | `var m = {k: v}` |
 | `${(f)$(cmd)}` | `@(cmd), the lines of the output` |
-| `${(s:,:)s}` | `s.split(",") is split(s, ",")` |
-| `$path (an array)` | `env.PATH is one string: split(env.PATH, ":")` |
+| `${(s:,:)s}` | `s.split(",") is text.split(s, ",")` |
+| `$path (an array)` | `env.PATH is one string: text.split(env.PATH, ":")` |
 | `*(.), *(/) glob qualifiers` | `glob("*") and then isFile(f), isDir(f), or path.type(f)` |
 | `**/*.zig` | `glob does not recurse: @(find . -name '*.zig')` |
 | `PROMPT, RPROMPT` | `fn prompt() in dkshrc.dksh returns the prompt` |
@@ -1995,11 +1995,11 @@ Like fish, dksh never splits a variable on spaces, and has syntax highlighting a
 | `cmd1; and cmd2` | `cmd1 && cmd2` |
 | `cmd1; or cmd2` | `cmd1 \|\| cmd2` |
 | `for i in (seq 3)` | `for (i in 1..4) { ... }, the end is not included` |
-| `string upper $s` | `upper(s)` |
-| `string split , $s` | `split(s, ",")` |
+| `string upper $s` | `text.upper(s)` |
+| `string split , $s` | `text.split(s, ",")` |
 | `string match -r '^a' $s` | `s =~ '^a'` |
 | `math 1 + 2` | `1 + 2, in an expression` |
-| `$PATH (a list)` | `env.PATH is one string: split(env.PATH, ":")` |
+| `$PATH (a list)` | `env.PATH is one string: text.split(env.PATH, ":")` |
 | `set -U (universal variables)` | `none: put the setting in dkshrc.dksh, or in dksh config` |
 | `fish_prompt` | `fn prompt()` |
 
@@ -2027,14 +2027,14 @@ Like nushell and PowerShell, dksh passes records between stages and prints a tab
 | `$"hello ($name)"` | `"hello ${name}"` |
 | `if $x > 1 { } else { }` | `if (x > 1) { } else { }` |
 | `def f [a] { }` | `fn f(a) { }` |
-| `str upcase` | `upper(s)` |
+| `str upcase` | `text.upper(s)` |
 | `into int` | `int(s)` |
 | `Get-ChildItem \| Where-Object` | `ls \|> where(...)` |
 | `Select-Object, Sort-Object` | `select, sortBy` |
 | `ForEach-Object { $_ }` | `map(x => x)` |
 | `$env:HOME` | `env.HOME` |
 
-In the stages, `.field` means a field of the current item. Strings have no methods: `upper(s)`, not `s.to_upper()`. Errors are caught with `try` and `catch (e)`.
+In the stages, `.field` means a field of the current item. Strings have no methods: `text.upper(s)`, not `s.to_upper()`. Errors are caught with `try` and `catch (e)`.
 
 ## Coming from Python
 
@@ -2072,7 +2072,7 @@ not.
 | `out = subprocess.check_output(...)` | `var out = $(ls -l)` |
 | `# comment` | `# comment` (`//` is not a comment) |
 | `"x" * 3`, `2 ** 3` | not supported |
-| `s.upper()` | `upper(s)`: strings have no methods; functions take them |
+| `s.upper()` | `text.upper(s)`: strings have no methods; functions take them |
 | `is None` | `== null` |
 
 What is new to a Python programmer:

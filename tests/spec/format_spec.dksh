@@ -8,7 +8,7 @@ print("${n:.1f}|${pi:8}|${-pi:08}|${pi:+}|${2.0:6}|\n")
 print("[${"str":5}][${"left":-8}][${"truncate":.3}][${65:c}][${"z":3c}]\n")
 print("[${true:6}][${null:-6}][${[1, 2]:8}][${"ok":s}]\n")
 # Width counts terminal columns, as width() does.
-for (name in ["ab", "né", "日本", "e\u{301}"]) { print("[${name:-5}] ${width(name)}\n") }
+for (name in ["ab", "né", "日本", "e\u{301}"]) { print("[${name:-5}] ${text.width(name)}\n") }
 # The expression keeps its own colons.
 var m = {"a": 1, "b": 2}
 print("${n > 0 ? n : 0:05}|${ {"k": 3}.k:3}|${"x:y":5}|${m["a"]:02}|${switch (n) { 42 => "yes", else => "no" }:4}\n")
@@ -21,12 +21,12 @@ print("${n}\n")
 fn bad(f) {
 	try { print("${f()}\n") } catch (e) { print("${e.message}\n") }
 }
-var text = "t"
+var doc = "t"
 var half = 0.5
-bad(fn() { return "${text:d}" })
+bad(fn() { return "${doc:d}" })
 bad(fn() { return "${half:x}" })
 bad(fn() { return "${n:.2}" })
-bad(fn() { return "${text:05}" })
-bad(fn() { return "${text:.2f}" })
+bad(fn() { return "${doc:05}" })
+bad(fn() { return "${doc:.2f}" })
 bad(fn() { return "${-1:c}" })
 bad(fn() { return "${"two":c}" })
