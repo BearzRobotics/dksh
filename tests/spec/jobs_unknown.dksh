@@ -1,0 +1,6 @@
+# a job number that is not there is an error, with or without other jobs
+try { wait %9 } catch (e) { print(e.message, "\n") }
+try { fg %2 } catch (e) { print(e.message, "\n") }
+sleep 0.3 &
+try { wait %9 } catch (e) { print(e.message, "\n") }
+wait

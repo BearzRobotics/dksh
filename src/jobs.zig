@@ -379,8 +379,8 @@ pub fn reapAndReport() void {
 }
 
 fn parseSpec(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!?*Job {
-    if (table.items.len == 0) return null;
-    const s = spec orelse return table.items[table.items.len - 1];
+    if (spec == null) return if (table.items.len == 0) null else table.items[table.items.len - 1];
+    const s = spec.?;
     const num_text = if (s.len > 0 and s[0] == '%') s[1..] else s;
     const n = std.fmt.parseInt(u32, num_text, 10) catch return ip.raise(span, "invalid job spec: {s}", .{s});
     for (table.items) |j| if (j.id == n) return j;
