@@ -2679,6 +2679,15 @@ pub const Parser = struct {
         }
         if (p.peekc() == '-') {
             p.pos += 1;
+            // The smallest int has no positive twin to negate: `-9223372036854775808` is one literal.
+            const min_text = "9223372036854775808";
+            if (std.mem.startsWith(u8, p.src[p.pos..], min_text)) {
+                const after = p.at(min_text.len);
+                if (!(std.ascii.isAlphanumeric(after) or after == '_' or after == '.')) {
+                    p.pos += min_text.len;
+                    return p.newExpr(start, .{ .int = std.math.minInt(i64) });
+                }
+            }
             const e = try p.parseUnary();
             switch (e.kind) {
                 .int => |v| return p.newExpr(start, .{ .int = -%v }),
