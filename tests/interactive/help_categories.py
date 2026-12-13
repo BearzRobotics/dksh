@@ -14,7 +14,8 @@ def check(name, cond, detail=""):
 
 home = os.path.realpath(tempfile.mkdtemp())
 base = {"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",
-        "XDG_DATA_HOME": home + "/d", "XDG_DATA_DIRS": home + "/nodata", "PATH": "/usr/bin:/bin", "TERM": "xterm-256color"}
+        "XDG_DATA_HOME": home + "/d", "XDG_DATA_DIRS": home + "/nodata", "PATH": "/usr/bin:/bin", "TERM": "xterm-256color",
+        "PS1": "\\W > "}  # short: a CI host name is long enough to wrap the line
 
 def session(extra=None, cols=100):
     env = dict(base); env.update(extra or {})

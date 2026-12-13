@@ -512,7 +512,8 @@ t.close()
 # -------------------------------------------------------------------- widgets
 
 t = start('var i = ui.menu(["apple", "banana", "cherry"], {title: "Fruit"})\nprint("chose ${i}\\n")')
-check("menu is drawn", t.expect("Fruit") and "banana" in t.screen.text(), state(t))
+# The title is drawn before the items, and a slow machine can be between the two: wait for each.
+check("menu is drawn", t.expect("Fruit", 20) and t.expect("banana", 20) and t.expect("cherry", 20), state(t))
 t.send("\x1b[B\x1b[B\x1b[B\x1b[A\r")
 t.wait()
 check("menu returns the chosen index", "chose 1" in t.screen.text() and restored(t), state(t))
