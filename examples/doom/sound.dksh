@@ -34,7 +34,7 @@ pub fn stop() {
 }
 
 # The WAV file for a sound ("DSPISTOL"), made on first use; null when the WAD has none.
-pub fn file(name) {
+pub fn wav(name) {
 	if (name in made) { return made[name] }
 	made[name] = null
 	if (!wad.has(w, name)) { return null }
@@ -52,7 +52,7 @@ pub fn file(name) {
 
 pub fn play(name) {
 	if (dir == "") { return }
-	var target = file(name)
+	var target = wav(name)
 	if (target == null) { return }
 	var quiet = player == "aplay" ? "-q" : ""
 	sh -c "${player} ${quiet} '${target}' > /dev/null 2>&1 &"

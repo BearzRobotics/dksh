@@ -1,0 +1,322 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# registry: read Windows registry hive files (SYSTEM, SOFTWARE, SAM, SECURITY, NTUSER.DAT, BCD), read only.
+#
+#   import "registry" as registry
+#   var h = registry.open("/mnt/windows/Windows/System32/config/SOFTWARE")
+#   var k = registry.key(h, "Microsoft\\Windows NT\\CurrentVersion")
+#   print("${k.written} ${registry.get(h, "Microsoft\\Windows NT\\CurrentVersion", "ProductName")}\n")
+#
+# A hive is one file, read whole: the "regf" format, with its keys, values and big data. Key names are case
+# insensitive, as in Windows; a path is keys joined by a backslash (or a slash). `registry.open` gives a handle
+# (a record to pass back to the other functions). Nothing is written. A shipped module (share/dksh/lib/registry.dksh).
+
+const TYPES = ["REG_NONE", "REG_SZ", "REG_EXPAND_SZ", "REG_BINARY", "REG_DWORD", "REG_DWORD_BIG_ENDIAN", "REG_LINK", "REG_MULTI_SZ", "REG_RESOURCE_LIST", "REG_FULL_RESOURCE_DESCRIPTOR", "REG_RESOURCE_REQUIREMENTS_LIST", "REG_QWORD"]
+const BASE = 4096
+const MAX_SUBKEYS = 1000000
+const MAX_VALUES = 100000
+const MAX_DATA = 134217728
+
+fn u32(h, at) { return bytes.unpack("<I", h.data, at)[0] }
+fn u16(h, at) { return bytes.unpack("<H", h.data, at)[0] }
+
+fn bad(h, why) { error("registry: ${h.path}: ${why}") }
+
+# The position of the cell at `offset` (relative to the first bin), checked to be inside the hive and allocated.
+fn cell(h, offset, what) {
+	var at = BASE + offset
+	if (offset < 0 || at + 8 > bytes.len(h.data)) { bad(h, "${what} at ${offset} is outside the hive") }
+	var size = bytes.unpack("<i", h.data, at)[0]
+	if (size > 0) { bad(h, "${what} at ${offset} is a free cell") }
+	if (size == 0 || at - size > bytes.len(h.data)) { bad(h, "${what} at ${offset} has a bad size") }
+	return at
+}
+
+# Windows-1252 enough: a byte over 127 is the character of that code point.
+fn latin1(s) {
+	if (text.isAscii(s)) { return s }
+	var out = ""
+	for (b in bytes.toInts(s)) { out += text.chr(b) }
+	return out
+}
+
+# UTF-16 little-endian bytes as text.
+fn wide(s) {
+	var count = bytes.len(s) - bytes.len(s) % 2
+	if (count == 0) { return "" }
+	var u = bytes.unpack("<${count / 2}H", s)
+	var out = ""
+	var i = 0
+	while (i < len(u)) {
+		var c = u[i]
+		if (c >= 55296 && c < 56320 && i + 1 < len(u) && u[i + 1] >= 56320 && u[i + 1] < 57344) {
+			c = 65536 + (c - 55296) * 1024 + (u[i + 1] - 56320)
+			i += 1
+		} else if (c >= 55296 && c < 57344) {
+			c = 65533
+		}
+		out += text.chr(c)
+		i += 1
+	}
+	return out
+}
+
+fn stripZeros(s) {
+	var n = len(s)
+	while (n > 0 && text.slice(s, n - 1, n) == "\u{0}") { n -= 1 }
+	return text.slice(s, 0, n)
+}
+
+fn filetime(t) {
+	if (t <= 0) { return null }
+	var unix = t / 10000000 - 11644473600
+	if (unix < -62135596800 || unix > 253402300799) { return null }
+	return time.at(unix)
+}
+
+# Open a hive file. The handle is a record to give to the other functions.
+pub fn open(filename) {
+	if (!isFile(filename)) { error("registry.open: ${filename} is not a file") }
+	var data = file.read(filename)
+	if (bytes.len(data) < 4096 + 32 || bytes.slice(data, 0, 4) != "regf") { error("registry.open: ${filename} is not a registry hive (no regf header)") }
+	var h = {path: filename, data: data, root: 0, seen: 0}
+	h.root = bytes.unpack("<I", data, 36)[0]
+	var at = cell(h, h.root, "the root key")
+	if (bytes.slice(data, at + 4, 2) != "nk") { bad(h, "the root cell is not a key") }
+	return h
+}
+
+# The offsets of the subkeys listed by the cell at `offset`: lf, lh and li lists, and ri lists of lists.
+fn subkeyOffsets(h, offset, out, depth) {
+	if (depth > 4) { bad(h, "subkey lists nested too deeply") }
+	var at = cell(h, offset, "a subkey list")
+	var sig = bytes.slice(h.data, at + 4, 2)
+	var count = u16(h, at + 6)
+	if (at + 8 + count * 8 > bytes.len(h.data) + 8) { bad(h, "a subkey list outside the hive") }
+	if (sig == "lf" || sig == "lh") {
+		for (i in 0..count) { list.push(out, u32(h, at + 8 + i * 8)) }
+	} else if (sig == "li") {
+		for (i in 0..count) { list.push(out, u32(h, at + 8 + i * 4)) }
+	} else if (sig == "ri") {
+		for (i in 0..count) { subkeyOffsets(h, u32(h, at + 8 + i * 4), out, depth + 1) }
+	} else {
+		bad(h, "a subkey list that is not lf, lh, li or ri")
+	}
+	if (len(out) > MAX_SUBKEYS) { bad(h, "more than ${MAX_SUBKEYS} subkeys") }
+}
+
+# A key node: its name, when it was written, and where its lists are.
+fn node(h, offset) {
+	var at = cell(h, offset, "a key")
+	var d = at + 4
+	if (bytes.slice(h.data, d, 2) != "nk") { bad(h, "the cell at ${offset} is not a key") }
+	var flags = u16(h, d + 2)
+	var nameLength = u16(h, d + 72)
+	if (d + 76 + nameLength > bytes.len(h.data)) { bad(h, "a key name outside the hive") }
+	var raw = bytes.slice(h.data, d + 76, nameLength)
+	return {
+		offset: offset,
+		name: (flags & 32) != 0 ? latin1(raw) : wide(raw),
+		written: filetime(bytes.unpack("<Q", h.data, d + 4)[0]),
+		subkeys: u32(h, d + 20),
+		subkeyList: u32(h, d + 28),
+		values: u32(h, d + 36),
+		valueList: u32(h, d + 40)
+	}
+}
+
+fn children(h, n) {
+	var out = []
+	if (n.subkeys == 0 || n.subkeyList == 4294967295) { return out }
+	subkeyOffsets(h, n.subkeyList, out, 0)
+	return out
+}
+
+# The key node at `path` (from the root of the hive), or null.
+fn find(h, keyPath) {
+	var n = node(h, h.root)
+	var parts = text.split(text.replace(keyPath, "/", "\\"), "\\")
+	for (part in parts) {
+		if (part == "") { continue }
+		var want = text.lower(part)
+		var next = null
+		for (o in children(h, n)) {
+			var c = node(h, o)
+			if (text.lower(c.name) == want) {
+				next = c
+				break
+			}
+		}
+		if (next == null) { return null }
+		n = next
+	}
+	return n
+}
+
+# The bytes of a value's data, from the inline field, a cell, or the segments of big data.
+fn dataBytes(h, size, field) {
+	if (size > MAX_DATA) { bad(h, "a value of ${size} bytes") }
+	if (size == 0) { return "" }
+	var at = cell(h, field, "value data")
+	if (bytes.slice(h.data, at + 4, 2) == "db" && size > 16344) {
+		var segments = u16(h, at + 6)
+		var listAt = cell(h, u32(h, at + 8), "the segment list")
+		var out = ""
+		for (i in 0..segments) {
+			var segment = cell(h, u32(h, listAt + 4 + i * 4), "a data segment")
+			var take = math.min(16344, size - bytes.len(out))
+			if (take <= 0) { break }
+			out += bytes.slice(h.data, segment + 4, take)
+		}
+		return out
+	}
+	if (at + 4 + size > bytes.len(h.data)) { bad(h, "value data outside the hive") }
+	return bytes.slice(h.data, at + 4, size)
+}
+
+fn decode(type, raw) {
+	if (type == 1 || type == 2 || type == 6) { return stripZeros(wide(raw)) }
+	if (type == 7) {
+		var s = wide(raw)
+		var items = text.split(s, "\u{0}")
+		var out = []
+		for (x in items) { if (x != "") { list.push(out, x) } }
+		return out
+	}
+	if (type == 4 && bytes.len(raw) >= 4) { return bytes.unpack("<I", raw)[0] }
+	if (type == 5 && bytes.len(raw) >= 4) { return bytes.unpack(">I", raw)[0] }
+	if (type == 11 && bytes.len(raw) >= 8) { return bytes.unpack("<q", raw)[0] }
+	return raw
+}
+
+fn valueAt(h, offset) {
+	var at = cell(h, offset, "a value")
+	var d = at + 4
+	if (bytes.slice(h.data, d, 2) != "vk") { bad(h, "the cell at ${offset} is not a value") }
+	var nameLength = u16(h, d + 2)
+	var length = u32(h, d + 4)
+	var field = u32(h, d + 8)
+	var type = u32(h, d + 12)
+	var flags = u16(h, d + 16)
+	var raw = bytes.slice(h.data, d + 20, nameLength)
+	var name = (flags & 1) != 0 ? latin1(raw) : wide(raw)
+	var data = ""
+	if ((length & 2147483648) != 0) {
+		data = bytes.slice(h.data, d + 8, length & 2147483647)
+	} else {
+		data = dataBytes(h, length, field)
+	}
+	return {name: name, type: type < len(TYPES) ? TYPES[type] : "REG_${type}", data: decode(type, data)}
+}
+
+fn valuesOf(h, n) {
+	var out = []
+	if (n.values == 0 || n.valueList == 4294967295) { return out }
+	if (n.values > MAX_VALUES) { bad(h, "more than ${MAX_VALUES} values in one key") }
+	var at = cell(h, n.valueList, "a value list")
+	if (at + 4 + n.values * 4 > bytes.len(h.data)) { bad(h, "a value list outside the hive") }
+	for (i in 0..n.values) { list.push(out, valueAt(h, u32(h, at + 4 + i * 4))) }
+	return out
+}
+
+# The key at `path`, or null: {name, path, written, subkeys (names), values ([{name, type, data}])}.
+# The name of a key's default value is "".
+pub fn key(h, keyPath) {
+	var n = find(h, keyPath)
+	if (n == null) { return null }
+	var names = []
+	for (o in children(h, n)) { list.push(names, node(h, o).name) }
+	return {name: n.name, path: keyPath, written: n.written, subkeys: names, values: valuesOf(h, n)}
+}
+
+# The names of the subkeys of the key at `path` ("" for the root); null when there is no such key.
+pub fn subkeys(h, keyPath = "") {
+	var n = find(h, keyPath)
+	if (n == null) { return null }
+	var names = []
+	for (o in children(h, n)) { list.push(names, node(h, o).name) }
+	return names
+}
+
+# The data of one value, decoded, or null when the key or the value is not there. "" is the default value.
+pub fn get(h, keyPath, name = "") {
+	var n = find(h, keyPath)
+	if (n == null) { return null }
+	var want = text.lower(name)
+	for (v in valuesOf(h, n)) {
+		if (text.lower(v.name) == want) { return v.data }
+	}
+	return null
+}
+
+# Every key under `path`, depth first, as {path, name, written}: for a search through a whole hive. `limit` stops it.
+pub fn walk(h, keyPath = "", limit = 100000) {
+	var start = find(h, keyPath)
+	if (start == null) { return null }
+	var out = []
+	var stack = [{n: start, path: keyPath}]
+	while (len(stack) > 0 && len(out) < limit) {
+		var item = list.pop(stack)
+		list.push(out, {path: item.path, name: item.n.name, written: item.n.written})
+		var kids = children(h, item.n)
+		var i = len(kids) - 1
+		while (i >= 0) {
+			var c = node(h, kids[i])
+			list.push(stack, {n: c, path: item.path == "" ? c.name : item.path + "\\" + c.name})
+			i -= 1
+		}
+	}
+	return out
+}
+
+# The programs listed under Uninstall in a SOFTWARE hive (both the 64-bit and the 32-bit list): {key, name, version,
+# publisher, installed, size}. A key without a DisplayName is not a program (it is an update or a component) and is left out.
+pub fn installed(h) {
+	var out = []
+	for (base in ["Microsoft\\Windows\\CurrentVersion\\Uninstall", "Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall"]) {
+		var names = subkeys(h, base)
+		if (names == null) { continue }
+		for (n in names) {
+			var k = key(h, base + "\\" + n)
+			var fields = {}
+			for (v in k.values) { fields[text.lower(v.name)] = v.data }
+			var shown = fields["displayname"] orelse null
+			if (shown == null || shown == "") { continue }
+			list.push(out, {key: n, name: shown, version: fields["displayversion"] orelse null, publisher: fields["publisher"] orelse null, installed: fields["installdate"] orelse null, size: fields["estimatedsize"] orelse null})
+		}
+	}
+	return out
+}
+
+# What a SOFTWARE hive says about the Windows that wrote it: {product, edition, build, version, installed, owner, root}.
+pub fn windows(h) {
+	var base = "Microsoft\\Windows NT\\CurrentVersion"
+	var k = key(h, base)
+	if (k == null) { return null }
+	var f = {}
+	for (v in k.values) { f[text.lower(v.name)] = v.data }
+	return {product: f["productname"] orelse null, edition: f["editionid"] orelse null, build: f["currentbuild"] orelse null,
+		version: f["displayversion"] orelse f["releaseid"] orelse null, installed: f["installdate"] != null ? time.at(f["installdate"]) : null,
+		owner: f["registeredowner"] orelse null, root: f["systemroot"] orelse null}
+}
+
+module.help({name: "registry", kind: "group", summary: "Windows registry hive files, read only."})
+module.help({name: "registry.open", usage: "registry.open(path)",
+	summary: "Open a hive file (SYSTEM, SOFTWARE, SAM, NTUSER.DAT, BCD).",
+	details: "Gives a handle: a record to pass to the other functions, holding the whole file. The file is read, never changed. Mounting the Windows disk is the system's job (ntfs-3g)."})
+module.help({name: "registry.key", usage: "registry.key(hive, path)",
+	summary: "A key: its written time, subkey names and values.",
+	details: "Gives {name, path, written, subkeys, values} or null when there is no such key. path is keys joined by a backslash (Microsoft\\Windows NT\\CurrentVersion), case does not matter, \"\" is the root. A value is {name, type, data}: REG_SZ and REG_EXPAND_SZ are text, REG_MULTI_SZ a list, REG_DWORD and REG_QWORD numbers, anything else the bytes as a string. The default value has the name \"\"."})
+module.help({name: "registry.subkeys", usage: "registry.subkeys(hive, path = \"\")",
+	summary: "The names of a key's subkeys; null when the key is not there."})
+module.help({name: "registry.get", usage: "registry.get(hive, path, name = \"\")",
+	summary: "The data of one value, or null when it is not there.",
+	details: "The name does not depend on case; \"\" is the default value of the key."})
+module.help({name: "registry.walk", usage: "registry.walk(hive, path = \"\", limit = 100000)",
+	summary: "Every key under a key, depth first, as {path, name, written}.",
+	details: "For searching a whole hive: registry.walk(h) |> where(k => \"Run\" in k.name). The walk stops after limit keys."})
+module.help({name: "registry.installed", usage: "registry.installed(hive)",
+	summary: "The programs of a SOFTWARE hive: name, version, publisher, install date, size.",
+	details: "Reads both Uninstall lists (64-bit and 32-bit). Gives [{key, name, version, publisher, installed, size}]; keys without a DisplayName are updates and components and are left out."})
+module.help({name: "registry.windows", usage: "registry.windows(hive)",
+	summary: "The Windows a SOFTWARE hive belongs to: product, edition, build, version, install time.",
+	details: "Gives {product, edition, build, version, installed, owner, root}, or null when the hive has no CurrentVersion key."})

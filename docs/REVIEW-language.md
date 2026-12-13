@@ -95,7 +95,7 @@ already knows which names are declared and uses that for assignment.
 
 ### 2. Functions that wrap commands
 
-With `fn ls(...args) { command ls --color=auto @args }`, what is
+With `fn ls(...rest) { command ls --color=auto @args }`, what is
 `ls |> where(...)`? Under "function first" it is the function, which prints
 text and returns nothing, so the interactive wrapper breaks the pipeline.
 

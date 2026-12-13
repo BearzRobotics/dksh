@@ -432,7 +432,7 @@ pub fn barRow() { return VH }
 
 var sprites = []                # [x, y, floorSector, picture, kind]
 
-pub fn setSprites(list) { sprites = list }
+pub fn setSprites(items) { sprites = items }
 
 fn byFarthest(a, b) { return b[5] - a[5] }
 

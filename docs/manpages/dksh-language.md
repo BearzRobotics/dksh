@@ -1502,7 +1502,7 @@ then an executable found in `PATH` (or the path given if it contains `/`).
 `command` skips the first step, so a function can wrap a command of its own
 name:
 
-    fn ls(...args) { command ls --color=auto @args }
+    fn ls(...rest) { command ls --color=auto @args }
 
 # ERRORS
 
@@ -2077,8 +2077,8 @@ Use single quotes for patterns, so backslashes need no doubling.
 | `re.replace(s, replacement, count = 0)` | string; `$1`, `${name}`, `$$` in the replacement refer to groups; a function receives the match map; `count = 0` replaces all |
 | `re.split(s, limit = 0)` | array of strings |
 
-    var m = regex('(\d+)-(\d+)').match("range 10-20 ok")
-    print("${m[0]} ${m[1]} ${m[2]} ${m.start} ${m.end}\n")                   # 10-20 10 20 6 11
+    var found = regex('(\d+)-(\d+)').match("range 10-20 ok")
+    print("${found[0]} ${found[1]} ${found[2]} ${found.start} ${found.end}\n")                   # 10-20 10 20 6 11
     print("${regex('\d+').matchAll("a1b22c333")}\n")                 # three match maps
     print("${regex('(\w)(\d)').replace("a1 b2 c3", '$2$1')}\n")      # 1a 2b 3c
     print("${regex('(\w)(\d)').replace("a1 b2 c3", '<${1}>', 2)}\n") # <a> <b> c3
@@ -3127,13 +3127,13 @@ A log-rotation script using most of the language:
     var report = Report()
     var old = @(find $logDir -name '*.log' -mtime +${days})
 
-    for (file in old) {
-    	var size = int($(stat -c %s $file))
+    for (log in old) {
+    	var size = int($(stat -c %s $log))
     	try {
-    		gzip -f $file
-    		report.add(path.base(file), size)
+    		gzip -f $log
+    		report.add(path.base(log), size)
     	} catch (e) {
-    		report.fail(path.base(file), e.message)
+    		report.fail(path.base(log), e.message)
     	}
     }
 

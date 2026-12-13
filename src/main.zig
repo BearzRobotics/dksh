@@ -25,7 +25,7 @@ const usage =
     \\  -c source     run the string
     \\  -l            login shell: read the login profile (also when argv[0] starts with '-')
     \\  -i            interactive even if standard input is not a terminal
-    \\  -n            parse and resolve only; report errors and warnings, run nothing
+    \\  -n            parse and resolve only; report errors and warnings, run nothing (more files after the first are checked too)
     \\  --explain CODE explain an error code, such as E0001 (colored on a terminal)
     \\  --lsp         serve editors (Language Server Protocol) on stdin and stdout
     \\  --test        run the script's `test` blocks (declarations only otherwise)
@@ -431,6 +431,19 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             return 127;
         };
         if (foreignShebang(ip, path, text, rest.items, checking or run_tests or debugging)) |st| return st;
+        if (check_only and !dump_ast and !draw_tree and flow == null and rest.items.len > 0) {
+            // -n over several files: every one is checked, every warning shown, and the worst status is the answer.
+            var worst = runText(ip, path, text, .{ .check_only = true, .dump_ast = false, .draw_tree = false, .flow = null, .only = null });
+            for (rest.items) |other| {
+                const more = sys.readFile(mem.gpa, other) catch {
+                    sys.write(2, mem.print("dksh: cannot read {s}: {s}\n", .{ other, sys.errnoText() }));
+                    worst = @max(worst, 127);
+                    continue;
+                };
+                worst = @max(worst, runText(ip, other, more, .{ .check_only = true, .dump_ast = false, .draw_tree = false, .flow = null, .only = null }));
+            }
+            return worst;
+        }
         const st = if (run_tests and !checking) ip.runTests(path, text, test_options) else runText(ip, path, text, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
         const final = ip.runExitTrap() orelse st;
         analysis.finish();

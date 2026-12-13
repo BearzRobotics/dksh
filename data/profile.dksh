@@ -6,9 +6,9 @@
 # directories that are missing at the end (bash's own default path has them all,
 # and a console or display manager login often hands over only /usr/bin:/bin).
 # Empty entries, which mean the current directory, are dropped.
-fn completePath(path) {
+fn completePath(value) {
 	var dirs = []
-	for (d in text.split(path, ":")) {
+	for (d in text.split(value, ":")) {
 		if (d != "") { list.push(dirs, d) }
 	}
 	var standard = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]

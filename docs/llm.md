@@ -10,7 +10,7 @@ checked by the tests, so it is true of this version. The full reference is
 ```
 dksh script.dksh            run a file
 dksh -c 'print("hi\n")'     run a string
-dksh -n script.dksh         only check it (parse and resolve names)
+dksh -n a.dksh b.dksh      only check them (parse and resolve names; every file, every warning)
 dksh fmt script.dksh        the formatter (see style.md)
 dksh --test file.dksh       run the tests in a file
 ```

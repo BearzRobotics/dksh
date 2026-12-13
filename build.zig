@@ -128,6 +128,8 @@ pub fn build(b: *std.Build) void {
     const want_ffi = b.option(bool, "ffi", "Build the dksh-ffi helper (needs libffi, built from source)") orelse true;
     // Shipped modules (modules/NAME): written in dksh, installed where `import` looks (share/dksh/lib),
     // switched on for every shell by a drop-in in etc/dksh/dkshrc.d. The journal needs ffi, and systemd is Linux's.
+    b.installFile("modules/registry/registry.dksh", "share/dksh/lib/registry.dksh");
+    b.installFile("data/dkshrc.d/45-registry.dksh", "etc/dksh/dkshrc.d/45-registry.dksh");
     b.installFile("modules/disk/disk.dksh", "share/dksh/lib/disk.dksh");
     b.installFile("data/dkshrc.d/40-disk.dksh", "etc/dksh/dkshrc.d/40-disk.dksh");
     if (want_ffi and target.result.os.tag == .linux) {
@@ -215,6 +217,10 @@ pub fn build(b: *std.Build) void {
     const disk_tests = b.addSystemCommand(&.{"tests/disk_layout.py"});
     disk_tests.addArtifactArg(exe);
     disk_tests.has_side_effects = true;
+    // The registry module against hive files (hivex reads the same ones).
+    const registry_tests = b.addSystemCommand(&.{"tests/registry_hive.py"});
+    registry_tests.addArtifactArg(exe);
+    registry_tests.has_side_effects = true;
     // The shell part of dksh against /bin/sh, and what dksh does differently on purpose.
     const shell_tests = b.addSystemCommand(&.{"tests/shell_semantics.py"});
     shell_tests.addArtifactArg(exe);
@@ -284,6 +290,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&edge_tests.step);
     spec_step.dependOn(&stage_tests.step);
     spec_step.dependOn(&disk_tests.step);
+    spec_step.dependOn(&registry_tests.step);
     spec_step.dependOn(&shell_tests.step);
     spec_step.dependOn(&debug_diff.step);
     spec_step.dependOn(&fuzz_parser.step);

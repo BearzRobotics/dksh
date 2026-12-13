@@ -170,7 +170,7 @@ if (opts.selftest) {
 	exit(same ? 0 : 1)
 }
 
-const soundOn = sound.start(wadFile, opts.sound)
+const soundOn = sound.start(wad.open(wadFile), opts.sound)
 var last = time.now()
 var titleAt = 0.0
 while (!quit && !g.exited) {

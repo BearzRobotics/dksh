@@ -11,9 +11,9 @@ fn deploy(host, --port: int = 22, --dry-run, -v) {   # host to copy to
 }
 
 # Say something loudly.
-fn "str shout"(text, --times: int = 1) {
+fn "str shout"(words, --times: int = 1) {
 	for (i in 0..times) {
-		print("${std.text.upper(text)}!\n")
+		print("${std.text.upper(words)}!\n")
 	}
 }
 

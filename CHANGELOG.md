@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0 (in progress)
+
+- Shipped modules, loaded by drop-ins: `module.help` lets a module register its own help (shown under "Custom builtin" and as `group (cust. builtin)`); journal, `disk` (MBR/GPT partitions, file system signatures, BitLocker recognized and never unlocked) and `registry` (Windows registry hives) install to `share/dksh/lib` and are enabled by `etc/dksh/dkshrc.d/*.dksh`.
+- `file.readAt(path, offset, length)` reads a piece of a file or device.
+- `dksh -n` checks several files in one call.
+- Examples and docs brought up to date: the Doom sound crash (a function named `file` hid the `file` group), `doom-ffi` sound, and shadowing warnings in every example, module, tool and doc sample.
+
 ## 0.14.0
 
 Tooling. A profiler (`tools/profile.sh` for dksh itself under `perf`, `dksh --profile=FILE` and `tools/flame.dksh` for the

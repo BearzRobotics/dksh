@@ -47,22 +47,22 @@ fn safe(line) {
 # is its text (and its address when it is a web address).
 fn inline(s) {
 	var spans = []
-	var text = esc(s)
-	text = regex('`([^`]+)`').replace(text, fn(m) {
+	var body = esc(s)
+	body = regex('`([^`]+)`').replace(body, fn(m) {
 		list.push(spans, m[1])
 		return "\x01" + str(len(spans) - 1) + "\x01"
 	})
-	text = regex('\[([^\]]+)\]\(([^)]*)\)').replace(text, fn(m) {
+	body = regex('\[([^\]]+)\]\(([^)]*)\)').replace(body, fn(m) {
 		return std.text.startsWith(m[2], "http") ? m[1] + " (" + m[2] + ")" : m[1]
 	})
-	text = regex('\*\*(.+?)\*\*').replace(text, fn(m) { return "\\fB" + m[1] + "\\fR" })
-	return regex('\x01(\d+)\x01').replace(text, fn(m) { return "\\fB" + spans[int(m[1])] + "\\fR" })
+	body = regex('\*\*(.+?)\*\*').replace(body, fn(m) { return "\\fB" + m[1] + "\\fR" })
+	return regex('\x01(\d+)\x01').replace(body, fn(m) { return "\\fB" + spans[int(m[1])] + "\\fR" })
 }
 
 # Roff text of several lines, each made safe to start a line with.
-fn lines_of(text) {
+fn lines_of(body) {
 	var out = []
-	for (l in std.text.split(text, "\n")) { list.push(out, safe(l)) }
+	for (l in std.text.split(body, "\n")) { list.push(out, safe(l)) }
 	return out
 }
 
@@ -113,9 +113,9 @@ fn table(rows) {
 		var row = grid[r]
 		var line = []
 		for (c in 0..n) {
-			var text = c < len(row) ? inline(row[c]) : ""
-			if (r == 0) { text = "\\fB" + text + "\\fR" }
-			list.push(line, "T{\n.ad l\n" + safe(text) + "\nT}")
+			var body = c < len(row) ? inline(row[c]) : ""
+			if (r == 0) { body = "\\fB" + body + "\\fR" }
+			list.push(line, "T{\n.ad l\n" + safe(body) + "\nT}")
 		}
 		list.push(out, std.text.join(line, "\t"))
 	}
@@ -223,12 +223,12 @@ fn convert(source, page) {
 var stale = []
 for (page in pages) {
 	var target = path.join(root, "docs", "man", "${page.name}.${page.section}")
-	var text = convert(file.read(path.join(root, "docs", "manpages", "${page.name}.md")), page)
+	var page_text = convert(file.read(path.join(root, "docs", "manpages", "${page.name}.md")), page)
 	if (opts.check) {
-		if (!isFile(target) || file.read(target) != text) { list.push(stale, target) }
+		if (!isFile(target) || file.read(target) != page_text) { list.push(stale, target) }
 	} else {
 		mkdir -p ${path.dir(target)}
-		file.write(target, text)
+		file.write(target, page_text)
 	}
 }
 if (len(stale) > 0) {

@@ -3066,7 +3066,7 @@ name:
 .PP
 .RS 4
 .nf
-fn ls(...args) { command ls \-\-color=auto @args }
+fn ls(...rest) { command ls \-\-color=auto @args }
 .fi
 .RE
 .SH "ERRORS"
@@ -4287,8 +4287,8 @@ T}
 .PP
 .RS 4
 .nf
-var m = regex('(\ed+)\-(\ed+)').match("range 10\-20 ok")
-print("${m[0]} ${m[1]} ${m[2]} ${m.start} ${m.end}\en")                   # 10\-20 10 20 6 11
+var found = regex('(\ed+)\-(\ed+)').match("range 10\-20 ok")
+print("${found[0]} ${found[1]} ${found[2]} ${found.start} ${found.end}\en")                   # 10\-20 10 20 6 11
 print("${regex('\ed+').matchAll("a1b22c333")}\en")                 # three match maps
 print("${regex('(\ew)(\ed)').replace("a1 b2 c3", '$2$1')}\en")      # 1a 2b 3c
 print("${regex('(\ew)(\ed)').replace("a1 b2 c3", '<${1}>', 2)}\en") # <a> <b> c3
@@ -6960,13 +6960,13 @@ class Report {
 var report = Report()
 var old = @(find $logDir \-name '*.log' \-mtime +${days})
 
-for (file in old) {
-	var size = int($(stat \-c %s $file))
+for (log in old) {
+	var size = int($(stat \-c %s $log))
 	try {
-		gzip \-f $file
-		report.add(path.base(file), size)
+		gzip \-f $log
+		report.add(path.base(log), size)
 	} catch (e) {
-		report.fail(path.base(file), e.message)
+		report.fail(path.base(log), e.message)
 	}
 }
 

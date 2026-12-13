@@ -1,0 +1,3 @@
+# Windows registry hive files: registry.open, registry.key, registry.get, registry.installed (help registry).
+# Rename this file to 45-registry.dksh.disabled to leave it out.
+import "registry" as registry

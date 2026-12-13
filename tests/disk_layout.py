@@ -166,6 +166,17 @@ for i in range(60):
     r = run('var d = disk.partitions("%s")\nprint(len(d.partitions))' % p)
     check("fuzz %d ends cleanly" % i, r.returncode in (0, 1) and "panic" not in r.stderr and "unreachable" not in r.stderr and "overflow" not in r.stderr, r.stderr[:200])
 
+# ---- dksh -n over several files (shadowing warnings from every file; the examples and modules are clean)
+a = os.path.join(work, "a.dksh"); b = os.path.join(work, "b.dksh")
+open(a, "w").write("var text = 1\n"); open(b, "w").write("var list = 2\nvar file = 3\n")
+r = subprocess.run([DKSH, "-n", a, b], capture_output=True, text=True)
+check("dksh -n a b: all three shadowing warnings", r.stderr.count("warning:") == 3 and r.returncode == 0, r.stderr)
+r = subprocess.run([DKSH, "-n", a, os.path.join(work, "none.dksh")], capture_output=True, text=True)
+check("dksh -n a missing: status 127", r.returncode == 127, r.returncode)
+shipped = [os.path.join(dp, f) for top in ("examples", "modules") for dp, _, fs in os.walk(os.path.join(root, top)) for f in fs if f.endswith(".dksh")]
+r = subprocess.run([DKSH, "-n"] + shipped, capture_output=True, text=True)
+check("every example and module checks clean", r.returncode == 0 and r.stderr == "", r.stderr[:300])
+
 shutil.rmtree(work, ignore_errors=True)
 print("disk layout: %d of %d checks passed" % (checks - len(failed), checks))
 sys.exit(1 if failed else 0)

@@ -49,7 +49,7 @@ the source and listed by `tests/docs.py`.
 | `-c source` | run the string |
 | `-l` | login shell: read `profile.dksh` first (also when argv[0] starts with `-`) |
 | `-i` | interactive even if standard input is not a terminal |
-| `-n` | parse and resolve only; report errors and warnings (including shadowed variables), run nothing |
+| `-n` | parse and resolve only; report errors and warnings (including shadowed variables), run nothing; further file names after the script are checked too, and the worst status is the answer |
 | `-x` | trace: print each command to stderr as `+ file:line function: cmd arg ...` after expansion, before it runs; arguments are quoted so word boundaries are visible |
 | `-e` / `+e` | failed commands stop the script (the default) / do not |
 | `--trace=FORMAT` | `text` (as `-x`), `calls` (`-x` and a line for each function call and return) or `json` (one object a line); see [Tracing, coverage and profiling](#tracing-coverage-and-profiling) |
@@ -196,7 +196,7 @@ fn prompt() { return "${path.short(cwd())} > " }
 
 There are no aliases; functions do the same job and take arguments:
 `ll /etc`, `mkcd a/b/c`, `up 2`. What an alias such as `ls='ls --color=auto'`
-does is written `fn ls(...args) { command ls --color=auto @args }`.
+does is written `fn ls(...rest) { command ls --color=auto @args }`.
 
 A function named `ls` has one cost: a program with a description file shows a
 table when you type it bare, and a function in its place gives the program's own
@@ -1877,9 +1877,9 @@ When the terminal hangs up, dksh sends SIGHUP to its jobs and exits.
 
 ```dksh
 # /etc/dksh/profile.dksh
-fn completePath(path) {
+fn completePath(value) {
 	var dirs = []
-	for (d in text.split(path, ":")) {
+	for (d in text.split(value, ":")) {
 		if (d != "") { list.push(dirs, d) }
 	}
 	for (d in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]) {

@@ -26,4 +26,16 @@ out="$("$dksh" examples/doom/doom-ffi.dksh --selftest $wadarg 2>&1 | tail -3 | t
 if [[ "$out" == *"identical"*"moved the player: true; key up stopped it: true"*"menu: opens true, closes true, restart true, quit true"* ]]; then echo "ok   doom: the SDL window through ffi"
 elif [[ "$out" == *"libSDL2"* || "$out" == *"dksh-ffi"* || "$out" == *"helper"* ]]; then echo "doom: window test skipped (no SDL2 or dksh-ffi)"
 else echo "FAIL doom: window: $out"; fail=1; fi
+# the sound path: a lump becomes a WAV file (this broke once because a function was named like a built-in group)
+snd="$(mktemp)"
+cat > "$snd" <<EOT
+import "$PWD/examples/doom/wad" as wad
+import "$PWD/examples/doom/sound" as sound
+sound.start(wad.open(wad.locate("$wadarg")), "")
+var f = sound.wav("DSPISTOL")
+print(bytes.slice(file.read(f), 0, 4) + " " + str(bytes.len(file.read(f)) > 44))
+sound.stop()
+EOT
+out="$("$dksh" "$snd" 2>&1 | tail -1)"; rm -f "$snd"
+if [ "$out" = "RIFF true" ]; then echo "ok   doom: a sound lump becomes a WAV file"; else echo "FAIL doom: sound: $out"; fail=1; fi
 exit $fail

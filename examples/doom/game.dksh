@@ -78,8 +78,8 @@ fn health(type) {
 
 pub fn event(g, name) { list.push(g.events, name) }
 
-pub fn say(g, text) {
-	g.message = text
+pub fn say(g, words) {
+	g.message = words
 	g.messageTime = 3.0
 }
 

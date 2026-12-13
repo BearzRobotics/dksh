@@ -34,7 +34,7 @@ pub fn open(wadArg, mapArg, width, at) {
 	buf = render.setup(L, T, width)
 	g = game.start(L, pics)
 	g.names = wad.between(w, "S_START", "S_END")
-	var list = []
+	var found = []
 	for (i in 0..len(L.thType)) {
 		var e = things.TABLE[str(L.thType[i])]
 		if (e == null || (L.thFlags[i] & 2) == 0 || (L.thFlags[i] & 16) != 0) { continue }
@@ -43,10 +43,10 @@ pub fn open(wadArg, mapArg, width, at) {
 		var t = L.thType[i]
 		var hp = 1
 		if (e[2] == "monster") { hp = t == 3004 ? 20 : (t == 9 ? 30 : (t == 3001 ? 60 : (t == 3002 || t == 58 ? 150 : 100))) }
-		std.list.push(list, [L.thX[i], L.thY[i], level.sectorAt(L, L.thX[i], L.thY[i]), pics(n), e[2], t, hp, false])
+		std.list.push(found, [L.thX[i], L.thY[i], level.sectorAt(L, L.thX[i], L.thY[i]), pics(n), e[2], t, hp, false])
 	}
-	g.sprites = list
-	render.setSprites(list)
+	g.sprites = found
+	render.setSprites(found)
 	if (at != "") {
 		var p = std.text.split(at, ",")
 		g.x = float(p[0])
@@ -62,10 +62,10 @@ pub fn open(wadArg, mapArg, width, at) {
 }
 
 fn number(value, xRight, y) {
-	var text = str(math.max(0, value))
+	var digits = str(math.max(0, value))
 	var x = xRight
-	for (k in 0..len(text)) {
-		var p = pics("STTNUM${std.text.slice(text, len(text) - 1 - k, 1)}")
+	for (k in 0..len(digits)) {
+		var p = pics("STTNUM${std.text.slice(digits, len(digits) - 1 - k, 1)}")
 		x -= p.w
 		render.drawPatch(p, x, y, render.size()[1])
 	}
@@ -133,11 +133,11 @@ pub fn menuKey(k) {
 }
 
 # A line of text in Doom's own letters, its corner at (x, y) of a 320 x 200 screen.
-fn drawText(text, x, y) {
+fn drawText(words, x, y) {
 	var h = render.size()[1]
 	var at = x
-	for (i in 0..len(text)) {
-		var c = std.text.slice(text, i, 1)
+	for (i in 0..len(words)) {
+		var c = std.text.slice(words, i, 1)
 		var n = 0
 		for (j in 0..len(FONT)) { if (std.text.slice(FONT, j, 1) == c) { n = 33 + j } }
 		if (n == 0) {

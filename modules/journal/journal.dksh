@@ -72,8 +72,8 @@ fn entry(j, cell) {
 		if (calls.enumerate(j, cell, cell.offset(8)) <= 0) { break }
 		var data = ffi.Pointer(address: word(cell, 0), generation: cell.generation)
 		var n = word(cell.offset(8), 0)
-		var text = ffi.read(data, n)
-		var at = list.indexOf(text, "=")
+		var line = ffi.read(data, n)
+		var at = list.indexOf(line, "=")
 		if (at < 0) { continue }
 		fields[std.text.slice(text, 0, at)] = std.text.slice(text, at + 1, len(text))
 	}
@@ -166,10 +166,10 @@ pub fn send(message, options = {}) {
 		list.push(lines, "${name}=${fields[name]}")
 	}
 	var held = []
-	var table = ffi.alloc(16 * len(lines))
+	var vec = ffi.alloc(16 * len(lines))
 	defer {
 		for (h in held) { ffi.free(h) }
-		ffi.free(table)
+		ffi.free(vec)
 	}
 	for (var i = 0; i < len(lines); i++) {
 		var size = bytes.len(lines[i])
@@ -179,7 +179,7 @@ pub fn send(message, options = {}) {
 		ffi.write(table.offset(16 * i), bytes.pack("<QQ", [buf.address, size]))
 	}
 	var sendv = ffi.fn(lib, "sd_journal_sendv", "i32", ["ptr", "i32"])
-	var rc = sendv(table, len(lines))
+	var rc = sendv(vec, len(lines))
 	if (rc < 0) { failed("send", rc) }
 	return null
 }

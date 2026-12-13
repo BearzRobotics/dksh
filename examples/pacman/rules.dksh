@@ -23,9 +23,9 @@ pub const DIR_NAMES = ["up", "left", "down", "right"]
 const WALL = 1
 const DOOR = 2
 
-pub fn parseMaze(text) {
+pub fn parseMaze(body) {
 	var texts = []
-	for (line in std.text.split(std.text.trim(text), "\n")) { list.push(texts, line) }
+	for (line in std.text.split(std.text.trim(body), "\n")) { list.push(texts, line) }
 	var w = len(texts[0])
 	var h = len(texts)
 	var solid = []
@@ -506,8 +506,8 @@ pub fn rows(g) {
 }
 
 pub fn summary(g) {
-	var text = "score ${g.score}  lives ${g.lives}  level ${g.level}  dots ${g.dotsLeft}  mode ${g.scared > 0 ? "frightened" : g.mode}"
-	return g.over ? text + "  GAME OVER" : text
+	var body = "score ${g.score}  lives ${g.lives}  level ${g.level}  dots ${g.dotsLeft}  mode ${g.scared > 0 ? "frightened" : g.mode}"
+	return g.over ? body + "  GAME OVER" : body
 }
 
 # ---- tests ---------------------------------------------------------------

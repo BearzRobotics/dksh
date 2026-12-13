@@ -2,8 +2,8 @@
 # json.dksh - build a value, serialize it, parse it back.
 
 var doc = {name: "dksh", tags: ["shell", "zig"], stable: false, size: 6.5}
-var text = json.stringify(doc, 2)
-print("${text}\n")
+var out = json.stringify(doc, 2)
+print("${out}\n")
 
-var back = json.parse(text)
+var back = json.parse(out)
 print("${back.name} ${back.tags[1]} ${back == doc}\n")
