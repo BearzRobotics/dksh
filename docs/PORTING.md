@@ -58,16 +58,15 @@ change its names.
 | `sys.memory` | `/proc/meminfo` | `/scheme/sys/memstat` (check the fields) |
 | `sys.uptime` | `/proc/uptime` | `clock_gettime(CLOCK_MONOTONIC)` (`/scheme/time/4`) |
 | `sys.loadavg` | `/proc/loadavg` | none known: an error that says Redox has no load average |
-| `sys.mounts` | `/proc/self/mounts` | no mount table: the schemes under `/scheme` are the nearest thing (design question below) |
+| `sys.mounts` | `/proc/self/mounts` | no mount table: the schemes under `/scheme` are listed instead (decision below) |
 | `sys.exe` | `/proc/self/exe` | `argv[0]` through `realpath`, or a `PATH` search; `/scheme/sys/exe` is cut at 32 bytes and must not be used |
 | `sys.users`, `sys.groups` | `/etc/passwd`, `/etc/group` | the same files (check) |
 | the process list (`ps`, job completion, `jobs.zig`) | `/proc/PID/stat` | `/scheme/sys/context` (one table of all processes) |
 | `pty` for the terminal tests | `/dev/ptmx` | `/scheme/pty/ptmx` (job control on it is untested) |
 
-**Open design question (for the owner):** should `sys.mounts()` on Redox list the schemes, as `{name, ...}` records with
-the same fields where they make sense and `null` where they do not? That keeps one function for "what is mounted" at the
-price of calling a scheme a mount. The other choice is an error, and a new `sys.schemes()` that exists on every system
-(empty or an error elsewhere).
+**Decided (owner, 2026-12-13):** on Redox `sys.mounts()` lists the schemes under `/scheme` as records with the same
+fields as on other systems where they make sense (`path` is the scheme path, such as `/scheme/tcp`) and `null` where they
+do not (sizes, for a scheme that has none). One function answers "what is mounted"; no `sys.schemes()`.
 
 Not available on Redox, and failing with a clear message: the debugger and `--postmortem` that use `ptrace` (its
 `/scheme/proc/PID/trace` exists but is not the same interface), `memfd`, and anything that needs `/proc/PID/cmdline`
