@@ -449,6 +449,31 @@ fn fromYaml(ip: *Interp, v: yaml.Value, span: Span) Error!Value {
     return r.value_(v, 0);
 }
 
+/// Would a YAML 1.1 reader take this plain text for something other than a string? `yes`, `no`, `on`,
+/// `off`, `y`, `n`; integers with underscores (`1_000`); dates and times (`2024-01-01`, `12:30`,
+/// `1:20:30`); the 1.1 value and merge keys (`=`, `<<`).
+fn yaml11Reads(s: []const u8) bool {
+    if (s.len == 0) return false;
+    const words = [_][]const u8{ "y", "n", "yes", "no", "on", "off", "=", "<<" };
+    for (words) |wd| if (std.ascii.eqlIgnoreCase(s, wd)) return true;
+    var digits: usize = 0;
+    var under = false;
+    var colons: usize = 0;
+    var other = false;
+    var i: usize = if (s[0] == '-' or s[0] == '+') 1 else 0;
+    const start = i;
+    while (i < s.len) : (i += 1) {
+        const c = s[i];
+        if (std.ascii.isDigit(c)) digits += 1 else if (c == '_') under = true else if (c == ':') colons += 1 else if (c == '.') {} else other = true;
+    }
+    if (digits == 0 or start == s.len or !std.ascii.isDigit(s[start])) return false;
+    if (!other and under) return true; // 1_000
+    if (!other and colons > 0) return true; // 12:30, 1:20:30
+    // 2024-01-01 and 2024-01-01 12:00:00 and 2024-01-01T12:00:00Z
+    if (s.len >= 10 and std.ascii.isDigit(s[0]) and std.ascii.isDigit(s[1]) and std.ascii.isDigit(s[2]) and std.ascii.isDigit(s[3]) and s[4] == '-' and std.ascii.isDigit(s[5]) and std.ascii.isDigit(s[6]) and s[7] == '-' and std.ascii.isDigit(s[8]) and std.ascii.isDigit(s[9])) return true;
+    return false;
+}
+
 const ToYaml = struct {
     ip: *Interp,
     span: Span,
@@ -456,10 +481,14 @@ const ToYaml = struct {
     left: usize = yaml_budget,
 
     fn string(w: *ToYaml, s: []const u8) Error!yaml.Value {
-        return w.doc.string(s) catch |e| switch (e) {
-            error.InvalidUtf8 => w.ip.raise(w.span, "YAML text must be UTF-8", .{}),
+        var v = w.doc.string(s) catch |e| switch (e) {
+            error.InvalidUtf8 => return w.ip.raise(w.span, "YAML text must be UTF-8", .{}),
             error.OutOfMemory => oom(),
         };
+        // dksh reads YAML 1.2, where `yes` is a string. Other readers (PyYAML, Ruby, Go's yaml.v2) read
+        // YAML 1.1, where it is true: a string that 1.1 would turn into something else is quoted.
+        if (v == .scalar and v.scalar.style == .plain and yaml11Reads(s)) v.scalar.style = .double;
+        return v;
     }
 
     fn value_(w: *ToYaml, v: Value, depth: usize) Error!yaml.Value {
