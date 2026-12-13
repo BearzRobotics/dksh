@@ -805,7 +805,7 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span, handled: bool) Erro
     };
     if (ip.interactive) {
         // Foreground job owns the terminal while it runs.
-        const r = jobs.waitForeground(ip, pids, pgid, stages[stages.len - 1].span, codes);
+        const r = jobs.waitForeground(ip, pids, pgid, stages[0].span.join(stages[stages.len - 1].span), codes);
         return .{ .status = r, .span = fail_span, .stage = stages[stages.len - 1] };
     }
     var fail_stage = stages[stages.len - 1];

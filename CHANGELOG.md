@@ -11,6 +11,7 @@
   numbers, booleans, datetimes and byte strings. Read only. Tested against Python's `plistlib` and 4,000 corrupted files.
 - Descriptions for `zfs list`/`get` and `zpool list`/`status`/`get` (OpenZFS `-j`, tested on FreeBSD 15): `records_key` now
   takes a map of records keyed by name, and `json_args_at: "subcommand"` puts the option after the subcommand.
+- A pipeline stopped with Ctrl-Z is listed by the whole pipeline (`sleep 40 | cat`), not by its last command.
 
 ## 0.13.0
 
