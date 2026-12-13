@@ -87,6 +87,46 @@ Found by running dksh on each one; none of it is a dksh limit you can set.
 - **System facts.** `sys.memory`, `uptime`, `loadavg`, `mounts` and `cpuCount` come from sysctl and the C
   library (`src/bsdinfo.zig`). `available` memory is free plus inactive pages, an estimate.
 
+## Configuration files, by system
+
+dksh is an administrator's shell, so what matters is how much of each system's configuration a script can read as
+data. "Reads with" names the dksh function that works today. **Checked** means it was run on FreeBSD 15 or NetBSD 11.1
+(2026-12-12); **unchecked** means the entry is from the system's documentation (OpenBSD, macOS) and is not yet run.
+A gap says what is missing.
+
+| What | Linux | FreeBSD | NetBSD | OpenBSD | macOS | Reads with |
+|---|---|---|---|---|---|---|
+| Accounts | `/etc/passwd` | `/etc/passwd` (and root-only `master.passwd`) | the same | the same | directory services (`dscl`); `/etc/passwd` has the system accounts only | `sys.users()`, `table.parse(..., {separator: ":"})`. **Checked** on both BSDs. Gap: macOS users |
+| Groups | `/etc/group` | the same | the same | the same | `dscl` | `sys.groups()`. **Checked** |
+| Host name | `/etc/hostname` | `hostname=` in `rc.conf` | `/etc/myname` | `/etc/myname` | `scutil --get HostName` | `sys.hostName()` asks the kernel on every system |
+| Services | systemd units | `/etc/rc.conf`, `/etc/rc.d`, `/usr/local/etc/rc.d` | `/etc/rc.conf`, `/etc/rc.d` | `/etc/rc.conf.local`, `rcctl` | launchd property lists | `sys.services()`. `envfile.load` reads FreeBSD's `rc.conf` (**checked**). Gap: NetBSD's is a shell script that sources the defaults (`envfile` refuses it); macOS needs a property-list reader |
+| Kernel settings | `/etc/sysctl.conf`, `/etc/sysctl.d` | `/etc/sysctl.conf` | `/etc/sysctl.conf` (uses `?=`) | `/etc/sysctl.conf` | `/etc/sysctl.conf` (rare) | `envfile.load` on FreeBSD (**checked**). Gap: NetBSD's `?=` |
+| Boot loader | GRUB, systemd-boot | `/boot/loader.conf` | `/boot.cfg` | `/etc/boot.conf` | none | `envfile.load` on FreeBSD (**checked**). Gap: the others |
+| Mounts | `/etc/fstab` | `/etc/fstab` | `/etc/fstab` | `/etc/fstab` | `/etc/fstab` (rare) | `table.parse(text, {columns: [...], header: false, comment: "#"})`. **Checked**. `sys.mounts()` lists what is mounted: **checked** on FreeBSD and NetBSD, written for macOS, not yet for OpenBSD |
+| Name resolution | `/etc/resolv.conf`, `/etc/hosts` | the same | the same | the same | the same | `table.parse` with `comment: "#"`. **Checked** |
+| SSH server | `/etc/ssh/sshd_config` | the same | the same | the same | `/etc/ssh/sshd_config` | `table.parse` with `comment` (a `Match` block is read as plain lines). **Checked** |
+| Network interfaces | NetworkManager, netplan, systemd-networkd | `ifconfig_*` in `rc.conf` | `ifconfig_*` in `rc.conf`, `/etc/ifconfig.*` | `/etc/hostname.<if>` | `networksetup` | `ini.load` for networkd and NetworkManager; `envfile` for FreeBSD. Gap: OpenBSD's per-interface files (lines of `ifconfig` arguments) |
+| Scheduled jobs | `/etc/crontab`, `/etc/cron.d` | `/etc/crontab` | `/etc/crontab` | `/etc/crontab` | launchd | `table.parse` with seven columns and `comment`. **Checked** on FreeBSD |
+| Terminals | `/etc/inittab` or systemd | `/etc/ttys` | `/etc/ttys` | `/etc/ttys` | none | `table.parse` with `comment` and `quotes`. **Checked** |
+| Log routing | `rsyslog.conf`, `journald.conf` | `/etc/syslog.conf` | `/etc/syslog.conf` | `/etc/syslog.conf` | `/etc/asl.conf` | `table.parse` (selector, action). **Checked**. `ini.load` for `journald.conf` |
+| Login classes | `/etc/login.defs` | `/etc/login.conf` | `/etc/login.conf` | `/etc/login.conf` | none | Gap: `login.conf` is a termcap-style capability file; `login.defs` is `KEY value` lines (`table.parse`) |
+| Firewall | nftables, iptables | `/etc/pf.conf`, `ipfw` | `/etc/npf.conf`, `pf.conf` | `/etc/pf.conf` | `/etc/pf.conf` | Gap: a language of its own; only line text today |
+| Privilege | `/etc/sudoers` | `/usr/local/etc/sudoers`, `doas.conf` | `/usr/pkg/etc/sudoers` | `/etc/doas.conf` | `/etc/sudoers` | Gap: both have grammars of their own |
+| Time | `chrony.conf`, `timesyncd.conf` | `/etc/ntp.conf` | `/etc/ntp.conf` | `/etc/ntpd.conf` | `systemsetup` | `table.parse` with `comment` for the simple forms |
+| Release | `/etc/os-release` | `/etc/os-release` | none | none | `sw_vers` | `sys.os()` reads the file where there is one and `uname` elsewhere (**checked** on FreeBSD and NetBSD) |
+| Terminal database | compiled terminfo | termcap only (no compiled terminfo) | `/usr/share/misc/terminfo.cdb` | terminfo and termcap (**unchecked**) | `/usr/share/terminfo` (**unchecked**) | `term.info()`; dksh reads compiled terminfo directories and NetBSD's `terminfo.cdb` itself, and falls back to ANSI when there is none |
+| Programs' output | util-linux, systemd tools (JSON) | `--libxo json` for `df`, `ps`, `mount`, `sockstat`, `arp`, `jls` | text | text | text | descriptions that ship with dksh; `table.parse` for the text ones |
+| Redox | `/etc` and `/scheme` | | | | | to be filled in from the Redox port (branch `redox`) |
+
+What follows from the table, in order of how often an administrator would meet it:
+
+1. NetBSD's `rc.conf` and `sysctl.conf`: a lenient `envfile` reading (skip lines that are not assignments, take `?=`)
+   would cover both. It is a second way to read a file; decide whether it is worth it.
+2. OpenBSD's `sys.memory()` and `sys.mounts()`; the interface files `hostname.<if>`.
+3. A property-list reader for macOS (`launchd`, `defaults`), if macOS ever gets more than a build.
+4. `login.conf`, `pf.conf`, `sudoers` and `doas.conf`: formats of their own, read as text until a reader is worth
+   writing.
+
 ## What a port touches
 
 | File | What is Linux-specific |
