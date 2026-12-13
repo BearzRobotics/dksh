@@ -76,13 +76,11 @@ audit before it would be done twice.
 One cycle for what was left of the tools; each item is independent.
 
 - **Debugger:** stopping inside `$( )`; pipelines and `&` jobs under DAP; (done: data breakpoints in editors).
-- **Job control:** (done: a stopped pipeline is listed whole) Ctrl-Z inside a function stops one
-  command and the function goes on.
 - **`ffi`:** (done: the hardening list is implemented and every case is in `tests/ffi_safety.sh`: crash, stale handles after close and restart, protocol check, a stand-in helper that misbehaves; nothing is open.)
 - **Descriptions:** (zfs done; a BSD tool that Linux also has under the same name, such as `wc`, `du` and `last`, gets no description: `|>` would give records there and text lines on Linux, and the `feed` test caught it); the entries marked untested in the guide; more FreeBSD, NetBSD and
   OpenBSD tools (those that print text go through `table.parse`).
 - **macOS extras:** (done: the `plist` reader) a property-list reader (XML and binary) for launchd, preferences and `SystemVersion.plist`;
-  accounts through `dscl`; a description for `system_profiler -json`; the interactive suites on a Mac.
+  a description for `system_profiler -json`.
 - **Profiler (flamegraphs), from the owner, 2026-12-13:** run dksh and get a flamegraph of it running, to find what
   to make faster. Tools on the development machine: `perf` and Brendan Gregg's FlameGraph scripts
   (`stackcollapse-perf.pl`, `flamegraph.pl`, `difffolded.pl`), cloned at `/stuff/agit/FlameGraph`.
@@ -127,8 +125,6 @@ what it does when that is missing (a clear error, as `journal.available()` does 
 - **Tooling left-overs from 0.14.0, moved here by the owner (2026-12-13), with the language server and the debugger
   "flushed out and done in this release":**
   - Debug adapter child sessions: stepping and breakpoints inside `$( )`, pipelines and `&` jobs.
-  - Ctrl-Z in a function stops the whole function (today the stopped command is listed and the function goes on, as in bash).
-  - Accounts through `dscl` and the interactive suites on a Mac (the macOS CI runner is the Mac).
   - The language server and the debugger audited end to end: every request, every stop reason, every editor feature
     in `docs/shell.md` has a test.
   - The untested entries in the descriptions guide (they need root or hardware) stay in the backlog.

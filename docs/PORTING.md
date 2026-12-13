@@ -167,7 +167,7 @@ property lists (plists) under `/Library/Preferences` and `/Library/LaunchDaemons
 
 | What | Where | Format | dksh |
 |---|---|---|---|
-| Accounts and groups | the directory service: `dscl . -list /Users`, files under `/var/db/dslocal/nodes/Default/users/*.plist`; `/etc/passwd` has the system accounts only | plist | gap: `sys.users()` would see only the system accounts. Fix: read `dscl . -readall /Users` (text) or `dscl -plist` |
+| Accounts and groups | the directory service: `dscl . -list /Users`, files under `/var/db/dslocal/nodes/Default/users/*.plist`; `/etc/passwd` has the system accounts only | plist | `sys.users()` and `sys.groups()` ask the C library (`getpwent`, `getgrent`), which asks the directory service; `tests/spec/sys_accounts_dscl.dksh` compares them with `dscl . -list` on the macOS runner |
 | Services | `/System/Library/LaunchDaemons` (Apple), `/Library/LaunchDaemons` (installed), `/Library/LaunchAgents`, `~/Library/LaunchAgents` | plist | `sys.services()` runs `launchctl list` (written, not run) |
 | `PATH` | `/etc/paths`, `/etc/paths.d/*` (one directory per line), read by `path_helper` | text | `readLines`; the profile's `PATH` work could use it |
 | Network | `/Library/Preferences/SystemConfiguration/preferences.plist`; `networksetup`, `scutil --dns` | plist, text | gap |

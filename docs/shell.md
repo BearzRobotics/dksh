@@ -619,9 +619,14 @@ gets no input, terminal or display and one second, and `shutdown`, `reboot`,
   and any loop or function around it. `defer` and `finally` still run, `catch`
   does not take it, and the status is 130. A `trap("INT", ...)` takes it
   instead.
-- **Ctrl-Z** stops the foreground job. Inside a loop or function that stops
-  only the program running at that moment (`fg` brings it back); the loop goes
-  on to its next step. Ctrl-C ends the loop.
+- **Ctrl-Z** stops the foreground job. When the program was the whole line,
+  only it stops, and `fg` or `bg` goes on with it. When it ran inside a loop, a
+  function or a list of commands (`for (...) { ... }`, `f()`, `a; b`), the
+  **whole line stops** with it and is listed as one job (`[1]+  Stopped  f()`);
+  `fg` goes on where it stopped, and a second Ctrl-Z stops it again under the
+  same number. `bg` refuses such a job (the rest of the line waits for the
+  program), `kill %n` ends it as Ctrl-C would, and its `defer` blocks run.
+  Ctrl-C ends the loop.
 - `jobs` lists jobs (`jobs -l` adds process ids, `jobs -p` prints only them); `fg [%n]` and `bg [%n]` resume one in the foreground or
   background; `wait` waits for every job and is 0 however they ended, `wait %n`
   waits for one and gives its status; `wait -n` waits for whichever ends first; `disown [%n]` forgets one; `kill %n` signals

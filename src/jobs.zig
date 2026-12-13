@@ -402,9 +402,12 @@ fn suspendLine(ip: *Interp, l: *Line) void {
 fn discardLine(l: *Line) void {
     if (!l.suspended) return;
     l.abort = true;
-    _ = enterLine(l.ip, l);
+    const ip = l.ip;
+    _ = enterLine(ip, l);
+    // As after Ctrl-C at the prompt: the unwinding is over and the shell stays.
     signals.clearInterrupt();
-    l.ip.interrupting = false;
+    ip.interrupting = false;
+    ip.exit_code = 0;
 }
 
 fn saveModes(j: *Job) void {

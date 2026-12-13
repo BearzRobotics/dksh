@@ -5,6 +5,8 @@
 - Shipped modules, loaded by drop-ins: `module.help` lets a module register its own help (shown under "Custom builtin" and as `group (cust. builtin)`); journal, `disk` (MBR/GPT partitions, file system signatures, BitLocker recognized and never unlocked) and `registry` (Windows registry hives) install to `share/dksh/lib` and are enabled by `etc/dksh/dkshrc.d/*.dksh`.
 - `file.readAt(path, offset, length)` reads a piece of a file or device.
 - `dksh -n` checks several files in one call.
+- Ctrl-Z in a loop, a function or a list of commands stops the whole line, which is listed as one job; `fg` goes on where it stopped, `kill %N` unwinds it as Ctrl-C would (`defer` runs), and `bg` explains why it cannot run in the background.
+- The interactive suites and a `dscl` check of `sys.users()` and `sys.groups()` run on the macOS runners of CI.
 - Examples and docs brought up to date: the Doom sound crash (a function named `file` hid the `file` group), `doom-ffi` sound, and shadowing warnings in every example, module, tool and doc sample.
 
 ## 0.14.0
