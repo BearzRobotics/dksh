@@ -1,0 +1,5 @@
+# sys.users and sys.groups read the account files; root is uid 0 everywhere
+var root = where(sys.users(), u => u.name == "root")[0]
+print("${root.uid} ${root.gid} ${type(root.home)}\n")
+print("${where(sys.groups(), g => g.gid == 0)[0].name != ""}\n")
+print("${len(sys.users()) > 0}\n")

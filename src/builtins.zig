@@ -27,6 +27,7 @@ const lib = @import("lib.zig");
 const ascii = @import("ascii.zig");
 const formats = @import("formats.zig");
 const sysinfo = @import("sysinfo.zig");
+const services = @import("services.zig");
 const pathx = @import("pathx.zig");
 const textfiles = @import("textfiles.zig");
 const help = @import("help.zig");
@@ -1117,6 +1118,9 @@ const group_defs = [_]GroupDef{
         native("sys.uptime", 0, 0, sysinfo.uptime),
         native("sys.loadavg", 0, 0, sysinfo.loadavg),
         native("sys.mounts", 0, 0, sysinfo.mounts),
+        native("sys.users", 0, 0, sysinfo.users),
+        native("sys.groups", 0, 0, sysinfo.groups),
+        native("sys.services", 0, 0, services.list),
     } },
     .{ .name = "envfile", .members = &.{
         native("envfile.parse", 1, 1, textfiles.envfileParse),

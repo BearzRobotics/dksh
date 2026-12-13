@@ -516,3 +516,66 @@ test "joining a home directory" {
     try std.testing.expectEqualStrings("/x", joinHome(gpa, "/", "/x"));
     try std.testing.expectEqualStrings("/home/u/x", joinHome(gpa, "/home/u/", "/x"));
 }
+
+// ------------------------------------------------------------ users and groups
+
+fn readEtc(ip: *Interp, path: []const u8, span: Span) Error![]const u8 {
+    return sys.readFile(mem.gpa, path) catch ip.raise(span, "cannot read {s}", .{path});
+}
+
+/// A line of /etc/passwd or /etc/group worth reading: not blank, not a comment, not a `+` or `-` entry of NIS.
+fn accountLine(line: []const u8) bool {
+    const l = std.mem.trim(u8, line, " \t\r");
+    return l.len > 0 and l[0] != '#' and l[0] != '+' and l[0] != '-';
+}
+
+/// sys.users(): the accounts of /etc/passwd as {name, uid, gid, gecos, home, shell}.
+pub fn users(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = args;
+    const text = try readEtc(ip, "/etc/passwd", span);
+    const out = Value.newArray();
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        if (!accountLine(line)) continue;
+        var f = std.mem.splitScalar(u8, std.mem.trimEnd(u8, line, "\r"), ':');
+        const name = f.next() orelse continue;
+        _ = f.next();
+        const uid = std.fmt.parseInt(i64, f.next() orelse continue, 10) catch continue;
+        const gid = std.fmt.parseInt(i64, f.next() orelse continue, 10) catch continue;
+        const m = Value.newMap();
+        m.put("name", str(name));
+        m.put("uid", .{ .int = uid });
+        m.put("gid", .{ .int = gid });
+        m.put("gecos", str(f.next() orelse ""));
+        m.put("home", str(f.next() orelse ""));
+        m.put("shell", str(f.next() orelse ""));
+        out.items.append(mem.gpa, .{ .map = m }) catch @panic("out of memory");
+    }
+    return .{ .array = out };
+}
+
+/// sys.groups(): the groups of /etc/group as {name, gid, members}.
+pub fn groups(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = args;
+    const text = try readEtc(ip, "/etc/group", span);
+    const out = Value.newArray();
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        if (!accountLine(line)) continue;
+        var f = std.mem.splitScalar(u8, std.mem.trimEnd(u8, line, "\r"), ':');
+        const name = f.next() orelse continue;
+        _ = f.next();
+        const gid = std.fmt.parseInt(i64, f.next() orelse continue, 10) catch continue;
+        const members = Value.newArray();
+        var who = std.mem.splitScalar(u8, f.next() orelse "", ',');
+        while (who.next()) |w| {
+            if (w.len > 0) members.items.append(mem.gpa, str(w)) catch @panic("out of memory");
+        }
+        const m = Value.newMap();
+        m.put("name", str(name));
+        m.put("gid", .{ .int = gid });
+        m.put("members", .{ .array = members });
+        out.items.append(mem.gpa, .{ .map = m }) catch @panic("out of memory");
+    }
+    return .{ .array = out };
+}

@@ -2379,6 +2379,9 @@ The programs `test` and `` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
 | `sys.cpuCount()`, `sys.memory()` | processors online; map of `total`, `free`, `available`, `swapTotal`, `swapFree` in bytes |
 | `sys.uptime()`, `sys.loadavg()` | seconds since boot; map of `one`, `five`, `fifteen` |
 | `sys.mounts()` | array of `{device, mountpoint, type, options}` |
+| `sys.users()` | array of `{name, uid, gid, gecos, home, shell}`, from `/etc/passwd` |
+| `sys.groups()` | array of `{name, gid, members}`, from `/etc/group` |
+| `sys.services()` | array of `{name, enabled, running, manager}` from the system's own manager (systemctl, rcctl, service, `/etc/rc.d`, launchctl); `enabled` and `running` are `null` where it cannot say |
 | `sys.ppid()` | the parent process id |
 
     if ("sudo" in sys.user().groups) { print("may use sudo\n") }
