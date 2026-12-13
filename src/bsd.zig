@@ -379,6 +379,21 @@ pub const Statx = struct {
 fn stamp(ts: c.timespec) statx_timestamp {
     return .{ .sec = @intCast(ts.sec), .nsec = @intCast(ts.nsec) };
 }
+/// A device number as an unsigned value of its own width: macOS's `dev_t` is a signed 32-bit number that is
+/// negative for devices such as /dev/null, so it cannot go through `@intCast`.
+fn deviceBits(dev: anytype) u64 {
+    const DevT = @TypeOf(dev);
+    return @as(@Int(.unsigned, @typeInfo(DevT).int.bits), @bitCast(dev));
+}
+fn deviceMajor(dev: anytype) u32 {
+    const d = deviceBits(dev);
+    // macOS keeps the major number in the top byte of 32 bits; the others in bits 8..19 (NetBSD, FreeBSD).
+    return if (builtin.os.tag.isDarwin()) @intCast((d >> 24) & 0xff) else @intCast((d >> 8) & 0xfff);
+}
+fn deviceMinor(dev: anytype) u32 {
+    const d = deviceBits(dev);
+    return if (builtin.os.tag.isDarwin()) @intCast(d & 0xffffff) else @intCast(d & 0xff);
+}
 pub fn statx(dirfd: i32, path: [*:0]const u8, flags: u32, _: STATX, out: *Statx) usize {
     var st: c.Stat = undefined;
     // std.c picks `fstatat$INODE64` on Intel macOS; the plain symbol there fills the old 32-bit-inode layout.
@@ -391,8 +406,8 @@ pub fn statx(dirfd: i32, path: [*:0]const u8, flags: u32, _: STATX, out: *Statx)
         .nlink = @intCast(st.nlink),
         .ino = @intCast(st.ino),
         .size = @intCast(st.size),
-        .dev_major = @intCast((@as(u64, @intCast(st.dev)) >> 8) & 0xfff),
-        .dev_minor = @intCast(@as(u64, @intCast(st.dev)) & 0xff),
+        .dev_major = deviceMajor(st.dev),
+        .dev_minor = deviceMinor(st.dev),
         .atime = stamp(if (@hasField(c.Stat, "atim")) st.atim else st.atimespec),
         .mtime = stamp(if (@hasField(c.Stat, "mtim")) st.mtim else st.mtimespec),
         .ctime = stamp(if (@hasField(c.Stat, "ctim")) st.ctim else st.ctimespec),
