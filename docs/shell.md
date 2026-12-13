@@ -221,7 +221,7 @@ is read after the system's. What that means for each thing a startup file can se
 | `DKSH_COLORS` | `env.DKSH_COLORS = "command=32:..."` | a plain value replaces the whole setting; a value that starts with `+` changes or adds only the entries it names |
 | `env.PATH`, other variables | `env.PATH = "/opt/x/bin:${env.PATH}"` | the last assignment wins; build on the old value to keep the system's part |
 | `fn precmd()`, `fn preexec(cmd)` | one function each | yours **replaces** it. To have both, give each a suffix: `precmd_10_title` (system) and `precmd_50_timer` (yours). The hook runs `precmd`, then every `precmd_...` in name order. `preexec` works the same |
-| `complete_NAME` functions | a function per command | yours replaces it; a function that returns `null` leaves the choice to the usual completion |
+| `complete_NAME` functions | a function per command | yours replaces it, unless you give each a suffix: `complete_git_10_system` and `complete_git_50_mine` (a digit after the underscore). They are tried in name order and the first that does not return `null` answers; if all return `null`, the usual completion runs |
 | description files (`structured/NAME.json`) | in the system data directory | a file in `$XDG_DATA_HOME/dksh/structured/` is used instead of the system's of the same name (see "Structured data at the prompt") |
 | `DKSH_TABLES` | `env.DKSH_TABLES = "off"` | the last assignment wins |
 | functions and variables | any | the last definition wins |
@@ -590,7 +590,10 @@ marked one, Escape leaves the line as it was, and typing on takes it and goes on
   returns an array of candidate strings. `words` holds the command's words
   typed so far and `word` the one being completed. Return `null` to fall back
   to file names. Characters in the command name other than letters, digits
-  and `_` become `_`.
+  and `_` become `_`. A system file and your own can each add one by naming it
+  `complete_NAME_10_system`, `complete_NAME_50_mine` (a digit after the
+  underscore): they are tried in name order and the first that returns an array
+  answers.
 
 ```dksh
 fn complete_deploy(words, word) {

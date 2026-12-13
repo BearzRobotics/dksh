@@ -268,16 +268,34 @@ fn userCompletion(ip: *Interp, c: *Collector, text: []const u8, info: WordInfo, 
     var name: std.ArrayList(u8) = .empty;
     name.appendSlice(mem.gpa, "complete_") catch return false;
     for (cmd) |ch| name.append(mem.gpa, if (std.ascii.isAlphanumeric(ch) or ch == '_') ch else '_') catch return false;
-    const slot = ip.globals.lookup(name.items) orelse return false;
-    if (slot.value != .func) return false;
-    const r = ip.callFunc(slot.value.func, null, &.{ .{ .array = words }, .{ .str = word } }, .{}) catch return false;
-    if (r != .array) return false;
-    for (r.array.items.items) |item| {
-        if (item != .str) continue;
-        if (!std.mem.startsWith(u8, item.str, word)) continue;
-        c.add(.{ .text = escapeWord(item.str, info.quote), .shown = item.str, .append = " " });
+    // `complete_git`, then `complete_git_10_x`, `complete_git_50_y`, ... in name order
+    // (a digit follows the underscore, so `complete_git_lfs` stays another command's).
+    // The first that returns an array answers.
+    var chained: std.ArrayList([]const u8) = .empty;
+    for (ip.globals.entries()) |e| {
+        if (e.slot.value != .func) continue;
+        const n = e.name;
+        if (n.len > name.items.len + 1 and std.mem.startsWith(u8, n, name.items) and n[name.items.len] == '_' and std.ascii.isDigit(n[name.items.len + 1])) chained.append(mem.gpa, n) catch return false;
     }
-    return true;
+    std.mem.sort([]const u8, chained.items, {}, struct {
+        fn less(_: void, a: []const u8, b: []const u8) bool {
+            return std.mem.lessThan(u8, a, b);
+        }
+    }.less);
+    chained.insert(mem.gpa, 0, name.items) catch return false;
+    for (chained.items) |fname| {
+        const slot = ip.globals.lookup(fname) orelse continue;
+        if (slot.value != .func) continue;
+        const r = ip.callFunc(slot.value.func, null, &.{ .{ .array = words }, .{ .str = word } }, .{}) catch continue;
+        if (r != .array) continue;
+        for (r.array.items.items) |item| {
+            if (item != .str) continue;
+            if (!std.mem.startsWith(u8, item.str, word)) continue;
+            c.add(.{ .text = escapeWord(item.str, info.quote), .shown = item.str, .append = " " });
+        }
+        return true;
+    }
+    return false;
 }
 
 /// What dksh knows about this command's arguments. False when file names

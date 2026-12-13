@@ -2,6 +2,8 @@
 
 ## Unreleased (0.13.0)
 
+- `complete_NAME` functions can chain: `complete_git_10_system` and `complete_git_50_mine` (a digit after the underscore) are tried in name order after `complete_git`, and the first that returns an array answers.
+
 ### Changed
 
 - **The `text` group.** The functions that work on strings moved into a new group: `text.split`, `text.join`,
