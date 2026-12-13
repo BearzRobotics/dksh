@@ -132,6 +132,19 @@ try:
     fails = [l for l in r.stdout.split("\n") if l.startswith("FAIL")]
     ok_names = [l for l in fails if ": err differs" in l]
     check(f"spec copy: formatted ({changed} of {len(todo)} files changed) gives the same output", all(": err differs" in l for l in fails), "\n".join(fails))
+    # .editorconfig: the nearest file decides, root stops the search, --indent beats it
+    ec = os.path.join(tmp, "ec")
+    os.makedirs(os.path.join(ec, "sub"))
+    open(os.path.join(ec, ".editorconfig"), "w").write("root = true\n[*.dksh]\nindent_style = space\nindent_size = 2\n")
+    open(os.path.join(ec, "sub", ".editorconfig"), "w").write("[*.{dksh,txt}]\nindent_size = 3\n")
+    src = "fn f() {\nprint(1)\n}\n"
+    for rel in ("a.dksh", "sub/b.dksh", "c.dksh"):
+        open(os.path.join(ec, rel), "w").write(src)
+    subprocess.run([DKSH, "fmt", "a.dksh", "sub/b.dksh"], cwd=ec)
+    subprocess.run([DKSH, "fmt", "--indent=4", "c.dksh"], cwd=ec)
+    got = [open(os.path.join(ec, r)).read().split("\n")[1] for r in ("a.dksh", "sub/b.dksh", "c.dksh")]
+    check(".editorconfig sets the indentation, the nearest file wins, --indent beats it",
+          got == ["  print(1)", "   print(1)", "    print(1)"], got)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

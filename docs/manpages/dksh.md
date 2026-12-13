@@ -182,7 +182,7 @@ fmt -
 : Read standard input and write the result to standard output.
 
 --indent=N
-: With `fmt`, indent with N spaces per level (1 to 8) instead of one tab.
+: With `fmt`, indent with N spaces per level (1 to 8) instead of one tab. Without it `fmt` reads the file's `.editorconfig` (`indent_style`, `indent_size`, `tab_width`).
 
 --check
 : With `fmt`, change nothing; print the name of each file that would change and

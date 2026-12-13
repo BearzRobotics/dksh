@@ -1653,7 +1653,9 @@ dksh fmt --diff messy.dksh
 
 `dksh fmt FILE...` rewrites the files and prints nothing. `dksh fmt -` filters
 standard input to standard output. `--indent=N` (1 to 8) indents with N spaces per
-level instead of a tab. `--check` changes nothing and names the files
+level instead of a tab. Without it, the `.editorconfig` of the file is read (the nearest one;
+`indent_style`, `indent_size`, `tab_width`; sections `[*]`, `[*.dksh]`, `[*.{dksh,sh}]`), so the editor and the formatter agree; standard
+input has no file and is not looked up. `--check` changes nothing and names the files
 that would change (exit status 1), for a build; `--diff` prints what would
 change. A syntax error exits 2 and leaves the file alone. The rules, the exit
 statuses and editor setup are in [The dksh style](style.md).

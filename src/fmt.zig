@@ -30,7 +30,9 @@ pub const usage =
     \\       dksh fmt -            read standard input, write the result to standard output
     \\
     \\Layout only: indentation, spacing, blank lines. Commands, strings and
-    \\comments are left as written. Indentation is one tab per level.
+    \\comments are left as written. Indentation is one tab per level unless the
+    \\file's `.editorconfig` says otherwise (indent_style, indent_size, tab_width);
+    \\--indent beats it. Standard input is not looked up.
     \\  --indent=N use N spaces (1 to 8) per level instead of a tab
     \\  --migrate  instead of the layout, write the new names of functions that moved
     \\             into groups (`split` is now `text.split`); nothing else changes
@@ -776,6 +778,111 @@ fn migrateOnce(name: []const u8, text: []const u8) Error![]const u8 {
     return out.items;
 }
 
+// ------------------------------------------------------------- .editorconfig
+
+/// `*` in `pat` matches any run of characters (not a `/`).
+fn globMatch(pat: []const u8, name: []const u8) bool {
+    var p: usize = 0;
+    var n: usize = 0;
+    var star: ?usize = null;
+    var mark: usize = 0;
+    while (n < name.len) {
+        if (p < pat.len and pat[p] == '*') {
+            star = p;
+            mark = n;
+            p += 1;
+        } else if (p < pat.len and pat[p] == name[n]) {
+            p += 1;
+            n += 1;
+        } else if (star) |sp| {
+            p = sp + 1;
+            mark += 1;
+            n = mark;
+        } else return false;
+    }
+    while (p < pat.len and pat[p] == '*') p += 1;
+    return p == pat.len;
+}
+
+/// Does the section name `sec` of an `.editorconfig` cover a file called `base`?
+/// Supports `*`, `*.ext`, `*.{a,b}`, a plain name and a leading `**/`.
+fn sectionMatches(sec: []const u8, base: []const u8) bool {
+    var pat = sec;
+    if (std.mem.startsWith(u8, pat, "**/")) pat = pat[3..];
+    if (std.mem.indexOfScalar(u8, pat, '/') != null) return false;
+    if (std.mem.indexOfScalar(u8, pat, '{')) |open| {
+        const close = std.mem.indexOfScalarPos(u8, pat, open, '}') orelse return false;
+        var alts = std.mem.splitScalar(u8, pat[open + 1 .. close], ',');
+        while (alts.next()) |alt| {
+            if (globMatch(mem.print("{s}{s}{s}", .{ pat[0..open], std.mem.trim(u8, alt, " "), pat[close + 1 ..] }), base)) return true;
+        }
+        return false;
+    }
+    return globMatch(pat, base);
+}
+
+const EditorConfig = struct {
+    style: ?[]const u8 = null,
+    size: ?[]const u8 = null,
+    tab_width: ?[]const u8 = null,
+    root: bool = false,
+};
+
+/// What one `.editorconfig` says about `base`: the last matching section wins per key.
+fn readEditorConfig(text: []const u8, base: []const u8, into: *EditorConfig) void {
+    var matching = false;
+    var in_sections = false;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |raw| {
+        const line = std.mem.trim(u8, raw, " \t\r");
+        if (line.len == 0 or line[0] == '#' or line[0] == ';') continue;
+        if (line[0] == '[' and line[line.len - 1] == ']') {
+            in_sections = true;
+            matching = sectionMatches(line[1 .. line.len - 1], base);
+            continue;
+        }
+        const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
+        const key = std.ascii.allocLowerString(mem.gpa, std.mem.trim(u8, line[0..eq], " \t")) catch continue;
+        const val = std.ascii.allocLowerString(mem.gpa, std.mem.trim(u8, line[eq + 1 ..], " \t")) catch continue;
+        if (!in_sections) {
+            if (std.mem.eql(u8, key, "root") and std.mem.eql(u8, val, "true")) into.root = true;
+            continue;
+        }
+        if (!matching) continue;
+        if (std.mem.eql(u8, key, "indent_style")) into.style = val;
+        if (std.mem.eql(u8, key, "indent_size")) into.size = val;
+        if (std.mem.eql(u8, key, "tab_width")) into.tab_width = val;
+    }
+}
+
+/// The indentation `.editorconfig` asks for, for the file `path`: 0 for a tab, N for
+/// N spaces, null when no file says (the formatter then writes tabs). The nearest
+/// file decides each key; `root = true` stops the search.
+fn editorConfigWidth(path: []const u8) ?u8 {
+    const abs = if (path.len > 0 and path[0] == '/') path else mem.print("{s}/{s}", .{ sys.getcwd(mem.gpa) catch return null, path });
+    const base = abs[(std.mem.lastIndexOfScalar(u8, abs, '/') orelse 0) + 1 ..];
+    var dir = abs[0 .. std.mem.lastIndexOfScalar(u8, abs, '/') orelse 0];
+    var got: EditorConfig = .{};
+    while (true) {
+        if (sys.readFile(mem.gpa, mem.print("{s}/.editorconfig", .{dir}))) |text| {
+            var here: EditorConfig = .{};
+            readEditorConfig(text, base, &here);
+            if (got.style == null) got.style = here.style;
+            if (got.size == null) got.size = here.size;
+            if (got.tab_width == null) got.tab_width = here.tab_width;
+            if (here.root) break;
+        } else |_| {}
+        if (dir.len == 0) break;
+        dir = dir[0..(std.mem.lastIndexOfScalar(u8, dir, '/') orelse 0)];
+    }
+    const style = got.style orelse (if (got.size != null and !std.mem.eql(u8, got.size.?, "tab")) "space" else return null);
+    if (std.mem.eql(u8, style, "tab")) return 0;
+    if (!std.mem.eql(u8, style, "space")) return null;
+    const text = if (got.size) |z| (if (std.mem.eql(u8, z, "tab")) (got.tab_width orelse "4") else z) else (got.tab_width orelse "4");
+    const n = std.fmt.parseInt(u8, text, 10) catch return null;
+    return if (n >= 1 and n <= 8) n else null;
+}
+
 // ------------------------------------------------------------------- the CLI
 
 /// `dksh fmt ...`; `args` are what follows `fmt`.
@@ -784,6 +891,7 @@ pub fn run(args: []const []const u8) u8 {
     var diff = false;
     var migrating = false;
     var width: u8 = 0;
+    var width_given = false;
     var stdin = false;
     var files: std.ArrayList([]const u8) = .empty;
     var done = false;
@@ -802,6 +910,7 @@ pub fn run(args: []const []const u8) u8 {
         } else if (!done and (std.mem.eql(u8, a, "--indent") or std.mem.startsWith(u8, a, "--indent="))) {
             const text = if (a.len > "--indent=".len) a["--indent=".len..] else "";
             width = std.fmt.parseInt(u8, text, 10) catch 0;
+            width_given = true;
             if (width < 1 or width > 8) {
                 sys.write(2, mem.print("dksh fmt: --indent takes a number of spaces from 1 to 8, such as --indent=4, not '{s}'\n  help: without it the formatter indents with one tab per level\n", .{text}));
                 return 2;
@@ -843,7 +952,7 @@ pub fn run(args: []const []const u8) u8 {
             status = 2;
             continue;
         };
-        const result = (if (migrating) migrate(path, text) else formatWith(path, text, width)) catch |e| {
+        const result = (if (migrating) migrate(path, text) else formatWith(path, text, if (width_given) width else editorConfigWidth(path) orelse 0)) catch |e| {
             const rc = report(e, path);
             if (status == 0 or rc == 2) status = rc;
             continue;

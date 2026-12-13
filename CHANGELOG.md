@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `dksh fmt` reads the `.editorconfig` of each file (`indent_style`, `indent_size`, `tab_width`) when `--indent` is not given.
 - `complete_NAME` functions can chain: `complete_git_10_system` and `complete_git_50_mine` (a digit after the underscore) are tried in name order after `complete_git`, and the first that returns an array answers.
 - **The `text` group.** The functions that work on strings moved into a new group: `text.split`, `text.join`,
   `text.trim`, `text.slice`, `text.repeat`, `text.ord`, `text.chr`, `text.startsWith`, `text.endsWith`,

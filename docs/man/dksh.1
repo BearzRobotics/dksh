@@ -144,7 +144,7 @@ is a menu over them and needs a terminal. They are kept in
 read by a new interactive shell before the user's dkshrc.dksh, so what is set there wins. Setting a value that is already in effect writes nothing, and a file that is not valid TOML is left as it is.
 .SH FORMATTING SCRIPTS
 .PP
-\fBdksh fmt\fR rewrites scripts in the dksh style: one tab per level (\fB\-\-indent=\fIN\fR writes N spaces instead, 1 to 8), the opening brace on the line of what opens it, one space around binary operators, no trailing space, at most one blank line in a row. It changes layout only. Commands (their words, pipes, redirections, quoting and spacing), strings and comments are left as written, and so are your line breaks.
+\fBdksh fmt\fR rewrites scripts in the dksh style: one tab per level (\fB\-\-indent=\fIN\fR writes N spaces instead, 1 to 8; without it the file's .editorconfig is read), the opening brace on the line of what opens it, one space around binary operators, no trailing space, at most one blank line in a row. It changes layout only. Commands (their words, pipes, redirections, quoting and spacing), strings and comments are left as written, and so are your line breaks.
 .TP
 \fBfmt\fR \fIfile\fR...
 Rewrite each file in place. Prints nothing.
