@@ -49,6 +49,13 @@ def report(code, x, y, press=True):
     return "\x1b[<%d;%d;%d%s" % (code, x + 1, y + 1, "M" if press else "m")
 
 
+def double_click(t, x, y):
+    """Both clicks in one write: a slow machine can take longer than the interval between two separate ones."""
+    one = report(0, x, y) + report(0, x, y, False)
+    t.send(one + one)
+    t.settle(0.25, 3)
+
+
 def click(t, x, y, code=0):
     t.send(report(code, x, y) + report(code, x, y, False))
     t.settle(0.25, 3)
@@ -245,8 +252,7 @@ term.screen(fn() {
         t = start(menu, **env)
         t.expect("banana")
         x, y = t.find("cherry")
-        click(t, x + 1, y)
-        click(t, x + 1, y)
+        double_click(t, x + 1, y)
         t.wait()
         check(label + ": a double click takes it", "chose 2" in t.screen.text() and back(t), state(t))
         t.close()

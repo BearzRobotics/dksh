@@ -47,23 +47,30 @@ def case(name, steps, cols=100, rows=24):
     try:
         s.expect(">", 5)
         s.read(0.6)
+        started = time.time()
         steps(s)
+        print("     steps took %.1f s" % (time.time() - started), flush=True)
         s.send("\x03")           # Ctrl-C: whatever is half typed is dropped
         s.read(0.3)
         s.send("\x15")           # Ctrl-U
         s.send("print(\"alive${40 + 2}\\n\")\r")
-        ok = s.expect("alive42", 8) and alive(s)
+        ok = s.expect("alive42", 60) and alive(s)  # the shell may still be working through a big paste
         check(name, ok, s.text()[-400:] if not ok else "")
+    except TimeoutError as e:
+        check(name, False, str(e))
     finally:
         s.close()
 
 
-def paste(s, data, chunk=512):
+def paste(s, data, chunk=512, limit=150):
     """Send `data` a piece at a time, reading what the shell echoes: a pty has a small buffer (NetBSD's takes about
     a kilobyte), and a writer that never reads waits for ever once the echo has filled the other direction."""
     if isinstance(data, str):
         data = data.encode()
+    t0 = time.time()
     for i in range(0, len(data), chunk):
+        if time.time() - t0 > limit:  # a stalled shell is reported by name, not by the suite's timeout
+            raise TimeoutError("the paste stopped after %d of %d bytes in %.0f s" % (i, len(data), time.time() - t0))
         s.send(data[i:i + chunk])
         s.read(0.01)
 

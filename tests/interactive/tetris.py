@@ -64,6 +64,7 @@ try:
         t = start(["--level=" + level])
         t.settle(1.0, 6)
         t.send("p"); t.settle(0.4, 3)
+        t.expect("Esc resumes", 10)
         check(level + ": the pause page says Esc resumes", "Esc resumes" in t.screen.text())
         t.send("\x1b"); t.settle(0.8, 3)
         check(level + ": Esc on the pause page goes back to the game", "PAUSED" not in t.screen.text())

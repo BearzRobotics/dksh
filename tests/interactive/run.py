@@ -96,7 +96,11 @@ try:
         open(home + "/.config/dksh/dkshrc.dksh", "w").write(rc)
         e = dict(base_env); e.update(extra or {})
         s = Session([DKSH], cwd=home, env=e)
-        s.read(0.6); return s
+        s.read(0.6)
+        for _ in range(10):  # a slow machine takes longer than that to show the prompt: read until it is quiet
+            if not s.read(0.5):
+                break
+        return s
     s = start_rc("env.PS1 = '\\[\\e[32m\\]\\u\\[\\e[0m\\] [\\W] \\$ '\nenv.PS2 = '..> '\n")
     raw = s.buf.decode(errors="replace")
     check("PS1 expands \\u \\W \\$", "tester [~] $ " in s.text(), s.text())
