@@ -1,6 +1,6 @@
 {a: 1, b: [true, null, 2.5, "x"], c: {d: "7"}, big: "99999999999999999999"}
 s: "true"
-n: null
+"n": null
 f: 1.0
 l: []
 m: {}
@@ -39,6 +39,6 @@ cycle refused
 <r>
   <v>1</v>
 </r>
-- n: 2
+- "n": 2
 a
 b
