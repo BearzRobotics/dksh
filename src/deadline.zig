@@ -24,6 +24,11 @@ fn handler(sig: linux.SIG) callconv(.c) void {
     @atomicStore(bool, &alarm, true, .release);
 }
 
+/// A `time.timeout` limit is running.
+pub fn active() bool {
+    return depth > 0;
+}
+
 /// A signal arrived that `service` has not looked at yet.
 pub fn fired() bool {
     return @atomicLoad(bool, &alarm, .acquire);

@@ -367,7 +367,7 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         runHooks(ip, "preexec", &.{.{ .str = mem.dupe(line) }});
         signals.clearInterrupt();
         ip.interrupting = false;
-        const st = ip.runSource("<stdin>", mem.dupe(line), ip.globals);
+        const st = jobs.runLine(ip, "<stdin>", mem.dupe(line));
         if (ip.interrupting) {
             // After the `^C` the terminal echoed.
             sys.write(2, "\n");

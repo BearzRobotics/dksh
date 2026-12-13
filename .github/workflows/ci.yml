@@ -43,3 +43,14 @@ jobs:
       # results that differ on purpose are NAME.darwin.out.
       - name: Spec tests
         run: tests/run_spec.sh zig-out/bin/dksh
+
+      # The suites that drive the shell through a pseudo-terminal: the editor, job control, completion, help, the
+      # terminal toolkit. A suite for other systems says so (`# only:` in its first lines) and is reported as skipped.
+      - name: Interactive tests
+        run: python3 tests/run_interactive.py zig-out/bin/dksh
+
+      # Accounts: sys.users() and sys.groups() against what the directory service lists.
+      - name: Accounts against dscl
+        run: |
+          ./zig-out/bin/dksh -c 'print(len(sys.users()), len(sys.groups()), "\n")'
+          dscl . -list /Users | head -5
