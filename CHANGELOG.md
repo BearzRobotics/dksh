@@ -9,6 +9,9 @@
 - Language server: definition and hover follow `import` (to the file and line, with the comment above), and `textDocument/references` and `textDocument/documentHighlight` find the uses of a variable, parameter, function or class. Every documented LSP request now has a test.
 - Ctrl-Z in a loop, a function or a list of commands stops the whole line, which is listed as one job; `fg` goes on where it stopped, `kill %N` unwinds it as Ctrl-C would (`defer` runs), and `bg` explains why it cannot run in the background.
 - The interactive suites and a `dscl` check of `sys.users()` and `sys.groups()` run on the macOS runners of CI.
+- Registry module: reads the transaction logs (`.LOG1`, `.LOG2`) of a hive Windows left dirty, checking each entry's checksum, and `registry.logs` examines them; a safe write subset (`setValue` in place, `save` to a new file); `registry.machine`, `services`, `autoruns` and `accounts` answer the common questions. `disk.check` finds a file system that is larger or smaller than its partition and damaged GPT headers.
+- New shipped modules `evtx` (Windows event logs as records) and `winfiles` (`hosts`, `services`, `protocol`, `boot.ini`, scheduled tasks, answer files with passwords left out unless asked).
+- `tests/modules.py` keeps every shipped module in step with the shell (help, install, docs, built-in calls, missing tools).
 - Examples and docs brought up to date: the Doom sound crash (a function named `file` hid the `file` group), `doom-ffi` sound, and shadowing warnings in every example, module, tool and doc sample.
 
 ## 0.14.0

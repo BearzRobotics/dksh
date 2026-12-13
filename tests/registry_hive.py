@@ -171,6 +171,56 @@ d = bytearray(data)
 r = run('print(len(registry.walk(h, "", 300)))')
 check("walk stops at its limit", r.returncode == 0)
 
+# ---- machine(), services(), autoruns(), accounts() on crafted SYSTEM, SOFTWARE-Run and SAM hives
+import struct as _st
+def wide16(s): return s.encode("utf-16-le")
+sysroot = hb.Key("ROOT")
+sysroot.key("Select").value("Current", "dword", 1)
+cs = sysroot.key("ControlSet001")
+ctl = cs.key("Control")
+ctl.key("ComputerName").key("ComputerName").value("ComputerName", "sz", "BUILD-PC")
+tz = ctl.key("TimeZoneInformation"); tz.value("TimeZoneKeyName", "sz", "Pacific Standard Time").value("ActiveTimeBias", "dword", 480)
+ctl.key("Windows").value("ShutdownTime", "binary", _st.pack("<q", (1700000000 + 11644473600) * 10000000))
+sv = cs.key("Services")
+sv.key("Spooler").value("Start", "dword", 2).value("Type", "dword", 16).value("DisplayName", "sz", "Print Spooler").value("ImagePath", "expand", "%SystemRoot%\\System32\\spoolsv.exe").value("ObjectName", "sz", "LocalSystem")
+sv.key("disk").value("Start", "dword", 0).value("Type", "dword", 1).value("ImagePath", "expand", "System32\\drivers\\disk.sys")
+sv.key("Off").value("Start", "dword", 4).value("Type", "dword", 32)
+sv.key("Parameters-only").value("Foo", "dword", 1)
+syshive = os.path.join(work, "SYSTEM"); open(syshive, "wb").write(hb.build(sysroot))
+m = out0('var h = registry.open("%s")\nprint(json.stringify(registry.machine(h)))' % syshive)
+check("machine(): name, zone, offset, control set, shutdown", '"computer_name":"BUILD-PC"' in m and '"time_zone":"Pacific Standard Time"' in m and '"utc_offset_minutes":-480' in m and '"control_set":"ControlSet001"' in m and "2023-11-1" in m, m)
+s = out0('var h = registry.open("%s")\nprint(json.stringify(registry.services(h)))' % syshive)
+check("services(): start types, kinds, image, account; keys without Start left out", '"name":"Spooler"' in s and '"start":"automatic"' in s and '"type":"service"' in s and '"account":"LocalSystem"' in s
+      and '"start":"boot"' in s and '"type":"driver"' in s and '"start":"disabled"' in s and '"type":"shared service"' in s and "Parameters-only" not in s, s)
+r = out('print(json.stringify(registry.autoruns(h)))')
+check("autoruns(): the Run entry", '"name":"OneDrive"' in r and "OneDrive.exe" in r and "Windows\\\\CurrentVersion\\\\Run" in r, r)
+def v_blob(name, full, pw_len):
+    names = [wide16(name), wide16(full)]
+    entries = [(0, 0)] * 14
+    data = b""; ent = []
+    for i in range(14):
+        if i == 1: ent.append((len(data), len(names[0]))); data += names[0]
+        elif i == 2: ent.append((len(data), len(names[1]))); data += names[1]
+        elif i == 13: ent.append((len(data), pw_len)); data += b"\x01" * pw_len
+        else: ent.append((len(data), 0))
+    head = b"".join(_st.pack("<III", o, l, 0) for o, l in ent)
+    return head + b"\0" * (204 - len(head)) + data
+def f_blob(flags, logon, setat, logons):
+    f = bytearray(80)
+    _st.pack_into("<q", f, 8, (logon + 11644473600) * 10000000); _st.pack_into("<q", f, 24, (setat + 11644473600) * 10000000)
+    _st.pack_into("<H", f, 56, flags); _st.pack_into("<H", f, 66, logons)
+    return bytes(f)
+sam = hb.Key("ROOT")
+users = sam.key("SAM").key("Domains").key("Account").key("Users")
+users.key("000001F4").value("V", "binary", v_blob("Administrator", "", 4)).value("F", "binary", f_blob(0x211, 0, 0, 0))
+users.key("000003E9").value("V", "binary", v_blob("alice", "Alice Ünï", 56)).value("F", "binary", f_blob(0x210, 1700000000, 1690000000, 12))
+users.key("Names").key("alice")
+samhive = os.path.join(work, "SAM"); open(samhive, "wb").write(hb.build(sam))
+a = out0('var h = registry.open("%s")\nprint(json.stringify(registry.accounts(h)))' % samhive)
+check("accounts(): names, rid, enabled, password record, full name, times, count", '"name":"Administrator","rid":500,"enabled":false,"has_password":false' in a and '"name":"alice","rid":1001,"enabled":true,"has_password":true,"full_name":"Alice Ünï"' in a and '"logons":12' in a and "2023-11-1" in a, a)
+check("accounts() never gives a hash", "\\u0001" not in a and "hash" not in a)
+check("the questions on a hive of the wrong kind give empty answers, not errors", out('print(json.stringify([registry.accounts(h), registry.services(h), registry.machine(h)]))').strip() == "[[],[],null]", out('print(json.stringify([registry.accounts(h), registry.services(h), registry.machine(h)]))'))
+
 shutil.rmtree(work, ignore_errors=True)
 print("registry hive: %d of %d checks passed" % (checks - len(failed), checks))
 sys.exit(1 if failed else 0)

@@ -629,7 +629,112 @@ pub fn windows(h) {
 		owner: f["registeredowner"] orelse null, root: f["systemroot"] orelse null}
 }
 
+# The control set a SYSTEM hive boots with: "ControlSet001" and so on (Select\\Current), or null.
+fn controlSet(h) {
+	var n = get(h, "Select", "Current")
+	if (n == null) { return null }
+	var name = "ControlSet" + (n < 10 ? "00" : (n < 100 ? "0" : "")) + str(n)
+	return find(h, name) == null ? null : name
+}
+
+# What a SYSTEM hive says about the machine: {computer_name, time_zone, utc_offset_minutes, control_set, last_shutdown}.
+pub fn machine(h) {
+	var cs = controlSet(h)
+	if (cs == null) { return null }
+	var bias = get(h, cs + "\\Control\\TimeZoneInformation", "ActiveTimeBias")
+	if (bias != null && bias >= 2147483648) { bias -= 4294967296 }
+	var down = get(h, cs + "\\Control\\Windows", "ShutdownTime")
+	return {computer_name: get(h, cs + "\\Control\\ComputerName\\ComputerName", "ComputerName"),
+		time_zone: get(h, cs + "\\Control\\TimeZoneInformation", "TimeZoneKeyName"),
+		utc_offset_minutes: bias == null ? null : 0 - bias,
+		control_set: cs,
+		last_shutdown: (down != null && bytes.len(down) == 8) ? filetime(bytes.unpack("<q", down)[0]) : null}
+}
+
+const START = ["boot", "system", "automatic", "manual", "disabled"]
+
+# The services and drivers of a SYSTEM hive: [{name, display, start, type, image, account}]; start is "boot", "system",
+# "automatic", "manual" or "disabled"; type is "driver", "file system driver", "service" or "shared service".
+pub fn services(h) {
+	var cs = controlSet(h)
+	var out = []
+	if (cs == null) { return out }
+	var base = cs + "\\Services"
+	var names = subkeys(h, base)
+	if (names == null) { return out }
+	for (n in names) {
+		var k = key(h, base + "\\" + n)
+		var f = {}
+		for (v in k.values) { f[text.lower(v.name)] = v.data }
+		if (!("start" in f) || type(f["start"]) != "int") { continue }
+		var st = f["start"]
+		var ty = f["type"] orelse 0
+		var kind = ty == 1 ? "driver" : (ty == 2 ? "file system driver" : (ty == 16 ? "service" : (ty == 32 ? "shared service" : (ty == 288 ? "interactive service" : "other"))))
+		list.push(out, {name: n, display: f["displayname"] orelse null, start: st >= 0 && st < len(START) ? START[st] : str(st), type: kind,
+			image: f["imagepath"] orelse null, account: f["objectname"] orelse null})
+	}
+	return out
+}
+
+# What starts when someone logs in or the machine boots, from a SOFTWARE hive (the machine's Run keys) or an NTUSER.DAT
+# (one user's): [{where, name, command}].
+pub fn autoruns(h) {
+	var out = []
+	for (base in ["Microsoft\\Windows\\CurrentVersion\\Run", "Microsoft\\Windows\\CurrentVersion\\RunOnce", "Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Run",
+		"Software\\Microsoft\\Windows\\CurrentVersion\\Run", "Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", "Microsoft\\Windows NT\\CurrentVersion\\Winlogon"]) {
+		var k = key(h, base)
+		if (k == null) { continue }
+		for (v in k.values) {
+			if (std.text.endsWith(base, "Winlogon") && !(text.lower(v.name) in ["shell", "userinit", "taskman"])) { continue }
+			if (type(v.data) == "string") { list.push(out, {where: base, name: v.name, command: v.data}) }
+		}
+	}
+	return out
+}
+
+# Entry i of a SAM user's V value: 12 bytes of (offset, length, ...) at i * 12, the data from byte 204 on.
+fn vText(v, i) {
+	var e = bytes.unpack("<II", v, i * 12)
+	if (e[0] + 204 + e[1] > bytes.len(v)) { return "" }
+	return wide(bytes.slice(v, e[0] + 204, e[1]))
+}
+
+# The local accounts of a SAM hive: [{name, rid, enabled, has_password, full_name, last_logon, password_set, logons}].
+# Only whether there is a password is told, never the hash.
+pub fn accounts(h) {
+	var out = []
+	var base = "SAM\\Domains\\Account\\Users"
+	var names = subkeys(h, base)
+	if (names == null) { names = subkeys(h, "Domains\\Account\\Users") ; base = "Domains\\Account\\Users" }
+	if (names == null) { return out }
+	for (n in names) {
+		if (!(n =~ '^[0-9A-Fa-f]{8}$')) { continue }
+		var v = get(h, base + "\\" + n, "V")
+		var f = get(h, base + "\\" + n, "F")
+		if (v == null || f == null || bytes.len(v) < 204 || bytes.len(f) < 60) { continue }
+		var user = vText(v, 1)
+		var full = vText(v, 2)
+		var flags = bytes.unpack("<H", f, 56)[0]
+		var pwlen = bytes.unpack("<II", v, 13 * 12)[1]
+		list.push(out, {name: user, rid: int("0x" + n), enabled: (flags & 1) == 0, has_password: pwlen > 4 && (flags & 4) == 0, full_name: full == "" ? null : full,
+			last_logon: filetime(bytes.unpack("<q", f, 8)[0]), password_set: filetime(bytes.unpack("<q", f, 24)[0]), logons: bytes.unpack("<H", f, 66)[0]})
+	}
+	return out
+}
+
 module.help({name: "registry", kind: "group", summary: "Windows registry hive files, read only."})
+module.help({name: "registry.machine", usage: "registry.machine(hive)",
+	summary: "From a SYSTEM hive: computer name, time zone, UTC offset, last shutdown.",
+	details: "Gives {computer_name, time_zone, utc_offset_minutes, control_set, last_shutdown}, read from the control set the machine boots with."})
+module.help({name: "registry.services", usage: "registry.services(hive)",
+	summary: "From a SYSTEM hive: services and drivers with their start type and program.",
+	details: "Gives [{name, display, start, type, image, account}]; start is boot, system, automatic, manual or disabled."})
+module.help({name: "registry.autoruns", usage: "registry.autoruns(hive)",
+	summary: "From SOFTWARE or NTUSER.DAT: what starts at login or boot (Run, RunOnce, Winlogon shell).",
+	details: "Gives [{where, name, command}]."})
+module.help({name: "registry.accounts", usage: "registry.accounts(hive)",
+	summary: "From a SAM hive: local accounts, whether enabled, whether they have a password.",
+	details: "Gives [{name, rid, enabled, has_password, full_name, last_logon, password_set, logons}]. Only whether a password record exists is told (an account with the record may still have an empty password; Windows cannot say without decrypting); the hashes are never read out."})
 module.help({name: "registry.open", usage: "registry.open(path, {logs, write})",
 	summary: "Open a hive file (SYSTEM, SOFTWARE, SAM, NTUSER.DAT, BCD).",
 	details: "Gives a handle: a record to pass to the other functions, holding the whole file. The file is read, never changed. A hive Windows did not close cleanly (its two sequence numbers differ: Fast Startup, hibernation, a crash) is brought up to date from the transaction logs next to it (.LOG1, .LOG2), as Windows does at boot; each log entry is applied only if its checksum is right, and h.recovery says what was done. logs: false reads the hive as it is. write: true allows setValue and save. Mounting the Windows disk is the system's job (ntfs-3g)."})

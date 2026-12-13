@@ -33,3 +33,14 @@ print("${registry.get(h, "Microsoft\\Windows NT\\CurrentVersion", "ProductName")
 
 `tests/registry_hive.py` checks it against hivex (`hivexsh`, `hivexregedit`) on hives that
 `tests/registry/hivebuilder.py` writes, and `tests/modules.py` keeps every module in step with the shell.
+
+## Questions about a Windows installation
+
+| Function | Hive | Answer |
+|---|---|---|
+| `registry.windows(h)` | SOFTWARE | product, edition, build, version, install date, owner |
+| `registry.installed(h)` | SOFTWARE | programs with name, version, publisher, size |
+| `registry.machine(h)` | SYSTEM | computer name, time zone, UTC offset, last shutdown |
+| `registry.services(h)` | SYSTEM | services and drivers: start type, kind, program, account |
+| `registry.autoruns(h)` | SOFTWARE, NTUSER.DAT | what starts at login or boot (Run, RunOnce, Winlogon shell) |
+| `registry.accounts(h)` | SAM | local accounts: enabled, has a password record, last logon; never the hash |
