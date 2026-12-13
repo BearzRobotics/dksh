@@ -7,11 +7,7 @@ import "./journal" as journal
 var opts = {n: 20}
 for (var i = 0; i < len(args); i = i + 2) {
 	var value = i + 1 < len(args) ? args[i + 1] : ""
-	if (args[i] == "-n") { opts.n = int(value) }
-	else if (args[i] == "-u") { opts.unit = value }
-	else if (args[i] == "-p") { opts.priority = value }
-	else if (args[i] == "-g") { opts.grep = value }
-	else { printErr("usage: jctl [-n N] [-u UNIT] [-p PRIORITY] [-g REGEX]\n"); exit(2) }
+	if (args[i] == "-n") { opts.n = int(value) } else if (args[i] == "-u") { opts.unit = value } else if (args[i] == "-p") { opts.priority = value } else if (args[i] == "-g") { opts.grep = value } else { printErr("usage: jctl [-n N] [-u UNIT] [-p PRIORITY] [-g REGEX]\n"); exit(2) }
 }
 if (!journal.available()) { printErr("jctl: libsystemd or dksh-ffi is not here\n"); exit(1) }
 for (e in journal.read(opts)) {
