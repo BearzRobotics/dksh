@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-13. The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
+Updated 2026-12-13 (0.13.0 released). The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
 files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Owner's rules
@@ -14,10 +14,11 @@ files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Released
 
-0.1.0 to 0.12.0, in order: errors and strings, streaming, the language and library, the structured pipeline,
+0.1.0 to 0.13.0, in order: errors and strings, streaming, the language and library, the structured pipeline,
 tables and formats, speed, the debugger and DAP server, hints, flowcharts, the terminal and its widgets, editor
 support, documentation, a bug hunt, regular expressions, completion and descriptions, `dksh config`, `dksh fmt`,
-`struct`, `ffi`, Doom in dksh, the cheat sheet for language models. See CHANGELOG.md.
+`struct`, `ffi`, Doom in dksh, the cheat sheet for language models, the BSDs and prebuilt packages, the regrouped
+standard library and its audit. See CHANGELOG.md.
 
 ## Schedule
 
@@ -26,7 +27,7 @@ One theme per release cycle, in this order. The owner changes it.
 | Release | Theme | What is in it |
 |---|---|---|
 | **0.12.0** (released 2026-12-13) | The BSDs and prebuilt binaries | FreeBSD, NetBSD, OpenBSD, macOS; prebuilt packages for Linux (musl, glibc) and the BSDs |
-| **0.13.0** | The standard library to script in | Regroup, shortcomings, every example and document, the editors and syntax highlighting (VS Code, tree-sitter, Vim, language server), then the full bug audit |
+| **0.13.0** (released 2026-12-13) | The standard library to script in | Regroup, shortcomings, every example and document, the editors and syntax highlighting (VS Code, tree-sitter, Vim, language server), then the full bug audit |
 | **0.14.0** | Tooling | Debugger, job control, `ffi`, descriptions, macOS extras, and the profiler (flamegraphs) |
 | **0.15.0** | Modules shipped as `.dksh` files | The systemd journal and the Windows-disk readers, loaded the way a user loads their own builtins |
 | later | Unscheduled | Ziggy, terminal and games, the shell-neutral structured-pipe spec, Redox (waits for upstream Zig) |
@@ -42,13 +43,9 @@ skipped on macOS (its file systems refuse non-UTF-8 names); `write_full` is skip
 `/dev/full`); the macOS interactive suites have no runner. Redox stays on branch `redox` until an upstream Zig
 supports the target.
 
-## 0.13.0: a stdlib to script in
+## 0.13.0: a stdlib to script in (released 2026-12-13)
 
-**Progress (branch `stdlib-0.13`, not pushed):** steps 1 to 3 are done and tested (the five groups, the moved
-members of `testing`, `dksh fmt --migrate`, the repository migrated with it), and the byte-order mark of step 6.
-Still to do: step 4 as a review of each function, step 5, the rest of step 6 (`complete_NAME` chaining needs a
-decision on what chaining means; fixed-slot objects), step 7 (grammars and Vim are regenerated and pass their
-tests; Neovim and Helix settings, `.editorconfig`), step 8.
+**Done.** All eight steps below were carried out; the history is in CHANGELOG.md.
 
 Goal, from the owner: a shell in which one can start scripting for real, because the standard library has stopped
 moving. The plan is `docs/PLAN-groups.md`. The full audit is the last step: the rework changes a lot of code, so an
@@ -140,16 +137,13 @@ what it does when that is missing (a clear error, as `journal.available()` does 
 
 ## Work queue (2026-12-13 and after)
 
-What Claude works through without being asked again, in order. Outward steps stay as the owner decided before: pushes
-of `bsd-port`, and the release of 0.12.0, are authorised; nothing else is pushed or published, and `main` is only
-merged for the release. Work for 0.13.0 happens on a branch.
+What Claude works through without being asked again, in order. Outward steps need the owner's word each time: a push of
+a branch, a release. `main` is merged only for a release.
 
 1. 0.12.0: done (released, dkbuild told).
-2. Start 0.13.0 on a branch: the `renamed()` table and `dksh fmt --migrate` first, then the families one at a time
-   (`text`, `list`, `file`, `debug`, `flow`), each with its tests, docs, manual pages and editor files in the same commit
-   (`tests/docs.py`, `toolsync.py`, `manpages.py` must pass).
-3. Take in the Redox scheme work-up when it arrives (a message from the Redox session) and check the design against it.
-4. Stop before the audit and report: the audit is the last step of 0.13.0 and starts after the library has settled.
+2. 0.13.0: done (the regrouped library, the audit, released 2026-12-13).
+3. 0.14.0: tooling (debugger, job control, ffi, descriptions, macOS extras, profiler). Starts on a branch.
+4. Take in the Redox scheme work-up when Redox is back on the schedule (`docs/PORTING.md`).
 
 ## For discussion later: a shell-neutral structured-pipe spec
 

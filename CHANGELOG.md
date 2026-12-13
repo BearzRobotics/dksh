@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased (0.13.0)
+## 0.13.0
+
+The standard library is regrouped (`text`, `list`, `file`, `debug`, `flow`) and stops moving: scripts can be written
+against it. `dksh fmt --migrate` rewrites a script written for 0.12.0. Then the full bug audit, last, on Linux and on
+FreeBSD, NetBSD and OpenBSD in virtual machines, and on macOS by continuous integration. New tests, all part of
+`zig build spec`: `stdlib_edges.py` (every function with awkward arguments), `stage_edges.py` (every stage and regex
+method), `sys_shape` (the facts about the system have one shape on every system), `roundtrip` (the data formats read
+back what they wrote), `shell_semantics.py` (the shell against `/bin/sh`, and what it does differently on purpose),
+`debug_differential.py` (a script does the same under the debugger), `fuzz_parser.py`, `fuzz_servers.py` (the language
+server and the debug adapter) and `odd_input.py` (the line editor given a huge paste, narrow terminals, bad bytes and
+key storms). yaml-zig 0.5.0.
 
 ### Changed
 
