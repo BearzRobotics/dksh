@@ -102,12 +102,12 @@ def build(root, name="test"):
     struct.pack_into("<I", head, 508, x)
     return bytes(head) + hbin
 
-def sample():
+def sample(product="Windows 10 Pro"):
     """The hive the tests read: a SOFTWARE-like tree."""
     r = Key("ROOT")
     msk = r.key("Microsoft")
     ms = msk.key("Windows NT").key("CurrentVersion", written=1655526400)
-    ms.value("ProductName", "sz", "Windows 10 Pro").value("CurrentBuild", "sz", "19045").value("InstallDate", "dword", 1600000000)
+    ms.value("ProductName", "sz", product).value("CurrentBuild", "sz", "19045").value("InstallDate", "dword", 1600000000)
     ms.value("", "sz", "default text").value("Path", "expand", "%SystemRoot%\\system32").value("Files", "multi", ["a.txt", "b.txt"])
     ms.value("Blob", "binary", bytes([0, 1, 2, 255])).value("Q", "qword", 2 ** 40 + 5).value("BE", "dword_be", 0x01020304).value("Empty", "none", b"")
     ms.value("Ünicode", "sz", "Ünïcode ☃ 😀").value("Big", "binary", bytes(range(256)) * 100)
@@ -129,3 +129,56 @@ def sample():
 if __name__ == "__main__":
     import sys
     open(sys.argv[1], "wb").write(build(sample()))
+
+
+def headersum(head):
+    x = 0
+    for i in range(0, 508, 4): x ^= struct.unpack_from("<I", head, i)[0]
+    return x
+
+def with_sequences(hive, seq1, seq2):
+    h = bytearray(hive)
+    struct.pack_into("<II", h, 4, seq1, seq2)
+    struct.pack_into("<I", h, 508, headersum(h))
+    return bytes(h)
+
+def marvin32(data, seed=0x82EF4D887A4E55C5):
+    """The hash Windows puts in every log entry (the same Marvin32 as .NET, as a 64-bit value)."""
+    M = 0xffffffff
+    rotl = lambda x, n: ((x << n) | (x >> (32 - n))) & M
+    def block(a, b):
+        b ^= a; a = rotl(a, 20); a = (a + b) & M; b = rotl(b, 9); b ^= a; a = rotl(a, 27); a = (a + b) & M; b = rotl(b, 19)
+        return a, b
+    a, b = seed & M, seed >> 32
+    for i in range(len(data) // 4):
+        a = (a + struct.unpack_from("<I", data, i * 4)[0]) & M; a, b = block(a, b)
+    rem = data[len(data) // 4 * 4:]
+    last = 0x80 << (8 * len(rem))
+    for i, c in enumerate(rem): last |= c << (8 * i)
+    a = (a + last) & M; a, b = block(a, b); a, b = block(a, b)
+    return (b << 32) | a
+
+def log_entry(old, new, seq, torn=False):
+    """One transaction log entry (current format) holding every 4096 byte page of `new` that differs from `old`."""
+    pages = []
+    for off in range(4096, len(new), 4096):
+        if old[off:off + 4096] != new[off:off + 4096]:
+            pages.append(off - 4096)
+    refs = b"".join(struct.pack("<II", o, 4096) for o in pages)
+    data = b"".join(new[o + 4096:o + 8192] for o in pages)
+    body = b"HvLE" + struct.pack("<IIIII", 0, 0, seq, len(new) - 4096, len(pages)) + struct.pack("<QQ", 0, 0) + refs + data
+    size = (len(body) + 511) & ~511
+    body = body[:4] + struct.pack("<I", size) + body[8:]
+    body += b"\0" * (size - len(body))
+    body = body[:24] + struct.pack("<Q", marvin32(body[40:])) + body[32:]      # Hash-1: everything after the 40 byte header
+    body = body[:32] + struct.pack("<Q", marvin32(body[:32])) + body[40:]     # Hash-2: the first 32 bytes, Hash-1 among them
+    if torn:      # the power went while the pages were being written: the last of them is not there
+        body = body[:-1024] + b"\0" * 1024
+    return body
+
+def dirty_pair(old, new, torn=False):
+    """A hive that was being flushed when the power went (sequences 2 and 1, the old pages) and its log: one entry, with the
+    sequence the hive last completed (1), holding the new pages, as the logs of real hives start."""
+    primary = with_sequences(old, 2, 1)
+    head = bytearray(512); head[0:4] = b"regf"; struct.pack_into("<II", head, 4, 1, 1)
+    return primary, bytes(head) + log_entry(old, new, 1, torn)

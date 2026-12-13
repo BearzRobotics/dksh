@@ -26,6 +26,11 @@ def run(script, path=hive):
     s = os.path.join(work, "run.dksh")
     open(s, "w").write('import "%s" as registry\nvar h = registry.open("%s")\n%s\n' % (MODULE, path, script))
     return subprocess.run([DKSH, s], capture_output=True, text=True, timeout=60)
+def out0(script):
+    s = os.path.join(work, "run0.dksh")
+    open(s, "w").write('import "%s" as registry\n%s\n' % (MODULE, script))
+    r = subprocess.run([DKSH, s], capture_output=True, text=True, timeout=120)
+    return r.stdout if r.returncode == 0 else "ERROR " + r.stderr
 def out(script, path=hive):
     r = run(script, path)
     return r.stdout if r.returncode == 0 else "ERROR " + r.stderr
@@ -78,6 +83,67 @@ check("subkey values", out('print(registry.get(h, "Uninstall\\\\Beta", "Estimate
 check("windows(): product and build", out('var w = registry.windows(h)\nprint(w.product + "|" + w.build)').strip() == "Windows 10 Pro|19045", out('print(registry.windows(h))'))
 r = out('for (p in registry.installed(h)) { print(p.name + ";" + p.version + ";" + str(p.size) + "\\n") }')
 check("installed(): programs with a DisplayName, not the update", sorted(r.split("\n")[:-1]) == ["7-Zip;23.01;5000", "Firefox;120.0;5000"], r)
+
+# ---- transaction logs: a hive that was being flushed, and its log
+old = hb.build(hb.sample("Windows 10 Pro")); new = hb.build(hb.sample("Windows 11 Pro"))
+primary, log = hb.dirty_pair(old, new)
+dh = os.path.join(work, "SOFTWARE"); open(dh, "wb").write(primary); open(dh + ".LOG1", "wb").write(log)
+CVQ = cv.replace("\\", "\\\\")
+def name_of(path, opts=""):
+    r = out0('var h = registry.open("%s"%s)\nprint(registry.get(h, "%s", "ProductName"))' % (path, opts, CVQ))
+    return r.strip()
+check("a dirty hive is read through its log", name_of(dh) == "Windows 11 Pro", name_of(dh))
+check("with logs: false it is read as it is", name_of(dh, ", {logs: false}") == "Windows 10 Pro", name_of(dh, ", {logs: false}"))
+rec = out0('var h = registry.open("%s")\nprint(json.stringify(h.recovery))' % dh)
+check("the handle says what was recovered", '"applied":1' in rec and '"sequence1":1' in rec and '"sequence2":1' in rec and '"dirty":true' in rec, rec)
+li = out0('var l = registry.logs("%s")\nprint(json.stringify(l.hive) + " " + str(l.replay) + " " + l.logs[0].format + " " + str(len(l.logs[0].entries)))' % dh)
+check("logs() shows the dirty hive and what would be replayed", '"dirty":true' in li and "[1]" in li and "current 1" in li, li)
+# a torn entry (cut short) is not applied
+tp, tlog = hb.dirty_pair(old, new, torn=True)
+open(dh, "wb").write(tp); open(dh + ".LOG1", "wb").write(tlog)
+rec = out0('var h = registry.open("%s")\nprint(h.recovery.note + "|" + str(h.recovery.applied))' % dh)
+check("a log entry that fails its checksum is not applied", "fails its checksum" in rec and rec.strip().endswith("|0"), rec)
+check("and the hive is then read as it is", name_of(dh) == "Windows 10 Pro", name_of(dh))
+open(dh, "wb").write(primary); open(dh + ".LOG1", "wb").write(log)
+os.remove(dh + ".LOG1")
+rec = out0('var h = registry.open("%s")\nprint(h.recovery.note)' % dh)
+check("a dirty hive without logs says so", "no readable transaction log" in rec, rec)
+open(dh + ".LOG2", "wb").write(log[:512] + log[512:600])      # a damaged log
+check("a damaged log does not stop the hive from opening", "ERROR" not in name_of(dh) or "damaged" in name_of(dh), name_of(dh))
+os.remove(dh + ".LOG2")
+clean = os.path.join(work, "clean.hive"); open(clean, "wb").write(old); open(clean + ".LOG1", "wb").write(log)
+check("a clean hive ignores an old log", name_of(clean) == "Windows 10 Pro", name_of(clean))
+
+# ---- the safe write subset
+w = os.path.join(work, "w.hive"); open(w, "wb").write(old)
+def wr(script, path=w):
+    return out0('var h = registry.open("%s", {write: true})\n%s' % (path, script))
+check("setValue without write: true is refused", "opened read-only" in out0('var h = registry.open("%s")\nregistry.setValue(h, "%s", "ProductName", "x")' % (w, CVQ)))
+saved = os.path.join(work, "w2.hive")
+r = wr('registry.setValue(h, "%s", "ProductName", "Windows 12 Pro")\nregistry.setValue(h, "%s", "InstallDate", 1234567890)\nregistry.setValue(h, "%s", "Files", ["x"])\nregistry.setValue(h, "%s", "Q", 7)\nregistry.setValue(h, "%s", "Ünicode", "Übergröße ☃")\nprint(json.stringify(registry.save(h, "%s")))' % (CVQ, CVQ, CVQ, CVQ, CVQ, saved))
+check("changes are saved to a new file", '"sequence":2' in r, r)
+chk = out0('var h = registry.open("%s")\nvar p = "%s"\nprint(registry.get(h, p, "ProductName") + "|" + str(registry.get(h, p, "InstallDate")) + "|" + str(registry.get(h, p, "Files")) + "|" + str(registry.get(h, p, "Q")) + "|" + registry.get(h, p, "Ünicode"))' % (saved, CVQ))
+check("the saved hive reads back with the new values", chk.strip() == 'Windows 12 Pro|1234567890|["x"]|7|Übergröße ☃', chk)
+def hx(cmds): return subprocess.run(["hivexsh", saved], input=cmds, capture_output=True, text=True)
+rr = hx("cd \\%s\nlsval ProductName\nlsval InstallDate\n" % cv)
+check("hivexsh reads the saved hive and agrees", rr.returncode == 0 and "Windows 12 Pro" in rr.stdout and "1234567890" in rr.stdout, (rr.stdout, rr.stderr))
+head = open(saved, "rb").read(4096)
+check("the base block checksum is right and the sequences match", hb.headersum(head) == struct.unpack_from("<I", head, 508)[0] and struct.unpack_from("<II", head, 4) == (2, 2))
+after = hivexsh_dump = subprocess.run(["hivexregedit", "--export", saved, "\\"], capture_output=True).stdout.decode("utf-8", "replace")
+before = subprocess.run(["hivexregedit", "--export", w, "\\"], capture_output=True).stdout.decode("utf-8", "replace")
+d = [l for l in zip(before.splitlines(), after.splitlines()) if l[0] != l[1]]
+check("only the five values differ between the two hives", len(d) == 5 and len(before.splitlines()) == len(after.splitlines()), len(d))
+check("a value that does not fit is refused and says why", "do not fit" in wr('registry.setValue(h, "%s", "ProductName", "A very much longer product name than before")' % CVQ) and "in place" in wr('registry.setValue(h, "%s", "ProductName", "A very much longer product name than before")' % CVQ))
+check("a value that is not there is refused", "has no value" in wr('registry.setValue(h, "%s", "Nope", "x")' % CVQ))
+check("a key that is not there is refused", "there is no key" in wr('registry.setValue(h, "No\\\\Such", "Nope", "x")'))
+check("saving over the hive that was read is refused", "give another file" in wr('registry.setValue(h, "%s", "ProductName", "Windows 12 Pro")\nregistry.save(h, "%s")' % (CVQ, w)))
+r = wr('registry.setValue(h, "%s", "ProductName", "Windows 12 Pro")\nprint(json.stringify(registry.save(h, "%s", {inPlace: true})))' % (CVQ, w))
+check("inPlace replaces the file, through a temporary one", '"sequence":2' in r and not os.path.exists(w + ".dksh-new") and name_of(w) == "Windows 12 Pro", r)
+# a recovered hive saved is a clean hive
+rs = os.path.join(work, "recovered.hive"); open(dh, "wb").write(primary); open(dh + ".LOG1", "wb").write(log)
+r = out0('var h = registry.open("%s", {write: true})\nregistry.save(h, "%s")' % (dh, rs))
+chead = open(rs, "rb").read(4096)
+check("a hive recovered from its log is saved clean (equal sequences)", struct.unpack_from("<II", chead, 4)[0] == struct.unpack_from("<II", chead, 4)[1] and name_of(rs) == "Windows 11 Pro", (r, name_of(rs)))
 
 # ---- not a hive, and damaged hives
 nothive = os.path.join(work, "nothive")

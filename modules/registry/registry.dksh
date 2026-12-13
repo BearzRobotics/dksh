@@ -73,12 +73,225 @@ fn filetime(t) {
 	return time.at(unix)
 }
 
+# ---- transaction logs: what Windows replays when a hive was not closed cleanly (fast startup, hibernation, a crash)
+
+# The base block checksum: the xor of its first 127 little-endian words.
+fn headerSum(head) {
+	var words = bytes.unpack("<127I", head, 0)
+	var x = 0
+	for (w in words) { x = x ^ w }
+	return x
+}
+
+# `head` (the 4096 byte base block) with new sequence numbers and hive bins size, and its checksum made right again.
+fn newHeader(head, seq, bins) {
+	var h = bytes.slice(head, 0, 4) + bytes.pack("<II", [seq, seq]) + bytes.slice(head, 12, 28) + bytes.pack("<I", [bins]) + bytes.slice(head, 44, 464)
+	return h + bytes.pack("<I", [headerSum(h + bytes.fromHex("00000000"))]) + bytes.slice(head, 512, 4096 - 512)
+}
+
+# Marvin32, the hash Windows puts in each log entry: two 32-bit halves, as [low, high].
+fn rotl(x, n) { return ((x << n) | (x >> (32 - n))) & 4294967295 }
+
+fn marvin(s) {
+	var a = 2051954117
+	var b = 2196721032
+	var n = bytes.len(s)
+	var at = 0
+	while (at + 4 <= n) {
+		var take = math.min((n - at) / 4, 256)
+		for (w in bytes.unpack("<${take}I", s, at)) {
+			a = (a + w) & 4294967295
+			b = b ^ a
+			a = rotl(a, 20)
+			a = (a + b) & 4294967295
+			b = rotl(b, 9)
+			b = b ^ a
+			a = rotl(a, 27)
+			a = (a + b) & 4294967295
+			b = rotl(b, 19)
+		}
+		at += take * 4
+	}
+	var last = 128 << (8 * (n - at))
+	for (i in 0..n - at) { last = last | (bytes.get(s, at + i) << (8 * i)) }
+	a = (a + last) & 4294967295
+	for (round in 0..2) {
+		b = b ^ a
+		a = rotl(a, 20)
+		a = (a + b) & 4294967295
+		b = rotl(b, 9)
+		b = b ^ a
+		a = rotl(a, 27)
+		a = (a + b) & 4294967295
+		b = rotl(b, 19)
+	}
+	return [a, b]
+}
+
+# Is this log entry whole? Hash-1 covers everything after its 40 byte header, Hash-2 the first 32 bytes.
+fn entryOk(raw, e) {
+	var stored = bytes.unpack("<IIII", raw, e.at + 24)
+	var h2 = marvin(bytes.slice(raw, e.at, 32))
+	if (h2[0] != stored[2] || h2[1] != stored[3]) { return false }
+	var h1 = marvin(bytes.slice(raw, e.at + 40, e.size - 40))
+	return h1[0] == stored[0] && h1[1] == stored[1]
+}
+
+# The entries of a log file in the current format: {sequence, at, size, bins, pages}. Entries follow the 512 byte
+# header, each a multiple of 512 bytes; the scan stops at the first thing that is not an entry.
+fn scanLog(raw) {
+	var out = []
+	var n = bytes.len(raw)
+	var pos = 512
+	while (pos + 48 <= n && bytes.slice(raw, pos, 4) == "HvLE") {
+		var e = bytes.unpack("<IIIIIQQ", raw, pos + 4)
+		if (e[0] < 512 || e[0] % 512 != 0 || pos + e[0] > n || e[4] > 100000 || 40 + e[4] * 8 > e[0]) { break }
+		list.push(out, {sequence: e[2], at: pos, size: e[0], bins: e[3], pages: e[4]})
+		pos += e[0]
+	}
+	return out
+}
+
+fn logFormat(raw) {
+	if (bytes.len(raw) < 512 || bytes.slice(raw, 0, 4) != "regf") { return "none" }
+	if (bytes.len(raw) >= 516 && bytes.slice(raw, 512, 4) == "HvLE") { return "current" }
+	if (bytes.len(raw) >= 516 && bytes.slice(raw, 512, 4) == "DIRT") { return "old" }
+	return "empty"
+}
+
+fn logFiles(hivePath) {
+	var out = []
+	for (suffix in [".LOG1", ".LOG2", ".LOG"]) {
+		for (candidate in [hivePath + suffix, hivePath + text.lower(suffix)]) {
+			if (isFile(candidate) && !(candidate in out)) { list.push(out, candidate) }
+		}
+	}
+	return out
+}
+
+# What the transaction logs next to a hive hold, and what opening it would do with them:
+# {hive: {sequence1, sequence2, dirty}, logs: [{file, size, format, entries: [{sequence, pages, size}]}], replay: [sequences]}.
+# A hive is dirty when its two sequence numbers differ: a write began and did not finish, and the changes are in the
+# logs. `replay` lists the consecutive entries from the hive's secondary sequence on, which `open` applies (each one
+# only if its checksum is right).
+pub fn logs(hivePath) {
+	if (!isFile(hivePath)) { error("registry.logs: ${hivePath} is not a file") }
+	var head = file.readAt(hivePath, 0, 4096)
+	if (bytes.len(head) < 4096 || bytes.slice(head, 0, 4) != "regf") { error("registry.logs: ${hivePath} is not a registry hive (no regf header)") }
+	var s = bytes.unpack("<II", head, 4)
+	var out = {hive: {sequence1: s[0], sequence2: s[1], dirty: s[0] != s[1]}, logs: [], replay: []}
+	var bySeq = {}
+	for (f in logFiles(hivePath)) {
+		var raw = file.read(f)
+		var format = logFormat(raw)
+		var entries = format == "current" ? scanLog(raw) : []
+		var items = []
+		for (e in entries) {
+			list.push(items, {sequence: e.sequence, pages: e.pages, size: e.size})
+			bySeq[str(e.sequence)] = true
+		}
+		list.push(out.logs, {file: f, size: bytes.len(raw), format: format, sequence1: bytes.unpack("<I", raw, 4)[0] orelse 0, entries: items})
+	}
+	var next = s[1]
+	while (str(next) in bySeq && len(out.replay) < 100000) {
+		list.push(out.replay, next)
+		next += 1
+	}
+	return out
+}
+
+# The hive's bytes with the log entries after its last complete sequence applied, as Windows does at boot. Page
+# images of later entries replace earlier ones; the base block gets the last sequence in both places.
+fn recover(hivePath, data) {
+	var s = bytes.unpack("<II", data, 4)
+	var info = {dirty: true, sequence1: s[0], sequence2: s[1], applied: 0, entries: [], note: null}
+	var want = s[1]
+	var pages = {}
+	var last = null
+	var bins = bytes.unpack("<I", data, 40)[0]
+	var found = {}
+	for (f in logFiles(hivePath)) {
+		var raw = file.read(f)
+		if (logFormat(raw) != "current") { continue }
+		for (e in scanLog(raw)) {
+			if (!(str(e.sequence) in found)) { found[str(e.sequence)] = {raw: raw, e: e, file: f} }
+		}
+	}
+	if (len(found) == 0) {
+		info.note = "the hive was not closed cleanly (sequence ${s[0]} against ${s[1]}) and no readable transaction log is next to it; it is read as it is"
+		return {data: data, info: info}
+	}
+	while (str(want) in found) {
+		var item = found[str(want)]
+		var e = item.e
+		if (!entryOk(item.raw, e)) {
+			info.note = "log entry ${want} in ${item.file} fails its checksum (it was cut short); entries from it on are not applied"
+			break
+		}
+		var refs = bytes.unpack("<${e.pages * 2}I", item.raw, e.at + 40)
+		var at = e.at + 40 + e.pages * 8
+		for (i in 0..e.pages) {
+			var off = refs[i * 2]
+			var length = refs[i * 2 + 1]
+			if (off % 4096 != 0 || length % 4096 != 0 || at + length > e.at + e.size) { error("registry.open: ${item.file}: a damaged log entry (sequence ${want})") }
+			for (k in 0..length / 4096) { pages[str(off / 4096 + k)] = bytes.slice(item.raw, at + k * 4096, 4096) }
+			at += length
+		}
+		bins = e.bins
+		last = want
+		list.push(info.entries, {sequence: want, file: item.file})
+		info.applied += 1
+		want += 1
+	}
+	if (last == null) {
+		if (info.note != null) { return {data: data, info: info} }
+		info.note = "the hive was not closed cleanly (sequence ${s[0]} against ${s[1]}) and the logs hold nothing from sequence ${s[1]} on; it is read as it is"
+		return {data: data, info: info}
+	}
+	var order = []
+	for (k in list.keys(pages)) { list.push(order, int(k)) }
+	order = sortBy(order)
+	var pieces = [newHeader(bytes.slice(data, 0, 4096), last, bins)]
+	var pos = 4096
+	for (n in order) {
+		var start = 4096 + n * 4096
+		var have = math.max(0, bytes.len(data) - pos)
+		if (start > pos) {
+			if (start - pos > have) { error("registry.open: ${hivePath}: the logs leave a gap in the hive (page ${n})") }
+			list.push(pieces, bytes.slice(data, pos, start - pos))
+		}
+		list.push(pieces, pages[str(n)])
+		pos = start + 4096
+	}
+	if (pos < bytes.len(data)) { list.push(pieces, bytes.slice(data, pos, bytes.len(data) - pos)) }
+	info.sequence2 = last
+	info.sequence1 = last
+	return {data: text.join(pieces, ""), info: info}
+}
+
 # Open a hive file. The handle is a record to give to the other functions.
-pub fn open(filename) {
+# options: logs (default true: when the hive was not closed cleanly, apply the transaction logs next to it, as Windows
+# does; `h.recovery` says what was done), write (default false: allow setValue and save).
+pub fn open(filename, options = {}) {
+	for (k in list.keys(options)) {
+		if (!(k in ["logs", "write"])) { error("registry.open: no option \"${k}\"; there are logs and write") }
+	}
 	if (!isFile(filename)) { error("registry.open: ${filename} is not a file") }
 	var data = file.read(filename)
 	if (bytes.len(data) < 4096 + 32 || bytes.slice(data, 0, 4) != "regf") { error("registry.open: ${filename} is not a registry hive (no regf header)") }
-	var h = {path: filename, data: data, root: 0, seen: 0, known: {}}
+	var recovery = {dirty: false, applied: 0, entries: [], note: null}
+	var s = bytes.unpack("<II", data, 4)
+	if (s[0] != s[1]) {
+		if (options.logs != false) {
+			var r = recover(filename, data)
+			data = r.data
+			recovery = r.info
+		} else {
+			recovery.dirty = true
+			recovery.note = "not closed cleanly, and logs: false was given"
+		}
+	}
+	var h = {path: filename, data: data, root: 0, seen: 0, known: {}, recovery: recovery, write: options.write == true, changed: false}
 	h.root = bytes.unpack("<I", data, 36)[0]
 	var at = cell(h, h.root, "the root key")
 	if (bytes.slice(data, at + 4, 2) != "nk") { bad(h, "the root cell is not a key") }
@@ -225,6 +438,116 @@ fn valuesOf(h, n) {
 	return out
 }
 
+# ---- writing: only what can be done in place, and only into a new file unless you say otherwise
+
+fn units(s) {
+	var out = []
+	for (ch in text.chars(s)) {
+		var c = text.ord(ch)
+		if (c >= 65536) {
+			list.push(out, 55296 + (c - 65536) / 1024)
+			list.push(out, 56320 + (c - 65536) % 1024)
+		} else {
+			list.push(out, c)
+		}
+	}
+	return out
+}
+
+fn utf16(s) {
+	var u = units(s)
+	if (len(u) == 0) { return "" }
+	return bytes.pack("<${len(u)}H", u)
+}
+
+# The bytes a value of this registry type is stored as.
+fn encode(kind, value) {
+	if (kind == 1 || kind == 2 || kind == 6) {
+		if (type(value) != "string") { error("registry.setValue: a text value is set from text, not ${type(value)}") }
+		return utf16(value) + bytes.fromHex("0000")
+	}
+	if (kind == 7) {
+		if (type(value) != "array") { error("registry.setValue: a REG_MULTI_SZ value is set from a list of text") }
+		var joined = ""
+		for (x in value) { joined += utf16(x) + bytes.fromHex("0000") }
+		return joined + bytes.fromHex("0000")
+	}
+	if (kind == 4) { return bytes.pack("<I", [value]) }
+	if (kind == 5) { return bytes.pack(">I", [value]) }
+	if (kind == 11) { return bytes.pack("<q", [value]) }
+	if (type(value) != "string") { error("registry.setValue: a binary value is set from a byte string") }
+	return value
+}
+
+fn patch(h, at, piece) {
+	h.data = bytes.slice(h.data, 0, at) + piece + bytes.slice(h.data, at + bytes.len(piece), bytes.len(h.data) - at - bytes.len(piece))
+	h.changed = true
+}
+
+# Change the data of a value that exists, keeping its type, when the new data fits the room it has. A longer value
+# needs a new cell, which this module does not make: it says so, and nothing is changed. Nothing reaches the disk
+# until `save`.
+pub fn setValue(h, keyPath, name, value) {
+	if (!h.write) { error("registry.setValue: the hive was opened read-only; open it with {write: true}") }
+	var n = find(h, keyPath)
+	if (n == null) { error("registry.setValue: ${h.path}: there is no key ${keyPath}") }
+	if (n.values == 0 || n.valueList == 4294967295) { error("registry.setValue: the key ${keyPath} has no values") }
+	var listAt = cell(h, n.valueList, "a value list")
+	var want = text.lower(name)
+	for (i in 0..n.values) {
+		var at = cell(h, u32(h, listAt + 4 + i * 4), "a value")
+		var d = at + 4
+		var vname = u16(h, d + 2)
+		var raw = bytes.slice(h.data, d + 20, vname)
+		var found = ((u16(h, d + 16) & 1) != 0 ? latin1(raw) : wide(raw))
+		if (text.lower(found) != want) { continue }
+		var kind = u32(h, d + 12)
+		var length = u32(h, d + 4)
+		var data = encode(kind, value)
+		var size = bytes.len(data)
+		if ((length & 2147483648) != 0 || length == 0) {
+			if (size > 4) { error("registry.setValue: ${keyPath}\\${name}: ${size} bytes do not fit the 4 a value stored in its own record holds; this module only changes values in place") }
+			patch(h, d + 4, bytes.pack("<I", [size | 2147483648]) + bytes.slice(data + bytes.fromHex("00000000"), 0, 4))
+			return true
+		}
+		var field = u32(h, d + 8)
+		var cellAt = cell(h, field, "value data")
+		if (bytes.slice(h.data, cellAt + 4, 2) == "db" && length > 16344) { error("registry.setValue: ${keyPath}\\${name}: big data (more than 16344 bytes) is not changed by this module") }
+		var room = -bytes.unpack("<i", h.data, cellAt)[0] - 4
+		if (size > room) { error("registry.setValue: ${keyPath}\\${name}: ${size} bytes do not fit the ${room} bytes of room it has; this module only changes values in place") }
+		var keep = bytes.slice(h.data, cellAt + 4 + size, room - size)
+		patch(h, cellAt + 4, data + keep)
+		patch(h, d + 4, bytes.pack("<I", [size]))
+		return true
+	}
+	error("registry.setValue: ${h.path}: the key ${keyPath} has no value ${name}; this module changes values that exist")
+}
+
+# Write the hive, with the changes and with the transaction logs applied, to a new file: its base block gets the next
+# sequence number in both places and a right checksum, so that Windows takes it as cleanly closed. The file it was
+# read from is replaced only with {inPlace: true}, through a temporary file and a rename. Stop Windows from
+# using the disk first (not hibernated, Fast Startup off); the logs next to a replaced hive are older than it, and are named in `stale`.
+pub fn save(h, to, options = {}) {
+	for (k in list.keys(options)) {
+		if (!(k in ["inPlace"])) { error("registry.save: no option \"${k}\"; there is inPlace") }
+	}
+	if (!h.write) { error("registry.save: the hive was opened read-only; open it with {write: true}") }
+	if (to == h.path && options.inPlace != true) { error("registry.save: ${to} is the hive that was read; give another file, or {inPlace: true} to replace it") }
+	var s = bytes.unpack("<II", h.data, 4)
+	var seq = math.max(s[0], s[1]) + 1
+	var out = newHeader(bytes.slice(h.data, 0, 4096), seq, bytes.unpack("<I", h.data, 40)[0]) + bytes.slice(h.data, 4096, bytes.len(h.data) - 4096)
+	var stale = []
+	if (to == h.path) {
+		var temp = to + ".dksh-new"
+		file.write(temp, out)
+		mv -f ${temp} ${to}
+		stale = logFiles(to)
+	} else {
+		file.write(to, out)
+	}
+	return {path: to, bytes: bytes.len(out), sequence: seq, stale: stale}
+}
+
 # The key at `path`, or null: {name, path, written, subkeys (names), values ([{name, type, data}])}.
 # The name of a key's default value is "".
 pub fn key(h, keyPath) {
@@ -307,9 +630,18 @@ pub fn windows(h) {
 }
 
 module.help({name: "registry", kind: "group", summary: "Windows registry hive files, read only."})
-module.help({name: "registry.open", usage: "registry.open(path)",
+module.help({name: "registry.open", usage: "registry.open(path, {logs, write})",
 	summary: "Open a hive file (SYSTEM, SOFTWARE, SAM, NTUSER.DAT, BCD).",
-	details: "Gives a handle: a record to pass to the other functions, holding the whole file. The file is read, never changed. Mounting the Windows disk is the system's job (ntfs-3g)."})
+	details: "Gives a handle: a record to pass to the other functions, holding the whole file. The file is read, never changed. A hive Windows did not close cleanly (its two sequence numbers differ: Fast Startup, hibernation, a crash) is brought up to date from the transaction logs next to it (.LOG1, .LOG2), as Windows does at boot; each log entry is applied only if its checksum is right, and h.recovery says what was done. logs: false reads the hive as it is. write: true allows setValue and save. Mounting the Windows disk is the system's job (ntfs-3g)."})
+module.help({name: "registry.logs", usage: "registry.logs(path)",
+	summary: "Examine the transaction logs (.LOG1, .LOG2) next to a hive.",
+	details: "Gives {hive: {sequence1, sequence2, dirty}, logs: [{file, size, format, entries: [{sequence, pages, size}]}], replay: [sequences]}. replay is what open would apply: the consecutive entries from the hive's secondary sequence on. Only the current log format (Windows 8.1 and later, HvLE entries) is read; an older log shows format \"old\" and is not applied."})
+module.help({name: "registry.setValue", usage: "registry.setValue(hive, path, name, value)",
+	summary: "Change the data of a value that exists, in place (needs open with write: true).",
+	details: "The type stays: text for REG_SZ, REG_EXPAND_SZ and REG_LINK, a list of text for REG_MULTI_SZ, numbers for REG_DWORD, REG_DWORD_BIG_ENDIAN and REG_QWORD, a byte string for anything else. The new data must fit the room the old data has; a longer value needs a new cell, which this module does not make, so it refuses and changes nothing. Nothing reaches the disk until save."})
+module.help({name: "registry.save", usage: "registry.save(hive, to, {inPlace})",
+	summary: "Write the changed hive to a new file.",
+	details: "The file gets the transaction logs applied and the changes made, the next sequence number in both places and a right checksum, so Windows takes it as cleanly closed. Saving over the file that was read needs {inPlace: true}; it then goes through a temporary file and a rename, and the logs next to it (now older than the hive) are named in the answer's stale list. Do not edit a disk Windows has hibernated or started with Fast Startup. Gives {path, bytes, sequence, stale}."})
 module.help({name: "registry.key", usage: "registry.key(hive, path)",
 	summary: "A key: its written time, subkey names and values.",
 	details: "Gives {name, path, written, subkeys, values} or null when there is no such key. path is keys joined by a backslash (Microsoft\\Windows NT\\CurrentVersion), case does not matter, \"\" is the root. A value is {name, type, data}: REG_SZ and REG_EXPAND_SZ are text, REG_MULTI_SZ a list, REG_DWORD and REG_QWORD numbers, anything else the bytes as a string. The default value has the name \"\"."})

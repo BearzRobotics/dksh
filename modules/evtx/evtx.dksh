@@ -1,0 +1,346 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# evtx: read Windows event logs (.evtx), read only.
+#
+#   import "evtx" as evtx
+#   var log = evtx.open("/mnt/windows/Windows/System32/winevt/Logs/System.evtx")
+#   for (e in evtx.read(log, {n: 20, level: "error"})) { print("${e.time} ${e.provider} ${e.id}\n") }
+#
+# A log is read whole: the file header, its 64 KiB chunks, and each event's binary XML (names, templates and typed
+# values decoded). An event is {record, time, id, level, level_name, provider, channel, computer, task, opcode,
+# keywords, process, thread, user, data, values}: `data` holds the named fields of the event, `values` those that
+# have no name. The message text of an event lives in the provider's own DLL on the Windows disk, not in the log, so it
+# is not here: provider, id and the data say what happened. A shipped module (share/dksh/lib/evtx.dksh).
+
+const CHUNK = 65536
+const MAX_EVENTS = 1000000
+const LEVELS = ["LogAlways", "Critical", "Error", "Warning", "Information", "Verbose"]
+
+fn u8(c, p) { return bytes.unpack("<B", c, p)[0] }
+fn u16(c, p) { return bytes.unpack("<H", c, p)[0] }
+fn u32(c, p) { return bytes.unpack("<I", c, p)[0] }
+fn i64(c, p) { return bytes.unpack("<q", c, p)[0] }
+
+fn bad(h, why) { error("evtx: ${h.path}: ${why}") }
+
+# UTF-16 little-endian bytes as text.
+fn wide(s) {
+	var count = bytes.len(s) - bytes.len(s) % 2
+	if (count == 0) { return "" }
+	var u = bytes.unpack("<${count / 2}H", s)
+	var out = ""
+	var i = 0
+	while (i < len(u)) {
+		var c = u[i]
+		if (c >= 55296 && c < 56320 && i + 1 < len(u) && u[i + 1] >= 56320 && u[i + 1] < 57344) {
+			c = 65536 + (c - 55296) * 1024 + (u[i + 1] - 56320)
+			i += 1
+		} else if (c >= 55296 && c < 57344) {
+			c = 65533
+		}
+		out += text.chr(c)
+		i += 1
+	}
+	return out
+}
+
+fn stripZeros(s) {
+	var n = len(s)
+	while (n > 0 && text.slice(s, n - 1, n) == "\u{0}") { n -= 1 }
+	return text.slice(s, 0, n)
+}
+
+fn hex(s) { return bytes.hex(s) }
+
+fn two(n) { return n < 10 ? "0" + str(n) : str(n) }
+
+fn guidText(b, at) {
+	var f = bytes.unpack("<IHH", b, at)
+	var tail = bytes.hex(bytes.slice(b, at + 8, 8))
+	return text.upper(bytes.hex(bytes.pack(">I", [f[0]])) + "-" + bytes.hex(bytes.pack(">H", [f[1]])) + "-" + bytes.hex(bytes.pack(">H", [f[2]])) + "-" + text.slice(tail, 0, 4) + "-" + text.slice(tail, 4, 16))
+}
+
+fn sidText(b) {
+	if (bytes.len(b) < 8) { return null }
+	var count = bytes.get(b, 1)
+	if (bytes.len(b) < 8 + count * 4) { return null }
+	var auth = bytes.unpack(">Q", bytes.fromHex("0000") + bytes.slice(b, 2, 6))[0]
+	var out = "S-${bytes.get(b, 0)}-${auth}"
+	for (i in 0..count) { out += "-" + str(bytes.unpack("<I", b, 8 + i * 4)[0]) }
+	return out
+}
+
+# Seconds since 1970 (a float) of a Windows FILETIME.
+fn filetime(t) {
+	if (t <= 0) { return null }
+	return t / 10000000.0 - 11644473600.0
+}
+
+# A value of the binary XML, by its type number. `size` is its length in bytes.
+fn decodeValue(c, at, size, kind) {
+	var s = bytes.slice(c, at, size)
+	var base = kind & 127
+	if ((kind & 128) != 0) {
+		var out = []
+		if (base == 1) {
+			for (part in text.split(wide(s), "\u{0}")) { if (part != "") { list.push(out, part) } }
+			return out
+		}
+		var each = base == 3 || base == 4 ? 1 : (base == 5 || base == 6 ? 2 : (base == 7 || base == 8 || base == 11 || base == 13 || base == 20 ? 4 : (base == 15 ? 16 : 8)))
+		for (i in 0..size / each) { list.push(out, decodeValue(c, at + i * each, each, base)) }
+		return out
+	}
+	if (base == 0) { return null }
+	if (base == 1) { return stripZeros(wide(s)) }
+	if (base == 2) { return stripZeros(s) }
+	if (base == 3) { return bytes.unpack("<b", s)[0] }
+	if (base == 4) { return bytes.unpack("<B", s)[0] }
+	if (base == 5) { return bytes.unpack("<h", s)[0] }
+	if (base == 6) { return bytes.unpack("<H", s)[0] }
+	if (base == 7) { return bytes.unpack("<i", s)[0] }
+	if (base == 8) { return bytes.unpack("<I", s)[0] }
+	if (base == 9) { return bytes.unpack("<q", s)[0] }
+	if (base == 10) { return size == 8 ? bytes.unpack("<q", s)[0] : null }
+	if (base == 11) { return bytes.unpack("<f", s)[0] }
+	if (base == 12) { return bytes.unpack("<d", s)[0] }
+	if (base == 13) { return bytes.unpack("<I", s)[0] != 0 }
+	if (base == 14) { return hex(s) }
+	if (base == 15) { return guidText(s, 0) }
+	if (base == 16) { return size == 4 ? bytes.unpack("<I", s)[0] : bytes.unpack("<q", s)[0] }
+	if (base == 17) { return filetime(bytes.unpack("<q", s)[0]) }
+	if (base == 18) {
+		var t = bytes.unpack("<8H", s)
+		return "${t[0]}-${two(t[1])}-${two(t[3])}T${two(t[4])}:${two(t[5])}:${two(t[6])}.${t[7]}"
+	}
+	if (base == 19) { return sidText(s) }
+	if (base == 20) { return "0x" + hex(bytes.pack(">I", [bytes.unpack("<I", s)[0]])) }
+	if (base == 21) { return "0x" + hex(s) }
+	return hex(s)
+}
+
+# ---- the binary XML of one record: a tree of elements, with substitutions where a template leaves values out
+
+fn nameAt(st, off) {
+	var known = st.names[str(off)]
+	if (known != null) { return known }
+	var n = u16(st.c, off + 6)
+	var name = wide(bytes.slice(st.c, off + 8, n * 2))
+	st.names[str(off)] = name
+	return name
+}
+
+# Where the next token starts after a name that is stored where it is used (the offset names its own position).
+fn afterName(st, off) {
+	if (off == st.p) { st.p += 8 + u16(st.c, off + 6) * 2 + 2 }
+}
+
+fn literal(st) {
+	# a value token (5 or 0x45): type, then a counted UTF-16 string (the only literal type in event templates)
+	var c = st.c
+	var kind = u8(c, st.p + 1)
+	if (kind != 1) { error("evtx: ${st.path}: a literal of type ${kind} in the binary XML, which is not handled") }
+	var n = u16(c, st.p + 2)
+	var s = wide(bytes.slice(c, st.p + 4, n * 2))
+	st.p += 4 + n * 2
+	return s
+}
+
+fn value(st) {
+	var c = st.c
+	var t = u8(c, st.p) & 63
+	if (t == 5) { return literal(st) }
+	if (t == 13 || t == 14) {
+		var id = u16(c, st.p + 1)
+		st.p += 4
+		return {sub: id, optional: t == 14}
+	}
+	error("evtx: ${st.path}: an unexpected token ${t} where a value should be")
+}
+
+fn element(st) {
+	var c = st.c
+	var tok = u8(c, st.p)
+	var nameOff = u32(c, st.p + 7)
+	st.p += 11
+	afterName(st, nameOff)
+	var node = {name: nameAt(st, nameOff), attrs: {}, kids: []}
+	if ((tok & 64) != 0) {
+		var size = u32(c, st.p)
+		st.p += 4
+		var stop = st.p + size
+		while (st.p < stop) {
+			var an = u32(c, st.p + 1)
+			st.p += 5
+			afterName(st, an)
+			node.attrs[nameAt(st, an)] = value(st)
+		}
+	}
+	var close = u8(c, st.p)
+	st.p += 1
+	if (close == 3) { return node }
+	while (true) {
+		var t = u8(c, st.p) & 63
+		if (t == 4) {
+			st.p += 1
+			break
+		} else if (t == 1) {
+			list.push(node.kids, element(st))
+		} else if (t == 5 || t == 13 || t == 14) {
+			list.push(node.kids, {text: value(st)})
+		} else if (t == 7) {
+			var n = u16(c, st.p + 1)
+			list.push(node.kids, {text: wide(bytes.slice(c, st.p + 3, n * 2))})
+			st.p += 3 + n * 2
+		} else if (t == 8) {
+			list.push(node.kids, {text: text.chr(u16(c, st.p + 1))})
+			st.p += 3
+		} else if (t == 9) {
+			var en = u32(c, st.p + 1)
+			st.p += 5
+			afterName(st, en)
+			list.push(node.kids, {text: "&" + nameAt(st, en) + ";"})
+		} else {
+			error("evtx: ${st.path}: an unexpected token ${t} inside element ${node.name}")
+		}
+	}
+	return node
+}
+
+fn fragment(st) {
+	# 0x0f major minor flags, then an element or a template instance
+	if ((u8(st.c, st.p) & 63) == 15) { st.p += 4 }
+}
+
+# A template instance: its definition (parsed once per chunk), then the values that fill it.
+fn template(st) {
+	var c = st.c
+	var defOff = u32(c, st.p + 6)
+	st.p += 10
+	var tree = st.templates[str(defOff)]
+	if (defOff == st.p) {
+		var size = u32(c, st.p + 20)
+		if (tree == null) {
+			var keep = st.p + 24 + size
+			st.p += 24
+			fragment(st)
+			tree = element(st)
+			st.templates[str(defOff)] = tree
+			st.p = keep
+		} else {
+			st.p += 24 + size
+		}
+	} else if (tree == null) {
+		var back = st.p
+		st.p = defOff + 24
+		fragment(st)
+		tree = element(st)
+		st.templates[str(defOff)] = tree
+		st.p = back
+	}
+	var count = u32(c, st.p)
+	st.p += 4
+	var kinds = []
+	var sizes = []
+	for (i in 0..count) {
+		list.push(sizes, u16(c, st.p))
+		list.push(kinds, u8(c, st.p + 2))
+		st.p += 4
+	}
+	var subs = []
+	for (i in 0..count) {
+		var v = null
+		if (kinds[i] == 33) {
+			var inner = {c: c, p: st.p, path: st.path, names: st.names, templates: st.templates}
+			fragment(inner)
+			v = evaluate(parseTop(inner), [])
+		} else {
+			v = decodeValue(c, st.p, sizes[i], kinds[i])
+		}
+		list.push(subs, v)
+		st.p += sizes[i]
+	}
+	return {tree: tree, subs: subs}
+}
+
+fn parseTop(st) {
+	if ((u8(st.c, st.p) & 63) == 12) { return template(st) }
+	return {tree: element(st), subs: []}
+}
+
+# The tree with its substitutions filled in: {name, attrs: {name: value}, kids, text}.
+fn evaluate(top, subs) {
+	if (subs == null || len(subs) == 0) { subs = top.subs }
+	return fill(top.tree, subs)
+}
+
+fn fillValue(v, subs) {
+	if (type(v) == "map" && "sub" in v) {
+		var x = v.sub < len(subs) ? subs[v.sub] : null
+		return x
+	}
+	return v
+}
+
+fn fill(node, subs) {
+	var out = {name: node.name, attrs: {}, kids: [], text: null}
+	for (k in list.keys(node.attrs)) {
+		var v = fillValue(node.attrs[k], subs)
+		if (v != null) { out.attrs[k] = v }
+	}
+	var parts = []
+	for (kid in node.kids) {
+		if ("name" in kid) {
+			list.push(out.kids, fill(kid, subs))
+		} else {
+			var v = fillValue(kid.text, subs)
+			if (type(v) == "map" && "name" in v) {
+				list.push(out.kids, v)
+			} else if (v != null) {
+				list.push(parts, v)
+			}
+		}
+	}
+	if (len(parts) == 1) {
+		out.text = parts[0]
+	} else if (len(parts) > 1) {
+		var joined = ""
+		for (x in parts) { joined += str(x) }
+		out.text = joined
+	}
+	return out
+}
+
+fn kid(node, name) {
+	for (k in node.kids) { if (k.name == name) { return k } }
+	return null
+}
+
+fn textOf(node, name) {
+	var k = kid(node, name)
+	return k == null ? null : k.text
+}
+
+fn toInt(v) {
+	if (v == null) { return null }
+	if (type(v) == "string") {
+		if (text.startsWith(v, "0x")) { return int(v) }
+		return v =~ '^-?[0-9]+$' ? int(v) : null
+	}
+	return int(v)
+}
+
+# ---- opening a log and reading its events
+
+# Open a log file. The handle is a record to give to the other functions.
+pub fn open(filename) {
+	if (!isFile(filename)) { error("evtx.open: ${filename} is not a file") }
+	var data = file.read(filename)
+	if (bytes.len(data) < 4096 || bytes.slice(data, 0, 7) != "ElfFile") { error("evtx.open: ${filename} is not an event log (no ElfFile header)") }
+	var head = bytes.unpack("<QQQIHHHH", data, 8)
+	var h = {path: filename, data: data, nextRecord: head[2], minor: head[4], major: head[5], chunks: head[7], flags: bytes.unpack("<I", data, 120)[0], index: null, templates: {}, names: {}}
+	return h
+}
+
+# The file's own account of itself: {version, chunks, next_record, dirty, full}.
+pub fn info(h) {
+	return {version: "${h.major}.${h.minor}", chunks: h.chunks, next_record: h.nextRecord, dirty: (h.flags & 1) != 0, full: (h.flags & 2) != 0}
+}

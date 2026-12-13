@@ -21,6 +21,14 @@ print("${registry.get(h, "Microsoft\\Windows NT\\CurrentVersion", "ProductName")
 - `registry.get(hive, path, name = "")`: one value, decoded (`REG_SZ` text, `REG_MULTI_SZ` a list, `REG_DWORD` and
   `REG_QWORD` numbers, the rest bytes as a string); `""` is the default value.
 - `registry.subkeys(hive, path = "")` and `registry.walk(hive, path = "", limit = 100000)` list keys.
+- `registry.open(path, {logs, write})`: a hive Windows did not close cleanly (Fast Startup, hibernation, a crash: its two
+  sequence numbers differ) is brought up to date from the transaction logs next to it, `SOFTWARE.LOG1` and `.LOG2`, the
+  way Windows does at boot, each log entry only if its checksum is right. `h.recovery` says what was applied;
+  `registry.logs(path)` shows what the logs hold without opening anything. `logs: false` reads the hive as it is.
+- Writing is opt-in and small: `registry.open(path, {write: true})`, then `registry.setValue(hive, path, name, value)`
+  changes a value that exists, in place, when the new data fits the room the old data has (a longer one needs a new
+  cell; it is refused, nothing changes), and `registry.save(hive, to)` writes a new file with the logs applied and the
+  checksum right. Replacing the original needs `{inPlace: true}`. Do not edit a disk Windows has hibernated.
 - `registry.installed(hive)` and `registry.windows(hive)` answer the common questions of a SOFTWARE hive.
 
 `tests/registry_hive.py` checks it against hivex (`hivexsh`, `hivexregedit`) on hives that
