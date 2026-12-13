@@ -49,12 +49,14 @@ moving. The plan is `docs/PLAN-groups.md`.
 3. Move the families: `text`, `list`, `file`, `debug`, `flow`; the Unix core (`exit` `trap` `kill` `sleep` `cwd`
    `exists` `isFile` `isDir` `isLink` `glob` `readStdin` `input`) and the language words and types stay bare. No
    aliases: one way to do a thing.
-4. Look for every shortcoming of the standard library: functions that scripts keep rewriting, inconsistent names
+4. Design every function so that a new system (Redox is the next candidate) needs no rework of the library: the
+   rules are in `docs/PLAN-groups.md`, "Design for more systems".
+5. Look for every shortcoming of the standard library: functions that scripts keep rewriting, inconsistent names
    and argument orders, errors that do not say enough, missing options, formats and system facts that only one
    system has.
-5. Bring every example, document, manual page, the VS Code and tree-sitter grammars and the language server
+6. Bring every example, document, manual page, the VS Code and tree-sitter grammars and the language server
    to the new names.
-6. **A full bug audit of the source**, tested on the test machine and every virtual machine, before the release.
+7. **A full bug audit of the source**, tested on the test machine and every virtual machine, before the release.
 
 ## The release after that: rescue-disk modules
 

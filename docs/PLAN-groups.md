@@ -110,6 +110,32 @@ Arrays and maps are primitive types, like strings and numbers: they stay out of 
 5. **When:** one release that moves everything, after the port is merged. Doing it in pieces makes every
    script change several times.
 
+## Design for more systems (owner, 2026-12-12)
+
+The regrouped standard library must not need another rework when a system like Redox is added. So each function is
+designed against what the systems differ in, not against Linux:
+
+- **A function answers a question; it does not name a file.** `sys.users()` is right, `readFile("/etc/passwd")` is not:
+  Redox's accounts use `;` and have no password field; macOS keeps them in a directory service. The function, not the
+  script, knows where and how to read.
+- **Facts that a system cannot give are `null`, never an error and never made up.** `sys.memory()` has `total: null`
+  where there is no sysctl or `/proc` (Redox, today OpenBSD). The same shape on every system, so a script tests for `null`.
+- **No Linux numbers or layouts in the interface.** Signal numbers, `errno` values, open flags, wait statuses, struct
+  layouts and `termios` flags differ (they already differ among the BSDs). Names are the interface: `trap("USR1", f)`, not
+  `trap(10, f)`; a function that returns a status returns what the system calls say, through a name.
+- **Paths are not always a tree of files.** Redox has schemes (`/scheme/tcp/...`); there is no mount table file, and
+  `sys.mounts()` may be empty. `path` functions work on text and do not assume `/dev`, `/proc` or `/sys`; a function that
+  needs one says so in its help and returns `null` or an error that names the missing system.
+- **Services, packages and network are questions with several managers.** `sys.services()` already asks the system's own
+  manager (systemctl, rcctl, service, `/etc/rc.d`, launchctl; Redox would read its TOML units). Anything like it in the
+  new groups (`sys.packages()`, `sys.network()`) takes the same shape: a record with `manager` in it and `null` for what
+  that manager cannot say.
+- **A system's missing call is a documented gap, not a hidden one.** Redox has no `waitid`, `accept4`, `memfd_create` or
+  `getrusage`; a stdlib function that would need one falls back or says it is not available on this system. The list is
+  in `docs/PORTING.md`.
+- **One test per function runs on every system** (`tests/spec`, with per-system goldens where the answer differs, the
+  `.only` convention where a function cannot exist). A function with no way to test it on a BSD is not finished.
+
 ## Mechanics
 
 - **Old names say where they went.** `src/builtins.zig` already has the two tables for this (`removed()` and
