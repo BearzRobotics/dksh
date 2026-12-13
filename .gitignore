@@ -4,3 +4,5 @@ zig-pkg/
 *.o
 __pycache__/
 dist/
+profile-out/
+zig-out-profile/

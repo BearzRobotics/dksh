@@ -1,0 +1,6 @@
+# Function calls: frames and arguments.
+fn add(a, b = 1) { return a + b }
+fn fib(n) { if (n < 2) { return n } return fib(n - 1) + fib(n - 2) }
+var t = 0
+for (i in 0..200000) { t = add(t, i) }
+print(t, " ", fib(25), "\n")

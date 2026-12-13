@@ -1,0 +1,7 @@
+# Process creation: many short external commands.
+var n = 0
+for (i in 0..1500) {
+	var o = $(echo hello)
+	n += len(o)
+}
+print(n, "\n")

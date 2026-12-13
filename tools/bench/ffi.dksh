@@ -1,0 +1,6 @@
+# Repeated ffi calls: the socket to the dksh-ffi helper. Needs dksh-ffi next to dksh (or DKSH_FFI).
+var lib = ffi.open("libc.so.6")
+var f = ffi.fn(lib, "abs", "i32", ["i32"])
+var t = 0
+for (i in 0..50000) { t += f(0 - i) }
+print(t, "\n")

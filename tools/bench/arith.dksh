@@ -1,0 +1,8 @@
+# Interpreter overhead: arithmetic in a loop.
+var n = 0
+var i = 0
+while (i < 3000000) {
+	n = (n + i * 3) % 1000003
+	i += 1
+}
+print(n, "\n")

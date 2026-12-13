@@ -1,0 +1,16 @@
+# Scope lookup: reads of variables from nested scopes.
+var a = 1
+var b = 2
+var c = 3
+var total = 0
+for (i in 0..300000) {
+	var x = a
+	if (true) {
+		var y = b
+		if (true) {
+			var z = c
+			total += x + y + z + a + b + c
+		}
+	}
+}
+print(total, "\n")

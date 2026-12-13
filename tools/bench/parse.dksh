@@ -1,0 +1,11 @@
+# The lexer and parser: a very large script, written and then read back as text.
+var lines = []
+for (i in 0..20000) {
+	list.push(lines, "fn f${i}(a, b) { var x = [a, b, {k: ${i}}]; if (a > b) { return x } else { return text.upper(\"s${i}\") } }")
+}
+var big = text.join(lines, "\n")
+file.write("big.dksh", big + "\n")
+for (round in 0..2) {
+	source big.dksh
+}
+print(len(big), "\n")

@@ -1,0 +1,7 @@
+# A large JSON pipeline: build, stringify, parse, query.
+var rows = []
+for (i in 0..60000) { list.push(rows, {id: i, name: "item${i}", tags: ["a", "b", "c"], price: i * 1.5, ok: i % 2 == 0}) }
+var s = json.stringify(rows)
+var back = json.parse(s)
+var n = back |> where(.ok) |> map(.price) |> reduce((a, b) => a + b, 0)
+print(len(s), " ", n, "\n")
