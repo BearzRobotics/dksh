@@ -33,11 +33,45 @@ What a script can ask: `sys.platform()` says what this dksh was built for (`os`,
 
 ### Redox
 
-Not started, and blocked outside dksh: this Zig (0.17.1) does not know Redox as an operating system, so there is nothing
-for `bsd.zig` to be compiled for. When Zig adds the target, the work is the same as for the BSDs (a first run of
-scripts through `bsd.zig` over `relibc`), plus what Redox does not have or does differently: `/proc` (it has schemes),
-`memfd`, full process groups and job control, `ptrace`. Until then the options are Zig's experimental C backend with
-Redox's own toolchain, or a hand-written target layer; neither is worth it. Revisit when Zig gains the target.
+Not started in `main`; the work is parked on the branch `redox`. This Zig (0.17.1) does not know Redox, but a patch set
+exists (kept outside this repository, with notes on Redox schemes read from the kernel and relibc source) that
+cross-compiles C and Zig programs for `x86_64-redox`, and programs built that way have run on a Redox guest. So the
+blocker is now the patched toolchain, not the target, and the standard library is shaped so that a port does not
+change its names.
+
+**What the library already assumes, so a Redox port is a new branch in a few files and not a new library:**
+
+- Every function that names a file takes a path *string* and passes it to the system unchanged. A Redox path such as
+  `/scheme/sys/uname` (or the older `sys:uname`) is a path like any other; nothing parses `/` into parts except `path.*`,
+  which is for names on disk.
+- Facts about the machine are read in **one file, `src/sysinfo.zig`**, one branch per system (Linux `/proc`, the BSDs
+  through `bsd.zig` and sysctl). A system that lacks a fact raises an error that says so, never a made-up value.
+- Process control lives behind `src/os.zig`, so `fork`, `exec`, signals and process groups are the only place that
+  would learn Redox's differences.
+
+**What each `sys.*` function would read on Redox** (from the scheme notes; items marked "check" were not run on a guest):
+
+| Function | Linux source | Redox source |
+|---|---|---|
+| `sys.kernel`, `sys.os` | `uname` | `uname` (relibc reads `/scheme/sys/uname`: four lines, `Redox`, version, architecture, build) |
+| `sys.cpuCount` | `/proc/cpuinfo` | `/scheme/sys/cpu` (`CPUs: N`) |
+| `sys.memory` | `/proc/meminfo` | `/scheme/sys/memstat` (check the fields) |
+| `sys.uptime` | `/proc/uptime` | `clock_gettime(CLOCK_MONOTONIC)` (`/scheme/time/4`) |
+| `sys.loadavg` | `/proc/loadavg` | none known: an error that says Redox has no load average |
+| `sys.mounts` | `/proc/self/mounts` | no mount table: the schemes under `/scheme` are the nearest thing (design question below) |
+| `sys.exe` | `/proc/self/exe` | `argv[0]` through `realpath`, or a `PATH` search; `/scheme/sys/exe` is cut at 32 bytes and must not be used |
+| `sys.users`, `sys.groups` | `/etc/passwd`, `/etc/group` | the same files (check) |
+| the process list (`ps`, job completion, `jobs.zig`) | `/proc/PID/stat` | `/scheme/sys/context` (one table of all processes) |
+| `pty` for the terminal tests | `/dev/ptmx` | `/scheme/pty/ptmx` (job control on it is untested) |
+
+**Open design question (for the owner):** should `sys.mounts()` on Redox list the schemes, as `{name, ...}` records with
+the same fields where they make sense and `null` where they do not? That keeps one function for "what is mounted" at the
+price of calling a scheme a mount. The other choice is an error, and a new `sys.schemes()` that exists on every system
+(empty or an error elsewhere).
+
+Not available on Redox, and failing with a clear message: the debugger and `--postmortem` that use `ptrace` (its
+`/scheme/proc/PID/trace` exists but is not the same interface), `memfd`, and anything that needs `/proc/PID/cmdline`
+or `environ` (there is none).
 
 ## How the port is built
 
