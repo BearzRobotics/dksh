@@ -56,6 +56,27 @@ moving. The plan is `docs/PLAN-groups.md`.
    to the new names.
 6. **A full bug audit of the source**, tested on the test machine and every virtual machine, before the release.
 
+## The release after that: rescue-disk modules
+
+Idea from the owner, 2026-12-12; nothing is designed yet. Many Linux rescue disks are also used on Windows machines,
+so dksh could ship a few optional modules (like `examples/journal`, written in dksh, not part of the core) that read
+what an administrator needs from a Windows disk, offline and read-only first:
+
+- **Registry hives** (`regf`: SYSTEM, SOFTWARE, SAM, SECURITY, NTUSER.DAT, and the boot configuration `BCD`): keys,
+  values, last-write times, and the questions people actually ask, such as installed programs, services and how they
+  start, the machine name and time zone, the Windows version, run-on-login entries, and the local accounts (names
+  and state, not passwords). Changing a hive (enabling a service, fixing a boot entry) only after reading works.
+- **Event logs** (`.evtx`) as records, so `|> where(.level == "error")` works on a dead system's logs.
+- **Disk layout:** MBR and GPT partition tables, filesystem signatures, and BitLocker detection (never an unlock),
+  for Linux disks as much as Windows ones.
+- **Other Windows files** that are plain data: `unattend.xml`, scheduled-task XML, `boot.ini`, `hosts`.
+- Mounting stays the system's job (`ntfs-3g`, `mount`): dksh reads the files, it does not reimplement a filesystem
+  driver.
+
+The modules are written in dksh over `bytes`, `file` and `hash`, which makes them a test of the standard library from the
+release before. Open questions for the owner: native Zig readers instead of dksh modules if the registry is too slow;
+which of these may write; whether they ship in the main package or apart.
+
 ## Backlog
 
 Nothing here is scheduled. Items are what earlier phases left, with the stale ones removed.
