@@ -216,6 +216,20 @@ const Document = struct {
     decls: []const Decl = &.{},
     /// The `pub` names of the files it imports.
     modules: []const complete.Module = &.{},
+    /// The same files, with where each name is declared (for definition and hover).
+    imported: []const Imported = &.{},
+};
+
+/// A `pub` name of an imported file, and where it is declared there.
+const ImportedName = struct { name: []const u8, start: usize, end: usize };
+
+/// An imported file as `definition` and `hover` need it.
+const Imported = struct {
+    alias: []const u8,
+    path: []const u8,
+    text: []const u8,
+    marks: []const Mark,
+    names: []const ImportedName,
 };
 
 var documents: std.StringHashMapUnmanaged(*Document) = .empty;
@@ -434,7 +448,7 @@ fn analyze(uri: []const u8, d: *Document) void {
         var c: Collector = .{ .text = d.text, .scope = .{ .file = d.file, .start = 0, .end = std.math.maxInt(u32) } };
         for (s) |st| c.stmt(st);
         d.decls = c.list.items;
-        d.modules = readModules(uri, s);
+        d.modules = readModules(uri, s, &d.imported);
         if (repairs == 0) for (resolver.resolve(s)) |r| {
             addDiagnostic(d, list, r.span, if (r.warning) 2 else 1, r.code, r.message, r.hint);
         };
@@ -505,8 +519,10 @@ fn lineAt(text: []const u8, at: usize) []const u8 {
 
 /// The `pub` names of every file the document imports (one level: a module's
 /// own imports are its business).
-fn readModules(uri: []const u8, stmts: []const ast.Stmt) []const complete.Module {
+fn readModules(uri: []const u8, stmts: []const ast.Stmt, imported: *[]const Imported) []const complete.Module {
     var out: std.ArrayList(complete.Module) = .empty;
+    var seen: std.ArrayList(Imported) = .empty;
+    defer imported.* = seen.items;
     const dir = documentDir(uri);
     for (stmts) |st| {
         if (st.kind != .import or out.items.len >= max_modules) continue;
@@ -524,12 +540,17 @@ fn readModules(uri: []const u8, stmts: []const ast.Stmt) []const complete.Module
         source.set(slot.file, text);
         const parsed = parser.parseFile(slot.file) catch continue;
         var members: std.ArrayList(complete.Member) = .empty;
+        var names: std.ArrayList(ImportedName) = .empty;
+        var finder: Collector = .{ .text = text, .scope = .{ .file = slot.file, .start = 0, .end = std.math.maxInt(u32) } };
         for (parsed) |ps| {
             if (!ps.is_pub) continue;
             const k = publicKind(ps) orelse continue;
             members.append(mem.gpa, .{ .name = k.name, .kind = @enumFromInt(@intFromEnum(k.kind)), .detail = lineAt(text, ps.span.start) }) catch oom();
+            const at = finder.nameIn(ps.span, k.name);
+            names.append(mem.gpa, .{ .name = k.name, .start = at.start, .end = at.end }) catch oom();
         }
         out.append(mem.gpa, .{ .alias = im.alias, .members = members.items }) catch oom();
+        seen.append(mem.gpa, .{ .alias = im.alias, .path = found, .text = text, .marks = index(text), .names = names.items }) catch oom();
     }
     return out.items;
 }
@@ -652,6 +673,12 @@ fn entryText(e: help.Entry) []const u8 {
 fn hover(d: *const Document, offset: usize) Value {
     const w = wordAt(d.text, offset) orelse return .null_;
     var shown: ?[]const u8 = null;
+    if (w.owner.len > 0) if (importedName(d, w.owner, w.name)) |hit| if (hit.at) |n| {
+        const comment = commentAbove(hit.m.text, n.start);
+        const decl = lineAt(hit.m.text, n.start);
+        const text = if (comment.len > 0) mem.print("```dksh\n{s}\n```\n{s}", .{ decl, comment }) else mem.print("```dksh\n{s}\n```", .{decl});
+        return object(.{ .contents = markdown(text), .range = spanRange(d, w.start, w.end) });
+    };
     if (w.owner.len > 0 and isGroup(w.owner)) {
         if (helpEntry(mem.print("{s}.{s}", .{ w.owner, w.name }))) |e| shown = entryText(e);
     } else if (findDecl(d, w.name, offset, w.owner.len > 0)) |x| {
@@ -663,11 +690,197 @@ fn hover(d: *const Document, offset: usize) Value {
     return object(.{ .contents = markdown(content), .range = spanRange(d, w.start, w.end) });
 }
 
+/// A file name as a `file://` address.
+fn uriOfPath(path: []const u8) []const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    out.appendSlice(mem.gpa, "file://") catch oom();
+    for (path) |c| {
+        if (std.ascii.isAlphanumeric(c) or std.mem.indexOfScalar(u8, "/-._~", c) != null) {
+            out.append(mem.gpa, c) catch oom();
+        } else out.print(mem.gpa, "%{X:0>2}", .{c}) catch oom();
+    }
+    return out.items;
+}
+
+fn importedRange(m: *const Imported, start: usize, end: usize) Value {
+    const a = position(m.text, m.marks, start);
+    const b = position(m.text, m.marks, end);
+    return object(.{
+        .start = object(.{ .line = int(a.line), .character = int(a.character) }),
+        .end = object(.{ .line = int(b.line), .character = int(b.character) }),
+    });
+}
+
+/// The imported file that `alias` names, and what it declares as `name` (null for the alias itself).
+fn importedName(d: *const Document, alias: []const u8, name: []const u8) ?struct { m: *const Imported, at: ?ImportedName } {
+    for (d.imported) |*m| {
+        if (!std.mem.eql(u8, m.alias, alias)) continue;
+        for (m.names) |n| if (std.mem.eql(u8, n.name, name)) return .{ .m = m, .at = n };
+        return .{ .m = m, .at = null };
+    }
+    return null;
+}
+
+/// The comment lines just above a declaration, without their `#`.
+fn commentAbove(text: []const u8, at: usize) []const u8 {
+    var line_start = @min(at, text.len);
+    while (line_start > 0 and text[line_start - 1] != '\n') line_start -= 1;
+    var lines: std.ArrayList([]const u8) = .empty;
+    var end = line_start;
+    while (end > 0) {
+        var s = end - 1;
+        while (s > 0 and text[s - 1] != '\n') s -= 1;
+        const l = std.mem.trim(u8, text[s .. end - 1], " \t\r");
+        if (l.len == 0 or l[0] != '#') break;
+        lines.append(mem.gpa, std.mem.trim(u8, l[1..], " ")) catch oom();
+        end = s;
+        if (lines.items.len >= 12) break;
+    }
+    var out: std.ArrayList(u8) = .empty;
+    var i = lines.items.len;
+    while (i > 0) {
+        i -= 1;
+        if (out.items.len > 0) out.append(mem.gpa, '\n') catch oom();
+        out.appendSlice(mem.gpa, lines.items[i]) catch oom();
+    }
+    return out.items;
+}
+
 fn definition(uri: []const u8, d: *const Document, offset: usize) Value {
     const w = wordAt(d.text, offset) orelse return .null_;
+    if (w.owner.len > 0) if (importedName(d, w.owner, w.name)) |hit| if (hit.at) |n| {
+        return object(.{ .uri = str(uriOfPath(hit.m.path)), .range = importedRange(hit.m, n.start, n.end) });
+    };
+    // The alias itself: the top of the file it names.
+    if (w.owner.len == 0) if (importedName(d, w.name, "")) |hit| {
+        return object(.{ .uri = str(uriOfPath(hit.m.path)), .range = importedRange(hit.m, 0, 0) });
+    };
     if (w.owner.len > 0 and isGroup(w.owner)) return .null_;
     const x = findDecl(d, w.name, offset, w.owner.len > 0) orelse return .null_;
     return object(.{ .uri = str(uri), .range = spanRange(d, x.at.start, x.at.end) });
+}
+
+// ------------------------------------------------------------------ references
+
+/// Which bytes of `text` are code: not a comment, not a raw '…' string, not the plain text of a "…" string (an
+/// interpolation `${ }` and `$name` inside it are code).
+fn codeMask(text: []const u8) []bool {
+    const out = mem.gpa.alloc(bool, text.len) catch oom();
+    @memset(out, false);
+    var i: usize = 0;
+    maskCode(text, &i, out, false);
+    return out;
+}
+
+fn maskCode(text: []const u8, i: *usize, out: []bool, interp: bool) void {
+    var depth: usize = 0;
+    while (i.* < text.len) {
+        const c = text[i.*];
+        if (c == '#' and (i.* == 0 or std.ascii.isWhitespace(text[i.* - 1]))) {
+            while (i.* < text.len and text[i.*] != '\n') i.* += 1;
+            continue;
+        }
+        if (c == '"') {
+            maskString(text, i, out);
+            continue;
+        }
+        if (c == '\'') {
+            i.* += 1;
+            while (i.* < text.len and text[i.*] != '\'') i.* += 1;
+            i.* = @min(i.* + 1, text.len);
+            continue;
+        }
+        if (interp) {
+            if (c == '{') depth += 1;
+            if (c == '}') {
+                if (depth == 0) {
+                    i.* += 1;
+                    return;
+                }
+                depth -= 1;
+            }
+        }
+        out[i.*] = true;
+        i.* += 1;
+    }
+}
+
+fn maskString(text: []const u8, i: *usize, out: []bool) void {
+    const triple = std.mem.startsWith(u8, text[i.*..], "\"\"\"");
+    i.* += if (triple) 3 else 1;
+    while (i.* < text.len) {
+        const c = text[i.*];
+        if (c == '\\') {
+            i.* = @min(i.* + 2, text.len);
+            continue;
+        }
+        if (triple and std.mem.startsWith(u8, text[i.*..], "\"\"\"")) {
+            i.* += 3;
+            return;
+        }
+        if (!triple and c == '"') {
+            i.* += 1;
+            return;
+        }
+        if (c == '$' and i.* + 1 < text.len and text[i.* + 1] == '{') {
+            i.* += 2;
+            maskCode(text, i, out, true);
+            continue;
+        }
+        if (c == '$' and i.* + 1 < text.len and (std.ascii.isAlphabetic(text[i.* + 1]) or text[i.* + 1] == '_')) {
+            i.* += 1;
+            while (i.* < text.len and isWord(text[i.*])) : (i.* += 1) out[i.*] = true;
+            continue;
+        }
+        i.* += 1;
+    }
+}
+
+/// Every place `name` is used where it means the declaration `x`: whole words in code, not after a dot, that
+/// resolve to it. A word in a command's arguments that spells the same is counted too.
+fn usesOf(d: *const Document, x: *const Decl) []const Span {
+    var out: std.ArrayList(Span) = .empty;
+    const mask = codeMask(d.text);
+    var from: usize = 0;
+    while (std.mem.indexOfPos(u8, d.text, from, x.name)) |i| {
+        from = i + 1;
+        const e = i + x.name.len;
+        if (i > 0 and isWord(d.text[i - 1])) continue;
+        if (e < d.text.len and isWord(d.text[e])) continue;
+        if (i > 0 and d.text[i - 1] == '.') continue;
+        if (!mask[i] and x.at.start != i) continue;
+        const found = findDecl(d, x.name, i, false) orelse continue;
+        if (found != x) continue;
+        if (out.items.len >= 10000) break;
+        out.append(mem.gpa, .{ .file = d.file, .start = @intCast(i), .end = @intCast(e) }) catch oom();
+    }
+    return out.items;
+}
+
+/// The declaration under the cursor, for a use or for the declaration's own name; null for members and anything else.
+fn declUnder(d: *const Document, offset: usize) ?*const Decl {
+    const w = wordAt(d.text, offset) orelse return null;
+    if (w.owner.len > 0) return null;
+    const x = findDecl(d, w.name, offset, false) orelse return null;
+    if (x.parent != null or x.kind == .test_) return null;
+    return x;
+}
+
+fn references(uri: []const u8, d: *const Document, offset: usize, include_declaration: bool) Value {
+    const x = declUnder(d, offset) orelse return .null_;
+    const list = List.init();
+    for (usesOf(d, x)) |s| {
+        if (!include_declaration and s.start == x.at.start) continue;
+        list.add(object(.{ .uri = str(uri), .range = spanRange(d, s.start, s.end) }));
+    }
+    return list.val();
+}
+
+fn highlights(d: *const Document, offset: usize) Value {
+    const x = declUnder(d, offset) orelse return .null_;
+    const list = List.init();
+    for (usesOf(d, x)) |s| list.add(object(.{ .range = spanRange(d, s.start, s.end), .kind = int(if (s.start == x.at.start) 3 else 2) }));
+    return list.val();
 }
 
 // ------------------------------------------------------------------ completion
@@ -1030,6 +1243,8 @@ fn initializeResult() Value {
             .textDocumentSync = int(1),
             .hoverProvider = Value{ .bool_ = true },
             .definitionProvider = Value{ .bool_ = true },
+            .referencesProvider = Value{ .bool_ = true },
+            .documentHighlightProvider = Value{ .bool_ = true },
             .documentSymbolProvider = Value{ .bool_ = true },
             .documentFormattingProvider = Value{ .bool_ = true },
             .codeActionProvider = object(.{ .codeActionKinds = quickfix.val() }),
@@ -1130,7 +1345,7 @@ fn handle(body: []const u8) ?u8 {
         return null;
     }
 
-    const known = [_][]const u8{ "textDocument/hover", "textDocument/definition", "textDocument/completion", "textDocument/signatureHelp", "textDocument/documentSymbol" };
+    const known = [_][]const u8{ "textDocument/hover", "textDocument/definition", "textDocument/completion", "textDocument/signatureHelp", "textDocument/documentSymbol", "textDocument/references", "textDocument/documentHighlight" };
     for (known, 0..) |name, which| {
         if (!std.mem.eql(u8, method, name)) continue;
         const d = documents.get(uri) orelse {
@@ -1144,6 +1359,8 @@ fn handle(body: []const u8) ?u8 {
             1 => definition(uri, d, offset),
             2 => completion(uri, d, offset),
             3 => signature(d, offset),
+            5 => references(uri, d, offset, if (field(field(params, "context"), "includeDeclaration")) |v| (v == .bool_ and v.bool_) else false),
+            6 => highlights(d, offset),
             else => symbols(d),
         });
         return null;

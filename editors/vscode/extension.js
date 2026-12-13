@@ -122,12 +122,14 @@ class DkshConfigProvider {
       config.name = "Debug the current dksh file";
       config.program = "${file}";
     }
+    // A session for a child process (`$( )`, a pipeline step, `&`): dksh asked for it with startDebugging.
+    if (config.request === "attach" && config.childPipe && config.token) return config;
     if (!config.program) {
       vscode.window.showErrorMessage('dksh: the launch configuration needs "program", the script to run, such as "${file}".');
       return undefined;
     }
     if (config.request === "attach") {
-      vscode.window.showErrorMessage("dksh debugs a script it starts: use a launch configuration, not attach.");
+      vscode.window.showErrorMessage("dksh debugs a script it starts: use a launch configuration, not attach. (Sessions for child processes are opened by dksh itself.)");
       return undefined;
     }
     return config;

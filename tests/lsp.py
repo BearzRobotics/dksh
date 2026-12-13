@@ -497,6 +497,23 @@ if True:
             f.write('pub const version = "1"\nconst hidden = 2\npub fn listDevices() { return [] }\npub class Device { var name = "" }\n')
         L = labels('import "lib/disks" as disks\ndisks.§\n')
         check("an imported file offers its pub names after the alias", {"version", "listDevices", "Device"} <= set(L) and "hidden" not in L, L)
+        # definition and hover follow an import: to the file and the line where the name is declared, and the comment above it
+        with open(os.path.join(docdir, "lib", "disks.dksh"), "w") as f:
+            f.write('# The devices of this machine.\n# Skips loops.\npub fn listDevices() { return [] }\nconst hidden = 2\npub const version = "1"\n')
+        imp = 'import "lib/disks" as disks\nvar d = disks.listDevices()\nvar v = disks.version\nvar n = disks.nothing\n'
+        duri = "file://" + docdir + "/b.dksh"
+        data = message("initialize", {}, 0) + message("initialized", {}) + opened(imp, duri)
+        data += at("definition", 1, 15, 51, duri) + at("definition", 2, 14, 52, duri) + at("definition", 3, 14, 53, duri) + at("definition", 1, 9, 54, duri)
+        data += at("hover", 1, 15, 55, duri) + at("hover", 2, 14, 56, duri) + at("hover", 3, 14, 57, duri)
+        code, out, err = session(data + END)
+        res = {m["id"]: m.get("result") for m in out if "id" in m}
+        check("definition of an imported function is its file and line", res[51] and res[51]["uri"] == "file://" + docdir + "/lib/disks.dksh" and span(res[51]["range"]) == (2, 7, 2, 18), res[51])
+        check("definition of an imported constant", res[52] and span(res[52]["range"]) == (4, 10, 4, 17), res[52])
+        check("definition of a name the file does not declare is null", res[53] is None, res[53])
+        check("definition of the alias is the top of the file", res[54] and res[54]["uri"].endswith("/lib/disks.dksh") and span(res[54]["range"]) == (0, 0, 0, 0), res[54])
+        check("hover on an imported function shows its declaration and its comment", res[55] and "pub fn listDevices()" in res[55]["contents"]["value"] and "The devices of this machine." in res[55]["contents"]["value"] and "Skips loops." in res[55]["contents"]["value"], res[55])
+        check("hover on an imported constant shows its declaration", res[56] and 'pub const version = "1"' in res[56]["contents"]["value"], res[56])
+        check("hover on a name the file does not declare says nothing", res[57] is None, res[57])
         check("a function of the document offers its flags", {"--port", "--dry-run", "-v"} <= set(labels("fn deploy(host, --port: int = 22, --dry-run, -v) { }\ndeploy -§\n")), labels("fn deploy(host, --port: int = 22, --dry-run, -v) { }\ndeploy -§\n"))
         check("help offers topics (the list is capped, so a prefix narrows it)", "cd" in set(labels("help c§\n")) and "print" in set(labels("help pri§\n")), None)
         check("class body offers declarations only", labels("class K {\n\t§\n}\n") == ["const", "fn", "pub", "var"], labels("class K {\n\t§\n}\n"))
@@ -575,6 +592,48 @@ if True:
     check("quick fixes only for the lines asked", actions("echo $?\nvar a = 1\n", 1) == [], None)
     check("quick fixes for each line of a range", len(actions("echo $?\nvar a = filter(x, f)\n", 0, 1)) == 2, None)
     check("code action on an unknown document is null", ask("var x = 1\n", message("textDocument/codeAction", {"textDocument": {"uri": "file:///w/none.dksh"}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}}}, 31))[0][31] is None, None)
+
+# ---- references and highlights: the uses that resolve to the declaration, in code only
+REF = """fn total(items) {
+    var sum = 0
+    for (n in items) { sum += n }
+    # sum of the items
+    print("sum is ${sum} and $sum, not sum")
+    return sum
+}
+fn other() {
+    var sum = 5
+    return sum + total([1])
+}
+var sum = total([1, 2])
+echo 'sum'
+"""
+
+
+def refs(line, character, include=True, method="references"):
+    params = {"textDocument": {"uri": URI}, "position": {"line": line, "character": character}}
+    if method == "references":
+        params["context"] = {"includeDeclaration": include}
+    r, d = ask(REF, message("textDocument/" + method, params, 61))
+    return r[61]
+
+
+lines = REF.split("\n")
+r = refs(1, lines[1].index("sum") + 1)
+check("references of a local: the declaration and uses in code, not the comment, plain text, other functions or the global", r and sorted(x["range"]["start"]["line"] for x in r) == [1, 2, 4, 4, 5], r)
+r = refs(1, lines[1].index("sum") + 1, include=False)
+check("references without the declaration", r and sorted(x["range"]["start"]["line"] for x in r) == [2, 4, 4, 5], r)
+r = refs(5, lines[5].index("sum") + 1)
+check("references from a use give the same places", r and len(r) == 5, r)
+r = refs(8, lines[8].index("sum") + 1)
+check("another function's local is its own", r and sorted(x["range"]["start"]["line"] for x in r) == [8, 9], r)
+r = refs(0, lines[0].index("total") + 1)
+check("references of a function: the declaration and each call", r and sorted(x["range"]["start"]["line"] for x in r) == [0, 9, 11], r)
+check("references on a built-in or nothing is null", refs(4, lines[4].index("print") + 1) is None and refs(13, 0) is None, None)
+r = refs(2, lines[2].index("n ") , method="documentHighlight")
+check("highlight: a write for the declaration and reads for the rest", r and sorted((x["range"]["start"]["line"], x["kind"]) for x in r) == [(2, 2), (2, 3)], r)
+r, d = ask("fn f() {\n  return 1\n}\n", message("initialize", {}, 70))
+check("the server announces references and highlights", r[70]["capabilities"]["referencesProvider"] is True and r[70]["capabilities"]["documentHighlightProvider"] is True, r[70])
 
 print(f"language server: {checks - len(failed)} of {checks} checks passed")
 sys.exit(1 if failed else 0)

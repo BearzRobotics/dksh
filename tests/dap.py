@@ -630,6 +630,20 @@ check("the child does not stop for it, and the script ends", c.event("terminated
 check("the refusal is said in the first session", "did not stop" in c.output("console"), c.output("console"))
 c.close()
 
+# debug.breakpoint() in a child stops in its own session, with no breakpoint set
+c, path = session("fn f() {\n    debug.breakpoint()\n    return 7\n}\nvar s = $(f)\nprint(\"got ${s}\\n\")\n", children=True)
+child, info = attach_child(c)
+check("debug.breakpoint() inside $( ) asks for a session", child is not None, None)
+if child is not None:
+    finish_attach(child, info[2])
+    st = child.event("stopped")
+    check("debug.breakpoint() in the child stops there", st is not None and st["body"]["reason"] in ("breakpoint", "step", "pause", "entry"), st)
+    child.call("continue", {"threadId": 1})
+    check("the child session ends with the child", child.event("terminated") is not None, None)
+    child.close()
+    check("the first session runs on to its end", c.event("terminated", 30) is not None, None)
+c.close()
+
 # an editor that cannot start sessions, or a launch that turns them off, gets the old note
 for label, kw in (("an editor without startDebugging", {"children": None}), ("followChildren false", {"children": False})):
     c, path = session(CHILD_SCRIPT % 'var s = $(greet world)\nprint("got ${s}")', breakpoints={"s": [{"line": 2}]}, **kw)
