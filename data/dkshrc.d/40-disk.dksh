@@ -1,0 +1,3 @@
+# Partition tables and file systems of disk images and devices: disk.partitions, disk.filesystem (help disk).
+# Rename this file to 40-disk.dksh.disabled to leave it out.
+import "disk" as disk

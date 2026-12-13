@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# disk: the partition entries and the file systems of a disk image or a device, read only.
+#
+#   import "disk" as disk
+#   var d = disk.partitions("/dev/sda")       # or an image: disk.partitions("backup.img")
+#   for (p in d.partitions) { print("${p.index} ${p.type_name} ${bytes.formatSize(p.size)} ${p.filesystem}\n") }
+#   disk.filesystem("/dev/sda2")              # "ntfs", "bitlocker", "ext4", ...; null when it is none it knows
+#
+# MBR (with extended partitions) and GPT, 512 and 4096 byte sectors. It only reads: a BitLocker volume is
+# recognized and never unlocked, and mounting stays the system's job (ntfs-3g, mount). Reading a device needs
+# the right to read it. A shipped module (share/dksh/lib/disk.dksh); the help is registered below.
+
+const GPT_TYPES = {
+	"C12A7328-F81F-11D2-BA4B-00A0C93EC93B": "EFI System",
+	"21686148-6449-6E6F-744E-656564454649": "BIOS boot",
+	"E3C9E316-0B5C-4DB8-817D-F92DF00215AE": "Microsoft reserved",
+	"EBD0A0A2-B9E5-4433-87C0-68B6B72699C7": "Microsoft basic data",
+	"DE94BBA4-06D1-4D40-A16A-BFD50179D6AC": "Windows recovery",
+	"E75CAF8F-F680-4CEE-AFA3-B001E56EFC2D": "Windows Storage Spaces",
+	"5808C8AA-7E8F-42E0-85D2-E1E90434CFB3": "Windows LDM metadata",
+	"AF9B60A0-1431-4F62-BC68-3311714A69AD": "Windows LDM data",
+	"0FC63DAF-8483-4772-8E79-3D69D8477DE4": "Linux filesystem",
+	"0657FD6D-A4AB-43C4-84E5-0933C84B4F4F": "Linux swap",
+	"E6D6D379-F507-44C2-A23C-238F2A3DF928": "Linux LVM",
+	"A19D880F-05FC-4D3B-A006-743F0F84911E": "Linux RAID",
+	"BC13C2FF-59E6-4262-A352-B275FD6F7172": "Linux extended boot",
+	"933AC7E1-2EB4-4F13-B844-0E14E2AEF915": "Linux home",
+	"7C3457EF-0000-11AA-AA11-00306543ECAC": "Apple APFS",
+	"48465300-0000-11AA-AA11-00306543ECAC": "Apple HFS+",
+	"516E7CB4-6ECF-11D6-8FF8-00022D09712B": "FreeBSD UFS",
+	"516E7CBA-6ECF-11D6-8FF8-00022D09712B": "FreeBSD ZFS",
+	"516E7CB5-6ECF-11D6-8FF8-00022D09712B": "FreeBSD swap"
+}
+const MBR_TYPES = {
+	"01": "FAT12", "04": "FAT16 (small)", "05": "Extended", "06": "FAT16", "07": "NTFS, exFAT or HPFS", "0b": "FAT32 (CHS)",
+	"0c": "FAT32 (LBA)", "0e": "FAT16 (LBA)", "0f": "Extended (LBA)", "11": "Hidden FAT12", "14": "Hidden FAT16 (small)",
+	"16": "Hidden FAT16", "17": "Hidden NTFS", "1b": "Hidden FAT32", "1c": "Hidden FAT32 (LBA)", "27": "Windows recovery",
+	"42": "Windows dynamic disk", "82": "Linux swap", "83": "Linux", "85": "Linux extended", "8e": "Linux LVM",
+	"a5": "FreeBSD", "a6": "OpenBSD", "a9": "NetBSD", "af": "Apple HFS", "ee": "GPT protective", "ef": "EFI System",
+	"fd": "Linux RAID"
+}
+
+const MAX_LOGICAL = 128
+const MAX_ENTRIES = 1024
+
+fn byteHex(n) { return bytes.hex(bytes.fromInts([n])) }
+
+# A GUID as 16 bytes at `at`: the first three fields little-endian, the rest as written.
+fn guid(b, at) {
+	var f = bytes.unpack("<IHH", b, at)
+	var tail = bytes.hex(bytes.slice(b, at + 8, 8))
+	return text.upper(bytes.hex(bytes.pack(">I", [f[0]])) + "-" + bytes.hex(bytes.pack(">H", [f[1]])) + "-" + bytes.hex(bytes.pack(">H", [f[2]])) + "-" + text.slice(tail, 0, 4) + "-" + text.slice(tail, 4, 16))
+}
+
+# UTF-16 little-endian, up to the first zero unit.
+fn utf16(b, at, units) {
+	var out = ""
+	var u = bytes.unpack("<${units}H", b, at)
+	var i = 0
+	while (i < len(u) && u[i] != 0) {
+		var c = u[i]
+		if (c >= 55296 && c < 56320 && i + 1 < len(u) && u[i + 1] >= 56320 && u[i + 1] < 57344) {
+			c = 65536 + (c - 55296) * 1024 + (u[i + 1] - 56320)
+			i += 1
+		}
+		out += text.chr(c)
+		i += 1
+	}
+	return out
+}
+
+# What file system starts at byte `offset` of `dev`: "ntfs", "bitlocker", "exfat", "refs", "fat12", "fat16",
+# "fat32", "ext2", "ext3", "ext4", "xfs", "btrfs", "swap", "luks", "lvm2" or "apfs"; null when none of these.
+pub fn filesystem(dev, offset = 0) {
+	if (!exists(dev)) { error("disk.filesystem: ${dev} is not there") }
+	var b = file.readAt(dev, offset, 4096)
+	if (bytes.len(b) < 512) { return null }
+	var oem = bytes.slice(b, 3, 8)
+	if (oem == "NTFS    ") { return "ntfs" }
+	if (oem == "-FVE-FS-") { return "bitlocker" }
+	if (oem == "EXFAT   ") { return "exfat" }
+	if (bytes.slice(b, 3, 4) == "ReFS") { return "refs" }
+	if (bytes.slice(b, 82, 8) == "FAT32   ") { return "fat32" }
+	var fat = bytes.slice(b, 54, 8)
+	if (fat == "FAT16   ") { return "fat16" }
+	if (fat == "FAT12   ") { return "fat12" }
+	if (bytes.slice(b, 0, 6) == bytes.fromHex("4c554b53babe")) { return "luks" }
+	if (bytes.slice(b, 0, 4) == "XFSB") { return "xfs" }
+	if (bytes.slice(b, 32, 4) == "NXSB") { return "apfs" }
+	if (bytes.slice(b, 512, 8) == "LABELONE") { return "lvm2" }
+	if (bytes.len(b) >= 4096 && bytes.slice(b, 4086, 10) == "SWAPSPACE2") { return "swap" }
+	if (bytes.len(b) >= 1082 && bytes.unpack("<H", b, 1080)[0] == 61267) {
+		var compat = bytes.unpack("<I", b, 1024 + 92)[0]
+		var incompat = bytes.unpack("<I", b, 1024 + 96)[0]
+		if ((incompat & 64) != 0 || (incompat & 512) != 0) { return "ext4" }
+		return (compat & 4) != 0 ? "ext3" : "ext2"
+	}
+	var more = file.readAt(dev, offset + 65600, 8)
+	if (more == "_BHRfS_M") { return "btrfs" }
+	return null
+}
+
+fn partition(dev, index, start, size, type, type_name, name, id, bootable) {
+	var fs = null
+	if (size > 0 && !(type in ["05", "0f", "85"])) { fs = filesystem(dev, start) }
+	return {index: index, start: start, size: size, type: type, type_name: type_name, name: name, guid: id, bootable: bootable, filesystem: fs}
+}
+
+fn mbrPartitions(dev, first, sector) {
+	var out = []
+	var entries = []
+	for (i in 0..4) {
+		var e = bytes.unpack("<B3xB3xII", first, 446 + i * 16)
+		entries += [{boot: e[0], type: byteHex(e[1]), lba: e[2], sectors: e[3]}]
+	}
+	var n = 0
+	var ext = null
+	for (e in entries) {
+		if (e.type == "00" || e.sectors == 0) { n += 1; continue }
+		n += 1
+		var name = MBR_TYPES[e.type] orelse "0x" + e.type
+		list.push(out, partition(dev, n, e.lba * sector, e.sectors * sector, e.type, name, null, null, e.boot == 128))
+		if (e.type in ["05", "0f", "85"] && ext == null) { ext = e }
+	}
+	if (ext != null) {
+		# the logical drives: each EBR holds one partition (relative to the EBR) and the link to the next (relative to the extended one)
+		var base = ext.lba
+		var at = base
+		var k = 4
+		for (round in 0..MAX_LOGICAL) {
+			var ebr = file.readAt(dev, at * sector, 512)
+			if (bytes.len(ebr) < 512 || bytes.unpack("<H", ebr, 510)[0] != 43605) { break }
+			var l = bytes.unpack("<B3xB3xII", ebr, 446)
+			var link = bytes.unpack("<B3xB3xII", ebr, 462)
+			var ltype = byteHex(l[1])
+			if (l[3] > 0 && ltype != "00") {
+				k += 1
+				var tname = MBR_TYPES[ltype] orelse "0x" + ltype
+				list.push(out, partition(dev, k, (at + l[2]) * sector, l[3] * sector, ltype, tname, null, null, l[0] == 128))
+			}
+			if (link[3] == 0 || link[2] == 0) { break }
+			at = base + link[2]
+		}
+	}
+	return out
+}
+
+fn gptPartitions(dev, sector) {
+	var h = file.readAt(dev, sector, 92)
+	var meta = bytes.unpack("<Q", h, 72)[0]
+	var count = bytes.unpack("<I", h, 80)[0]
+	var size = bytes.unpack("<I", h, 84)[0]
+	if (count > MAX_ENTRIES || size < 128 || size > 1024 || size % 8 != 0) { error("disk.partitions: ${dev}: the GPT header gives ${count} entries of ${size} bytes, which is not a partition table") }
+	var entries = file.readAt(dev, meta * sector, count * size)
+	var out = []
+	for (i in 0..count) {
+		var at = i * size
+		if (at + 128 > bytes.len(entries)) { break }
+		var type = guid(entries, at)
+		if (type == "00000000-0000-0000-0000-000000000000") { continue }
+		var span = bytes.unpack("<QQQ", entries, at + 32)
+		if (span[1] < span[0]) { continue }
+		var attrs = span[2]
+		list.push(out, partition(dev, i + 1, span[0] * sector, (span[1] - span[0] + 1) * sector, type, GPT_TYPES[type] orelse "unknown", utf16(entries, at + 56, 36), guid(entries, at + 16), (attrs & 4) != 0))
+	}
+	return {id: guid(h, 56), partitions: out}
+}
+
+# The partition entries of an image or device: {scheme: "gpt", "mbr" or "none", sector, disk_guid, size, partitions}.
+# Each partition is {index, start, size (bytes), type, type_name, name, guid, bootable, filesystem}; name and guid are
+# null in an MBR, whose type is two hex digits ("07").
+pub fn partitions(dev) {
+	if (!exists(dev)) { error("disk.partitions: ${dev} is not there") }
+	var first = file.readAt(dev, 0, 512)
+	var s = path.stat(dev)
+	var total = s != null && s.size > 0 ? s.size : null
+	if (bytes.len(first) < 512 || bytes.unpack("<H", first, 510)[0] != 43605) {
+		# a GPT without the protective MBR is not a disk anyone made on purpose, but it can be looked at
+		if (file.readAt(dev, 512, 8) != "EFI PART" && file.readAt(dev, 4096, 8) != "EFI PART") {
+			return {scheme: "none", sector: 512, disk_guid: null, size: total, partitions: []}
+		}
+	}
+	var sector = 512
+	if (file.readAt(dev, 512, 8) == "EFI PART") {
+		sector = 512
+	} else if (file.readAt(dev, 4096, 8) == "EFI PART") {
+		sector = 4096
+	} else {
+		return {scheme: "mbr", sector: 512, disk_guid: null, size: total, partitions: mbrPartitions(dev, first, 512)}
+	}
+	var g = gptPartitions(dev, sector)
+	return {scheme: "gpt", sector: sector, disk_guid: g.id, size: total, partitions: g.partitions}
+}
+
+module.help({name: "disk", kind: "group", summary: "Partition tables and file systems of a disk image or device (read only)."})
+module.help({name: "disk.partitions", usage: "disk.partitions(device)",
+	summary: "The MBR or GPT partition entries of an image or device.",
+	details: "Gives {scheme, sector, disk_guid, size, partitions}: scheme is \"gpt\", \"mbr\" or \"none\", sector 512 or 4096, size the size of an image (null for a device). A partition is {index, start, size (both in bytes), type, type_name, name, guid, bootable, filesystem}; name and guid belong to GPT, and an MBR type is two hex digits such as \"07\". Extended partitions are followed to their logical drives. Reading a device needs the right to read it."})
+module.help({name: "disk.filesystem", usage: "disk.filesystem(device, offset = 0)",
+	summary: "The file system or container that starts at a byte offset.",
+	details: "\"ntfs\", \"bitlocker\", \"exfat\", \"refs\", \"fat12\", \"fat16\", \"fat32\", \"ext2\", \"ext3\", \"ext4\", \"xfs\", \"btrfs\", \"swap\", \"luks\", \"lvm2\" or \"apfs\"; null when it is none of these. A BitLocker volume is only recognized, never unlocked."})

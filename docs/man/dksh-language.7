@@ -4190,7 +4190,7 @@ Otherwise, and for a bare name (\fBimport "utils" as u\fR), the search is
 .SS "Shipped modules, and help for your own"
 .PP
 A module that dksh ships is a \fB.dksh\fR file in \fBshare/dksh/lib\fR (\fB/usr/share/dksh/lib\fR), and a drop\-in in
-\fB/etc/dksh/dkshrc.d\fR imports it for every shell: the systemd journal is \fBjournal.read\fR there on Linux. You do the
+\fB/etc/dksh/dkshrc.d\fR imports it for every shell: the systemd journal is \fBjournal.read\fR there on Linux, and \fBdisk.partitions\fR reads partition tables. You do the
 same for your own: put the file in \fB~/.local/share/dksh/lib\fR and \fBimport\fR it from your \fBdkshrc.dksh\fR. Group the
 functions as the module's alias (\fBjournal.read\fR), or leave them bare.
 .PP

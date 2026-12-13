@@ -128,6 +128,8 @@ pub fn build(b: *std.Build) void {
     const want_ffi = b.option(bool, "ffi", "Build the dksh-ffi helper (needs libffi, built from source)") orelse true;
     // Shipped modules (modules/NAME): written in dksh, installed where `import` looks (share/dksh/lib),
     // switched on for every shell by a drop-in in etc/dksh/dkshrc.d. The journal needs ffi, and systemd is Linux's.
+    b.installFile("modules/disk/disk.dksh", "share/dksh/lib/disk.dksh");
+    b.installFile("data/dkshrc.d/40-disk.dksh", "etc/dksh/dkshrc.d/40-disk.dksh");
     if (want_ffi and target.result.os.tag == .linux) {
         b.installFile("modules/journal/journal.dksh", "share/dksh/lib/journal.dksh");
         b.installFile("data/dkshrc.d/30-journal.dksh", "etc/dksh/dkshrc.d/30-journal.dksh");
@@ -209,6 +211,10 @@ pub fn build(b: *std.Build) void {
     const stage_tests = b.addSystemCommand(&.{"tests/stage_edges.py"});
     stage_tests.addArtifactArg(exe);
     stage_tests.has_side_effects = true;
+    // The disk module (partition tables, file systems) against sgdisk, sfdisk and mkfs.
+    const disk_tests = b.addSystemCommand(&.{"tests/disk_layout.py"});
+    disk_tests.addArtifactArg(exe);
+    disk_tests.has_side_effects = true;
     // The shell part of dksh against /bin/sh, and what dksh does differently on purpose.
     const shell_tests = b.addSystemCommand(&.{"tests/shell_semantics.py"});
     shell_tests.addArtifactArg(exe);
@@ -277,6 +283,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&layout_tests.step);
     spec_step.dependOn(&edge_tests.step);
     spec_step.dependOn(&stage_tests.step);
+    spec_step.dependOn(&disk_tests.step);
     spec_step.dependOn(&shell_tests.step);
     spec_step.dependOn(&debug_diff.step);
     spec_step.dependOn(&fuzz_parser.step);

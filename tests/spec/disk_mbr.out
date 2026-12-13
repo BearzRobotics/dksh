@@ -1,0 +1,7 @@
+mbr 512 4
+1 1048576 4194304 07 NTFS, exFAT or HPFS true null
+2 5242880 2097152 83 Linux false null
+3 7340032 8388608 0b FAT32 (CHS) false null
+4 15728640 10485760 05 Extended false null
+disk.partitions: no-such-device-name-xyz is not there
+disk.filesystem: no-such-device-name-xyz is not there

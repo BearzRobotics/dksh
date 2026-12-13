@@ -2033,7 +2033,7 @@ an error.
 ## Shipped modules, and help for your own
 
 A module that dksh ships is a `.dksh` file in `share/dksh/lib` (`/usr/share/dksh/lib`), and a drop-in in
-`/etc/dksh/dkshrc.d` imports it for every shell: the systemd journal is `journal.read` there on Linux. You do the
+`/etc/dksh/dkshrc.d` imports it for every shell: the systemd journal is `journal.read` there on Linux, and `disk.partitions` reads partition tables. You do the
 same for your own: put the file in `~/.local/share/dksh/lib` and `import` it from your `dkshrc.dksh`. Group the
 functions as the module's alias (`journal.read`), or leave them bare.
 
