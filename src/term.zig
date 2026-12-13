@@ -276,6 +276,7 @@ pub fn end(screen: bool) void {
     }
     depth -= 1;
     if (depth == 0) {
+        keepPendingTyping();
         setModes(original);
         removeHandlers();
         if (tty_out >= 100) sys.close(tty_out);
@@ -317,6 +318,7 @@ pub fn unpause() void {
 /// Ordinary line input inside a session, without leaving the screen.
 pub fn lineModes() void {
     if (!open() or paused) return;
+    keepPendingTyping();
     setModes(original);
     if (screens > 0) {
         sys.write(tty_out, terminfo.showCursor());
@@ -377,6 +379,23 @@ pub fn takeTyped() ?u8 {
         typed_at = 0;
     }
     return b;
+}
+
+/// OpenBSD throws away what was typed and not yet read when the terminal goes from key mode back to line mode (the
+/// other systems keep it). Read it first and keep it with the rest of what was typed ahead, which `input` and the line
+/// editor take before they read. Not called from a signal handler: it allocates.
+fn keepPendingTyping() void {
+    if (comptime @import("builtin").os.tag != .openbsd) return;
+    var total: usize = 0;
+    while (total < 65536) {
+        var fds = [_]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
+        if (linux.errno(linux.poll(&fds, 1, 0)) != .SUCCESS or fds[0].revents & linux.POLL.IN == 0) return;
+        var b: [256]u8 = undefined;
+        const n = linux.read(0, &b, b.len);
+        if (linux.errno(n) != .SUCCESS or n == 0) return;
+        typed.appendSlice(mem.gpa, b[0..n]) catch return;
+        total += n;
+    }
 }
 
 const Byte = union(enum) { byte: u8, none, signal, eof };

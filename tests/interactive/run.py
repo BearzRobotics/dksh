@@ -645,8 +645,11 @@ try:
     out = run(s, "ssh me@other\t")
     check("ssh completes a known host after user@", "me@otherbox" in out, out)
     run(s, "\x15")
-    out = run(s, "umount /pro\t")
-    check("umount completes a mount point", "umount /proc" in out, out)
+    # A mount point this system has: /proc on Linux, /usr or /home on a BSD.
+    mp = next((m for m in ("/proc", "/home", "/usr", "/var", "/boot") if os.path.ismount(m)), None)
+    if mp:
+        out = run(s, "umount " + mp[:-1] + "\t")
+        check("umount completes a mount point", "umount " + mp in out, out)
     run(s, "\x15")
     run(s, "sleep 30 &\r")
     out = run(s, "kill %\t")
