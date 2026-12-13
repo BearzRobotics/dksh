@@ -182,7 +182,7 @@ A first pass over the 25 bare functions and the groups, for names, argument orde
 
 - **File tests are bare, file reading is grouped.** `exists`, `isFile`, `isDir`, `isLink`, `glob` and `cwd` stay bare
   (Unix core, like `test -f`), while `file.read` and friends are grouped. Every one takes a path string, so a
-  system whose paths name schemes (Redox `file:/...`) needs no change to them. Open: move the four tests into `file`?
+  system whose paths name schemes (Redox `file:/...`) needs no change to them. Decided (owner, 2026-12-13): they stay bare.
 - **Two ways to read standard input:** `input()` reads a line, `readStdin()` all of it. Different jobs; kept.
 - **`map` is bare, `list` is a group.** `map` is lazy and works on any sequence, not only lists, so it stays bare.
 - **System facts are per system.** `sys.*` functions that a system cannot answer raise an error that names the
