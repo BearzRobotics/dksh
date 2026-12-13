@@ -1,0 +1,8 @@
+[{name: "apple", qty: 3, note: "red, ripe"}, {name: "pear", qty: 5, note: ""}]
+name,qty,note
+apple,3,"red, ripe"
+pear,5,
+[{a: "1", b: "2"}]
+true true
+[{a: 1, b: "x y"}] a	b
+1	x y

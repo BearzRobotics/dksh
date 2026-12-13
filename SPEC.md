@@ -766,6 +766,7 @@ name hides it (`-n` warns).
 | `json`, `toml`, `yaml`, `xml`, `ziggy` | `parse`, `stringify`, `load`, `save` |
 | `envfile`, `ini` | `parse`, `stringify`, `load`, `save`: strings only; `save` replaces the file whole |
 | `table` | `parse` (reads only) |
+| `csv`, `tsv` | `parse`, `stringify`, `load`, `save`: the reader and writer of `from("csv")` and `to("csv")` |
 | `zsv` | `parse`, `stringify`, `load`, `save`, `schema`: format version 0 |
 | `time` | `now`, `at`, `parse`, `format`, `measure`, `duration`, `since`, `formatDuration` |
 | `log` | `debug`, `info`, `warn`, `error`, `fatal`, `setup`, `level` |

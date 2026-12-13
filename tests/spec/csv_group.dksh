@@ -1,0 +1,10 @@
+# csv and tsv groups: the reader and writer of the stages, for one value or one file
+var rows = csv.parse("name,qty,note\napple,3,\"red, ripe\"\npear,5,\n")
+print("${rows}\n")
+print("${csv.stringify(rows)}\n")
+print("${csv.parse("a,b\n1,2\n", {types: false})}\n")
+var file = "/tmp/dksh-csv-group-${sys.pid()}.csv"
+csv.save(file, rows)
+print("${csv.load(file) == rows} ${readFile(file) == csv.stringify(rows) + "\n"}\n")
+command rm -f $file
+print("${tsv.parse("a\tb\n1\tx y\n")} ${tsv.stringify([{a: 1, b: "x y"}])}\n")

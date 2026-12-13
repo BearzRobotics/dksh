@@ -1,11 +1,11 @@
 # Plan: one place for every built-in function
 
-Proposed 2026-12-12 for the owner to decide. Nothing here is built.
+Proposed 2026-12-12 for the owner to decide. Nothing of the moves is built. Since the proposal, `csv` and `tsv` groups were added (item 8 below), and `sys` gained `users`, `groups` and `services`.
 
 ## Why
 
 `docs/PLAN-stdlib.md` decided that new functions are grouped and that some make sense ungrouped, to be
-examined later. The groups grew (24 now); the ungrouped functions did not move. Today 311 functions are
+examined later. The groups grew (26 now); the ungrouped functions did not move. Today 311 functions are
 documented: 246 live in groups and **65 are bare**. A script cannot tell from a name where a function lives, and the bare names
 are ordinary words (`keys`, `values`, `type`, `input`, `join`, `slice`, `width`, `insert`, `timeout`, `error`,
 `map`...) that scripts use as variable names. A variable hides the function for the rest of its scope, and
@@ -16,7 +16,7 @@ commands. Nothing in the wild uses dksh yet (PLAN-stdlib.md), so moving them cos
 
 Groups, by size: `ui` 48, `math` 31, `term` 23, `sys` 18, `gfx` 17, `testing` 17, `path` 10, `hash` 10,
 `bytes` 10, `ffi` 8, `time` 8, `log` 7, `zsv` 5; the data formats `json` `toml` `yaml` `xml` `ziggy` `ini`
-`envfile` all have `parse` `stringify` `load` `save` (4 each); `base64` and `url` have `encode` and
+`envfile` all have `parse` `stringify` `load` `save` (4 each); `csv` and `tsv` have the same four, over `from("csv")` and `to("csv")`; `base64` and `url` have `encode` and
 `decode`; `table` and `cli` have `parse`.
 
 Bare functions, by what they do (65):
@@ -49,6 +49,10 @@ Bare functions, by what they do (65):
 6. **Formatting is scattered:** `math.hex/oct/bin`, `bytes.formatSize`, `time.formatDuration`, `path.short`,
    `text.width` (bare `width`). Each is in the domain of its argument, which is right; it only needs a rule
    (below).
+8. **CSV had no group** (added): it was reachable only as the stages `from("csv")` and `to("csv")`, while every other format that
+   `from` reads had `parse`, `stringify`, `load` and `save`. `csv` and `tsv` now have them; the stages stay for streams. The other
+   formats the stages know (`json` `jsonl` `toml` `yaml` `xml` `ziggy` `zsv`) all have groups, except `jsonl`, which could be
+   `json.parseLines` and `json.stringifyLines` if a script ever needs it outside a pipeline.
 7. **Same word, different meaning:** `bytes.len` / `len`, `bytes.slice` / `slice`, `bytes.hex` / `math.hex`,
    `hash.*` / the shell command `hash`, `log.level` / `term.level`.
 
@@ -102,9 +106,9 @@ After the move 11 bare functions remain (`print` `printErr` `input` `type` `int`
 
 ## Mechanics
 
-- **Old names say where they went.** PLAN-stdlib.md promised this and the code has no such table yet: add one
-  (`oldName → new.name`) and make the error for an undefined variable consult it, in the style of `E0128`
-  ("Bash punctuation"): ``error: `split` is now `text.split` ``. Names that are variables in the script are
+- **Old names say where they went.** `src/builtins.zig` already has the two tables for this (`removed()` and
+  `renamed()`, old name → new name; `baseName` → `path.base` is one). Add the moved names to `renamed()`; the error for an
+  undefined variable then reads ``error: `split` is now `text.split` ``. Names that are variables in the script are
   not touched.
 - **A migrator, so that the release does not need hand editing:** `dksh fmt --migrate` rewrites a file's calls
   to the new names. The formatter already parses and rewrites scripts; it knows what is a call and what is a
@@ -120,6 +124,6 @@ After the move 11 bare functions remain (`print` `printErr` `input` `type` `int`
 ## Order
 
 1. Merge the BSD port first: this plan touches almost every file the port touched.
-2. Write the move table and the error that reads it; no function moves yet.
+2. Fill `renamed()` with the move table; no function moves yet.
 3. Move one family (text), run the migrator over the repository, fix what it shows, then the rest.
 4. Update `docs/language.md`, SPEC.md 7.2, the manual pages and the release notes in the same change.

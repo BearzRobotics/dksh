@@ -6075,6 +6075,62 @@ var df = table.parse(capture(df \-P).out, {columns: ["filesystem", "blocks", "us
 for (d in df) { if (d.available < 1000000) { print("${d.mount} is nearly full\en") } }
 .fi
 .RE
+.SS "csv and tsv"
+.PP
+\fBcsv\fR and \fBtsv\fR are the same reader and writer as the stages \fBfrom("csv")\fR and \fBto("csv")\fR, for when the
+text or the file is not coming down a pipeline. The first row names the fields; whole numbers, decimals
+and \fBtrue\fR/\fBfalse\fR become numbers and booleans, and an empty field is \fB""\fR.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBCall\fR
+T}	T{
+.ad l
+\fBResult\fR
+T}
+T{
+.ad l
+\fBcsv.parse(text, options)\fR, \fBcsv.load(path, options)\fR
+T}	T{
+.ad l
+an array of records; the option \fB{types: false}\fR keeps every field text
+T}
+T{
+.ad l
+\fBcsv.stringify(records)\fR
+T}	T{
+.ad l
+text with a header row, quoting a field that holds the separator, a quote or a line break; no final line break, as \fBto("csv")\fR
+T}
+T{
+.ad l
+\fBcsv.save(path, records)\fR
+T}	T{
+.ad l
+the file replaced as a whole, ending with a line break
+T}
+.TE
+.PP
+\fBtsv.parse\fR, \fBtsv.stringify\fR, \fBtsv.load\fR and \fBtsv.save\fR do the same with a tab between fields. Use the
+stages (\fBreadFile(p) |> from("csv")\fR) to read a stream as it arrives, and the groups for one value.
+.PP
+.RS 4
+.nf
+var rows = csv.parse("name,qty\enapple,3\enpear,5\en")
+print("${rows[1].name} ${rows[0].qty + rows[1].qty}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+pear 8
+.fi
+.RE
 .SS "zsv: CSV with types"
 .PP
 zsv <https://codeberg.org/jangorecki/zsv> is CSV whose header row also says

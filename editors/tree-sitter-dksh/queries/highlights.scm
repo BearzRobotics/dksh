@@ -90,8 +90,9 @@
 ; BEGIN groups
 (member_expression object: (identifier) @module.builtin
   (#any-of? @module.builtin
-    "base64" "bytes" "cli" "envfile" "ffi" "gfx" "hash" "ini" "json" "log" "math" "path" "std"
-    "sys" "table" "term" "testing" "time" "toml" "ui" "url" "xml" "yaml" "ziggy" "zsv"))
+    "base64" "bytes" "cli" "csv" "envfile" "ffi" "gfx" "hash" "ini" "json" "log" "math" "path"
+    "std" "sys" "table" "term" "testing" "time" "toml" "tsv" "ui" "url" "xml" "yaml" "ziggy"
+    "zsv"))
 ; END groups
 
 ; ---- operators and punctuation

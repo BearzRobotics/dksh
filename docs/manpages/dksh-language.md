@@ -2721,6 +2721,28 @@ An option that does not exist is an error, and `fixed` cannot be combined with `
     var df = table.parse(capture(df -P).out, {columns: ["filesystem", "blocks", "used", "available", "capacity", "mount"], header: true, types: true})
     for (d in df) { if (d.available < 1000000) { print("${d.mount} is nearly full\n") } }
 
+## csv and tsv
+
+`csv` and `tsv` are the same reader and writer as the stages `from("csv")` and `to("csv")`, for when the
+text or the file is not coming down a pipeline. The first row names the fields; whole numbers, decimals
+and `true`/`false` become numbers and booleans, and an empty field is `""`.
+
+| Call | Result |
+|---|---|
+| `csv.parse(text, options)`, `csv.load(path, options)` | an array of records; the option `{types: false}` keeps every field text |
+| `csv.stringify(records)` | text with a header row, quoting a field that holds the separator, a quote or a line break; no final line break, as `to("csv")` |
+| `csv.save(path, records)` | the file replaced as a whole, ending with a line break |
+
+`tsv.parse`, `tsv.stringify`, `tsv.load` and `tsv.save` do the same with a tab between fields. Use the
+stages (`readFile(p) |> from("csv")`) to read a stream as it arrives, and the groups for one value.
+
+    var rows = csv.parse("name,qty\napple,3\npear,5\n")
+    print("${rows[1].name} ${rows[0].qty + rows[1].qty}\n")
+
+Output:
+
+    pear 8
+
 ## zsv: CSV with types
 
 zsv <https://codeberg.org/jangorecki/zsv> is CSV whose header row also says

@@ -1057,7 +1057,7 @@ fn readerRows(ip: *Interp, init: Reader, source: *seq.Seq, span: Span) Error!Val
     return seq.op(ip, o, span);
 }
 
-fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
+pub fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
     const format = try formatArg(ip, "from", args, span);
     switch (format) {
         .json, .jsonl, .toml, .yaml, .xml, .ziggy => if (args.len > 1) return ip.raise(span, "from(\"{s}\") takes no options", .{@tagName(format)}),
@@ -1109,7 +1109,7 @@ fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value 
     }
 }
 
-fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
+pub fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
     const format = try formatArg(ip, "to", args, span);
     const v = if (input == .seq) try seq.collect(ip, input.seq, span) else input;
     var out: std.ArrayList(u8) = .empty;

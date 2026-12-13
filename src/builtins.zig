@@ -1082,6 +1082,18 @@ const group_defs = [_]GroupDef{
         native("xml.load", 1, 1, formats.xmlLoad),
         native("xml.save", 2, 3, formats.xmlSave),
     } },
+    .{ .name = "csv", .members = &.{
+        native("csv.parse", 1, 2, formats.csvParse),
+        native("csv.stringify", 1, 1, formats.csvStringify),
+        native("csv.load", 1, 2, formats.csvLoad),
+        native("csv.save", 2, 2, formats.csvSave),
+    } },
+    .{ .name = "tsv", .members = &.{
+        native("tsv.parse", 1, 2, formats.tsvParse),
+        native("tsv.stringify", 1, 1, formats.tsvStringify),
+        native("tsv.load", 1, 2, formats.tsvLoad),
+        native("tsv.save", 2, 2, formats.tsvSave),
+    } },
     .{ .name = "zsv", .members = &.{
         native("zsv.parse", 1, 2, formats.zsvParse),
         native("zsv.stringify", 1, 2, formats.zsvStringify),
