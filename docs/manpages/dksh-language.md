@@ -2184,7 +2184,7 @@ The functions `printf` and `sprintf` are gone.
 # STANDARD LIBRARY REFERENCE
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
-`yaml`, `xml`, `ziggy`, `zsv`, `envfile`, `ini`, `table`, `time`, `math`, `sys`, `cli`, `testing`, `bytes`, `term` and `ui`. A variable with a group's name
+`yaml`, `xml`, `plist`, `ziggy`, `zsv`, `envfile`, `ini`, `table`, `time`, `math`, `sys`, `cli`, `testing`, `bytes`, `term` and `ui`. A variable with a group's name
 hides the group. Writing `path.base(x)` where `path` is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); `dksh -n` also warns where
@@ -2588,6 +2588,7 @@ The five groups work the same way.
 | `json.save(path, v, indent = 2)`, `toml.save(path, map)` | write a file |
 | `yaml.parse`, `yaml.stringify`, `yaml.load(path)`, `yaml.save(path, v)` | the same for YAML; `save` keeps comments |
 | `xml.parse`, `xml.stringify`, `xml.load(path)`, `xml.save(path, v)` | the same for XML |
+| `plist.parse(text)`, `plist.load(path)` | read a macOS property list, XML or binary (read only) |
 | `ziggy.parse`, `ziggy.stringify(v, {structs: false})`, `ziggy.load(path)`, `ziggy.save(path, v, {structs: false})` | the same for Ziggy |
 
     var cfg = json.parse('{"name": "dksh", "tags": ["shell", "zig"], "port": 8080}')

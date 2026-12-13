@@ -9,6 +9,7 @@ const stages = @import("stages.zig");
 const toml = @import("toml_zig");
 const yaml = @import("yaml_zig");
 const xml = @import("xml_zig");
+const plist = @import("plist.zig");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -782,6 +783,23 @@ pub fn xmlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const text = try toXml(ip, args[1], try indentArg(ip, args, 2, 2, span), span);
     try writeText(ip, path, mem.print("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{s}\n", .{text}), span);
     return .null_;
+}
+
+// ------------------------------------------------------------------- plist
+
+fn fromPlist(ip: *Interp, text: []const u8, span: Span, name: []const u8, what: []const u8) Error!Value {
+    var fail: plist.Failure = .{};
+    return plist.parse(text, &fail) orelse ip.raiseHint(.bad_data, "", span, "{s}: invalid property list{s}: {s}", .{ name, what, fail.message });
+}
+
+pub fn plistParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return fromPlist(ip, try needStr(ip, args[0], span, "plist.parse: the argument"), span, "plist.parse", "");
+}
+
+pub fn plistLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const path = try needStr(ip, args[0], span, "plist.load: the path");
+    const text = sys.readFile(mem.gpa, path) catch return ip.raiseFile(span, path, "plist.load: cannot read {s}: {s}", .{ path, sys.errnoText() });
+    return fromPlist(ip, text, span, "plist.load", mem.print(" in {s}", .{path}));
 }
 
 // --------------------------------------------------------------------- zsv

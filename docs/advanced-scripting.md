@@ -805,7 +805,8 @@ debug: false
 
 `save` on a TOML or YAML file that exists changes the values and keeps its
 comments. XML has `xml.parse` and `xml.load`, giving a tree of records with
-`tag`, `attrs` and `content`. CSV, TSV and zsv rows come in as records through
+`tag`, `attrs` and `content`. `plist.parse` and `plist.load` read macOS property lists, in
+XML or binary form. CSV, TSV and zsv rows come in as records through
 `from`:
 
 ```dksh file=people.csv

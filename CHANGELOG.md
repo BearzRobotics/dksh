@@ -7,6 +7,8 @@
 - Profiling. `tools/profile.sh` runs a script under `perf` and draws a flame graph of dksh itself (eight benchmarks in
   `tools/bench`, `--diff` between two runs); `dksh --profile=FILE` now also writes `stacks`, the self time by call
   path, and `tools/flame.dksh` turns it into folded stacks for `flamegraph.pl`. See `docs/profiling.md`.
+- `plist.parse` and `plist.load`: read macOS property lists, XML and binary (`bplist00`), as maps, arrays, strings,
+  numbers, booleans, datetimes and byte strings. Read only. Tested against Python's `plistlib` and 4,000 corrupted files.
 
 ## 0.13.0
 

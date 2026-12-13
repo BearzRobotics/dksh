@@ -1,0 +1,10 @@
+demo [1,2.5,true,false] 2020-01-02T03:04:05Z 0001616263
+héllo ☃ 42 -5 1.5 true 2020-01-02T03:04:05Z 0001616263 [1,"two",{"k":"v"}]
+error: plist.parse: invalid property list: a bad trailer
+error: plist.parse: invalid property list: the objects refer to each other in a loop
+error: plist.parse: invalid property list: a <dict> has a <key> without a value
+error: plist.parse: invalid property list: the root element is not <plist>
+error: plist.parse: invalid property list: a <date> that is not an ISO 8601 date and time
+error: plist.parse: invalid property list: <thing> is not a property-list type
+error: plist.parse: invalid property list: not XML at line 1, column 1: text before the root element
+error: plist.parse: invalid property list: not XML at line 1, column 1: the document is empty

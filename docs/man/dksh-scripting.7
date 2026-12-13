@@ -981,7 +981,8 @@ debug: false
 .PP
 \fBsave\fR on a TOML or YAML file that exists changes the values and keeps its
 comments. XML has \fBxml.parse\fR and \fBxml.load\fR, giving a tree of records with
-\fBtag\fR, \fBattrs\fR and \fBcontent\fR. CSV, TSV and zsv rows come in as records through
+\fBtag\fR, \fBattrs\fR and \fBcontent\fR. \fBplist.parse\fR and \fBplist.load\fR read macOS property lists, in
+XML or binary form. CSV, TSV and zsv rows come in as records through
 \fBfrom\fR:
 .PP
 File \fBpeople.csv\fR:

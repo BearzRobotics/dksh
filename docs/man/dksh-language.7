@@ -4571,7 +4571,7 @@ The functions \fBprintf\fR and \fBsprintf\fR are gone.
 .SH "STANDARD LIBRARY REFERENCE"
 .PP
 Common functions are global. The rest are in groups: \fBpath\fR, \fBjson\fR, \fBtoml\fR,
-\fByaml\fR, \fBxml\fR, \fBziggy\fR, \fBzsv\fR, \fBenvfile\fR, \fBini\fR, \fBtable\fR, \fBtime\fR, \fBmath\fR, \fBsys\fR, \fBcli\fR, \fBtesting\fR, \fBbytes\fR, \fBterm\fR and \fBui\fR. A variable with a group's name
+\fByaml\fR, \fBxml\fR, \fBplist\fR, \fBziggy\fR, \fBzsv\fR, \fBenvfile\fR, \fBini\fR, \fBtable\fR, \fBtime\fR, \fBmath\fR, \fBsys\fR, \fBcli\fR, \fBtesting\fR, \fBbytes\fR, \fBterm\fR and \fBui\fR. A variable with a group's name
 hides the group. Writing \fBpath.base(x)\fR where \fBpath\fR is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); \fBdksh \-n\fR also warns where
@@ -5842,6 +5842,13 @@ T{
 T}	T{
 .ad l
 the same for XML
+T}
+T{
+.ad l
+\fBplist.parse(text)\fR, \fBplist.load(path)\fR
+T}	T{
+.ad l
+read a macOS property list, XML or binary (read only)
 T}
 T{
 .ad l

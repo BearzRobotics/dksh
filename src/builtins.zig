@@ -1102,6 +1102,10 @@ const group_defs = [_]GroupDef{
         native("xml.load", 1, 1, formats.xmlLoad),
         native("xml.save", 2, 3, formats.xmlSave),
     } },
+    .{ .name = "plist", .members = &.{
+        native("plist.parse", 1, 1, formats.plistParse),
+        native("plist.load", 1, 1, formats.plistLoad),
+    } },
     .{ .name = "csv", .members = &.{
         native("csv.parse", 1, 2, formats.csvParse),
         native("csv.stringify", 1, 1, formats.csvStringify),

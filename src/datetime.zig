@@ -132,6 +132,11 @@ fn fromWall(wall: i64, kind: Kind, offset: i16, nanosecond: u32) ?DateTime {
     };
 }
 
+/// The moment `ts` (Unix seconds) as a zoned value in UTC.
+pub fn fromUtc(ts: i64, nanosecond: u32) ?DateTime {
+    return fromWall(ts, .zoned, 0, nanosecond);
+}
+
 /// The moment `ts` in the local zone.
 pub fn fromUnix(ts: i64, nanosecond: u32, tz: ?[]const u8) ?DateTime {
     if (ts < -62167219200 or ts > 253402300799) return null;

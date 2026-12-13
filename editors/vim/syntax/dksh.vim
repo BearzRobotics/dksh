@@ -81,6 +81,7 @@ let s:modules = {
       \ 'json': ['parse', 'stringify', 'load', 'save'],
       \ 'yaml': ['parse', 'stringify', 'load', 'save'],
       \ 'xml': ['parse', 'stringify', 'load', 'save'],
+      \ 'plist': ['parse', 'load'],
       \ 'ziggy': ['parse', 'stringify', 'load', 'save'],
       \ 'csv': ['parse', 'stringify', 'load', 'save'],
       \ 'tsv': ['parse', 'stringify', 'load', 'save'],
