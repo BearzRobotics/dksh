@@ -268,6 +268,9 @@ pub fn build(b: *std.Build) void {
     const ffi_safety = b.addSystemCommand(&.{"tests/ffi_safety.sh"});
     ffi_safety.addArtifactArg(exe);
     spec_step.dependOn(&ffi_safety.step);
+    const journal_tests = b.addSystemCommand(&.{"tests/journal.sh"});
+    journal_tests.addArtifactArg(exe);
+    spec_step.dependOn(&journal_tests.step);
 
     const tests = b.addTest(.{ .root_module = mod });
     b.step("test", "Run unit tests").dependOn(&b.addRunArtifact(tests).step);

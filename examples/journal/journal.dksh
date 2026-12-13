@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# journal: read and write the systemd journal through libsystemd, with `ffi`.
+#
+#   import "./journal" as journal
+#   journal.read({n: 20, unit: "ssh.service", priority: "warning"})   # records, oldest first
+#   journal.send("backup finished", {priority: "info", fields: {JOB: "nightly"}})
+#
+# A record is {time, priority, unit, identifier, pid, message, fields}: time is seconds since the
+# epoch (a float), priority a number 0 (emerg) to 7 (debug), and fields every field of the entry
+# as a map of strings, including the ones above under their journal names.
+# Needs the dksh-ffi helper and libsystemd.so.0; `journal.available()` says whether both are there.
+# Linux with systemd only: the BSDs have no journal, and `journalctl |> ...` is the way there.
+
+const LOCAL_ONLY = 1
+const names = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"]
+
+var lib = null
+var calls = null
+
+pub fn available() {
+	try {
+		ffi.open("libsystemd.so.0")
+		return true
+	} catch (e) {
+		return false
+	}
+}
+
+fn load() {
+	if (calls != null && lib != null) { return }
+	lib = ffi.open("libsystemd.so.0")
+	calls = {
+		open: ffi.fn(lib, "sd_journal_open", "i32", ["ptr", "i32"]),
+		close: ffi.fn(lib, "sd_journal_close", "void", ["ptr"]),
+		match: ffi.fn(lib, "sd_journal_add_match", "i32", ["ptr", "cstr", "u64"]),
+		tail: ffi.fn(lib, "sd_journal_seek_tail", "i32", ["ptr"]),
+		seekTime: ffi.fn(lib, "sd_journal_seek_realtime_usec", "i32", ["ptr", "u64"]),
+		previous: ffi.fn(lib, "sd_journal_previous", "i32", ["ptr"]),
+		next: ffi.fn(lib, "sd_journal_next", "i32", ["ptr"]),
+		restart: ffi.fn(lib, "sd_journal_restart_data", "void", ["ptr"]),
+		enumerate: ffi.fn(lib, "sd_journal_enumerate_data", "i32", ["ptr", "ptr", "ptr"]),
+		realtime: ffi.fn(lib, "sd_journal_get_realtime_usec", "i32", ["ptr", "ptr"]),
+		strerror: null
+	}
+}
+
+fn word(p, n) { return bytes.unpack("<Q", ffi.read(p, 8))[0] }
+
+fn failed(what, rc) {
+	error("journal: ${what} failed (error ${-rc})")
+}
+
+fn level(p) {
+	if (type(p) == "int") {
+		if (p < 0 || p > 7) { error("journal: a priority is 0 (emerg) to 7 (debug), not ${p}") }
+		return p
+	}
+	for (var i = 0; i < len(names); i++) {
+		if (names[i] == p) { return i }
+	}
+	error("journal: a priority is one of ${names} or 0 to 7, not \"${p}\"")
+}
+
+# One entry at the journal's current position.
+fn entry(j, cell) {
+	var fields = {}
+	calls.restart(j)
+	while (true) {
+		if (calls.enumerate(j, cell, cell.offset(8)) <= 0) { break }
+		var data = ffi.Pointer(address: word(cell, 0), generation: cell.generation)
+		var n = word(cell.offset(8), 0)
+		var text = ffi.read(data, n)
+		var at = indexOf(text, "=")
+		if (at < 0) { continue }
+		fields[slice(text, 0, at)] = slice(text, at + 1, len(text))
+	}
+	var when = 0.0
+	if (calls.realtime(j, cell) >= 0) { when = word(cell, 0) / 1000000.0 }
+	var prio = "PRIORITY" in fields ? int(fields.PRIORITY) : 6
+	return {
+		time: when,
+		priority: prio,
+		unit: "_SYSTEMD_UNIT" in fields ? fields._SYSTEMD_UNIT : ("UNIT" in fields ? fields.UNIT : null),
+		identifier: "SYSLOG_IDENTIFIER" in fields ? fields.SYSLOG_IDENTIFIER : null,
+		pid: "_PID" in fields ? int(fields._PID) : null,
+		message: "MESSAGE" in fields ? fields.MESSAGE : "",
+		fields: fields
+	}
+}
+
+# options: n (how many, default 100), unit, priority (this one or more urgent: a name or 0 to 7),
+# match ({FIELD: value or [values]}), since (seconds since the epoch: the first n entries from then on,
+# instead of the last n), grep (a regex the message must match).
+pub fn read(options = {}) {
+	load()
+	for (k in keys(options)) {
+		if (!(k in ["n", "unit", "priority", "match", "since", "grep"])) {
+			error("journal.read: no option \"${k}\"; there are n, unit, priority, match, since and grep")
+		}
+	}
+	var count = "n" in options ? options.n : 100
+	var out = []
+	var cell = ffi.alloc(16)
+	defer { ffi.free(cell) }
+	var rc = calls.open(cell, LOCAL_ONLY)
+	if (rc < 0) { failed("open", rc) }
+	var j = ffi.Pointer(address: word(cell, 0), generation: cell.generation)
+	defer { calls.close(j) }
+
+	if ("unit" in options) {
+		rc = calls.match(j, "_SYSTEMD_UNIT=${options.unit}", 0)
+		if (rc < 0) { failed("match", rc) }
+	}
+	if ("priority" in options) {
+		# every priority up to this one: matches on one field are alternatives
+		for (var p = 0; p <= level(options.priority); p++) {
+			rc = calls.match(j, "PRIORITY=${p}", 0)
+			if (rc < 0) { failed("match", rc) }
+		}
+	}
+	if ("match" in options) {
+		for (field in keys(options.match)) {
+			var wanted = options.match[field]
+			for (v in type(wanted) == "array" ? wanted : [wanted]) {
+				rc = calls.match(j, "${field}=${v}", 0)
+				if (rc < 0) { failed("match", rc) }
+			}
+		}
+	}
+	var filter = "grep" in options ? regex(options.grep) : null
+
+	if ("since" in options) {
+		calls.seekTime(j, int(options.since * 1000000))
+		while (len(out) < count && calls.next(j) > 0) {
+			var e = entry(j, cell)
+			if (filter == null || filter.match(e.message) != null) { push(out, e) }
+		}
+		return out
+	}
+	calls.tail(j)
+	while (len(out) < count && calls.previous(j) > 0) {
+		var e = entry(j, cell)
+		if (filter == null || filter.match(e.message) != null) { push(out, e) }
+	}
+	var oldestFirst = []
+	for (var i = len(out) - 1; i >= 0; i--) { push(oldestFirst, out[i]) }
+	return oldestFirst
+}
+
+# journal.send(message, {priority, fields}): one entry, from this program. Field names are capitals,
+# digits and underscores, and do not start with an underscore (the journal keeps those for itself).
+# The entry is handed to journald, which stores it a moment later: a read right after may not see it yet.
+# It uses sd_journal_sendv, which takes any number of fields as an array of {address, length} pairs.
+pub fn send(message, options = {}) {
+	load()
+	for (k in keys(options)) {
+		if (!(k in ["priority", "fields"])) { error("journal.send: no option \"${k}\"; there are priority and fields") }
+	}
+	var lines = ["MESSAGE=${message}", "PRIORITY=${"priority" in options ? level(options.priority) : 6}"]
+	var fields = "fields" in options ? options.fields : {}
+	for (name in keys(fields)) {
+		if (!(name =~ '^[A-Z][A-Z0-9_]*$')) { error("journal.send: \"${name}\" is not a field name (capitals, digits and _, starting with a capital)") }
+		push(lines, "${name}=${fields[name]}")
+	}
+	var held = []
+	var table = ffi.alloc(16 * len(lines))
+	defer {
+		for (h in held) { ffi.free(h) }
+		ffi.free(table)
+	}
+	for (var i = 0; i < len(lines); i++) {
+		var size = bytes.len(lines[i])
+		var buf = ffi.alloc(size)
+		push(held, buf)
+		ffi.write(buf, lines[i])
+		ffi.write(table.offset(16 * i), bytes.pack("<QQ", [buf.address, size]))
+	}
+	var sendv = ffi.fn(lib, "sd_journal_sendv", "i32", ["ptr", "i32"])
+	var rc = sendv(table, len(lines))
+	if (rc < 0) { failed("send", rc) }
+	return null
+}

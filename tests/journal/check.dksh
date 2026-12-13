@@ -1,0 +1,21 @@
+# The journal module: write an entry, read it back by field and by text, and the refusals.
+import "../../examples/journal/journal" as journal
+
+var mark = "dksh-journal-test-${sys.pid()}"
+journal.send(mark, {priority: "notice", fields: {JOB: "nightly", COUNT: 3}})
+# journald takes the entry in its own time
+var back = []
+for (var tries = 0; tries < 50 && len(back) == 0; tries++) {
+	back = journal.read({n: 5, match: {JOB: "nightly"}, grep: mark})
+	if (len(back) == 0) { sleep(0.1) }
+}
+var last = back[len(back) - 1]
+print("${last.message == mark} ${last.priority} ${last.fields.JOB} ${last.fields.COUNT}\n")
+print("${last.identifier != null} ${last.time > 1700000000}\n")
+var some = journal.read({n: 3})
+print("${len(some) == 3} ${some[0].time <= some[2].time}\n")
+print("${len(journal.read({n: 1, priority: "debug", match: {JOB: ["nightly", "weekly"]}, grep: mark})) == 1}\n")
+for (bad in [{bogus: 1}, {priority: "loud"}, {priority: 9}]) {
+	try { journal.read(bad) } catch (e) { print("${e.message}\n") }
+}
+try { journal.send("x", {fields: {bad: 1}}) } catch (e) { print("${e.message}\n") }

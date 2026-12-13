@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **`examples/journal`: the systemd journal through `ffi`.** `journal.read({n, unit, priority, match, since, grep})` gives records (`time`, `priority`, `unit`, `identifier`, `pid`, `message`, `fields`), `journal.send(message, {priority, fields})` writes an entry, and `jctl.dksh` is a small viewer. It calls libsystemd (`sd_journal_*`) with `ffi`; it is an example and a test of `ffi`, not part of the shell. `tests/journal.sh` runs it against the real journal and skips without one.
+- **`sys.users()`, `sys.groups()` and `sys.services()`.** The accounts of `/etc/passwd` and `/etc/group`, and the services of the system as its own manager reports them (systemctl, rcctl, service, `/etc/rc.d`, launchctl), the same shape on every system.
+- **FreeBSD descriptions** for `df`, `ps`, `mount`, `sockstat`, `arp` and `jls` (their `--libxo json`), so `|>` gets records there too.
+- **`table.parse` options `comment` and `quotes`**, for `/etc/hosts`, `/etc/ttys`, `sshd_config` and files like them.
 - **The help browser has a search box** at the top of its list, as `dkman -b` does: type and the list narrows at once (every word must be in the name or the text), Backspace, Ctrl-W and Ctrl-U widen it, Esc clears it and then leaves. `/` no longer opens a separate prompt in the list; in a page it searches the page as before. `tests/interactive/help_search.py`.
 ## 0.11.0
 
