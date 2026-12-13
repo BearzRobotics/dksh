@@ -1077,7 +1077,7 @@ check("a user's help function wins", "my own help" in t.screen.text() and QUERY 
 t.close()
 t = start('fn map(a, b) { error("mine") }\nfn browse() { }\nhelp')
 check("the browser is not affected by the script's names", t.expect("Topics"), state(t))
-t.send("q")
+t.send("\x1b")
 code = t.wait()
 check("... and quits", code == 0, state(t))
 t.close()
