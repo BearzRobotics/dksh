@@ -1363,7 +1363,7 @@ fn needInt(ip: *Interp, v: Value, span: Span, what: []const u8) Error!i64 {
 }
 
 fn needArray(ip: *Interp, v: Value, span: Span, what: []const u8) Error!*value.Array {
-    if (v == .seq) return ip.raise(span, "{s} must be an array, got a sequence; use collect() first", .{what});
+    if (v == .seq) return ip.raise(span, "{s} must be an array, got a sequence; use list.collect() first", .{what});
     if (v != .array) return ip.raise(span, "{s} must be an array, got {s}", .{ what, v.typeName() });
     return v.array;
 }
@@ -1539,19 +1539,19 @@ fn nPush(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nPop(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const a = try needArray(ip, args[0], span, "first argument");
-    if (a.items.items.len == 0) return ip.raise(span, "pop() on an empty array", .{});
+    if (a.items.items.len == 0) return ip.raise(span, "list.pop() on an empty array", .{});
     return a.items.pop().?;
 }
 
 fn nKeys(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args[0] != .map) return ip.raise(span, "keys() needs a map, got {s}", .{args[0].typeName()});
+    if (args[0] != .map) return ip.raise(span, "list.keys() needs a map, got {s}", .{args[0].typeName()});
     const out = Value.newArray();
     for (args[0].map.m.keys()) |k| out.items.append(mem.gpa, .{ .str = k }) catch @panic("out of memory");
     return .{ .array = out };
 }
 
 fn nValues(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args[0] != .map) return ip.raise(span, "values() needs a map, got {s}", .{args[0].typeName()});
+    if (args[0] != .map) return ip.raise(span, "list.values() needs a map, got {s}", .{args[0].typeName()});
     const out = Value.newArray();
     for (args[0].map.m.values()) |v| out.items.append(mem.gpa, v) catch @panic("out of memory");
     return .{ .array = out };
@@ -1636,7 +1636,7 @@ fn nCollect(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return switch (args[0]) {
         .seq => |q| seq.collect(ip, q, span),
         .array => |a| value.arrayOf(a.items.items),
-        else => ip.raise(span, "collect() needs a sequence or an array, got {s}", .{args[0].typeName()}),
+        else => ip.raise(span, "list.collect() needs a sequence or an array, got {s}", .{args[0].typeName()}),
     };
 }
 
@@ -1654,7 +1654,7 @@ fn nMap(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // ----------------------------------------------------------------- strings
 
 /// `substr(s, start, length)`: the same as `s[start..][0..length]`.
-/// The `start` and `length` arguments of `substr` and `byteSlice`, checked
+/// The `start` and `length` arguments of `bytes.slice`, checked
 /// against a string `len` units long.
 fn startLength(ip: *Interp, args: []const Value, len: usize, span: Span, name: []const u8) Error![2]usize {
     const start = try ip.sliceBound(len, args[1], span);
@@ -1666,7 +1666,7 @@ fn startLength(ip: *Interp, args: []const Value, len: usize, span: Span, name: [
 
 fn nByteSlice(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[0], span, "first argument");
-    const r = try startLength(ip, args, s.len, span, "byteSlice");
+    const r = try startLength(ip, args, s.len, span, "bytes.slice");
     return .{ .str = s[r[0]..][0..r[1]] };
 }
 
@@ -1720,7 +1720,7 @@ fn nReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[0], span, "first argument");
     const old = try needStr(ip, args[1], span, "old text");
     const new = try needStr(ip, args[2], span, "new text");
-    if (old.len == 0) return ip.raise(span, "replace(): the text to replace must not be empty", .{});
+    if (old.len == 0) return ip.raise(span, "text.replace(): the text to replace must not be empty", .{});
     return .{ .str = std.mem.replaceOwned(u8, mem.gpa, s, old, new) catch @panic("out of memory") };
 }
 

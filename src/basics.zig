@@ -23,9 +23,9 @@ fn needInt(ip: *Interp, v: Value, span: Span, who: []const u8, what: []const u8)
 /// characters) or of a list. A negative start counts from the end. What lies
 /// outside is left out, not an error.
 pub fn slice(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const start_arg = try needInt(ip, args[1], span, "slice", "start");
-    const length: ?i64 = if (args.len > 2) try needInt(ip, args[2], span, "slice", "length") else null;
-    if (length != null and length.? < 0) return ip.raise(span, "slice: the length must not be negative", .{});
+    const start_arg = try needInt(ip, args[1], span, "text.slice", "start");
+    const length: ?i64 = if (args.len > 2) try needInt(ip, args[2], span, "text.slice", "length") else null;
+    if (length != null and length.? < 0) return ip.raise(span, "text.slice: the length must not be negative", .{});
     switch (args[0]) {
         .str => |s| {
             // Offsets of every character start, so negative and long
@@ -50,17 +50,17 @@ pub fn slice(ip: *Interp, args: []const Value, span: Span) Error!Value {
             if (lo < hi) out.items.appendSlice(mem.gpa, a.items.items[@intCast(lo)..@intCast(hi)]) catch @panic("out of memory");
             return .{ .array = out };
         },
-        else => return ip.raise(span, "slice: needs a string or a list, got {s}", .{args[0].typeName()}),
+        else => return ip.raise(span, "text.slice: needs a string or a list, got {s}", .{args[0].typeName()}),
     }
 }
 
 /// `repeat(s, n)`: the string n times.
 pub fn repeat(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args[0] != .str) return ip.raise(span, "repeat: needs a string, got {s}", .{args[0].typeName()});
+    if (args[0] != .str) return ip.raise(span, "text.repeat: needs a string, got {s}", .{args[0].typeName()});
     const n = try needInt(ip, args[1], span, "repeat", "the count");
-    if (n < 0) return ip.raise(span, "repeat: the count must not be negative", .{});
-    const total = std.math.mul(usize, args[0].str.len, @intCast(n)) catch return ip.raise(span, "repeat: the result is too large", .{});
-    if (total > 1 << 30) return ip.raise(span, "repeat: the result is too large", .{});
+    if (n < 0) return ip.raise(span, "text.repeat: the count must not be negative", .{});
+    const total = std.math.mul(usize, args[0].str.len, @intCast(n)) catch return ip.raise(span, "text.repeat: the result is too large", .{});
+    if (total > 1 << 30) return ip.raise(span, "text.repeat: the result is too large", .{});
     const out = mem.gpa.alloc(u8, total) catch @panic("out of memory");
     var at: usize = 0;
     while (at < total) : (at += args[0].str.len) @memcpy(out[at .. at + args[0].str.len], args[0].str);
@@ -69,21 +69,21 @@ pub fn repeat(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 /// `ord(s)`: the code point of a one-character string.
 pub fn ord(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args[0] != .str) return ip.raise(span, "ord: needs a string, got {s}", .{args[0].typeName()});
+    if (args[0] != .str) return ip.raise(span, "text.ord: needs a string, got {s}", .{args[0].typeName()});
     const s = args[0].str;
-    if (s.len == 0) return ip.raise(span, "ord: the string is empty", .{});
+    if (s.len == 0) return ip.raise(span, "text.ord: the string is empty", .{});
     const n = chars.charLen(s, 0);
-    if (n != s.len) return ip.raise(span, "ord: needs exactly one character", .{});
+    if (n != s.len) return ip.raise(span, "text.ord: needs exactly one character", .{});
     if (n == 1) return .{ .int = s[0] };
-    return .{ .int = std.unicode.utf8Decode(s) catch return ip.raise(span, "ord: not valid UTF-8", .{}) };
+    return .{ .int = std.unicode.utf8Decode(s) catch return ip.raise(span, "text.ord: not valid UTF-8", .{}) };
 }
 
 /// `chr(n)`: the character with that code point.
 pub fn chr(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const n = try needInt(ip, args[0], span, "chr", "the code point");
-    if (n < 0 or n > 0x10ffff or (n >= 0xd800 and n <= 0xdfff)) return ip.raise(span, "chr: {d} is not a character", .{n});
+    if (n < 0 or n > 0x10ffff or (n >= 0xd800 and n <= 0xdfff)) return ip.raise(span, "text.chr: {d} is not a character", .{n});
     var buf: [4]u8 = undefined;
-    const len = std.unicode.utf8Encode(@intCast(n), &buf) catch return ip.raise(span, "chr: {d} is not a character", .{n});
+    const len = std.unicode.utf8Encode(@intCast(n), &buf) catch return ip.raise(span, "text.chr: {d} is not a character", .{n});
     return .{ .str = mem.dupe(buf[0..len]) };
 }
 

@@ -104,9 +104,9 @@ pub fn toAscii(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const o = try screen.Options.of(ip, "toAscii", if (args.len > 1) args[1] else null, &to_keys, span);
     const mode_name = try o.text("mode", "translit");
     const mode = std.meta.stringToEnum(Mode, mode_name) orelse
-        return ip.raise(span, "toAscii: mode is \"translit\", \"escape\", \"drop\" or \"strict\", not \"{s}\"", .{mode_name});
+        return ip.raise(span, "text.toAscii: mode is \"translit\", \"escape\", \"drop\" or \"strict\", not \"{s}\"", .{mode_name});
     const replacement = try o.text("replacement", "?");
-    if (!allAscii(replacement)) return ip.raise(span, "toAscii: the replacement must be ASCII, got \"{s}\"", .{replacement});
+    if (!allAscii(replacement)) return ip.raise(span, "text.toAscii: the replacement must be ASCII, got \"{s}\"", .{replacement});
     const escaping = mode == .escape;
     // Plain ASCII is returned as it is (an escape mode still doubles a backslash).
     if (allAscii(s) and (!escaping or std.mem.indexOfScalar(u8, s, '\\') == null)) return args[0];
@@ -137,9 +137,9 @@ pub fn toAscii(ip: *Interp, args: []const Value, span: Span) Error!Value {
             .strict => {
                 const at = whereIs(s, i);
                 if (valid) {
-                    return ip.raise(span, "toAscii: non-ASCII character U+{X:0>4} (\"{s}\") at line {d}, column {d} (byte {d})", .{ cp, s[i..][0..n], at.line, at.column, i });
+                    return ip.raise(span, "text.toAscii: non-ASCII character U+{X:0>4} (\"{s}\") at line {d}, column {d} (byte {d})", .{ cp, s[i..][0..n], at.line, at.column, i });
                 }
-                return ip.raise(span, "toAscii: invalid UTF-8 byte 0x{X:0>2} at line {d}, column {d} (byte {d})", .{ b, at.line, at.column, i });
+                return ip.raise(span, "text.toAscii: invalid UTF-8 byte 0x{X:0>2} at line {d}, column {d} (byte {d})", .{ b, at.line, at.column, i });
             },
             .drop => {},
             .escape => if (valid) appendPrint(&out, "\\u{{{x}}}", .{cp}) else appendPrint(&out, "\\x{x:0>2}", .{b}),
@@ -274,10 +274,10 @@ pub fn fromAscii(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const o = try screen.Options.of(ip, "fromAscii", if (args.len > 1) args[1] else null, &from_keys, span);
     const form_name = try o.text("form", "escape");
     const form = std.meta.stringToEnum(Form, form_name) orelse
-        return ip.raise(span, "fromAscii: form is \"escape\", \"html\" or \"both\", not \"{s}\"", .{form_name});
+        return ip.raise(span, "text.fromAscii: form is \"escape\", \"html\" or \"both\", not \"{s}\"", .{form_name});
     const unknown_name = try o.text("unknown", "error");
     const unknown = std.meta.stringToEnum(Unknown, unknown_name) orelse
-        return ip.raise(span, "fromAscii: unknown is \"error\" or \"keep\", not \"{s}\"", .{unknown_name});
+        return ip.raise(span, "text.fromAscii: unknown is \"error\" or \"keep\", not \"{s}\"", .{unknown_name});
     const want_escape = form != .html;
     const want_html = form != .escape;
     if ((!want_escape or std.mem.indexOfScalar(u8, s, '\\') == null) and
@@ -306,7 +306,7 @@ pub fn fromAscii(ip: *Interp, args: []const Value, span: Span) Error!Value {
                 var end = i + 1;
                 while (end < s.len and end < i + 12 and !std.ascii.isWhitespace(s[end]) and (c == '&' or s[end] != '\\') and (c == '\\' or s[end - 1] != ';')) end += 1;
                 const shown = s[i..end];
-                return ip.raise(span, "fromAscii: `{s}` is not a {s} at line {d}, column {d} (byte {d}); use {{unknown: \"keep\"}} to leave such text as it is", .{ shown, if (c == '\\') "known escape" else "known entity", at.line, at.column, i });
+                return ip.raise(span, "text.fromAscii: `{s}` is not a {s} at line {d}, column {d} (byte {d}); use {{unknown: \"keep\"}} to leave such text as it is", .{ shown, if (c == '\\') "known escape" else "known entity", at.line, at.column, i });
             }
         }
         i += 1;

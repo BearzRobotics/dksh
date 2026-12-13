@@ -112,23 +112,23 @@ pub fn since(ip: *Interp, args: []const Value, span: Span) Error!Value {
 /// `retry(times, fn, {delay: 0, backoff: 1})`: call `fn` until it
 /// returns without an error, at most `times` times; the last error is raised.
 pub fn retry(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args[0] != .int or args[0].int < 1) return ip.raise(span, "retry: the number of tries must be a whole number of at least 1, got {s}", .{value.toDisplayString(args[0])});
+    if (args[0] != .int or args[0].int < 1) return ip.raise(span, "flow.retry: the number of tries must be a whole number of at least 1, got {s}", .{value.toDisplayString(args[0])});
     const f = try needFn(ip, args[1], span, "retry", "the second argument");
     var wait: f64 = 0;
     var backoff: f64 = 1;
     if (args.len > 2) {
-        if (args[2] != .map) return ip.raise(span, "retry: the options must be a map, got {s}", .{args[2].typeName()});
+        if (args[2] != .map) return ip.raise(span, "flow.retry: the options must be a map, got {s}", .{args[2].typeName()});
         var it = args[2].map.m.iterator();
         while (it.next()) |e| {
             const key = e.key_ptr.*;
             if (std.mem.eql(u8, key, "delay")) {
                 wait = try needNumber(ip, e.value_ptr.*, span, "retry", "`delay`");
-                if (wait < 0) return ip.raise(span, "retry: `delay` cannot be negative", .{});
+                if (wait < 0) return ip.raise(span, "flow.retry: `delay` cannot be negative", .{});
             } else if (std.mem.eql(u8, key, "backoff")) {
                 backoff = try needNumber(ip, e.value_ptr.*, span, "retry", "`backoff`");
-                if (backoff <= 0) return ip.raise(span, "retry: `backoff` must be more than 0", .{});
+                if (backoff <= 0) return ip.raise(span, "flow.retry: `backoff` must be more than 0", .{});
             } else {
-                return ip.raise(span, "retry: unknown option `{s}`; the options are delay and backoff", .{key});
+                return ip.raise(span, "flow.retry: unknown option `{s}`; the options are delay and backoff", .{key});
             }
         }
     }
@@ -151,12 +151,12 @@ pub fn waitFor(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const f = try needFn(ip, args[0], span, "waitFor", "the first argument");
     const seconds = try needNumber(ip, args[1], span, "waitFor", "the seconds");
     const interval = if (args.len > 2) try needNumber(ip, args[2], span, "waitFor", "the interval") else 0.5;
-    if (seconds < 0 or std.math.isNan(seconds)) return ip.raise(span, "waitFor: the seconds cannot be negative", .{});
-    if (interval <= 0 or std.math.isNan(interval)) return ip.raise(span, "waitFor: the interval must be more than 0", .{});
+    if (seconds < 0 or std.math.isNan(seconds)) return ip.raise(span, "flow.waitFor: the seconds cannot be negative", .{});
+    if (interval <= 0 or std.math.isNan(interval)) return ip.raise(span, "flow.waitFor: the interval must be more than 0", .{});
     const end = deadline.now() + seconds;
     while (true) {
         const got = try ip.callValue(f, &.{}, span);
-        if (got != .bool_) return ip.raise(span, "waitFor: the function must return true or false, got {s}", .{got.typeName()});
+        if (got != .bool_) return ip.raise(span, "flow.waitFor: the function must return true or false, got {s}", .{got.typeName()});
         if (got.bool_) return .{ .bool_ = true };
         const left = end - deadline.now();
         if (left <= 0) return .{ .bool_ = false };
@@ -167,9 +167,9 @@ pub fn waitFor(ip: *Interp, args: []const Value, span: Span) Error!Value {
 /// `timeout(seconds, fn)`: run `fn`; raise an error when it takes longer.
 pub fn timeout(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const seconds = try needNumber(ip, args[0], span, "timeout", "the seconds");
-    if (!(seconds > 0) or std.math.isInf(seconds) or seconds > 31_536_000) return ip.raise(span, "timeout: the seconds must be more than 0 and at most a year", .{});
+    if (!(seconds > 0) or std.math.isInf(seconds) or seconds > 31_536_000) return ip.raise(span, "flow.timeout: the seconds must be more than 0 and at most a year", .{});
     const f = try needFn(ip, args[1], span, "timeout", "the second argument");
-    const id = deadline.push(seconds) orelse return ip.raise(span, "timeout: limits are nested more than 8 deep", .{});
+    const id = deadline.push(seconds) orelse return ip.raise(span, "flow.timeout: limits are nested more than 8 deep", .{});
     const result = ip.callValue(f, &.{}, span) catch |e| {
         deadline.service();
         const ran_out = deadline.pop(id);

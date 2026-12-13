@@ -13,8 +13,8 @@ a%20b%26c%3Dd%2F%C3%A9~ a b&c=d/é+
 math.sqrt(-1) is not a number
 math.pow: integer overflow
 math.log(0): the number must be above 0
-chr: -1 is not a character
-ord: needs exactly one character
-repeat: the count must not be negative
+text.chr: -1 is not a character
+text.ord: needs exactly one character
+text.repeat: the count must not be negative
 base64.decode: not valid base64
 url.decode: a % needs two hex digits
