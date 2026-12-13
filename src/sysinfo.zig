@@ -172,7 +172,14 @@ pub fn arch(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = span;
     var u: linux.utsname = undefined;
     _ = linux.uname(&u);
-    return str(mem.dupe(std.mem.sliceTo(&u.machine, 0)));
+    return str(archName(std.mem.sliceTo(&u.machine, 0)));
+}
+
+/// The BSDs and macOS call the machine `amd64` and `arm64`; Linux and `sys.platform()` say `x86_64` and `aarch64`.
+fn archName(machine: []const u8) []const u8 {
+    if (std.mem.eql(u8, machine, "amd64")) return "x86_64";
+    if (std.mem.eql(u8, machine, "arm64")) return "aarch64";
+    return mem.dupe(machine);
 }
 
 pub fn kernel(ip: *Interp, args: []const Value, span: Span) Error!Value {

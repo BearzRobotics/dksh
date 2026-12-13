@@ -302,7 +302,9 @@ pub fn user(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (linux.errno(rc) != .SUCCESS) return ip.raise(span, "cannot read the group list", .{});
     const groups = Value.newArray();
     var seen_own = false;
-    for (ids[0..rc]) |g| {
+    for (ids[0..rc], 0..) |g, at| {
+        // FreeBSD lists the primary group again among the others.
+        if (std.mem.indexOfScalar(linux.gid_t, ids[0..at], g) != null) continue;
         if (g == gid) seen_own = true;
         append(groups, str(sys.groupNameOf(g) orelse mem.print("{d}", .{g})));
     }

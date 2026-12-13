@@ -1,0 +1,9 @@
+# kill(pid, 0) asks whether a process exists; sys.arch() agrees with sys.platform() on every system
+print(kill(sys.pid(), 0), "\n")
+print(kill(2147483000, 0), "\n")
+print(sys.arch() == sys.platform().arch, "\n")
+var names = sys.user().groups
+var seen = {}
+var dup = false
+for (n in names) { if (seen[n] != null) { dup = true }; seen[n] = true }
+print(dup, "\n")

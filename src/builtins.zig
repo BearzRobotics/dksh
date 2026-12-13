@@ -1916,6 +1916,11 @@ fn nExpandPrompt(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nKill(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const pid = try needInt(ip, args[0], span, "pid");
+    // Signal 0 sends nothing; it asks whether the process exists (a process we may not signal still exists).
+    if (args.len > 1 and args[1] == .int and args[1].int == 0) {
+        const e = @import("os.zig").linux.errno(@import("os.zig").linux.kill(@intCast(pid), @enumFromInt(0)));
+        return .{ .bool_ = e == .SUCCESS or e == .PERM };
+    }
     const sig: @import("os.zig").linux.SIG = if (args.len > 1) try sigArg(ip, args[1], span) else .TERM;
     const rc = @import("os.zig").linux.kill(@intCast(pid), sig);
     const e = @import("os.zig").linux.errno(rc);
