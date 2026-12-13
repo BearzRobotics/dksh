@@ -71,7 +71,7 @@ class Gen:
             f = self.fresh("w")
             return f'echo "{f}" "${{{self.name(seen)}}}"'
         if k == 4:
-            return f"push(later, () => {self.expr(seen)})"
+            return f"list.push(later, () => {self.expr(seen)})"
         if k == 5:
             return f"{self.name(seen)} += {r.randrange(3)}"
         if k == 6:

@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory() as d:
     big = os.path.join(d, "big.txt")
     with open(big, "w") as f:
         f.write("x" * 1000)
-    r = run(["--trace=json", "-c", "fn f(s) { return 1 }\nf(readFile(\"%s\"))" % big])
+    r = run(["--trace=json", "-c", "fn f(s) { return 1 }\nf(file.read(\"%s\"))" % big])
     check("json trace: a long argument is shortened", len(r.stderr) < 600 and json.loads(r.stderr.splitlines()[0])["args"][0].endswith("…"), r.stderr)
 
     # ---- calls
