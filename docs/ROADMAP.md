@@ -79,7 +79,7 @@ One cycle for what was left of the tools; each item is independent.
 - **Job control:** (done: a stopped pipeline is listed whole) Ctrl-Z inside a function stops one
   command and the function goes on.
 - **`ffi`:** (done: the hardening list is implemented and every case is in `tests/ffi_safety.sh`: crash, stale handles after close and restart, protocol check, a stand-in helper that misbehaves; nothing is open.)
-- **Descriptions:** (zfs done); the entries marked untested in the guide; more FreeBSD, NetBSD and
+- **Descriptions:** (zfs done; a BSD tool that Linux also has under the same name, such as `wc`, `du` and `last`, gets no description: `|>` would give records there and text lines on Linux, and the `feed` test caught it); the entries marked untested in the guide; more FreeBSD, NetBSD and
   OpenBSD tools (those that print text go through `table.parse`).
 - **macOS extras:** (done: the `plist` reader) a property-list reader (XML and binary) for launchd, preferences and `SystemVersion.plist`;
   accounts through `dscl`; a description for `system_profiler -json`; the interactive suites on a Mac.
