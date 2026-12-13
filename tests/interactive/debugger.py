@@ -239,7 +239,7 @@ print("data ${data}\\n")
     finish(s)
 
     # terminal modes are put back
-    write("m.dksh", "stty -echo -icanon\nbreakpoint()\nstty -a\n")
+    write("m.dksh", "stty -echo -icanon\ndebug.breakpoint()\nstty -a\n")
     s = start("m.dksh")
     out = do(s, "p 6 * 7")
     check("input is echoed while stopped", "p 6 * 7" in out and "42" in out, out)

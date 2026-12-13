@@ -986,7 +986,7 @@ check("the grouped list quits cleanly", t.wait() == 0 and restored(t), state(t))
 t.close()
 
 t = start("help files-and-paths")
-check("help CATEGORY opens at the category's page", t.expect("Files and paths (category)") and t.expect("readFile"), state(t))
+check("help CATEGORY opens at the category's page", t.expect("Files and paths (category)") and t.expect("file.read"), state(t))
 t.send("q")
 t.wait()
 t.close()
