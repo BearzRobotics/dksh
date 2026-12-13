@@ -2561,7 +2561,7 @@ print("${pow(2, 10)}\n")
 | `bytes.formatSize(n, {si})` | `1536` as `1.5 KiB` (`1.5 kB` with `si: true`) |
 | `text.startsWith(s, p)`, `text.endsWith(s, p)` | tests; `sub in s` asks whether `s` holds `sub` |
 | `text.replace(s, old, new)` | replace every occurrence (`old` must not be empty) |
-| `text.upper(s)`, `text.lower(s)` | ASCII case conversion |
+| `text.upper(s)`, `text.lower(s)` | case conversion by the Unicode simple mappings; `{lang: "tr"}` for Turkish |
 | `text.shellQuote(s)` | `s` as one word that `sh` and dksh both read back unchanged |
 | `text.toAscii(s, {mode, replacement})` | `s` as ASCII: `"translit"` (default) writes readable text (é to e, ß to ss, — to --), `"escape"` keeps everything (`\u{e9}`), `"drop"`, `"strict"` (an error with line and column) |
 | `text.fromAscii(s, {form, unknown})` | reads `\u{e9}`, `\uXXXX`, `\UXXXXXXXX`, `\xHH` and `\\` back; `form: "html"` reads `&eacute;` and `&#233;` |

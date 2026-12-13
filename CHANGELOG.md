@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `text.upper` and `text.lower` use the Unicode simple case mappings (é to É, Greek, Cyrillic, ...) on every system and in every locale, not ASCII only; `{lang: "tr"}` (or `"az"`) gives the Turkish dotted and dotless i. No `ß` to `SS`, no final-sigma rule. The table is `src/case_table.zig`, written by `tools/gen_case.py`.
 - **JSON integers beyond 64 bits are an error** (`json.parse`, `from("json")`), as in TOML and Ziggy; they used to become a float and lose digits without a word.
 - `sys.arch()` says the same words on every system as `sys.platform().arch` (Zig's architecture names: `x86_64`, `aarch64`, `x86`, `arm`, `riscv64`, `powerpc64le`, ...); the BSDs' `amd64` and `arm64` and Linux's `i686`, `armv7l`, `ppc64le` are translated.
 - `kill(pid, 0)` asks whether a process exists (true or false); `sys.user().groups` lists a group once; `skip(n)` and `take(n)` say what is wrong with a bad count; a word like `x{a,b}y` warns that there is no brace expansion; error messages name the moved functions (`text.repeat:`, `list.pop()`, `flow.retry:`).
