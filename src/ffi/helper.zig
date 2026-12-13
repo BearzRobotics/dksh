@@ -262,9 +262,9 @@ fn call(fd: c_int, obj: std.json.ObjectMap) bool {
         c.ffi_prep_cif(&cif, c.FFI_DEFAULT_ABI, @intCast(n), ffiType(ret), @ptrCast(&ffi_types));
     if (status != c.FFI_OK) return fail(fd, "cannot prepare that call", .{});
     var result: [2]u64 = .{ 0, 0 };
-    c.__errno_location().* = 0;
+    std.c._errno().* = 0; // the thread's errno, on every system
     c.ffi_call(&cif, @ptrCast(syms.items[@intCast(sym)]), &result, @ptrCast(&ptrs));
-    const err: c_int = c.__errno_location().*;
+    const err: c_int = std.c._errno().*;
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(gpa);
     out.print(gpa, "{{\"ok\":true,\"errno\":{d},\"value\":", .{err}) catch return false;

@@ -5,7 +5,7 @@
 - **dksh runs on FreeBSD, NetBSD, OpenBSD and macOS** (Intel and Apple silicon), as well as Linux. Build with
   `zig build -Dtarget=x86_64-freebsd` (or `-netbsd`, `-openbsd`, `-macos`, `aarch64-macos`); these link the system's C
   library, Linux stays static. Everything the Linux build does works there: the terminal, the widgets, jobs, the
-  debugger, `ffi` (where its helper builds), and the pictures where the terminal shows them. Tested on FreeBSD 15,
+  debugger, `ffi` (the `dksh-ffi` helper is built for FreeBSD, NetBSD and OpenBSD; not yet for macOS), and the pictures where the terminal shows them. Tested on FreeBSD 15,
   NetBSD 11.1 and OpenBSD 8.0 in virtual machines (golden and interactive suites), and on macOS 15 by continuous
   integration. What each system differs in, and the known gaps, are in `docs/PORTING.md`.
 - **Facts about the system on every BSD.** `sys.cpuCount()`, `sys.memory()`, `sys.uptime()`, `sys.loadavg()` and
