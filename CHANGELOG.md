@@ -20,6 +20,8 @@
 - **The `flow` group:** `flow.retry`, `flow.waitFor`, `flow.timeout`, the three a script that runs unattended needs.
 - **`std.group.fn(...)`** is a call at the start of a statement, so a script that hid a group with a variable can
   still call it.
+- **A byte-order mark** (EF BB BF, at the start of a file saved by some Windows editors) is no longer a syntax
+  error: it is skipped, and `dksh fmt` leaves it where it was.
 - **`dksh fmt --migrate FILE...`** rewrites a script's calls to the new names (`--check` and `--diff` work with it).
   It uses the same analysis as `dksh -n`, so a variable that is called `split` is left alone, and a call is written
   `std.text.split` where a variable named `text` would hide the group.

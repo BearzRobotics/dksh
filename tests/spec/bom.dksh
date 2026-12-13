@@ -1,0 +1,2 @@
+﻿# a script saved with a byte-order mark
+print("first line ran\n")

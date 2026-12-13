@@ -25,7 +25,14 @@ pub const builtin_file: u16 = std.math.maxInt(u16);
 pub var builtin_text: []const u8 = "";
 
 /// Register a file and return its id for use in `Span.file`.
-pub fn add(name: []const u8, text: []const u8) u16 {
+/// The text without a byte-order mark (EF BB BF, which some Windows editors
+/// put at the start of a UTF-8 file): it is not part of the script.
+pub fn withoutMark(text: []const u8) []const u8 {
+    return if (std.mem.startsWith(u8, text, "\xEF\xBB\xBF")) text[3..] else text;
+}
+
+pub fn add(name: []const u8, text_in: []const u8) u16 {
+    const text = withoutMark(text_in);
     files.append(mem.gpa, .{ .name = name, .text = text, .dir = directoryOf(name) }) catch @panic("out of memory");
     return @intCast(files.items.len - 1);
 }
@@ -33,12 +40,12 @@ pub fn add(name: []const u8, text: []const u8) u16 {
 /// Replace the text of a file already registered (the language server keeps
 /// one per open document).
 pub fn set(id: u16, text: []const u8) void {
-    files.items[id].text = text;
+    files.items[id].text = withoutMark(text);
 }
 
 /// Give a file already registered another name and text (the formatter reuses two).
 pub fn replace(id: u16, name: []const u8, text: []const u8) void {
-    files.items[id] = .{ .name = name, .text = text, .dir = directoryOf(name) };
+    files.items[id] = .{ .name = name, .text = withoutMark(text), .dir = directoryOf(name) };
 }
 
 fn directoryOf(name: []const u8) ?[]const u8 {

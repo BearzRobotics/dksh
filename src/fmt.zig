@@ -565,7 +565,10 @@ pub fn format(name: []const u8, text: []const u8) Error![]const u8 {
 }
 
 /// Like `format`, with `width` spaces per level instead of a tab when it is not 0.
-pub fn formatWith(name: []const u8, text: []const u8, width: u8) Error![]const u8 {
+pub fn formatWith(name: []const u8, text_in: []const u8, width: u8) Error![]const u8 {
+    // A byte-order mark is not part of the script; it stays where it was.
+    const text = source.withoutMark(text_in);
+    if (text.len != text_in.len) return mem.print("{s}{s}", .{ text_in[0..3], try formatWith(name, text, width) });
     var rec: parser.Record = .{};
     parser.record = &rec;
     const original = parser.parseFile(load(0, name, text));
@@ -711,7 +714,9 @@ fn unifiedDiff(name: []const u8, old: []const u8, new: []const u8) []const u8 {
 /// resolver already knows a function from a variable of the same name (and says
 /// "`split` is now `text.split`" only for the function), so it is what finds them.
 /// Nothing but those names changes.
-pub fn migrate(name: []const u8, text: []const u8) Error![]const u8 {
+pub fn migrate(name: []const u8, text_in: []const u8) Error![]const u8 {
+    const text = source.withoutMark(text_in);
+    if (text.len != text_in.len) return mem.print("{s}{s}", .{ text_in[0..3], try migrate(name, text) });
     // The resolver stops listing a name where one error already is (calls inside
     // calls), so go again until nothing changes.
     var now = text;
