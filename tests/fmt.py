@@ -117,8 +117,10 @@ check("corpus: every own-line comment is kept", bad_comments == 0, "\n".join(det
 # --------------------------------------------- 3. the spec suite on formatted code
 tmp = tempfile.mkdtemp()
 try:
-    spec = os.path.join(tmp, "spec")
+    # two levels down, with the shipped modules beside: a spec script imports them as "../../modules/..."
+    spec = os.path.join(tmp, "tests", "spec")
     shutil.copytree(os.path.join(ROOT, "tests/spec"), spec)
+    shutil.copytree(os.path.join(ROOT, "modules"), os.path.join(tmp, "modules"))
     todo = [f for f in sorted(glob.glob(spec + "/*.dksh"))]
     # in place, many files in one run; the ones that are wrong on purpose exit 2 and stay
     r = subprocess.run([DKSH, "fmt", *todo], capture_output=True, text=True, timeout=300)

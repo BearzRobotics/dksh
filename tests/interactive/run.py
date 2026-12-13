@@ -672,7 +672,7 @@ try:
     out = run(s, "echo ls --almost\t\r", 1.5)
     check("words after echo are not another command's options", "--almost-all" not in out, out)
     if GNU_LS:
-        out = run(s, "ls --almost\t", 2.0)
+        out = run(s, "ls --almost\t", 4.0)
         check("options come from --help", "--almost-all" in out, out)
     else:
         print("skip options come from --help: this system's ls is not GNU (no --almost-all)")

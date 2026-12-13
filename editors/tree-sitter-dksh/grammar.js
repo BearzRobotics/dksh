@@ -126,7 +126,7 @@ module.exports = grammar({
     for_statement: $ => seq(
       'for', '(',
       choice(
-        seq($.identifier, 'in', $._expression, optional(seq('..', $._expression))),
+        seq($.identifier, 'in', $._expression_or_pipe, optional(seq('..', $._expression))),
         seq(optional(choice($.variable_declaration, $.assignment, $._expression)), ';', optional($._expression), ';', optional(choice($.assignment, $._expression))),
       ),
       ')', $.block,

@@ -2035,7 +2035,7 @@ an error.
 A module that dksh ships is a `.dksh` file in `share/dksh/lib` (`/usr/share/dksh/lib`), and a drop-in in
 `/etc/dksh/dkshrc.d` imports it for every shell: the systemd journal is `journal.read` there on Linux, `disk.partitions` and `disk.filesystem` read partition tables and file system signatures (read only, for
 looking at a Windows disk from Linux), and `registry.open`, `registry.key`, `registry.get` read Windows registry hive
-files. Each module has a README in `modules/`. You do the
+files, and `evtx.open` and `evtx.read` read Windows event logs as records, and `winfiles.hosts`, `winfiles.task` and `winfiles.unattend` read its plain files. Each module has a README in `modules/`. You do the
 same for your own: put the file in `~/.local/share/dksh/lib` and `import` it from your `dkshrc.dksh`. Group the
 functions as the module's alias (`journal.read`), or leave them bare.
 
