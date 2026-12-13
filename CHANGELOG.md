@@ -4,6 +4,9 @@
 
 ### Changed
 
+- **JSON integers beyond 64 bits are an error** (`json.parse`, `from("json")`), as in TOML and Ziggy; they used to become a float and lose digits without a word.
+- `sys.arch()` says the same words on every system as `sys.platform().arch` (Zig's architecture names: `x86_64`, `aarch64`, `x86`, `arm`, `riscv64`, `powerpc64le`, ...); the BSDs' `amd64` and `arm64` and Linux's `i686`, `armv7l`, `ppc64le` are translated.
+- `kill(pid, 0)` asks whether a process exists (true or false); `sys.user().groups` lists a group once; `skip(n)` and `take(n)` say what is wrong with a bad count; a word like `x{a,b}y` warns that there is no brace expansion; error messages name the moved functions (`text.repeat:`, `list.pop()`, `flow.retry:`).
 - `dksh fmt` reads the `.editorconfig` of each file (`indent_style`, `indent_size`, `tab_width`) when `--indent` is not given.
 - `complete_NAME` functions can chain: `complete_git_10_system` and `complete_git_50_mine` (a digit after the underscore) are tried in name order after `complete_git`, and the first that returns an array answers.
 - **The `text` group.** The functions that work on strings moved into a new group: `text.split`, `text.join`,

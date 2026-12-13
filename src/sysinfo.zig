@@ -175,10 +175,36 @@ pub fn arch(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return str(archName(std.mem.sliceTo(&u.machine, 0)));
 }
 
-/// The BSDs and macOS call the machine `amd64` and `arm64`; Linux and `sys.platform()` say `x86_64` and `aarch64`.
+/// The machine type in the words of Zig's CPU architectures, which is what `sys.platform().arch`
+/// says: `x86_64`, `aarch64`, `x86`, `arm`, `riscv64`, `powerpc64le`, `s390x`, `loongarch64`,
+/// `mips64`, `sparc64` and so on. `uname` says the same thing differently from system to system
+/// (`amd64` and `arm64` on the BSDs and macOS, `i686`, `armv7l`, `ppc64le` on Linux); a machine
+/// type not in the table is passed on as `uname` gave it.
+const machine_names = [_][2][]const u8{
+    .{ "amd64", "x86_64" },        .{ "x86_64", "x86_64" },           .{ "x86-64", "x86_64" },
+    .{ "i86pc", "x86" },           .{ "i386", "x86" },                .{ "i486", "x86" },
+    .{ "i586", "x86" },            .{ "i686", "x86" },                .{ "arm64", "aarch64" },
+    .{ "aarch64", "aarch64" },     .{ "aarch64_be", "aarch64_be" },   .{ "arm", "arm" },
+    .{ "armv5tel", "arm" },        .{ "armv6l", "arm" },              .{ "armv7", "arm" },
+    .{ "armv7l", "arm" },          .{ "armv8l", "arm" },              .{ "armv6", "arm" },
+    .{ "armeb", "armeb" },         .{ "armv7b", "armeb" },            .{ "riscv", "riscv64" },
+    .{ "riscv32", "riscv32" },     .{ "riscv64", "riscv64" },         .{ "ppc", "powerpc" },
+    .{ "powerpc", "powerpc" },     .{ "ppcle", "powerpcle" },         .{ "ppc64", "powerpc64" },
+    .{ "powerpc64", "powerpc64" }, .{ "ppc64le", "powerpc64le" },     .{ "powerpc64le", "powerpc64le" },
+    .{ "s390x", "s390x" },         .{ "loongarch64", "loongarch64" }, .{ "loongarch32", "loongarch32" },
+    .{ "mips", "mips" },           .{ "mipsel", "mipsel" },           .{ "mips64", "mips64" },
+    .{ "mips64el", "mips64el" },   .{ "sparc", "sparc" },             .{ "sparc64", "sparc64" },
+    .{ "sun4u", "sparc64" },       .{ "sun4v", "sparc64" },           .{ "m68k", "m68k" },
+    .{ "alpha", "alpha" },         .{ "sh", "sh" },                   .{ "sh4", "sh" },
+    .{ "parisc", "hppa" },         .{ "parisc64", "hppa64" },         .{ "arc", "arc" },
+    .{ "csky", "csky" },           .{ "microblaze", "microblaze" },   .{ "or1k", "or1k" },
+    .{ "xtensa", "xtensa" },       .{ "hexagon", "hexagon" },
+};
+
 fn archName(machine: []const u8) []const u8 {
-    if (std.mem.eql(u8, machine, "amd64")) return "x86_64";
-    if (std.mem.eql(u8, machine, "arm64")) return "aarch64";
+    for (machine_names) |pair| {
+        if (std.mem.eql(u8, machine, pair[0])) return pair[1];
+    }
     return mem.dupe(machine);
 }
 
@@ -585,4 +611,14 @@ pub fn groups(ip: *Interp, args: []const Value, span: Span) Error!Value {
         out.items.append(mem.gpa, .{ .map = m }) catch @panic("out of memory");
     }
     return .{ .array = out };
+}
+
+test "machine types are named the way Zig names architectures" {
+    try std.testing.expectEqualStrings("x86_64", archName("amd64"));
+    try std.testing.expectEqualStrings("aarch64", archName("arm64"));
+    try std.testing.expectEqualStrings("x86", archName("i686"));
+    try std.testing.expectEqualStrings("arm", archName("armv7l"));
+    try std.testing.expectEqualStrings("powerpc64le", archName("ppc64le"));
+    try std.testing.expectEqualStrings("riscv64", archName("riscv"));
+    try std.testing.expectEqualStrings("somethingnew", archName("somethingnew"));
 }

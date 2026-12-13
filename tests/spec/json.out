@@ -12,7 +12,7 @@
   "e": {}
 }
 "q\"uote\ttab 😀" 1.5 null 7
-😀 [1, 2] -5.0 12345678901234567000.0
+😀 [1, 2] -5.0
 true
 invalid JSON at line 1, column 7: unexpected character
 invalid JSON at line 1, column 4: unexpected character

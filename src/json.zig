@@ -140,6 +140,8 @@ const Parser = struct {
         const text = p.s[start..p.i];
         if (!is_float) {
             if (std.fmt.parseInt(i64, text, 10)) |v| return .{ .int = v } else |_| {}
+            // Not a float in disguise: the digits would lose their low places without a word.
+            return p.bad("an integer too large for dksh (it holds -9223372036854775808 to 9223372036854775807); write it as a float, 1.5e30, or as a string");
         }
         const f = std.fmt.parseFloat(f64, text) catch return p.bad("invalid number");
         return .{ .float = f };
@@ -260,7 +262,8 @@ pub fn writeQuoted(out: *std.ArrayList(u8), s: []const u8) void {
 
 fn quote(out: *std.ArrayList(u8), s: []const u8) void {
     out.append(mem.gpa, '"') catch {};
-    // A byte that is not valid UTF-8 cannot be in JSON: it becomes U+FFFD, as jq does.
+    // A byte that is not valid UTF-8 cannot be in JSON: it becomes U+FFFD, as jq does (an error would stop
+    // `to("json")` on a file name that is not text).
     var i: usize = 0;
     while (i < s.len) : (i += 1) {
         const c = s[i];

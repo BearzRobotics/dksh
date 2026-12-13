@@ -2891,6 +2891,9 @@ app.server.port = 8080
 toml.save("app.toml", app)          # the file's comments stay
 ```
 
+- A JSON integer beyond 64 bits (`123456789012345678901234567890`) is an error, as in TOML and Ziggy, and not a float
+  that has lost its low digits; write it as a float (`1.5e30`) or a string. A string that is not UTF-8 is written
+  with U+FFFD in place of the bad bytes.
 - JSON objects and TOML tables become maps with their key order. TOML dates and
   times become `datetime` values; in JSON they are written as strings.
 - `save` writes a new file beside the old one and renames it over it, so a

@@ -1,0 +1,4 @@
+# an integer that does not fit 64 bits is an error, not a float that lost its low digits
+for (t in ["123456789012345678901234567890", "9223372036854775807", "-9223372036854775809", "1.5e30", "[1, 2.5, 1e2]"]) {
+	try { print(json.parse(t), "\n") } catch (e) { print("ERR ", e.message, "\n") }
+}
