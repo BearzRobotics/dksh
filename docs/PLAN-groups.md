@@ -35,7 +35,7 @@ Bare functions, by what they do (65):
 ## What is missing or inconsistent
 
 1. **No group for text.** The strings are the largest bare family, and the docs already speak of a `text`
-   group that does not exist.
+   group that does not exist (it will be called `str`).
 2. **No group for errors or debugging.** `error`, `assert`, `breakpoint`, `retry`, `waitFor`, `timeout` are
    bare; `log.error` and `log.debug` exist beside them with other meanings (`log.error` writes a line,
    `error` raises); `testing.*` holds `gc`, `noLeak` and `gcStress`, which are debugging tools; `pipeStatus` is
@@ -47,7 +47,7 @@ Bare functions, by what they do (65):
    `trap`, `kill`, `sleep`, `cwd` are bare and `sleep` also belongs to `time`.
 5. **Things that are useful outside tests live in `testing`:** `tempDir`, `tempFile`, `env`.
 6. **Formatting is scattered:** `math.hex/oct/bin`, `bytes.formatSize`, `time.formatDuration`, `path.short`,
-   `text.width` (bare `width`). Each is in the domain of its argument, which is right; it only needs a rule
+   `str.width` (bare `width`). Each is in the domain of its argument, which is right; it only needs a rule
    (below).
 8. **CSV had no group** (added): it was reachable only as the stages `from("csv")` and `to("csv")`, while every other format that
    `from` reads had `parse`, `stringify`, `load` and `save`. `csv` and `tsv` now have them; the stages stay for streams. The other
@@ -79,7 +79,7 @@ New groups, and what moves into them. Old names go away and say where they went 
 
 | Group | Receives | Notes |
 |---|---|---|
-| `text` (new) | `split` `join` `trim` `slice` `repeat` `ord` `chr` `startsWith` `endsWith` `replace` `upper` `lower` `shellQuote` `chars` `width` `toAscii` `fromAscii` `isAscii` `isUtf8` `nonAscii` | `text.width` is the display width. `len` stays bare: it is the one word every collection answers. |
+| `str` (new) | `split` `join` `trim` `slice` `repeat` `ord` `chr` `startsWith` `endsWith` `replace` `upper` `lower` `shellQuote` `chars` `width` `toAscii` `fromAscii` `isAscii` `isUtf8` `nonAscii` | `str.width` is the display width. `len` stays bare: it is the one word every collection answers. |
 | `list` (new) | `push` `pop` `insert` `remove` `indexOf` `collect` `keys` `values` | `indexOf` is for lists and text alike and lives here. `keys` and `values` could be a `map` group instead; `list` for both is simpler. |
 | `file` (new) | `readFile`→`file.read`, `writeFile`→`file.write`, `appendFile`→`file.append`, `readLines`→`file.lines`, `testing.tempDir/tempFile`→`file.tempDir/tempFile` | "load/save" stay for structured data, "read/write" for raw text. |
 | `path` | unchanged | `exists` `isFile` `isDir` `isLink` `glob` stay bare (Unix core); no second spelling in the group |
@@ -97,12 +97,16 @@ After the move 26 bare functions remain: the Unix core (`exit` `trap` `kill` `sl
 `input`), the language words (`print` `printErr` `len` `assert` `error`), the conversions and types (`type` `int` `float` `str` `bool`
 `isInstance` `regex`) and the three classes.
 
+Arrays and maps are primitive types, like strings and numbers: they stay out of any group, and the functions that work on them
+(`push`, `keys`, ...) go in `list`.
+
 ## Decisions for the owner
 
 1. **How far:** decided: the rule above, with the Unix core staying bare. The Unix core gets no second spelling in a
    group (one way to do a thing).
-2. **`text` or `str`** for the text group. `str(x)` is the conversion; `str.split` would put a function and a
-   group on one name. I recommend `text`.
+2. **`str`** (decided: one character less). `str(x)` is also the conversion, so the group `str` must be callable: `str(5)` converts and
+   `str.split(s, ",")` is the group. Groups are values in the interpreter, so this is a small change to make a group callable;
+   `int`, `float` and `bool` stay plain functions.
 3. **`list` for both lists and maps,** or `list` and `map`.
 4. **The name `flow`.**
 5. **When:** one release that moves everything, after the port is merged. Doing it in pieces makes every
@@ -121,7 +125,7 @@ After the move 26 bare functions remain: the Unix core (`exit` `trap` `kill` `sl
   the language server and the manual pages all come from the same word lists. `tests/toolsync.py`,
   `tests/docs.py` and `tests/manpages.py` already fail when they disagree, which is the safety net.
 - **Release notes** announce each new group name, since a script may already use it as a variable
-  (docs/language.md, "Names of the built-in groups"). `text`, `list`, `file`, `debug` and `flow` are all
+  (docs/language.md, "Names of the built-in groups"). `str`, `list`, `file`, `debug` and `flow` are all
   plausible variable names: `dksh -n` warns for them in the same way it does for `path`.
 - **`std.` stays** as the way to reach a group a variable has hidden.
 
@@ -129,5 +133,5 @@ After the move 26 bare functions remain: the Unix core (`exit` `trap` `kill` `sl
 
 1. Merge the BSD port first: this plan touches almost every file the port touched.
 2. Fill `renamed()` with the move table; no function moves yet.
-3. Move one family (text), run the migrator over the repository, fix what it shows, then the rest.
+3. Move one family (str), run the migrator over the repository, fix what it shows, then the rest.
 4. Update `docs/language.md`, SPEC.md 7.2, the manual pages and the release notes in the same change.
