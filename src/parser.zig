@@ -3298,7 +3298,7 @@ fn fuzzOne(_: void, smith: *std.testing.Smith) anyerror!void {
     var buf: [512]u8 = undefined;
     const n = smith.slice(&buf);
     // The parser must return a result for any input; it must not crash or hang.
-    _ = parseSource("<fuzz>", mem.dupe(buf[0..n])) catch {};
+    _ = parseTransient("<fuzz>", mem.dupe(buf[0..n])) catch {};
 }
 
 test "parser: enum, switch, labels, defer, unpacking, typed catch" {
