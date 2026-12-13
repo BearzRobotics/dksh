@@ -189,9 +189,17 @@ class Terminal:
                 self.screen.alt_pens = self.screen.blank_pens()
         if signal_child:
             try:
-                os.killpg(os.getpgid(self.pid), signal.SIGWINCH)
+                os.killpg(self.group(), signal.SIGWINCH)
             except ProcessLookupError:
                 pass
+
+    def group(self):
+        """The child's process group. The child leads its own session, so the group is its pid; OpenBSD refuses
+        getpgid() for a process in another session."""
+        try:
+            return os.getpgid(self.pid)
+        except PermissionError:
+            return self.pid
 
     def send(self, data):
         try:

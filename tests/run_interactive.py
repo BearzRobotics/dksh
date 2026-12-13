@@ -80,8 +80,20 @@ for name in sorted(os.listdir(os.path.join(here, "interactive"))):
             passed += 1
     else:
         print(f"FAIL {suite} ({len(bad)} failed)")
-        for l in bad[:8] or out.splitlines()[-8:]:
-            print("     " + l[:200])
+        # The FAIL lines with the detail each prints under it (indented), so a failure on a machine far away can be read.
+        lines = out.splitlines()
+        shown = 0
+        for k, l in enumerate(lines):
+            if l.startswith("FAIL ") and shown < 8:
+                shown += 1
+                print("     " + l[:200])
+                for d in lines[k + 1:k + 7]:
+                    if not d.startswith("    "):
+                        break
+                    print("       " + d.strip()[:300])
+        if not bad:
+            for l in lines[-8:]:
+                print("     " + l[:200])
         failed += 1
 print(f"interactive suites: {passed} passed, {failed} failed, {skipped} skipped on {system} ({time.time() - started:.0f}s)")
 sys.exit(1 if failed else 0)

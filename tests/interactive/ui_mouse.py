@@ -170,9 +170,9 @@ for (e in seen) {
     ends("Ctrl-C", "    term.readKey()", lambda t: t.send("\x03"))
     ends("an error", "    term.readKey()\n    error(\"boom\")", lambda t: t.send("x"))
     ends("exit", "    term.readKey()\n    exit(3)", lambda t: t.send("x"))
-    ends("SIGHUP", "    term.readKey()", lambda t: os.killpg(os.getpgid(t.pid), signal.SIGHUP))
-    ends("SIGTERM", "    term.readKey()", lambda t: os.killpg(os.getpgid(t.pid), signal.SIGTERM))
-    ends("a loop that ignores keys", "    while (true) { term.readKey(0.05) }", lambda t: os.killpg(os.getpgid(t.pid), signal.SIGHUP))
+    ends("SIGHUP", "    term.readKey()", lambda t: os.killpg(t.group(), signal.SIGHUP))
+    ends("SIGTERM", "    term.readKey()", lambda t: os.killpg(t.group(), signal.SIGTERM))
+    ends("a loop that ignores keys", "    while (true) { term.readKey(0.05) }", lambda t: os.killpg(t.group(), signal.SIGHUP))
 
     t = start('''
 term.screen(fn() {

@@ -391,13 +391,17 @@ try:
     s.clear(); s.send("\x03"); s.read(1.0)
     check("Ctrl-C ends a waiting chain", "PS> " in s.text(), s.text())
     left = []
-    for d in os.listdir("/proc"):
-        try:
-            stat = open(f"/proc/{d}/stat").read()
-        except OSError:
-            continue
-        if int(stat.rsplit(")", 1)[1].split()[1]) == s.pid:
-            left.append(stat)
+    if os.path.isdir("/proc/self"):
+        for d in os.listdir("/proc"):
+            try:
+                stat = open(f"/proc/{d}/stat").read()
+            except OSError:
+                continue
+            if int(stat.rsplit(")", 1)[1].split()[1]) == s.pid:
+                left.append(stat)
+    else:  # no /proc (the BSDs): ask ps for the children of the shell
+        ps = subprocess.run(["ps", "-ax", "-o", "pid=,ppid=,command="], capture_output=True, text=True).stdout
+        left = [l for l in ps.splitlines() if l.split()[1:2] == [str(s.pid)]]
     check("no process is left behind", not left, left)
     out = run(s, "yes |> where(l => false)\r", 0.5)
     s.clear(); s.send("\x03"); s.read(1.0)
