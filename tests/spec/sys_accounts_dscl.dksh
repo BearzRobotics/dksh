@@ -1,0 +1,8 @@
+# On macOS the people who log in are in the directory service, not in /etc/passwd: sys.users() and sys.groups()
+# must list every account and group that `dscl` does.
+var users = sys.users() |> map(u => u.name)
+var groups = sys.groups() |> map(g => g.name)
+var missing = []
+for (n in $(dscl . -list /Users) |> lines()) { if (!(n in users)) { list.push(missing, n) } }
+for (n in $(dscl . -list /Groups) |> lines()) { if (!(n in groups)) { list.push(missing, n) } }
+print("${missing}\n")

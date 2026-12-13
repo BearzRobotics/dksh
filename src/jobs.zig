@@ -10,6 +10,8 @@ const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const signals = @import("signals.zig");
+const coro = @import("coro.zig");
+const deadline = @import("deadline.zig");
 const source = @import("source.zig");
 const Interp = @import("interp.zig").Interp;
 const Error = @import("value.zig").Error;
@@ -26,7 +28,44 @@ const Job = struct {
     status: u8 = 0,
     /// A finished/stopped state change the user has not been told about yet.
     notify: bool = false,
+    /// When Ctrl-Z stopped a program inside a loop, a function or a list of commands, the whole command line
+    /// stopped with it: this is where it waits for `fg`.
+    line: ?*Line = null,
 };
+
+/// An interactive command line, run on a stack of its own so that Ctrl-Z can stop all of it and not only the
+/// program it was running (`for`, a function, `a; b`). The interpreter's state is the same one the producers use
+/// (docs/decisions/0001-producers.md): the line leaves its stack at the wait, and `fg` enters it again.
+pub const Line = struct {
+    stack: coro.Coro = .{},
+    ip: *Interp,
+    name: []const u8,
+    text: []const u8,
+    status: u8 = 0,
+    suspended: bool = false,
+    /// `kill` or `disown` ended the job: unwind as for Ctrl-C when resumed.
+    abort: bool = false,
+    /// The job number it keeps from one stop to the next.
+    id: u32 = 0,
+    /// What the interpreter was at when this entry began; the line's own depth is counted from there.
+    base: Base = .{},
+    rel_depth: u32 = 0,
+    rel_status_depth: u32 = 0,
+    rel_source_depth: u32 = 0,
+    frames: []const source.Frame = &.{},
+    outer: ?*Line = null,
+};
+
+const Base = struct {
+    depth: u32 = 0,
+    status_depth: u32 = 0,
+    source_depth: u32 = 0,
+    frames_len: usize = 0,
+    floor: usize = 0,
+    gen: ?*@import("seq.zig").Gen = null,
+};
+
+var current_line: ?*Line = null;
 
 var table: std.ArrayList(*Job) = .empty;
 var shell_pgid: sys.pid_t = 0;
@@ -235,21 +274,137 @@ fn waitProcesses(ip: *Interp, j: *Job, codes: []u8, breakable: bool) u8 {
     return status;
 }
 
+/// The command line to stop as a whole when the pipeline at `span` is stopped: null when the pipeline is all
+/// that the line holds (then only the job stops, and `bg` works), or when the line cannot wait on its own stack.
+fn wholeLine(ip: *Interp, span: ast.Span) ?*Line {
+    const l = current_line orelse return null;
+    if (coro.current != &l.stack or ip.gen != null or ip.in_child or ip.in_trap or deadline.active()) return null;
+    const line = std.mem.trim(u8, l.text, " \t\r\n;");
+    if (std.mem.eql(u8, line, spanText(span))) return null;
+    return l;
+}
+
+/// The text of a line as one line, for the job list.
+fn oneLine(text: []const u8) []const u8 {
+    const t = std.mem.trim(u8, text, " \t\r\n");
+    const out = mem.gpa.dupe(u8, t) catch @panic("out of memory");
+    for (out) |*c| {
+        if (c.* == '\n' or c.* == '\r') c.* = ' ';
+    }
+    return out;
+}
+
 /// Run a freshly forked foreground pipeline to completion (or until stopped).
 pub fn waitForeground(ip: *Interp, pids: []const sys.pid_t, pgid: sys.pid_t, span: ast.Span, codes: []u8) u8 {
-    const j = newJob(pids, pgid, spanText(span), .running);
+    const line = wholeLine(ip, span);
+    const j = newJob(pids, pgid, if (line) |l| oneLine(l.text) else spanText(span), .running);
+    if (line) |l| {
+        if (l.id != 0) {
+            var taken = false;
+            for (table.items) |o| {
+                if (o != j and o.id == l.id) taken = true;
+            }
+            if (!taken) j.id = l.id;
+        }
+    }
     giveTerminal(pgid);
-    const st = waitJob(ip, j, codes);
-    giveTerminal(shell_pgid);
-    if (j.state == .stopped) {
+    while (true) {
+        const st = waitJob(ip, j, codes);
+        giveTerminal(shell_pgid);
+        if (j.state != .stopped) {
+            restoreShellModes();
+            remove(j);
+            return st;
+        }
         saveModes(j);
+        const l = line orelse {
+            printJob(j, true);
+            j.notify = false;
+            return st;
+        };
+        // The whole line stops here, and goes on from here when `fg` says so.
+        l.id = j.id;
+        j.line = l;
         printJob(j, true);
         j.notify = false;
+        suspendLine(ip, l);
+        if (l.abort) {
+            j.line = null;
+            remove(j);
+            signals.noteInterrupt();
+            return 130;
+        }
+        j.state = .running;
+        giveTerminal(pgid);
+        _ = linux.kill(-j.pgid, .CONT);
+    }
+}
+
+/// Run one interactive command line. It runs on its own stack so that a stopped program can stop all of it.
+pub fn runLine(ip: *Interp, name: []const u8, text: []const u8) u8 {
+    if (shell_pgid == 0 or ip.in_child or current_line != null) return ip.runSource(name, text, ip.globals);
+    const l = mem.gpa.create(Line) catch @panic("out of memory");
+    l.* = .{ .ip = ip, .name = name, .text = text };
+    coro.create(&l.stack, lineBody, l) catch {
+        mem.gpa.destroy(l);
+        return ip.runSource(name, text, ip.globals);
+    };
+    return enterLine(ip, l);
+}
+
+fn lineBody(arg: *anyopaque) void {
+    const l: *Line = @ptrCast(@alignCast(arg));
+    l.status = l.ip.runSource(l.name, l.text, l.ip.globals);
+}
+
+/// Go into the line until it ends or stops again. The status is its own when it ended, 148 (stopped) when not.
+fn enterLine(ip: *Interp, l: *Line) u8 {
+    const base: Base = .{ .depth = ip.depth, .status_depth = ip.status_depth, .source_depth = ip.source_depth, .frames_len = ip.frames.items.len, .floor = ip.stack_floor, .gen = ip.gen };
+    l.base = base;
+    ip.depth = base.depth + l.rel_depth;
+    ip.status_depth = base.status_depth + l.rel_status_depth;
+    ip.source_depth = base.source_depth + l.rel_source_depth;
+    ip.frames.appendSlice(mem.gpa, l.frames) catch @panic("out of memory");
+    l.frames = &.{};
+    ip.gen = null;
+    ip.stack_floor = l.stack.floor();
+    l.suspended = false;
+    l.outer = current_line;
+    current_line = l;
+    coro.enter(&l.stack);
+    current_line = l.outer;
+    ip.depth = base.depth;
+    ip.status_depth = base.status_depth;
+    ip.source_depth = base.source_depth;
+    ip.frames.shrinkRetainingCapacity(base.frames_len);
+    ip.stack_floor = base.floor;
+    ip.gen = base.gen;
+    if (l.stack.finished) {
+        coro.destroy(&l.stack);
+        const st = l.status;
+        mem.gpa.destroy(l);
         return st;
     }
-    restoreShellModes();
-    remove(j);
-    return st;
+    return 148;
+}
+
+/// Called on the line's stack: leave it, keeping what the interpreter holds for it.
+fn suspendLine(ip: *Interp, l: *Line) void {
+    l.rel_depth = ip.depth - l.base.depth;
+    l.rel_status_depth = ip.status_depth - l.base.status_depth;
+    l.rel_source_depth = ip.source_depth - l.base.source_depth;
+    l.frames = mem.gpa.dupe(source.Frame, ip.frames.items[l.base.frames_len..]) catch @panic("out of memory");
+    l.suspended = true;
+    coro.leave();
+}
+
+/// A job whose line is waiting has ended (or was let go): let the line unwind as if Ctrl-C had ended it.
+fn discardLine(l: *Line) void {
+    if (!l.suspended) return;
+    l.abort = true;
+    _ = enterLine(l.ip, l);
+    signals.clearInterrupt();
+    l.ip.interrupting = false;
 }
 
 fn saveModes(j: *Job) void {
@@ -374,6 +529,7 @@ pub fn reapAndReport() void {
         }
         if (j.state == .done) {
             _ = table.orderedRemove(i);
+            if (j.line) |l| discardLine(l);
         } else i += 1;
     }
 }
@@ -390,6 +546,7 @@ fn parseSpec(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!?*Job {
 pub fn foregroundCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     const j = (try parseSpec(ip, spec, span)) orelse return ip.raise(span, "fg: no current job", .{});
     sys.write(2, mem.print("{s}\n", .{j.cmd}));
+    if (j.line) |l| return enterLine(ip, l);
     j.state = .running;
     giveTerminal(j.pgid);
     _ = linux.kill(-j.pgid, .CONT);
@@ -406,6 +563,7 @@ pub fn foregroundCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
 
 pub fn backgroundCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     const j = (try parseSpec(ip, spec, span)) orelse return ip.raise(span, "bg: no current job", .{});
+    if (j.line != null) return ip.raiseTip("`fg` goes on with it, `kill %N` ends it", span, "bg: job {d} is a whole command line that Ctrl-Z stopped (the rest of it waits for the program), so it cannot run in the background", .{j.id});
     j.state = .running;
     _ = linux.kill(-j.pgid, .CONT);
     printJob(j, false);
@@ -491,12 +649,14 @@ fn descendants(root: sys.pid_t) []const sys.pid_t {
 pub fn disownCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     const j = (try parseSpec(ip, spec, span)) orelse return ip.raise(span, "disown: no current job", .{});
     remove(j);
+    if (j.line) |l| discardLine(l);
     return 0;
 }
 
 pub fn waitCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     if (spec != null) {
         const j = (try parseSpec(ip, spec, span)) orelse return 0;
+        if (j.line != null) return ip.raiseTip("`fg` goes on with it, `kill %N` ends it", span, "wait: job {d} is a whole command line that Ctrl-Z stopped; it only goes on with `fg`", .{j.id});
         const st = waitProcesses(ip, j, &.{}, true);
         if (j.state == .done) remove(j);
         return st;
