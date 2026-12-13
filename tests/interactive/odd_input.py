@@ -128,5 +128,5 @@ try:
 finally:
     s.close()
 
-print("\nodd input: %d passed, %d failed" % (passed, failed))
+print("\n%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)
