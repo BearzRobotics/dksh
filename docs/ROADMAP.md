@@ -134,6 +134,9 @@ what it does when that is missing (a clear error, as `journal.available()` does 
   Tetris and Pacman effects, resending pictures only when a terminal loses them.
 - Redox: back on the schedule when an upstream Zig supports the target (branch `redox`, `docs/PORTING.md`).
 - The shell-neutral structured-pipe spec (below).
+- Zig's own fuzzer (`zig build test --fuzz`): look again with a later Zig. In 0.17.1 the parser fuzz test crashes inside the
+  collector (`gc.zig`) and then reports a corrupted coverage file; the cause is unknown (the collector is not
+  thread-safe, and the fuzzer may use threads). The Python fuzzers in `zig build spec` cover the parser, LSP and DAP meanwhile.
 
 ## Work queue (2026-12-13 and after)
 
