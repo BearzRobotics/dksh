@@ -396,6 +396,10 @@ fn cdHint(target: []const u8) []const u8 {
 
 /// A failed `cd`: names a missing `~user`, otherwise the reason and what to try.
 fn cdFail(target: []const u8) u8 {
+    if (target.len == 0) {
+        errOut("cd: the directory name is empty (an empty variable?); `cd .` stays where you are\n", .{});
+        return 1;
+    }
     // `~name` is left as typed when there is no such user.
     if (target.len > 1 and target[0] == '~' and sys.homeOf(if (std.mem.indexOfScalar(u8, target, '/')) |i| target[1..i] else target[1..]) == null) {
         const user = if (std.mem.indexOfScalar(u8, target, '/')) |i| target[1..i] else target[1..];
