@@ -86,7 +86,7 @@ for name in sorted(os.listdir(os.path.join(here, "interactive"))):
         lines = out.splitlines()
         shown = 0
         for k, l in enumerate(lines):
-            if l.startswith("FAIL ") and shown < 8:
+            if l.startswith("FAIL ") and shown < 40:
                 shown += 1
                 print("     " + l[:200])
                 for d in lines[k + 1:k + 7]:
@@ -94,7 +94,9 @@ for name in sorted(os.listdir(os.path.join(here, "interactive"))):
                         break
                     print("       " + d.strip()[:300])
         if not bad:
-            for l in lines[-8:]:
+            print(f"     exit status {code}")
+            print("     " + lines[0][:200] if lines else "")
+            for l in lines[-12:]:
                 print("     " + l[:200])
         failed += 1
 print(f"interactive suites: {passed} passed, {failed} failed, {skipped} skipped on {system} ({time.time() - started:.0f}s)")

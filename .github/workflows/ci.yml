@@ -8,6 +8,11 @@ on:
     branches: [main, bsd-port]
   pull_request:
   workflow_dispatch:
+    inputs:
+      suites:
+        description: "interactive suites to run (names, space separated); all when empty"
+        required: false
+        default: ""
 
 jobs:
   macos:
@@ -48,7 +53,9 @@ jobs:
       # The suites that drive the shell through a pseudo-terminal: the editor, job control, completion, help, the
       # terminal toolkit. A suite for other systems says so (`# only:` in its first lines) and is reported as skipped.
       - name: Interactive tests
-        run: python3 tests/run_interactive.py zig-out/bin/dksh
+        env:
+          SUITES: ${{ inputs.suites }}
+        run: python3 tests/run_interactive.py zig-out/bin/dksh $SUITES
 
       # Accounts: sys.users() and sys.groups() against what the directory service lists.
       - name: Accounts against dscl

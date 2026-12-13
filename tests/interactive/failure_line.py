@@ -16,7 +16,7 @@ def check(name, cond, detail=""):
         failures.append(name)
 
 
-home = tempfile.mkdtemp()
+home = os.path.realpath(tempfile.mkdtemp())
 os.makedirs(home + "/.config/dksh")
 open(home + "/.config/dksh/dkshrc.dksh", "w").write('fn prompt() { return "PS> " }\n')
 open(home + "/fail.dksh", "w").write("cat nosuchfile\n")

@@ -14,7 +14,7 @@ def check(name, cond, detail=""):
 
 SEED = ["echo one", "ls /tmp", "git status", "echo four", "cd /", "ls -l", "echo seven"]
 def session(extra=None, term="xterm"):
-    home = tempfile.mkdtemp()
+    home = os.path.realpath(tempfile.mkdtemp())
     os.makedirs(home + "/s/dksh")
     open(home + "/s/dksh/history", "w").write("\n".join(SEED) + "\n")
     env = {"HOME": home, "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",

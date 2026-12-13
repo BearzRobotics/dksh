@@ -22,8 +22,17 @@ class Session:
         if isinstance(data, str):
             data = data.encode()
         try:
-            while data:  # a long write may be taken in parts (NetBSD's pty takes about a kilobyte at a time)
-                data = data[os.write(self.fd, data):]
+            while data:  # a long write may be taken in parts (NetBSD's and macOS's pty take about a kilobyte at a time);
+                # what the shell echoes meanwhile is read, or both sides wait for the other for ever
+                r, w, _ = select.select([self.fd], [self.fd], [], 1.0)
+                if r:
+                    try:
+                        self.buf += os.read(self.fd, 65536)
+                    except OSError:
+                        pass
+                if w:
+                    n = os.write(self.fd, data[:1024])
+                    data = data[n:]
         except OSError as e:  # the child has gone and closed its end: NetBSD says EIO, Linux accepts the bytes
             if e.errno != 5:
                 raise

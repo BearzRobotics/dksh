@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
 
 DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
-HOME = tempfile.mkdtemp(prefix="dksh-odd-")
+HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-odd-"))
 ENV = {"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": HOME, "TERM": "xterm-256color", "LANG": "C.UTF-8",
        "XDG_STATE_HOME": HOME + "/state", "XDG_CONFIG_HOME": HOME + "/config", "NO_COLOR": "1"}
 passed = failed = 0
@@ -111,13 +111,13 @@ case("a Ctrl-R search that finds nothing, then Escape", lambda s: (s.send("\x12q
 
 def history(s):
     for i in range(300):
-        s.send("print(%d)\r" % i)
+        paste(s, "print(%d)\r" % i)
         if i % 50 == 0:
             s.read(0.2)
     s.read(1)
-    s.send("\x1b[A" * 400)
+    paste(s, "\x1b[A" * 400, 64)
     s.read(0.5)
-    s.send("\x1b[B" * 400)
+    paste(s, "\x1b[B" * 400, 64)
     s.read(0.3)
 
 

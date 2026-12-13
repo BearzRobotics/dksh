@@ -12,7 +12,7 @@ def check(name, cond, detail=""):
     print(("ok   " if cond else "FAIL ") + name + ("" if cond else f"  {detail!r}"))
     if not cond: failures.append(name)
 
-home = tempfile.mkdtemp()
+home = os.path.realpath(tempfile.mkdtemp())
 base = {"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",
         "XDG_DATA_HOME": home + "/d", "XDG_DATA_DIRS": home + "/nodata", "PATH": "/usr/bin:/bin", "TERM": "xterm-256color"}
 

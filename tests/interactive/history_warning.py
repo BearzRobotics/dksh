@@ -12,7 +12,7 @@ def check(name, cond, detail=""):
     if not cond: failures.append(name)
 
 def session(extra=None, broken=True):
-    home = tempfile.mkdtemp()
+    home = os.path.realpath(tempfile.mkdtemp())
     if broken:   # the history "file" is a folder: it can never be opened for writing
         os.makedirs(home + "/s/dksh/history")
     env = {"HOME": home, "DKSH_SYSCONFDIR": home + "/no-system-config", "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s",

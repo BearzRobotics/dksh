@@ -15,10 +15,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vterm import Terminal, QUERY
 
 DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
-HOME = tempfile.mkdtemp(prefix="dksh-term-")
+HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-term-"))
 ENV = {
     "PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",
-    "XDG_STATE_HOME": HOME + "/state", "DKSH_SYSCONFDIR": HOME + "/no-system-config", "XDG_CONFIG_HOME": HOME + "/config",
+    "PS1": "\\W > ", "XDG_STATE_HOME": HOME + "/state", "DKSH_SYSCONFDIR": HOME + "/no-system-config", "XDG_CONFIG_HOME": HOME + "/config",
 }
 # A PATH with no `less`: a long help page is then printed, not paged.
 NOBIN = HOME + "/nobin"
@@ -612,27 +612,37 @@ def payload(p):
 
 
 # Media. What the terminal takes away is made by dksh; a script's file stays.
+# macOS keeps a shared memory name to 31 characters, so there "sharedMemory" is an error (docs/PORTING.md).
+MAC = sys.platform == "darwin"
 t = start('''
 var a = term.image("${sys.scriptDir()}/dot.png", {medium: "file", start: 0, length: 10})
 var b = term.image("dot.png", {medium: "file"})
 var c = term.image(file.read("dot.png"), {medium: "tempFile"})
-var d = term.image(file.read("dot.png"), {medium: "sharedMemory"})
-print("sent\\n")
+''' + ("" if MAC else '''var d = term.image(file.read("dot.png"), {medium: "sharedMemory"})
+''') + '''print("sent\\n")
 ''')
 code = t.wait()
 media = [p for p in commands(t) if b"t=" in p]
 kinds = {keys(p)[b"t"]: payload(p) for p in media}
-check("file transfer names the file, absolute, with its slice", code == 0 and len(media) == 4
+check("file transfer names the file, absolute, with its slice", code == 0 and len(media) == (3 if MAC else 4)
       and payload(media[0]) == (HOME + "/dot.png").encode() and payload(media[1]) == (HOME + "/dot.png").encode()
       and keys(media[0]).get(b"S") == b"10", media or state(t))
 temp = kinds.get(b"t", b"").decode()
 shm = kinds.get(b"s", b"").decode()
 check("a temporary file is dksh's own, in /tmp, with the marker",
       temp.startswith("/tmp/tty-graphics-protocol-dksh-"), kinds)
-check("shared memory is dksh's own object", shm.startswith("/tty-graphics-protocol-dksh-"), kinds)
-check("what the terminal did not take is removed, and the script's file stays",
-      temp and shm and not os.path.exists(temp) and not os.path.exists("/dev/shm" + shm)
-      and os.path.exists(HOME + "/dot.png"), (temp, shm))
+if MAC:
+    t.close()
+    t = start('term.image(file.read("dot.png"), {medium: "sharedMemory"})')
+    code = t.wait()
+    check("shared memory is refused on macOS, and says why", code != 0 and "31 characters" in t.screen.text(), state(t))
+    check("what the terminal did not take is removed, and the script's file stays",
+          temp and not os.path.exists(temp) and os.path.exists(HOME + "/dot.png"), temp)
+else:
+    check("shared memory is dksh's own object", shm.startswith("/tty-graphics-protocol-dksh-"), kinds)
+    check("what the terminal did not take is removed, and the script's file stays",
+          temp and shm and not os.path.exists(temp) and not os.path.exists("/dev/shm" + shm)
+          and os.path.exists(HOME + "/dot.png"), (temp, shm))
 t.close()
 
 # Everything else a placement can say, and image numbers.

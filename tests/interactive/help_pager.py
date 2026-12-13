@@ -13,7 +13,7 @@ def check(name, cond, detail=""):
     print(("ok   " if cond else "FAIL ") + name + ("" if cond else f"  {detail!r}"))
     if not cond: failures.append(name)
 
-home = tempfile.mkdtemp()
+home = os.path.realpath(tempfile.mkdtemp())
 fake = home + "/fake"; os.mkdir(fake)
 log = home + "/less.log"
 with open(fake + "/less", "w") as f:

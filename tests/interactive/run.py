@@ -36,7 +36,7 @@ def run(s, keys, wait=0.7):
     s.clear(); s.send(keys); s.read(wait)
     return s.text()
 
-home = tempfile.mkdtemp()
+home = os.path.realpath(tempfile.mkdtemp())
 try:
     open(home + "/hello world.txt", "w").write("x")
     os.makedirs(home + "/subdir")
@@ -209,7 +209,7 @@ try:
     out = run(s, "echo hi\r")
     check("preexec receives the line before it runs", "PREEXEC[echo hi]\nhi\n" in out, out)
     out = run(s, "sleep 0.6\r", 1.4)
-    check("preexec + precmd can time a command", "took 0.6s" in out or "took 0.7s" in out, out)
+    check("preexec + precmd can time a command", re.search(r"took 0\.[6-9]s", out) is not None, out)
     out = run(s, "\r")
     check("an empty line does not run preexec", "PREEXEC" not in out, out)
     out = run(s, "if (true) {\rprint('multi')\r}\r")
@@ -639,7 +639,7 @@ try:
     check("a new history file is readable only by its owner", os.stat(hfile).st_mode & 0o77 == 0, oct(os.stat(hfile).st_mode))
 
     # completion: history once each, the list, arguments
-    ch = tempfile.mkdtemp()
+    ch = os.path.realpath(tempfile.mkdtemp())
     for n in ("alpha1", "alpha2"):
         open(ch + "/" + n, "w").write("")
     os.makedirs(ch + "/many"); os.makedirs(ch + "/bin"); os.makedirs(ch + "/.ssh")
