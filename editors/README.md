@@ -113,5 +113,5 @@ Any other client that can start a server on standard input and output works too:
 the command is `dksh --lsp`, the language id `dksh`, the files `*.dksh`.
 
 The server is tested by `tests/lsp.py` and the debugger by `tests/dap.py`. The extension was packaged and installed
-in VS Code, and its grammar checked with `vscode-textmate`; the Neovim and Helix
-settings have not been tried in those editors.
+in VS Code, and its grammar checked with `vscode-textmate`; the Neovim settings
+were tried in Neovim 0.11.6 (headless: filetype, server start, a diagnostic for a syntax error); the Helix settings have not been tried in Helix.
