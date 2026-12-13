@@ -4,6 +4,8 @@ driven through a pty with a small fake terminal.
 
     python3 tests/interactive/terminal.py ./zig-out/bin/dksh
 """
+import resource
+resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # SIGQUIT tests must not leave core files (258 MB on OpenBSD)
 import base64
 import re
 import os, shutil, signal, struct, subprocess, sys, tempfile, time

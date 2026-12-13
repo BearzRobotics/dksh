@@ -14,6 +14,8 @@ The golden tests have the same convention in a NAME.only file (tests/run_spec.sh
 
 Exit status: 0 when every suite that ran passed."""
 import os, platform, re, subprocess, sys, time
+import resource
+resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # SIGQUIT tests must not leave core files (258 MB on OpenBSD)
 
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(here)
