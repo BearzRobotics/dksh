@@ -1335,6 +1335,10 @@ What the editor can do:
   with no code moves to the next line that has some, and the editor is told. They
   can be changed while the script runs.
 - **Function breakpoints**: a function or `Class.method` name.
+- **Data breakpoints**: while the script is stopped, a variable of a call or of the file (in the
+  Variables panel, "Break when value changes") stops the script after the statement that changes it, as
+  `watch` does. A field of a map or an item of a list cannot be watched, and a watch ends with the
+  call that owns the variable.
 - **Exceptions**: "Uncaught errors", on by default, stops where an error that
   nothing catches ends the script, with its calls and variables as they were.
   *exceptionInfo* gives the error message and code.
@@ -1361,9 +1365,8 @@ Limits:
   statements. Setting breakpoints, `pause` and stopping work then; a program the
   script is waiting for (`sleep 100`) is not interrupted, and the stop comes when
   it returns.
-- Stopping when a variable changes (`watch`), displays and `until` are commands
-  of the terminal debugger; the editor's watch list is evaluated at each stop
-  instead.
+- Displays and `until` are commands of the terminal debugger; the editor's watch list is
+  evaluated at each stop instead.
 - It starts a script; it cannot attach to one that is running.
 - A breakpoint in a file the script has not read yet (an imported file) is
   accepted at once and confirmed when the file is read; if it has no code at or

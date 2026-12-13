@@ -677,7 +677,7 @@ fn capabilities() *Map {
     m.put("supportsTerminateRequest", flag(true));
     m.put("supportsExceptionInfoRequest", flag(true));
     m.put("supportsRestartRequest", flag(false));
-    m.put("supportsDataBreakpoints", flag(false));
+    m.put("supportsDataBreakpoints", flag(true));
     m.put("supportsStepBack", flag(false));
     m.put("supportsHitConditionalBreakpoints", flag(false));
     const filters = Value.newArray();
@@ -938,6 +938,98 @@ fn variablesBody(d: *Debugger, ip: *Interp, view: *View, req: Value) ?*Map {
     return body;
 }
 
+// ------------------------------------------------------------ data breakpoints
+
+/// What the editor asked to watch: the id it was given, and the watch that makes it so.
+const DataWatch = struct { id: []const u8, b: *debug.Breakpoint };
+var data_watches: std.ArrayList(DataWatch) = .empty;
+
+/// `dataBreakpointInfo`: can this variable be watched? Only a variable of a call or of the file can,
+/// not a field of a map or an item of a list (a watch looks at one name).
+fn dataInfoBody(d: *Debugger, ip: *Interp, view: *View, req: Value) *Map {
+    _ = d;
+    const args = field(req, "arguments") orelse Value.null_;
+    const name = textField(args, "name") orelse "";
+    const id = intField(args, "variablesReference") orelse 0;
+    const body = Value.newMap();
+    body.put("accessTypes", blk: {
+        const a = Value.newArray();
+        push(a, str("write"));
+        break :blk .{ .array = a };
+    });
+    body.put("canPersist", flag(false));
+    body.put("dataId", .null_);
+    if (id < 1 or id > refs.items.len) {
+        body.put("description", str("Only a variable can be watched."));
+        return body;
+    }
+    const r = refs.items[@intCast(id - 1)];
+    if (r.kind == .children) {
+        body.put("description", str("Only a variable can be watched, not a field or an item of one."));
+        return body;
+    }
+    const k: usize = if (r.kind == .globals) 0 else r.frame;
+    var scope: ?*value.Env = debug.Debugger.levelOf(view, k).env orelse ip.globals;
+    while (scope) |sc| : (scope = sc.parent) {
+        if (sc.local(name) != null) break;
+    }
+    if (scope == null) {
+        body.put("description", str("There is no such variable here."));
+        return body;
+    }
+    body.put("dataId", str(mem.print("{d}:{s}", .{ k, name })));
+    body.put("description", str(mem.print("{s} changes", .{name})));
+    return body;
+}
+
+/// `setDataBreakpoints`: the whole list, as for lines. A watch that is already there stays.
+fn setDataBody(d: *Debugger, ip: *Interp, view: *View, req: Value) *Map {
+    const args = field(req, "arguments") orelse Value.null_;
+    const answers = Value.newArray();
+    var keep: std.ArrayList(DataWatch) = .empty;
+    for (listField(args, "breakpoints")) |spec| {
+        const id = textField(spec, "dataId") orelse continue;
+        const m = Value.newMap();
+        var found: ?DataWatch = null;
+        for (data_watches.items) |w| {
+            if (!std.mem.eql(u8, w.id, id)) continue;
+            for (d.breakpoints.items) |x| if (x == w.b) {
+                found = w;
+                break;
+            };
+        }
+        if (found == null) {
+            const colon = std.mem.indexOfScalar(u8, id, ':');
+            const k = if (colon) |c| std.fmt.parseInt(usize, id[0..c], 10) catch null else null;
+            if (k != null and k.? <= view.frames.len) {
+                switch (d.watchIn(ip, view, k.?, id[colon.? + 1 ..])) {
+                    .ok => |b| found = .{ .id = mem.dupe(id), .b = b },
+                    else => {},
+                }
+            }
+        }
+        if (found) |w| {
+            keep.append(mem.gpa, w) catch @panic("out of memory");
+            m.put("verified", flag(true));
+        } else {
+            m.put("verified", flag(false));
+            m.put("message", str("That variable is not there any more."));
+        }
+        push(answers, .{ .map = m });
+    }
+    for (data_watches.items) |w| {
+        var listed = false;
+        for (keep.items) |k| if (k.b == w.b) {
+            listed = true;
+        };
+        if (!listed) d.remove(w.b);
+    }
+    data_watches = keep;
+    const body = Value.newMap();
+    body.put("breakpoints", .{ .array = answers });
+    return body;
+}
+
 // ------------------------------------------------------------------ requests while stopped
 
 const Flow = enum { stay, go };
@@ -1179,6 +1271,10 @@ fn handleStopped(d: *Debugger, ip: *Interp, view: *View, req: Value) Flow {
         setBreakpoints(req);
     } else if (is(command, "setFunctionBreakpoints")) {
         setFunctionBreakpoints(req);
+    } else if (is(command, "dataBreakpointInfo")) {
+        respond(req, dataInfoBody(d, ip, view, req));
+    } else if (is(command, "setDataBreakpoints")) {
+        respond(req, setDataBody(d, ip, view, req));
     } else if (is(command, "setExceptionBreakpoints")) {
         setExceptionBreakpoints(req);
     } else if (is(command, "configurationDone")) {
@@ -1231,7 +1327,7 @@ fn stopReason(d: *Debugger, why: ?debug.Why) struct { reason: []const u8, text: 
         .call => .{ .reason = "breakpoint", .text = "debug.breakpoint() in the script" },
         .interrupt => .{ .reason = "pause", .text = "" },
         .failed => .{ .reason = "exception", .text = d.dump_error },
-        .watch => .{ .reason = "breakpoint", .text = d.stop_note },
+        .watch => .{ .reason = "data breakpoint", .text = d.stop_note },
     };
 }
 
@@ -1308,7 +1404,7 @@ fn handleRunning(d: *Debugger, req: Value) void {
     } else if (is(command, "terminate")) {
         respond(req, null);
         leave(1, true);
-    } else if (is(command, "stackTrace") or is(command, "scopes") or is(command, "variables") or is(command, "evaluate") or is(command, "setVariable") or is(command, "next") or is(command, "stepIn") or is(command, "stepOut")) {
+    } else if (is(command, "stackTrace") or is(command, "scopes") or is(command, "variables") or is(command, "evaluate") or is(command, "setVariable") or is(command, "dataBreakpointInfo") or is(command, "setDataBreakpoints") or is(command, "next") or is(command, "stepIn") or is(command, "stepOut")) {
         fail(req, mem.print("The script is running, so {s} has nothing to look at. Wait for it to stop, or pause it first", .{command}));
     } else {
         fail(req, mem.print("dksh's debug adapter does not do the {s} request", .{command}));

@@ -460,6 +460,60 @@ check("a sourceReference that was never given", r and r["success"] is False, r)
 c.call("terminate", {})
 c.close()
 
+# ---- data breakpoints: watch a variable, stop when it changes
+DATA = """\
+var count = 0
+var box = {n: 1}
+fn bump(by) {
+    var local = 0
+    local += by
+    count += by
+    return local
+}
+bump(1)
+bump(2)
+print("done ${count}\\n")
+"""
+c, path = session(DATA, breakpoints={"s": [{"line": 5}]})
+st = c.event("stopped")
+r = c.call("scopes", {"frameId": c.call("stackTrace", {"threadId": 1})["body"]["stackFrames"][0]["id"]})
+scopes = r["body"]["scopes"]
+loc = scopes[0]["variablesReference"]
+glob = scopes[1]["variablesReference"]
+r = c.call("dataBreakpointInfo", {"variablesReference": glob, "name": "count"})
+check("a global can be watched", r and r["success"] and r["body"]["dataId"] and "write" in r["body"]["accessTypes"], r)
+gid = r["body"]["dataId"]
+r = c.call("dataBreakpointInfo", {"variablesReference": glob, "name": "nothing"})
+check("a name that is not there has no dataId", r and r["success"] and r["body"]["dataId"] is None, r)
+r = c.call("variables", {"variablesReference": glob})
+boxref = [v for v in r["body"]["variables"] if v["name"] == "box"][0]["variablesReference"]
+r = c.call("dataBreakpointInfo", {"variablesReference": boxref, "name": "n"})
+check("a field of a map cannot be watched", r and r["success"] and r["body"]["dataId"] is None, r)
+r = c.call("dataBreakpointInfo", {"variablesReference": loc, "name": "local"})
+lid = r["body"]["dataId"]
+r = c.call("setDataBreakpoints", {"breakpoints": [{"dataId": gid}, {"dataId": lid}]})
+check("setDataBreakpoints verifies both", r and r["success"] and [b["verified"] for b in r["body"]["breakpoints"]] == [True, True], r)
+c.call("continue", {"threadId": 1})
+st = c.event("stopped")
+check("a watched local stops when it changes, as a data breakpoint", st and st["body"]["reason"] == "data breakpoint", st)
+frames = c.call("stackTrace", {"threadId": 1})["body"]["stackFrames"]
+check("the stop is on the line after the change", frames[0]["line"] == 6, frames[0])
+r = c.call("setDataBreakpoints", {"breakpoints": [{"dataId": gid}]})
+check("a list without the local drops it and keeps the global", r and [b["verified"] for b in r["body"]["breakpoints"]] == [True], r)
+c.call("continue", {"threadId": 1})
+st = c.event("stopped")
+frames = c.call("stackTrace", {"threadId": 1})["body"]["stackFrames"]
+check("the global stops the script when bump changes it", st and st["body"]["reason"] == "data breakpoint" and frames[0]["line"] == 7, [st, frames[0]])
+r = c.call("setDataBreakpoints", {"breakpoints": []})
+check("an empty list clears them", r and r["success"] and r["body"]["breakpoints"] == [], r)
+c.call("continue", {"threadId": 1})
+st = c.event("stopped")
+check("only the line breakpoint stops it now", st and st["body"]["reason"] == "breakpoint", st)
+c.call("continue", {"threadId": 1})
+ev = c.event("terminated")
+check("then the script runs to the end", ev is not None, None)
+c.close()
+
 # ---- the option checks
 r = subprocess.run([dksh, "--dap", "script.dksh"], capture_output=True, text=True, timeout=20)
 check("--dap with a script is refused with a reason", r.returncode == 2 and "launch request" in r.stderr, r)

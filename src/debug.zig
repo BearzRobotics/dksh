@@ -1180,45 +1180,55 @@ pub const Debugger = struct {
         return .{ .ok = v };
     }
 
-    /// `watch NAME`.
-    fn addWatch(d: *Debugger, ip: *Interp, view: *const View, rest: []const u8) void {
-        if (rest.len == 0) {
-            out("watch takes the name of a variable, such as: watch sum\n", .{});
-            return;
+    pub const Watched = union(enum) { ok: *Breakpoint, empty, expression, missing };
+
+    /// A watch on the variable `name` as frame `k` of `view` sees it. Says nothing; the callers do.
+    pub fn watchIn(d: *Debugger, ip: *Interp, view: *View, k: usize, name: []const u8) Watched {
+        if (name.len == 0) return .empty;
+        for (name) |c| {
+            if (!(std.ascii.isAlphanumeric(c) or c == '_')) return .expression;
         }
-        for (rest) |c| {
-            if (!(std.ascii.isAlphanumeric(c) or c == '_')) {
-                out("watch takes the name of a variable, not an expression: ", .{});
-                clean(rest);
-                out("\nTo stop when an expression becomes true, use b WHERE if CONDITION.\n", .{});
-                return;
-            }
-        }
+        const was = view.selected;
+        view.selected = k;
+        defer view.selected = was;
         const env = envOf(ip, view);
         var scope: ?*Env = env;
         while (scope) |sc| : (scope = sc.parent) {
-            if (sc.local(rest) != null) break;
+            if (sc.local(name) != null) break;
         }
-        const holder = scope orelse {
-            out("There is no variable called {s} here: info locals lists the ones this call has. watch needs one that exists already.\n", .{rest});
-            return;
-        };
+        const holder = scope orelse return .missing;
         const file_level = holder == ip.globals or holder.parent == ip.base;
         const depth: usize = if (file_level) 0 else view.frames.len - view.selected;
         var buf: std.ArrayList(u8) = .empty;
-        describe(&buf, holder.local(rest).?.value, 0);
+        describe(&buf, holder.local(name).?.value, 0);
         const w = mem.gpa.create(Watch) catch @panic("out of memory");
-        w.* = .{ .name = mem.dupe(rest), .env = holder, .depth = depth, .call = callAt(view.frames, depth), .value = buf.items };
+        w.* = .{ .name = mem.dupe(name), .env = holder, .depth = depth, .call = callAt(view.frames, depth), .value = buf.items };
         const b = mem.gpa.create(Breakpoint) catch @panic("out of memory");
-        b.* = .{ .number = d.next_number, .spec = mem.print("watch {s}", .{rest}), .watch = w };
+        b.* = .{ .number = d.next_number, .spec = mem.print("watch {s}", .{name}), .watch = w };
         d.next_number += 1;
         d.watches += 1;
         d.breakpoints.append(mem.gpa, b) catch @panic("out of memory");
-        if (json_mode) {
-            d.replied = true;
-            return event(breakpointValue(b, "watchpoint"));
+        return .{ .ok = b };
+    }
+
+    /// `watch NAME`.
+    fn addWatch(d: *Debugger, ip: *Interp, view: *View, rest: []const u8) void {
+        switch (d.watchIn(ip, view, view.selected, rest)) {
+            .empty => out("watch takes the name of a variable, such as: watch sum\n", .{}),
+            .expression => {
+                out("watch takes the name of a variable, not an expression: ", .{});
+                clean(rest);
+                out("\nTo stop when an expression becomes true, use b WHERE if CONDITION.\n", .{});
+            },
+            .missing => out("There is no variable called {s} here: info locals lists the ones this call has. watch needs one that exists already.\n", .{rest}),
+            .ok => |b| {
+                if (json_mode) {
+                    d.replied = true;
+                    return event(breakpointValue(b, "watchpoint"));
+                }
+                out("Watchpoint {d}: {s}\n", .{ b.number, b.watch.?.name });
+            },
         }
-        out("Watchpoint {d}: {s}\n", .{ b.number, w.name });
     }
 
     fn addDisplay(d: *Debugger, ip: *Interp, view: *const View, rest: []const u8) void {

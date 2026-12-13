@@ -75,7 +75,7 @@ audit before it would be done twice.
 
 One cycle for what was left of the tools; each item is independent.
 
-- **Debugger:** stopping inside `$( )`; pipelines and `&` jobs under DAP; data breakpoints in editors.
+- **Debugger:** stopping inside `$( )`; pipelines and `&` jobs under DAP; (done: data breakpoints in editors).
 - **Job control:** (done: a stopped pipeline is listed whole) Ctrl-Z inside a function stops one
   command and the function goes on.
 - **`ffi`:** (done: the hardening list is implemented and every case is in `tests/ffi_safety.sh`: crash, stale handles after close and restart, protocol check, a stand-in helper that misbehaves; nothing is open.)
