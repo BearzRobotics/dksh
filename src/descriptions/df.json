@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "df",
+  "identify": ["usage: df [-b"],
+  "json_args": ["--libxo", "json"],
+  "records_key": "storage-system-information.filesystem",
+  "columns": ["name", "total-blocks", "used-blocks", "available-blocks", "used-percent", "mounted-on"],
+  "no_json_options": ["-P"],
+  "value_options": ["-t"],
+  "table_options": ["-a", "-i", "-l", "-n", "-T", "-t="]
+}

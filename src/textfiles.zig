@@ -243,8 +243,15 @@ fn tableOptions(ip: *Interp, args: []const Value, span: Span) Error!TableOptions
         } else if (std.mem.eql(u8, k, "types")) {
             if (v != .bool_) return ip.raise(span, "the option types is true or false, got {s}", .{v.typeName()});
             o.types = v.bool_;
+        } else if (std.mem.eql(u8, k, "comment")) {
+            const c = try needStr(ip, v, span, "the option comment");
+            if (c.len == 0) return ip.raise(span, "the option comment is the text that starts a comment, such as \"#\"", .{});
+            o.base.comment = c;
+        } else if (std.mem.eql(u8, k, "quotes")) {
+            if (v != .bool_) return ip.raise(span, "the option quotes is true or false, got {s}", .{v.typeName()});
+            o.base.quotes = v.bool_;
         } else {
-            return ip.raise(span, "table has no option \"{s}\"; the options are columns, skip, separator, fixed, header and types", .{k});
+            return ip.raise(span, "table has no option \"{s}\"; the options are columns, skip, separator, fixed, header, types, comment and quotes", .{k});
         }
     }
     return o;

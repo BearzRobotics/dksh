@@ -675,15 +675,22 @@ pub fn right(n: usize) []const u8 {
     return relative(n, .cuf, "\x1b[C", 'C');
 }
 
+/// Terminals that cannot be drawn on, with or without a database (ncurses' own
+/// `unknown` has no cursor addressing either).
+fn noScreen() bool {
+    const name = source.envText("TERM");
+    return std.mem.eql(u8, name, "dumb") or std.mem.eql(u8, name, "unknown");
+}
+
 /// Whether the cursor can be put anywhere (a screen can be drawn).
 pub fn canAddress() bool {
-    const e = entry() orelse return !std.mem.eql(u8, source.envText("TERM"), "dumb");
+    const e = entry() orelse return !noScreen();
     return e.get(.cup).len > 0;
 }
 
 /// Whether a line can be edited in place.
 pub fn canEdit() bool {
-    const e = entry() orelse return !std.mem.eql(u8, source.envText("TERM"), "dumb");
+    const e = entry() orelse return !noScreen();
     return (e.get(.cuu1).len > 0 or e.get(.cuu).len > 0) and (e.get(.ed).len > 0 or e.get(.el).len > 0);
 }
 

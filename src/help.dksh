@@ -4,13 +4,15 @@
 # styled}: the text plain, and with colors) and the name to start at.
 #
 # The list is grouped under headings, one for each category; a heading is a
-# topic too, and shows the category's page. In the list, [ and ] go to the
-# previous and the next category, and / searches the topics. In the page, the keys of `less` scroll
-# it, / and ? search it, and n and N go to the next and the previous match.
-# In a search line every character is text; Enter searches, and Esc, Ctrl-G or
-# Ctrl-C cancel it and stay in the help. Outside it, q and Esc leave. With a
-# mouse: the wheel scrolls the pane it is over, a click shows a topic or a
-# heading, a double click reads it.
+# topic too, and shows the category's page. Above the list is a search box: while
+# the list has the focus, what is typed goes into it and the list narrows at
+# once (every word must be in the name or the text; Backspace, Ctrl-W and Ctrl-U
+# take it back). Up and Down choose; Enter or Right reads the page; Esc clears
+# the box, and leaves when it is empty. With the box empty, [ and ] go to the
+# previous and the next category. In the page, the keys of `less` scroll it,
+# / and ? search it, n and N go to the next and the previous match, and q and
+# Esc leave. With a mouse: the wheel scrolls the pane it is over, a click shows
+# a topic or a heading, a double click reads it, a click on the box types in it.
 
 # The topics under their headings, a heading only where something is under it.
 # Every topic gets the "label" it is shown by.
@@ -27,17 +29,33 @@ fn arrange(headings, items) {
 	return rows
 }
 
-# The topics that hold the query, under their headings: those with it in the
-# name first, then those with it in the text.
+# Whether every word is in `hay` (already lower case).
+fn hasAll(hay, words) {
+	for (w in words) {
+		if (!(w in hay)) { return false }
+	}
+	return true
+}
+
+# The topics that hold every word of the query, under their headings: those
+# with the words in the name first, then those with them in the text.
 fn matching(topics, query) {
 	var headings = where(topics, t => t.heading)
 	var items = where(topics, t => !t.heading)
-	if (query == "") { return arrange(headings, items) }
-	var q = lower(query)
-	var byName = where(items, t => q in lower(t.name))
-	var byText = where(items, t => !(q in lower(t.name)) && (q in lower(t.text)))
+	var words = where(split(lower(query), " "), w => w != "")
+	if (len(words) == 0) { return arrange(headings, items) }
+	var byName = where(items, t => hasAll(lower(t.name), words))
+	var byText = where(items, t => !hasAll(lower(t.name), words) && hasAll(lower(t.name) + " " + lower(t.text), words))
 	for (t in byText) { push(byName, t) }
 	return arrange(headings, byName)
+}
+
+# The query without its last word (Ctrl-W), or without its last character.
+fn dropWord(q) {
+	var n = len(q)
+	while (n > 0 && slice(q, n - 1, n) == " ") { n = n - 1 }
+	while (n > 0 && slice(q, n - 1, n) != " ") { n = n - 1 }
+	return slice(q, 0, n)
 }
 
 # The row of the next heading after row `from`, or the last row; or, going
@@ -88,6 +106,10 @@ fn position(page, top) {
 	return "${top + 1}-${last}/${page.lines} ${share}   "
 }
 
+# Keys that are named, not typed. Anything else of more than one character is text.
+const KEYNAMES = ["up", "down", "left", "right", "enter", "escape", "tab", "backspace", "delete", "insert", "home", "end", "pageup", "pagedown", "resize", "mouse",
+	"f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"]
+
 fn browse(topics, start) {
 	var query = ""
 	var shown = matching(topics, "")
@@ -105,6 +127,7 @@ fn browse(topics, start) {
 	var page = {scroll: 0, lines: 0, rows: 0, line: 0, hits: [], matches: 0}
 	# where the list and the page are, for the mouse
 	var listRect = null
+	var boxRect = null
 	var pageRect = null
 	var clicks = ui.clicks()
 
@@ -116,16 +139,22 @@ fn browse(topics, start) {
 		if (full || redraw) {
 			term.clear()
 			ui.label({width: size.columns, text: "dksh help", align: "center", reverse: true})
-			ui.box({y: 1, width: side, height: height, title: query == "" ? "Topics" : "Search: ${query}"})
+			ui.box({y: 1, width: side, height: height, title: "Topics"})
 			ui.box({x: side, y: 1, width: size.columns - side, height: height})
 			redraw = false
 		}
-		listRect = {x: 1, y: 2, width: side - 2, height: height - 2}
+		# The search box is the first row inside the left frame.
+		var shownQuery = query
+		var room = side - 6
+		if (len(shownQuery) > room) { shownQuery = slice(shownQuery, len(shownQuery) - room, len(shownQuery)) }
+		ui.label({x: 1, y: 2, width: side - 2, text: "> ${shownQuery}${inText ? "" : "_"}", reverse: !inText})
+		boxRect = {x: 1, y: 2, width: side - 2, height: 1}
+		listRect = {x: 1, y: 3, width: side - 2, height: height - 3}
 		pageRect = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2}
-		var list = ui.list({x: 1, y: 2, width: side - 2, height: height - 2,
+		var list = ui.list({x: 1, y: 3, width: side - 2, height: height - 3,
 			items: names, selected: at, scroll: listTop, focused: !inText})
 		listTop = list.scroll
-		var body = len(shown) > 0 ? shown[at].styled : "Nothing matches. Press / to search again."
+		var body = len(shown) > 0 ? shown[at].styled : "Nothing matches. Backspace widens the search."
 		var settings = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2,
 			text: body, styled: true, find: pattern, scroll: textTop}
 		# After a resize the lines wrap differently: keep the same text on top.
@@ -153,7 +182,7 @@ fn browse(topics, start) {
 			}
 		}
 
-		var hint = "Up/Down choose   [ ] category   Enter read   / search   q/Esc quit"
+		var hint = "Type to search   Up/Down choose   Enter read   Esc clear/quit"
 		if (inText) {
 			hint = "${position(page, textTop)}j/k line  space/b page  / ? search  n/N next  q/Esc quit"
 		}
@@ -164,26 +193,48 @@ fn browse(topics, start) {
 		notice = ""
 	}
 
+	# Changing the query narrows the list at once.
+	fn requery(text) {
+		query = text
+		shown = matching(topics, query)
+		names = map(shown, t => t.label)
+		at = 0
+		listTop = 0
+		textTop = 0
+	}
+
 	fn key(key) {
-		if (key == "q" || key == "escape") { return "quit" }
+		if (inText && (key == "q" || key == "escape")) { return "quit" }
+		if (!inText) {
+			# The box has the focus: what is typed goes into it.
+			if (key == "escape" || key == "ctrl-g") {
+				if (query == "") { return "quit" }
+				requery("")
+				return null
+			}
+			if (key == "backspace") {
+				if (query != "") { requery(slice(query, 0, len(query) - 1)) }
+				return null
+			}
+			if (key == "ctrl-u") {
+				requery("")
+				return null
+			}
+			if (key == "ctrl-w") {
+				requery(dropWord(query))
+				return null
+			}
+			var jumps = query == "" && (key == "[" || key == "]")
+			if (len(key) >= 1 && !jumps && !(key in KEYNAMES) && !startsWith(key, "ctrl-") && !startsWith(key, "alt-") && !startsWith(key, "shift-") && key != "tab") {
+				requery(query + key)
+				return null
+			}
+		}
 		if (key == "tab" || key == "shift-tab") { inText = !inText }
 		if (key == "enter" || key == "right") { inText = true }
 		if (key == "left") { inText = false }
-
-		if (key == "/" && !inText) {
-			var asked = ui.input("Search topics (Esc cancels)", {value: query, ctrlC: true})
-			if (asked != null) {
-				query = asked
-				shown = matching(topics, query)
-				names = map(shown, t => t.label)
-				at = 0
-				listTop = 0
-				textTop = 0
-				inText = false
-			}
-			redraw = true
-			return null
-		}
+		if (key == "ctrl-n") { key = "down" }
+		if (key == "ctrl-p") { key = "up" }
 
 		if (inText && (key == "/" || key == "?")) {
 			var asked = ui.input(key == "/" ? "Search page (Esc cancels)" : "Search page backwards (Esc cancels)", {value: pattern, ctrlC: true})
@@ -212,10 +263,10 @@ fn browse(topics, start) {
 		var height = term.size().rows - 2
 		var far = math.max(1, height - 3)
 		var half = math.max(1, math.floor(far / 2))
-		if (key == "up" || key == "k") { step = -1 }
-		if (key == "down" || key == "j") { step = 1 }
-		if (key == "pageup" || key == "b" || key == "ctrl-b") { step = -far }
-		if (key == "pagedown" || key == " " || key == "f" || key == "ctrl-f") { step = far }
+		if (key == "up" || (inText && key == "k")) { step = -1 }
+		if (key == "down" || (inText && key == "j")) { step = 1 }
+		if (key == "pageup" || key == "ctrl-b" || (inText && key == "b")) { step = -far }
+		if (key == "pagedown" || key == "ctrl-f" || (inText && (key == " " || key == "f"))) { step = far }
 		if (!inText && (key == "[" || key == "]") && len(shown) > 0) {
 			at = headingFrom(shown, at, key == "]")
 			textTop = 0
@@ -223,8 +274,8 @@ fn browse(topics, start) {
 		}
 		if (inText && key == "u") { step = -half }
 		if (inText && key == "d") { step = half }
-		if (key == "home" || key == "g") { step = -1000000 }
-		if (key == "end" || key == "G") { step = 1000000 }
+		if (key == "home" || (inText && key == "g")) { step = -1000000 }
+		if (key == "end" || (inText && key == "G")) { step = 1000000 }
 		if (step == 0) { return null }
 		if (inText) {
 			textTop = math.max(0, textTop + step)
@@ -252,6 +303,10 @@ fn browse(topics, start) {
 		}
 		if (event.action != "press" || event.button != "left") { return null }
 		var count = clicks.feed(event)
+		if (ui.hit(boxRect, event.x, event.y)) {
+			inText = false
+			return null
+		}
 		var row = ui.rowAt(listRect, listTop, event.x, event.y)
 		if (row != null && row < len(shown)) {
 			if (at != row) { textTop = 0 }

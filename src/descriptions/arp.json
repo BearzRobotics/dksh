@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "arp",
+  "identify": ["usage: arp [-n]"],
+  "json_args": ["--libxo", "json"],
+  "records_key": "arp.arp-cache",
+  "columns": ["hostname", "ip-address", "mac-address", "interface", "type", "expires"],
+  "only_options": ["-a", "-n"],
+  "prompt": false
+}

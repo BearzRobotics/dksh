@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "command": "jls",
+  "identify": ["jls [-dhNnqv]"],
+  "json_args": ["--libxo", "json"],
+  "records_key": "jail-information.jail",
+  "value_options": ["-j"],
+  "prompt": false
+}

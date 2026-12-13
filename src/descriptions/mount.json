@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "command": "mount",
+  "identify": ["usage: mount [-adflpruvw]"],
+  "json_args": ["--libxo", "json"],
+  "records_key": "mount.mounted",
+  "columns": ["special", "node", "fstype", "opts"],
+  "only_options": ["-p", "-v", "-t"],
+  "value_options": ["-t"],
+  "prompt": false
+}

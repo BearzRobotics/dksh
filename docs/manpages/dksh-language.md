@@ -1342,6 +1342,7 @@ shown as one record.
 | `hostnamectl`, `resolvectl`, `udevadm info`, `systemd-analyze plot`, `networkctl`*, `bootctl list`*, `coredumpctl`* | status and lists | no |
 | `bridge`, `tc`, `nstat`, `rdma`, `devlink`, `dcb`* | listing | `bridge fdb` and `tc qdisc` |
 | `pip list`, `pip3 list` | installed packages | yes |
+| FreeBSD: `df`, `ps`, `mount`, `sockstat`, `arp -a`, `jls` (through their `--libxo json`) | listing | `df` only |
 | `npm ls`/`outdated`, `cargo metadata`, `ffprobe`, `gh` (`pr`, `issue`, `release`, `repo`, `run` `list`) | one record or a list | no |
 | `sensors`, `ethtool DEVICE`, `iostat`, `mpstat` | readings | no |
 | `lvs`*, `pvs`*, `vgs`*, `btrfs device stats`*, `lshw`*, `nft list`*, `smartctl`*, `nvme list`*, `podman`*, `kubectl get`* | listing | no |
@@ -2709,6 +2710,8 @@ cell that a short line has no room for is `""`.
 | `fixed: true` | cut every line where a header word starts, for left-aligned columns whose values hold spaces |
 | `types: true` | turn whole numbers and decimals into numbers (`"007"` and `"49%"` stay strings) |
 | `header: bool` | whether the first line is a header |
+| `comment: "#"` | text that starts a comment, at the start of a line or after white space (`/etc/hosts`, `/etc/ttys`, `sshd_config`); the line is cut there |
+| `quotes: true` | a word in double quotes is one column, the quotes removed (`/etc/ttys`) |
 
 An option that does not exist is an error, and `fixed` cannot be combined with `separator`.
 

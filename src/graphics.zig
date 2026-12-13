@@ -185,13 +185,34 @@ fn makeFile(ip: *Interp, name: []const u8, directory: []const u8, data: []const 
         std.mem.readInt(u64, &random, .little),
     })) catch @panic("out of memory");
     const fd: i32 = if (posix_shm) blk: {
-        const flags: c_int = @bitCast(std.c.O{ .ACCMODE = .WRONLY, .CREAT = true, .EXCL = true });
+        const flags: c_int = @bitCast(std.c.O{ .ACCMODE = .RDWR, .CREAT = true, .EXCL = true });
         const r = std.c.shm_open(path.ptr, flags, @as(c_uint, 0o600));
         if (r < 0) return ip.raise(span, "{s}: cannot make a shared memory object", .{name});
         break :blk r;
     } else sys.open(mem.gpa, path, .{ .ACCMODE = .WRONLY, .CREAT = true, .EXCL = true, .NOFOLLOW = true, .CLOEXEC = true }, 0o600) catch
         return ip.raise(span, "{s}: cannot make a file in {s}", .{ name, directory });
     defer sys.close(fd);
+    if (posix_shm and data.len > 0) {
+        // A POSIX shared memory object is sized and then filled through a mapping; FreeBSD has no write on it.
+        const fail = struct {
+            fn at(p_: [:0]const u8) void {
+                _ = std.c.shm_unlink(p_.ptr);
+            }
+        };
+        if (std.c.ftruncate(fd, @intCast(data.len)) != 0) {
+            fail.at(path);
+            return ip.raise(span, "{s}: cannot size the shared memory object", .{name});
+        }
+        const map = std.c.mmap(null, data.len, .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, fd, 0);
+        if (map == std.c.MAP_FAILED) {
+            fail.at(path);
+            return ip.raise(span, "{s}: cannot map the shared memory object", .{name});
+        }
+        const bytes: [*]u8 = @ptrCast(map);
+        @memcpy(bytes[0..data.len], data);
+        _ = std.c.munmap(@ptrCast(@alignCast(map)), data.len);
+        return path;
+    }
     var rest = data;
     while (rest.len > 0) {
         const rc = linux.write(fd, rest.ptr, rest.len);

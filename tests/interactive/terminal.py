@@ -1462,17 +1462,20 @@ last = t.raw.rsplit(b"\x1b[J", 1)[-1]
 check("no argument is colored as a missing command", b"\x1b[31m" not in last and b'"a"' in last, last)
 t.close()
 
-t = prompt_on("linux", {"DKSH_COLORS": "command=38;5;226"})
-t.send("echo")
-t.settle()
-check("linux prompt uses eight colors", b"\x1b[33mecho" in t.raw and b"38;5" not in t.raw, t.raw[-500:])
-t.close()
-t = prompt_on("vt100")
-run(t, "echo plain-vt", "plain-vt")
-t.send("echo")
-t.settle()
-check("vt100 prompt uses no colors", b"[32m" not in t.raw and b"[90m" not in t.raw and "plain-vt" in t.screen.text(), t.raw[-500:])
-t.close()
+if HAS_TERMINFO:
+    t = prompt_on("linux", {"DKSH_COLORS": "command=38;5;226"})
+    t.send("echo")
+    t.settle()
+    check("linux prompt uses eight colors", b"\x1b[33mecho" in t.raw and b"38;5" not in t.raw, t.raw[-500:])
+    t.close()
+    t = prompt_on("vt100")
+    run(t, "echo plain-vt", "plain-vt")
+    t.send("echo")
+    t.settle()
+    check("vt100 prompt uses no colors", b"[32m" not in t.raw and b"[90m" not in t.raw and "plain-vt" in t.screen.text(), t.raw[-500:])
+    t.close()
+else:
+    skip("linux and vt100 prompt colors", "no terminfo database on this system")
 
 shutil.rmtree(HOME, ignore_errors=True)
 for name in failures:

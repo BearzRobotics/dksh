@@ -19,6 +19,10 @@ pub const Options = struct {
     skip: usize = 0,
     separator: ?u8 = null,
     fixed: bool = false,
+    /// Text that starts a comment: at the start of a line, or after white space. null: none.
+    comment: ?[]const u8 = null,
+    /// A word in double quotes is one column, the quotes removed.
+    quotes: bool = false,
 };
 
 pub const Table = struct {
@@ -34,7 +38,7 @@ fn blank(c: u8) bool {
 
 /// Up to `max` white-space separated fields of `line`; the last one takes the
 /// rest of the line. `max == 0` means no limit.
-fn words(gpa: std.mem.Allocator, line: []const u8, max: usize) []const []const u8 {
+fn words(gpa: std.mem.Allocator, line: []const u8, max: usize, quotes: bool) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     var i: usize = 0;
     while (true) {
@@ -43,6 +47,15 @@ fn words(gpa: std.mem.Allocator, line: []const u8, max: usize) []const []const u
         if (max != 0 and out.items.len + 1 == max) {
             out.append(gpa, std.mem.trimEnd(u8, line[i..], " \t")) catch @panic("out of memory");
             break;
+        }
+        if (quotes and line[i] == '"') {
+            // up to the closing quote (a backslash keeps the next character); unclosed: to the end
+            const start = i + 1;
+            i = start;
+            while (i < line.len and line[i] != '"') i += if (line[i] == '\\' and i + 1 < line.len) 2 else 1;
+            out.append(gpa, line[start..@min(i, line.len)]) catch @panic("out of memory");
+            if (i < line.len) i += 1;
+            continue;
         }
         const start = i;
         while (i < line.len and !blank(line[i])) i += 1;
@@ -95,7 +108,17 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8, o: Options, failure: *Fai
     while (it.next()) |raw| {
         seen += 1;
         if (seen <= o.skip) continue;
-        const line = std.mem.trimEnd(u8, raw, "\r");
+        var line = std.mem.trimEnd(u8, raw, "\r");
+        if (o.comment) |c| if (c.len > 0) {
+            var at: usize = 0;
+            while (std.mem.indexOfPos(u8, line, at, c)) |hit| {
+                if (hit == 0 or blank(line[hit - 1])) {
+                    line = std.mem.trimEnd(u8, line[0..hit], " \t");
+                    break;
+                }
+                at = hit + 1;
+            }
+        };
         if (std.mem.trim(u8, line, " \t").len == 0) continue;
         lines.append(gpa, line) catch @panic("out of memory");
     }
@@ -120,7 +143,7 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8, o: Options, failure: *Fai
     var names: []const []const u8 = undefined;
     var offsets: []const usize = &.{};
     if (header) |h| {
-        const found: []const []const u8 = if (o.separator) |s| splitAt(gpa, h, s, 0) else words(gpa, h, 0);
+        const found: []const []const u8 = if (o.separator) |s| splitAt(gpa, h, s, 0) else words(gpa, h, 0, o.quotes);
         if (o.fixed) offsets = starts(gpa, h);
         if (o.columns) |c| {
             if (o.fixed and c.len != offsets.len) {
@@ -152,7 +175,7 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8, o: Options, failure: *Fai
         } else if (o.separator) |s| {
             fields = splitAt(gpa, line, s, known);
         } else {
-            fields = words(gpa, line, known);
+            fields = words(gpa, line, known, o.quotes);
         }
         widest = @max(widest, fields.len);
         rows.append(gpa, fields) catch @panic("out of memory");
@@ -291,4 +314,31 @@ test "refusals" {
     try std.testing.expect(parse(arena.allocator(), "a b\n1 2\n", .{ .columns = &.{"x"}, .header = true, .fixed = true }, &f) == null);
     const empty = try run("", .{}, &arena);
     try std.testing.expectEqual(@as(usize, 0), empty.rows.len);
+}
+
+test "comment: whole lines and after white space are dropped" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const t = try run(
+        \\# a comment
+        \\127.0.0.1 localhost # the loop
+        \\   # indented
+        \\::1 localhost6 a#b
+        \\
+    , .{ .columns = &.{ "address", "names" }, .header = false, .comment = "#" }, &arena);
+    try std.testing.expectEqual(@as(usize, 2), t.rows.len);
+    try expectRow(t, 0, &.{ "127.0.0.1", "localhost" });
+    try expectRow(t, 1, &.{ "::1", "localhost6 a#b" });
+}
+
+test "quotes: a quoted word is one column" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const t = try run(
+        \\ttyv0 "/usr/libexec/getty Pc" xterm onifexists secure
+        \\ttyv1 "two words" vt100 off
+        \\
+    , .{ .columns = &.{ "tty", "getty", "type", "status" }, .header = false, .quotes = true }, &arena);
+    try expectRow(t, 0, &.{ "ttyv0", "/usr/libexec/getty Pc", "xterm", "onifexists secure" });
+    try expectRow(t, 1, &.{ "ttyv1", "two words", "vt100", "off" });
 }

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "command": "ps",
+  "identify": ["usage: ps [--libxo]"],
+  "json_args": ["--libxo", "json"],
+  "json_args_at": "end",
+  "records_key": "process-information.process",
+  "columns": ["user", "pid", "percent-cpu", "percent-memory", "state", "cpu-time", "command"],
+  "value_options": ["-G", "-J", "-M", "-N", "-O", "-o", "-p", "-t", "-U", "-g", "-D"],
+  "table_options": ["-a", "-A", "-e", "-x", "-u", "-U=", "-p=", "-t="],
+  "prompt": false
+}

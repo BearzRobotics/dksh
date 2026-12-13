@@ -1,0 +1,6 @@
+# table.parse: comment cuts a line, quotes keep a word together
+var hosts = table.parse("# the loop\n127.0.0.1 localhost # home\n::1 ip6-localhost\n", {columns: ["address", "names"], header: false, comment: "#"})
+print("${len(hosts)} ${hosts[0].names} ${hosts[1].address}\n")
+var ttys = table.parse("ttyv0 \"/usr/libexec/getty Pc\" xterm on secure\n", {columns: ["tty", "getty", "type", "status"], header: false, quotes: true})
+print("${ttys[0].getty}|${ttys[0].status}\n")
+try { table.parse("a b", {comment: ""}) } catch (e) { print("${e.message}\n") }

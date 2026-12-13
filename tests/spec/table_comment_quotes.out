@@ -1,0 +1,3 @@
+2 localhost ::1
+/usr/libexec/getty Pc|on secure
+the option comment is the text that starts a comment, such as "#"

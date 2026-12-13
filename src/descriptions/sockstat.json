@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "sockstat",
+  "identify": ["usage: sockstat [--libxo"],
+  "json_args": ["--libxo", "json"],
+  "records_key": "sockstat.socket",
+  "columns": ["user", "command", "pid", "fd", "proto", "local", "foreign"],
+  "value_options": ["-j", "-p", "-P"],
+  "prompt": false
+}

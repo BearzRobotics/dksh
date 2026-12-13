@@ -120,6 +120,18 @@ pub fn mouseWanted() u8 {
     return mouse_mode;
 }
 
+/// Whether stopping would leave nobody to continue us: this is the leader of its
+/// process group and its parent is in another session (a script run from a
+/// service, a container, a test harness). Such a group is orphaned.
+fn nothingToResume() bool {
+    const me: isize = @intCast(linux.getpid());
+    const group: isize = @bitCast(linux.syscall1(.getpgid, 0));
+    if (group != me) return false;
+    const mine: isize = @bitCast(linux.syscall1(.getsid, 0));
+    const parents: isize = @bitCast(linux.syscall1(.getsid, @intCast(linux.getppid())));
+    return mine > 0 and parents > 0 and mine != parents;
+}
+
 fn onSignal(sig: linux.SIG) callconv(.c) void {
     // A child forked from a session is not the one holding the terminal.
     if (linux.getpid() != owner) {
@@ -133,9 +145,10 @@ fn onSignal(sig: linux.SIG) callconv(.c) void {
             _ = @atomicRmw(u32, &signals.pending, .Or, @as(u32, 1) << @intCast(@backingInt(sig)), .monotonic);
         },
         .TSTP => {
+            // The default action stops here until continued. Linux skips it
+            // when nothing could continue us; FreeBSD stops anyway, for good.
+            if (nothingToResume()) return;
             if (!paused) putBack();
-            // The default action stops here until continued. The kernel
-            // skips it when nothing could continue us.
             signals.set(sig, .default);
             _ = linux.kill(linux.getpid(), sig);
             var again = action();

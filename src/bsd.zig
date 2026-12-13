@@ -137,11 +137,12 @@ pub fn nanosleep(req: *const timespec, rem: ?*timespec) usize {
     return ret(c.nanosleep(req, rem));
 }
 
-pub const SYS = enum { umask, getpgid };
+pub const SYS = enum { umask, getpgid, getsid };
 pub fn syscall1(n: SYS, a: usize) usize {
     switch (n) {
         .umask => return c.umask(@intCast(a)),
         .getpgid => return ret(raw.getpgid(@intCast(a))),
+        .getsid => return ret(raw.getsid(@intCast(a))),
     }
 }
 
@@ -260,6 +261,7 @@ const raw = struct {
     extern "c" fn tcgetpgrp(fd: c_int) pid_t;
     extern "c" fn tcsetpgrp(fd: c_int, pgrp: pid_t) c_int;
     extern "c" fn getpgid(pid: pid_t) pid_t;
+    extern "c" fn getsid(pid: pid_t) pid_t;
     extern "c" fn mkstemp(template: [*:0]u8) c_int;
     extern "c" fn fstatat(fd: c_int, path: [*:0]const u8, st: *c.Stat, flag: c_int) c_int;
 };

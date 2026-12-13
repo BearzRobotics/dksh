@@ -861,9 +861,14 @@ changes those colors. `NO_COLOR` (when not empty), `TERM=dumb` and
 it goes to a terminal, never into a pipe or a file.
 
 In the list, the topics are under a heading for each category (the heading
-is a topic too: it shows the category's page). Up and Down choose, `]` and `[`
-go to the next and the previous category, Enter or Right reads, `/` searches the
-topics (only the categories that hold a match are shown) and `q` or Esc quits. In a page, the keys are those of `less`:
+is a topic too: it shows the category's page). A search box is the first row of
+the list, and it has the focus: what you type goes into it and the list narrows
+at once, to the topics that hold every word, in the name first and then in the
+text (only the categories that hold a match are shown). Backspace, Ctrl-W and
+Ctrl-U take it back; Esc clears it, and leaves when it is empty. Up and Down
+(or Ctrl-N and Ctrl-P) choose, and with the box empty `]` and `[` go to the next
+and the previous category. Enter or Right reads the page, and a click on the box
+puts you back in it. In a page, the keys are those of `less`:
 
 | Key | What it does |
 |---|---|

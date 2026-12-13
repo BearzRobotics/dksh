@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+
+- **The help browser has a search box** at the top of its list, as `dkman -b` does: type and the list narrows at once (every word must be in the name or the text), Backspace, Ctrl-W and Ctrl-U widen it, Esc clears it and then leaves. `/` no longer opens a separate prompt in the list; in a page it searches the page as before. `tests/interactive/help_search.py`.
 ## 0.11.0
 
 - **`docs/llm.md` and `llms.txt`.** A cheat sheet for language models (and people in a hurry) writing dksh, with examples the tests run.
