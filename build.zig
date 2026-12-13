@@ -217,6 +217,10 @@ pub fn build(b: *std.Build) void {
     const disk_tests = b.addSystemCommand(&.{"tests/disk_layout.py"});
     disk_tests.addArtifactArg(exe);
     disk_tests.has_side_effects = true;
+    // Every shipped module and example: clean, documented, installed, its calls real, its tests passing.
+    const module_tests = b.addSystemCommand(&.{"tests/modules.py"});
+    module_tests.addArtifactArg(exe);
+    module_tests.has_side_effects = true;
     // The registry module against hive files (hivex reads the same ones).
     const registry_tests = b.addSystemCommand(&.{"tests/registry_hive.py"});
     registry_tests.addArtifactArg(exe);
@@ -291,6 +295,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&stage_tests.step);
     spec_step.dependOn(&disk_tests.step);
     spec_step.dependOn(&registry_tests.step);
+    spec_step.dependOn(&module_tests.step);
     spec_step.dependOn(&shell_tests.step);
     spec_step.dependOn(&debug_diff.step);
     spec_step.dependOn(&fuzz_parser.step);
