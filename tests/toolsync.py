@@ -169,6 +169,8 @@ for n in COMMANDS + PLAIN_FUNCTIONS + STAGES:
     check(f"Vim highlights {n}", re.search(r"'" + re.escape(n) + "'", vim) is not None)
 for op in ("|>", "=>", "..", "orelse"):
     check(f"Vim highlights the operator {op}", op in vim)
+check("the Vim word lists are generated from the compiler's (python3 editors/vim/gen.py)",
+      subprocess.run([sys.executable, os.path.join(ROOT, "editors/vim/gen.py"), "--check"]).returncode == 0)
 
 # ------------------------------------------------------------ Microsoft Edit
 lsh = read("editors/msedit/dksh.lsh")

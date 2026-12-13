@@ -63,51 +63,53 @@ let s:commands = ['cd', 'exit', 'source', 'set', 'jobs', 'fg', 'bg', 'wait',
 
 " Built-in functions: only when called, `name(`.
 " BEGIN functions
-let s:functions = ['assert', 'print', 'printErr', 'regex',
-      \ 'input', 'type', 'int', 'float', 'str', 'bool', 'isInstance', 'len',
-      \ 'map', 'exists', 'isFile', 'isDir', 'isLink', 'glob', 'cwd', 'exit',
-      \ 'error', 'trap', 'kill', 'sleep',
-      \ 'readStdin', 'Error', 'CommandError', 'FileError', 'capture']
+let s:functions = ['CommandError', 'Error', 'FileError', 'assert', 'bool', 'capture', 'cwd',
+      \ 'error', 'exists', 'exit', 'float', 'glob', 'input', 'int', 'isDir',
+      \ 'isFile', 'isInstance', 'isLink', 'kill', 'len', 'map', 'print',
+      \ 'printErr', 'readStdin', 'regex', 'sleep', 'str', 'trap', 'type']
 " END functions
 
 " Library groups and their members: `path.base`, `json.parse`, ...
 " BEGIN modules
 let s:modules = {
+      \ 'text': ['split', 'join', 'trim', 'slice', 'repeat', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
+      \ 'list': ['push', 'pop', 'keys', 'values', 'collect', 'insert', 'remove', 'indexOf'],
+      \ 'file': ['read', 'write', 'append', 'lines', 'tempDir', 'tempFile'],
       \ 'debug': ['breakpoint', 'pipeStatus', 'gc', 'noLeak', 'gcStress'],
       \ 'flow': ['retry', 'waitFor', 'timeout'],
-      \ 'text': ['split', 'join', 'trim', 'slice', 'repeat', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
-      \ 'list': ['push', 'pop', 'insert', 'remove', 'indexOf', 'collect', 'keys', 'values'],
-      \ 'file': ['read', 'write', 'append', 'lines', 'tempDir', 'tempFile'],
-      \ 'path': ['base', 'dir', 'short', 'join', 'type'],
+      \ 'path': ['base', 'dir', 'short', 'join', 'type', 'ext', 'stem', 'abs', 'expand', 'stat'],
       \ 'json': ['parse', 'stringify', 'load', 'save'],
       \ 'yaml': ['parse', 'stringify', 'load', 'save'],
-      \ 'toml': ['parse', 'stringify', 'load', 'save'],
       \ 'xml': ['parse', 'stringify', 'load', 'save'],
       \ 'ziggy': ['parse', 'stringify', 'load', 'save'],
+      \ 'csv': ['parse', 'stringify', 'load', 'save'],
+      \ 'tsv': ['parse', 'stringify', 'load', 'save'],
       \ 'zsv': ['parse', 'stringify', 'load', 'save', 'schema'],
-      \ 'time': ['now', 'at', 'parse', 'format', 'measure'],
-      \ 'sys': ['hostName', 'pid', 'user', 'scriptDir'],
-      \ 'bytes': ['len', 'slice'],
-      \ 'term': ['readPassword', 'expandPrompt', 'isTerminal', 'size', 'write',
-      \   'style', 'moveTo', 'clear', 'cursor', 'screen', 'readKey', 'mouse', 'level',
-      \   'hasGraphics', 'image', 'placeImage', 'deleteImage', 'deleteImages',
-      \   'placeholder', 'addFrame', 'animate', 'composeFrames'],
-      \ 'ui': ['box', 'label', 'text', 'list', 'status', 'progress', 'menu',
-      \   'confirm', 'input', 'view', 'drawBox', 'drawLabel', 'drawText',
-      \   'drawList', 'drawStatus', 'drawProgress', 'plain', 'wrap', 'textLevel',
-      \   'active', 'caps', 'level', 'split', 'center', 'margin', 'canvas',
-      \   'layer', 'dropLayer', 'clearLayer', 'put', 'fill', 'frame', 'sprite',
-      \   'putSprite', 'flush', 'redraw', 'fit', 'lines', 'stats', 'run', 'hit',
-      \   'rowAt', 'clicks', 'drag', 'animation', 'advance', 'frameOf', 'spinner'],
-      \ 'math': ['min', 'max', 'abs', 'floor', 'ceil', 'round', 'random', 'hex',
-      \   'oct', 'bin'],
+      \ 'toml': ['parse', 'stringify', 'load', 'save'],
+      \ 'time': ['now', 'at', 'parse', 'format', 'measure', 'duration', 'since', 'formatDuration'],
+      \ 'sys': ['hostName', 'pid', 'user', 'uid', 'isRoot', 'scriptDir', 'ppid', 'os', 'which', 'platform', 'exe', 'arch', 'kernel', 'cpuCount', 'memory', 'uptime', 'loadavg', 'mounts', 'users', 'groups', 'services'],
+      \ 'envfile': ['parse', 'stringify', 'load', 'save'],
+      \ 'ini': ['parse', 'stringify', 'load', 'save'],
+      \ 'table': ['parse'],
+      \ 'bytes': ['len', 'slice', 'formatSize', 'get', 'toInts', 'fromInts', 'hex', 'fromHex', 'unpack', 'pack'],
+      \ 'term': ['readPassword', 'expandPrompt', 'isTerminal', 'size', 'write', 'style', 'moveTo', 'clear', 'cursor', 'screen', 'readKey', 'level', 'info', 'hasGraphics', 'image', 'placeImage', 'deleteImage', 'deleteImages', 'placeholder', 'addFrame', 'animate', 'composeFrames', 'mouse'],
+      \ 'ui': ['box', 'label', 'text', 'list', 'status', 'progress', 'hit', 'rowAt', 'clicks', 'drag', 'animation', 'advance', 'frameOf', 'spinner', 'menu', 'confirm', 'input', 'view', 'drawBox', 'drawLabel', 'drawText', 'drawList', 'drawStatus', 'drawProgress', 'plain', 'wrap', 'textLevel', 'active', 'caps', 'level', 'canvas', 'layer', 'dropLayer', 'clearLayer', 'put', 'fill', 'sprite', 'putSprite', 'flush', 'redraw', 'fit', 'lines', 'stats', 'frame', 'split', 'center', 'margin', 'run'],
+      \ 'std': [],
+      \ 'ffi': ['open', 'fn', 'alloc', 'free', 'read', 'write', 'errno', 'close'],
+      \ 'math': ['min', 'max', 'abs', 'floor', 'ceil', 'round', 'random', 'hex', 'oct', 'bin', 'sqrt', 'pow', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'hypot', 'exp', 'log', 'log2', 'log10', 'sign', 'clamp', 'sum', 'avg', 'median', 'stddev', 'seed'],
+      \ 'testing': ['passed', 'failed', 'section', 'eq', 'ne', 'throws', 'approx', 'matches', 'skip', 'env', 'snapshot', 'bench'],
       \ 'cli': ['parse'],
+      \ 'log': ['debug', 'info', 'warn', 'error', 'fatal', 'setup', 'level'],
+      \ 'hash': ['sha256', 'sha256File', 'sha1', 'sha1File', 'sha512', 'sha512File', 'md5', 'md5File', 'crc32', 'crc32File'],
+      \ 'base64': ['encode', 'decode'],
+      \ 'url': ['encode', 'decode'],
+      \ 'gfx': ['buffer', 'free', 'size', 'clear', 'pixel', 'get', 'line', 'rect', 'mesh', 'loadObj', 'freeMesh', 'render', 'checksum', 'bytes', 'text', 'blocks', 'show'],
       \ }
 " END modules
 
 " Fields of a date value: `t.year`.
 " BEGIN fields
-let s:fields = ['year', 'month', 'day', 'hour', 'minute', 'second',
+let s:fields = ['pi', 'e', 'tau', 'year', 'month', 'day', 'hour', 'minute', 'second',
       \ 'nanosecond', 'offset', 'weekday', 'unix']
 " END fields
 

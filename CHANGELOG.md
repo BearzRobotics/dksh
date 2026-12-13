@@ -22,6 +22,8 @@
   still call it.
 - **A byte-order mark** (EF BB BF, at the start of a file saved by some Windows editors) is no longer a syntax
   error: it is skipped, and `dksh fmt` leaves it where it was.
+- **Vim:** `editors/vim/gen.py` writes the function, library and field lists of the syntax file from the compiler's
+  help data (they had drifted: `csv`, `tsv`, `ffi`, `log`, `hash` and others were missing).
 - **`dksh fmt --migrate FILE...`** rewrites a script's calls to the new names (`--check` and `--diff` work with it).
   It uses the same analysis as `dksh -n`, so a variable that is called `split` is left alone, and a call is written
   `std.text.split` where a variable named `text` would hide the group.
