@@ -14,7 +14,7 @@ files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Released
 
-0.1.0 to 0.11.0, in order: errors and strings, streaming, the language and library, the structured pipeline,
+0.1.0 to 0.11.0 (0.12.0 is the BSD release), in order: errors and strings, streaming, the language and library, the structured pipeline,
 tables and formats, speed, the debugger and DAP server, hints, flowcharts, the terminal and its widgets, editor
 support, documentation, a bug hunt, regular expressions, completion and descriptions, `dksh config`, `dksh fmt`,
 `struct`, `ffi`, Doom in dksh, the cheat sheet for language models. See CHANGELOG.md.

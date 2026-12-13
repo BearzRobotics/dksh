@@ -1,6 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
+
+- **dksh runs on FreeBSD, NetBSD, OpenBSD and macOS** (Intel and Apple silicon), as well as Linux. Build with
+  `zig build -Dtarget=x86_64-freebsd` (or `-netbsd`, `-openbsd`, `-macos`, `aarch64-macos`); these link the system's C
+  library, Linux stays static. Everything the Linux build does works there: the terminal, the widgets, jobs, the
+  debugger, `ffi` (where its helper builds), and the pictures where the terminal shows them. Tested on FreeBSD 15,
+  NetBSD 11.1 and OpenBSD 8.0 in virtual machines (golden and interactive suites), and on macOS 15 by continuous
+  integration. What each system differs in, and the known gaps, are in `docs/PORTING.md`.
+- **Facts about the system on every BSD.** `sys.cpuCount()`, `sys.memory()`, `sys.uptime()`, `sys.loadavg()` and
+  `sys.mounts()` read what each system gives (sysctl, `getmntinfo`); `df` follows. `sys.platform()` says which system
+  dksh was built for, and the startup files are found by it (`-Dsysconfdir` overrides; macOS uses
+  `/usr/local/etc/dksh`). `sys.exe()` no longer needs `/proc`.
+- **The terminal without ncurses.** dksh reads terminfo itself, including NetBSD's `terminfo.cdb`; `TERM=dumb` and
+  `unknown` get plain text. Pictures through POSIX shared memory work off Linux. `term.info()` says which description
+  is used and where it came from.
+- **`csv` and `tsv` groups:** `parse`, `stringify`, `load` and `save`.
+- **Prebuilt packages** for Linux (musl and glibc), FreeBSD, NetBSD and OpenBSD, with a checksum file.
+- **`dksh` on OpenBSD:** coroutine stacks are `MAP_STACK` (the kernel kills a process that runs on other memory),
+  and keys typed ahead are kept when the terminal leaves key mode (OpenBSD discards them).
+- **macOS:** `stat` of a device (`/dev/null` crashed on a signed device number) and the 64-bit inode layout on Intel.
+- **Tests:** a test can be marked for some systems only (`NAME.only`) or have a result of its own for a system
+  (`NAME.freebsd.out`); the interactive runner skips what a system cannot do and says so, and shows the detail under
+  a failure. `tests/spec/feed` does not run on macOS (its file systems refuse non-UTF-8 names) and `write_full`
+  needs `/dev/full`.
 
 - **`examples/journal`: the systemd journal through `ffi`.** `journal.read({n, unit, priority, match, since, grep})` gives records (`time`, `priority`, `unit`, `identifier`, `pid`, `message`, `fields`), `journal.send(message, {priority, fields})` writes an entry, and `jctl.dksh` is a small viewer. It calls libsystemd (`sd_journal_*`) with `ffi`; it is an example and a test of `ffi`, not part of the shell. `tests/journal.sh` runs it against the real journal and skips without one.
 - **`sys.users()`, `sys.groups()` and `sys.services()`.** The accounts of `/etc/passwd` and `/etc/group`, and the services of the system as its own manager reports them (systemctl, rcctl, service, `/etc/rc.d`, launchctl), the same shape on every system.
