@@ -206,6 +206,10 @@ pub fn build(b: *std.Build) void {
     const shell_tests = b.addSystemCommand(&.{"tests/shell_semantics.py"});
     shell_tests.addArtifactArg(exe);
     shell_tests.has_side_effects = true;
+    // Running under the debugger changes nothing a script does.
+    const debug_diff = b.addSystemCommand(&.{"tests/debug_differential.py"});
+    debug_diff.addArtifactArg(exe);
+    debug_diff.has_side_effects = true;
     // The parser, the language server and the debug adapter given broken input (fixed seeds).
     const fuzz_parser = b.addSystemCommand(&.{"tests/fuzz_parser.py"});
     fuzz_parser.addArtifactArg(exe);
@@ -267,6 +271,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&edge_tests.step);
     spec_step.dependOn(&stage_tests.step);
     spec_step.dependOn(&shell_tests.step);
+    spec_step.dependOn(&debug_diff.step);
     spec_step.dependOn(&fuzz_parser.step);
     spec_step.dependOn(&fuzz_servers.step);
     spec_step.dependOn(&manpage_tests.step);
