@@ -59,6 +59,9 @@ moving. The plan is `docs/PLAN-groups.md`.
 7. **A full bug audit of the source**, the last step of the stdlib rework and done after it: the rework changes a lot of
    code, so an audit before it would have to be repeated. Tested on the test machine and every virtual machine, before the
    release. (The release before this one, with the BSDs, is only tested on every system, not audited.)
+   Every suspected bug is first reproduced on the test machine (a virtual machine for the BSDs); a finding that cannot be
+   reproduced is dropped or noted, not fixed. Then the documents, manual pages, Vim, tree-sitter and VS Code files are
+   brought up to date, and the release is made.
 
 ## The release after that: rescue-disk modules
 
