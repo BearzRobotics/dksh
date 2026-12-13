@@ -14,7 +14,7 @@ files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Released
 
-0.1.0 to 0.11.0 (0.12.0 is the BSD release), in order: errors and strings, streaming, the language and library, the structured pipeline,
+0.1.0 to 0.12.0, in order: errors and strings, streaming, the language and library, the structured pipeline,
 tables and formats, speed, the debugger and DAP server, hints, flowcharts, the terminal and its widgets, editor
 support, documentation, a bug hunt, regular expressions, completion and descriptions, `dksh config`, `dksh fmt`,
 `struct`, `ffi`, Doom in dksh, the cheat sheet for language models. See CHANGELOG.md.
@@ -25,27 +25,22 @@ One theme per release cycle, in this order. The owner changes it.
 
 | Release | Theme | What is in it |
 |---|---|---|
-| **0.12.0** | The BSDs and prebuilt binaries | FreeBSD, NetBSD, OpenBSD, macOS; prebuilt packages for Linux (musl, glibc) and the BSDs |
+| **0.12.0** (released 2026-12-13) | The BSDs and prebuilt binaries | FreeBSD, NetBSD, OpenBSD, macOS; prebuilt packages for Linux (musl, glibc) and the BSDs |
 | **0.13.0** | The standard library to script in | Regroup, shortcomings, every example and document, the editors and syntax highlighting (VS Code, tree-sitter, Vim, language server), then the full bug audit |
 | **0.14.0** | Tooling | Debugger, job control, `ffi`, descriptions, macOS extras, and the profiler (flamegraphs) |
 | **0.15.0** | Modules shipped as `.dksh` files | The systemd journal and the Windows-disk readers, loaded the way a user loads their own builtins |
 | later | Unscheduled | Ziggy, terminal and games, the shell-neutral structured-pipe spec, Redox (waits for upstream Zig) |
 
-## 0.12.0: the BSDs and prebuilt binaries (now)
+## 0.12.0: the BSDs and prebuilt binaries (released 2026-12-13)
 
-Goal: dksh runs everywhere Zig has a libc for, and the release ships binaries.
+dksh runs on FreeBSD 15, NetBSD 11.1, OpenBSD 8.0 and macOS 15 (Intel and Apple silicon), with `ffi` on the three BSDs.
+Prebuilt packages for Linux (musl and glibc), FreeBSD, NetBSD and OpenBSD, with checksums, are on the release page.
+The changelog and `docs/PORTING.md` say what differs between the systems.
 
-- **Ported (branch `bsd-port`, pushed):** FreeBSD 15 and NetBSD 11.1 (golden and interactive suites pass), OpenBSD 8.0
-  (golden 166/166; interactive suites down to the last fixes), macOS on Apple silicon and Intel (CI green: build, unit
-  tests, golden). `sys.*` facts through sysctl on every BSD, the terminal through terminfo (NetBSD's `terminfo.cdb`
-  too), the system startup directory by target, `sys.users`, `sys.groups`, `sys.services`, libxo descriptions for
-  FreeBSD's tools, the configuration-file tables (`docs/PORTING.md`).
-- **To do before the release:** the last run of every suite on Linux, FreeBSD, NetBSD and OpenBSD; the changelog and
-  version; prebuilt packages (Linux musl and glibc, FreeBSD, NetBSD, OpenBSD, each with its `dksh-ffi` where the system
-  allows it, and a checksum file); merge the branch into `main`; the release; a note to dkbuild.
-- **Known gaps, written down, not hidden:** `tests/spec/feed` is skipped on macOS (its file systems refuse non-UTF-8
-  names); `write_full` is skipped on macOS and OpenBSD (no `/dev/full`); macOS interactive suites have no runner.
-- **Redox** is not a priority. It lives on branch `redox` until an upstream Zig supports the target.
+Known gaps, written down, not hidden: no prebuilt macOS package and no `dksh-ffi` for macOS; `tests/spec/feed` is
+skipped on macOS (its file systems refuse non-UTF-8 names); `write_full` is skipped on macOS and OpenBSD (no
+`/dev/full`); the macOS interactive suites have no runner. Redox stays on branch `redox` until an upstream Zig
+supports the target.
 
 ## 0.13.0: a stdlib to script in
 
@@ -134,22 +129,18 @@ what it does when that is missing (a clear error, as `journal.available()` does 
 - Redox: back on the schedule when an upstream Zig supports the target (branch `redox`, `docs/PORTING.md`).
 - The shell-neutral structured-pipe spec (below).
 
-## Work queue for the stretch of 2026-12-13 and 2026-12-14
+## Work queue (2026-12-13 and after)
 
 What Claude works through without being asked again, in order. Outward steps stay as the owner decided before: pushes
 of `bsd-port`, and the release of 0.12.0, are authorised; nothing else is pushed or published, and `main` is only
 merged for the release. Work for 0.13.0 happens on a branch.
 
-1. Finish 0.12.0: last runs on Linux, FreeBSD, NetBSD, OpenBSD; fix what they show; update this file, the changelog
-   and the version; push and read the macOS result.
-2. Build the prebuilt packages for every target, check each one starts on its system (the VMs; Linux musl and glibc
-   on the development machine and the test machine), write the checksum file.
-3. Merge into `main`, tag, publish the release with the packages, message dkbuild, update the memory notes.
-4. Start 0.13.0 on a branch: the `renamed()` table and `dksh fmt --migrate` first, then the families one at a time
+1. 0.12.0: done (released, dkbuild told).
+2. Start 0.13.0 on a branch: the `renamed()` table and `dksh fmt --migrate` first, then the families one at a time
    (`text`, `list`, `file`, `debug`, `flow`), each with its tests, docs, manual pages and editor files in the same commit
    (`tests/docs.py`, `toolsync.py`, `manpages.py` must pass).
-5. Take in the Redox scheme work-up when it arrives (a message from the Redox session) and check the design against it.
-6. Stop before the audit and report: the audit is the last step of 0.13.0 and starts after the library has settled.
+3. Take in the Redox scheme work-up when it arrives (a message from the Redox session) and check the design against it.
+4. Stop before the audit and report: the audit is the last step of 0.13.0 and starts after the library has settled.
 
 ## For discussion later: a shell-neutral structured-pipe spec
 
