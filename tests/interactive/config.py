@@ -13,7 +13,7 @@ def check(name, cond, detail=""):
     if not cond:
         failures.append(name)
 
-home = tempfile.mkdtemp()
+home = os.path.realpath(tempfile.mkdtemp())
 # The system file as it is installed, which says the welcome.
 etc = home + "/etc"
 os.makedirs(etc)

@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vterm import Terminal, QUERY
 
 DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
-HOME = tempfile.mkdtemp(prefix="dksh-term-")
+HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-term-"))
 ENV = {
     "PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",
     "XDG_STATE_HOME": HOME + "/state", "DKSH_SYSCONFDIR": HOME + "/no-system-config", "XDG_CONFIG_HOME": HOME + "/config",
@@ -629,7 +629,7 @@ temp = kinds.get(b"t", b"").decode()
 shm = kinds.get(b"s", b"").decode()
 check("a temporary file is dksh's own, in /tmp, with the marker",
       temp.startswith("/tmp/tty-graphics-protocol-dksh-"), kinds)
-check("shared memory is dksh's own object", shm.startswith("/tty-graphics-protocol-dksh-"), kinds)
+check("shared memory is dksh's own object", shm.startswith("/tty-graphics-protocol-dksh-"), (kinds, [keys(p) for p in media]))
 check("what the terminal did not take is removed, and the script's file stays",
       temp and shm and not os.path.exists(temp) and not os.path.exists("/dev/shm" + shm)
       and os.path.exists(HOME + "/dot.png"), (temp, shm))

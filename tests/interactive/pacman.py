@@ -15,7 +15,7 @@ def check(name, cond, detail=""):
     if not cond:
         failures.append(name)
 
-home = tempfile.mkdtemp()
+home = os.path.realpath(tempfile.mkdtemp())
 ENV = {"PATH": "/usr/bin:/bin", "HOME": home, "LANG": "C.UTF-8", "XDG_STATE_HOME": home + "/state", "XDG_CONFIG_HOME": home + "/config"}
 
 def start(extra, term="xterm-kitty", rows=30, cols=80):

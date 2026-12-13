@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
 
 DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
-HOME = tempfile.mkdtemp(prefix="dksh-odd-")
+HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-odd-"))
 ENV = {"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": HOME, "TERM": "xterm-256color", "LANG": "C.UTF-8",
        "XDG_STATE_HOME": HOME + "/state", "XDG_CONFIG_HOME": HOME + "/config", "NO_COLOR": "1"}
 passed = failed = 0

@@ -12,7 +12,7 @@ def check(name, cond, detail=""):
     if not cond: failures.append(name)
 
 def explain(args, extra=None, term="xterm-256color"):
-    home = tempfile.mkdtemp()
+    home = os.path.realpath(tempfile.mkdtemp())
     env = {"HOME": home, "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/s", "TERM": term,
            "PATH": "/usr/bin:/bin", "NO_COLOR": ""}
     env.update(extra or {})
