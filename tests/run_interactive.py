@@ -95,6 +95,7 @@ for name in sorted(os.listdir(os.path.join(here, "interactive"))):
                     print("       " + d.strip()[:300])
         if not bad:
             print(f"     exit status {code}")
+            print("     " + lines[0][:200] if lines else "")
             for l in lines[-12:]:
                 print("     " + l[:200])
         failed += 1

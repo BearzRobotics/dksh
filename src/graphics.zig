@@ -286,6 +286,8 @@ fn prepare(ip: *Interp, s: *Source, name: []const u8, span: Span) Error!void {
             s.payload = s.made.?;
         },
         .shared_memory => {
+            // macOS keeps a shared memory name to 31 characters; the terminal looks for the marker in a longer one.
+            if (builtin.os.tag == .macos) return ip.raise(span, "{s}: medium \"sharedMemory\" is not possible on macOS (its names are 31 characters at most); use \"tempFile\"", .{name});
             // A POSIX shared memory object is a file here; its name is the
             // file's without the folder.
             s.made = try makeFile(ip, name, "/dev/shm", s.payload, span);

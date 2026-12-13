@@ -111,13 +111,13 @@ case("a Ctrl-R search that finds nothing, then Escape", lambda s: (s.send("\x12q
 
 def history(s):
     for i in range(300):
-        s.send("print(%d)\r" % i)
+        paste(s, "print(%d)\r" % i)
         if i % 50 == 0:
             s.read(0.2)
     s.read(1)
-    s.send("\x1b[A" * 400)
+    paste(s, "\x1b[A" * 400, 64)
     s.read(0.5)
-    s.send("\x1b[B" * 400)
+    paste(s, "\x1b[B" * 400, 64)
     s.read(0.3)
 
 
