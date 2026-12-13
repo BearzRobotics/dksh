@@ -9,7 +9,7 @@ copy:
 other:
   port: 1
   host: h
-name: y
+name: "y"
 again: x
 # the copy
 copy:
@@ -18,5 +18,5 @@ copy:
 other:
   port: 1
   host: h
-name: y
+name: "y"
 again: x
