@@ -136,6 +136,21 @@ designed against what the systems differ in, not against Linux:
 - **One test per function runs on every system** (`tests/spec`, with per-system goldens where the answer differs, the
   `.only` convention where a function cannot exist). A function with no way to test it on a BSD is not finished.
 
+### What Redox adds (from the Redox port's notes, `/stuff/git/zig-redox/REDOX-SCHEMES.md`, read from source, 2026-12-13)
+
+- No `/proc` or `/sys`. The nearest are `/scheme/sys/{uname,cpu,memstat,context}`; `context` is a table of all processes,
+  so `sys.processes()` has a source there. `/scheme/proc/<pid>/` is process control, not command line or environment.
+- `sys.exe()` cannot rely on a link to the executable: `/scheme/sys/exe` is only the name given to `exec`. Use `argv[0]`
+  resolved through `PATH`.
+- Time spent by a process (`getrusage`) is a stub that reports success and fills nothing: a `time` function must treat
+  that as unknown (`null`), not zero.
+- Plain-file quirks: `mknod`/`mkfifo` make regular files, `utimensat` stores `UTIME_NOW`/`UTIME_OMIT` as times, open flags
+  are not Linux's (read-only is 1). The stdlib names flags and never passes Linux numbers.
+- The default login shell is `ion`, which has no `( )` and writes `2>&1` as `&>`: anything in the stdlib that builds a
+  shell command line for another shell has to say which shell it writes for, or avoid one.
+- A missing C library call is reported as "not implemented on this system" with a pointer to the system's library
+  project, not as a crash or silence.
+
 ## Mechanics
 
 - **Old names say where they went.** `src/builtins.zig` already has the two tables for this (`removed()` and
