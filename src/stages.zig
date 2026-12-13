@@ -704,7 +704,8 @@ pub fn arity(ip: *Interp, name: []const u8, args: []const Value, min: usize, max
 }
 
 pub fn countArg(ip: *Interp, name: []const u8, args: []const Value, span: Span) Error!usize {
-    if (args.len != 1 or args[0] != .int or args[0].int < 0) return ip.raise(span, "{s} takes how many", .{name});
+    if (args.len != 1 or args[0] != .int) return ip.raise(span, "{s} takes one whole number, how many items", .{name});
+    if (args[0].int < 0) return ip.raise(span, "{s}: the number of items must not be negative, got {d}", .{ name, args[0].int });
     return @intCast(args[0].int);
 }
 

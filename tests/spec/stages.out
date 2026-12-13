@@ -43,5 +43,5 @@ no record has a field `q`; they have: n, s, t
 no record has a field `q`; they have: n, s, t
 no record has a field `q`; they have: n, s, t
 insert: the record already has `n`; use update
-skip takes how many
+skip takes one whole number, how many items
 zip takes a list, got int
