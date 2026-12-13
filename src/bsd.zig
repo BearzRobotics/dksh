@@ -152,6 +152,9 @@ pub fn open(path: [*:0]const u8, flags: O, mode: mode_t) usize {
 pub fn mkdir(path: [*:0]const u8, mode: mode_t) usize {
     return ret(c.mkdir(path, mode));
 }
+pub fn mkfifo(path: [*:0]const u8, mode: mode_t) usize {
+    return ret(c.mkfifo(path, mode));
+}
 pub fn rmdir(path: [*:0]const u8) usize {
     return ret(c.rmdir(path));
 }

@@ -204,7 +204,7 @@ pub const Debugger = struct {
         d.record(depth, env, s.span);
 
         if (ip.in_child) {
-            if (!d.follow_child) return d.childPasses(ip, place, arrived and d.anyBreakpointAt(place));
+            if (!d.follow_child and !dap.childSessions()) return d.childPasses(ip, place, arrived and d.anyBreakpointAt(place));
             d.forked(ip);
         }
 
@@ -2259,7 +2259,7 @@ pub fn breakpointCall(ip: *Interp, span: Span) Error!void {
     const d = ip.debug.?;
     if (span.end == 0 or span.file == source.builtin_file) return;
     if (ip.in_child) {
-        if (!d.follow_child) {
+        if (!d.follow_child and !dap.childSessions()) {
             if (!d.child_noted) {
                 d.child_noted = true;
                 tell(mem.print("dksh: debug.breakpoint() at {s}:{d} does not stop: it runs in a separate process ($( ), a `|` step, subshell or &); set follow-fork child stops there\n", .{ source.get(span.file).name, d.lineOf(span) }));

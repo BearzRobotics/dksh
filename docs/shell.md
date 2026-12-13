@@ -1326,6 +1326,7 @@ The editor sends a *launch request*, not a script on the command line:
 | `env` | variables to add to its environment |
 | `stopOnEntry` | stop before the first statement; off by default |
 | `noDebug` | run without stopping: breakpoints are ignored |
+| `followChildren` | open a session for a child process that stops (see below); on by default, and only for an editor that can start sessions |
 
 What the editor can do:
 
@@ -1356,11 +1357,33 @@ as *output* events (so it shows in the debug console), and its standard input
 is empty: nothing a script prints can disturb the protocol. When it ends the
 editor gets *exited* with its status, then *terminated*.
 
+**Child sessions.** `$( )`, a `|` step, a `subshell` and a `&` job run in processes of their own. When the
+editor says it can start debug sessions (`supportsStartDebuggingRequest` in its `initialize`: VS Code, nvim-dap
+and others do), a child that reaches a breakpoint, a `debug.breakpoint()` or a step does not just pass: it asks the
+editor for a session of its own, with a `startDebugging` request for an `attach` configuration
+
+```json
+{"type": "dksh", "request": "attach", "name": "dksh child 4711", "childPipe": "c4711-1", "token": "…"}
+```
+
+and waits up to 30 seconds. The editor starts another `dksh --dap`; that one answers `initialize`, sees
+`childPipe` in the attach request, and only passes bytes between the editor and two named pipes that the child
+made in `/tmp/dksh-dap-UID` (a directory that is yours and closed to others; the pipes are removed as soon as
+the session is up, and `token` is checked, so no other program can take the session). The child then answers the
+editor on its own session: its stops, its call stack (the first process's calls above it, as they were when it
+forked), its variables, `evaluate`, `next`, `stepIn`, `stepOut` and `continue` work as in the first session, and the
+session ends with the child (*exited*, *terminated*). `disconnect` in a child session lets that child go on
+without a session; `terminate` ends it. A child inside a child asks through the session it belongs to. A child
+that never stops opens nothing. A child that cannot get a session (the editor did not answer, the token was
+wrong) goes on without stopping, and the first session's debug console says why. Without
+`supportsStartDebuggingRequest`, or with `"followChildren": false`, a child does not stop, as before, and the
+console says so once.
+
 Limits:
 
-- There is one thread. `$( )`, `|` steps, `subshell` and `&` run in other
-  processes, and the debugger does not stop in them (the same limit as
-  `--debug` without `set follow-fork child`, which `--dap` does not offer).
+- One thread per session. What a child prints still reaches the first session's debug console. A child's session
+  looks at the editor's requests only when the child is stopped: *pause* and breakpoint changes made while it runs
+  take effect at its next stop.
 - While the script runs, the adapter looks at the editor's requests every 256
   statements. Setting breakpoints, `pause` and stopping work then; a program the
   script is waiting for (`sleep 100`) is not interrupted, and the stop comes when

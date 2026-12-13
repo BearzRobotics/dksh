@@ -235,7 +235,14 @@ pub fn initReaper() void {
     _ = linux.sigaction(.CHLD, &act, null);
 }
 
+/// What to do once, just before this process ends through `exit` (a debug adapter child session says goodbye).
+pub var exit_hook: ?*const fn (u8) void = null;
+
 pub fn exit(status: u8) noreturn {
+    if (exit_hook) |hook| {
+        exit_hook = null;
+        hook(status);
+    }
     linux.exit_group(status);
 }
 
@@ -444,6 +451,37 @@ pub fn mkdir(gpa: std.mem.Allocator, path: []const u8, mode: linux.mode_t) Error
     };
     defer gpa.free(z);
     _ = try check(linux.mkdir(z.ptr, mode));
+}
+
+/// Make a named pipe at `path`.
+pub fn mkfifo(gpa: std.mem.Allocator, path: []const u8, mode: linux.mode_t) Error!void {
+    const z = dupeZ(gpa, path) catch {
+        last_errno = .NOMEM;
+        return error.SysError;
+    };
+    defer gpa.free(z);
+    if (comptime builtin.os.tag == .linux) {
+        _ = try check(linux.mknod(z.ptr, linux.S.IFIFO | mode, 0));
+    } else {
+        _ = try check(linux.mkfifo(z.ptr, mode));
+    }
+}
+
+/// Remove the file `path` (a link or a named pipe too); nothing when it is not there.
+pub fn unlinkFile(gpa: std.mem.Allocator, path: []const u8) void {
+    const z = dupeZ(gpa, path) catch return;
+    defer gpa.free(z);
+    _ = linux.unlink(z.ptr);
+}
+
+/// Who owns the directory `path` and with what permission bits, a link not followed; null when it is not a directory.
+pub fn dirOwner(gpa: std.mem.Allocator, path: []const u8) ?struct { uid: u32, mode: u32 } {
+    const z = dupeZ(gpa, path) catch return null;
+    defer gpa.free(z);
+    var sx: linux.Statx = undefined;
+    const rc = linux.statx(linux.AT.FDCWD, z.ptr, linux.AT.SYMLINK_NOFOLLOW, .{ .TYPE = true, .MODE = true, .UID = true }, &sx);
+    if (linux.errno(rc) != .SUCCESS or sx.mode & linux.S.IFMT != linux.S.IFDIR) return null;
+    return .{ .uid = sx.uid, .mode = sx.mode & 0o7777 };
 }
 
 /// Remove `path`: a file, a link (not followed), or a directory with all it

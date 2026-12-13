@@ -199,6 +199,28 @@
                 "type": "boolean",
                 "description": "Run without the debugger: breakpoints are ignored.",
                 "default": false
+              },
+              "followChildren": {
+                "type": "boolean",
+                "description": "Open a session of its own for a `$( )`, a pipeline step, a subshell or a `&` job that reaches a breakpoint or a step.",
+                "default": true
+              }
+            }
+          },
+          "attach": {
+            "description": "A session for a child process; dksh asks for it (startDebugging), it is not written by hand.",
+            "required": [
+              "childPipe",
+              "token"
+            ],
+            "properties": {
+              "childPipe": {
+                "type": "string",
+                "description": "The name of the pipes the child process waits on."
+              },
+              "token": {
+                "type": "string",
+                "description": "The one-time word that proves this session is the one the process asked for."
               }
             }
           }

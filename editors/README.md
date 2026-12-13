@@ -35,8 +35,9 @@ Helix: add the debugger to the `dksh` language of the [Helix](#helix) settings b
 |---|---|
 | Errors and warnings | those of `dksh -n`, with their error codes and `help:` lines |
 | Completion | what fits the place, ranked: at a line start your names, then keywords, then the built-in functions, then programs of `PATH`; where a value goes, names, `true`/`false`/`null`, functions and libraries (no keywords, no programs); after `\|>` the stages and your functions; after `.` the members of a library, the keys of a map or of the options of `cli.parse`, the fields and methods of a class instance, `self`, the members of an enum, `env`, a date or a regex; after `$` variables and the environment; after `import "` and `cd` the files and directories; after `-` the options of a command. Nothing where a new name is made (`var`, `fn`, `class`, a parameter, a loop variable, a map key), in a comment or in a plain string, but inside `${ }`. Functions insert their call with placeholders when the editor supports snippets; the documentation arrives when an item is selected (`completionItem/resolve`). At most 200 items; the list says it is incomplete and is asked again as you type |
-| Hover and signature help | from the same text as `help` |
-| Go to definition | names declared in the same file |
+| Hover and signature help | from the same text as `help`; for a name of an imported file the declaration line and the comment above it |
+| Go to definition | names declared in the same file; `alias.name` of an imported file goes to the file and the line (and `alias` to the top of the file) |
+| References and highlights | the uses of a variable, parameter, function or class that resolve to the same declaration, in code (not comments or the plain text of strings; a word in a command's arguments that is spelled the same counts too). Members of classes and enums are not followed |
 | Document symbols | top-level declarations, with class and enum members |
 | Quick fixes | `textDocument/codeAction`: `$?` to `status`, `filter(` to `where(`, `contains(a, b)` to `b in a`, `substr(s, 2, 3)` to `s[2..5]`, where the rewrite is certain |
 | Formatting | `textDocument/formatting`: the same as `dksh fmt` (see [the style](../docs/style.md)), with a tab per level, or `tabSize` spaces when the editor asks for `insertSpaces`; a document with a syntax error gets no edit. Range formatting is not offered |
@@ -49,7 +50,7 @@ Limits:
 
 - A file with a syntax error shows that one error. The other features still
   work as far as the rest of the file can be read.
-- Definitions, hover and completion do not follow `import`.
+- Definitions and hover follow `import` one level (a module's own imports are its business); references, highlights and completion of what a module defines with `module.help` are not followed.
 - Files over 512 KiB are not checked.
 
 ## Neovim (0.11 or later)

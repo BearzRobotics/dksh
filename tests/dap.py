@@ -34,6 +34,7 @@ class Client:
         self.events = []
         self.every = []
         self.responses = {}
+        self.reverse = []
 
     def raw(self, data):
         self.proc.stdin.write(data)
@@ -89,8 +90,35 @@ class Client:
                     return m
                 self.responses[m["request_seq"]] = m
             else:
-                self.events.append(m)
-                self.every.append(m)
+                self.file(m)
+
+    def file(self, m):
+        """Keep a message that is not the response being waited for: a request of the adapter's (startDebugging) or an event."""
+        if m["type"] == "response":
+            self.responses[m["request_seq"]] = m
+        elif m["type"] == "request":
+            self.reverse.append(m)
+        else:
+            self.events.append(m)
+            self.every.append(m)
+
+    def reverse_request(self, command, timeout=20):
+        """The next request the adapter makes of the editor, such as startDebugging; answered with success."""
+        deadline = time.time() + timeout
+        while True:
+            for i, r in enumerate(self.reverse):
+                if r["command"] == command:
+                    del self.reverse[i]
+                    body = json.dumps({"seq": 900000 + r["seq"], "type": "response", "request_seq": r["seq"], "success": True, "command": command}).encode()
+                    self.raw(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+                    return r
+            left = deadline - time.time()
+            if left <= 0:
+                return None
+            m = self.message(left)
+            if m is None:
+                return None
+            self.file(m)
 
     def call(self, command, arguments=None, timeout=20):
         return self.response(self.send(command, arguments), timeout)
@@ -105,22 +133,14 @@ class Client:
             m = self.message(timeout)
             if m is None:
                 return None
-            if m["type"] == "response":
-                self.responses[m["request_seq"]] = m
-            else:
-                self.events.append(m)
-                self.every.append(m)
+            self.file(m)
 
     def drain(self, timeout=2):
         while True:
             m = self.message(timeout)
             if m is None:
                 return
-            if m["type"] == "response":
-                self.responses[m["request_seq"]] = m
-            else:
-                self.events.append(m)
-                self.every.append(m)
+            self.file(m)
 
     def output(self, category):
         return "".join(e["body"]["output"] for e in self.every if e["event"] == "output" and e["body"].get("category") == category)
@@ -140,16 +160,21 @@ class Client:
         return self.proc.returncode
 
 
-def session(script, breakpoints=None, stop_on_entry=False, args=None, env=None, exception_filters=("uncaught",), functions=None, cwd=None):
+def session(script, breakpoints=None, stop_on_entry=False, args=None, env=None, exception_filters=("uncaught",), functions=None, cwd=None, children=None):
     """Launch `script` (text) the way an editor does, up to configurationDone."""
     work = tempfile.mkdtemp()
     path = os.path.join(work, "script.dksh")
     with open(path, "w") as f:
         f.write(script)
     c = Client(cwd=cwd)
-    r = c.call("initialize", {"adapterID": "dksh", "linesStartAt1": True, "columnsStartAt1": True})
+    init_args = {"adapterID": "dksh", "linesStartAt1": True, "columnsStartAt1": True}
+    if children is not None:
+        init_args["supportsStartDebuggingRequest"] = children
+    r = c.call("initialize", init_args)
     check("initialize succeeds", r and r["success"], r)
     launch = {"program": path, "stopOnEntry": stop_on_entry}
+    if children is False:
+        launch["followChildren"] = False
     if args:
         launch["args"] = args
     if env:
@@ -513,6 +538,136 @@ c.call("continue", {"threadId": 1})
 ev = c.event("terminated")
 check("then the script runs to the end", ev is not None, None)
 c.close()
+
+# ---- child sessions: a breakpoint inside $( ), a pipeline step or a & job gets a session of its own
+CHILD_SCRIPT = """\
+fn greet(name) {
+    var msg = "hello " + name
+    print("${msg}\\n")
+}
+%s
+print("after\\n")
+"""
+
+
+def attach_child(parent, token_ok=True, timeout=20):
+    """Play the editor: take the parent's startDebugging request and start the second adapter for it."""
+    rev = parent.reverse_request("startDebugging", timeout)
+    if rev is None:
+        return None, None
+    cfg = rev["arguments"]["configuration"]
+    child = Client()
+    child.call("initialize", {"adapterID": "dksh", "linesStartAt1": True, "columnsStartAt1": True, "supportsStartDebuggingRequest": True})
+    args = dict(cfg)
+    if not token_ok:
+        args["token"] = "wrong"
+    seq = child.send("attach", args)
+    return child, (rev, cfg, seq)
+
+
+def finish_attach(child, seq):
+    init = child.event("initialized")
+    child.call("setExceptionBreakpoints", {"filters": ["uncaught"]})
+    r = child.call("configurationDone")
+    ar = child.response(seq)
+    return init, r, ar
+
+
+for label, line in (("$( )", 'var s = $(greet world)\nprint("got ${s}")'), ("a pipeline step", "greet world | cat"), ("a & job", "greet world &\nwait")):
+    c, path = session(CHILD_SCRIPT % line, breakpoints={"s": [{"line": 2}]}, children=True)
+    child, info = attach_child(c)
+    check("a breakpoint inside %s asks the editor for a session" % label, child is not None, None)
+    if child is None:
+        c.close()
+        continue
+    rev, cfg, seq = info
+    check("%s: startDebugging asks for an attach to dksh with a pipe name and a token" % label, rev["arguments"]["request"] == "attach" and cfg["type"] == "dksh" and cfg["request"] == "attach" and cfg["childPipe"] and len(cfg["token"]) == 32, rev)
+    init, r, ar = finish_attach(child, seq)
+    check("%s: the child session is configured and attached" % label, init is not None and r and r["success"] and ar and ar["success"], [init, r, ar])
+    st = child.event("stopped")
+    check("%s: the child stops at the breakpoint" % label, st and st["body"]["reason"] == "breakpoint", st)
+    frames = child.call("stackTrace", {"threadId": 1})["body"]["stackFrames"]
+    check("%s: in greet(), line 2" % label, frames[0]["name"] == "greet()" and frames[0]["line"] == 2, frames[0])
+    r = child.call("threads")
+    check("%s: the thread is named for the child" % label, r and "child" in r["body"]["threads"][0]["name"], r)
+    scopes = child.call("scopes", {"frameId": frames[0]["id"]})["body"]["scopes"]
+    names = {v["name"]: v["value"] for v in child.call("variables", {"variablesReference": scopes[0]["variablesReference"]})["body"]["variables"]}
+    check("%s: the child's variables are readable" % label, names.get("name") == '"world"' or names.get("name") == "world", names)
+    r = child.call("evaluate", {"expression": "name + \"!\"", "frameId": frames[0]["id"], "context": "repl"})
+    check("%s: evaluate works in the child" % label, r and r["success"] and "world!" in r["body"]["result"], r)
+    child.call("next", {"threadId": 1})
+    st = child.event("stopped")
+    frames = child.call("stackTrace", {"threadId": 1})["body"]["stackFrames"]
+    check("%s: next steps the child to line 3" % label, st and st["body"]["reason"] == "step" and frames[0]["line"] == 3, [st, frames[0]])
+    child.call("continue", {"threadId": 1})
+    ex = child.event("terminated")
+    check("%s: the child session ends when the child does" % label, ex is not None, None)
+    child.close()
+    st = c.event("terminated", 30)
+    check("%s: the first session runs on to its end" % label, st is not None, None)
+    check("%s: the script's output reached the first session" % label, "after" in c.output("stdout"), c.output("stdout"))
+    c.close()
+
+# the child session can leave without ending the child, and a wrong token is refused
+c, path = session(CHILD_SCRIPT % 'var s = $(greet world)\nprint("got ${s}")', breakpoints={"s": [{"line": 2}]}, children=True)
+child, info = attach_child(c)
+init, r, ar = finish_attach(child, info[2])
+child.event("stopped")
+r = child.call("disconnect")
+check("a child session may disconnect", r and r["success"], r)
+child.close()
+check("the child goes on after its session left, and the first session ends", c.event("terminated", 30) is not None, None)
+check("the first session got the child's output", "got hello world" in c.output("stdout"), c.output("stdout"))
+c.close()
+
+c, path = session(CHILD_SCRIPT % 'var s = $(greet world)\nprint("got ${s}")', breakpoints={"s": [{"line": 2}]}, children=True)
+child, info = attach_child(c, token_ok=False)
+rev, cfg, seq = info
+ar = child.response(seq)
+check("a session with the wrong token is refused", ar is not None and not ar["success"], ar)
+child.close()
+check("the child does not stop for it, and the script ends", c.event("terminated", 40) is not None, None)
+check("the refusal is said in the first session", "did not stop" in c.output("console"), c.output("console"))
+c.close()
+
+# debug.breakpoint() in a child stops in its own session, with no breakpoint set
+c, path = session("fn f() {\n    debug.breakpoint()\n    return 7\n}\nvar s = $(f)\nprint(\"got ${s}\\n\")\n", children=True)
+child, info = attach_child(c)
+check("debug.breakpoint() inside $( ) asks for a session", child is not None, None)
+if child is not None:
+    finish_attach(child, info[2])
+    st = child.event("stopped")
+    check("debug.breakpoint() in the child stops there", st is not None and st["body"]["reason"] in ("breakpoint", "step", "pause", "entry"), st)
+    child.call("continue", {"threadId": 1})
+    check("the child session ends with the child", child.event("terminated") is not None, None)
+    child.close()
+    check("the first session runs on to its end", c.event("terminated", 30) is not None, None)
+c.close()
+
+# an editor that cannot start sessions, or a launch that turns them off, gets the old note
+for label, kw in (("an editor without startDebugging", {"children": None}), ("followChildren false", {"children": False})):
+    c, path = session(CHILD_SCRIPT % 'var s = $(greet world)\nprint("got ${s}")', breakpoints={"s": [{"line": 2}]}, **kw)
+    check("%s: the child does not ask for a session" % label, c.reverse_request("startDebugging", 3) is None, None)
+    check("%s: the script ends without a stop" % label, c.event("terminated", 30) is not None and not any(e["event"] == "stopped" for e in c.every), None)
+    check("%s: the output says it did not stop in the child" % label, "not stopping" in c.output("console"), c.output("console"))
+    c.close()
+
+# a child that never stops opens nothing
+c, path = session(CHILD_SCRIPT % 'var s = $(greet world)\nprint("got ${s}")', children=True)
+check("no breakpoint, no session", c.event("terminated", 30) is not None and c.reverse_request("startDebugging", 1) is None, None)
+c.close()
+
+# a second adapter told to attach to a pipe that is not there says so, and a path is not a pipe name
+c2 = Client()
+c2.call("initialize", {"adapterID": "dksh"})
+r = c2.call("attach", {"childPipe": "c1-1", "token": "x"})
+check("attach to a pipe nobody waits on is answered with a reason", r and not r["success"] and "gone" in r["message"], r)
+c2.close()
+c2 = Client()
+c2.call("initialize", {"adapterID": "dksh"})
+r = c2.call("attach", {"childPipe": "../../etc/passwd", "token": "x"})
+check("a childPipe that is a path is refused", r and not r["success"] and "name" in r["message"], r)
+c2.close()
 
 # ---- the option checks
 r = subprocess.run([dksh, "--dap", "script.dksh"], capture_output=True, text=True, timeout=20)
