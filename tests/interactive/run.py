@@ -4,6 +4,12 @@ import re
 import json, os, subprocess, sys, tempfile, shutil, time
 
 GNU_LS = b"GNU" in subprocess.run(["ls", "--version"], capture_output=True).stdout
+def _root_only(p):
+    # dksh runs `--help` only for programs in system directories that only root can change
+    st = os.stat(p)
+    return st.st_uid == 0 and not st.st_mode & 0o002 and (not st.st_mode & 0o020 or st.st_gid == 0)
+_ls = shutil.which("ls")
+LS_TRUSTED = bool(_ls) and _root_only(os.path.dirname(os.path.realpath(_ls))) and _root_only(os.path.realpath(_ls))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
 
@@ -671,11 +677,11 @@ try:
     run(s, "\x1b"); run(s, "\x15")
     out = run(s, "echo ls --almost\t\r", 1.5)
     check("words after echo are not another command's options", "--almost-all" not in out, out)
-    if GNU_LS:
+    if GNU_LS and LS_TRUSTED:
         out = run(s, "ls --almost\t", 4.0)
         check("options come from --help", "--almost-all" in out, out)
     else:
-        print("skip options come from --help: this system's ls is not GNU (no --almost-all)")
+        print("skip options come from --help: this system's ls is not GNU, or sits in a directory that is not root's alone (dksh will not run it)")
     run(s, "\x15")
     run(s, "mytool --\t\t", 1.5); run(s, "\x15")
     run(s, "mytool \t\t", 1.0); run(s, "\x1b"); run(s, "\x15")
