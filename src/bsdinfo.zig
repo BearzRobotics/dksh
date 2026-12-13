@@ -104,7 +104,24 @@ pub fn memory() ?Memory {
             m.swap_total = f(&buf, 136) * ps;
             m.swap_free = (f(&buf, 136) -| f(&buf, 144)) * ps;
         },
-        .openbsd => return null, // TODO below once probed
+        .openbsd => {
+            // struct uvmexp (sysctl vm.uvmexp, {CTL_VM, 4}), int32 fields, measured on OpenBSD 8.0:
+            // pagesize 0, npages 12, free 16, inactive 24, swpages 104, swpginuse 108.
+            var buf: [512]u8 align(8) = undefined;
+            const n = byMib(&.{ CTL_VM, 4 }, &buf) orelse return null;
+            if (n < 112) return null;
+            const f = struct {
+                fn at(b: []const u8, off: usize) u64 {
+                    return @intCast(@max(0, std.mem.readInt(i32, b[off..][0..4], builtin.cpu.arch.endian())));
+                }
+            }.at;
+            const ps = f(&buf, 0);
+            m.total = f(&buf, 12) * ps;
+            m.free = f(&buf, 16) * ps;
+            m.available = (f(&buf, 16) + f(&buf, 24)) * ps; // free and inactive pages
+            m.swap_total = f(&buf, 104) * ps;
+            m.swap_free = (f(&buf, 104) -| f(&buf, 108)) * ps;
+        },
         .macos => {
             m.total = named(u64, "hw.memsize");
             const ps: u64 = named(u32, "vm.pagesize") orelse @as(u64, named(u32, "hw.pagesize") orelse 16384);
@@ -163,6 +180,8 @@ const Layout = struct { size: usize, flags_at: usize, flags_wide: bool, fstype_a
 const layout: ?Layout = switch (os) {
     .freebsd => .{ .size = 2344, .flags_at = 8, .flags_wide = true, .fstype_at = 280, .fstype_len = 16, .on_at = 1320, .from_at = 296 },
     .netbsd => .{ .size = 3296, .flags_at = 0, .flags_wide = true, .fstype_at = 192, .fstype_len = 32, .on_at = 224, .from_at = 1248 },
+    // OpenBSD 8.0: 32-bit f_flags at 0; f_fstypename[16] at 120, f_mntonname[90] at 136, f_mntfromname[90] at 226.
+    .openbsd => .{ .size = 568, .flags_at = 0, .flags_wide = false, .fstype_at = 120, .fstype_len = 16, .on_at = 136, .from_at = 226 },
     .macos => .{ .size = 2168, .flags_at = 64, .flags_wide = false, .fstype_at = 72, .fstype_len = 16, .on_at = 88, .from_at = 1112 },
     else => null,
 };
@@ -182,6 +201,7 @@ fn options(gpa: std.mem.Allocator, flags: u64) []const u8 {
         .{ .bit = switch (os) {
             .freebsd, .macos => 0x10000000,
             .netbsd => 0x4000000,
+            .openbsd => 0x8000,
             else => 0,
         }, .name = "noatime" },
         .{ .bit = if (os == .freebsd) 0 else 0x10, .name = "nodev" },
@@ -209,8 +229,8 @@ pub fn mounts(gpa: std.mem.Allocator) ?[]Mount {
         const rec = buf.?[i * l.size ..][0..l.size];
         const flags: u64 = if (l.flags_wide) std.mem.readInt(u64, rec[l.flags_at..][0..8], e) else std.mem.readInt(u32, rec[l.flags_at..][0..4], e);
         out.append(gpa, .{
-            .device = gpa.dupe(u8, cstr(rec[l.from_at..][0..1024])) catch @panic("out of memory"),
-            .mountpoint = gpa.dupe(u8, cstr(rec[l.on_at..][0..1024])) catch @panic("out of memory"),
+            .device = gpa.dupe(u8, cstr(rec[l.from_at..@min(rec.len, l.from_at + 1024)])) catch @panic("out of memory"),
+            .mountpoint = gpa.dupe(u8, cstr(rec[l.on_at..@min(rec.len, l.on_at + 1024)])) catch @panic("out of memory"),
             .fstype = gpa.dupe(u8, cstr(rec[l.fstype_at..][0..l.fstype_len])) catch @panic("out of memory"),
             .options = options(gpa, flags),
         }) catch @panic("out of memory");

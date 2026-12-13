@@ -1,3 +1,4 @@
+env.PATH = env.PATH + ":/sbin"  # OpenBSD keeps mkfifo there
 # Telling files, directories, links and devices apart.
 var dir = $(mktemp -d)
 cd $dir

@@ -120,7 +120,7 @@ fn mapStack() ?usize {
         spare_len -= 1;
         return spare[spare_len];
     }
-    const rc = linux.mmap(null, map_size, .{ .READ = true, .WRITE = true }, .{ .TYPE = .PRIVATE, .ANONYMOUS = true, .NORESERVE = true }, -1, 0);
+    const rc = linux.mmap(null, map_size, .{ .READ = true, .WRITE = true }, .{ .TYPE = .PRIVATE, .ANONYMOUS = true, .NORESERVE = true, .STACK = @import("builtin").os.tag == .openbsd }, -1, 0);
     if (linux.errno(rc) != .SUCCESS) return null;
     if (linux.errno(linux.mprotect(@ptrFromInt(rc), guard_size, .{})) != .SUCCESS) {
         _ = linux.munmap(@ptrFromInt(rc), map_size);

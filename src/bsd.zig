@@ -318,6 +318,8 @@ pub const MAP = struct {
     TYPE: enum { PRIVATE, SHARED } = .PRIVATE,
     ANONYMOUS: bool = false,
     NORESERVE: bool = false,
+    /// Memory a stack pointer may point into. OpenBSD kills a process whose stack pointer is anywhere else.
+    STACK: bool = false,
 };
 fn protBits(p: PROT) c_int {
     return (if (p.READ) @as(c_int, 1) else 0) | (if (p.WRITE) @as(c_int, 2) else 0) | (if (p.EXEC) @as(c_int, 4) else 0);
@@ -325,6 +327,7 @@ fn protBits(p: PROT) c_int {
 pub fn mmap(addr: ?[*]u8, len: usize, prot: PROT, flags: MAP, fd: fd_t, off: i64) usize {
     var f: c_int = if (flags.TYPE == .SHARED) 0x1 else 0x2;
     if (flags.ANONYMOUS) f |= 0x1000; // MAP_ANON on every BSD
+    if (flags.STACK and builtin.os.tag == .openbsd) f |= 0x4000; // MAP_STACK (FreeBSD's and NetBSD's mean something else)
     const p = c.mmap(@ptrCast(@alignCast(addr)), len, .{ .READ = prot.READ, .WRITE = prot.WRITE, .EXEC = prot.EXEC }, @bitCast(f), fd, off);
     if (@intFromPtr(p) == std.math.maxInt(usize)) return ret(@as(isize, -1));
     return @intFromPtr(p);

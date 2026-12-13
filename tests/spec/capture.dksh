@@ -1,7 +1,7 @@
 # capture(): both streams and the status, never an error for a failure.
 var c = capture(sh -c 'echo out; echo err >&2; exit 3')
 print("${c.out} | ${c.err} | ${c.status}\n")
-var big = capture(sh -c 'head -c 300000 /dev/zero | tr "\0" a; head -c 300000 /dev/zero | tr "\0" b >&2')
+var big = capture(sh -c 'dd if=/dev/zero bs=300000 count=1 2>/dev/null | tr "\000" a; dd if=/dev/zero bs=300000 count=1 2>/dev/null | tr "\000" b >&2')
 print("${len(big.out)} ${len(big.err)} ${big.status}\n")
 print("${capture(no-such-cmd-x).status} ${capture(echo a | tr a b).out} ${capture(false || echo second).out}\n")
 fn noisy() { echo "in fn"; error("boom") }
