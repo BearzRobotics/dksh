@@ -9,7 +9,7 @@ math.floor() needs a number, got string
 [0, 1, 2, 3, 9, 4]
 9 [0, 1, 2, 3, 4]
 1 null {y: 2}
-slice bound 99 out of range (length 5)
+list.insert(): position 99 is out of range (the array has 5 items)
 2 null 1 0 ["h", "é", "!"]
 /a/b/c a/b b /a
 2 b

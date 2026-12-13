@@ -48,8 +48,11 @@ pub fn tzOf(ip: *Interp) ?[]const u8 {
 pub fn insert(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args[0] != .array) return ip.raise(span, "list.insert() needs an array, got {s}", .{args[0].typeName()});
     const a = args[0].array;
-    // The same bounds as a slice: the end is a valid place to insert.
-    const at = try ip.sliceBound(a.items.items.len, args[1], span);
+    // The end is a valid place to insert; a negative position counts from the end.
+    const at = ip.sliceBound(a.items.items.len, args[1], span) catch |e| {
+        if (e == error.Raise and args[1] == .int) return ip.raise(span, "list.insert(): position {d} is out of range (the array has {d} items)", .{ args[1].int, a.items.items.len });
+        return e;
+    };
     a.items.insert(mem.gpa, at, args[2]) catch @panic("out of memory");
     return .null_;
 }
