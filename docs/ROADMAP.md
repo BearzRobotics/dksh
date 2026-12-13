@@ -86,10 +86,23 @@ One cycle for what was left of the tools; each item is independent.
 - **macOS extras:** a property-list reader (XML and binary) for launchd, preferences and `SystemVersion.plist`;
   accounts through `dscl`; a description for `system_profiler -json`; the interactive suites on a Mac.
 - **Profiler (flamegraphs), from the owner, 2026-12-13:** run dksh and get a flamegraph of it running, to find what
-  to make faster. Two routes, to be decided by trying: (a) keep frame pointers in a profiling build so `perf record`
-  plus the usual FlameGraph tools show the Zig side; (b) built in: `dksh --profile FILE script` samples the dksh call
-  stack on a timer (a script's functions and the builtins they call) and writes folded stacks, and a small dksh
-  program turns them into an SVG or into a picture in the terminal. The first release of it only needs (b) for scripts.
+  to make faster. Tools on the development machine: `perf` and Brendan Gregg's FlameGraph scripts
+  (`stackcollapse-perf.pl`, `flamegraph.pl`, `difffolded.pl`), cloned at `/stuff/agit/FlameGraph`.
+  - **Route A, outside dksh (first):** an optimized build that keeps its symbols (`-Doptimize=ReleaseFast`, not stripped),
+    `perf record -F 997 --call-graph dwarf -- dksh bench.dksh`, `perf script`, `stackcollapse-perf.pl`, `flamegraph.pl`.
+    A script in `tools/` does the three steps and writes the SVG. Needs no change to dksh.
+  - **Benchmarks, one file each,** so a graph answers one question: arithmetic in a loop (interpreter overhead); variable
+    reads (scope lookup); function calls (frames and arguments); parsing a very large script (lexer, parser); a large
+    JSON pipeline; repeated external commands (process creation); repeated `ffi` calls (the socket to `dksh-ffi`);
+    interactive startup.
+  - **Off-CPU graphs** as well as CPU ones: a CPU profile does not sample a sleeping process, so a dksh that waits
+    for the `ffi` helper or a child would look efficient. Differential graphs (`difffolded.pl`, red for more, blue for
+    less) before and after a change, with the same workload and sampling rate.
+  - **Route B, inside dksh (second):** `dksh --profile FILE script` samples the dksh call stack on a timer, a script's
+    functions and the builtins they call, and writes folded stacks; a small dksh program turns them into an SVG or a
+    picture in the terminal. This shows the script's view, which route A cannot.
+  - The BSDs have their own profilers (`pmcstat` on FreeBSD, `kdump`/`ktrace`); only Linux is in scope for the first
+    version.
 
 ## 0.15.0: modules shipped as `.dksh` files
 
