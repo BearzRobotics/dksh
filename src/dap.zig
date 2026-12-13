@@ -284,6 +284,267 @@ fn nextRequest(timeout: i32) ?Value {
     }
 }
 
+// ------------------------------------------------------------------ child sessions
+
+// `$( )`, a `|` step, a subshell and `&` run in processes of their own. When the editor can start debug sessions
+// (`supportsStartDebuggingRequest`), such a process that reaches a breakpoint or a step asks for a session of its
+// own: it makes two named pipes in a private directory, sends the editor a `startDebugging` request for an `attach`
+// session that names them, and waits. The editor starts another `dksh --dap`; that one sees `childPipe` in the
+// attach request, answers `initialize` itself, and from then on only copies bytes between the editor and the
+// pipes (`relay`). The child answers the editor on the pipes as the first process does on its standard streams.
+// A process that never stops never asks, so a script with no breakpoint in a `$( )` opens nothing.
+
+var client_children = false;
+var follow_children = true;
+/// The process that owns the pipes of a child session: a process forked later (a `$( )` inside the child) does not.
+var conn_pid: i32 = 0;
+var child_failed = false;
+var child_count: u32 = 0;
+var thread_name: []const u8 = "dksh script";
+var detached = false;
+const child_wait_ms: i64 = 30000;
+
+/// Can a process of the script that is not the first ask the editor for a session of its own?
+pub fn childSessions() bool {
+    return active and !no_debug and client_children and follow_children and !child_failed;
+}
+
+/// The private directory the pipes live in: /tmp/dksh-dap-UID, ours and closed to others.
+fn pipeDir() ?[]const u8 {
+    const dir = mem.print("/tmp/dksh-dap-{d}", .{sys.getuid()});
+    if (sys.dirOwner(mem.gpa, dir)) |o| {
+        if (o.uid != sys.getuid() or o.mode & 0o077 != 0) return null;
+        return dir;
+    }
+    sys.mkdir(mem.gpa, dir, 0o700) catch return null;
+    return dir;
+}
+
+fn pipeName(name: []const u8) bool {
+    if (name.len == 0 or name.len > 64 or name[0] == '.') return false;
+    for (name) |c| {
+        if (!(std.ascii.isAlphanumeric(c) or c == '-' or c == '_' or c == '.')) return false;
+    }
+    return true;
+}
+
+fn sleepMs(ms: i32) void {
+    var none = [_]linux.pollfd{.{ .fd = -1, .events = 0, .revents = 0 }};
+    _ = linux.poll(&none, 1, ms);
+}
+
+/// The first message from the editor's side of the pipes, within the time the child will wait.
+fn waitForEditor() bool {
+    var waited: i64 = 0;
+    var tmp: [4096]u8 = undefined;
+    while (waited < child_wait_ms) {
+        const n = linux.read(in_fd, &tmp, tmp.len);
+        switch (linux.errno(n)) {
+            .SUCCESS => if (n > 0) {
+                inbuf.appendSlice(mem.gpa, tmp[0..n]) catch return false;
+                return true;
+            },
+            .AGAIN, .INTR => {},
+            else => return false,
+        }
+        sleepMs(20);
+        waited += 20;
+    }
+    return false;
+}
+
+fn childGoodbye(status: u8) void {
+    if (conn_pid != sys.getpid()) return;
+    const body = Value.newMap();
+    body.put("exitCode", int(status));
+    event("exited", body);
+    event("terminated", null);
+}
+
+/// Answer the editor's attach and configuration requests; true when it has finished configuring.
+fn childHandshake(token: []const u8) bool {
+    var attach_req: ?Value = null;
+    while (true) {
+        const req = nextRequest(-1) orelse return false;
+        const command = textField(req, "command") orelse "";
+        const args = field(req, "arguments") orelse Value.null_;
+        if (std.mem.eql(u8, command, "attach")) {
+            if (!std.mem.eql(u8, textField(args, "token") orelse "", token)) {
+                fail(req, "this session is not the one the process asked for (the token differs)");
+                return false;
+            }
+            attach_req = req;
+            event("initialized", null);
+        } else if (std.mem.eql(u8, command, "setBreakpoints")) {
+            setBreakpoints(req);
+        } else if (std.mem.eql(u8, command, "setFunctionBreakpoints")) {
+            setFunctionBreakpoints(req);
+        } else if (std.mem.eql(u8, command, "setExceptionBreakpoints")) {
+            setExceptionBreakpoints(req);
+        } else if (std.mem.eql(u8, command, "threads")) {
+            respond(req, threadsBody());
+        } else if (std.mem.eql(u8, command, "configurationDone")) {
+            respond(req, null);
+            if (attach_req) |a| respond(a, null);
+            return attach_req != null;
+        } else if (std.mem.eql(u8, command, "disconnect") or std.mem.eql(u8, command, "terminate")) {
+            respond(req, null);
+            return false;
+        } else {
+            fail(req, mem.print("The {s} request does not work before the session is configured", .{command}));
+        }
+    }
+}
+
+/// This process is not the first and has reached a stop: get a session for it. False when there is none (the
+/// editor did not come, or the process could not make its pipes): it then goes on without stopping.
+fn connectChild() bool {
+    const me = sys.getpid();
+    if (conn_pid == me) return !detached;
+    if (child_failed) return false;
+    const reason = openChildSession(me) orelse return true;
+    child_failed = true;
+    outputEvent("console", mem.print("dksh: process {d} did not stop: {s}\n", .{ me, reason }));
+    return false;
+}
+
+/// Null when the session is up; else why not.
+fn openChildSession(me: i32) ?[]const u8 {
+    const dir = pipeDir() orelse return "no private directory for the pipes (/tmp/dksh-dap-UID must be yours and closed to others)";
+    child_count += 1;
+    const name = mem.print("c{d}-{d}", .{ me, child_count });
+    const in_path = mem.print("{s}/{s}.in", .{ dir, name });
+    const out_path = mem.print("{s}/{s}.out", .{ dir, name });
+    sys.mkfifo(mem.gpa, in_path, 0o600) catch return "cannot make a named pipe";
+    sys.mkfifo(mem.gpa, out_path, 0o600) catch {
+        sys.unlinkFile(mem.gpa, in_path);
+        return "cannot make a named pipe";
+    };
+    const rd = sys.open(mem.gpa, in_path, .{ .ACCMODE = .RDONLY, .NONBLOCK = true, .CLOEXEC = true }, 0) catch {
+        sys.unlinkFile(mem.gpa, in_path);
+        sys.unlinkFile(mem.gpa, out_path);
+        return "cannot open a named pipe";
+    };
+    const wr = sys.open(mem.gpa, out_path, .{ .ACCMODE = .RDWR, .CLOEXEC = true }, 0) catch {
+        sys.close(rd);
+        sys.unlinkFile(mem.gpa, in_path);
+        sys.unlinkFile(mem.gpa, out_path);
+        return "cannot open a named pipe";
+    };
+    var raw: [16]u8 = undefined;
+    _ = linux.getrandom(&raw, raw.len, 0);
+    const token = std.fmt.bytesToHex(raw, .lower);
+    const cfg = Value.newMap();
+    cfg.put("type", str("dksh"));
+    cfg.put("request", str("attach"));
+    cfg.put("name", str(mem.print("dksh child {d}", .{me})));
+    cfg.put("childPipe", str(name));
+    cfg.put("token", str(&token));
+    const args = Value.newMap();
+    args.put("request", str("attach"));
+    args.put("configuration", .{ .map = cfg });
+    const m = Value.newMap();
+    m.put("type", str("request"));
+    m.put("command", str("startDebugging"));
+    m.put("arguments", .{ .map = args });
+    send(m);
+    // From here on the pipes are this process's own channel to the editor.
+    const old_in = in_fd;
+    const old_out = out_fd;
+    in_fd = rd;
+    out_fd = wr;
+    inbuf.clearRetainingCapacity();
+    const came = waitForEditor();
+    sys.unlinkFile(mem.gpa, in_path);
+    sys.unlinkFile(mem.gpa, out_path);
+    if (!came or !childHandshake(&token)) {
+        sys.close(rd);
+        sys.close(wr);
+        in_fd = old_in;
+        out_fd = old_out;
+        inbuf.clearRetainingCapacity();
+        return if (came) "the session was refused or closed" else "the editor did not start a session in 30 seconds";
+    }
+    conn_pid = me;
+    detached = false;
+    first_stop = false;
+    running = true;
+    reader_pid = 0;
+    exiting = false;
+    thread_name = mem.print("dksh child {d}", .{me});
+    sys.exit_hook = childGoodbye;
+    return null;
+}
+
+/// The editor of a child session said disconnect: let the process go on without a session.
+fn detachChild() void {
+    detached = true;
+    child_failed = true;
+    sys.close(in_fd);
+    sys.close(out_fd);
+}
+
+/// This is the second `dksh --dap` of a child session: answer nothing more, copy bytes to and from the child.
+fn relay(first: Value, name: []const u8) void {
+    const dir = pipeDir() orelse {
+        fail(first, "no private directory for the child session pipes");
+        return;
+    };
+    const fi = sys.open(mem.gpa, mem.print("{s}/{s}.in", .{ dir, name }), .{ .ACCMODE = .WRONLY, .NONBLOCK = true, .CLOEXEC = true }, 0) catch {
+        fail(first, "the process that asked for this session has gone, or is not waiting");
+        return;
+    };
+    const fo = sys.open(mem.gpa, mem.print("{s}/{s}.out", .{ dir, name }), .{ .ACCMODE = .RDONLY, .NONBLOCK = true, .CLOEXEC = true }, 0) catch {
+        fail(first, "the process that asked for this session has gone, or is not waiting");
+        return;
+    };
+    // Writes to the child are whole and blocking.
+    _ = linux.fcntl(fi, linux.F.SETFL, 0);
+    var body: std.ArrayList(u8) = .empty;
+    if (json.stringify(&body, first, 0, 0) != null) return;
+    var frame: std.ArrayList(u8) = .empty;
+    frame.print(mem.gpa, "Content-Length: {d}\r\n\r\n", .{body.items.len}) catch return;
+    frame.appendSlice(mem.gpa, body.items) catch return;
+    sys.write(fi, frame.items);
+    // Bytes the editor sent after the attach request are in the buffer already.
+    if (inbuf.items.len > 0) {
+        sys.write(fi, inbuf.items);
+        inbuf.clearRetainingCapacity();
+    }
+    var tmp: [8192]u8 = undefined;
+    while (true) {
+        var fds = [_]linux.pollfd{
+            .{ .fd = in_fd, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = fo, .events = linux.POLL.IN, .revents = 0 },
+        };
+        const rc = linux.poll(&fds, 2, -1);
+        if (linux.errno(rc) == .INTR) continue;
+        if (linux.errno(rc) != .SUCCESS) return;
+        if (fds[1].revents != 0) {
+            const n = linux.read(fo, &tmp, tmp.len);
+            switch (linux.errno(n)) {
+                .SUCCESS => {
+                    if (n == 0) return;
+                    sys.write(out_fd, tmp[0..n]);
+                },
+                .AGAIN, .INTR => {},
+                else => return,
+            }
+        }
+        if (fds[0].revents != 0) {
+            const n = linux.read(in_fd, &tmp, tmp.len);
+            switch (linux.errno(n)) {
+                .SUCCESS => {
+                    if (n == 0) return;
+                    sys.write(fi, tmp[0..n]);
+                },
+                .AGAIN, .INTR => {},
+                else => return,
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------------ the script's output
 
 fn jsonEscapeAppend(buf: []u8, at: *usize, bytes: []const u8) void {
@@ -694,7 +955,7 @@ fn capabilities() *Map {
 fn threadsBody() *Map {
     const t = Value.newMap();
     t.put("id", int(1));
-    t.put("name", str("dksh script"));
+    t.put("name", str(thread_name));
     const list = Value.newArray();
     push(list, .{ .map = t });
     const m = Value.newMap();
@@ -724,6 +985,7 @@ pub fn start(environ: []const [*:0]const u8) ?Launch {
             }
         }.f;
         if (is(command, "initialize")) {
+            client_children = boolField(field(req, "arguments") orelse Value.null_, "supportsStartDebuggingRequest") orelse false;
             respond(req, capabilities());
         } else if (is(command, "launch")) {
             if (launch_req != null) {
@@ -737,6 +999,14 @@ pub fn start(environ: []const [*:0]const u8) ?Launch {
             // The editor may now set its breakpoints.
             event("initialized", null);
         } else if (is(command, "attach")) {
+            if (textField(field(req, "arguments") orelse Value.null_, "childPipe")) |name| {
+                if (!pipeName(name)) {
+                    fail(req, "childPipe is a name from a startDebugging request of dksh, not a path");
+                    return null;
+                }
+                relay(req, name);
+                return null;
+            }
             fail(req, "dksh cannot attach to a script that is already running: it debugs a script it starts. Use a launch configuration: {\"type\": \"dksh\", \"request\": \"launch\", \"program\": \"${file}\"}");
         } else if (is(command, "setBreakpoints")) {
             setBreakpoints(req);
@@ -806,6 +1076,7 @@ fn readLaunch(req: Value, args: Value) ?Launch {
             env.append(mem.gpa, .{ mem.dupe(entry.key_ptr.*), mem.dupe(entry.value_ptr.str) }) catch {};
         }
     };
+    follow_children = boolField(args, "followChildren") orelse true;
     stop_on_entry = boolField(args, "stopOnEntry") orelse false;
     no_debug = boolField(args, "noDebug") orelse false;
     if (no_debug) {
@@ -1306,6 +1577,12 @@ fn handleStopped(d: *Debugger, ip: *Interp, view: *View, req: Value) Flow {
         respond(req, null);
     } else if (is(command, "disconnect")) {
         respond(req, null);
+        if (conn_pid == sys.getpid()) {
+            // This process only: it goes on without a session; the first process is not touched.
+            d.mode = .run;
+            detachChild();
+            return .go;
+        }
         leave(1, false);
     } else if (is(command, "terminate")) {
         respond(req, null);
@@ -1338,6 +1615,7 @@ fn idOf(b: *debug.Breakpoint) ?i64 {
 
 /// The debugger has stopped the script. Answer the editor until it says to go on.
 pub fn session(d: *Debugger, ip: *Interp, view: *View, why: ?debug.Why, hit: ?*debug.Breakpoint) value.Error!void {
+    if (ip.in_child and !connectChild()) return;
     refs.clearRetainingCapacity();
     syncBreakpoints(d);
     running = false;
