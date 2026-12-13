@@ -74,7 +74,7 @@ let s:functions = ['CommandError', 'Error', 'FileError', 'assert', 'bool', 'capt
 let s:modules = {
       \ 'text': ['split', 'join', 'trim', 'slice', 'repeat', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
       \ 'list': ['push', 'pop', 'keys', 'values', 'collect', 'insert', 'remove', 'indexOf'],
-      \ 'file': ['read', 'write', 'append', 'lines', 'tempDir', 'tempFile'],
+      \ 'file': ['read', 'readAt', 'write', 'append', 'lines', 'tempDir', 'tempFile'],
       \ 'debug': ['breakpoint', 'pipeStatus', 'gc', 'noLeak', 'gcStress'],
       \ 'flow': ['retry', 'waitFor', 'timeout'],
       \ 'path': ['base', 'dir', 'short', 'join', 'type', 'ext', 'stem', 'abs', 'expand', 'stat'],

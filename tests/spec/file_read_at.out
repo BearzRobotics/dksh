@@ -1,0 +1,11 @@
+0123|3456|89||||
+ff1020 
+10 
+file.readAt: offset must be an int of 0 or more, got a negative number
+file.readAt: length must be an int of 0 or more, got a negative number
+file.readAt: offset must be an int of 0 or more, got string
+file.readAt: length must be an int of 0 or more, got string
+file.readAt: offset must be an int of 0 or more, got float
+file.readAt: length is at most 1 GiB (1073741824); read in pieces
+file.readAt: cannot read no/such/file: No such file or directory
+file.readAt: the path must be a string, got int

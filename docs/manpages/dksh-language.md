@@ -2202,7 +2202,7 @@ The functions `printf` and `sprintf` are gone.
 # STANDARD LIBRARY REFERENCE
 
 Common functions are global. The rest are in groups: `path`, `json`, `toml`,
-`yaml`, `xml`, `plist`, `ziggy`, `zsv`, `envfile`, `ini`, `table`, `time`, `math`, `sys`, `cli`, `testing`, `bytes`, `term` and `ui`. A variable with a group's name
+`yaml`, `xml`, `plist`, `module`, `ziggy`, `zsv`, `envfile`, `ini`, `table`, `time`, `math`, `sys`, `cli`, `testing`, `bytes`, `term` and `ui`. A variable with a group's name
 hides the group. Writing `path.base(x)` where `path` is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); `dksh -n` also warns where
@@ -2338,6 +2338,7 @@ Output:
 | `isLink(p)` | is `p` itself a symbolic link |
 | `path.type(p)` | what `p` itself is, see below; `null` when there is nothing |
 | `file.read(p)` | whole file as a string (error if unreadable) |
+| `file.readAt(p, offset, length)` | a piece of a file or device from a byte offset (at most 1 GiB; fewer at the end) |
 | `file.write(p, s)`, `file.append(p, s)` | write or append |
 | `glob(pattern)` | sorted array of matching paths (empty if none; no error) |
 | `cwd()` | current directory |

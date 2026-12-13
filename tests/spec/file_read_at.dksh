@@ -1,0 +1,12 @@
+# file.readAt: a piece of a file, from a byte offset, without reading the rest.
+file.write("piece.txt", "0123456789")
+print(file.readAt("piece.txt", 0, 4) + "|" + file.readAt("piece.txt", 3, 4) + "|" + file.readAt("piece.txt", 8, 10) + "|" + file.readAt("piece.txt", 10, 5) + "|" + file.readAt("piece.txt", 99, 5) + "|" + file.readAt("piece.txt", 2, 0) + "|\n")
+file.write("bytes.bin", bytes.fromHex("00ff10200000"))
+print(bytes.hex(file.readAt("bytes.bin", 1, 3)), "\n")
+print(len(file.readAt("piece.txt", 0, 1073741824)), "\n")
+for (bad in [[-1, 1], [0, -1], ["x", 1], [0, "x"], [1.5, 1], [0, 1073741825]]) {
+	try { file.readAt("piece.txt", bad[0], bad[1]) } catch (e) { print(e.message + "\n") }
+}
+try { file.readAt("no/such/file", 0, 1) } catch (e) { print(e.message + "\n") }
+try { file.readAt(1, 0, 1) } catch (e) { print(e.message + "\n") }
+rm piece.txt bytes.bin

@@ -1023,6 +1023,7 @@ const group_defs = [_]GroupDef{
     native("file.tempDir", 0, 0, testing.tempDir),
     native("file.tempFile", 0, 1, testing.tempFile),
     native("file.read", 1, 1, nReadFile),
+    native("file.readAt", 3, 3, nReadAt),
     native("file.write", 2, 2, nWriteFile),
     native("file.append", 2, 2, nAppendFile),
     native("file.lines", 0, 1, nReadLines),
@@ -1791,6 +1792,17 @@ fn nIsLink(ip: *Interp, args: []const Value, span: Span) Error!Value {
 fn nReadFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const p = try needStr(ip, args[0], span, "path");
     const data = sys.readFile(mem.gpa, p) catch return ip.raiseFile(span, p, "cannot read {s}: {s}", .{ p, sys.errnoText() });
+    return .{ .str = data };
+}
+
+/// file.readAt(path, offset, length): a piece of a file or of a device, without reading the rest.
+fn nReadAt(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const p = try needStr(ip, args[0], span, "file.readAt: the path");
+    if (args[1] != .int or args[1].int < 0) return ip.raise(span, "file.readAt: offset must be an int of 0 or more, got {s}", .{if (args[1] == .int) "a negative number" else args[1].typeName()});
+    if (args[2] != .int or args[2].int < 0) return ip.raise(span, "file.readAt: length must be an int of 0 or more, got {s}", .{if (args[2] == .int) "a negative number" else args[2].typeName()});
+    const max_length: i64 = 1 << 30;
+    if (args[2].int > max_length) return ip.raise(span, "file.readAt: length is at most 1 GiB ({d}); read in pieces", .{max_length});
+    const data = sys.readAt(mem.gpa, p, @intCast(args[1].int), @intCast(args[2].int)) catch return ip.raiseFile(span, p, "file.readAt: cannot read {s}: {s}", .{ p, sys.errnoText() });
     return .{ .str = data };
 }
 

@@ -388,6 +388,29 @@ pub fn readFile(gpa: std.mem.Allocator, path: []const u8) ![]u8 {
     return readAll(gpa, fd);
 }
 
+/// Up to `length` bytes of the file from `offset` on; fewer at the end of the file.
+pub fn readAt(gpa: std.mem.Allocator, path: []const u8, offset: u64, length: usize) ![]u8 {
+    const fd = try open(gpa, path, .{ .CLOEXEC = true }, 0);
+    defer close(fd);
+    if (offset > 0) _ = try check(linux.lseek(fd, @intCast(offset), linux.SEEK.SET));
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    var buf: [65536]u8 = undefined;
+    while (out.items.len < length) {
+        const want = @min(buf.len, length - out.items.len);
+        const n = try read(fd, buf[0..want]);
+        if (n == 0) break;
+        out.appendSlice(gpa, buf[0..n]) catch |e| {
+            last_errno = .NOMEM;
+            return e;
+        };
+    }
+    return out.toOwnedSlice(gpa) catch |e| {
+        last_errno = .NOMEM;
+        return e;
+    };
+}
+
 pub fn readAll(gpa: std.mem.Allocator, fd: fd_t) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);

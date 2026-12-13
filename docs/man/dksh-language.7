@@ -4610,7 +4610,7 @@ The functions \fBprintf\fR and \fBsprintf\fR are gone.
 .SH "STANDARD LIBRARY REFERENCE"
 .PP
 Common functions are global. The rest are in groups: \fBpath\fR, \fBjson\fR, \fBtoml\fR,
-\fByaml\fR, \fBxml\fR, \fBplist\fR, \fBziggy\fR, \fBzsv\fR, \fBenvfile\fR, \fBini\fR, \fBtable\fR, \fBtime\fR, \fBmath\fR, \fBsys\fR, \fBcli\fR, \fBtesting\fR, \fBbytes\fR, \fBterm\fR and \fBui\fR. A variable with a group's name
+\fByaml\fR, \fBxml\fR, \fBplist\fR, \fBmodule\fR, \fBziggy\fR, \fBzsv\fR, \fBenvfile\fR, \fBini\fR, \fBtable\fR, \fBtime\fR, \fBmath\fR, \fBsys\fR, \fBcli\fR, \fBtesting\fR, \fBbytes\fR, \fBterm\fR and \fBui\fR. A variable with a group's name
 hides the group. Writing \fBpath.base(x)\fR where \fBpath\fR is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); \fBdksh \-n\fR also warns where
@@ -5166,6 +5166,13 @@ T{
 T}	T{
 .ad l
 whole file as a string (error if unreadable)
+T}
+T{
+.ad l
+\fBfile.readAt(p, offset, length)\fR
+T}	T{
+.ad l
+a piece of a file or device from a byte offset (at most 1 GiB; fewer at the end)
 T}
 T{
 .ad l
