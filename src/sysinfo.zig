@@ -553,7 +553,7 @@ test "joining a home directory" {
 // ------------------------------------------------------------ users and groups
 
 fn readEtc(ip: *Interp, path: []const u8, span: Span) Error![]const u8 {
-    return sys.readFile(mem.gpa, path) catch ip.raise(span, "cannot read {s}", .{path});
+    return sys.accountFile(path) catch ip.raise(span, "cannot read {s}", .{path});
 }
 
 /// A line of /etc/passwd or /etc/group worth reading: not blank, not a comment, not a `+` or `-` entry of NIS.

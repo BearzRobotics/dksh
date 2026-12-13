@@ -506,9 +506,39 @@ pub fn isatty(fd: fd_t) bool {
     return linux.errno(linux.tcgetattr(fd, &t)) == .SUCCESS;
 }
 
+/// The text of /etc/passwd or /etc/group. On macOS those files hold only the system accounts; the people
+/// who log in are in the directory service, which only the C library asks (`getpwent`, `getgrent`), so
+/// there the text is written from its answers in the same format.
+pub fn accountFile(path: []const u8) ![]const u8 {
+    if (builtin.os.tag != .macos) return readFile(mem_gpa(), path);
+    var out: std.ArrayList(u8) = .empty;
+    if (std.mem.eql(u8, path, "/etc/passwd")) {
+        std.c.setpwent();
+        defer std.c.endpwent();
+        while (std.c.getpwent()) |pw| {
+            const name = std.mem.span(pw.name orelse continue);
+            try out.print(mem_gpa(), "{s}:*:{d}:{d}:{s}:{s}:{s}\n", .{ name, pw.uid, pw.gid, std.mem.span(pw.gecos orelse ""), std.mem.span(pw.dir orelse ""), std.mem.span(pw.shell orelse "") });
+        }
+        return out.items;
+    }
+    if (std.mem.eql(u8, path, "/etc/group")) {
+        std.c.setgrent();
+        defer std.c.endgrent();
+        while (std.c.getgrent()) |gr| {
+            const name = std.mem.span(gr.name orelse continue);
+            try out.print(mem_gpa(), "{s}:*:{d}:", .{ name, gr.gid });
+            var i: usize = 0;
+            while (gr.mem[i]) |m| : (i += 1) try out.print(mem_gpa(), "{s}{s}", .{ if (i > 0) "," else "", std.mem.span(m) });
+            try out.append(mem_gpa(), '\n');
+        }
+        return out.items;
+    }
+    return readFile(mem_gpa(), path);
+}
+
 /// Home directory of `name`, from /etc/passwd.
 pub fn homeOf(name: []const u8) ?[]const u8 {
-    const data = readFile(mem_gpa(), "/etc/passwd") catch return null;
+    const data = accountFile("/etc/passwd") catch return null;
     var lines = std.mem.splitScalar(u8, data, '\n');
     while (lines.next()) |line| {
         var f = std.mem.splitScalar(u8, line, ':');
@@ -525,7 +555,7 @@ pub fn homeOf(name: []const u8) ?[]const u8 {
 
 /// User name for `uid`, from /etc/passwd.
 pub fn userNameOf(uid: u32) ?[]const u8 {
-    const data = readFile(mem_gpa(), "/etc/passwd") catch return null;
+    const data = accountFile("/etc/passwd") catch return null;
     var lines = std.mem.splitScalar(u8, data, '\n');
     while (lines.next()) |line| {
         var f = std.mem.splitScalar(u8, line, ':');
@@ -602,7 +632,7 @@ pub fn writeAtomic(gpa: std.mem.Allocator, path: []const u8, data: []const u8) !
 
 /// Group name for `gid`, from /etc/group.
 pub fn groupNameOf(gid: u32) ?[]const u8 {
-    const data = readFile(mem_gpa(), "/etc/group") catch return null;
+    const data = accountFile("/etc/group") catch return null;
     var lines = std.mem.splitScalar(u8, data, '\n');
     while (lines.next()) |line| {
         var f = std.mem.splitScalar(u8, line, ':');
