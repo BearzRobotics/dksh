@@ -93,7 +93,7 @@ pub const Encoder = struct {
                 e.byte('e');
                 e.num(@intFromPtr(m));
             },
-            .seq => return e.refuse("a sequence cannot leave a subshell; return `collect(...)` of it"),
+            .seq => return e.refuse("a sequence cannot leave a subshell; return `list.collect(...)` of it"),
             .func, .native, .bound => return e.refuse("a function cannot leave a subshell; only data can"),
             else => return e.refuse(mem.print("a {s} cannot leave a subshell; only data can", .{v.typeName()})),
         }

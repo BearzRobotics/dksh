@@ -70,7 +70,7 @@ fn entry(j, cell) {
 		var data = ffi.Pointer(address: word(cell, 0), generation: cell.generation)
 		var n = word(cell.offset(8), 0)
 		var text = ffi.read(data, n)
-		var at = indexOf(text, "=")
+		var at = list.indexOf(text, "=")
 		if (at < 0) { continue }
 		fields[std.text.slice(text, 0, at)] = std.text.slice(text, at + 1, len(text))
 	}
@@ -93,7 +93,7 @@ fn entry(j, cell) {
 # instead of the last n), grep (a regex the message must match).
 pub fn read(options = {}) {
 	load()
-	for (k in keys(options)) {
+	for (k in list.keys(options)) {
 		if (!(k in ["n", "unit", "priority", "match", "since", "grep"])) {
 			error("journal.read: no option \"${k}\"; there are n, unit, priority, match, since and grep")
 		}
@@ -119,7 +119,7 @@ pub fn read(options = {}) {
 		}
 	}
 	if ("match" in options) {
-		for (field in keys(options.match)) {
+		for (field in list.keys(options.match)) {
 			var wanted = options.match[field]
 			for (v in type(wanted) == "array" ? wanted : [wanted]) {
 				rc = calls.match(j, "${field}=${v}", 0)
@@ -133,17 +133,17 @@ pub fn read(options = {}) {
 		calls.seekTime(j, int(options.since * 1000000))
 		while (len(out) < count && calls.next(j) > 0) {
 			var e = entry(j, cell)
-			if (filter == null || filter.match(e.message) != null) { push(out, e) }
+			if (filter == null || filter.match(e.message) != null) { list.push(out, e) }
 		}
 		return out
 	}
 	calls.tail(j)
 	while (len(out) < count && calls.previous(j) > 0) {
 		var e = entry(j, cell)
-		if (filter == null || filter.match(e.message) != null) { push(out, e) }
+		if (filter == null || filter.match(e.message) != null) { list.push(out, e) }
 	}
 	var oldestFirst = []
-	for (var i = len(out) - 1; i >= 0; i--) { push(oldestFirst, out[i]) }
+	for (var i = len(out) - 1; i >= 0; i--) { list.push(oldestFirst, out[i]) }
 	return oldestFirst
 }
 
@@ -153,14 +153,14 @@ pub fn read(options = {}) {
 # It uses sd_journal_sendv, which takes any number of fields as an array of {address, length} pairs.
 pub fn send(message, options = {}) {
 	load()
-	for (k in keys(options)) {
+	for (k in list.keys(options)) {
 		if (!(k in ["priority", "fields"])) { error("journal.send: no option \"${k}\"; there are priority and fields") }
 	}
 	var lines = ["MESSAGE=${message}", "PRIORITY=${"priority" in options ? level(options.priority) : 6}"]
 	var fields = "fields" in options ? options.fields : {}
-	for (name in keys(fields)) {
+	for (name in list.keys(fields)) {
 		if (!(name =~ '^[A-Z][A-Z0-9_]*$')) { error("journal.send: \"${name}\" is not a field name (capitals, digits and _, starting with a capital)") }
-		push(lines, "${name}=${fields[name]}")
+		list.push(lines, "${name}=${fields[name]}")
 	}
 	var held = []
 	var table = ffi.alloc(16 * len(lines))
@@ -171,7 +171,7 @@ pub fn send(message, options = {}) {
 	for (var i = 0; i < len(lines); i++) {
 		var size = bytes.len(lines[i])
 		var buf = ffi.alloc(size)
-		push(held, buf)
+		list.push(held, buf)
 		ffi.write(buf, lines[i])
 		ffi.write(table.offset(16 * i), bytes.pack("<QQ", [buf.address, size]))
 	}

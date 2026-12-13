@@ -49,7 +49,7 @@ fn inline(s) {
 	var spans = []
 	var text = esc(s)
 	text = regex('`([^`]+)`').replace(text, fn(m) {
-		push(spans, m[1])
+		list.push(spans, m[1])
 		return "\x01" + str(len(spans) - 1) + "\x01"
 	})
 	text = regex('\[([^\]]+)\]\(([^)]*)\)').replace(text, fn(m) {
@@ -62,7 +62,7 @@ fn inline(s) {
 # Roff text of several lines, each made safe to start a line with.
 fn lines_of(text) {
 	var out = []
-	for (l in std.text.split(text, "\n")) { push(out, safe(l)) }
+	for (l in std.text.split(text, "\n")) { list.push(out, safe(l)) }
 	return out
 }
 
@@ -80,7 +80,7 @@ fn cells(row) {
 	var parts = std.text.split(t, "|")
 	var out = []
 	for (i in 1..(len(parts) - 1)) {
-		push(out, std.text.replace(std.text.trim(parts[i]), "\x02", "|"))
+		list.push(out, std.text.replace(std.text.trim(parts[i]), "\x02", "|"))
 	}
 	return out
 }
@@ -89,14 +89,14 @@ fn table(rows) {
 	var grid = []
 	for (r in rows) {
 		if (regex('^\|[\s|:-]+\|$').test(r)) { continue }
-		push(grid, cells(r))
+		list.push(grid, cells(r))
 	}
 	var n = len(grid[0])
 	var cap = n == 2 ? 32 : 24
 	var format = []
 	for (c in 0..n) {
 		if (c > 0 && n > 2 || c == n - 1) {
-			push(format, "lx")
+			list.push(format, "lx")
 			continue
 		}
 		var widest = 0
@@ -106,7 +106,7 @@ fn table(rows) {
 			widest = math.max(widest, std.text.width(row[c]))
 			for (word in std.text.split(std.text.replace(row[c], "`", ""), " ")) { longest = math.max(longest, std.text.width(word)) }
 		}
-		push(format, "lw(${math.max(longest + 4, math.min(widest + 4, cap))}n)")
+		list.push(format, "lw(${math.max(longest + 4, math.min(widest + 4, cap))}n)")
 	}
 	var out = [".PP", ".TS", "allbox;", std.text.join(format, " ") + "."]
 	for (r in 0..len(grid)) {
@@ -115,19 +115,19 @@ fn table(rows) {
 		for (c in 0..n) {
 			var text = c < len(row) ? inline(row[c]) : ""
 			if (r == 0) { text = "\\fB" + text + "\\fR" }
-			push(line, "T{\n.ad l\n" + safe(text) + "\nT}")
+			list.push(line, "T{\n.ad l\n" + safe(text) + "\nT}")
 		}
-		push(out, std.text.join(line, "\t"))
+		list.push(out, std.text.join(line, "\t"))
 	}
-	push(out, ".TE")
+	list.push(out, ".TE")
 	return out
 }
 
 fn code(lines) {
 	var out = [".PP", ".RS 4", ".nf"]
-	for (l in lines) { push(out, safe(esc(l))) }
-	push(out, ".fi")
-	push(out, ".RE")
+	for (l in lines) { list.push(out, safe(esc(l))) }
+	list.push(out, ".fi")
+	list.push(out, ".RE")
 	return out
 }
 
@@ -148,16 +148,16 @@ fn convert(source, page) {
 			var m = regex('^(#+) (.*)$').match(line)
 			if (len(m[1]) == 1) {
 				section = m[2]
-				push(out, ".SH \"" + plain(m[2]) + "\"")
+				list.push(out, ".SH \"" + plain(m[2]) + "\"")
 			} else {
-				push(out, ".SS \"" + plain(m[2]) + "\"")
+				list.push(out, ".SS \"" + plain(m[2]) + "\"")
 			}
 			i += 1
 		} else if (isFence(line)) {
 			var block = []
 			i += 1
 			while (i < len(lines) && !isFence(lines[i])) {
-				push(block, lines[i])
+				list.push(block, lines[i])
 				i += 1
 			}
 			i += 1
@@ -165,15 +165,15 @@ fn convert(source, page) {
 		} else if (std.text.startsWith(line, "    ")) {
 			var block = []
 			while (i < len(lines) && (std.text.startsWith(lines[i], "    ") || std.text.trim(lines[i]) == "")) {
-				push(block, std.text.trim(lines[i]) == "" ? "" : lines[i][4..])
+				list.push(block, std.text.trim(lines[i]) == "" ? "" : lines[i][4..])
 				i += 1
 			}
-			while (len(block) > 0 && block[len(block) - 1] == "") { pop(block) }
+			while (len(block) > 0 && block[len(block) - 1] == "") { list.pop(block) }
 			out = out + code(block)
 		} else if (std.text.startsWith(line, "|")) {
 			var rows = []
 			while (i < len(lines) && std.text.startsWith(lines[i], "|")) {
-				push(rows, lines[i])
+				list.push(rows, lines[i])
 				i += 1
 			}
 			out = out + table(rows)
@@ -189,20 +189,20 @@ fn convert(source, page) {
 				var item = [std.text.trim(m[3])]
 				i += 1
 				while (i < len(lines) && std.text.trim(lines[i]) != "" && !isBullet(lines[i]) && !isHeading(lines[i]) && !isFence(lines[i]) && !std.text.startsWith(lines[i], "|")) {
-					push(item, std.text.trim(lines[i]))
+					list.push(item, std.text.trim(lines[i]))
 					i += 1
 				}
-				push(out, m[2] == null ? ".IP \\(bu 2" : ".IP ${m[2]}. 3")
+				list.push(out, m[2] == null ? ".IP \\(bu 2" : ".IP ${m[2]}. 3")
 				out = out + lines_of(inline(std.text.join(item, "\n")))
 			}
 		} else if (i + 1 < len(lines) && std.text.startsWith(lines[i + 1], ": ")) {
 			# A definition: the term, then `: text` and the lines that follow it.
-			push(out, ".TP")
-			push(out, safe("\\fB" + esc(std.text.replace(std.text.trim(line), "`", "")) + "\\fR"))
+			list.push(out, ".TP")
+			list.push(out, safe("\\fB" + esc(std.text.replace(std.text.trim(line), "`", "")) + "\\fR"))
 			var body = [lines[i + 1][2..]]
 			i += 2
 			while (i < len(lines) && std.text.trim(lines[i]) != "") {
-				push(body, std.text.trim(lines[i]))
+				list.push(body, std.text.trim(lines[i]))
 				i += 1
 			}
 			out = out + lines_of(inline(std.text.join(body, "\n")))
@@ -210,10 +210,10 @@ fn convert(source, page) {
 			var para = []
 			while (i < len(lines) && std.text.trim(lines[i]) != "" && !isHeading(lines[i]) && !isFence(lines[i]) && !std.text.startsWith(lines[i], "|") && !isBullet(lines[i])) {
 				if (len(para) > 0 && i + 1 < len(lines) && std.text.startsWith(lines[i + 1], ": ")) { break }
-				push(para, std.text.trim(lines[i]))
+				list.push(para, std.text.trim(lines[i]))
 				i += 1
 			}
-			push(out, ".PP")
+			list.push(out, ".PP")
 			out = out + lines_of(inline(std.text.join(para, "\n")))
 		}
 	}
@@ -225,7 +225,7 @@ for (page in pages) {
 	var target = path.join(root, "docs", "man", "${page.name}.${page.section}")
 	var text = convert(readFile(path.join(root, "docs", "manpages", "${page.name}.md")), page)
 	if (opts.check) {
-		if (!isFile(target) || readFile(target) != text) { push(stale, target) }
+		if (!isFile(target) || readFile(target) != text) { list.push(stale, target) }
 	} else {
 		mkdir -p ${path.dir(target)}
 		writeFile(target, text)

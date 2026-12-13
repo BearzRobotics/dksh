@@ -6,7 +6,7 @@ print("${add(1, 2)}\n")
 trap("USR1", sig => { print("got ${sig}\n") })
 kill(sys.pid(), "USR1")
 sleep(0.05)
-print("${[1, 2, 3, 4] |> where(x => { return x % 2 == 0 }) |> collect}\n")
+print("${[1, 2, 3, 4] |> where(x => { return x % 2 == 0 }) |> list.collect}\n")
 var items = [1, 2]
 $items |> each(x => {
 	print("item ${x}\n")

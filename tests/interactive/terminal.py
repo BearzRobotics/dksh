@@ -161,7 +161,7 @@ term.screen(fn() {
     while (true) {
         var k = term.readKey()
         if (k == "q") { break }
-        push(got, k)
+        list.push(got, k)
     }
     writeFile("keys.txt", text.join(got, " "))
 })

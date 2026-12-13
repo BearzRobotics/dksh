@@ -31,17 +31,17 @@ print("${get()}\n")
 
 # Each turn of a loop has its own variable.
 var made = []
-for (i in 0..3) { push(made, () => i) }
-for (w in ["a", "b"]) { push(made, () => w) }
-print("${collect(map(made, f => f()))}\n")
+for (i in 0..3) { list.push(made, () => i) }
+for (w in ["a", "b"]) { list.push(made, () => w) }
+print("${list.collect(map(made, f => f()))}\n")
 
 # A for (;;) header variable is one variable; the body's are one per turn.
 var header = []
 var body = []
 for (var j = 0; j < 3; j++) {
 	var k = j * 10
-	push(header, () => j)
-	push(body, () => k)
+	list.push(header, () => j)
+	list.push(body, () => k)
 }
 print("${map(header, f => f())}\n")
 print("${map(body, f => f())}\n")
@@ -49,7 +49,7 @@ print("${map(body, f => f())}\n")
 # Closures in a block without declarations of its own.
 var blocks = []
 for (var t = 0; t < 3; t++) {
-	if (true) { push(blocks, () => t) }
+	if (true) { list.push(blocks, () => t) }
 }
 print("${map(blocks, f => f())}\n")
 

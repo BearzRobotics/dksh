@@ -30,7 +30,7 @@ fn fullAfter(board, cells) {
 	var rows = {}
 	for (c in cells) { rows[str(c[1])] = true }
 	var n = 0
-	for (key in keys(rows)) {
+	for (key in list.keys(rows)) {
 		var y = int(key)
 		var full = true
 		for (x in 0..rules.WIDTH) {

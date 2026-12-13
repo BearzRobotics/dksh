@@ -35,8 +35,8 @@ len() does not apply to sequence
 first argument must be an array, got a sequence; use collect() first
 cannot convert sequence to JSON
 sequence cannot be used as an argument
-`count` gives values, not output; use `for` or collect()
-`count` gives values, not output; use `for` or collect()
+`count` gives values, not output; use `for` or list.collect()
+`count` gives values, not output; use `for` or list.collect()
 a trap handler cannot use `yield`
 from-capture
 child 0

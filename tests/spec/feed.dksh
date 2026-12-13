@@ -28,7 +28,7 @@ print("${names()}\n")
 # Many files: several runs.
 mkdir lots
 var many = []
-for (i in 0..5000) { push(many, {path: "lots/${i:030}"}) }
+for (i in 0..5000) { list.push(many, {path: "lots/${i:030}"}) }
 $many |> touch
 print("${len(glob("lots/*"))}\n")
 $many |> rm

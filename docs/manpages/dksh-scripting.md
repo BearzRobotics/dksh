@@ -107,10 +107,10 @@ File `logsum.dksh`:
     	print("${json.stringify({levels: tally.levels, skipped: tally.skipped})}\n")
     	exit(0)
     }
-    for (level in sortBy(keys(tally.levels))) {
+    for (level in sortBy(list.keys(tally.levels))) {
     	print("${level:-6} ${tally.levels[level]:3}\n")
     }
-    var messages = sortBy(keys(tally.errors))
+    var messages = sortBy(list.keys(tally.errors))
     for (message in messages[0..math.min(opts.top, len(messages))]) {
     	print("  ${tally.errors[message]}x ${message}\n")
     }
@@ -569,7 +569,7 @@ Output:
     for (i in 0..3) { print("${i}\n") }                    # 0 1 2: the end is not included
     for (word in ["a", "b"]) { print("${word}\n") }
     var ages = {ann: 31, bob: 27}
-    for (name in keys(ages)) { print("${name} ${ages[name]}\n") }
+    for (name in list.keys(ages)) { print("${name} ${ages[name]}\n") }
     var n = 3
     while (n > 0) { print("$n "); n = n - 1 }
     print("liftoff\n")
@@ -609,7 +609,7 @@ Output:
     print("${text.replace("a-b-c", "-", "+")}\n")
     print("${"st" in "haystack"} ${text.startsWith("haystack", "hay")} ${text.endsWith("haystack", "ack")}\n")
     print("${"haystack"[3..6]}\n")
-    print("${indexOf("haystack", "st")}\n")
+    print("${list.indexOf("haystack", "st")}\n")
 
 Output:
 
@@ -1537,8 +1537,8 @@ more data than fits in memory, or stops early without wasting work.
     	print("${p} ")
     }
     print("\n")
-    print("${primes() |> first(5) |> collect()}\n")
-    print("${collect(primes() |> where(x => x % 4 == 1) |> first(4))}\n")
+    print("${primes() |> first(5) |> list.collect()}\n")
+    print("${list.collect(primes() |> where(x => x % 4 == 1) |> first(4))}\n")
 
 Output:
 
@@ -1575,7 +1575,7 @@ File `access.log`:
     	}
     }
 
-    var errors = requests("access.log") |> where(.code >= 400) |> collect()
+    var errors = requests("access.log") |> where(.code >= 400) |> list.collect()
     print("${errors}\n")
 
     var perIp = requests("access.log") |> groupBy(.ip) |> select(.key, .count)
@@ -2465,7 +2465,7 @@ one at a time is enough. Compare:
 
     fn squares(n) { for (i in 0..n) { yield i * i } }
 
-    var all = collect(squares(100000))             # holds 100,000 numbers
+    var all = list.collect(squares(100000))             # holds 100,000 numbers
     print("${len(all)}\n")
 
     var small = squares(100000) |> where(x => x % 1000 == 0) |> count
@@ -2480,7 +2480,7 @@ Output:
 thousands of items. For very many, push the parts onto a list and `join`:
 
     var parts = []
-    for (i in 0..50000) { push(parts, "line ${i}") }
+    for (i in 0..50000) { list.push(parts, "line ${i}") }
     var joined = text.join(parts, "\n")
     print("${len(parts)} ${len(joined)}\n")
 

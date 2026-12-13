@@ -119,10 +119,10 @@ if (opts.json) {
 	print("${json.stringify({levels: tally.levels, skipped: tally.skipped})}\en")
 	exit(0)
 }
-for (level in sortBy(keys(tally.levels))) {
+for (level in sortBy(list.keys(tally.levels))) {
 	print("${level:\-6} ${tally.levels[level]:3}\en")
 }
-var messages = sortBy(keys(tally.errors))
+var messages = sortBy(list.keys(tally.errors))
 for (message in messages[0..math.min(opts.top, len(messages))]) {
 	print("  ${tally.errors[message]}x ${message}\en")
 }
@@ -730,7 +730,7 @@ true
 for (i in 0..3) { print("${i}\en") }                    # 0 1 2: the end is not included
 for (word in ["a", "b"]) { print("${word}\en") }
 var ages = {ann: 31, bob: 27}
-for (name in keys(ages)) { print("${name} ${ages[name]}\en") }
+for (name in list.keys(ages)) { print("${name} ${ages[name]}\en") }
 var n = 3
 while (n > 0) { print("$n "); n = n \- 1 }
 print("liftoff\en")
@@ -785,7 +785,7 @@ print("${text.upper("abc")} ${text.lower("ABC")} ${len("héllo")}\en")
 print("${text.replace("a\-b\-c", "\-", "+")}\en")
 print("${"st" in "haystack"} ${text.startsWith("haystack", "hay")} ${text.endsWith("haystack", "ack")}\en")
 print("${"haystack"[3..6]}\en")
-print("${indexOf("haystack", "st")}\en")
+print("${list.indexOf("haystack", "st")}\en")
 .fi
 .RE
 .PP
@@ -2077,8 +2077,8 @@ for (p in primes()) {
 	print("${p} ")
 }
 print("\en")
-print("${primes() |> first(5) |> collect()}\en")
-print("${collect(primes() |> where(x => x % 4 == 1) |> first(4))}\en")
+print("${primes() |> first(5) |> list.collect()}\en")
+print("${list.collect(primes() |> where(x => x % 4 == 1) |> first(4))}\en")
 .fi
 .RE
 .PP
@@ -2126,7 +2126,7 @@ fn requests(file) {
 	}
 }
 
-var errors = requests("access.log") |> where(.code >= 400) |> collect()
+var errors = requests("access.log") |> where(.code >= 400) |> list.collect()
 print("${errors}\en")
 
 var perIp = requests("access.log") |> groupBy(.ip) |> select(.key, .count)
@@ -3369,7 +3369,7 @@ one at a time is enough. Compare:
 .nf
 fn squares(n) { for (i in 0..n) { yield i * i } }
 
-var all = collect(squares(100000))             # holds 100,000 numbers
+var all = list.collect(squares(100000))             # holds 100,000 numbers
 print("${len(all)}\en")
 
 var small = squares(100000) |> where(x => x % 1000 == 0) |> count
@@ -3392,7 +3392,7 @@ thousands of items. For very many, push the parts onto a list and \fBjoin\fR:
 .RS 4
 .nf
 var parts = []
-for (i in 0..50000) { push(parts, "line ${i}") }
+for (i in 0..50000) { list.push(parts, "line ${i}") }
 var joined = text.join(parts, "\en")
 print("${len(parts)} ${len(joined)}\en")
 .fi

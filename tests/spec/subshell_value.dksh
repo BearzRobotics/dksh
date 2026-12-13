@@ -19,7 +19,7 @@ print("${type(when)}\n")
 # Larger than any pipe buffer.
 var big = subshell {
 	var l = []
-	for (i in 0..200000) { push(l, "item ${i}") }
+	for (i in 0..200000) { list.push(l, "item ${i}") }
 	return l
 }
 print("${len(big)} ${big[199999]}\n")
@@ -29,13 +29,13 @@ fn work() {
 	yield v
 	yield v + 1
 }
-print("${collect(work())}\n")
+print("${list.collect(work())}\n")
 
 fn bad(f) {
 	try { var v = subshell { return f() } } catch (e) { print("${e.message}\n") }
 }
 bad(fn() { return fn() { return 1 } })
-bad(fn() { var a = []; push(a, a); return a })
+bad(fn() { var a = []; list.push(a, a); return a })
 bad(fn() { enum Inner { q }; return Inner.q })
 try { var v = subshell { exit 3 } } catch (e: CommandError) { print("${e.message} ${e.status}\n") }
 try { var v = subshell { error("in the child") } } catch (e) { print("${e.message}\n") }

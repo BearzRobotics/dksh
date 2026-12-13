@@ -364,7 +364,7 @@ shout Dakota | tr a-z A-Z                 # called as a command
   This is what lets functions sit in pipelines.
 - Functions are closures and can be stored in variables, arrays and maps.
 - A function containing `yield` is a **producer**: calling it returns a lazy
-  sequence, read once by `for` or `collect()`; `map` and `filter` on a sequence
+  sequence, read once by `for` or `list.collect()`; `map` and `filter` on a sequence
   stay lazy. Leaving the loop early stops the producer and runs its `finally`
   blocks. It may only `return` without a value, and cannot be run as a command.
   See `docs/decisions/0001-producers.md`.
@@ -750,7 +750,7 @@ Global:
 |---|---|
 | Output and input | `print(...)`, `printErr(...)`, `write(...)`, `input(prompt = "")`, `readLines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
-| Collections | `len(v)`, `push(arr, v)`, `pop(arr)`, `insert(arr, i, v)`, `remove(arr or map, i or key)`, `indexOf(v, x)`, `keys(map)`, `values(map)`, `map(arr, fn)`, `collect(seq)`; `where(arr, f)`, `sortBy(arr, ...)`, `groupBy`, `uniq` and the other item stages also work as functions with the list first (the stage `|>` form is the same call) |
+| Collections | `len(v)`, `list.push(arr, v)`, `list.pop(arr)`, `list.insert(arr, i, v)`, `list.remove(arr or map, i or key)`, `list.indexOf(v, x)`, `list.keys(map)`, `list.values(map)`, `map(arr, fn)`, `list.collect(seq)`; `where(arr, f)`, `sortBy(arr, ...)`, `groupBy`, `uniq` and the other item stages also work as functions with the list first (the stage `|>` form is the same call) |
 | Strings | `text.slice(s, start, length)`, `text.repeat(s, n)`, `text.ord(s)`, `text.chr(n)`, `text.chars(s)`, `text.split(s, sep)`, `text.join(arr, sep)`, `text.trim(s)`, `text.startsWith(s, p)`, `text.endsWith(s, p)`, `text.replace(s, old, new)`, `text.upper(s)`, `text.lower(s)`, `text.shellQuote(s)`, `regex(pattern, flags)` (5.12), `text.width(s)`, `text.toAscii(s, options)`, `text.fromAscii(s, options)`, `text.isAscii(s)`, `text.isUtf8(s)`, `text.nonAscii(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `isLink(p)`, `path.type(p)`, `readFile(p)`, `writeFile(p, s)`, `appendFile(p, s)`, `glob(pattern)`, `cwd()` |
 | Control | `assert(cond, message = null)`, `breakpoint()`, `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `retry(times, fn, options = {})`, `waitFor(fn, seconds, interval = 0.5)`, `timeout(seconds, fn)`, `pipeStatus()`, `status(cmd)`, `capture(cmd)` |

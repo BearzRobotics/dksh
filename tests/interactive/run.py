@@ -369,7 +369,7 @@ try:
     out = run(s, "for (x in gen()) { sleep 5; break }\r", 0.5)
     s.send("\x03"); s.read(1.0); out = s.text()
     check("Ctrl-C on a command inside the loop cleans the producer up", "cleaned" in out, out)
-    out = run(s, "print(collect(gen()))\r")
+    out = run(s, "print(list.collect(gen()))\r")
     check("the shell and producers still work afterwards", "[1, 2]" in out, out)
     s.close()
 

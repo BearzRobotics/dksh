@@ -1,10 +1,10 @@
 # compound assignment evaluates its target once
 var calls = 0
 fn at() { calls++; return 1 }
-var list = [10, 17, 30]
-list[at()] %= 5
-list[at()] += 1
-print("${list} ${calls}\n")
+var items = [10, 17, 30]
+items[at()] %= 5
+items[at()] += 1
+print("${items} ${calls}\n")
 var m = {n: 7}
 fn map_of() { calls++; return m }
 map_of().n %= 4

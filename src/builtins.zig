@@ -978,12 +978,7 @@ const natives = [_]value.Native{
     native("bool", 1, 1, nBool),
     native("isInstance", 2, 2, nIsInstance),
     native("len", 1, 1, nLen),
-    native("push", 2, 2, nPush),
-    native("pop", 1, 1, nPop),
-    native("keys", 1, 1, nKeys),
-    native("values", 1, 1, nValues),
     native("map", 2, 2, nMap),
-    native("collect", 1, 1, nCollect),
     native("exists", 1, 1, nExists),
     native("isFile", 1, 1, nIsFile),
     native("isDir", 1, 1, nIsDir),
@@ -1003,9 +998,6 @@ const natives = [_]value.Native{
     native("timeout", 2, 2, glue.timeout),
     native("readLines", 0, 1, nReadLines),
     native("readStdin", 0, 0, nReadStdin),
-    native("insert", 3, 3, lib.insert),
-    native("remove", 2, 2, lib.remove),
-    native("indexOf", 2, 2, lib.indexOf),
 };
 
 // ------------------------------------------------------------------ groups
@@ -1019,6 +1011,16 @@ const hash_members = [_]value.Native{
 
 const group_defs = [_]GroupDef{
     .{ .name = "std", .members = &.{} },
+    .{ .name = "list", .members = &.{
+    native("list.push", 2, 2, nPush),
+    native("list.pop", 1, 1, nPop),
+    native("list.insert", 3, 3, lib.insert),
+    native("list.remove", 2, 2, lib.remove),
+    native("list.indexOf", 2, 2, lib.indexOf),
+    native("list.collect", 1, 1, nCollect),
+    native("list.keys", 1, 1, nKeys),
+    native("list.values", 1, 1, nValues),
+    } },
     .{ .name = "text", .members = &.{
     native("text.split", 2, 2, nSplit),
     native("text.join", 2, 2, nJoin),
@@ -1299,6 +1301,7 @@ pub fn renamed(name: []const u8) ?[]const u8 {
         .{ "pid", "sys.pid" },                    .{ "byteLen", "bytes.len" },
         .{ "byteSlice", "bytes.slice" },          .{ "readPassword", "term.readPassword" },
         .{ "expandPrompt", "term.expandPrompt" }, .{ "readLine", "input" },
+        .{ "push", "list.push" }, .{ "pop", "list.pop" }, .{ "insert", "list.insert" }, .{ "remove", "list.remove" }, .{ "indexOf", "list.indexOf" }, .{ "collect", "list.collect" }, .{ "keys", "list.keys" }, .{ "values", "list.values" },
         .{ "split", "text.split" }, .{ "join", "text.join" }, .{ "trim", "text.trim" }, .{ "slice", "text.slice" }, .{ "repeat", "text.repeat" }, .{ "ord", "text.ord" }, .{ "chr", "text.chr" }, .{ "startsWith", "text.startsWith" }, .{ "endsWith", "text.endsWith" }, .{ "replace", "text.replace" }, .{ "upper", "text.upper" }, .{ "lower", "text.lower" }, .{ "shellQuote", "text.shellQuote" }, .{ "chars", "text.chars" }, .{ "width", "text.width" }, .{ "toAscii", "text.toAscii" }, .{ "fromAscii", "text.fromAscii" }, .{ "isAscii", "text.isAscii" }, .{ "isUtf8", "text.isUtf8" }, .{ "nonAscii", "text.nonAscii" },
     };
     for (moves) |m| if (std.mem.eql(u8, m[0], name)) return m[1];

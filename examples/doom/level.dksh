@@ -70,46 +70,46 @@ pub fn load(w, name) {
 	var n = bytes.len(d) / 4
 	var v = bytes.unpack("<${n * 2}h", d)
 	for (i in 0..n) {
-		push(L.vx, v[i * 2])
-		push(L.vy, v[i * 2 + 1])
+		list.push(L.vx, v[i * 2])
+		list.push(L.vy, v[i * 2 + 1])
 	}
 
 	d = wad.mapLump(w, name, "LINEDEFS")
 	n = bytes.len(d) / 14
 	v = bytes.unpack("<${n * 7}H", d)
 	for (i in 0..n) {
-		push(L.ldV1, v[i * 7])
-		push(L.ldV2, v[i * 7 + 1])
-		push(L.ldFlags, v[i * 7 + 2])
-		push(L.ldSpecial, v[i * 7 + 3])
-		push(L.ldTag, v[i * 7 + 4])
-		push(L.ldFront, v[i * 7 + 5] == 65535 ? -1 : v[i * 7 + 5])
-		push(L.ldBack, v[i * 7 + 6] == 65535 ? -1 : v[i * 7 + 6])
+		list.push(L.ldV1, v[i * 7])
+		list.push(L.ldV2, v[i * 7 + 1])
+		list.push(L.ldFlags, v[i * 7 + 2])
+		list.push(L.ldSpecial, v[i * 7 + 3])
+		list.push(L.ldTag, v[i * 7 + 4])
+		list.push(L.ldFront, v[i * 7 + 5] == 65535 ? -1 : v[i * 7 + 5])
+		list.push(L.ldBack, v[i * 7 + 6] == 65535 ? -1 : v[i * 7 + 6])
 	}
 
 	d = wad.mapLump(w, name, "SIDEDEFS")
 	n = bytes.len(d) / 30
 	for (i in 0..n) {
 		v = bytes.unpack("<hh8z8z8zH", d, i * 30)
-		push(L.sdX, v[0])
-		push(L.sdY, v[1])
-		push(L.sdUpper, v[2])
-		push(L.sdLower, v[3])
-		push(L.sdMid, v[4])
-		push(L.sdSector, v[5])
+		list.push(L.sdX, v[0])
+		list.push(L.sdY, v[1])
+		list.push(L.sdUpper, v[2])
+		list.push(L.sdLower, v[3])
+		list.push(L.sdMid, v[4])
+		list.push(L.sdSector, v[5])
 	}
 
 	d = wad.mapLump(w, name, "SECTORS")
 	n = bytes.len(d) / 26
 	for (i in 0..n) {
 		v = bytes.unpack("<hh8z8zhhh", d, i * 26)
-		push(L.secFloor, v[0])
-		push(L.secCeil, v[1])
-		push(L.secFloorTex, v[2])
-		push(L.secCeilTex, v[3])
-		push(L.secLight, v[4])
-		push(L.secSpecial, v[5])
-		push(L.secTag, v[6])
+		list.push(L.secFloor, v[0])
+		list.push(L.secCeil, v[1])
+		list.push(L.secFloorTex, v[2])
+		list.push(L.secCeilTex, v[3])
+		list.push(L.secLight, v[4])
+		list.push(L.secSpecial, v[5])
+		list.push(L.secTag, v[6])
 	}
 
 	d = wad.mapLump(w, name, "SEGS")
@@ -120,46 +120,46 @@ pub fn load(w, name) {
 		var side = v[i * 6 + 4]
 		var front = side == 0 ? L.ldFront[line] : L.ldBack[line]
 		var back = side == 0 ? L.ldBack[line] : L.ldFront[line]
-		push(L.segV1, v[i * 6])
-		push(L.segV2, v[i * 6 + 1])
-		push(L.segLine, line)
-		push(L.segSide, side)
-		push(L.segOffset, v[i * 6 + 5])
-		push(L.segFrontSide, front)
-		push(L.segFront, L.sdSector[front])
-		push(L.segBack, back < 0 ? -1 : L.sdSector[back])
+		list.push(L.segV1, v[i * 6])
+		list.push(L.segV2, v[i * 6 + 1])
+		list.push(L.segLine, line)
+		list.push(L.segSide, side)
+		list.push(L.segOffset, v[i * 6 + 5])
+		list.push(L.segFrontSide, front)
+		list.push(L.segFront, L.sdSector[front])
+		list.push(L.segBack, back < 0 ? -1 : L.sdSector[back])
 	}
 
 	d = wad.mapLump(w, name, "SSECTORS")
 	n = bytes.len(d) / 4
 	v = bytes.unpack("<${n * 2}H", d)
 	for (i in 0..n) {
-		push(L.ssCount, v[i * 2])
-		push(L.ssFirst, v[i * 2 + 1])
+		list.push(L.ssCount, v[i * 2])
+		list.push(L.ssFirst, v[i * 2 + 1])
 	}
 
 	d = wad.mapLump(w, name, "NODES")
 	n = bytes.len(d) / 28
 	for (i in 0..n) {
 		v = bytes.unpack("<12h2H", d, i * 28)
-		push(L.nodeX, v[0])
-		push(L.nodeY, v[1])
-		push(L.nodeDX, v[2])
-		push(L.nodeDY, v[3])
-		for (k in 4..12) { push(L.nodeBox, v[k]) }
-		push(L.nodeRight, v[12])
-		push(L.nodeLeft, v[13])
+		list.push(L.nodeX, v[0])
+		list.push(L.nodeY, v[1])
+		list.push(L.nodeDX, v[2])
+		list.push(L.nodeDY, v[3])
+		for (k in 4..12) { list.push(L.nodeBox, v[k]) }
+		list.push(L.nodeRight, v[12])
+		list.push(L.nodeLeft, v[13])
 	}
 
 	d = wad.mapLump(w, name, "THINGS")
 	n = bytes.len(d) / 10
 	v = bytes.unpack("<${n * 5}h", d)
 	for (i in 0..n) {
-		push(L.thX, v[i * 5])
-		push(L.thY, v[i * 5 + 1])
-		push(L.thAngle, v[i * 5 + 2])
-		push(L.thType, v[i * 5 + 3])
-		push(L.thFlags, v[i * 5 + 4])
+		list.push(L.thX, v[i * 5])
+		list.push(L.thY, v[i * 5 + 1])
+		list.push(L.thAngle, v[i * 5 + 2])
+		list.push(L.thType, v[i * 5 + 3])
+		list.push(L.thFlags, v[i * 5 + 4])
 	}
 	return L
 }

@@ -26,6 +26,6 @@ pub fn list(ip: *Interp, args: []const value.Value, span: ast.Span) value.Error!
     _ = resolver.resolve(program.stmts);
     const env = value.Env.create(ip.base);
     try ip.execStmts(program.stmts, env);
-    const entry = env.lookup("list").?.value;
+    const entry = env.lookup("serviceList").?.value;
     return ip.callValue(entry, &.{}, span);
 }

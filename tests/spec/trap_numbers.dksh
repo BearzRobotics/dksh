@@ -1,6 +1,6 @@
 var seen = []
 for (s in [15, "15", "TERM", "SIGTERM"]) {
-	trap(s, fn(sig) { push(seen, sig) })
+	trap(s, fn(sig) { list.push(seen, sig) })
 	kill(sys.pid(), 15)
 	trap(s)
 }

@@ -25,7 +25,7 @@ const DOOR = 2
 
 pub fn parseMaze(text) {
 	var texts = []
-	for (line in std.text.split(std.text.trim(text), "\n")) { push(texts, line) }
+	for (line in std.text.split(std.text.trim(text), "\n")) { list.push(texts, line) }
 	var w = len(texts[0])
 	var h = len(texts)
 	var solid = []
@@ -44,8 +44,8 @@ pub fn parseMaze(text) {
 			if (c == "o") { d = 2; maze.dotCount += 1 }
 			if (c == "@") { maze.pac = [x, y] }
 			if (c == "1" || c == "2" || c == "3" || c == "4") { maze.ghosts[int(c) - 1] = [x, y] }
-			push(solid, s)
-			push(dots, d)
+			list.push(solid, s)
+			list.push(dots, d)
 		}
 	}
 	if (maze.pac == null || maze.door == null) { throw "maze.txt needs @ and a door -" }
@@ -110,7 +110,7 @@ fn isFloor(x, y) { return MAZE.solid[cellAt(x, y)] == 0 }
 # starts at the target, so a ghost only has to look at its neighbours.
 pub fn distances(tx, ty, door = false) {
 	var dist = []
-	for (i in 0..(WIDTH * HEIGHT)) { push(dist, -1) }
+	for (i in 0..(WIDTH * HEIGHT)) { list.push(dist, -1) }
 	var queue = [cellAt(tx, ty)]
 	dist[queue[0]] = 0
 	var head = 0
@@ -125,7 +125,7 @@ pub fn distances(tx, ty, door = false) {
 			var ni = cellAt(n[0], n[1])
 			if (dist[ni] < 0) {
 				dist[ni] = dist[cur] + 1
-				push(queue, ni)
+				list.push(queue, ni)
 			}
 		}
 	}
@@ -165,14 +165,14 @@ fn newGhost(i) {
 fn placeActors(g) {
 	g.pac = {x: MAZE.pac[0], y: MAZE.pac[1], px: MAZE.pac[0], py: MAZE.pac[1], dir: 3, want: 3, acc: 0, mouth: 0}
 	g.ghosts = []
-	for (i in 0..4) { push(g.ghosts, newGhost(i)) }
+	for (i in 0..4) { list.push(g.ghosts, newGhost(i)) }
 	g.scared = 0
 	g.chain = 0
 	g.idle = 0
 }
 
 fn fillMaze(g) {
-	g.dots = collect(MAZE.dots)
+	g.dots = list.collect(MAZE.dots)
 	g.dotsLeft = MAZE.dotCount
 	g.eaten = 0
 }
@@ -239,18 +239,18 @@ pub fn chooseDir(g, gh) {
 	var door = canUseDoor(gh)
 	var options = []
 	for (d in 0..4) {
-		if (stepTo(gh.x, gh.y, d, door) != null) { push(options, d) }
+		if (stepTo(gh.x, gh.y, d, door) != null) { list.push(options, d) }
 	}
 	if (len(options) == 0) { return null }
 	if (gh.reverse) {
 		var back = gh.dir < 0 ? -1 : (gh.dir + 2) % 4
-		if (indexOf(options, back) != null) { return back }
+		if (list.indexOf(options, back) != null) { return back }
 	}
 	# a ghost never turns round on its own, unless it has to
 	if (gh.dir >= 0 && len(options) > 1) {
 		var kept = []
 		for (d in options) {
-			if (d != (gh.dir + 2) % 4) { push(kept, d) }
+			if (d != (gh.dir + 2) % 4) { list.push(kept, d) }
 		}
 		options = kept
 	}
@@ -284,10 +284,10 @@ fn eatDot(g) {
 	g.idle = 0
 	if (kind == 1) {
 		g.score += 10
-		push(g.events, "dot")
+		list.push(g.events, "dot")
 	} else {
 		g.score += 50
-		push(g.events, "pellet")
+		list.push(g.events, "pellet")
 		g.scared = scaredTicks(g.level)
 		g.chain = 0
 		for (gh in g.ghosts) {
@@ -297,7 +297,7 @@ fn eatDot(g) {
 	if (g.score >= g.nextExtra) {
 		g.lives += 1
 		g.nextExtra += EXTRA_LIFE_AT
-		push(g.events, "life")
+		list.push(g.events, "life")
 	}
 }
 
@@ -387,7 +387,7 @@ fn collide(g) {
 			g.score += points
 			gh.scared = false
 			gh.state = "eaten"
-			push(g.events, "ghost")
+			list.push(g.events, "ghost")
 		} else {
 			die(g)
 			return
@@ -396,7 +396,7 @@ fn collide(g) {
 }
 
 fn die(g) {
-	push(g.events, "die")
+	list.push(g.events, "die")
 	g.lives -= 1
 	if (g.lives <= 0) {
 		g.lives = 0
@@ -434,7 +434,7 @@ fn nextLevel(g) {
 	g.step = 0
 	g.modeTick = 0
 	g.ready = READY_TICKS
-	push(g.events, "level")
+	list.push(g.events, "level")
 }
 
 # One tick of the game.
@@ -500,7 +500,7 @@ pub fn rows(g) {
 	for (y in 0..HEIGHT) {
 		var line = ""
 		for (x in 0..WIDTH) { line += glyph(g, x, y) }
-		push(out, line)
+		list.push(out, line)
 	}
 	return out
 }

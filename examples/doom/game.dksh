@@ -76,7 +76,7 @@ fn health(type) {
 	return 1000
 }
 
-pub fn event(g, name) { push(g.events, name) }
+pub fn event(g, name) { list.push(g.events, name) }
 
 pub fn say(g, text) {
 	g.message = text
@@ -230,7 +230,7 @@ pub fn use(g) {
 	d.sector = sec
 	d.target = lowestNeighborCeiling(L, sec)
 	d.stay = special >= 31 && special <= 34
-	push(g.doors, d)
+	list.push(g.doors, d)
 	event(g, "DSDOROPN")
 }
 

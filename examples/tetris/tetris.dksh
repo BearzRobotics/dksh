@@ -84,7 +84,7 @@ fn describe(g, high) {
 			live["${c[0]},${c[1]}"] = true
 		}
 	}
-	push(lines, "+" + text.join(repeat("--", W), "") + "+")
+	list.push(lines, "+" + text.join(repeat("--", W), "") + "+")
 	for (y in rules.HIDDEN..rules.HEIGHT) {
 		var row = "|"
 		for (x in 0..W) {
@@ -96,20 +96,20 @@ fn describe(g, high) {
 				row += " ."
 			}
 		}
-		push(lines, row + "|")
+		list.push(lines, row + "|")
 	}
-	push(lines, "+" + text.join(repeat("--", W), "") + "+")
+	list.push(lines, "+" + text.join(repeat("--", W), "") + "+")
 	var next = []
-	for (i in 0..3) { push(next, NAMES[g.queue[i]]) }
+	for (i in 0..3) { list.push(next, NAMES[g.queue[i]]) }
 	var held = g.hold == null ? "-" : NAMES[g.hold]
-	push(lines, "score ${g.score}  lines ${g.lines}  level ${g.level}  best ${high}")
-	push(lines, "next ${text.join(next, " ")}  hold ${held}" + (g.over ? "  GAME OVER" : ""))
+	list.push(lines, "score ${g.score}  lines ${g.lines}  level ${g.level}  best ${high}")
+	list.push(lines, "next ${text.join(next, " ")}  hold ${held}" + (g.over ? "  GAME OVER" : ""))
 	return text.join(lines, "\n")
 }
 
 fn repeat(s, n) {
 	var out = []
-	for (i in 0..n) { push(out, s) }
+	for (i in 0..n) { list.push(out, s) }
 	return out
 }
 
@@ -182,10 +182,10 @@ fn blockPixels(kind) {
 				gr = base[1] * shade / 100
 				b = base[2] * shade / 100
 			}
-			push(parts, octal(r))
-			push(parts, octal(gr))
-			push(parts, octal(b))
-			push(parts, octal(a))
+			list.push(parts, octal(r))
+			list.push(parts, octal(gr))
+			list.push(parts, octal(b))
+			list.push(parts, octal(a))
 		}
 	}
 	# printf turns the escapes into the bytes.
@@ -220,7 +220,7 @@ fn defineSprites(c, pictures) {
 
 fn emptyCells(n) {
 	var cells = []
-	for (i in 0..n) { push(cells, 0) }
+	for (i in 0..n) { list.push(cells, 0) }
 	return cells
 }
 
@@ -228,9 +228,9 @@ fn emptyCells(n) {
 fn boardCells(g, flash) {
 	var cells = []
 	for (y in rules.HIDDEN..rules.HEIGHT) {
-		var flashed = flash != null && indexOf(flash, y) != null
+		var flashed = flash != null && list.indexOf(flash, y) != null
 		for (x in 0..W) {
-			push(cells, flashed ? FLASH : g.board[y][x])
+			list.push(cells, flashed ? FLASH : g.board[y][x])
 		}
 	}
 	var p = g.piece
@@ -279,7 +279,7 @@ fn nextCells(g) {
 
 fn repeat(s, n) {
 	var out = []
-	for (i in 0..n) { push(out, s) }
+	for (i in 0..n) { list.push(out, s) }
 	return out
 }
 

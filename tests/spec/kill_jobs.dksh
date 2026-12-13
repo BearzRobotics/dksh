@@ -15,7 +15,7 @@ print("${status(wait %1)}\n")
 sh -c "exit 3" &
 print("${status(wait)}\n")
 sleep 20 &
-var pid = $(jobs |> collect())[0].pid
+var pid = $(jobs |> list.collect())[0].pid
 kill -0 $pid && echo "there"
 kill -s term $pid
 print("${status(wait)}\n")

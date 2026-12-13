@@ -725,7 +725,7 @@ another name for the same thing.
 .nf
 var a = [1, 2]
 var b = a
-push(b, 3)
+list.push(b, 3)
 print("${a}\en")             # [1, 2, 3]
 .fi
 .RE
@@ -1143,8 +1143,8 @@ print("${i}\en")           # 11
 .RS 4
 .nf
 var a = [3, 1, 2]
-push(a, 4)                         # append
-print("${a} ${len(a)} ${pop(a)}\en")           # [3, 1, 2, 4] 4 4  (pop removes and returns the last)
+list.push(a, 4)                         # append
+print("${a} ${len(a)} ${list.pop(a)}\en")           # [3, 1, 2, 4] 4 4  (pop removes and returns the last)
 a[0] = 10                          # assign by index
 print("${a[0]} ${a[\-1]}\en")                 # 10 2           (negative counts from the end)
 print("${sortBy(a)}\en")                   # [1, 2, 10]     (returns a new array)
@@ -1165,7 +1165,7 @@ m.extra = true                     # add a key
 m["k"] = [1, 2]
 print("${m}\en")                           # {name: "dksh", two words: 2, extra: true, k: [1, 2]}
 print("${m.name} ${m["two words"]} ${m.missing}\en")    # dksh 2 null  (a missing key is null)
-print("${keys(m)} ${values(m)} ${len(m)}\en")
+print("${list.keys(m)} ${list.values(m)} ${len(m)}\en")
 print("${"name" in m} ${"zzz" in m}\en")     # true false
 for (k in m) { print("${k}=${m[k]};") }
 print("\en")
@@ -1626,8 +1626,8 @@ for (n in numbers()) {
 
 fn upTo(n) { for (i in 0..n) { yield i } }
 
-print("${collect(upTo(4))}\en")                                          # [0, 1, 2, 3]
-print("${upTo(10) |> where(x => x % 2 == 0) |> map(x => x * x) |> collect()}\en")   # [0, 4, 16, 36, 64]
+print("${list.collect(upTo(4))}\en")                                          # [0, 1, 2, 3]
+print("${upTo(10) |> where(x => x % 2 == 0) |> map(x => x * x) |> list.collect()}\en")   # [0, 4, 16, 36, 64]
 .fi
 .RE
 .IP \(bu 2
@@ -3885,7 +3885,7 @@ print("${found.here} ${found.count} ${count}\en")    # / 2 1
 The value is copied from the child, so only data can come back: \fBnull\fR,
 booleans, numbers, strings, lists, maps, datetimes, and members of an enum
 declared outside the block. A function, object, class or sequence is an error
-(return \fBcollect(...)\fR of a sequence). \fBdefer\fR and \fBfinally\fR run in the child,
+(return \fBlist.collect(...)\fR of a sequence). \fBdefer\fR and \fBfinally\fR run in the child,
 \fBexit 0\fR gives \fBnull\fR, and a failure raises as above, with the child's own
 message printed first.
 .PP
@@ -4788,42 +4788,42 @@ length of a string (characters), array or map
 T}
 T{
 .ad l
-\fBpush(arr, v)\fR
+\fBlist.push(arr, v)\fR
 T}	T{
 .ad l
 append (returns \fBnull\fR)
 T}
 T{
 .ad l
-\fBpop(arr)\fR
+\fBlist.pop(arr)\fR
 T}	T{
 .ad l
 remove and return the last element (error if empty)
 T}
 T{
 .ad l
-\fBinsert(arr, i, v)\fR
+\fBlist.insert(arr, i, v)\fR
 T}	T{
 .ad l
 put \fBv\fR before position \fBi\fR; \fBlen(arr)\fR appends, negative counts from the end
 T}
 T{
 .ad l
-\fBremove(arr, i)\fR, \fBremove(map, key)\fR
+\fBlist.remove(arr, i)\fR, \fBlist.remove(map, key)\fR
 T}	T{
 .ad l
 remove and return an item (\fBnull\fR for a missing key)
 T}
 T{
 .ad l
-\fBindexOf(v, x)\fR
+\fBlist.indexOf(v, x)\fR
 T}	T{
 .ad l
 position of the first \fBx\fR in an array, or of a substring (in characters); \fBnull\fR if absent
 T}
 T{
 .ad l
-\fBkeys(map)\fR, \fBvalues(map)\fR
+\fBlist.keys(map)\fR, \fBlist.values(map)\fR
 T}	T{
 .ad l
 arrays of keys / values, in order
@@ -4851,7 +4851,7 @@ elements for which \fBfn(x)\fR is \fBtrue\fR; on a sequence, a lazy sequence
 T}
 T{
 .ad l
-\fBcollect(v)\fR
+\fBlist.collect(v)\fR
 T}	T{
 .ad l
 all items of a sequence as an array (a copy, for an array)
@@ -6803,8 +6803,8 @@ with a small \fBn\fR. \fBdksh \-\-test \-\-gc\-stress=N\fR does it for all the t
 var cache = []
 fn grow() {
 	var row = []
-	for (i in 0..200) { push(row, i) }
-	push(cache, row)
+	for (i in 0..200) { list.push(row, i) }
+	list.push(cache, row)
 }
 try { testing.noLeak(grow, {runs: 20, slack: 1000}) } catch (e) { print("leak found\en") }
 .fi
@@ -6890,10 +6890,10 @@ class Report {
 	var bytes = 0
 
 	fn add(name, size) {
-		push(self.done, name)
+		list.push(self.done, name)
 		self.bytes += size
 	}
-	fn fail(name, why) { push(self.failed, {file: name, reason: why}) }
+	fn fail(name, why) { list.push(self.failed, {file: name, reason: why}) }
 	fn toJson() {
 		return json.stringify({compressed: self.done, failed: self.failed,
 							  bytes: self.bytes, finished: time.format("%F %T")}, 2)

@@ -423,7 +423,7 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
     }
     if (target == .func and target.func.decl.is_producer) {
         closeRedirs(redirs);
-        return ip.raise(cmd.words[0].span, "`{s}` gives values, not output; use `for` or collect()", .{name});
+        return ip.raise(cmd.words[0].span, "`{s}` gives values, not output; use `for` or list.collect()", .{name});
     }
     // Nothing to run is a failed command: the stage says why when it runs.
     var missing: ?Missing = null;

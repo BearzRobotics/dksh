@@ -35,23 +35,23 @@ pub fn locate(wanted) {
 	var starts = ["${home}/.steam/debian-installation", "${home}/.steam/steam", "${home}/.local/share/Steam", "${home}/.var/app/com.valvesoftware.Steam/.local/share/Steam"]
 	var libraries = []
 	for (lib in starts) {
-		if (!(lib in libraries)) { push(libraries, lib) }
+		if (!(lib in libraries)) { list.push(libraries, lib) }
 		var vdf = "${lib}/steamapps/libraryfolders.vdf"
 		if (isFile(vdf)) {
 			for (line in text.split(readFile(vdf), "\n")) {
 				var m = regex('"path"\s+"([^"]+)"').match(line)
-				if (m != null && !(m[1] in libraries)) { push(libraries, m[1]) }
+				if (m != null && !(m[1] in libraries)) { list.push(libraries, m[1]) }
 			}
 		}
 	}
 	var folders = []
 	for (lib in libraries) {
 		for (game in ["Ultimate Doom", "Doom 2", "DOOM 2", "Final Doom", "Doom"]) {
-			push(folders, "${lib}/steamapps/common/${game}/base")
-			push(folders, "${lib}/steamapps/common/${game}")
+			list.push(folders, "${lib}/steamapps/common/${game}/base")
+			list.push(folders, "${lib}/steamapps/common/${game}")
 		}
 	}
-	for (d in ["${home}/.local/share/games/doom", "/usr/share/games/doom", "/usr/local/share/games/doom", "/usr/share/doom", "."]) { push(folders, d) }
+	for (d in ["${home}/.local/share/games/doom", "/usr/share/games/doom", "/usr/local/share/games/doom", "/usr/share/doom", "."]) { list.push(folders, d) }
 	for (d in folders) {
 		for (name in ["DOOM.WAD", "doom.wad", "DOOM1.WAD", "doom1.wad", "DOOM2.WAD", "doom2.wad"]) {
 			if (isFile("${d}/${name}")) { return "${d}/${name}" }
@@ -71,7 +71,7 @@ pub fn open(target) {
 	var raw = bytes.unpack("<${h.count * 4}i", w.data, h.dir)    # one call for the whole directory
 	for (i in 0..h.count) {
 		var name = bytes.unpack("<8z", w.data, h.dir + i * 16 + 8)[0]
-		push(w.entries, Entry(raw[i * 4], raw[i * 4 + 1], name))
+		list.push(w.entries, Entry(raw[i * 4], raw[i * 4 + 1], name))
 		w.index[text.upper(name)] = i
 	}
 	return w
@@ -108,7 +108,7 @@ pub fn maps(w) {
 	var out = []
 	for (i in 0..len(w.entries)) {
 		var n = w.entries[i].name
-		if (regex('^(E\dM\d|MAP\d\d)$').test(n)) { push(out, n) }
+		if (regex('^(E\dM\d|MAP\d\d)$').test(n)) { list.push(out, n) }
 	}
 	return out
 }

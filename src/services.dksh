@@ -2,13 +2,13 @@
 # `sys.services()`: the services of this system as {name, enabled, running, manager}, from the program
 # that manages them: systemctl, rcctl (OpenBSD), service (FreeBSD), /etc/rc.d (NetBSD), launchctl (macOS).
 # `enabled` and `running` are true, false, or null where that manager cannot say it cheaply.
-# It is run by services.zig, which calls `list`.
+# It is run by services.zig, which calls `serviceList`.
 
 fn lines(text) {
 	var out = []
 	for (l in std.text.split(text, "\n")) {
 		var s = std.text.trim(l)
-		if (s != "") { push(out, s) }
+		if (s != "") { list.push(out, s) }
 	}
 	return out
 }
@@ -28,11 +28,11 @@ fn systemd() {
 	for (u in units) {
 		var name = std.text.replace(u.unit, ".service", "")
 		seen[name] = true
-		push(out, {name: name, enabled: name in state ? state[name] == "enabled" : null, running: u.sub == "running", manager: "systemd"})
+		list.push(out, {name: name, enabled: name in state ? state[name] == "enabled" : null, running: u.sub == "running", manager: "systemd"})
 	}
 	for (f in files) {
 		var name = std.text.replace(f.unit_file, ".service", "")
-		if (!(name in seen)) { push(out, {name: name, enabled: f.state == "enabled", running: false, manager: "systemd"}) }
+		if (!(name in seen)) { list.push(out, {name: name, enabled: f.state == "enabled", running: false, manager: "systemd"}) }
 	}
 	return out
 }
@@ -42,7 +42,7 @@ fn rcctl() {
 	var on = lines(capture(rcctl ls on).out)
 	var started = lines(capture(rcctl ls started).out)
 	var out = []
-	for (n in all) { push(out, {name: n, enabled: n in on, running: n in started, manager: "rcctl"}) }
+	for (n in all) { list.push(out, {name: n, enabled: n in on, running: n in started, manager: "rcctl"}) }
 	return out
 }
 
@@ -50,14 +50,14 @@ fn rcctl() {
 fn freebsd() {
 	var on = map(lines(capture(service -e).out), tail)
 	var out = []
-	for (n in lines(capture(service -l).out)) { push(out, {name: n, enabled: n in on, running: null, manager: "service"}) }
+	for (n in lines(capture(service -l).out)) { list.push(out, {name: n, enabled: n in on, running: null, manager: "service"}) }
 	return out
 }
 
 # NetBSD: the scripts of /etc/rc.d; what is enabled is in rc.conf, which is a shell script, so it is not read.
 fn netbsd() {
 	var out = []
-	for (n in lines(capture(ls /etc/rc.d).out)) { push(out, {name: n, enabled: null, running: null, manager: "rc.d"}) }
+	for (n in lines(capture(ls /etc/rc.d).out)) { list.push(out, {name: n, enabled: null, running: null, manager: "rc.d"}) }
 	return out
 }
 
@@ -67,12 +67,12 @@ fn macos() {
 	for (l in std.text.slice(lines(capture(launchctl list).out), 1)) {
 		var f = std.text.split(l, "\t")
 		if (len(f) < 3) { continue }
-		push(out, {name: f[2], enabled: null, running: f[0] != "-", manager: "launchd"})
+		list.push(out, {name: f[2], enabled: null, running: f[0] != "-", manager: "launchd"})
 	}
 	return out
 }
 
-fn list() {
+fn serviceList() {
 	var os = sys.platform().os
 	if (os == "linux") {
 		if (sys.which("systemctl") == null) { return error("no service manager known: systemctl is not installed") }

@@ -45,7 +45,7 @@ out = run(s, "history -x\r")
 check("an unknown option is an error", "history: -x: invalid option" in out, out)
 out = run(s, "history -n 1..2 > cmd.txt; cat cmd.txt\r")
 check("history -n to a file", "echo one" in out and "ls /tmp" in out, out)
-out = run(s, "history 1..3 |> select(.index) |> collect()\r")
+out = run(s, "history 1..3 |> select(.index) |> list.collect()\r")
 check("records follow the range", "[1, 2, 3]" in out or "1" in out and "3" in out, out)
 s.close()
 

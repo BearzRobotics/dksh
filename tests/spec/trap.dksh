@@ -1,5 +1,5 @@
 var seen = []
-trap("USR1", fn(s) { push(seen, s); print("handler for ${s}\n") })
+trap("USR1", fn(s) { list.push(seen, s); print("handler for ${s}\n") })
 trap("EXIT", fn(s) { print("exit trap: ${s}\n") })
 kill(sys.pid(), "USR1")
 print("after kill ${len(seen)}\n")

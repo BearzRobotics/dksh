@@ -1870,10 +1870,10 @@ When the terminal hangs up, dksh sends SIGHUP to its jobs and exits.
 fn completePath(path) {
 	var dirs = []
 	for (d in text.split(path, ":")) {
-		if (d != "") { push(dirs, d) }
+		if (d != "") { list.push(dirs, d) }
 	}
 	for (d in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]) {
-		if (!(d in dirs)) { push(dirs, d) }
+		if (!(d in dirs)) { list.push(dirs, d) }
 	}
 	return text.join(dirs, ":")
 }
@@ -1923,7 +1923,7 @@ so this table is mostly for reading ahead.
 | `$((a + b))` | `a + b` in expression mode: `var s = a + b` |
 | `${#arr[@]}` | `len(arr)` |
 | `"${arr[@]}"` | `@arr` |
-| `arr+=(x)` | `push(arr, x)` |
+| `arr+=(x)` | `list.push(arr, x)` |
 | `for f in *.txt; do ...; done` | `for (f in glob("*.txt")) { ... }` or `for (f in @(ls *.txt)) { ... }` |
 | `if [ -f x ]; then ...; fi` | `if (isFile("x")) { ... }` |
 | `if [ "$a" = "b" ]` | `if (a == "b")` |

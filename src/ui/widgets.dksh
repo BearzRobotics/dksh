@@ -16,8 +16,8 @@ fn checkKeys(name, settings, allowed) {
 	if (type(settings) != "map") {
 		error("${name}: the settings must be a map, got ${type(settings)}")
 	}
-	for (k in keys(settings)) {
-		if (indexOf(allowed, k) == null) {
+	for (k in list.keys(settings)) {
+		if (list.indexOf(allowed, k) == null) {
 			error("${name}: unknown setting `${k}`")
 		}
 	}

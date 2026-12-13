@@ -9,16 +9,16 @@
 fn completePath(path) {
 	var dirs = []
 	for (d in text.split(path, ":")) {
-		if (d != "") { push(dirs, d) }
+		if (d != "") { list.push(dirs, d) }
 	}
 	var standard = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]
 	# NetBSD's packages (pkgsrc) install under /usr/pkg, which its own login path lists last.
 	if (sys.platform().os == "netbsd") {
-		push(standard, "/usr/pkg/sbin")
-		push(standard, "/usr/pkg/bin")
+		list.push(standard, "/usr/pkg/sbin")
+		list.push(standard, "/usr/pkg/bin")
 	}
 	for (d in standard) {
-		if (!(d in dirs)) { push(dirs, d) }
+		if (!(d in dirs)) { list.push(dirs, d) }
 	}
 	return text.join(dirs, ":")
 }

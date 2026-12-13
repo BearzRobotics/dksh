@@ -82,7 +82,7 @@ fn saveHigh(score) {
 
 fn describe(g, high) {
 	var lines = rules.rows(g)
-	push(lines, rules.summary(g) + "  best ${high}")
+	list.push(lines, rules.summary(g) + "  best ${high}")
 	return text.join(lines, "\n")
 }
 
@@ -229,10 +229,10 @@ fn makePicture(id) {
 	for (py in 0..SIZE) {
 		for (px in 0..SIZE) {
 			var c = pixelsOf(id, px, py)
-			push(parts, octal(c[0]))
-			push(parts, octal(c[1]))
-			push(parts, octal(c[2]))
-			push(parts, octal(c[3]))
+			list.push(parts, octal(c[0]))
+			list.push(parts, octal(c[1]))
+			list.push(parts, octal(c[2]))
+			list.push(parts, octal(c[3]))
 		}
 	}
 	var escapes = text.join(parts, "")
@@ -260,7 +260,7 @@ fn defineSprites(c, pictures) {
 		["flash", ID_GHOST + 5, {glyph: "oo", fg: 196, bg: 255}],
 		["eyes", ID_GHOST + 6, {glyph: "oo", fg: 231, bg: 16}],
 	]
-	for (i in 0..4) { push(all, ["ghost${i}", ID_GHOST + i, {glyph: "oo", fg: GHOST_FG, bg: GHOST_BG[i]}]) }
+	for (i in 0..4) { list.push(all, ["ghost${i}", ID_GHOST + i, {glyph: "oo", fg: GHOST_FG, bg: GHOST_BG[i]}]) }
 	for (s in all) {
 		var look = s[2]
 		look.columns = CELL_COLUMNS
@@ -277,7 +277,7 @@ fn defineSprites(c, pictures) {
 
 fn repeatText(s, n) {
 	var out = []
-	for (i in 0..n) { push(out, s) }
+	for (i in 0..n) { list.push(out, s) }
 	return out
 }
 
@@ -351,7 +351,7 @@ fn drawActors(c, g, f) {
 
 fn lives(g) {
 	var out = []
-	for (i in 0..g.lives) { push(out, "@") }
+	for (i in 0..g.lives) { list.push(out, "@") }
 	return text.join(out, " ")
 }
 
@@ -449,7 +449,7 @@ fn play() {
 		stepAt = time.now()
 		nextStep = stepAt + delay
 		if (g.over) { finish() }
-		if (indexOf(g.events, "die") != null) { sleep(0.6) }
+		if (list.indexOf(g.events, "die") != null) { sleep(0.6) }
 		dirty = true
 	}
 

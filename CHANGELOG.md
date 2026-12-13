@@ -11,6 +11,8 @@
   they went (``error: `split` is now `text.split` ``). `text` is a name scripts often use for a variable: a
   variable of that name hides the group (warned at the top of a file), and `std.text.split(...)` still reaches it.
   The stage `|> join(other, .key)` is not the function and keeps its name.
+- **The `list` group:** `list.push`, `list.pop`, `list.insert`, `list.remove`, `list.indexOf`, `list.collect`,
+  `list.keys` and `list.values` (they work on lists and maps; the stage `|> insert(...)` is not the function).
 - **`dksh fmt --migrate FILE...`** rewrites a script's calls to the new names (`--check` and `--diff` work with it).
   It uses the same analysis as `dksh -n`, so a variable that is called `split` is left alone, and a call is written
   `std.text.split` where a variable named `text` would hide the group.

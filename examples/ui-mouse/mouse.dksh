@@ -37,7 +37,7 @@ fn spinnerPixels(way) {
 			var u = 2 * px - 15
 			var v = 2 * py - 15
 			var near = math.abs(u * dy - v * dx) <= (dx != 0 && dy != 0 ? 4 : 3) && u * u + v * v <= 196
-			push(parts, near ? octal(255) + octal(200) + octal(40) + octal(255) : octal(0) + octal(0) + octal(0) + octal(0))
+			list.push(parts, near ? octal(255) + octal(200) + octal(40) + octal(255) : octal(0) + octal(0) + octal(0) + octal(0))
 		}
 	}
 	var escapes = text.join(parts, "")
@@ -73,8 +73,8 @@ ui.layer(c, "spin", {x: GX + COLS * 2 - 2, y: 0, width: 2, height: 1, z: 1})
 var grid = []
 for (y in 0..ROWS) {
 	var row = []
-	for (x in 0..COLS) { push(row, -1) }
-	push(grid, row)
+	for (x in 0..COLS) { list.push(row, -1) }
+	list.push(grid, row)
 }
 var color = 0
 var cx = COLS / 2

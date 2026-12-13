@@ -11,8 +11,8 @@ fn change(s) {
 	var args = null
 	if (len(s.choices) > 0) {
 		var choices = []
-		for (c in s.choices) { push(choices, c) }
-		push(choices, "(default)")
+		for (c in s.choices) { list.push(choices, c) }
+		list.push(choices, "(default)")
 		const picked = ui.menu(choices, {title: title})
 		if (picked == null) { return null }
 		args = picked < len(s.choices) ? ["set", s.name, s.choices[picked]] : ["reset", s.name]
@@ -30,9 +30,9 @@ while (true) {
 	var items = []
 	const all = settings()
 	for (s in all) {
-		push(items, "${s.name:-14} ${s.value:-10} ${s.source}")
+		list.push(items, "${s.name:-14} ${s.value:-10} ${s.source}")
 	}
-	push(items, "done")
+	list.push(items, "done")
 	const picked = ui.menu(items, {title: "dksh settings (new shells use them)", selected: at})
 	if (picked == null || picked == len(all)) { break }
 	at = picked

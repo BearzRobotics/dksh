@@ -3,5 +3,5 @@ env.TERM = "no-such-terminal"
 print("${term.info()}\n")
 env.TERM = "dumb"
 var i = term.info()
-print("${i.name} ${keys(i)} ${type(i.colors)} ${type(i.caps)}\n")
+print("${i.name} ${list.keys(i)} ${type(i.colors)} ${type(i.caps)}\n")
 print("${i.source == "built-in" || text.startsWith(i.source, "/")}\n")

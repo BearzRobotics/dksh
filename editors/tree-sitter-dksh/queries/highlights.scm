@@ -71,11 +71,10 @@
 ; BEGIN functions
 (call_expression function: (identifier) @function.builtin
   (#any-of? @function.builtin
-    "CommandError" "Error" "FileError" "appendFile" "assert" "bool" "breakpoint" "capture"
-    "collect" "cwd" "error" "exists" "exit" "float" "glob" "indexOf" "input" "insert" "int"
-    "isDir" "isFile" "isInstance" "isLink" "keys" "kill" "len" "map" "pipeStatus" "pop" "print"
-    "printErr" "push" "readFile" "readLines" "readStdin" "regex" "remove" "retry" "sleep" "str"
-    "timeout" "trap" "type" "values" "waitFor" "writeFile"))
+    "CommandError" "Error" "FileError" "appendFile" "assert" "bool" "breakpoint" "capture" "cwd"
+    "error" "exists" "exit" "float" "glob" "input" "int" "isDir" "isFile" "isInstance" "isLink"
+    "kill" "len" "map" "pipeStatus" "print" "printErr" "readFile" "readLines" "readStdin"
+    "regex" "retry" "sleep" "str" "timeout" "trap" "type" "waitFor" "writeFile"))
 ; END functions
 
 ; BEGIN commands
@@ -88,9 +87,9 @@
 ; BEGIN groups
 (member_expression object: (identifier) @module.builtin
   (#any-of? @module.builtin
-    "base64" "bytes" "cli" "csv" "envfile" "ffi" "gfx" "hash" "ini" "json" "log" "math" "path"
-    "std" "sys" "table" "term" "testing" "text" "time" "toml" "tsv" "ui" "url" "xml" "yaml"
-    "ziggy" "zsv"))
+    "base64" "bytes" "cli" "csv" "envfile" "ffi" "gfx" "hash" "ini" "json" "list" "log" "math"
+    "path" "std" "sys" "table" "term" "testing" "text" "time" "toml" "tsv" "ui" "url" "xml"
+    "yaml" "ziggy" "zsv"))
 ; END groups
 
 ; ---- operators and punctuation

@@ -59,7 +59,7 @@ pub fn choose(g) {
 		if (gh.scared) {
 			if (g.scared > d + 4 && d < preyD) { prey = gh; preyD = d }
 		} else if (d <= DANGER) {
-			push(dangerous, gh)
+			list.push(dangerous, gh)
 		}
 	}
 	if (len(dangerous) > 0) {
@@ -86,10 +86,10 @@ pub fn play(g, ticks) {
 		if (g.over) { break }
 		var d = g.ready > 0 ? null : choose(g)
 		if (d == null) {
-			push(pressed, ".")
+			list.push(pressed, ".")
 			rules.tick(g)
 		} else {
-			push(pressed, LETTERS[d])
+			list.push(pressed, LETTERS[d])
 			rules.act(g, rules.DIR_NAMES[d])
 		}
 	}

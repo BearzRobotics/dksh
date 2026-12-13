@@ -53,9 +53,9 @@ fn uiSplit(rect, how, sizes) {
 			n = math.min(cellsFor(s, total), math.max(0, total - at))
 		}
 		if (vertical) {
-			push(parts, {x: area.x, y: area.y + at, width: area.width, height: n})
+			list.push(parts, {x: area.x, y: area.y + at, width: area.width, height: n})
 		} else {
-			push(parts, {x: area.x + at, y: area.y, width: n, height: area.height})
+			list.push(parts, {x: area.x + at, y: area.y, width: n, height: area.height})
 		}
 		at += n
 	}

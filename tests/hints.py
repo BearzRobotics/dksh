@@ -58,7 +58,7 @@ CASES = [
     ('var a = [1, 2]\necho $a', "E0010", "`@a`", 'var a = [1, 2]\necho @a'),
     ('var s = "a"\nprint(s.upper())', "E0012", "`text.upper(s, ...)`", 'var s = "a"\nprint(text.upper(s))'),
     ('var s = "é"\nprint(s.toAscii())', "E0012", "`text.toAscii(s, ...)`", 'var s = "é"\nprint(text.toAscii(s))'),
-    ('var a = [1]\na.push(2)', "E0012", "`push(a, ...)`", 'var a = [1]\npush(a, 2)'),
+    ('var a = [1]\na.push(2)', "E0012", "`list.push(a, ...)`", 'var a = [1]\nlist.push(a, 2)'),
     ('var a = [1]\nprint(a.length)', "E0012", "`len(a)`", 'var a = [1]\nprint(len(a))'),
     # jumps and conditions
     ('if true {echo x}', "E0118", "", 'if true { echo x }'),
@@ -69,7 +69,7 @@ CASES = [
     ('false || var x = 1', "E0116", "`if ! false { ... }`", 'if ! false { var x = 1 }'),
     ('var n = 0\ntrue && n += 1', "E0116", "`if true { ... }`", 'var n = 0\nif true { n += 1 }'),
     ('false || if true { }', "E0116", "`if ! false { ... }`", 'if ! false { if true { } }'),
-    ('var a = ["xy"] |> where(.size > 1) |> collect', "E0012", "`x => len(x)`", 'var a = ["xy"] |> where(x => len(x) > 1) |> collect'),
+    ('var a = ["xy"] |> where(.size > 1) |> list.collect', "E0012", "`x => len(x)`", 'var a = ["xy"] |> where(x => len(x) > 1) |> list.collect'),
     ('var date = 5\nif date > 3 { }', "E0117", "`(date > 3)`", 'var date = 5\nif (date > 3) { }'),
     # renamed
     ('print(baseName("/a/b"))', "E0002", "`path.base`", 'print(path.base("/a/b"))'),
@@ -175,7 +175,7 @@ CASES = [
     ('print(False)', "E0001", "`false`", 'print(false)'),
     ('var x = None', "E0001", "`null`", 'var x = null'),
     ('puts("a")', "E0001", '`print("${x}\\n")`', 'print("a\\n")'),
-    ('var a = ["x"]\nappend(a, "y")', "E0001", "`push(list, x)`", 'var a = ["x"]\npush(a, "y")'),
+    ('var a = ["x"]\nappend(a, "y")', "E0001", "`list.push(list, x)`", 'var a = ["x"]\nlist.push(a, "y")'),
     ('print(strip(" a "))', "E0001", "`text.trim(s)`", 'print(text.trim(" a "))'),
     ('print(range(3))', "E0001", "`0..n`", 'for (i in 0..3) { print(i) }'),
     ('print(getenv("HOME"))', "E0001", "`env.NAME`", 'print(env.HOME)'),

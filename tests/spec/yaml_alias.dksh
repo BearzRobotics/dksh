@@ -7,6 +7,6 @@ doc.name = "y"
 yaml.save(file, doc)
 cat $file
 doc = yaml.load(file)
-remove(doc, "base")
+list.remove(doc, "base")
 yaml.save(file, doc)
 cat $file

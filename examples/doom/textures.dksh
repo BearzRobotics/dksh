@@ -24,11 +24,11 @@ pub fn load(w) {
 	var s = Set()
 	s.w = w
 	var pal = bytes.toInts(wad.lump(w, "PLAYPAL"), 0, 768)
-	for (i in 0..256) { push(s.palette, (pal[i * 3] << 16) | (pal[i * 3 + 1] << 8) | pal[i * 3 + 2]) }
+	for (i in 0..256) { list.push(s.palette, (pal[i * 3] << 16) | (pal[i * 3 + 1] << 8) | pal[i * 3 + 2]) }
 	s.colormap = wad.lump(w, "COLORMAP")
 	var pn = wad.lump(w, "PNAMES")
 	var count = bytes.unpack("<i", pn)[0]
-	for (i in 0..count) { push(s.pnames, text.upper(bytes.unpack("<8z", pn, 4 + i * 8)[0])) }
+	for (i in 0..count) { list.push(s.pnames, text.upper(bytes.unpack("<8z", pn, 4 + i * 8)[0])) }
 	for (lumpName in ["TEXTURE1", "TEXTURE2"]) {
 		if (wad.has(w, lumpName)) { readDefs(s, wad.lump(w, lumpName)) }
 	}
@@ -45,7 +45,7 @@ fn readDefs(s, t) {
 		var patches = []
 		for (k in 0..head[5]) {
 			var p = bytes.unpack("<hhhhh", t, o + 22 + k * 10)
-			push(patches, {x: p[0], y: p[1], name: s.pnames[p[2]]})
+			list.push(patches, {x: p[0], y: p[1], name: s.pnames[p[2]]})
 		}
 		s.defs[text.upper(head[0])] = {w: head[2], h: head[3], patches: patches}
 	}
@@ -56,7 +56,7 @@ pub fn lut(s, n) {
 	if (n in s.luts) { return s.luts[n] }
 	var out = []
 	var idx = bytes.toInts(s.colormap, n * 256, 256)
-	for (i in 0..256) { push(out, s.palette[idx[i]]) }
+	for (i in 0..256) { list.push(out, s.palette[idx[i]]) }
 	s.luts[n] = out
 	return out
 }
@@ -76,10 +76,10 @@ pub fn patch(s, name) {
 			var top = bytes.get(d, at)
 			if (top == 255) { break }
 			var length = bytes.get(d, at + 1)
-			push(posts, [top, bytes.slice(d, at + 3, length)])
+			list.push(posts, [top, bytes.slice(d, at + 3, length)])
 			at += length + 4
 		}
-		push(cols, posts)
+		list.push(cols, posts)
 	}
 	var p = {w: width, h: head[1], left: head[2], top: head[3], cols: cols}
 	s.patches[name] = p
@@ -96,7 +96,7 @@ pub fn texture(s, name) {
 	var cols = []
 	for (x in 0..d.w) {
 		var col = []
-		for (y in 0..d.h) { push(col, 0) }
+		for (y in 0..d.h) { list.push(col, 0) }
 		for (pt in d.patches) {
 			var p = patch(s, pt.name)
 			var px = x - pt.x
@@ -110,7 +110,7 @@ pub fn texture(s, name) {
 				}
 			}
 		}
-		push(cols, bytes.fromInts(col))
+		list.push(cols, bytes.fromInts(col))
 	}
 	var t = {w: d.w, h: d.h, cols: cols}
 	s.made[name] = t

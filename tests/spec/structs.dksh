@@ -24,9 +24,9 @@ var s = Shape(name: "box")
 var t = s
 t.origin.x = 5
 print("${s.origin.x} ${t.origin.x} ${s.scale} ${type(s.scale)}\n")
-var list = [a, b]
-list[0].x = 99
-print("${a.x} ${list[0].x}\n")
+var items = [a, b]
+items[0].x = 99
+print("${a.x} ${items[0].x}\n")
 fn bump(p) {
 	p.x = 1000
 	return p

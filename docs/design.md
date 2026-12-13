@@ -34,7 +34,7 @@ three results, three forms.
 | build text from values | `"hello ${name}"` | `text.join(list, sep)` for a list. `str(x)` converts one value |
 | take part of a string or list | a slice, `s[1..3]` | none: `substr` is gone |
 | ask whether something is inside | `x in s` | none: `contains` is gone |
-| add to a list | `push(list, x)` | `list += [x]` also works |
+| add to a list | `list.push(list, x)` | `list += [x]` also works |
 | keep a command's output | `$(cmd)` text, `@(cmd)` lines | `capture(cmd)` when you also want the errors and the status |
 | ask whether a command worked | `status(cmd)` | `capture(cmd).status` when you also want its output |
 | go on after a command fails | `cmd \|\| true` | `try { } catch (e) { }` when you need the error; `set +e` for a whole script |
@@ -55,7 +55,7 @@ var name = "dksh"
 print("hello, ")
 print("${name}\n")
 var words = ["a", "b"]
-push(words, "c")
+list.push(words, "c")
 print("${text.join(words, "-")} ${"b" in words} ${"hello"[1..3]}\n")
 ```
 

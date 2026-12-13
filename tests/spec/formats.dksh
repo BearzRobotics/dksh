@@ -27,7 +27,7 @@ subshell {
 	c.server.port = 8080
 	c.server.extra = "new"
 	c.mask = null
-	push(c.user, {name: "bob"})
+	list.push(c.user, {name: "bob"})
 	toml.save("link.toml", c)
 	cat app.toml
 	for (p in ["app.toml", "link.toml"]) {

@@ -7,9 +7,9 @@
 # lower one the user asked for with --level=. An unknown name is an error.
 fn uiLevel(want = "") {
 	var order = ["text", "screen", "graphics"]
-	var have = indexOf(order, term.level())
+	var have = list.indexOf(order, term.level())
 	if (want == null || want == "") { return order[have] }
-	var asked = indexOf(order, want)
+	var asked = list.indexOf(order, want)
 	if (asked == null) {
 		error("--level is graphics, screen or text, not `${want}`")
 	}
@@ -44,8 +44,8 @@ const RUN_KEYS = ["canvas", "fps", "start", "draw", "key", "tick", "resize", "te
 #
 # The terminal is put back however the program ends: quit, an error, Ctrl-C.
 fn uiRun(app) {
-	for (k in keys(app)) {
-		if (indexOf(RUN_KEYS, k) == null) {
+	for (k in list.keys(app)) {
+		if (list.indexOf(RUN_KEYS, k) == null) {
 			error("ui.run: unknown setting `${k}`")
 		}
 	}

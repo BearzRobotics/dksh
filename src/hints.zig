@@ -523,7 +523,7 @@ pub fn foreignName(name: []const u8) ?[]const u8 {
         .{ "NULL", "write `null`" },
         .{ "Null", "write `null`" },
         .{ "undefined", "write `null`" },
-        .{ "append", "`push(list, x)` adds an item at the end" },
+        .{ "append", "`list.push(list, x)` adds an item at the end" },
         .{ "strip", "`text.trim(s)` removes whitespace at both ends" },
         .{ "substring", "cut text with a slice: `s[start..end]`" },
         .{ "write", "`write` is gone: `print(...)` writes its arguments separated by spaces and does not add a newline, so write `print(\"text\\n\")` for a line; `term.write(...)` writes to the terminal" },
@@ -582,7 +582,7 @@ pub fn typeMismatch(message: []const u8) ?Hint {
     if (wanted.has(head, "list or a sequence") or wanted.has(head, "must be an array") or wanted.has(head, "needs a sequence")) {
         if (text_got) return .{ .code = .argument_type, .text = "cut the text into a list first, such as `text.split(s, \",\")`" };
         if (scalar) return .{ .code = .argument_type, .text = "put it in a list: `[x]`" };
-        if (std.mem.eql(u8, got, "map")) return .{ .code = .argument_type, .text = "a map is not a list; `values(m)` or `keys(m)` are lists" };
+        if (std.mem.eql(u8, got, "map")) return .{ .code = .argument_type, .text = "a map is not a list; `list.values(m)` or `list.keys(m)` are lists" };
     }
     if (wanted.has(head, "needs records") or wanted.has(head, "needs a record")) {
         if (text_got) return .{ .code = .argument_type, .text = "text becomes records with `from(\"json\")`, `from(\"csv\")` and the other formats" };

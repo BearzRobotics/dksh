@@ -132,7 +132,7 @@ ui.run({canvas: c, draw: fn(full) {
 }, key: fn(k) {
     n += 1
     if (k == "q") { writeFile("%s", text.join(log, " ")); return "quit" }
-    push(log, str(ui.stats(c).lastBytes))
+    list.push(log, str(ui.stats(c).lastBytes))
 }})
 '''
     for label, env in (("screen", {"DKSH_TERM_LEVEL": "screen"}), ("graphics", {})):

@@ -16,15 +16,15 @@ echo "-- arguments at the end, but before --"
 dkt-sub volume ls |> map(.args) |> first
 dkt-sub volume ls -- z |> map(.args) |> first
 echo "-- no entry or an option that rules JSON out: lines"
-dkt-sub rm x |> collect
-dkt-sub list -aq |> collect
-dkt-sub list --format=x |> collect
+dkt-sub rm x |> list.collect
+dkt-sub list -aq |> list.collect
+dkt-sub list --format=x |> list.collect
 echo "-- an attached value is not read as options"
 dkt-sub -uq list |> map(.args) |> first
 
 echo "-- dksh's own description"
 lsns |> to("json")
 echo "-- a file on disk comes first, here to turn it off"
-lsirq |> collect
+lsirq |> list.collect
 env.XDG_DATA_HOME = here + "/none"
 lsirq |> to("json")

@@ -2,7 +2,7 @@
 # made in it still holds: each closure keeps the variable of its own pass.
 var fs = []
 for (i in 0..3) {
-	push(fs, fn() { return i })
+	list.push(fs, fn() { return i })
 }
 print("${fs[0]()} ${fs[1]()} ${fs[2]()}\n")
 
@@ -10,7 +10,7 @@ var gs = []
 for (i in 0..3) {
 	var twice = i * 2
 	if (i != 1) {
-		push(gs, fn() { return "${i}:${twice}" })
+		list.push(gs, fn() { return "${i}:${twice}" })
 	}
 }
 print("${gs[0]()} ${gs[1]()}\n")
@@ -18,7 +18,7 @@ print("${gs[0]()} ${gs[1]()}\n")
 var hs = []
 for (name in ["a", "b", "c"]) {
 	fn greet() { return "hi ${name}" }
-	push(hs, greet)
+	list.push(hs, greet)
 }
 print("${hs[0]()} ${hs[1]()} ${hs[2]()}\n")
 
@@ -26,8 +26,8 @@ print("${hs[0]()} ${hs[1]()} ${hs[2]()}\n")
 var lens = []
 for (i in 0..3) {
 	var acc = []
-	push(acc, i)
-	push(lens, len(acc))
+	list.push(acc, i)
+	list.push(lens, len(acc))
 }
 print("${lens}\n")
 
@@ -45,7 +45,7 @@ fn sums(k) {
 	var out = []
 	for (a in 0..k) {
 		for (b in 0..k) {
-			push(out, fn() { return a * 10 + b })
+			list.push(out, fn() { return a * 10 + b })
 		}
 	}
 	return out

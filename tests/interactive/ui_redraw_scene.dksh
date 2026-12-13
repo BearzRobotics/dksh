@@ -4,7 +4,7 @@ var level = args[0]
 var rows = int(args[1])
 var pictures = level == "graphics"
 var results = []
-fn report(name, n) { push(results, "${name}\t${n}") }
+fn report(name, n) { list.push(results, "${name}\t${n}") }
 var COLORS = [196, 208, 226, 46, 51, 21, 201]
 
 fn sprites(c) {

@@ -7,17 +7,17 @@ for (bad in [() => math.bin(256, 8), () => math.hex(1, 65), () => math.min([]), 
 	try { bad() } catch (e) { print("${e.message}\n") }
 }
 var a = [1, 2, 3]
-insert(a, 0, 0); insert(a, len(a), 4); insert(a, -1, 9)
+list.insert(a, 0, 0); list.insert(a, len(a), 4); list.insert(a, -1, 9)
 print("${a}\n")
-print("${remove(a, -2)} ${a}\n")
+print("${list.remove(a, -2)} ${a}\n")
 var m = {x: 1, y: 2}
-print("${remove(m, "x")} ${remove(m, "zz")} ${m}\n")
-try { insert(a, 99, 1) } catch (e) { print("${e.message}\n") }
-print("${indexOf("héllo", "l")} ${indexOf("abc", "z")} ${indexOf([5, 6], 6)} ${indexOf("abc", "")} ${text.chars("hé!")}\n")
+print("${list.remove(m, "x")} ${list.remove(m, "zz")} ${m}\n")
+try { list.insert(a, 99, 1) } catch (e) { print("${e.message}\n") }
+print("${list.indexOf("héllo", "l")} ${list.indexOf("abc", "z")} ${list.indexOf([5, 6], 6)} ${list.indexOf("abc", "")} ${text.chars("hé!")}\n")
 print("${path.join("/a/", "/b", "", "c")} ${path.join("a", "b")} ${path.base("/a/b")} ${path.dir("/a/b")}\n")
 print("${bytes.len("é")} ${bytes.slice("abc", 1, 1)}\n")
 var u = sys.user()
-print("${u.uid >= 0} ${len(u.groups) > 0} ${keys(u)}\n")
+print("${u.uid >= 0} ${len(u.groups) > 0} ${list.keys(u)}\n")
 print("${path.base(sys.scriptDir())}\n")
 cd /
 print("${path.base(sys.scriptDir())}\n")

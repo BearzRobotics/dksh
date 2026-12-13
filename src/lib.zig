@@ -46,7 +46,7 @@ pub fn tzOf(ip: *Interp) ?[]const u8 {
 // ----------------------------------------------------------- lists, strings
 
 pub fn insert(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args[0] != .array) return ip.raise(span, "insert() needs an array, got {s}", .{args[0].typeName()});
+    if (args[0] != .array) return ip.raise(span, "list.insert() needs an array, got {s}", .{args[0].typeName()});
     const a = args[0].array;
     // The same bounds as a slice: the end is a valid place to insert.
     const at = try ip.sliceBound(a.items.items.len, args[1], span);
@@ -66,7 +66,7 @@ pub fn remove(ip: *Interp, args: []const Value, span: Span) Error!Value {
             _ = m.m.orderedRemove(key);
             return old;
         },
-        else => return ip.raise(span, "remove() needs an array or a map, got {s}", .{args[0].typeName()}),
+        else => return ip.raise(span, "list.remove() needs an array or a map, got {s}", .{args[0].typeName()}),
     }
 }
 
@@ -91,7 +91,7 @@ pub fn indexOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
             }
             return .null_;
         },
-        else => return ip.raise(span, "indexOf() needs a string or an array, got {s}", .{args[0].typeName()}),
+        else => return ip.raise(span, "list.indexOf() needs a string or an array, got {s}", .{args[0].typeName()}),
     }
 }
 

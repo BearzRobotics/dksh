@@ -73,7 +73,7 @@ term.screen(fn() {
     while (true) {
         var k = term.readKey()
         if (k == "q" || k == "eof") { break }
-        push(seen, k)
+        list.push(seen, k)
     }
 })
 for (e in seen) {
@@ -335,7 +335,7 @@ ui.run({canvas: c, hover: %s,
     draw: fn(full) { ui.put(c, "main", 0, 0, "moves ${moves}") },
     mouse: fn(e) {
         if (e.action == "move") { moves += 1 }
-        if (e.action == "press") { push(log, "${e.button}@${e.x},${e.y}") }
+        if (e.action == "press") { list.push(log, "${e.button}@${e.x},${e.y}") }
         if (e.action == "wheel-down") { return {quit: "wheel"} }
     },
     key: fn(k) { if (k == "q") { return "quit" } }})
@@ -402,7 +402,7 @@ ui.run({canvas: c, fps: 20, animations: [a, once],
     p = subprocess.run([DKSH, "-c", '''
 var a = ui.animation(["x", "y", "z"], {fps: 2})
 var seen = []
-for (i in 0..8) { push(seen, ui.frameOf(a)); ui.advance(a, 0.25) }
+for (i in 0..8) { list.push(seen, ui.frameOf(a)); ui.advance(a, 0.25) }
 print("${text.join(seen, "")}\\n")
 var b = ui.animation(["x", "y"], {fps: 1, loop: false})
 ui.advance(b, 10)

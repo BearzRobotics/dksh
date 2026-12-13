@@ -284,7 +284,7 @@ another name for the same thing.
 
     var a = [1, 2]
     var b = a
-    push(b, 3)
+    list.push(b, 3)
     print("${a}\n")             # [1, 2, 3]
 
 # VARIABLES AND SCOPE
@@ -522,8 +522,8 @@ From highest to lowest precedence:
 # ARRAYS AND MAPS
 
     var a = [3, 1, 2]
-    push(a, 4)                         # append
-    print("${a} ${len(a)} ${pop(a)}\n")           # [3, 1, 2, 4] 4 4  (pop removes and returns the last)
+    list.push(a, 4)                         # append
+    print("${a} ${len(a)} ${list.pop(a)}\n")           # [3, 1, 2, 4] 4 4  (pop removes and returns the last)
     a[0] = 10                          # assign by index
     print("${a[0]} ${a[-1]}\n")                 # 10 2           (negative counts from the end)
     print("${sortBy(a)}\n")                   # [1, 2, 10]     (returns a new array)
@@ -540,7 +540,7 @@ in `[ ]`:
     m["k"] = [1, 2]
     print("${m}\n")                           # {name: "dksh", two words: 2, extra: true, k: [1, 2]}
     print("${m.name} ${m["two words"]} ${m.missing}\n")    # dksh 2 null  (a missing key is null)
-    print("${keys(m)} ${values(m)} ${len(m)}\n")
+    print("${list.keys(m)} ${list.values(m)} ${len(m)}\n")
     print("${"name" in m} ${"zzz" in m}\n")     # true false
     for (k in m) { print("${k}=${m[k]};") }
     print("\n")
@@ -905,8 +905,8 @@ returns a **sequence**, and the body runs only as items are asked for. Each
 
     fn upTo(n) { for (i in 0..n) { yield i } }
 
-    print("${collect(upTo(4))}\n")                                          # [0, 1, 2, 3]
-    print("${upTo(10) |> where(x => x % 2 == 0) |> map(x => x * x) |> collect()}\n")   # [0, 4, 16, 36, 64]
+    print("${list.collect(upTo(4))}\n")                                          # [0, 1, 2, 3]
+    print("${upTo(10) |> where(x => x % 2 == 0) |> map(x => x * x) |> list.collect()}\n")   # [0, 4, 16, 36, 64]
 
 - A sequence is read with `for` or `collect`. `map` and `filter` on a sequence
   give another sequence and do no work until it is read.
@@ -1842,7 +1842,7 @@ Used as a value, it gives what its `return` gives, or `null`:
 The value is copied from the child, so only data can come back: `null`,
 booleans, numbers, strings, lists, maps, datetimes, and members of an enum
 declared outside the block. A function, object, class or sequence is an error
-(return `collect(...)` of a sequence). `defer` and `finally` run in the child,
+(return `list.collect(...)` of a sequence). `defer` and `finally` run in the child,
 `exit 0` gives `null`, and a failure raises as above, with the child's own
 message printed first.
 
@@ -2248,16 +2248,16 @@ To handle lines as they arrive, before the input ends, loop on `input`:
 | Function | Description |
 |---|---|
 | `len(v)` | length of a string (characters), array or map |
-| `push(arr, v)` | append (returns `null`) |
-| `pop(arr)` | remove and return the last element (error if empty) |
-| `insert(arr, i, v)` | put `v` before position `i`; `len(arr)` appends, negative counts from the end |
-| `remove(arr, i)`, `remove(map, key)` | remove and return an item (`null` for a missing key) |
-| `indexOf(v, x)` | position of the first `x` in an array, or of a substring (in characters); `null` if absent |
-| `keys(map)`, `values(map)` | arrays of keys / values, in order |
+| `list.push(arr, v)` | append (returns `null`) |
+| `list.pop(arr)` | remove and return the last element (error if empty) |
+| `list.insert(arr, i, v)` | put `v` before position `i`; `len(arr)` appends, negative counts from the end |
+| `list.remove(arr, i)`, `list.remove(map, key)` | remove and return an item (`null` for a missing key) |
+| `list.indexOf(v, x)` | position of the first `x` in an array, or of a substring (in characters); `null` if absent |
+| `list.keys(map)`, `list.values(map)` | arrays of keys / values, in order |
 | `sortBy(arr)`, `sortBy(arr, .field)`, `sortBy(arr, cmp)` | new sorted array: by the items themselves (numbers, strings or datetimes), by a field, or with `cmp(a, b)` returning a negative, zero or positive number |
 | `map(arr, fn)` | new array of `fn(x)` for each element; on a sequence, a lazy sequence |
 | `where(arr, fn)` | elements for which `fn(x)` is `true`; on a sequence, a lazy sequence |
-| `collect(v)` | all items of a sequence as an array (a copy, for an array) |
+| `list.collect(v)` | all items of a sequence as an array (a copy, for an array) |
 
 ## C libraries: `ffi`
 
@@ -3019,8 +3019,8 @@ with a small `n`. `dksh --test --gc-stress=N` does it for all the tests, and
     var cache = []
     fn grow() {
     	var row = []
-    	for (i in 0..200) { push(row, i) }
-    	push(cache, row)
+    	for (i in 0..200) { list.push(row, i) }
+    	list.push(cache, row)
     }
     try { testing.noLeak(grow, {runs: 20, slack: 1000}) } catch (e) { print("leak found\n") }
 
@@ -3091,10 +3091,10 @@ A log-rotation script using most of the language:
     	var bytes = 0
 
     	fn add(name, size) {
-    		push(self.done, name)
+    		list.push(self.done, name)
     		self.bytes += size
     	}
-    	fn fail(name, why) { push(self.failed, {file: name, reason: why}) }
+    	fn fail(name, why) { list.push(self.failed, {file: name, reason: why}) }
     	fn toJson() {
     		return json.stringify({compressed: self.done, failed: self.failed,
     							  bytes: self.bytes, finished: time.format("%F %T")}, 2)
