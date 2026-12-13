@@ -82,8 +82,8 @@ New groups, and what moves into them. Old names go away and say where they went 
 | `text` (new) | `split` `join` `trim` `slice` `repeat` `ord` `chr` `startsWith` `endsWith` `replace` `upper` `lower` `shellQuote` `chars` `width` `toAscii` `fromAscii` `isAscii` `isUtf8` `nonAscii` | `text.width` is the display width. `len` stays bare: it is the one word every collection answers. |
 | `list` (new) | `push` `pop` `insert` `remove` `indexOf` `collect` `keys` `values` | `indexOf` is for lists and text alike and lives here. `keys` and `values` could be a `map` group instead; `list` for both is simpler. |
 | `file` (new) | `readFile`→`file.read`, `writeFile`→`file.write`, `appendFile`→`file.append`, `readLines`→`file.lines`, `readStdin`→`file.stdin`, `testing.tempDir/tempFile`→`file.tempDir/tempFile` | "load/save" stay for structured data, "read/write" for raw text. |
-| `path` | `exists` `isFile` `isDir` `isLink` `glob` also as `path.exists`, `path.isFile`, ... | the bare names stay (Unix core); the group holds the same functions under the group's name, so `path` is complete and a script may use either. This is the one place two names are allowed, because `test -f` is how everybody writes it. To be decided: an alias, or only bare |
-| `sys` | `cwd` `trap` `kill` and `time.sleep` likewise | bare names stay (Unix core) |
+| `path` | unchanged | `exists` `isFile` `isDir` `isLink` `glob` stay bare (Unix core); no second spelling in the group |
+| `sys`, `time` | unchanged | `cwd` `trap` `kill` `sleep` stay bare (Unix core) |
 | `debug` (new) | `breakpoint` `pipeStatus` `testing.gc` `testing.noLeak` `testing.gcStress` | what a person uses to find a fault |
 | `flow` (new) | `retry` `waitFor` `timeout` | the three for scripts that run unattended (docs/language.md); the name is the weakest in this plan |
 | `testing` | keeps its assertions and `bench` `snapshot` `skip` `section` | |
@@ -99,8 +99,8 @@ After the move 26 bare functions remain: the Unix core (`exit` `trap` `kill` `sl
 
 ## Decisions for the owner
 
-1. **How far:** decided: the rule above, with the Unix core staying bare. Open: whether the Unix core also gets group
-   aliases (the design rule is one way to do a thing, so I recommend not).
+1. **How far:** decided: the rule above, with the Unix core staying bare. The Unix core gets no second spelling in a
+   group (one way to do a thing).
 2. **`text` or `str`** for the text group. `str(x)` is the conversion; `str.split` would put a function and a
    group on one name. I recommend `text`.
 3. **`list` for both lists and maps,** or `list` and `map`.
