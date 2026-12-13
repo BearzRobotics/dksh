@@ -1,0 +1,30 @@
+# parse(stringify(x)) is x, for text that is awkward in each format
+var texts = ["", " ", " lead", "trail ", "a b", "a,b", "a;b", "a\"b", "a'b", "a\\b", "a\tb", "a\nb", "a\r\nb", "#c", "[x]", "{x}", "x: y", "- x", "---", "...", "é日本😀", "\u{7f}", "null", "true", "123", "1.5", "0x1f", "1e3", "~", "yes", "off", "2024-01-01", "12:30", "\$x", "\${x}", "a=b", "=", "<a>&amp;</a>", "]]>", "%", "@", "`", "!", "&", "*", "|", ">", "?", "-"]
+var failed = 0
+fn same(label, ok, what) {
+	if (!ok) { print("BAD ", label, ": ", what, "\n"); failed += 1 }
+}
+fn each(name, f) {
+	var n = 0
+	for (t in texts) {
+		try { same(name, f(t), "${t}") } catch (e) { same(name, false, "${t}: ${e.message}") }
+		n += 1
+	}
+	print(name, ": ", n, " texts\n")
+}
+each("json string", fn(t) { return json.parse(json.stringify(t)) == t })
+each("json in map", fn(t) { return json.parse(json.stringify({a: [t, {b: t}]})) == {a: [t, {b: t}]} })
+each("yaml in map", fn(t) { return yaml.parse(yaml.stringify({a: [t, {b: t}]})) == {a: [t, {b: t}]} })
+each("toml in table", fn(t) { return toml.parse(toml.stringify({a: t, b: {c: [t]}})) == {a: t, b: {c: [t]}} })
+each("ziggy in map", fn(t) { return ziggy.parse(ziggy.stringify({a: t, b: [t]})) == {a: t, b: [t]} })
+each("csv field", fn(t) { return csv.parse(csv.stringify([{a: t, b: "z"}]), {types: false}) == [{a: t, b: "z"}] })
+each("xml text", fn(t) { return t == text.trim(t) && t != "" ? xml.parse(xml.stringify({tag: "r", attrs: {k: t}, content: [t]})) == {tag: "r", attrs: {k: t}, content: [t]} : true })
+var numbers = [0, -1, 1, 9223372036854775807, -9223372036854775808, 0.5, -2.25, 1.0, 100.0, 1e21, 1e-7, 123456.789]
+for (n in numbers) {
+	same("json number", json.parse(json.stringify(n)) == n && type(json.parse(json.stringify(n))) == type(n), "${n}")
+	same("yaml number", yaml.parse(yaml.stringify({n: n})).n == n && type(yaml.parse(yaml.stringify({n: n})).n) == type(n), "${n}")
+	same("toml number", toml.parse(toml.stringify({n: n})).n == n && type(toml.parse(toml.stringify({n: n})).n) == type(n), "${n}")
+	same("ziggy number", ziggy.parse(ziggy.stringify({n: n})).n == n && type(ziggy.parse(ziggy.stringify({n: n})).n) == type(n), "${n}")
+}
+print("numbers: ", len(numbers), " in four formats\n")
+print(failed == 0 ? "all round trips hold\n" : "${failed} round trips fail\n")
