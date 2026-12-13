@@ -1,0 +1,7 @@
+warning[E0128]: braces do not make a list in dksh
+ --> warn_braces.dksh:1:6
+  |
+1 | echo {a,b}c
+  |      ^^^^^^
+help: there is no brace expansion: the word is passed as written; write the words out, or use a loop over a list
+more: dksh --explain E0128

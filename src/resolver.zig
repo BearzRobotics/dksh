@@ -181,6 +181,17 @@ const Resolver = struct {
             r.warn(w.span, "braces do not make a list in dksh", .{});
             r.mark(.bash_syntax, mem.print("a range is written `{d}..{d}`, which stops before {d}: `for (i in {d}..{d}) {{ }}`", .{ a, b +| 1, b +| 1, a, b +| 1 }));
         }
+        // `x{a,b}y` is passed on as it is written: there is no brace expansion.
+        for (cmd.words) |w| {
+            if (w.parts.len != 1 or w.parts[0] != .text or w.parts[0].text.quoted) continue;
+            const t = w.parts[0].text.s;
+            const open = std.mem.indexOfScalar(u8, t, '{') orelse continue;
+            const close = std.mem.indexOfScalarPos(u8, t, open, '}') orelse continue;
+            if (std.mem.indexOfScalar(u8, t[open..close], ',') == null) continue;
+            if (std.mem.indexOfAny(u8, t, "\\$\"'") != null) continue;
+            r.warn(w.span, "braces do not make a list in dksh", .{});
+            r.mark(.bash_syntax, "there is no brace expansion: the word is passed as written; write the words out, or use a loop over a list");
+        }
         for (cmd.words) |w| for (w.parts) |part| {
             if (part != .text or part.text.quoted) continue;
             const t = part.text.s;
