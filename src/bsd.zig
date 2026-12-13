@@ -25,6 +25,7 @@ pub const S = c.S;
 pub const F = struct {
     pub const GETFD: i32 = 1;
     pub const SETFD: i32 = 2;
+    pub const SETFL: i32 = 4;
     pub const DUPFD_CLOEXEC: i32 = switch (@import("builtin").os.tag) {
         .freebsd, .dragonfly => 17,
         .netbsd => 12,
@@ -152,8 +153,11 @@ pub fn open(path: [*:0]const u8, flags: O, mode: mode_t) usize {
 pub fn mkdir(path: [*:0]const u8, mode: mode_t) usize {
     return ret(c.mkdir(path, mode));
 }
+const libc_fifo = struct {
+    extern "c" fn mkfifo(path: [*:0]const u8, mode: mode_t) c_int;
+};
 pub fn mkfifo(path: [*:0]const u8, mode: mode_t) usize {
-    return ret(c.mkfifo(path, mode));
+    return ret(libc_fifo.mkfifo(path, mode));
 }
 pub fn rmdir(path: [*:0]const u8) usize {
     return ret(c.rmdir(path));
