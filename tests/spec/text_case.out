@@ -1,0 +1,11 @@
+ABC ÄÖÜ É Ñ Ǆ 
+abc äöü é ñ σ 
+ПРИВЕТ МИР ΩMEGA 
+STRAßE   true 
+日本語 😀 
+İSTANBUL   ısparta 
+ISTANBUL   ISTANBUL 
+text.upper: dksh has no special case rules for "lt" yet; the languages with their own rules are tr and az (any other well formed tag uses the general rules) 
+text.upper: "x" is not a language tag; write one such as "tr", "az" or "en-US" 
+text.upper: lang is a language tag such as "tr", got int 
+text.upper: unknown option zz; the option is lang 

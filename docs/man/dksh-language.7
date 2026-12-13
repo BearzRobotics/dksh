@@ -5868,6 +5868,10 @@ toml.save("app.toml", app)          # the file's comments stay
 .fi
 .RE
 .IP \(bu 2
+A JSON integer beyond 64 bits (\fB123456789012345678901234567890\fR) is an error, as in TOML and Ziggy, and not a float
+that has lost its low digits; write it as a float (\fB1.5e30\fR) or a string. A string that is not UTF\-8 is written
+with U+FFFD in place of the bad bytes.
+.IP \(bu 2
 JSON objects and TOML tables become maps with their key order. TOML dates and
 times become \fBdatetime\fR values; in JSON they are written as strings.
 .IP \(bu 2

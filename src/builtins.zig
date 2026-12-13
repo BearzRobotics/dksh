@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const chars = @import("text.zig");
+const case = @import("case.zig");
 const linux = @import("os.zig").linux;
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
@@ -1047,8 +1048,8 @@ const group_defs = [_]GroupDef{
     native("text.startsWith", 2, 2, nStartsWith),
     native("text.endsWith", 2, 2, nEndsWith),
     native("text.replace", 3, 3, nReplace),
-    native("text.upper", 1, 1, nUpper),
-    native("text.lower", 1, 1, nLower),
+    native("text.upper", 1, 2, nUpper),
+    native("text.lower", 1, 2, nLower),
     native("text.shellQuote", 1, 1, nShellQuote),
     native("text.chars", 1, 1, lib.charsOf),
     native("text.width", 1, 1, lib.widthOf),
@@ -1728,12 +1729,28 @@ fn nReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .str = std.mem.replaceOwned(u8, mem.gpa, s, old, new) catch @panic("out of memory") };
 }
 
+/// The `{lang: "tr"}` option of `text.upper` and `text.lower`.
+fn caseLang(ip: *Interp, args: []const Value, span: Span, name: []const u8) Error!case.Lang {
+    if (args.len < 2) return .default;
+    if (args[1] != .map) return ip.raise(span, "{s}: the options are {{lang: \"tr\"}}, got {s}", .{ name, args[1].typeName() });
+    var it = args[1].map.m.iterator();
+    while (it.next()) |e| if (!std.mem.eql(u8, e.key_ptr.*, "lang")) return ip.raise(span, "{s}: unknown option {s}; the option is lang", .{ name, e.key_ptr.* });
+    const v = args[1].map.get("lang") orelse return .default;
+    if (v != .str) return ip.raise(span, "{s}: lang is a language tag such as \"tr\", got {s}", .{ name, v.typeName() });
+    return case.Lang.parse(v.str) orelse {
+        if (case.Lang.unsupported(v.str)) return ip.raise(span, "{s}: dksh has no special case rules for \"{s}\" yet; the languages with their own rules are tr and az (any other well formed tag uses the general rules)", .{ name, v.str });
+        return ip.raise(span, "{s}: \"{s}\" is not a language tag; write one such as \"tr\", \"az\" or \"en-US\"", .{ name, v.str });
+    };
+}
+
 fn nUpper(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .str = std.ascii.allocUpperString(mem.gpa, try needStr(ip, args[0], span, "argument")) catch @panic("out of memory") };
+    const lang = try caseLang(ip, args, span, "text.upper");
+    return .{ .str = case.upper(mem.gpa, try needStr(ip, args[0], span, "argument"), lang) catch @panic("out of memory") };
 }
 
 fn nLower(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .str = std.ascii.allocLowerString(mem.gpa, try needStr(ip, args[0], span, "argument")) catch @panic("out of memory") };
+    const lang = try caseLang(ip, args, span, "text.lower");
+    return .{ .str = case.lower(mem.gpa, try needStr(ip, args[0], span, "argument"), lang) catch @panic("out of memory") };
 }
 
 // ------------------------------------------------------------------- files

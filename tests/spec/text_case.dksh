@@ -1,0 +1,11 @@
+# upper and lower case by the Unicode simple mappings, and the Turkish rules on request
+print(text.upper("abc ÄÖÜ é ñ ǆ"), "\n")
+print(text.lower("ABC ÄÖÜ É Ñ Σ"), "\n")
+print(text.upper("привет мир ωmega"), "\n")
+print(text.upper("straße"), " ", text.lower("İ") == "i", "\n")
+print(text.upper("日本語 😀"), "\n")
+print(text.upper("istanbul", {lang: "tr"}), " ", text.lower("ISPARTA", {lang: "az"}), "\n")
+print(text.upper("istanbul", {lang: "en-US"}), " ", text.upper("istanbul", {}), "\n")
+for (bad in [{lang: "lt"}, {lang: "x"}, {lang: 5}, {zz: 1}]) {
+	try { text.upper("a", bad) } catch (e) { print(e.message, "\n") }
+}
