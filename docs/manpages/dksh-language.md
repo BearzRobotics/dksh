@@ -1346,6 +1346,7 @@ shown as one record.
 | FreeBSD: `zfs list`/`get`, `zpool list`/`status`/`get` (OpenZFS 2.3 and later, `-j`; pool GUIDs do not fit an int, so `zpool` numbers stay text) | datasets and pools, with `properties` as `{value, source}` | no |
 | `npm ls`/`outdated`, `cargo metadata`, `ffprobe`, `gh` (`pr`, `issue`, `release`, `repo`, `run` `list`) | one record or a list | no |
 | `sensors`, `ethtool DEVICE`, `iostat`, `mpstat` | readings | no |
+| macOS: `system_profiler`* (any data type) | the one list in the report | no |
 | `lvs`*, `pvs`*, `vgs`*, `btrfs device stats`*, `lshw`*, `nft list`*, `smartctl`*, `nvme list`*, `podman`*, `kubectl get`* | listing | no |
 
 \* Written from the program's documentation and not yet run: it needs root,

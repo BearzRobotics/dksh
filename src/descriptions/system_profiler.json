@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "command": "system_profiler",
+  "identify": ["-json"],
+  "json_args": ["-json"],
+  "records_key": "*",
+  "value_options": ["-timeout", "-detailLevel", "-xml"],
+  "no_json_options": ["-xml", "-listDataTypes", "-listDetailLevels", "-usage", "-help", "-h", "-nospinner"],
+  "prompt": false
+}

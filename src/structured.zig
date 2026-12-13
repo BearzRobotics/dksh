@@ -129,6 +129,7 @@ const shipped = [_][2][]const u8{
     .{ "sensors", @embedFile("descriptions/sensors.json") },
     .{ "smartctl", @embedFile("descriptions/smartctl.json") },
     .{ "sockstat", @embedFile("descriptions/sockstat.json") },
+    .{ "system_profiler", @embedFile("descriptions/system_profiler.json") },
     .{ "systemctl", @embedFile("descriptions/systemctl.json") },
     .{ "systemd-analyze", @embedFile("descriptions/systemd-analyze.json") },
     .{ "tc", @embedFile("descriptions/tc.json") },
