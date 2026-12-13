@@ -171,6 +171,10 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             }
             return help.explain(code, no_color, environ);
         } else if (!options_done and std.mem.eql(u8, a, "--lsp")) {
+            if (argv.len != 2) {
+                sys.write(2, "dksh: --lsp is the language server and takes no other option or file; start it as `dksh --lsp`\n");
+                return 2;
+            }
             return @import("lsp.zig").run(environ);
         } else if (!options_done and std.mem.eql(u8, a, "--version")) {
             sys.write(1, mem.print("dksh {s}\n", .{version}));

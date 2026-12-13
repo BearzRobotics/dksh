@@ -10,6 +10,7 @@ check() { # name expected actual
 want_version="$(sed -n 's/.*\.version = "\([^"]*\)".*/\1/p' "$root/build.zig.zon")"
 check "--version matches build.zig.zon" "dksh $want_version" "$("$d" --version)"
 check "-v" "$("$d" --version)" "$("$d" -v)"
+"$d" --lsp --dap </dev/null >/dev/null 2>&1; check "--lsp takes no other option" "2" "$?"
 check "-c with args" '["one", "two"]' "$("$d" -c 'print(args)' one two)"
 check "-x traces expanded argv" "+ -c:2: echo 'a b' 'it'\\''s'" "$("$d" -x -c 'var f = "a b"
 echo $f "it'"'"'s"' 2>&1 >/dev/null)"
