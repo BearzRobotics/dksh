@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0 (in progress)
+
+### Added
+
+- Profiling. `tools/profile.sh` runs a script under `perf` and draws a flame graph of dksh itself (eight benchmarks in
+  `tools/bench`, `--diff` between two runs); `dksh --profile=FILE` now also writes `stacks`, the self time by call
+  path, and `tools/flame.dksh` turns it into folded stacks for `flamegraph.pl`. See `docs/profiling.md`.
+
 ## 0.13.0
 
 The standard library is regrouped (`text`, `list`, `file`, `debug`, `flow`) and stops moving: scripts can be written

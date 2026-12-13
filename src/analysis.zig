@@ -43,6 +43,8 @@ pub const Analysis = struct {
     funcs: std.StringArrayHashMapUnmanaged(FuncStat) = .empty,
     cmds: std.StringArrayHashMapUnmanaged(CmdStat) = .empty,
     stack: std.ArrayList(Active) = .empty,
+    /// Self time by call path (`main;outer;inner`), for flame graphs.
+    paths: std.StringArrayHashMapUnmanaged(u64) = .empty,
     started: u64 = 0,
     depth: u32 = 0,
 };
@@ -194,6 +196,18 @@ pub fn leave(name: []const u8, t0: u64, result: ?Value) void {
     defer a.depth -|= 1;
     if (a.opts.profile) {
         var child: u64 = 0;
+        if (a.stack.items.len > 0) {
+            var path: std.ArrayList(u8) = .empty;
+            for (a.stack.items, 0..) |f, i| {
+                if (i > 0) path.append(mem.gpa, ';') catch {};
+                path.appendSlice(mem.gpa, f.name) catch {};
+            }
+            const own = total -| a.stack.items[a.stack.items.len - 1].child;
+            if (a.paths.getPtr(path.items)) |slot| {
+                slot.* += own;
+                path.deinit(mem.gpa);
+            } else a.paths.put(mem.gpa, path.items, own) catch {};
+        }
         if (a.stack.pop()) |top| child = top.child;
         if (a.stack.items.len > 0) a.stack.items[a.stack.items.len - 1].child += total;
         if (a.funcs.getPtr(name)) |e| {
@@ -452,6 +466,13 @@ fn profileReport(a: *Analysis) void {
             out.appendSlice(mem.gpa, "{\"name\":") catch {};
             json.writeQuoted(&out, r.name);
             out.print(mem.gpa, ",\"calls\":{d},\"total\":{d:.6},\"self\":{d:.6}}}", .{ r.calls, seconds(r.total), seconds(r.self) }) catch {};
+        }
+        out.appendSlice(mem.gpa, "],\"stacks\":[") catch {};
+        for (a.paths.keys(), a.paths.values(), 0..) |k, v, i| {
+            if (i > 0) out.append(mem.gpa, ',') catch {};
+            out.appendSlice(mem.gpa, "{\"stack\":") catch {};
+            json.writeQuoted(&out, k);
+            out.print(mem.gpa, ",\"self\":{d:.6}}}", .{seconds(v)}) catch {};
         }
         out.appendSlice(mem.gpa, "],\"commands\":[") catch {};
         for (cmds.items, 0..) |r, i| {

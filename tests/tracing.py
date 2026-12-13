@@ -166,6 +166,13 @@ with tempfile.TemporaryDirectory() as d:
         j = json.load(f)
     f1 = j["functions"][0]
     check("profile: recursion counts the outer call's time once", f1["calls"] == 4 and f1["total"] >= f1["self"] - 1e-9 and f1["total"] <= j["total"], j)
+    st = {s["stack"]: s["self"] for s in j["stacks"]}
+    check("profile: stacks by call path", set(st) == {"f", "f;f", "f;f;f", "f;f;f;f"}, st)
+    r = run(["--profile=" + prof, "-c", "fn a() { b() }\nfn b() { sleep(0.03) }\na()\nb()"])
+    with open(prof) as f:
+        j = json.load(f)
+    st = {s["stack"]: s["self"] for s in j["stacks"]}
+    check("profile: the same function under two callers", st.get("a;b", 0) >= 0.03 and st.get("b", 0) >= 0.03 and "a" in st, st)
 
     # ---- the options are checked
     r = run(["--trace=xml", path])

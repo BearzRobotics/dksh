@@ -1446,7 +1446,9 @@ function the number of `calls`, `total` time (from call to return; a function
 that calls itself is counted once) and `self` time (without the functions it
 called), and for each program it ran the calls and the time. The table is
 sorted by self time and holds the 25 longest. `--profile=profile.json` writes
-all of it as JSON (`total`, `functions`, `commands`).
+all of it as JSON (`total`, `functions`, `stacks`, `commands`). `stacks` is the self
+time by call path (`main;outer;inner`); `tools/flame.dksh` turns it into the
+folded form that flame graph tools read (see `docs/profiling.md`).
 
 ```text
 $ dksh --profile build.dksh

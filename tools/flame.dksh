@@ -1,0 +1,12 @@
+# Folded stacks, for a flame graph, from the JSON that dksh --profile=FILE writes.
+#   dksh --profile=run.json script.dksh
+#   dksh tools/flame.dksh run.json > run.folded
+if (len(args) != 1) {
+	print("usage: dksh tools/flame.dksh PROFILE.json\n")
+	exit 2
+}
+var j = json.parse(file.read(args[0]))
+for (s in j.stacks) {
+	var us = int(math.round(s.self * 1000000))
+	if (us > 0) { print("${s.stack} ${us}\n") }
+}

@@ -34,8 +34,17 @@ A CPU graph does not sample a sleeping process: a dksh that waits for the `ffi` 
 it. For those use `--off-cpu`. To judge a change, run the same benchmark before and after, keep both `.folded` files,
 and draw the difference with `--diff`.
 
-## Not yet
+## The script's own view
 
-`dksh --profile FILE script`, which samples dksh's own call stack (the script's functions and the built-ins they call)
-and shows the script's view, which `perf` cannot. The BSDs have their own profilers (`pmcstat` on FreeBSD, `ktrace`);
-only Linux is in scope for now.
+`tools/profile.sh` shows dksh running; `dksh --profile=FILE` shows the script. The JSON has the self time of every
+call path, and `tools/flame.dksh` writes it as folded stacks (one `a;b;c MICROSECONDS` line each), the input of
+`flamegraph.pl`:
+
+```sh
+dksh --profile=run.json script.dksh
+dksh tools/flame.dksh run.json > run.folded
+flamegraph.pl run.folded > run.svg
+```
+
+Only functions the script defines are in it; work in `$( )`, `|` steps, `subshell` and `&` is not measured. The BSDs
+have their own profilers (`pmcstat` on FreeBSD, `ktrace`); the perf route is Linux only.
