@@ -7,6 +7,8 @@
 - `dksh -n` checks several files in one call.
 - Debug adapter child sessions: a `$( )`, a pipeline step, a `subshell` or a `&` job that reaches a breakpoint, `debug.breakpoint()` or a step asks the editor (`startDebugging`) for a session of its own, so breakpoints, stepping, the stack and variables work inside them. Launch setting `followChildren` (default on); editors without `supportsStartDebuggingRequest` keep the old "not stopping" note. The VS Code extension accepts the attach configurations dksh asks for.
 - Language server: definition and hover follow `import` (to the file and line, with the comment above), and `textDocument/references` and `textDocument/documentHighlight` find the uses of a variable, parameter, function or class. Every documented LSP request now has a test.
+- Ctrl-Z in a loop, a function or a list of commands stops the whole line, which is listed as one job; `fg` goes on where it stopped, `kill %N` unwinds it as Ctrl-C would (`defer` runs), and `bg` explains why it cannot run in the background.
+- The interactive suites and a `dscl` check of `sys.users()` and `sys.groups()` run on the macOS runners of CI.
 - Examples and docs brought up to date: the Doom sound crash (a function named `file` hid the `file` group), `doom-ffi` sound, and shadowing warnings in every example, module, tool and doc sample.
 
 ## 0.14.0
