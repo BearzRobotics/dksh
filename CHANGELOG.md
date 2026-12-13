@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.14.0 (in progress)
+## 0.14.0
+
+Tooling. A profiler (`tools/profile.sh` for dksh itself under `perf`, `dksh --profile=FILE` and `tools/flame.dksh` for the
+script's own view), property lists (`plist`), descriptions for ZFS, data breakpoints in editors, and a stopped pipeline
+listed whole. What is left of the roadmap's tooling list, because it needs a Mac or a design of its own, moved on:
+debugging inside `$( )`, pipelines and `&` jobs under editors, Ctrl-Z stopping a whole function, accounts through `dscl`
+and the interactive suites on a Mac.
 
 ### Added
 

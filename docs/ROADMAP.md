@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-13 (0.13.0 released). The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
+Updated 2026-12-13 (0.14.0 released). The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
 files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Owner's rules
@@ -14,11 +14,11 @@ files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Released
 
-0.1.0 to 0.13.0, in order: errors and strings, streaming, the language and library, the structured pipeline,
+0.1.0 to 0.14.0, in order: errors and strings, streaming, the language and library, the structured pipeline,
 tables and formats, speed, the debugger and DAP server, hints, flowcharts, the terminal and its widgets, editor
 support, documentation, a bug hunt, regular expressions, completion and descriptions, `dksh config`, `dksh fmt`,
 `struct`, `ffi`, Doom in dksh, the cheat sheet for language models, the BSDs and prebuilt packages, the regrouped
-standard library and its audit. See CHANGELOG.md.
+standard library and its audit, the tooling cycle (profiler, `plist`, ZFS descriptions, data breakpoints). See CHANGELOG.md.
 
 ## Schedule
 
@@ -28,7 +28,7 @@ One theme per release cycle, in this order. The owner changes it.
 |---|---|---|
 | **0.12.0** (released 2026-12-13) | The BSDs and prebuilt binaries | FreeBSD, NetBSD, OpenBSD, macOS; prebuilt packages for Linux (musl, glibc) and the BSDs |
 | **0.13.0** (released 2026-12-13) | The standard library to script in | Regroup, shortcomings, every example and document, the editors and syntax highlighting (VS Code, tree-sitter, Vim, language server), then the full bug audit |
-| **0.14.0** | Tooling | Debugger, job control, `ffi`, descriptions, macOS extras, and the profiler (flamegraphs) |
+| **0.14.0** (released 2026-12-13) | Tooling | The profiler (flamegraphs), `plist`, ZFS descriptions, data breakpoints, whole-pipeline jobs; the rest moved on (see below) |
 | **0.15.0** | Modules shipped as `.dksh` files | The systemd journal and the Windows-disk readers, loaded the way a user loads their own builtins |
 | later | Unscheduled | Ziggy, terminal and games, the shell-neutral structured-pipe spec, Redox (waits for upstream Zig) |
 
@@ -71,7 +71,7 @@ audit before it would be done twice.
    bug is first reproduced there (a finding that cannot be reproduced is dropped or noted, not fixed). Then the
    documents and editor files are checked once more, and the release is made.
 
-## 0.14.0: tooling
+## 0.14.0: tooling (released 2026-12-13)
 
 One cycle for what was left of the tools; each item is independent.
 
@@ -126,6 +126,10 @@ what it does when that is missing (a clear error, as `journal.available()` does 
 
 ## Unscheduled
 
+- Left from 0.14.0: debugging inside `$( )`, pipelines and `&` jobs under editors (the debug adapter would need child
+  sessions); Ctrl-Z in a function stopping the whole function (today the stopped command is listed and the function goes
+  on, as in bash); accounts through `dscl` and the interactive suites on a Mac (both need a Mac); the untested entries in
+  the descriptions guide (they need root or hardware).
 - Ziggy: a schema reader; the parser as its own package.
 - Terminal and games: the mouse in games, pixel mouse coordinates, an indeterminate progress widget, animation in the
   Tetris and Pacman effects, resending pictures only when a terminal loses them.
@@ -142,8 +146,9 @@ a branch, a release. `main` is merged only for a release.
 
 1. 0.12.0: done (released, dkbuild told).
 2. 0.13.0: done (the regrouped library, the audit, released 2026-12-13).
-3. 0.14.0: tooling (debugger, job control, ffi, descriptions, macOS extras, profiler). Starts on a branch.
-4. Take in the Redox scheme work-up when Redox is back on the schedule (`docs/PORTING.md`).
+3. 0.14.0: done (tooling, released 2026-12-13).
+4. 0.15.0: modules shipped as `.dksh` files. Starts on a branch.
+5. Take in the Redox scheme work-up when Redox is back on the schedule (`docs/PORTING.md`).
 
 ## For discussion later: a shell-neutral structured-pipe spec
 
