@@ -116,7 +116,6 @@ A gap says what is missing.
 | Release | `/etc/os-release` | `/etc/os-release` | none | none | `sw_vers` | `sys.os()` reads the file where there is one and `uname` elsewhere (**checked** on FreeBSD and NetBSD) |
 | Terminal database | compiled terminfo | termcap only (no compiled terminfo) | `/usr/share/misc/terminfo.cdb` | terminfo and termcap (**unchecked**) | `/usr/share/terminfo` (**unchecked**) | `term.info()`; dksh reads compiled terminfo directories and NetBSD's `terminfo.cdb` itself, and falls back to ANSI when there is none |
 | Programs' output | util-linux, systemd tools (JSON) | `--libxo json` for `df`, `ps`, `mount`, `sockstat`, `arp`, `jls` | text | text | text | descriptions that ship with dksh; `table.parse` for the text ones |
-| Redox | `/etc` and `/scheme` | | | | | to be filled in from the Redox port (branch `redox`) |
 
 What follows from the table, in order of how often an administrator would meet it:
 
