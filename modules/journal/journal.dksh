@@ -31,7 +31,11 @@ pub fn available() {
 
 fn load() {
 	if (calls != null && lib != null) { return }
-	lib = ffi.open("libsystemd.so.0")
+	try {
+		lib = ffi.open("libsystemd.so.0")
+	} catch (e) {
+		error("journal: needs the systemd library (libsystemd.so.0) and the dksh-ffi helper, and cannot get them here (journal.available() says whether they are there): ${e.message}")
+	}
 	calls = {
 		open: ffi.fn(lib, "sd_journal_open", "i32", ["ptr", "i32"]),
 		close: ffi.fn(lib, "sd_journal_close", "void", ["ptr"]),

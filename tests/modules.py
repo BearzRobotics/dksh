@@ -79,6 +79,62 @@ for d in modules:
             r = run(["-c", "source %s\nhelp %s.%s" % (dropin[0], name, f)], env)
             check("%s: help %s.%s" % (name, name, f), r.returncode == 0 and f in r.stdout, r.stderr or r.stdout)
 
+# ---- failing gracefully: what is missing or not allowed is said in the module's own words
+import tempfile, stat
+tmp = tempfile.mkdtemp()
+locked = os.path.join(tmp, "locked.img")
+open(locked, "wb").write(b"\0" * 4096); os.chmod(locked, 0)
+if os.getuid() != 0:
+    for call in ('disk.partitions("%s")' % locked, 'disk.filesystem("%s")' % locked):
+        r = run(["-c", 'import "%s/modules/disk/disk" as disk\n%s' % (root, call)])
+        check("an unreadable device is explained: " + call.split("(")[0], r.returncode != 0 and call.split("(")[0] in r.stderr and "cannot read" in r.stderr and "needs root" in r.stderr, r.stderr[:300])
+r = run(["-c", 'import "%s/modules/disk/disk" as disk\ndisk.partitions("/no/such/disk")' % root])
+check("a device that is not there is said so", r.returncode != 0 and "is not there" in r.stderr, r.stderr[:200])
+r = run(["-c", 'import "%s/modules/registry/registry" as registry\nregistry.open("%s")' % (root, os.path.join(tmp, "nothing"))])
+check("a missing hive is said so", r.returncode != 0 and "registry.open" in r.stderr and "not a file" in r.stderr, r.stderr[:200])
+if sys.platform.startswith("linux"):
+    # where the journal library or the ffi helper really is missing, the module says what it needs; elsewhere this is skipped
+    r = run(["-c", 'import "%s/modules/journal/journal" as journal\nprint(journal.available())' % root])
+    if r.stdout.strip() == "false":
+        r = run(["-c", 'import "%s/modules/journal/journal" as journal\njournal.read({n: 1})' % root])
+        check("the journal without its helper or library says what it needs", r.returncode != 0 and "journal: needs the systemd library" in r.stderr, r.stderr[:300])
+os.chmod(locked, 0o600)
+for f in os.listdir(tmp): os.remove(os.path.join(tmp, f))
+os.rmdir(tmp)
+
+# ---- a rescue system has almost nothing installed: with an empty PATH the modules still give their answers,
+# and what really needs something outside says so. The fixtures are made here, with no tool.
+sys.path.insert(0, os.path.join(root, "tests", "registry"))
+import hivebuilder, struct as _struct
+nt = tempfile.mkdtemp()
+img = os.path.join(nt, "disk.img")
+with open(img, "wb") as f:
+    f.truncate(64 * 1024 * 1024)
+    f.seek(446); f.write(_struct.pack("<B3xB3xII", 0x80, 0x07, 2048, 65536) + b"\0" * 48); f.seek(510); f.write(b"\x55\xaa")
+    f.seek(2048 * 512); f.write(b"\xeb\x52\x90NTFS    " + b"\0" * 28 + _struct.pack("<q", 65535)); f.seek(2048 * 512 + 11); f.write(_struct.pack("<H", 512))
+    f.seek(2048 * 512 + 40); f.write(_struct.pack("<q", 131071))   # a file system that claims twice the partition
+hive = os.path.join(nt, "SOFTWARE")
+open(hive, "wb").write(hivebuilder.build(hivebuilder.sample()))
+bare = {"PATH": "/nonexistent"}
+script = """import "%s/modules/disk/disk" as disk
+import "%s/modules/registry/registry" as registry
+var d = disk.partitions("%s")
+print(d.scheme + " " + str(len(d.partitions)) + " " + d.partitions[0].filesystem + " " + str(d.partitions[0].fs_size) + "\\n")
+for (f in disk.check("%s")) { print(f.problem + "\\n") }
+var h = registry.open("%s")
+print(registry.windows(h).product + " " + str(len(registry.installed(h))) + " " + str(registry.get(h, "Microsoft\\\\Windows NT\\\\CurrentVersion", "CurrentBuild")) + "\\n")
+""" % (root, root, img, img, hive)
+sf = os.path.join(nt, "bare.dksh"); open(sf, "w").write(script)
+r1 = run([sf]); r2 = run([sf], bare)
+check("with no tools on PATH the disk and registry modules still work", r2.returncode == 0 and r2.stdout == r1.stdout and "filesystem-larger-than-partition" in r2.stdout and "Windows 10 Pro 2 19045" in r2.stdout, (r2.stdout, r2.stderr[:300]))
+# the Doom sound path: no audio player, no sh on PATH: sound is simply off
+wadscript = os.path.join(nt, "snd.dksh")
+open(wadscript, "w").write('import "%s/examples/doom/sound" as sound\nprint(sound.start(null, ""))\n' % root)
+r = run([wadscript], bare)
+check("doom sound without an audio player turns itself off", r.returncode == 0 and r.stdout.strip() == "false", (r.stdout, r.stderr[:300]))
+for f in os.listdir(nt): os.remove(os.path.join(nt, f))
+os.rmdir(nt)
+
 # ---- the examples stay working too: clean under -n, and their own tests pass
 ex = sorted(glob.glob("examples/**/*.dksh", recursive=True))
 r = run(["-n"] + ex)

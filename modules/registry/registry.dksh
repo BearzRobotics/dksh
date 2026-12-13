@@ -78,7 +78,7 @@ pub fn open(filename) {
 	if (!isFile(filename)) { error("registry.open: ${filename} is not a file") }
 	var data = file.read(filename)
 	if (bytes.len(data) < 4096 + 32 || bytes.slice(data, 0, 4) != "regf") { error("registry.open: ${filename} is not a registry hive (no regf header)") }
-	var h = {path: filename, data: data, root: 0, seen: 0}
+	var h = {path: filename, data: data, root: 0, seen: 0, known: {}}
 	h.root = bytes.unpack("<I", data, 36)[0]
 	var at = cell(h, h.root, "the root key")
 	if (bytes.slice(data, at + 4, 2) != "nk") { bad(h, "the root cell is not a key") }
@@ -131,20 +131,27 @@ fn children(h, n) {
 	return out
 }
 
-# The key node at `path` (from the root of the hive), or null.
+# The key node at `path` (from the root of the hive), or null. Every key met on the way is remembered by its path, so
+# asking for keys of one hive again and again (a walk, then each key) does not scan the same sibling lists again.
 fn find(h, keyPath) {
+	var parts = []
+	for (part in text.split(text.replace(keyPath, "/", "\\"), "\\")) { if (part != "") { list.push(parts, text.lower(part)) } }
 	var n = node(h, h.root)
-	var parts = text.split(text.replace(keyPath, "/", "\\"), "\\")
+	var at = ""
 	for (part in parts) {
-		if (part == "") { continue }
-		var want = text.lower(part)
+		at = at == "" ? part : at + "\\" + part
+		var known = h.known[at]
+		if (known != null) {
+			n = known
+			continue
+		}
 		var next = null
 		for (o in children(h, n)) {
 			var c = node(h, o)
-			if (text.lower(c.name) == want) {
-				next = c
-				break
-			}
+			var lower = text.lower(c.name)
+			var path_of_c = (at == part ? "" : text.slice(at, 0, len(at) - len(part) - 1) + "\\") + lower
+			if (h.seen < 2000000) { h.known[path_of_c] = c; h.seen += 1 }
+			if (lower == part) { next = c }
 		}
 		if (next == null) { return null }
 		n = next

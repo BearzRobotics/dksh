@@ -124,12 +124,18 @@ what it does when that is missing (a clear error, as `journal.available()` does 
   - Mounting stays the system's job (`ntfs-3g`, `mount`): dksh reads the files, it does not reimplement a driver.
   - Open questions: native Zig readers if the registry is too slow in dksh; which of these may write.
 
+- **Tooling left-overs from 0.14.0, moved here by the owner (2026-12-13), with the language server and the debugger
+  "flushed out and done in this release":**
+  - Debug adapter child sessions: stepping and breakpoints inside `$( )`, pipelines and `&` jobs.
+  - Ctrl-Z in a function stops the whole function (today the stopped command is listed and the function goes on, as in bash).
+  - Accounts through `dscl` and the interactive suites on a Mac (the macOS CI runner is the Mac).
+  - The language server and the debugger audited end to end: every request, every stop reason, every editor feature
+    in `docs/shell.md` has a test.
+  - The untested entries in the descriptions guide (they need root or hardware) stay in the backlog.
+- **Tests that keep the modules honest** (`tests/modules.py`, in `zig build spec`).
+
 ## Unscheduled
 
-- Left from 0.14.0: debugging inside `$( )`, pipelines and `&` jobs under editors (the debug adapter would need child
-  sessions); Ctrl-Z in a function stopping the whole function (today the stopped command is listed and the function goes
-  on, as in bash); accounts through `dscl` and the interactive suites on a Mac (both need a Mac); the untested entries in
-  the descriptions guide (they need root or hardware).
 - Ziggy: a schema reader; the parser as its own package.
 - Terminal and games: the mouse in games, pixel mouse coordinates, an indeterminate progress widget, animation in the
   Tetris and Pacman effects, resending pictures only when a terminal loses them.

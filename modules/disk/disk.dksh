@@ -73,7 +73,12 @@ fn utf16(b, at, units) {
 # "fat32", "ext2", "ext3", "ext4", "xfs", "btrfs", "swap", "luks", "lvm2" or "apfs"; null when none of these.
 pub fn filesystem(dev, offset = 0) {
 	if (!exists(dev)) { error("disk.filesystem: ${dev} is not there") }
-	var b = file.readAt(dev, offset, 4096)
+	var b = ""
+	try {
+		b = file.readAt(dev, offset, 4096)
+	} catch (e) {
+		error("disk.filesystem: cannot read ${dev}: ${e.message} (reading a device needs root, or membership of the group that owns it, usually disk)")
+	}
 	if (bytes.len(b) < 512) { return null }
 	var oem = bytes.slice(b, 3, 8)
 	if (oem == "NTFS    ") { return "ntfs" }
@@ -100,10 +105,52 @@ pub fn filesystem(dev, offset = 0) {
 	return null
 }
 
+# How many bytes the file system itself says it occupies, from its boot sector or superblock; null when unknown.
+fn fsSize(dev, offset, name) {
+	var b = file.readAt(dev, offset, 4096)
+	var n = null
+	if (name == "ntfs") {
+		# the sectors the boot sector counts, and one more: the backup boot sector after them
+		n = (bytes.unpack("<q", b, 40)[0] + 1) * bytes.unpack("<H", b, 11)[0]
+	} else if (name == "fat12" || name == "fat16" || name == "fat32") {
+		var total = bytes.unpack("<H", b, 19)[0]
+		if (total == 0) { total = bytes.unpack("<I", b, 32)[0] }
+		n = total * bytes.unpack("<H", b, 11)[0]
+	} else if (name == "exfat") {
+		var shift = bytes.unpack("<B", b, 108)[0]
+		if (shift >= 9 && shift <= 12) { n = bytes.unpack("<q", b, 72)[0] * (1 << shift) }
+	} else if (name == "ext2" || name == "ext3" || name == "ext4") {
+		var blocks = bytes.unpack("<I", b, 1028)[0]
+		if ((bytes.unpack("<I", b, 1120)[0] & 128) != 0) { blocks += bytes.unpack("<I", b, 1360)[0] * 4294967296 }
+		var shift = bytes.unpack("<I", b, 1048)[0]
+		if (shift <= 6) { n = blocks * (1024 << shift) }
+	} else if (name == "btrfs") {
+		n = bytes.unpack("<q", file.readAt(dev, offset + 65536 + 112, 8))[0]
+	} else if (name == "xfs") {
+		var x = bytes.unpack(">IQ", b, 4)
+		n = x[0] * x[1]
+	}
+	if (n == null || n <= 0 || n > 1125899906842624) { return null }
+	return n
+}
+
+# The size in bytes of an image, or of a device (from /sys on Linux); null when it cannot be told.
+fn diskSize(dev) {
+	var s = path.stat(dev)
+	if (s != null && s.size > 0) { return s.size }
+	var f = "/sys/class/block/${path.base(dev)}/size"
+	if (isFile(f)) { return int(text.trim(file.read(f))) * 512 }
+	return null
+}
+
 fn partition(dev, index, start, size, type, type_name, name, id, bootable) {
 	var fs = null
-	if (size > 0 && !(type in ["05", "0f", "85"])) { fs = filesystem(dev, start) }
-	return {index: index, start: start, size: size, type: type, type_name: type_name, name: name, guid: id, bootable: bootable, filesystem: fs}
+	var fsBytes = null
+	if (size > 0 && !(type in ["05", "0f", "85"])) {
+		fs = filesystem(dev, start)
+		if (fs != null) { fsBytes = fsSize(dev, start, fs) }
+	}
+	return {index: index, start: start, size: size, type: type, type_name: type_name, name: name, guid: id, bootable: bootable, filesystem: fs, fs_size: fsBytes}
 }
 
 fn mbrPartitions(dev, first, sector) {
@@ -145,6 +192,20 @@ fn mbrPartitions(dev, first, sector) {
 	return out
 }
 
+fn crcHex(s) { return hash.crc32(s) }
+
+fn le32hex(n) { return bytes.hex(bytes.pack(">I", [n])) }
+
+# Is the header at `lba` a good one: its own CRC32, computed with the CRC field zeroed over header_size bytes.
+fn headerOk(dev, lba, sector) {
+	var h = file.readAt(dev, lba * sector, 512)
+	if (bytes.len(h) < 92 || bytes.slice(h, 0, 8) != "EFI PART") { return false }
+	var hs = bytes.unpack("<I", h, 12)[0]
+	if (hs < 92 || hs > 512) { return false }
+	var zeroed = bytes.slice(h, 0, 16) + bytes.fromHex("00000000") + bytes.slice(h, 20, hs - 20)
+	return crcHex(zeroed) == le32hex(bytes.unpack("<I", h, 16)[0])
+}
+
 fn gptPartitions(dev, sector) {
 	var h = file.readAt(dev, sector, 92)
 	var meta = bytes.unpack("<Q", h, 72)[0]
@@ -163,7 +224,14 @@ fn gptPartitions(dev, sector) {
 		var attrs = span[2]
 		list.push(out, partition(dev, i + 1, span[0] * sector, (span[1] - span[0] + 1) * sector, type, GPT_TYPES[type] orelse "unknown", utf16(entries, at + 56, 36), guid(entries, at + 16), (attrs & 4) != 0))
 	}
-	return {id: guid(h, 56), partitions: out}
+	var lim = bytes.unpack("<QQQ", h, 32)
+	var info = {
+		backup_lba: lim[0], first_usable: lim[1], last_usable: lim[2],
+		header_ok: headerOk(dev, 1, sector),
+		table_ok: crcHex(entries) == le32hex(bytes.unpack("<I", h, 88)[0]),
+		backup_ok: lim[0] > 1 && headerOk(dev, lim[0], sector)
+	}
+	return {id: guid(h, 56), partitions: out, gpt: info}
 }
 
 # The partition entries of an image or device: {scheme: "gpt", "mbr" or "none", sector, disk_guid, size, partitions}.
@@ -171,13 +239,17 @@ fn gptPartitions(dev, sector) {
 # null in an MBR, whose type is two hex digits ("07").
 pub fn partitions(dev) {
 	if (!exists(dev)) { error("disk.partitions: ${dev} is not there") }
-	var first = file.readAt(dev, 0, 512)
-	var s = path.stat(dev)
-	var total = s != null && s.size > 0 ? s.size : null
+	var first = ""
+	try {
+		first = file.readAt(dev, 0, 512)
+	} catch (e) {
+		error("disk.partitions: cannot read ${dev}: ${e.message} (reading a device needs root, or membership of the group that owns it, usually disk)")
+	}
+	var total = diskSize(dev)
 	if (bytes.len(first) < 512 || bytes.unpack("<H", first, 510)[0] != 43605) {
 		# a GPT without the protective MBR is not a disk anyone made on purpose, but it can be looked at
 		if (file.readAt(dev, 512, 8) != "EFI PART" && file.readAt(dev, 4096, 8) != "EFI PART") {
-			return {scheme: "none", sector: 512, disk_guid: null, size: total, partitions: []}
+			return {scheme: "none", sector: 512, disk_guid: null, size: total, gpt: null, partitions: []}
 		}
 	}
 	var sector = 512
@@ -186,16 +258,67 @@ pub fn partitions(dev) {
 	} else if (file.readAt(dev, 4096, 8) == "EFI PART") {
 		sector = 4096
 	} else {
-		return {scheme: "mbr", sector: 512, disk_guid: null, size: total, partitions: mbrPartitions(dev, first, 512)}
+		return {scheme: "mbr", sector: 512, disk_guid: null, size: total, gpt: null, partitions: mbrPartitions(dev, first, 512)}
 	}
 	var g = gptPartitions(dev, sector)
-	return {scheme: "gpt", sector: sector, disk_guid: g.id, size: total, partitions: g.partitions}
+	return {scheme: "gpt", sector: sector, disk_guid: g.id, size: total, gpt: g.gpt, partitions: g.partitions}
+}
+
+const FIX = {
+	ntfs: "ntfsresize (from ntfs-3g) sets the file system to the size of its partition; or give the partition its old size back",
+	ext2: "resize2fs sets the file system to the size of its partition", ext3: "resize2fs sets the file system to the size of its partition",
+	ext4: "resize2fs sets the file system to the size of its partition", btrfs: "btrfs filesystem resize max grows it; shrink it before shrinking its partition",
+	xfs: "xfs_growfs grows it; an XFS file system cannot be shrunk, so give the partition its old size back"
+}
+
+fn finding(level, index, problem, message) { return {level: level, partition: index, problem: problem, message: message} }
+
+# Things that are wrong or odd in a partition table, as a list of {level, partition, problem, message}: "error" is what
+# stops a system from booting or mounting, "warning" what is odd, "info" what is only worth knowing. Reads only; the
+# message names the tool that would fix it, and running that tool is up to you.
+pub fn check(dev) {
+	var d = partitions(dev)
+	var out = []
+	if (d.scheme == "none") { return [finding("error", null, "no-partition-table", "${dev} has no MBR or GPT partition table")] }
+	var g = d.gpt
+	if (g != null) {
+		if (!g.header_ok) { list.push(out, finding("error", null, "gpt-header-crc", "the primary GPT header fails its checksum")) }
+		if (!g.table_ok) { list.push(out, finding("error", null, "gpt-table-crc", "the GPT partition entries fail their checksum")) }
+		if (!g.backup_ok) { list.push(out, finding("warning", null, "gpt-backup-missing", "the backup GPT header at sector ${g.backup_lba} is missing or fails its checksum (sgdisk -e moves it to the end)")) }
+		if (d.size != null && g.backup_lba != d.size / d.sector - 1) { list.push(out, finding("warning", null, "gpt-backup-not-at-end", "the backup GPT header is at sector ${g.backup_lba} but the disk ends at sector ${d.size / d.sector - 1}: the disk was resized or cloned (sgdisk -e moves it to the end)")) }
+	}
+	var spans = []
+	for (p in d.partitions) {
+		var container = p.type in ["05", "0f", "85"]
+		var last = p.start + p.size
+		if (d.size != null && last > d.size) { list.push(out, finding("error", p.index, "partition-beyond-disk", "partition ${p.index} ends at byte ${last}, past the end of the disk (${d.size})")) }
+		if (g != null && (p.start < g.first_usable * d.sector || last > (g.last_usable + 1) * d.sector)) { list.push(out, finding("error", p.index, "partition-outside-usable", "partition ${p.index} lies outside the usable area the GPT header gives (sectors ${g.first_usable} to ${g.last_usable})")) }
+		if (!container) { list.push(spans, p) }
+		if (p.fs_size != null && p.fs_size > p.size) {
+			var how = FIX[p.filesystem] orelse "give the partition its old size back"
+			list.push(out, finding("error", p.index, "filesystem-larger-than-partition", "partition ${p.index}: the ${p.filesystem} file system says it is ${p.fs_size} bytes but the partition holds ${p.size}; it will not mount or boot (${how})"))
+		} else if (p.fs_size != null && p.size - p.fs_size >= 1048576) {
+			list.push(out, finding("info", p.index, "filesystem-smaller-than-partition", "partition ${p.index}: the ${p.filesystem} file system uses ${p.fs_size} of the ${p.size} bytes of its partition; ${p.size - p.fs_size} bytes are unused after it"))
+		}
+	}
+	for (i in 0..len(spans)) {
+		for (j in i + 1..len(spans)) {
+			var a = spans[i]
+			var b = spans[j]
+			if (a.start < b.start + b.size && b.start < a.start + a.size) { list.push(out, finding("error", a.index, "partitions-overlap", "partitions ${a.index} and ${b.index} overlap")) }
+		}
+	}
+	return out
 }
 
 module.help({name: "disk", kind: "group", summary: "Partition tables and file systems of a disk image or device (read only)."})
 module.help({name: "disk.partitions", usage: "disk.partitions(device)",
 	summary: "The MBR or GPT partition entries of an image or device.",
-	details: "Gives {scheme, sector, disk_guid, size, partitions}: scheme is \"gpt\", \"mbr\" or \"none\", sector 512 or 4096, size the size of an image (null for a device). A partition is {index, start, size (both in bytes), type, type_name, name, guid, bootable, filesystem}; name and guid belong to GPT, and an MBR type is two hex digits such as \"07\". Extended partitions are followed to their logical drives. Reading a device needs the right to read it."})
+	details: "Gives {scheme, sector, disk_guid, size, partitions}: scheme is \"gpt\", \"mbr\" or \"none\", sector 512 or 4096, size the size of an image (null for a device). gpt is {backup_lba, first_usable, last_usable, header_ok, table_ok, backup_ok} for a GPT (null otherwise), size also found for a device through /sys on Linux. A partition is {index, start, size (both in bytes), type, type_name, name, guid, bootable, filesystem, fs_size}; fs_size is what the file system itself says it occupies (NTFS, FAT, exFAT, ext, btrfs, XFS), null when unknown; name and guid belong to GPT, and an MBR type is two hex digits such as \"07\". Extended partitions are followed to their logical drives. Reading a device needs the right to read it."})
 module.help({name: "disk.filesystem", usage: "disk.filesystem(device, offset = 0)",
 	summary: "The file system or container that starts at a byte offset.",
 	details: "\"ntfs\", \"bitlocker\", \"exfat\", \"refs\", \"fat12\", \"fat16\", \"fat32\", \"ext2\", \"ext3\", \"ext4\", \"xfs\", \"btrfs\", \"swap\", \"luks\", \"lvm2\" or \"apfs\"; null when it is none of these. A BitLocker volume is only recognized, never unlocked."})
+module.help({name: "disk.check", usage: "disk.check(device)",
+	summary: "What is wrong in a partition table: a file system that no longer fits its partition, overlaps, bad checksums.",
+	details: "Gives a list of {level, partition, problem, message}: level is \"error\" (stops a boot or a mount), \"warning\" or \"info\". Problems: filesystem-larger-than-partition (what a manual resize leaves behind: the file system still claims the old size), filesystem-smaller-than-partition, partition-beyond-disk, partition-outside-usable, partitions-overlap, gpt-header-crc, gpt-table-crc, gpt-backup-missing, gpt-backup-not-at-end, no-partition-table. It only reads: the message names the tool that would repair it (ntfsresize, resize2fs, sgdisk -e), and running it is up to you or your own function.",
+	example: "var found = disk.check(\"/dev/sda\")\nfor (f in found) { print(f.level + \" \" + f.message + \"\\n\") }"})
