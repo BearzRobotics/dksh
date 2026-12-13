@@ -1,0 +1,8 @@
+# sourcing the same file many times does not use up the file numbers (there are 65,535)
+file.write("again.dksh", "print(\"\")\n")
+var n = 0
+for (i in 0..70000) {
+	source again.dksh
+	n += 1
+}
+print(n, "\n")

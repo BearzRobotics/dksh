@@ -52,6 +52,21 @@ pub fn addTransient(name: []const u8, text: []const u8) u16 {
     return id;
 }
 
+var shared: std.StringHashMapUnmanaged(u16) = .empty;
+
+/// A file for text that was read from a file (`source`, a script run again): if the same name was registered
+/// with the same text, its number is reused, so running `source lib.dksh` a hundred thousand times does not
+/// use up the 65,535 file numbers. Different text (the file changed) is a new file, because what was parsed
+/// from the old text still points into it.
+pub fn addShared(name: []const u8, text: []const u8) u16 {
+    if (shared.get(name)) |id| {
+        if (std.mem.eql(u8, files.items[id].text, withoutMark(text))) return id;
+    }
+    const id = add(name, text);
+    if (shared.getPtr(name)) |p| p.* = id else shared.put(mem.gpa, mem.dupe(name), id) catch @panic("out of memory");
+    return id;
+}
+
 /// Replace the text of a file already registered (the language server keeps
 /// one per open document).
 pub fn set(id: u16, text: []const u8) void {

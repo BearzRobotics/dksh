@@ -3180,7 +3180,7 @@ pub fn parseBuiltin(text: []const u8) []const Stmt {
 }
 
 pub fn parseSource(name: []const u8, text: []const u8) ParseError!struct { stmts: []const Stmt, file: u16 } {
-    const file = source.add(name, text);
+    const file = source.addShared(name, text);
     return .{ .stmts = try parseFile(file), .file = file };
 }
 
