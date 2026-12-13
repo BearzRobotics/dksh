@@ -3184,6 +3184,12 @@ pub fn parseSource(name: []const u8, text: []const u8) ParseError!struct { stmts
     return .{ .stmts = try parseFile(file), .file = file };
 }
 
+/// `parseSource` for text the shell generates and parses repeatedly (see `source.addTransient`).
+pub fn parseTransient(name: []const u8, text: []const u8) ParseError!struct { stmts: []const Stmt, file: u16 } {
+    const file = source.addTransient(name, text);
+    return .{ .stmts = try parseFile(file), .file = file };
+}
+
 /// Parse a file already registered.
 pub fn parseFile(file: u16) ParseError![]const Stmt {
     const text = source.get(file).text;

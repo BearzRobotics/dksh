@@ -37,6 +37,21 @@ pub fn add(name: []const u8, text_in: []const u8) u16 {
     return @intCast(files.items.len - 1);
 }
 
+var transient: std.StringHashMapUnmanaged(u16) = .empty;
+
+/// A file for text the shell makes itself and parses again and again (the prompt, the history picker): one
+/// slot per name, its text replaced each time, so that parsing a prompt for the hundred-thousandth time
+/// does not use up the 65,535 file numbers. What was parsed from the earlier text must no longer be used.
+pub fn addTransient(name: []const u8, text: []const u8) u16 {
+    if (transient.get(name)) |id| {
+        files.items[id].text = text;
+        return id;
+    }
+    const id = add(name, text);
+    transient.put(mem.gpa, mem.dupe(name), id) catch @panic("out of memory");
+    return id;
+}
+
 /// Replace the text of a file already registered (the language server keeps
 /// one per open document).
 pub fn set(id: u16, text: []const u8) void {
@@ -395,4 +410,10 @@ pub fn renderStack(frames: []const Frame) []u8 {
         out.append(mem.gpa, '\n') catch {};
     }
     return out.items;
+}
+
+test "a transient file is reused, so the file numbers do not run out" {
+    const first = addTransient("<test-prompt>", "a");
+    var i: usize = 0;
+    while (i < 70000) : (i += 1) try std.testing.expectEqual(first, addTransient("<test-prompt>", "b"));
 }

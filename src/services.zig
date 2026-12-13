@@ -22,7 +22,7 @@ pub fn list(ip: *Interp, args: []const value.Value, span: ast.Span) value.Error!
         ip.debug = debugger;
         ip.trace = trace;
     }
-    const program = parser.parseSource("services.dksh", script) catch return ip.raise(span, "sys.services: the built-in script does not parse", .{});
+    const program = parser.parseTransient("services.dksh", script) catch return ip.raise(span, "sys.services: the built-in script does not parse", .{});
     _ = resolver.resolve(program.stmts);
     const env = value.Env.create(ip.base);
     try ip.execStmts(program.stmts, env);

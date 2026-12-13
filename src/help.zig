@@ -488,7 +488,7 @@ fn browse(ip: *Interp, start: []const u8, span: ast.Span, paint: Paint) value.Er
         ip.debug = debugger;
         ip.trace = trace;
     }
-    const program = parser.parseSource("help.dksh", browser) catch return ip.raise(span, "help: the built-in browser does not parse", .{});
+    const program = parser.parseTransient("help.dksh", browser) catch return ip.raise(span, "help: the built-in browser does not parse", .{});
     _ = resolver.resolve(program.stmts);
     const env = value.Env.create(ip.base);
     try ip.execStmts(program.stmts, env);

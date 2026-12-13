@@ -77,7 +77,7 @@ pub fn run(ip: *Interp, req: editor.Request, span: ast.Span) value.Error!u8 {
         ip.debug = debugger;
         ip.trace = trace;
     }
-    const program = parser.parseSource("historypick.dksh", script) catch return ip.raise(span, "history: the built-in picker does not parse", .{});
+    const program = parser.parseTransient("historypick.dksh", script) catch return ip.raise(span, "history: the built-in picker does not parse", .{});
     _ = resolver.resolve(program.stmts);
     const env = value.Env.create(ip.base);
     try ip.execStmts(program.stmts, env);

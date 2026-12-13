@@ -205,7 +205,7 @@ fn interpolate(ip: *Interp, text: []const u8) []const u8 {
     }
     src.append(mem.gpa, '"') catch {};
 
-    const prog = parser.parseSource("<prompt>", src.items) catch {
+    const prog = parser.parseTransient("<prompt>", src.items) catch {
         if (!error_shown) {
             error_shown = true;
             sys.write(2, mem.print("dksh: prompt: {s}\n", .{parser.diag.message}));

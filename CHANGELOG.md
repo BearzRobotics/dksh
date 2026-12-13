@@ -4,6 +4,7 @@
 
 ### Changed
 
+- A prompt that uses `${...}` or `$(...)` is parsed at every prompt, and each parse took one of the 65,535 file numbers: the 65,536th prompt of one interactive session stopped the shell with a panic (and every prompt leaked its text). The prompt, the history picker, `help` and `sys.services` now reuse one slot each. Found by running the parser fuzzer through Zig's own fuzzer (`zig build test --fuzz`), which ran out of file numbers the same way.
 - On macOS `sys.users()`, `sys.groups()` and `sys.user()` ask the C library (`getpwent`, `getgrent`), which knows the accounts of the directory service; /etc/passwd there holds only the system accounts, so the person logged in was missing. Found by the new `sys_shape` test on the macOS CI machines.
 - `yaml.stringify` (and `to("yaml")`, `yaml.save`) quote a string that a YAML 1.1 reader would take for something else: `yes`, `no`, `on`, `off`, `y`, `n`, `1_000`, `2024-01-01`, `12:30`. dksh reads YAML 1.2 and was not affected itself; PyYAML, Ruby and Go's yaml.v2 were. Map keys too (`"yes": 1`); the library yaml-zig 0.5.0 does it.
 - The smallest int, `-9223372036854775808`, can be written as a literal; an error message that contains bytes that are not UTF-8 shows them as `\xNN`.
