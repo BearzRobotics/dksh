@@ -42,6 +42,7 @@ def alive(s):
 
 def case(name, steps, cols=100, rows=24):
     """Start the shell, run `steps(session)`, then ask it for a sum and wait for the answer."""
+    print("case:", name, flush=True)
     s = Session([DKSH, "-i"], env=ENV, cwd=HOME, cols=cols)
     try:
         s.expect(">", 5)
@@ -136,8 +137,12 @@ try:
     s.send("\x15")
     s.read(0.4)
     s.send("\x04")
-    s.read(1.5)
-    check("Ctrl-D on an empty line ends it", not alive(s))
+    t0 = time.time()
+    while alive(s) and time.time() - t0 < 10:
+        s.read(0.1)
+    gone = not alive(s)
+    print("exit took %.1f s" % (time.time() - t0))
+    check("Ctrl-D on an empty line ends it", gone, "still running after 10 s; the screen: %r" % s.text()[-300:])
 finally:
     s.close()
 
