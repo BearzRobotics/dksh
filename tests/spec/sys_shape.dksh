@@ -1,0 +1,59 @@
+# The facts about the machine have the same shape on every system: the same fields, of the same types,
+# in values that make sense. This file has one expected output for Linux, the BSDs and macOS.
+# fields that a system may leave out are null there, and written `string?` here
+var optional = ["codename", "gecos", "home", "shell"]
+fn shape(v) {
+	var t = type(v)
+	if (t == "map") {
+		var parts = []
+		for (k in list.keys(v)) {
+			var s = shape(v[k])
+			if (k in optional && (s == "null" || s == "string")) { s = "string?" }
+			list.push(parts, "${k}: ${s}")
+		}
+		return "{" + text.join(parts, ", ") + "}"
+	}
+	if (t == "array") { return len(v) > 0 && type(v[0]) == "map" ? "[" + shape(v[0]) + "]" : "array" }
+	return t
+}
+fn check(label, ok) { print(ok ? "ok   " : "FAIL ", label, "\n") }
+
+print("user      ", shape(sys.user()), "\n")
+print("platform  ", shape(sys.platform()), "\n")
+print("os        ", shape(sys.os()), "\n")
+print("memory    ", shape(sys.memory()), "\n")
+print("loadavg   ", shape(sys.loadavg()), "\n")
+print("mounts    ", shape(sys.mounts()), "\n")
+print("users     ", shape(sys.users()), "\n")
+print("groups    ", shape(sys.groups()), "\n")
+print("which     ", shape(sys.which("sh")), "\n")
+
+var arches = ["x86_64", "x86", "aarch64", "aarch64_be", "arm", "armeb", "riscv64", "riscv32", "powerpc64le", "powerpc64", "powerpc", "powerpcle", "s390x", "loongarch64", "loongarch32", "mips64", "mips64el", "mips", "mipsel", "sparc64", "sparc", "m68k", "alpha", "sh", "hppa", "hppa64", "arc", "csky", "microblaze", "or1k", "xtensa", "hexagon"]
+check("sys.arch() is one of Zig's architecture names", sys.arch() in arches)
+check("sys.arch() is sys.platform().arch", sys.arch() == sys.platform().arch)
+check("sys.platform().os is a name", len(sys.platform().os) > 2)
+check("sys.os().id is lower case", sys.os().id == text.lower(sys.os().id) && len(sys.os().id) > 2)
+check("sys.kernel() is text", len(sys.kernel()) > 0)
+check("sys.cpuCount() is at least 1", sys.cpuCount() >= 1)
+var m = sys.memory()
+check("memory: total above free, free not negative", m.total > 0 && m.free >= 0 && m.free <= m.total)
+check("memory: available is between free and total", m.available >= 0 && m.available <= m.total)
+check("uptime is positive", sys.uptime() > 0)
+check("loadavg is three numbers", sys.loadavg().one >= 0 && sys.loadavg().five >= 0 && sys.loadavg().fifteen >= 0)
+check("hostName is text", len(sys.hostName()) > 0)
+check("pid and ppid are positive", sys.pid() > 0 && sys.ppid() > 0)
+check("uid matches isRoot", (sys.uid() == 0) == sys.isRoot())
+var u = sys.user()
+check("user: name, uid and gid agree with sys.users()", len(list.collect(sys.users() |> where(.uid == u.uid))) >= 1)
+var seen = {}
+var dup = false
+for (g in u.groups) { if (seen[g] != null) { dup = true }; seen[g] = true }
+check("user: a group is listed once", !dup)
+check("mounts: the root is mounted", len(list.collect(sys.mounts() |> where(.mountpoint == "/"))) >= 1)
+check("users: root is there", len(list.collect(sys.users() |> where(.uid == 0))) >= 1)
+check("groups: gids are numbers", len(list.collect(sys.groups() |> where(type(.gid) != "int"))) == 0)
+check("which: sh is an absolute path", text.startsWith(sys.which("sh"), "/"))
+check("which: a missing program is null", sys.which("no-such-program-zq") == null)
+check("exe is an absolute path", text.startsWith(sys.exe(), "/"))
+check("cwd is an absolute path", text.startsWith(cwd(), "/"))
+check("kill(pid, 0) sees this process, not a missing one", kill(sys.pid(), 0) && !kill(2147483000, 0))

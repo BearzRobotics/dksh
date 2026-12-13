@@ -1,0 +1,32 @@
+user       {name: string, uid: int, gid: int, home: string?, groups: array} 
+platform   {os: string, arch: string, abi: string, libc: bool} 
+os         {id: string, name: string, like: array, version: string, versionId: string, pretty: string, codename: string?} 
+memory     {total: int, free: int, available: int, swapTotal: int, swapFree: int} 
+loadavg    {one: float, five: float, fifteen: float} 
+mounts     [{device: string, mountpoint: string, type: string, options: string}] 
+users      [{name: string, uid: int, gid: int, gecos: string?, home: string?, shell: string?}] 
+groups     [{name: string, gid: int, members: array}] 
+which      string 
+ok    sys.arch() is one of Zig's architecture names 
+ok    sys.arch() is sys.platform().arch 
+ok    sys.platform().os is a name 
+ok    sys.os().id is lower case 
+ok    sys.kernel() is text 
+ok    sys.cpuCount() is at least 1 
+ok    memory: total above free, free not negative 
+ok    memory: available is between free and total 
+ok    uptime is positive 
+ok    loadavg is three numbers 
+ok    hostName is text 
+ok    pid and ppid are positive 
+ok    uid matches isRoot 
+ok    user: name, uid and gid agree with sys.users() 
+ok    user: a group is listed once 
+ok    mounts: the root is mounted 
+ok    users: root is there 
+ok    groups: gids are numbers 
+ok    which: sh is an absolute path 
+ok    which: a missing program is null 
+ok    exe is an absolute path 
+ok    cwd is an absolute path 
+ok    kill(pid, 0) sees this process, not a missing one 
