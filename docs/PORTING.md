@@ -126,6 +126,38 @@ What follows from the table, in order of how often an administrator would meet i
 4. `login.conf`, `pf.conf`, `sudoers` and `doas.conf`: formats of their own, read as text until a reader is worth
    writing.
 
+## macOS: where it keeps its configuration
+
+Written 2026-12-12 from public documentation and a web search, not from a Mac: every entry is **unchecked** until the
+CI job (`.github/workflows/ci.yml`) or a Mac runs it. Many macOS services do not use `/etc` at all; they keep
+property lists (plists) under `/Library/Preferences` and `/Library/LaunchDaemons`, and `/etc` is a link to `/private/etc`.
+
+| What | Where | Format | dksh |
+|---|---|---|---|
+| Accounts and groups | the directory service: `dscl . -list /Users`, files under `/var/db/dslocal/nodes/Default/users/*.plist`; `/etc/passwd` has the system accounts only | plist | gap: `sys.users()` would see only the system accounts. Fix: read `dscl . -readall /Users` (text) or `dscl -plist` |
+| Services | `/System/Library/LaunchDaemons` (Apple), `/Library/LaunchDaemons` (installed), `/Library/LaunchAgents`, `~/Library/LaunchAgents` | plist | `sys.services()` runs `launchctl list` (written, not run) |
+| `PATH` | `/etc/paths`, `/etc/paths.d/*` (one directory per line), read by `path_helper` | text | `readLines`; the profile's `PATH` work could use it |
+| Network | `/Library/Preferences/SystemConfiguration/preferences.plist`; `networksetup`, `scutil --dns` | plist, text | gap |
+| Name resolution | `/etc/hosts`; `/etc/resolv.conf` is generated (use `scutil --dns`) | text | `table.parse` with `comment` |
+| Mounts | no `/etc/fstab` (edit with `vifs`); `/etc/auto_master` (autofs), `/etc/synthetic.conf` (root-level names) | text | `sys.mounts()` through `getmntinfo` (written, not run); `table.parse` for the two files |
+| SSH | `/etc/ssh/sshd_config`, `/etc/ssh/sshd_config.d/*` | text | `table.parse` with `comment` |
+| Firewall | `/etc/pf.conf`, `/etc/pf.anchors/` | pf syntax | gap, as on the BSDs |
+| Privilege | `/etc/sudoers`, `/etc/sudoers.d/` | its own | gap |
+| Logging | `/etc/asl.conf`, `/etc/newsyslog.conf`, unified logging (`log show`) | text | `table.parse` for the first two |
+| Scheduled jobs | `launchd` plists (cron exists, `/usr/lib/cron`) | plist | gap |
+| Shells | `/etc/shells`, `/etc/zshrc`, `/etc/profile` | text | `readLines` |
+| Release | `sw_vers`, `/System/Library/CoreServices/SystemVersion.plist` | plist | `sys.os()` uses `uname` (Darwin → `macos`); gap: the version number |
+| Hardware | `system_profiler -json SPHardwareDataType` (and other types) | JSON | a description file would give records through `\|>`: not written |
+| Disks | `diskutil list -plist`, `diskutil info -plist` | plist | gap |
+
+Two tools turn plists into something dksh reads: `plutil -convert json -o - FILE` and `defaults export DOMAIN -` (a
+plist on standard output). A plist reader of its own (XML and binary) is on the backlog; until then, dksh can
+run `plutil` and read the JSON: `plutil -convert json -o - /Library/LaunchDaemons/x.plist |> from("json")`.
+
+Sources: [config locations](https://cloudstreet-dev.github.io/macOS-and-Unix/appendices/config-locations.html),
+[the `/etc` directory](https://www.oreilly.com/library/view/mac-os-x/0596003560/apas01s01.html),
+[launchd locations](https://book.hacktricks.xyz/macos-hardening/macos-auto-start-locations).
+
 ## What a port touches
 
 | File | What is Linux-specific |

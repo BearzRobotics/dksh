@@ -93,6 +93,8 @@ Nothing here is scheduled. Items are what earlier phases left, with the stale on
 - Ziggy: a schema reader; the parser as its own package.
 - Terminal and games: the mouse in games, pixel mouse coordinates, an indeterminate progress widget, animation in
   the Tetris and Pacman effects, resending pictures only when a terminal loses them.
+- macOS: a property-list reader (XML and binary) for launchd, preferences and `SystemVersion.plist`; accounts through `dscl`;
+  a description for `system_profiler -json`.
 - Descriptions: zfs (its JSON is keyed by name); the entries marked untested in the guide; more FreeBSD, NetBSD
   and OpenBSD tools (those that print text go through `table.parse`).
 - ffi: the checks and tests of the hardening list that are still open (`docs/ffi.md`).
