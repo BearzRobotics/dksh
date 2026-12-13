@@ -45,6 +45,7 @@ def case(name, steps, cols=100, rows=24):
     s = Session([DKSH, "-i"], env=ENV, cwd=HOME, cols=cols)
     try:
         s.expect(">", 5)
+        s.read(0.6)
         steps(s)
         s.send("\x03")           # Ctrl-C: whatever is half typed is dropped
         s.read(0.3)
@@ -56,13 +57,23 @@ def case(name, steps, cols=100, rows=24):
         s.close()
 
 
+def paste(s, data, chunk=512):
+    """Send `data` a piece at a time, reading what the shell echoes: a pty has a small buffer (NetBSD's takes about
+    a kilobyte), and a writer that never reads waits for ever once the echo has filled the other direction."""
+    if isinstance(data, str):
+        data = data.encode()
+    for i in range(0, len(data), chunk):
+        s.send(data[i:i + chunk])
+        s.read(0.01)
+
+
 def resize(s, rows, cols):
     fcntl.ioctl(s.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     os.kill(s.pid, signal.SIGWINCH)
 
 
-case("a paste of twenty thousand characters on one line", lambda s: (s.send("x" * 20000), s.read(1.5)))
-case("a paste of one hundred thousand characters", lambda s: (s.send("y" * 100000), s.read(3)))
+case("a paste of twenty thousand characters on one line", lambda s: (paste(s, "x" * 20000), s.read(1.5)))
+case("a paste of one hundred thousand characters", lambda s: (paste(s, "y" * 100000), s.read(3)))
 case("bracketed paste of three lines", lambda s: (s.send("\x1b[200~echo one\necho two\necho three\n\x1b[201~"), s.read(1)))
 case("an unterminated bracketed paste", lambda s: (s.send("\x1b[200~echo never ends\n"), s.read(0.5)))
 case("a long line in a terminal four columns wide", lambda s: (s.send("echo " + "abcdefghij" * 12), s.read(1)), cols=4)
@@ -78,7 +89,7 @@ def storm(s):
             "\x1b[H", "\x1b[F", "\x1b[3~", "\x1b[5~", "\x1b[6~", "\x1b[1;5C", "\x1b[1;5D", "\x1bb", "\x1bf", "\x1bd", "\x7f", "\t", "a", "b ", "é", "日", "'", "\"", "$(", "{", "|"]
     data = "".join(rnd.choice(keys) for _ in range(3000))
     for i in range(0, len(data), 200):
-        s.send(data[i:i + 200])
+        paste(s, data[i:i + 200])
         s.read(0.05)
 
 
@@ -110,20 +121,22 @@ def history(s):
 
 
 case("three hundred commands, then walking the history both ways", history)
-case("a command line with a very long single word", lambda s: (s.send("echo " + "w" * 5000 + "\r"), s.read(1.5)))
+case("a command line with a very long single word", lambda s: (paste(s, "echo " + "w" * 5000 + "\r"), s.read(1.5)))
 case("an unmatched quote, brace and parenthesis, then Ctrl-C", lambda s: (s.send("echo \"abc\r{\r(\r"), s.read(0.5)))
 
 # Ctrl-D on an empty line leaves; with text on the line it does not
 s = Session([DKSH, "-i"], env=ENV, cwd=HOME)
 try:
     s.expect(">", 5)
+    s.read(0.6)  # the editor is in raw mode once the prompt has settled; before that a Ctrl-D is the terminal's
     s.send("abc")
     s.send("\x04")
     s.read(0.4)
     check("Ctrl-D with text on the line does not end the shell", alive(s))
-    s.send("\x15\x04")
-    time.sleep(0.8)
-    s.read(0.3)
+    s.send("\x15")
+    s.read(0.4)
+    s.send("\x04")
+    s.read(1.5)
     check("Ctrl-D on an empty line ends it", not alive(s))
 finally:
     s.close()
