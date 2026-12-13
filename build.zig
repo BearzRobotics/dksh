@@ -198,6 +198,10 @@ pub fn build(b: *std.Build) void {
     const edge_tests = b.addSystemCommand(&.{"tests/stdlib_edges.py"});
     edge_tests.addArtifactArg(exe);
     edge_tests.has_side_effects = true;
+    // Every stage and regex method given awkward input.
+    const stage_tests = b.addSystemCommand(&.{"tests/stage_edges.py"});
+    stage_tests.addArtifactArg(exe);
+    stage_tests.has_side_effects = true;
     // The parser, the language server and the debug adapter given broken input (fixed seeds).
     const fuzz_parser = b.addSystemCommand(&.{"tests/fuzz_parser.py"});
     fuzz_parser.addArtifactArg(exe);
@@ -257,6 +261,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&dap_tests.step);
     spec_step.dependOn(&layout_tests.step);
     spec_step.dependOn(&edge_tests.step);
+    spec_step.dependOn(&stage_tests.step);
     spec_step.dependOn(&fuzz_parser.step);
     spec_step.dependOn(&fuzz_servers.step);
     spec_step.dependOn(&manpage_tests.step);
