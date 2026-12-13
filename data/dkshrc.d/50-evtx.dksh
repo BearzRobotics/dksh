@@ -1,0 +1,3 @@
+# Windows event logs (.evtx): evtx.open, evtx.read, evtx.info (help evtx).
+# Rename this file to 50-evtx.dksh.disabled to leave it out.
+import "evtx" as evtx

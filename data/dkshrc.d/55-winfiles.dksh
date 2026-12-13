@@ -1,0 +1,3 @@
+# Plain Windows files as data: hosts, services, boot.ini, scheduled tasks, answer files (help winfiles).
+# Rename this file to 55-winfiles.dksh.disabled to leave it out.
+import "winfiles" as winfiles

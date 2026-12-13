@@ -128,6 +128,10 @@ pub fn build(b: *std.Build) void {
     const want_ffi = b.option(bool, "ffi", "Build the dksh-ffi helper (needs libffi, built from source)") orelse true;
     // Shipped modules (modules/NAME): written in dksh, installed where `import` looks (share/dksh/lib),
     // switched on for every shell by a drop-in in etc/dksh/dkshrc.d. The journal needs ffi, and systemd is Linux's.
+    b.installFile("modules/evtx/evtx.dksh", "share/dksh/lib/evtx.dksh");
+    b.installFile("modules/winfiles/winfiles.dksh", "share/dksh/lib/winfiles.dksh");
+    b.installFile("data/dkshrc.d/55-winfiles.dksh", "etc/dksh/dkshrc.d/55-winfiles.dksh");
+    b.installFile("data/dkshrc.d/50-evtx.dksh", "etc/dksh/dkshrc.d/50-evtx.dksh");
     b.installFile("modules/registry/registry.dksh", "share/dksh/lib/registry.dksh");
     b.installFile("data/dkshrc.d/45-registry.dksh", "etc/dksh/dkshrc.d/45-registry.dksh");
     b.installFile("modules/disk/disk.dksh", "share/dksh/lib/disk.dksh");
@@ -217,6 +221,13 @@ pub fn build(b: *std.Build) void {
     const disk_tests = b.addSystemCommand(&.{"tests/disk_layout.py"});
     disk_tests.addArtifactArg(exe);
     disk_tests.has_side_effects = true;
+    // The event log module against logs written by tests/evtx/evtxbuilder.py.
+    const evtx_tests = b.addSystemCommand(&.{"tests/evtx_log.py"});
+    evtx_tests.addArtifactArg(exe);
+    evtx_tests.has_side_effects = true;
+    const winfiles_tests = b.addSystemCommand(&.{"tests/winfiles.py"});
+    winfiles_tests.addArtifactArg(exe);
+    winfiles_tests.has_side_effects = true;
     // Every shipped module and example: clean, documented, installed, its calls real, its tests passing.
     const module_tests = b.addSystemCommand(&.{"tests/modules.py"});
     module_tests.addArtifactArg(exe);
@@ -295,6 +306,8 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&stage_tests.step);
     spec_step.dependOn(&disk_tests.step);
     spec_step.dependOn(&registry_tests.step);
+    spec_step.dependOn(&evtx_tests.step);
+    spec_step.dependOn(&winfiles_tests.step);
     spec_step.dependOn(&module_tests.step);
     spec_step.dependOn(&shell_tests.step);
     spec_step.dependOn(&debug_diff.step);

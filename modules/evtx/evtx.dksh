@@ -13,6 +13,7 @@
 
 const CHUNK = 65536
 const MAX_EVENTS = 1000000
+const FIXED = ["", "", "", "1", "1", "2", "2", "4", "4", "8", "8", "4", "8", "4", "", "16", "", "8", "16", "", "4", "8"]
 const LEVELS = ["LogAlways", "Critical", "Error", "Warning", "Information", "Verbose"]
 
 fn u8(c, p) { return bytes.unpack("<B", c, p)[0] }
@@ -79,6 +80,9 @@ fn filetime(t) {
 fn decodeValue(c, at, size, kind) {
 	var s = bytes.slice(c, at, size)
 	var base = kind & 127
+	if (size == 0) { return (kind & 128) != 0 ? [] : (base == 1 || base == 2 ? "" : null) }
+	if ((kind & 128) == 0 && base < len(FIXED) && FIXED[base] != "" && int(FIXED[base]) != size) { return hex(s) }
+	if (at + size > bytes.len(c)) { return null }
 	if ((kind & 128) != 0) {
 		var out = []
 		if (base == 1) {
@@ -287,11 +291,11 @@ fn fill(node, subs) {
 		if (v != null) { out.attrs[k] = v }
 	}
 	var parts = []
-	for (kid in node.kids) {
-		if ("name" in kid) {
-			list.push(out.kids, fill(kid, subs))
+	for (child in node.kids) {
+		if ("name" in child) {
+			list.push(out.kids, fill(child, subs))
 		} else {
-			var v = fillValue(kid.text, subs)
+			var v = fillValue(child.text, subs)
 			if (type(v) == "map" && "name" in v) {
 				list.push(out.kids, v)
 			} else if (v != null) {
@@ -340,7 +344,151 @@ pub fn open(filename) {
 	return h
 }
 
-# The file's own account of itself: {version, chunks, next_record, dirty, full}.
-pub fn info(h) {
-	return {version: "${h.major}.${h.minor}", chunks: h.chunks, next_record: h.nextRecord, dirty: (h.flags & 1) != 0, full: (h.flags & 2) != 0}
+# Every event's place in the file: [{chunk, at, id, ts}], oldest first. Built once, from the chunk headers and the
+# record headers only (nothing is decoded).
+fn index(h) {
+	if (h.index != null) { return h.index }
+	var out = []
+	var total = bytes.len(h.data)
+	var chunk = 0
+	while (4096 + chunk * CHUNK + 512 <= total && chunk < 100000) {
+		var base = 4096 + chunk * CHUNK
+		if (bytes.slice(h.data, base, 8) == "ElfChnk" + bytes.fromHex("00")) {
+			var free = bytes.unpack("<I", h.data, base + 48)[0]
+			var pos = 512
+			while (pos + 24 <= CHUNK && pos < free && base + pos + 24 <= total) {
+				if (bytes.slice(h.data, base + pos, 4) != bytes.fromHex("2a2a0000")) { break }
+				var rec = bytes.unpack("<IQQ", h.data, base + pos + 4)
+				if (rec[0] < 28 || pos + rec[0] > CHUNK) { break }
+				list.push(out, {chunk: chunk, at: pos, id: rec[1], ts: rec[2]})
+				if (len(out) > MAX_EVENTS) { bad(h, "more than ${MAX_EVENTS} events") }
+				pos += rec[0]
+			}
+		}
+		chunk += 1
+	}
+	h.index = out
+	return out
 }
+
+# The file's own account of itself: {version, chunks, records, first, last, next_record, dirty, full}. first and last
+# are the times of the oldest and newest event, in seconds since 1970.
+pub fn info(h) {
+	var all = index(h)
+	return {version: "${h.major}.${h.minor}", chunks: h.chunks, records: len(all), first: len(all) > 0 ? filetime(all[0].ts) : null, last: len(all) > 0 ? filetime(all[len(all) - 1].ts) : null, next_record: h.nextRecord, dirty: (h.flags & 1) != 0, full: (h.flags & 2) != 0}
+}
+
+fn chunkCache(h, n) {
+	if (h.cache != null && h.cache.n == n) { return h.cache }
+	h.cache = {n: n, c: bytes.slice(h.data, 4096 + n * CHUNK, CHUNK), names: {}, templates: {}}
+	return h.cache
+}
+
+# One event, decoded.
+fn decode(h, r) {
+	var cc = chunkCache(h, r.chunk)
+	var st = {c: cc.c, p: r.at + 24, path: h.path, names: cc.names, templates: cc.templates}
+	fragment(st)
+	var top = parseTop(st)
+	var tree = evaluate(top, top.subs)
+	var system = kid(tree, "System")
+	if (system == null) { bad(h, "event ${r.id} has no System part") }
+	var prov = kid(system, "Provider")
+	var tc = kid(system, "TimeCreated")
+	var ex = kid(system, "Execution")
+	var sec = kid(system, "Security")
+	var level = toInt(textOf(system, "Level"))
+	var data = {}
+	var values = []
+	var body = kid(tree, "EventData")
+	if (body != null) {
+		for (d in body.kids) {
+			var name = "Name" in d.attrs ? d.attrs.Name : null
+			if (d.name == "Data" && name == null) {
+				list.push(values, d.text)
+			} else {
+				data[name != null ? name : d.name] = d.text
+			}
+		}
+	}
+	var user = kid(tree, "UserData")
+	if (user != null && len(user.kids) > 0) {
+		for (d in user.kids[0].kids) { data[d.name] = d.text }
+		data["_element"] = user.kids[0].name
+	}
+	var when = tc != null && "SystemTime" in tc.attrs ? tc.attrs.SystemTime : filetime(r.ts)
+	return {
+		record: toInt(textOf(system, "EventRecordID")) orelse r.id,
+		time: when,
+		id: toInt(textOf(system, "EventID")),
+		level: level,
+		level_name: level != null && level >= 0 && level < len(LEVELS) ? LEVELS[level] : null,
+		provider: prov != null && "Name" in prov.attrs ? prov.attrs.Name : null,
+		provider_guid: prov != null && "Guid" in prov.attrs ? prov.attrs.Guid : null,
+		channel: textOf(system, "Channel"),
+		computer: textOf(system, "Computer"),
+		task: toInt(textOf(system, "Task")),
+		opcode: toInt(textOf(system, "Opcode")),
+		keywords: textOf(system, "Keywords"),
+		process: ex != null && "ProcessID" in ex.attrs ? ex.attrs.ProcessID : null,
+		thread: ex != null && "ThreadID" in ex.attrs ? ex.attrs.ThreadID : null,
+		user: sec != null && "UserID" in sec.attrs ? sec.attrs.UserID : null,
+		data: data,
+		values: values
+	}
+}
+
+fn levelNumber(l) {
+	if (type(l) == "int") { return l }
+	var names = {critical: 1, error: 2, warning: 3, information: 4, info: 4, verbose: 5}
+	var n = names[text.lower(l)]
+	if (n == null) { error("evtx.read: a level is critical, error, warning, information or verbose, or 1 to 5, not \"${l}\"") }
+	return n
+}
+
+# options: n (how many, default 100: the newest n that match, oldest first), id (an event id or a list of them), level
+# (this or more severe: a name or 1 to 5), provider (the provider's name, any case), since and until (seconds since the
+# epoch). Events come oldest first.
+pub fn read(h, options = {}) {
+	for (k in list.keys(options)) {
+		if (!(k in ["n", "id", "level", "provider", "since", "until"])) {
+			error("evtx.read: no option \"${k}\"; there are n, id, level, provider, since and until")
+		}
+	}
+	var count = "n" in options ? options.n : 100
+	var ids = "id" in options ? (type(options.id) == "array" ? options.id : [options.id]) : null
+	var worst = "level" in options ? levelNumber(options.level) : null
+	var prov = "provider" in options ? text.lower(options.provider) : null
+	var all = index(h)
+	var out = []
+	var i = len(all) - 1
+	while (i >= 0 && len(out) < count) {
+		var r = all[i]
+		i -= 1
+		var secs = filetime(r.ts)
+		if ("until" in options && secs > options.until) { continue }
+		if ("since" in options && secs < options.since) { break }
+		var e = decode(h, r)
+		if (ids != null && !(e.id in ids)) { continue }
+		if (worst != null && (e.level == null || e.level == 0 || e.level > worst)) { continue }
+		if (prov != null && (e.provider == null || text.lower(e.provider) != prov)) { continue }
+		list.push(out, e)
+	}
+	var ordered = []
+	var j = len(out) - 1
+	while (j >= 0) {
+		list.push(ordered, out[j])
+		j -= 1
+	}
+	return ordered
+}
+
+module.help({name: "evtx", kind: "group", summary: "Windows event logs (.evtx), read only."})
+module.help({name: "evtx.open", usage: "evtx.open(path)",
+	summary: "Open an event log file.",
+	details: "Gives a handle to pass to the other functions. The file is read, never changed. Logs are in Windows/System32/winevt/Logs on the Windows disk; mounting it is the system's job (ntfs-3g)."})
+module.help({name: "evtx.info", usage: "evtx.info(log)",
+	summary: "What the log says about itself: version, number of events, first and last time, dirty and full flags."})
+module.help({name: "evtx.read", usage: "evtx.read(log, {n, id, level, provider, since, until})",
+	summary: "Events as records, oldest first.",
+	details: "Options: n (how many, default 100: the newest n that match), id (an event id or a list), level (this or more severe: critical, error, warning, information, verbose, or 1 to 5), provider (its name, any case), since and until (seconds since the epoch).\n\nAn event is {record, time, id, level, level_name, provider, provider_guid, channel, computer, task, opcode, keywords, process, thread, user, data, values}: time is seconds since the epoch, data the named fields of the event as a map, values the fields that have no name. The message text of an event is in the provider's DLL on the Windows disk, not in the log."})
