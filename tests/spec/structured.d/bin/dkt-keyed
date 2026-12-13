@@ -1,0 +1,8 @@
+#!/bin/sh
+# Records keyed by name, and an option that goes after the subcommand, as zfs does.
+[ "$1" = "--help" ] && { echo "usage: dkt-keyed command [-j]"; exit 0; }
+[ "$1" = "-j" ] && { echo "refused: -j before the command"; exit 1; }
+case "$*" in
+"list -j"*) echo '{"datasets": {"a": {"name": "a", "size": 1}, "a/b": {"name": "a/b", "size": 2}}}' ;;
+*) echo "text: $*" ;;
+esac

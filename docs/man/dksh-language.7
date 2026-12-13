@@ -2418,7 +2418,7 @@ T{
 \fBjson_args_at\fR
 T}	T{
 .ad l
-\fB"end"\fR to add them after your arguments instead of before
+\fB"end"\fR to add them after your arguments instead of before; \fB"subcommand"\fR to add them right after the subcommand (\fBzfs list \-j\fR)
 T}
 T{
 .ad l
@@ -2467,7 +2467,7 @@ T{
 \fBrecords_key\fR
 T}	T{
 .ad l
-the output is an object and the list is under this key, as in \fBlsblk\fR's \fB{"blockdevices": [...]}\fR; a path such as \fB"report.0.lv"\fR; or \fB"*"\fR for the only list in the object
+the output is an object and the list is under this key, as in \fBlsblk\fR's \fB{"blockdevices": [...]}\fR; a path such as \fB"report.0.lv"\fR; or \fB"*"\fR for the only list in the object; where it is a map of records keyed by name (\fBzfs list \-j\fR) its values are the records
 T}
 T{
 .ad l
@@ -2669,6 +2669,16 @@ listing
 T}	T{
 .ad l
 \fBdf\fR only
+T}
+T{
+.ad l
+FreeBSD: \fBzfs list\fR/\fBget\fR, \fBzpool list\fR/\fBstatus\fR/\fBget\fR (OpenZFS 2.3 and later, \fB\-j\fR; pool GUIDs do not fit an int, so \fBzpool\fR numbers stay text)
+T}	T{
+.ad l
+datasets and pools, with \fBproperties\fR as \fB{value, source}\fR
+T}	T{
+.ad l
+no
 T}
 T{
 .ad l

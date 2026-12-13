@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "command": "zpool",
+  "identify": ["usage: zpool command", "[-j [--json-int"],
+  "value_options": ["-o", "-T"],
+  "no_json_options": ["-H", "-j", "--json", "-?", "--help"],
+  "subcommands": {
+    "list": {"json_args": ["-j"], "json_args_at": "subcommand", "records_key": "pools", "prompt": false},
+    "status": {"json_args": ["-j"], "json_args_at": "subcommand", "records_key": "pools", "prompt": false},
+    "get": {"json_args": ["-j"], "json_args_at": "subcommand", "records_key": "pools", "prompt": false}
+  }
+}

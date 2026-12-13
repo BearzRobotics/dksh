@@ -1462,14 +1462,14 @@ gives lines of text, and the examples above that use `.size` need it.
 | `json_in_needs` | options that must then be given, such as `-t` for `cp` |
 | `path_key` | the field of its records that names the file (default `path`) |
 | `shape` | `"map"` when its whole output is one record |
-| `json_args_at` | `"end"` to add them after your arguments instead of before |
+| `json_args_at` | `"end"` to add them after your arguments instead of before; `"subcommand"` to add them right after the subcommand (`zfs list -j`) |
 | `columns` | which fields to show, and in what order, on a terminal; needed for a table at the prompt, unless `shape` is `"map"` |
 | `types` | fields that are `"bytes"`, `"epoch_seconds"` or `"percent"`, for display |
 | `table_options` | options that still give a table at the prompt: `"-a"`; `"-x="` or `"--name="` when it takes a value |
 | `table_drop_options` | options that also keep the table but are left off the command line, such as `"-h"`, written the same way |
 | `table_operands` | `true` when naming things still gives a table (`systemctl list-units 'ssh*'`) |
 | `prompt` | `false` to give records to `\|>` but never replace the program's own output at the prompt |
-| `records_key` | the output is an object and the list is under this key, as in `lsblk`'s `{"blockdevices": [...]}`; a path such as `"report.0.lv"`; or `"*"` for the only list in the object |
+| `records_key` | the output is an object and the list is under this key, as in `lsblk`'s `{"blockdevices": [...]}`; a path such as `"report.0.lv"`; or `"*"` for the only list in the object; where it is a map of records keyed by name (`zfs list -j`) its values are the records |
 | `subcommands` | an object of entries named by subcommand words, `"list-units"` or `"volume ls"`; `""` is for none. An entry may have `json_args`, `json_args_at`, `records_key`, `path_key`, `shape`, `columns`, `types`, `table_options`, `table_drop_options`, `table_operands` and `prompt`, each in place of the outer one |
 | `value_options` | options whose value is the next word, so that it is not taken for a subcommand: `"-H"`, `"--host"` |
 | `no_json_options` | with one of these the program is left alone and `\|>` gets its lines: `"--format"`, `"--help"` |
@@ -1510,6 +1510,7 @@ shown as one record.
 | `bridge`, `tc`, `nstat`, `rdma`, `devlink`, `dcb`* | listing | `bridge fdb` and `tc qdisc` |
 | `pip list`, `pip3 list` | installed packages | yes |
 | FreeBSD: `df`, `ps`, `mount`, `sockstat`, `arp -a`, `jls` (through their `--libxo json`) | listing | `df` only |
+| FreeBSD: `zfs list`/`get`, `zpool list`/`status`/`get` (OpenZFS 2.3 and later, `-j`; pool GUIDs do not fit an int, so `zpool` numbers stay text) | datasets and pools, with `properties` as `{value, source}` | no |
 | `npm ls`/`outdated`, `cargo metadata`, `ffprobe`, `gh` (`pr`, `issue`, `release`, `repo`, `run` `list`) | one record or a list | no |
 | `sensors`, `ethtool DEVICE`, `iostat`, `mpstat` | readings | no |
 | `lvs`*, `pvs`*, `vgs`*, `btrfs device stats`*, `lshw`*, `nft list`*, `smartctl`*, `nvme list`*, `podman`*, `kubectl get`* | listing | no |

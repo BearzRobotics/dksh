@@ -9,6 +9,8 @@
   path, and `tools/flame.dksh` turns it into folded stacks for `flamegraph.pl`. See `docs/profiling.md`.
 - `plist.parse` and `plist.load`: read macOS property lists, XML and binary (`bplist00`), as maps, arrays, strings,
   numbers, booleans, datetimes and byte strings. Read only. Tested against Python's `plistlib` and 4,000 corrupted files.
+- Descriptions for `zfs list`/`get` and `zpool list`/`status`/`get` (OpenZFS `-j`, tested on FreeBSD 15): `records_key` now
+  takes a map of records keyed by name, and `json_args_at: "subcommand"` puts the option after the subcommand.
 
 ## 0.13.0
 

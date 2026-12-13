@@ -48,6 +48,8 @@ pub const Description = struct {
     /// Null when the program has no JSON output.
     json_args: ?[]const []const u8,
     at_end: bool,
+    /// `json_args_at: "subcommand"`: right after the subcommand's words (`zfs list -j`).
+    after_sub: bool = false,
     /// Null when it takes no records.
     json_in_args: ?[]const []const u8,
     json_in_needs: []const []const u8,
@@ -133,6 +135,8 @@ const shipped = [_][2][]const u8{
     .{ "udevadm", @embedFile("descriptions/udevadm.json") },
     .{ "vgs", @embedFile("descriptions/vgs.json") },
     .{ "wipefs", @embedFile("descriptions/wipefs.json") },
+    .{ "zfs", @embedFile("descriptions/zfs.json") },
+    .{ "zpool", @embedFile("descriptions/zpool.json") },
 };
 
 const Probe = struct { key: []const u8, ok: bool };
@@ -483,6 +487,7 @@ pub fn describe(ip: *Interp, argv: []const []const u8, path: []const u8) ?Descri
         return .{
             .json_args = args,
             .at_end = place == .str and std.mem.eql(u8, place.str, "end"),
+            .after_sub = place == .str and std.mem.eql(u8, place.str, "subcommand"),
             .json_in_args = in_args,
             .json_in_needs = stringList(m.get("json_in_needs")) orelse &.{},
             .path_key = if (path_key == .str) path_key.str else null,
@@ -504,6 +509,7 @@ pub fn describe(ip: *Interp, argv: []const []const u8, path: []const u8) ?Descri
 /// after `--`).
 pub fn withJson(d: Description, argv: []const []const u8) []const []const u8 {
     var at: usize = 1;
+    if (d.after_sub and d.words_at.len > 0) at = d.words_at[d.words_at.len - 1] + 1;
     if (d.at_end) {
         at = argv.len;
         for (argv[1..], 1..) |a, i| if (std.mem.eql(u8, a, "--")) {
@@ -871,7 +877,8 @@ fn badJson(ip: *Interp, p: *Proc, text: []const u8, why: []const u8) Error {
 }
 
 /// The list that `records_key` names in an object: a key; a path such as
-/// `report.0.lv`; or `*` for the only list there.
+/// `report.0.lv`; or `*` for the only list there. A map of records keyed by
+/// name gives its values.
 fn wrappedList(top: Value, records: []const u8) ?[]const Value {
     var found: ?Value = top.map.get(records);
     if (found == null and std.mem.eql(u8, records, "*")) {
@@ -896,6 +903,13 @@ fn wrappedList(top: Value, records: []const u8) ?[]const Value {
         found = at;
     }
     const list = found orelse return null;
+    if (list == .map) {
+        // Records keyed by name (`zfs list -j`): the values, which hold the name too.
+        var out: std.ArrayList(Value) = .empty;
+        var it = list.map.m.iterator();
+        while (it.next()) |e| out.append(mem.gpa, e.value_ptr.*) catch @panic("out of memory");
+        return out.items;
+    }
     return if (list == .array) list.array.items.items else null;
 }
 

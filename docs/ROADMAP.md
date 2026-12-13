@@ -79,7 +79,7 @@ One cycle for what was left of the tools; each item is independent.
 - **Job control:** a pipeline job listed by its last command only after Ctrl-Z; Ctrl-Z inside a function stops one
   command and the function goes on.
 - **`ffi`:** the checks and tests of the hardening list that are still open (`docs/ffi.md`).
-- **Descriptions:** zfs (its JSON is keyed by name); the entries marked untested in the guide; more FreeBSD, NetBSD and
+- **Descriptions:** (zfs done); the entries marked untested in the guide; more FreeBSD, NetBSD and
   OpenBSD tools (those that print text go through `table.parse`).
 - **macOS extras:** (done: the `plist` reader) a property-list reader (XML and binary) for launchd, preferences and `SystemVersion.plist`;
   accounts through `dscl`; a description for `system_profiler -json`; the interactive suites on a Mac.

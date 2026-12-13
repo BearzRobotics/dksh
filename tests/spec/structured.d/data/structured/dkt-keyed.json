@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "command": "dkt-keyed",
+  "identify": ["usage: dkt-keyed command [-j]"],
+  "subcommands": {
+    "list": {"json_args": ["-j"], "json_args_at": "subcommand", "records_key": "datasets"}
+  }
+}
