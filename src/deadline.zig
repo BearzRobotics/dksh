@@ -221,8 +221,13 @@ test "a limit marks itself and its children are left alone when there are none" 
     const id = push(0.01).?;
     defer _ = pop(id);
     try std.testing.expect(!anyExpired());
-    var ts: linux.timespec = .{ .sec = 0, .nsec = 30_000_000 };
-    _ = linux.nanosleep(&ts, null);
+    // Wait for the signal rather than for a fixed time: a loaded machine delivers it late.
+    var waited: usize = 0;
+    while (!fired() and waited < 400) : (waited += 1) {
+        var ts: linux.timespec = .{ .sec = 0, .nsec = 5_000_000 };
+        _ = linux.nanosleep(&ts, null);
+    }
+    try std.testing.expect(fired());
     service();
     try std.testing.expect(anyExpired());
     try std.testing.expectEqual(@as(?f64, 0.01), takeExpired());

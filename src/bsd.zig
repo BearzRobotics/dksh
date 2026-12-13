@@ -263,7 +263,6 @@ const raw = struct {
     extern "c" fn getpgid(pid: pid_t) pid_t;
     extern "c" fn getsid(pid: pid_t) pid_t;
     extern "c" fn mkstemp(template: [*:0]u8) c_int;
-    extern "c" fn fstatat(fd: c_int, path: [*:0]const u8, st: *c.Stat, flag: c_int) c_int;
 };
 
 pub fn getgroups(n: usize, list: [*]gid_t) usize {
@@ -382,7 +381,8 @@ fn stamp(ts: c.timespec) statx_timestamp {
 }
 pub fn statx(dirfd: i32, path: [*:0]const u8, flags: u32, _: STATX, out: *Statx) usize {
     var st: c.Stat = undefined;
-    const rc = raw.fstatat(dirfd, path, &st, @intCast(flags));
+    // std.c picks `fstatat$INODE64` on Intel macOS; the plain symbol there fills the old 32-bit-inode layout.
+    const rc = c.fstatat(dirfd, path, &st, @intCast(flags));
     if (rc != 0) return ret(@as(isize, -1));
     out.* = .{
         .mode = @intCast(st.mode),
