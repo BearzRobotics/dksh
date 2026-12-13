@@ -2030,6 +2030,22 @@ an error.
   `$XDG_DATA_HOME/dksh/lib` (default `~/.local/share/dksh/lib`),
   `/usr/local/share/dksh/lib`, then `/usr/share/dksh/lib`.
 
+## Shipped modules, and help for your own
+
+A module that dksh ships is a `.dksh` file in `share/dksh/lib` (`/usr/share/dksh/lib`), and a drop-in in
+`/etc/dksh/dkshrc.d` imports it for every shell: the systemd journal is `journal.read` there on Linux. You do the
+same for your own: put the file in `~/.local/share/dksh/lib` and `import` it from your `dkshrc.dksh`. Group the
+functions as the module's alias (`journal.read`), or leave them bare.
+
+`module.help({name, summary, usage, details, example, kind})` tells `help` about what a module added, so that `help
+NAME` works and the name shows in the list. An entry with no group is listed under **Custom builtin**, at the bottom
+of the list; a name with a dot (`journal.read`) belongs to the group before it and is listed under **journal (cust.
+builtin)**. `kind: "group"` gives the group its own line. A name that dksh has for itself cannot be registered; a
+second call with the same name replaces the first.
+
+    module.help({name: "journal", kind: "group", summary: "The systemd journal."})
+    module.help({name: "journal.read", usage: "journal.read({n, unit})", summary: "Entries as records."})
+
 # REGULAR EXPRESSIONS
 
 dksh uses regex-zig <https://github.com/BearzRobotics/regex-zig>. Each search

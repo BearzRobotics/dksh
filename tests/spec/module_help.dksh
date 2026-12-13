@@ -1,0 +1,20 @@
+# A module tells help about what it added: module.help, and help afterwards.
+module.help({name: "greet", summary: "Say hello.", usage: "greet(name)", details: "Prints a greeting."})
+module.help({name: "journal", kind: "group", summary: "Read the journal."})
+module.help({name: "journal.read", summary: "Entries as records.", usage: "journal.read(n)"})
+module.help({name: "other.thing", summary: "A member of a group nobody described."})
+help greet
+help journal
+help journal.read
+help other
+help categories |> lines() |> where(l => ("cust" in l) || ("Custom" in l)) |> each(l => print(text.trim(l) + "\n"))
+module.help({name: "greet", summary: "Replaced."})
+help greet
+for (bad in ['len', 'json.x', 'a.b.c', 'x y', '']) {
+	try { module.help({name: bad, summary: "x"}) } catch (e) { print(e.message + "\n") }
+}
+try { module.help({name: "x"}) } catch (e) { print(e.message + "\n") }
+try { module.help({name: "x", summary: "s", color: 1}) } catch (e) { print(e.message + "\n") }
+try { module.help("x") } catch (e) { print(e.message + "\n") }
+try { module.help({name: "x.y", kind: "command", summary: "s"}) } catch (e) { print(e.message + "\n") }
+try { module.help({name: "x", kind: "thing", summary: "s"}) } catch (e) { print(e.message + "\n") }

@@ -27,8 +27,21 @@ const widgets = @import("screen.zig");
 const Interp = interp.Interp;
 
 const Entry = data.Entry;
-pub const entries = &data.entries;
-pub const categories = &data.categories;
+/// What `help` knows: the built-in entries and categories, and after them
+/// what modules registered with `module.help` (see `registerEntry`).
+pub var entries: []const Entry = &data.entries;
+pub var categories: []const data.Category = &data.categories;
+
+/// The heading of what a module or a startup file added without a group, and
+/// the ending of the heading of each group a module added.
+pub const custom_heading = "Custom builtin";
+const custom_suffix = " (cust. builtin)";
+var custom: std.ArrayList(Entry) = .empty;
+var custom_headings: std.ArrayList(data.Category) = .empty;
+
+fn isCustom(category: []const u8) bool {
+    return std.mem.eql(u8, category, custom_heading) or std.mem.endsWith(u8, category, custom_suffix);
+}
 
 /// The category name as `help` takes it: lower case, a dash for each space.
 pub fn slug(buf: []u8, name: []const u8) []const u8 {
@@ -217,6 +230,7 @@ fn show(o: *Out, e: Entry, p: Paint) void {
 /// Does the overview list this entry? Members of a group (`json.parse`),
 /// methods and fields are found through their group's own page.
 fn listed(e: Entry) bool {
+    if (isCustom(e.category)) return true;
     return e.kind != .method and e.kind != .field and std.mem.indexOfScalar(u8, e.name, '.') == null;
 }
 
@@ -239,7 +253,7 @@ fn overview(o: *Out) void {
     for (entries) |e| {
         if (listed(e)) wide = @max(wide, e.name.len);
     }
-    for (data.categories) |c| {
+    for (categories) |c| {
         put(o, "\n{s}\n", .{c.name});
         for (entries) |e| {
             if (!listed(e) or !inCategory(e, c)) continue;
@@ -284,8 +298,8 @@ fn showCategory(o: *Out, c: data.Category, p: Paint) void {
 fn listCategories(o: *Out) void {
     put(o, "help CATEGORY lists one; a unique start of the name is enough, and a dash stands for a space: help files-and-paths.\n\n", .{});
     var wide: usize = 0;
-    for (data.categories) |c| wide = @max(wide, c.name.len);
-    for (data.categories) |c| {
+    for (categories) |c| wide = @max(wide, c.name.len);
+    for (categories) |c| {
         put(o, "  {s}", .{c.name});
         for (c.name.len..wide + 2) |_| put(o, " ", .{});
         put(o, "{d: >3}  {s}\n", .{ count(c), c.summary });
@@ -301,12 +315,12 @@ fn lookupCategory(query: []const u8) Lookup {
     if (query.len == 0 or query.len > buf.len) return .{};
     for (query, 0..) |ch, i| buf[i] = if (ch == '-') ' ' else ch;
     const q = buf[0..query.len];
-    for (data.categories, 0..) |c, i| {
+    for (categories, 0..) |c, i| {
         if (std.ascii.eqlIgnoreCase(c.name, q)) return .{ .index = i };
     }
     if (q.len < 3) return .{};
     var found: Lookup = .{};
-    for (data.categories, 0..) |c, i| {
+    for (categories, 0..) |c, i| {
         if (!std.ascii.startsWithIgnoreCase(c.name, q)) continue;
         if (found.index != null) found.ambiguous = true;
         found.index = i;
@@ -334,7 +348,7 @@ fn distance(a: []const u8, b: []const u8) usize {
 /// The category a mistyped word was probably meant for.
 fn nearCategory(query: []const u8) ?usize {
     if (query.len < 3) return null;
-    for (data.categories, 0..) |c, i| {
+    for (categories, 0..) |c, i| {
         var words = std.mem.tokenizeScalar(u8, c.name, ' ');
         while (words.next()) |w| {
             if (w.len >= 4 and distance(query, w) <= (if (w.len >= 6) @as(usize, 2) else 1)) return i;
@@ -456,6 +470,14 @@ fn browse(ip: *Interp, start: []const u8, span: ast.Span, paint: Paint) value.Er
     }
     const codes_page = "Every error the shell reports has a code, E followed by four digits. help E0115 shows what one means, how it comes about and how to fix it.\n";
     topic(topics, codes_heading, codes_page, codes_page, codes_heading, true);
+    // What modules added comes last, under headings of its own.
+    for (custom_headings.items) |c| {
+        var o: Out = .empty;
+        showCategory(&o, c, .{});
+        var colored: Out = .empty;
+        if (paint.on) showCategory(&colored, c, paint);
+        topic(topics, c.name, o.items, if (paint.on) colored.items else o.items, c.name, true);
+    }
     for (entries) |e| {
         var o: Out = .empty;
         show(&o, e, .{});
@@ -543,7 +565,7 @@ fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
     if (names > 1) {
         const joined = joinNames(argv) orelse return null;
         const found = lookupCategory(joined);
-        start = data.categories[found.index orelse return null].name;
+        start = categories[found.index orelse return null].name;
     } else if (names == 1) {
         if (codeEntry(start)) |c| {
             start = c.code;
@@ -553,7 +575,7 @@ fn wantsScreen(ip: *Interp, argv: []const []const u8) ?[]const u8 {
                 start = e.name;
                 break;
             } else if (lookupCategory(start).index) |i| {
-                start = data.categories[i].name;
+                start = categories[i].name;
             } else return null;
         }
     }
@@ -847,7 +869,7 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         const found = lookupCategory(name);
         const index = found.index orelse break :joined;
         var o: Out = .empty;
-        showCategory(&o, data.categories[index], paintFor(ip, argv, false));
+        showCategory(&o, categories[index], paintFor(ip, argv, false));
         emit(ip, o.items, true);
         return 0;
     }
@@ -871,10 +893,12 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
             continue;
         }
         // A function of the script or the startup files, with the comment above it.
-        if (ip.globals.lookup(name)) |v| {
-            if (v.value == .func and v.value.func.decl.name.len > 0) {
-                put(&o, "{s}", .{cmdargs.helpText(v.value.func)});
-                continue;
+        if (!hasCustom(name)) {
+            if (ip.globals.lookup(name)) |v| {
+                if (v.value == .func and v.value.func.decl.name.len > 0) {
+                    put(&o, "{s}", .{cmdargs.helpText(v.value.func)});
+                    continue;
+                }
             }
         }
         var found = false;
@@ -889,7 +913,7 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         if (found) continue;
         const category = lookupCategory(name);
         if (category.index) |i| {
-            showCategory(&o, data.categories[i], paint);
+            showCategory(&o, categories[i], paint);
             continue;
         }
         if (category.ambiguous) {
@@ -899,7 +923,7 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
             var buf: [48]u8 = undefined;
             var typed: [64]u8 = undefined;
             for (name, 0..) |ch, i| typed[i] = if (ch == '-') ' ' else ch;
-            for (data.categories) |c| {
+            for (categories) |c| {
                 if (std.ascii.startsWithIgnoreCase(c.name, typed[0..name.len])) sys.write(2, mem.print(" {s}", .{slug(&buf, c.name)}));
             }
             sys.write(2, "\n");
@@ -919,7 +943,7 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
             sys.write(2, mem.print("help: nothing about {s}\n", .{shown.items}));
             if (nearCategory(name)) |i| {
                 var buf: [48]u8 = undefined;
-                sys.write(2, mem.print("did you mean the category {s}? help {s}\n", .{ data.categories[i].name, slug(&buf, data.categories[i].name) }));
+                sys.write(2, mem.print("did you mean the category {s}? help {s}\n", .{ categories[i].name, slug(&buf, categories[i].name) }));
             }
             status = 1;
         }
@@ -927,6 +951,137 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
     if (!asked) overview(&o);
     emit(ip, o.items, !json);
     return status;
+}
+
+// ------------------------------------------------------ what modules add
+
+fn hasCustom(name: []const u8) bool {
+    for (custom.items) |e| if (std.mem.eql(u8, e.name, name)) return true;
+    return false;
+}
+
+/// Is `name` one that dksh has for itself? A module cannot take it over.
+fn builtinName(name: []const u8) bool {
+    const dot = std.mem.indexOfScalar(u8, name, '.');
+    const head = if (dot) |d| name[0..d] else name;
+    for (data.entries) |e| {
+        if (std.mem.eql(u8, e.name, name) or std.mem.eql(u8, e.name, head)) return true;
+        for (e.aliases) |a| if (std.mem.eql(u8, a, name)) return true;
+    }
+    return false;
+}
+
+fn validName(name: []const u8) bool {
+    if (name.len == 0 or name.len > 64 or name[0] == '.' or name[name.len - 1] == '.') return false;
+    var dots: usize = 0;
+    for (name) |c| {
+        if (c == '.') {
+            dots += 1;
+        } else if (!(std.ascii.isAlphanumeric(c) or c == '_' or c == '-')) return false;
+    }
+    return dots <= 1;
+}
+
+fn groupOf(name: []const u8) ?[]const u8 {
+    const dot = std.mem.indexOfScalar(u8, name, '.') orelse return null;
+    return name[0..dot];
+}
+
+fn customIndex(name: []const u8) ?usize {
+    for (custom.items, 0..) |e, i| if (std.mem.eql(u8, e.name, name)) return i;
+    return null;
+}
+
+/// The lists `help` shows are the built-in ones and then what modules added.
+fn rebuild() void {
+    var all: std.ArrayList(Entry) = .empty;
+    all.appendSlice(mem.gpa, &data.entries) catch @panic("out of memory");
+    all.appendSlice(mem.gpa, custom.items) catch @panic("out of memory");
+    entries = all.items;
+    custom_headings = .empty;
+    // "Custom builtin" first, then the groups in the order they were added.
+    var names: std.ArrayList([]const u8) = .empty;
+    for (custom.items) |e| if (std.mem.eql(u8, e.category, custom_heading)) {
+        names.append(mem.gpa, custom_heading) catch @panic("out of memory");
+        break;
+    };
+    for (custom.items) |e| {
+        if (std.mem.eql(u8, e.category, custom_heading)) continue;
+        var seen = false;
+        for (names.items) |n| seen = seen or std.mem.eql(u8, n, e.category);
+        if (!seen) names.append(mem.gpa, e.category) catch @panic("out of memory");
+    }
+    for (names.items) |n| {
+        var summary: []const u8 = "Functions and commands that modules and your startup files added to the shell.";
+        if (!std.mem.eql(u8, n, custom_heading)) {
+            summary = "Added by a module.";
+            for (custom.items) |e| {
+                if (e.kind == .group and std.mem.eql(u8, e.category, n)) summary = e.summary;
+            }
+        }
+        custom_headings.append(mem.gpa, .{ .name = n, .summary = summary }) catch @panic("out of memory");
+    }
+    var cats: std.ArrayList(data.Category) = .empty;
+    cats.appendSlice(mem.gpa, &data.categories) catch @panic("out of memory");
+    cats.appendSlice(mem.gpa, custom_headings.items) catch @panic("out of memory");
+    categories = cats.items;
+}
+
+fn stringKey(ip: *Interp, m: *value.Map, key: []const u8, span: ast.Span) value.Error!?[]const u8 {
+    const v = m.get(key) orelse return null;
+    if (v != .str) return ip.raise(span, "module.help: `{s}` must be a string, got {s}", .{ key, v.typeName() });
+    return mem.dupe(v.str);
+}
+
+/// `module.help({name, summary, usage, details, example, kind})`: what `help` says
+/// about a function or command a module or a startup file added. A name with a dot
+/// (`journal.read`) belongs to the group before it; `kind: "group"` describes the group.
+pub fn registerEntry(ip: *Interp, args: []const value.Value, span: ast.Span) value.Error!value.Value {
+    if (args[0] != .map) return ip.raise(span, "module.help: the argument must be a record such as {{name: \"x\", summary: \"...\"}}, got {s}", .{args[0].typeName()});
+    const m = args[0].map;
+    var it = m.m.iterator();
+    while (it.next()) |e| {
+        const k = e.key_ptr.*;
+        const known = [_][]const u8{ "name", "summary", "usage", "details", "example", "kind" };
+        var ok = false;
+        for (known) |n| ok = ok or std.mem.eql(u8, n, k);
+        if (!ok) return ip.raise(span, "module.help: unknown key `{s}`; the keys are name, summary, usage, details, example and kind", .{k});
+    }
+    const name = (try stringKey(ip, m, "name", span)) orelse return ip.raise(span, "module.help: `name` is needed", .{});
+    const summary = (try stringKey(ip, m, "summary", span)) orelse return ip.raise(span, "module.help: `summary` is needed (one line)", .{});
+    if (!validName(name)) return ip.raise(span, "module.help: `{s}` is not a name: letters, digits, _ and -, and at most one dot (journal.read)", .{name});
+    if (builtinName(name)) return ip.raise(span, "module.help: `{s}` is a built-in name; a module cannot describe it", .{name});
+    if (summary.len == 0 or std.mem.indexOfScalar(u8, summary, '\n') != null) return ip.raise(span, "module.help: `summary` is one line", .{});
+    var kind: data.Kind = .function;
+    if (try stringKey(ip, m, "kind", span)) |k| {
+        if (std.mem.eql(u8, k, "function")) {
+            kind = .function;
+        } else if (std.mem.eql(u8, k, "command")) {
+            kind = .command;
+        } else if (std.mem.eql(u8, k, "group")) {
+            kind = .group;
+        } else return ip.raise(span, "module.help: `kind` is \"function\", \"command\" or \"group\", not \"{s}\"", .{k});
+    }
+    const group = groupOf(name);
+    if (kind == .group and group != null) return ip.raise(span, "module.help: a group's name has no dot, not `{s}`", .{name});
+    if (kind == .command and group != null) return ip.raise(span, "module.help: a command is not in a group: `{s}`", .{name});
+    const home = if (kind == .group) name else group;
+    const entry: Entry = .{
+        .name = name,
+        .kind = kind,
+        .category = if (home) |g| mem.print("{s}{s}", .{ g, custom_suffix }) else custom_heading,
+        .usage = (try stringKey(ip, m, "usage", span)) orelse name,
+        .summary = summary,
+        .details = (try stringKey(ip, m, "details", span)) orelse "",
+        .example = (try stringKey(ip, m, "example", span)) orelse "",
+    };
+    // A group's page exists once something is in it, and comes before its members.
+    if (group) |g| if (customIndex(g) == null) {
+        custom.append(mem.gpa, .{ .name = mem.dupe(g), .kind = .group, .category = entry.category, .usage = mem.dupe(g), .summary = "Added by a module." }) catch @panic("out of memory");
+    };
+    if (customIndex(name)) |i| custom.items[i] = entry else custom.append(mem.gpa, entry) catch @panic("out of memory");
+    rebuild();
+    return .null_;
 }
 
 // ------------------------------------------------------------------- tests
@@ -1028,12 +1183,12 @@ test "every entry is in a category, every category has entries, and no category 
             return error.NoCategory;
         }
     }
-    for (data.categories, 0..) |c, i| {
+    for (categories, 0..) |c, i| {
         if (count(c) < 3) {
             std.debug.print("the category {s} has fewer than three entries\n", .{c.name});
             return error.SmallCategory;
         }
-        for (data.categories[0..i]) |other| try std.testing.expect(!std.ascii.eqlIgnoreCase(other.name, c.name));
+        for (categories[0..i]) |other| try std.testing.expect(!std.ascii.eqlIgnoreCase(other.name, c.name));
         for (entries) |e| {
             if (std.ascii.eqlIgnoreCase(e.name, c.name)) {
                 std.debug.print("the category {s} has the name of an entry\n", .{c.name});
@@ -1042,7 +1197,7 @@ test "every entry is in a category, every category has entries, and no category 
         }
         for (c.see) |name| try std.testing.expect(data.categoryIndex(name) != null);
     }
-    try std.testing.expect(data.categories.len >= 10 and data.categories.len <= 14);
+    try std.testing.expect(categories.len >= 10 and categories.len <= 14);
 }
 
 test "a category is found by name, dashes, case or a unique start" {
@@ -1060,7 +1215,7 @@ test "the overview groups the entries under the categories" {
     var o: Out = .empty;
     overview(&o);
     var last: usize = 0;
-    for (data.categories) |c| {
+    for (categories) |c| {
         const at = std.mem.indexOf(u8, o.items, mem.print("\n{s}\n  ", .{c.name})) orelse return error.NoHeading;
         try std.testing.expect(at >= last);
         last = at;

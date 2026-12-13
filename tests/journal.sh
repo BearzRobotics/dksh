@@ -1,5 +1,5 @@
 #!/bin/bash
-# The journal module (examples/journal) against the real journal, through libsystemd and ffi.
+# The journal module (modules/journal) against the real journal, through libsystemd and ffi.
 # Skipped where there is no systemd journal, no libsystemd or no dksh-ffi beside dksh.
 # Usage: journal.sh [path of dksh]
 cd "$(dirname "$0")/.." || exit 2

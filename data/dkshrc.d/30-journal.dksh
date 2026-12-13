@@ -1,0 +1,4 @@
+# The systemd journal: journal.read, journal.send, journal.available (help journal).
+# Cheap to load: libsystemd is opened at the first call. Rename this file to
+# 30-journal.dksh.disabled to leave it out; `jctl` needs it only through `import "journal"`.
+import "journal" as journal

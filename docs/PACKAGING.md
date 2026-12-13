@@ -10,7 +10,8 @@ tree) installs everything a package needs. A package of dksh holds:
 | `etc/skel/.config/dksh/` | `/etc/skel/.config/dksh/` | what a new account's home starts with: commented starter files |
 | `share/man/` | `/usr/share/man/` | the manual pages, see below |
 | `share/doc/dksh/` | `/usr/share/doc/dksh/` | the guides, the grammar, the README and the changelog |
-| `share/dksh/`, `share/vim/` | `/usr/share/` | the examples, the editor files |
+| `share/dksh/`, `share/vim/` | `/usr/share/` | the examples, the modules (`share/dksh/lib`), the editor files |
+| `bin/jctl` | `/usr/bin/` | the journal viewer (a script; Linux builds with `ffi` only, with `share/dksh/lib/journal.dksh` and the drop-in `etc/dksh/dkshrc.d/30-journal.dksh`) |
 
 Build with `-Dcpu=baseline` for a package that must run on any machine of the
 architecture.

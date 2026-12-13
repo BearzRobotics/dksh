@@ -1,0 +1,42 @@
+greet (function)
+
+    greet(name)
+
+Say hello.
+
+Prints a greeting.
+journal (group)
+
+Read the journal.
+
+  journal.read(n)
+      Entries as records.
+journal.read (function)
+
+    journal.read(n)
+
+Entries as records.
+other (group)
+
+Added by a module.
+
+  other.thing
+      A member of a group nobody described.
+Custom builtin             1  Functions and commands that modules and your startup files added to the shell.
+journal (cust. builtin)    2  Read the journal.
+other (cust. builtin)      2  Added by a module.
+greet (function)
+
+    greet
+
+Replaced.
+module.help: `len` is a built-in name; a module cannot describe it
+module.help: `json.x` is a built-in name; a module cannot describe it
+module.help: `a.b.c` is not a name: letters, digits, _ and -, and at most one dot (journal.read)
+module.help: `x y` is not a name: letters, digits, _ and -, and at most one dot (journal.read)
+module.help: `` is not a name: letters, digits, _ and -, and at most one dot (journal.read)
+module.help: `summary` is needed (one line)
+module.help: unknown key `color`; the keys are name, summary, usage, details, example and kind
+module.help: the argument must be a record such as {name: "x", summary: "..."}, got string
+module.help: a command is not in a group: `x.y`
+module.help: `kind` is "function", "command" or "group", not "thing"

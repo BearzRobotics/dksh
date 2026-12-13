@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # journal: read and write the systemd journal through libsystemd, with `ffi`.
 #
-#   import "./journal" as journal
+#   import "journal" as journal
 #   journal.read({n: 20, unit: "ssh.service", priority: "warning"})   # records, oldest first
 #   journal.send("backup finished", {priority: "info", fields: {JOB: "nightly"}})
 #
@@ -10,6 +10,9 @@
 # as a map of strings, including the ones above under their journal names.
 # Needs the dksh-ffi helper and libsystemd.so.0; `journal.available()` says whether both are there.
 # Linux with systemd only: the BSDs have no journal, and `journalctl |> ...` is the way there.
+#
+# This is a shipped module: it installs in share/dksh/lib, /etc/dksh/dkshrc.d/30-journal.dksh imports it for
+# every shell, and what follows tells `help` about it (help journal).
 
 const LOCAL_ONLY = 1
 const names = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"]
@@ -180,3 +183,13 @@ pub fn send(message, options = {}) {
 	if (rc < 0) { failed("send", rc) }
 	return null
 }
+
+module.help({name: "journal", kind: "group", summary: "Read and write the systemd journal, through libsystemd and ffi."})
+module.help({name: "journal.read", usage: "journal.read({n, unit, priority, match, since, grep})",
+	summary: "Journal entries as records, oldest first.",
+	details: "Options: n (how many, default 100: the last n), unit, priority (this one or more urgent: a name from emerg to debug, or 0 to 7), match ({FIELD: value or [values]}), since (seconds since the epoch: the first n entries from then on) and grep (a regex the message must match).\n\nA record is {time, priority, unit, identifier, pid, message, fields}: time is seconds since the epoch, priority a number 0 (emerg) to 7 (debug), and fields every field of the entry as a map of strings."})
+module.help({name: "journal.send", usage: "journal.send(message, {priority, fields})",
+	summary: "Write one entry to the journal.",
+	details: "Field names are capitals, digits and underscores, and do not start with an underscore. journald stores the entry a moment later, so a read right after may not see it."})
+module.help({name: "journal.available", usage: "journal.available()",
+	summary: "Whether libsystemd and the dksh-ffi helper can be opened."})

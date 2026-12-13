@@ -87,8 +87,8 @@
 (member_expression object: (identifier) @module.builtin
   (#any-of? @module.builtin
     "base64" "bytes" "cli" "csv" "debug" "envfile" "ffi" "file" "flow" "gfx" "hash" "ini" "json"
-    "list" "log" "math" "path" "plist" "std" "sys" "table" "term" "testing" "text" "time" "toml"
-    "tsv" "ui" "url" "xml" "yaml" "ziggy" "zsv"))
+    "list" "log" "math" "module" "path" "plist" "std" "sys" "table" "term" "testing" "text"
+    "time" "toml" "tsv" "ui" "url" "xml" "yaml" "ziggy" "zsv"))
 ; END groups
 
 ; ---- operators and punctuation

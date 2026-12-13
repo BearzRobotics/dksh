@@ -73,6 +73,36 @@ r = run("help cd files-and-paths")
 check("several names still show each", r.returncode == 0 and "cd (command)" in r.stdout and "Files and paths (category)" in r.stdout, r.stdout[:100])
 check("help help documents the categories", "help categories" in run("help help").stdout)
 
+# --- what a module registers with module.help
+reg = ('module.help({name: "greet", summary: "Say hello."})\n'
+       'module.help({name: "journal", kind: "group", summary: "Read the systemd journal."})\n'
+       'module.help({name: "journal.read", summary: "Entries as records.", usage: "journal.read(filter)"})\n')
+r = run(reg + "help")
+out = r.stdout.splitlines()
+check("a registered entry gets the heading Custom builtin, after the built-in ones", "Custom builtin" in out and out.index("Custom builtin") > out.index("Modules and tools"), out[-12:])
+check("... a group's members get the heading `journal (cust. builtin)`", "journal (cust. builtin)" in out and out.index("journal (cust. builtin)") > out.index("Custom builtin"), out[-12:])
+check("... both are at the very bottom", out.index("journal (cust. builtin)") > max(i for i, l in enumerate(out) if re.match(r"^[A-Z][a-z]+( [a-z]+)*$", l) and l not in ("Custom builtin",)), out[-12:])
+check("... with the summaries beside the names", re.search(r"^  greet +Say hello\.$", r.stdout, re.M) is not None and re.search(r"^  journal\.read +Entries as records\.$", r.stdout, re.M) is not None, r.stdout[-300:])
+r = run(reg + "help categories")
+check("help categories lists them with counts", re.search(r"^  Custom builtin +1  ", r.stdout, re.M) is not None and re.search(r"^  journal \(cust\. builtin\) +2  ", r.stdout, re.M) is not None, r.stdout[-300:])
+r = run(reg + "help greet journal journal.read")
+check("help NAME shows the registered entry, the group and a member", "greet (function)" in r.stdout and "journal (group)" in r.stdout and "journal.read(filter)" in r.stdout, r.stdout)
+r = run('fn greet(name) { print(name) }\n' + reg + "help greet")
+check("a registered entry wins over the text made from a function's signature", "Say hello." in r.stdout, r.stdout)
+r = run(reg + "help search journal")
+check("help search finds it", "journal.read" in r.stdout, r.stdout)
+for bad, why in (('{name: "len", summary: "x"}', "built-in name"), ('{name: "json.x", summary: "x"}', "built-in name"), ('{name: "a.b.c", summary: "x"}', "not a name"),
+                 ('{name: "x"}', "`summary` is needed"), ('{name: "x", summary: "x", color: 1}', "unknown key"), ('{name: "x", summary: "a\\nb"}', "one line"),
+                 ('{name: "x.y", kind: "command", summary: "x"}', "not in a group"), ('"x"', "must be a record")):
+    r = run("module.help(" + bad + ")")
+    check("module.help refuses " + bad, r.returncode != 0 and why in r.stderr, r.stderr)
+t = session()
+t.send(reg.replace("\n", "\r") + "help\r"); t.read(1.5)
+t.send("greet"); shown = t.read(1.0)
+check("the full-screen list narrows to the registered entry under its heading", "Custom builtin" in t.text() and "greet" in t.text(), t.text())
+t.send("\x1b"); t.send("\x1b"); t.read(0.5)
+t.close()
+
 # --- Tab
 def typed(t, keys):
     t.clear(); t.send(keys); t.read(1.0)

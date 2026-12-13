@@ -2,7 +2,7 @@
 # jctl: a small journal viewer written with journal.dksh.
 #   jctl                      the last 20 entries
 #   jctl -n 50 -u ssh.service -p warning -g 'refused'
-import "./journal" as journal
+import "journal" as journal
 
 var opts = {n: 20}
 for (var i = 0; i < len(args); i = i + 2) {

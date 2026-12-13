@@ -1,5 +1,5 @@
 # The journal module: write an entry, read it back by field and by text, and the refusals.
-import "../../examples/journal/journal" as journal
+import "../../modules/journal/journal" as journal
 
 var mark = "dksh-journal-test-${sys.pid()}"
 journal.send(mark, {priority: "notice", fields: {JOB: "nightly", COUNT: 3}})

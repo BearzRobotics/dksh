@@ -4187,6 +4187,25 @@ A path containing \fB/\fR is first relative to the importing file's directory.
 Otherwise, and for a bare name (\fBimport "utils" as u\fR), the search is
 \fB$XDG_DATA_HOME/dksh/lib\fR (default \fB~/.local/share/dksh/lib\fR),
 \fB/usr/local/share/dksh/lib\fR, then \fB/usr/share/dksh/lib\fR.
+.SS "Shipped modules, and help for your own"
+.PP
+A module that dksh ships is a \fB.dksh\fR file in \fBshare/dksh/lib\fR (\fB/usr/share/dksh/lib\fR), and a drop\-in in
+\fB/etc/dksh/dkshrc.d\fR imports it for every shell: the systemd journal is \fBjournal.read\fR there on Linux. You do the
+same for your own: put the file in \fB~/.local/share/dksh/lib\fR and \fBimport\fR it from your \fBdkshrc.dksh\fR. Group the
+functions as the module's alias (\fBjournal.read\fR), or leave them bare.
+.PP
+\fBmodule.help({name, summary, usage, details, example, kind})\fR tells \fBhelp\fR about what a module added, so that \fBhelp
+NAME\fR works and the name shows in the list. An entry with no group is listed under \fBCustom builtin\fR, at the bottom
+of the list; a name with a dot (\fBjournal.read\fR) belongs to the group before it and is listed under **journal (cust.
+builtin)**. \fBkind: "group"\fR gives the group its own line. A name that dksh has for itself cannot be registered; a
+second call with the same name replaces the first.
+.PP
+.RS 4
+.nf
+module.help({name: "journal", kind: "group", summary: "The systemd journal."})
+module.help({name: "journal.read", usage: "journal.read({n, unit})", summary: "Entries as records."})
+.fi
+.RE
 .SH "REGULAR EXPRESSIONS"
 .PP
 dksh uses regex\-zig <https://github.com/BearzRobotics/regex\-zig>. Each search

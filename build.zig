@@ -126,6 +126,13 @@ pub fn build(b: *std.Build) void {
     // for the C ABI of the machine even though dksh itself has none. `-Dffi=false`
     // leaves it, and the libffi source it fetches, out.
     const want_ffi = b.option(bool, "ffi", "Build the dksh-ffi helper (needs libffi, built from source)") orelse true;
+    // Shipped modules (modules/NAME): written in dksh, installed where `import` looks (share/dksh/lib),
+    // switched on for every shell by a drop-in in etc/dksh/dkshrc.d. The journal needs ffi, and systemd is Linux's.
+    if (want_ffi and target.result.os.tag == .linux) {
+        b.installFile("modules/journal/journal.dksh", "share/dksh/lib/journal.dksh");
+        b.installFile("data/dkshrc.d/30-journal.dksh", "etc/dksh/dkshrc.d/30-journal.dksh");
+        b.installBinFile("modules/journal/jctl.dksh", "jctl");
+    }
     if (want_ffi) {
         // dksh's own target has no C ABI; a build for this machine uses the
         // machine's (glibc or musl, dynamic), and a cross build asks for -Dtarget with one.

@@ -82,6 +82,7 @@ let s:modules = {
       \ 'yaml': ['parse', 'stringify', 'load', 'save'],
       \ 'xml': ['parse', 'stringify', 'load', 'save'],
       \ 'plist': ['parse', 'load'],
+      \ 'module': ['help'],
       \ 'ziggy': ['parse', 'stringify', 'load', 'save'],
       \ 'csv': ['parse', 'stringify', 'load', 'save'],
       \ 'tsv': ['parse', 'stringify', 'load', 'save'],
