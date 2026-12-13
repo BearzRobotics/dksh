@@ -81,7 +81,7 @@ New groups, and what moves into them. Old names go away and say where they went 
 |---|---|---|
 | `text` (new) | `split` `join` `trim` `slice` `repeat` `ord` `chr` `startsWith` `endsWith` `replace` `upper` `lower` `shellQuote` `chars` `width` `toAscii` `fromAscii` `isAscii` `isUtf8` `nonAscii` | `text.width` is the display width. `len` stays bare: it is the one word every collection answers. |
 | `list` (new) | `push` `pop` `insert` `remove` `indexOf` `collect` `keys` `values` | `indexOf` is for lists and text alike and lives here. `keys` and `values` could be a `map` group instead; `list` for both is simpler. |
-| `file` (new) | `readFile`→`file.read`, `writeFile`→`file.write`, `appendFile`→`file.append`, `readLines`→`file.lines`, `readStdin`→`file.stdin`, `testing.tempDir/tempFile`→`file.tempDir/tempFile` | "load/save" stay for structured data, "read/write" for raw text. |
+| `file` (new) | `readFile`→`file.read`, `writeFile`→`file.write`, `appendFile`→`file.append`, `readLines`→`file.lines`, `testing.tempDir/tempFile`→`file.tempDir/tempFile` | "load/save" stay for structured data, "read/write" for raw text. |
 | `path` | unchanged | `exists` `isFile` `isDir` `isLink` `glob` stay bare (Unix core); no second spelling in the group |
 | `sys`, `time` | unchanged | `cwd` `trap` `kill` `sleep` stay bare (Unix core) |
 | `debug` (new) | `breakpoint` `pipeStatus` `testing.gc` `testing.noLeak` `testing.gcStress` | what a person uses to find a fault |
