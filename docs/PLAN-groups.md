@@ -58,11 +58,16 @@ Bare functions, by what they do (65):
 
 ## The rule
 
-A function is bare only if it is one of three things:
+The point of the groups is to organize the standard library. A function is bare only if it is one of four things
+(the owner added the Unix core on 2026-12-12):
 
 - **a type or its conversion:** `int` `float` `str` `bool` `type` `isInstance`, the classes `Error`
   `CommandError` `FileError`, and `regex`;
 - **the language's own words:** `print` `printErr` `input` `len` `assert` `error` `exit`;
+- **the Unix core:** what a shell script already expects at top level, the dksh forms of the POSIX shell
+  builtins and of `test`: `exit` `trap` `kill` `sleep` `cwd` (`pwd`) `exists` `isFile` `isDir` `isLink` (`test -e -f -d -L`)
+  `glob` `readStdin` and `input` (`read`). Someone who knows `sh` finds them where `sh` has them, and they are
+  few and stable;
 - **a stage in `|>`** (those have their own namespace and stay as they are).
 
 Everything else is in a group named for what its argument is or what it acts on. Names that a script is
@@ -77,9 +82,8 @@ New groups, and what moves into them. Old names go away and say where they went 
 | `text` (new) | `split` `join` `trim` `slice` `repeat` `ord` `chr` `startsWith` `endsWith` `replace` `upper` `lower` `shellQuote` `chars` `width` `toAscii` `fromAscii` `isAscii` `isUtf8` `nonAscii` | `text.width` is the display width. `len` stays bare: it is the one word every collection answers. |
 | `list` (new) | `push` `pop` `insert` `remove` `indexOf` `collect` `keys` `values` | `indexOf` is for lists and text alike and lives here. `keys` and `values` could be a `map` group instead; `list` for both is simpler. |
 | `file` (new) | `readFile`→`file.read`, `writeFile`→`file.write`, `appendFile`→`file.append`, `readLines`→`file.lines`, `readStdin`→`file.stdin`, `testing.tempDir/tempFile`→`file.tempDir/tempFile` | "load/save" stay for structured data, "read/write" for raw text. |
-| `path` | `exists` `isFile` `isDir` `isLink` `glob` | the questions about a path |
-| `sys` | `cwd` `trap` `kill` | they act on the process; `exit` stays bare, as a language word |
-| `time` | `sleep` | |
+| `path` | `exists` `isFile` `isDir` `isLink` `glob` also as `path.exists`, `path.isFile`, ... | the bare names stay (Unix core); the group holds the same functions under the group's name, so `path` is complete and a script may use either. This is the one place two names are allowed, because `test -f` is how everybody writes it. To be decided: an alias, or only bare |
+| `sys` | `cwd` `trap` `kill` and `time.sleep` likewise | bare names stay (Unix core) |
 | `debug` (new) | `breakpoint` `pipeStatus` `testing.gc` `testing.noLeak` `testing.gcStress` | what a person uses to find a fault |
 | `flow` (new) | `retry` `waitFor` `timeout` | the three for scripts that run unattended (docs/language.md); the name is the weakest in this plan |
 | `testing` | keeps its assertions and `bench` `snapshot` `skip` `section` | |
@@ -89,14 +93,14 @@ Left as they are: the format groups, `base64`, `url`, `hash`, `bytes`, `math`, `
 `table`, `cli`. Of the groups that exist, `bytes` is the only one that mixes two ideas (binary data, and
 `formatSize` for a size in bytes); `formatSize` could move to `math`, but it reads well where it is.
 
-After the move 11 bare functions remain (`print` `printErr` `input` `type` `int` `float` `str` `bool` `isInstance`
-`len` `exit`, plus `assert` `error` `regex` and the three classes, which are names of types).
+After the move 26 bare functions remain: the Unix core (`exit` `trap` `kill` `sleep` `cwd` `exists` `isFile` `isDir` `isLink` `glob` `readStdin`
+`input`), the language words (`print` `printErr` `len` `assert` `error`), the conversions and types (`type` `int` `float` `str` `bool`
+`isInstance` `regex`) and the three classes.
 
 ## Decisions for the owner
 
-1. **How far:** the rule above, or keep the everyday few (`push`, `keys`, `values`, `split`, `join`, `trim`)
-   bare because shell scripts use them constantly? I recommend the rule: the point is that a name tells where
-   it lives.
+1. **How far:** decided: the rule above, with the Unix core staying bare. Open: whether the Unix core also gets group
+   aliases (the design rule is one way to do a thing, so I recommend not).
 2. **`text` or `str`** for the text group. `str(x)` is the conversion; `str.split` would put a function and a
    group on one name. I recommend `text`.
 3. **`list` for both lists and maps,** or `list` and `map`.
