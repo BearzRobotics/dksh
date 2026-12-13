@@ -194,6 +194,10 @@ pub fn build(b: *std.Build) void {
     // Every help entry is laid out to be read: short paragraphs, short list lines.
     const layout_tests = b.addSystemCommand(&.{"tests/help_layout.py"});
     layout_tests.addArtifactArg(exe);
+    // Every built-in function, called with awkward arguments: no crash, no hang, no message that is not text.
+    const edge_tests = b.addSystemCommand(&.{"tests/stdlib_edges.py"});
+    edge_tests.addArtifactArg(exe);
+    edge_tests.has_side_effects = true;
     // The manual pages say what the shell does: builtins, variables, options, keywords, escapes.
     const manpage_tests = b.addSystemCommand(&.{"tests/manpages.py"});
     manpage_tests.addArtifactArg(exe);
@@ -244,6 +248,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&debug_tests.step);
     spec_step.dependOn(&dap_tests.step);
     spec_step.dependOn(&layout_tests.step);
+    spec_step.dependOn(&edge_tests.step);
     spec_step.dependOn(&manpage_tests.step);
     spec_step.dependOn(&lsp_tests.step);
     spec_step.dependOn(&fmt_tests.step);

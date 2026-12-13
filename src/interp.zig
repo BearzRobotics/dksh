@@ -235,8 +235,26 @@ pub const Interp = struct {
         }
     }
 
+    /// An error message is text: a byte of an argument that is not UTF-8 is shown as `\xNN`.
+    pub fn printable(s: []const u8) []const u8 {
+        if (std.unicode.utf8ValidateSlice(s)) return s;
+        var out: std.ArrayList(u8) = .empty;
+        var i: usize = 0;
+        while (i < s.len) {
+            const n = std.unicode.utf8ByteSequenceLength(s[i]) catch 0;
+            if (n > 0 and i + n <= s.len and std.unicode.utf8ValidateSlice(s[i .. i + n])) {
+                out.appendSlice(mem.gpa, s[i .. i + n]) catch return s;
+                i += n;
+            } else {
+                out.print(mem.gpa, "\\x{X:0>2}", .{s[i]}) catch return s;
+                i += 1;
+            }
+        }
+        return out.items;
+    }
+
     pub fn raise(ip: *Interp, span: Span, comptime fmt: []const u8, args: anytype) Error {
-        ip.err = .{ .message = mem.print(fmt, args), .span = span, .stack = ip.stackNow() };
+        ip.err = .{ .message = printable(mem.print(fmt, args)), .span = span, .stack = ip.stackNow() };
         // "X needs Y, got Z" in any of its forms gets its code and conversion hint.
         if (hints.typeMismatch(ip.err.message)) |h| {
             ip.err.code = h.code;
@@ -308,13 +326,13 @@ pub const Interp = struct {
     pub fn raiseCommand(ip: *Interp, span: Span, status: i64, argv: []const []const u8, comptime fmt: []const u8, args: anytype) Error {
         // `argv` is often a temporary of the caller (`&.{name}`), gone when the caller returns; the error outlives it.
         const kept = mem.gpa.dupe([]const u8, argv) catch @panic("out of memory");
-        ip.err = .{ .message = mem.print(fmt, args), .status = status, .span = span, .stack = ip.stackNow(), .kind = .command, .argv = kept };
+        ip.err = .{ .message = printable(mem.print(fmt, args)), .status = status, .span = span, .stack = ip.stackNow(), .kind = .command, .argv = kept };
         return error.Raise;
     }
 
     /// A file could not be read, written or opened.
     pub fn raiseFile(ip: *Interp, span: Span, path: []const u8, comptime fmt: []const u8, args: anytype) Error {
-        ip.err = .{ .message = mem.print(fmt, args), .span = span, .stack = ip.stackNow(), .kind = .file, .path = path };
+        ip.err = .{ .message = printable(mem.print(fmt, args)), .span = span, .stack = ip.stackNow(), .kind = .file, .path = path };
         // The system's reason is in the message when there was one; then say what to do.
         if (std.mem.indexOf(u8, ip.err.message, sys.errnoText()) != null and sys.last_errno != .SUCCESS) {
             const m = ip.err.message;
