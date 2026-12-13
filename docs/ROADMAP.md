@@ -44,6 +44,12 @@ supports the target.
 
 ## 0.13.0: a stdlib to script in
 
+**Progress (branch `stdlib-0.13`, not pushed):** steps 1 to 3 are done and tested (the five groups, the moved
+members of `testing`, `dksh fmt --migrate`, the repository migrated with it), and the byte-order mark of step 6.
+Still to do: step 4 as a review of each function, step 5, the rest of step 6 (`complete_NAME` chaining needs a
+decision on what chaining means; fixed-slot objects), step 7 (grammars and Vim are regenerated and pass their
+tests; Neovim and Helix settings, `.editorconfig`), step 8.
+
 Goal, from the owner: a shell in which one can start scripting for real, because the standard library has stopped
 moving. The plan is `docs/PLAN-groups.md`. The full audit is the last step: the rework changes a lot of code, so an
 audit before it would be done twice.
