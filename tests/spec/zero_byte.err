@@ -1,1 +1,1 @@
-cd: ..\x00x: the name holds a zero byte
+cd: ..\x00x: the name holds a zero byte or bytes this file system does not accept

@@ -8,7 +8,7 @@ status 0, jobs 0, cmd 1, hist 1
 3 marker-ok
 /usr/share|share
 .../share
-.../share/zoneinfo
+.../share/man
 /|/
 sum=3 str=ab cmd=hi arr=[1, 2]
 hello world

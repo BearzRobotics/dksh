@@ -11,7 +11,7 @@ cd /usr/share
 print("${term.expandPrompt('\w|\W')}\n")
 env.PROMPT_DIRTRIM = "1"
 print("${term.expandPrompt('\w')}\n")
-cd /usr/share/zoneinfo
+cd /usr/share/man
 env.PROMPT_DIRTRIM = "2"
 print("${term.expandPrompt('\w')}\n")
 cd /

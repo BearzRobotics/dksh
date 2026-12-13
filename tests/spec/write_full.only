@@ -1,0 +1,1 @@
+linux freebsd netbsd -- needs the /dev/full device, which macOS and OpenBSD do not have

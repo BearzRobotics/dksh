@@ -1,5 +1,5 @@
 # cd -L / -P, CDPATH, --, pwd and cwd() with symbolic links
-const d = $(mktemp -d)
+const d = $(sh -c 'cd "$(mktemp -d)" && pwd -P')
 mkdir -p $d/real/sub $d/cp/proj $d/-dash
 ln -s $d/real $d/link
 ln -s sub $d/real/subl

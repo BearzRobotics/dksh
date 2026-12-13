@@ -1,0 +1,10 @@
+# Output that cannot be written is an error (/dev/full always refuses a write).
+for (path in ["/dev/full"]) {
+	try { writeFile(path, "x") } catch (e: FileError) { print("writeFile: ${e.message}\n") }
+	try { appendFile(path, "x") } catch (e: FileError) { print("appendFile: ${e.message}\n") }
+}
+var self = sys.exe()
+for (code in ["print(1)", "print(1, 2)", 'var a = [1]; $a |> map(x => x)']) {
+	var full = capture(sh -c '"$0" -c "$1" > /dev/full' $self $code)
+	print("${full.status} ${("cannot write to standard output" in full.err)}\n")
+}

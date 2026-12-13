@@ -1,0 +1,1 @@
+linux freebsd netbsd openbsd -- makes file names that are not valid UTF-8, which macOS file systems refuse

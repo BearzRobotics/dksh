@@ -36,7 +36,7 @@ pub fn errnoText() []const u8 {
         .ISDIR => "Is a directory",
         .EXIST => "File exists",
         .INVAL => "Invalid argument",
-        .ILSEQ => "the name holds a zero byte",
+        .ILSEQ => "the name holds a zero byte or bytes this file system does not accept",
         .NOEXEC => "Exec format error",
         .NOMEM => "Out of memory",
         .PIPE => "Broken pipe",
