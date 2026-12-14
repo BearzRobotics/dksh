@@ -61,7 +61,9 @@ for name in sorted(os.listdir(os.path.join(here, "interactive"))):
             continue
     t0 = time.time()
     try:
-        run = subprocess.run([sys.executable, path, dksh], capture_output=True, text=True, timeout=600)
+        # A suite that stops is made to say where (faulthandler writes every thread's stack after 540 s), before the 600 s end.
+        boot = "import faulthandler, runpy, sys; faulthandler.dump_traceback_later(540, exit=True); sys.argv = [sys.argv[1], sys.argv[2]]; runpy.run_path(sys.argv[0], run_name='__main__')"
+        run = subprocess.run([sys.executable, "-c", boot, path, dksh], capture_output=True, text=True, timeout=600)
         code, out = run.returncode, run.stdout + run.stderr
     except subprocess.TimeoutExpired as e:
         code, out = 1, "timed out after 600 seconds\n" + ((e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or ""))
@@ -96,7 +98,7 @@ for name in sorted(os.listdir(os.path.join(here, "interactive"))):
         if not bad:
             print(f"     exit status {code}")
             print("     " + lines[0][:200] if lines else "")
-            for l in lines[-12:]:
+            for l in lines[-30:]:
                 print("     " + l[:200])
         failed += 1
 print(f"interactive suites: {passed} passed, {failed} failed, {skipped} skipped on {system} ({time.time() - started:.0f}s)")
