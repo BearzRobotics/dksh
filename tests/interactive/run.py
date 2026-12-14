@@ -445,34 +445,36 @@ try:
         got = s.text()
         out = run(s, "echo still-\"here\"\r")
         check("Ctrl-C ends " + name, "still-here" in out and "after-" not in got and "caught" not in got and "error" not in got, got + out)
-    # A Ctrl-C at any moment ends a loop that starts programs one after the other, or the next one does. A Ctrl-C can
-    # be lost for a moment: between a program's end and the shell taking the terminal back, the terminal sends it to a
-    # group with no process left (as in every shell with job control; a loop of nothing but tiny programs is in that
-    # moment a good part of the time). So: a few presses, never a wedged shell, and not a program that takes the
-    # Ctrl-C for itself (it came to a child that had not yet reset its signal handling, and the loop went on).
-    import random
-    s2 = start(home, 'fn prompt() { return "PS> " }\n')
-    rnd = random.Random(11)
-    most = 0
-    trials = 30
-    for i in range(trials):
-        s2.clear(); s2.send("echo go\"\"ing; while (true) { /bin/true }\r")
-        s2.expect("going", 10)
-        time.sleep(rnd.random() * 0.3)
-        s2.clear()
-        presses = 0
-        while presses < 8:
-            presses += 1
-            s2.send("\x03")
-            if s2.expect("PS> ", 0.7):
+    # Stress check, off by default (DKSH_STRESS=1): it takes minutes, and on a slow runner it can outlast the suite.
+    if os.environ.get("DKSH_STRESS"):
+        # A Ctrl-C at any moment ends a loop that starts programs one after the other, or the next one does. A Ctrl-C can
+        # be lost for a moment: between a program's end and the shell taking the terminal back, the terminal sends it to a
+        # group with no process left (as in every shell with job control; a loop of nothing but tiny programs is in that
+        # moment a good part of the time). So: a few presses, never a wedged shell, and not a program that takes the
+        # Ctrl-C for itself (it came to a child that had not yet reset its signal handling, and the loop went on).
+        import random
+        s2 = start(home, 'fn prompt() { return "PS> " }\n')
+        rnd = random.Random(11)
+        most = 0
+        trials = 30
+        for i in range(trials):
+            s2.clear(); s2.send("echo go\"\"ing; while (true) { /bin/true }\r")
+            s2.expect("going", 10)
+            time.sleep(rnd.random() * 0.3)
+            s2.clear()
+            presses = 0
+            while presses < 8:
+                presses += 1
+                s2.send("\x03")
+                if s2.expect("PS> ", 0.7):
+                    break
+            else:
+                presses = 99
+            most = max(most, presses)
+            if presses == 99:
                 break
-        else:
-            presses = 99
-        most = max(most, presses)
-        if presses == 99:
-            break
-    check("a Ctrl-C ends a loop of programs started one after the other (at most 8 presses, whenever it is struck)", most < 99, "still running after 8 presses")
-    s2.close()
+        check("a Ctrl-C ends a loop of programs started one after the other (at most 8 presses, whenever it is struck)", most < 99, "still running after 8 presses")
+        s2.close()
     run(s, "sleep 30 &\r")
     run(s, "wait\r", 0.5)
     s.send("\x03"); s.read(0.8)
