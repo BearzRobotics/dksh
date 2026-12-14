@@ -5,7 +5,4 @@
 import "journal" as journal
 import "jctl" as jctlmod
 
-fn jctl(...argv) {
-	var rc = jctlmod.main(argv)
-	if (rc != 0) { command sh -c "exit ${rc}" }
-}
+fn jctl(...argv) { jctlmod.main(argv) }

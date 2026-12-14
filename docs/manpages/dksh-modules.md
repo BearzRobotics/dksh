@@ -68,10 +68,15 @@ system's job; a script of your own can call them.
     every interactive shell has the group NAME
 
 `import "NAME" as NAME` looks for NAME.dksh next to the importing file, then in
-`$XDG_DATA_HOME/dksh/lib`, then `/usr/local/share/dksh/lib`, then
-`/usr/share/dksh/lib`. A system that installs under another prefix puts the
-files under that prefix's `share/dksh/lib` and its `etc/dksh/dkshrc.d` (see
-dksh-config(5)).
+`$XDG_DATA_HOME/dksh/lib` (default `~/.local/share/dksh/lib`), then `dksh/lib`
+under each directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`),
+in that order; the first file found wins. A system that installs under another
+prefix puts the files under that prefix's `share/dksh/lib` and its
+`etc/dksh/dkshrc.d` (see dksh-config(5)), and either adds `PREFIX/share` to
+`XDG_DATA_DIRS` or lets dksh be built for it. To try the modules of a source tree
+without installing them, run `zig build` and set
+`XDG_DATA_DIRS=$PWD/zig-out/share`; an absolute path (`import "/path/to/file"`)
+also works. Relative entries in either variable are ignored.
 
 To leave a module out, rename its drop-in to end in `.disabled`
 (`45-registry.dksh.disabled`). A script does not need the drop-in: it writes
@@ -416,7 +421,12 @@ DWORD and so fits in place:
 # ENVIRONMENT
 
 XDG_DATA_HOME
-: Where `import` looks for modules first after the importing file's directory.
+: Where `import` looks for modules first after the importing file's directory:
+  `$XDG_DATA_HOME/dksh/lib`.
+
+XDG_DATA_DIRS
+: Colon-separated system directories; `import` looks in `dksh/lib` under each,
+  after the user's. Default `/usr/local/share:/usr/share`.
 
 # EXIT STATUS
 

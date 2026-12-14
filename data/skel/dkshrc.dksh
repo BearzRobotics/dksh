@@ -16,9 +16,9 @@
 # fn prompt() { return "\e[1;34m${path.short(cwd())}\e[0m $ " }
 
 # --- Shortcuts -------------------------------------------------------------
-# There are no aliases: a shortcut is a function. ...args is whatever you type
-# after the name, and @args passes it on. `command ls` runs the program itself.
-# fn lt(...rest) { command ls -ltr --color=auto @args }
+# There are no aliases: a shortcut is a function. ...rest is whatever you type
+# after the name, and @rest passes it on. `command ls` runs the program itself.
+# fn lt(...rest) { command ls -ltr --color=auto @rest }
 # fn mkcd(dir) { mkdir -p $dir; cd $dir }
 # fn up(n = 1) { for (var i = 0; i < n; i++) { cd .. } }
 # fn gs() { git status --short }

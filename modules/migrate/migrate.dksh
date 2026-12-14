@@ -185,6 +185,9 @@ pub fn show(report, settings = {}) {
 	var chosen = "only" in settings ? settings.only : report.proposals
 	print("# migrate: from ${short(report.file)}. Nothing was written and nothing was changed: read each line, then put the ones\n")
 	print("# you keep in the file its heading names (~/.config/dksh/profile.dksh or dkshrc.dksh). A new shell reads them.\n")
+	print("# A PATH line in profile.dksh reaches login shells only (a console, ssh, su -). A terminal window that starts\n")
+	print("# dksh without a login reads dkshrc.dksh only: put the line there too, with a check so a nested shell does not\n")
+	print("# add it twice (docs/shell.md, \"Where a PATH addition goes\").\n")
 	for (t in [{key: "profile", head: "profile.dksh (login shells: the environment)"}, {key: "dkshrc", head: "dkshrc.dksh (interactive shells: functions)"}]) {
 		var mine = []
 		for (p in chosen) { if (p.target == t.key) { list.push(mine, p) } }

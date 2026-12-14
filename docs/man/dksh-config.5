@@ -98,7 +98,7 @@ To color the output of \fBls\fR, define a function (dksh has no aliases):
 .PP
 .RS 4
 .nf
-fn ls(...rest) { command ls \-\-color=auto @args }
+fn ls(...rest) { command ls \-\-color=auto @rest }
 .fi
 .RE
 .SH "FAILURES AT THE PROMPT"

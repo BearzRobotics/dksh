@@ -76,10 +76,15 @@ every interactive shell has the group NAME
 .RE
 .PP
 \fBimport "NAME" as NAME\fR looks for NAME.dksh next to the importing file, then in
-\fB$XDG_DATA_HOME/dksh/lib\fR, then \fB/usr/local/share/dksh/lib\fR, then
-\fB/usr/share/dksh/lib\fR. A system that installs under another prefix puts the
-files under that prefix's \fBshare/dksh/lib\fR and its \fBetc/dksh/dkshrc.d\fR (see
-dksh\-config(5)).
+\fB$XDG_DATA_HOME/dksh/lib\fR (default \fB~/.local/share/dksh/lib\fR), then \fBdksh/lib\fR
+under each directory of \fB$XDG_DATA_DIRS\fR (default \fB/usr/local/share:/usr/share\fR),
+in that order; the first file found wins. A system that installs under another
+prefix puts the files under that prefix's \fBshare/dksh/lib\fR and its
+\fBetc/dksh/dkshrc.d\fR (see dksh\-config(5)), and either adds \fBPREFIX/share\fR to
+\fBXDG_DATA_DIRS\fR or lets dksh be built for it. To try the modules of a source tree
+without installing them, run \fBzig build\fR and set
+\fBXDG_DATA_DIRS=$PWD/zig\-out/share\fR; an absolute path (\fBimport "/path/to/file"\fR)
+also works. Relative entries in either variable are ignored.
 .PP
 To leave a module out, rename its drop\-in to end in \fB.disabled\fR
 (\fB45\-registry.dksh.disabled\fR). A script does not need the drop\-in: it writes
@@ -459,7 +464,12 @@ end of the name switches it off.
 .SH "ENVIRONMENT"
 .TP
 \fBXDG_DATA_HOME\fR
-Where \fBimport\fR looks for modules first after the importing file's directory.
+Where \fBimport\fR looks for modules first after the importing file's directory:
+\fB$XDG_DATA_HOME/dksh/lib\fR.
+.TP
+\fBXDG_DATA_DIRS\fR
+Colon\-separated system directories; \fBimport\fR looks in \fBdksh/lib\fR under each,
+after the user's. Default \fB/usr/local/share:/usr/share\fR.
 .SH "EXIT STATUS"
 .PP
 A module function that fails stops the script with the error shown, status 1,

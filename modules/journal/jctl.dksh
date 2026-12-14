@@ -1,6 +1,6 @@
 # jctl: a small journal viewer written with journal.dksh. `jctl --help` says everything.
 # Not a program in a bin directory: the drop-in 30-journal.dksh defines the shell function `jctl`, which calls
-# main(argv) here; main returns the exit status (0, 1 or 2, see the help).
+# main(argv) here. Its status is 0, or the status of the CommandError it raises (1 or 2, see the help).
 import "journal" as journal
 
 const HELP = "jctl - Show entries from the systemd journal.
@@ -52,9 +52,10 @@ DOCUMENTATION:
     man dksh-modules   the shipped modules (jctl is a shell function)
 "
 
+# A bad use ends jctl with status 2, a journal that cannot be read with status 1: the error carries the status
+# (error(CommandError(message, status)) is how a function ends with one), and what it says is the message.
 fn usageError(message) {
-	printErr("jctl: ${message}\nTry 'jctl --help'.\n")
-	return 2
+	error(CommandError("jctl: ${message}\nTry 'jctl --help'.", 2))
 }
 
 pub fn main(argv) {
@@ -67,18 +68,18 @@ pub fn main(argv) {
 			return 0
 		}
 		if (!(a in ["-n", "-u", "-p", "-g"])) {
-			return usageError(text.startsWith(a, "-") ? "unknown option ${a}" : "unexpected argument ${a} (jctl takes no operands)")
+			usageError(text.startsWith(a, "-") ? "unknown option ${a}" : "unexpected argument ${a} (jctl takes no operands)")
 		}
-		if (i + 1 >= len(argv)) { return usageError("option ${a} needs a value") }
+		if (i + 1 >= len(argv)) { usageError("option ${a} needs a value") }
 		var value = argv[i + 1]
 		if (a == "-n") {
-			if (regex("^[0-9]+$").match(value) == null) { return usageError("-n needs a whole number of 0 or more, not \"${value}\"") }
+			if (regex("^[0-9]+$").match(value) == null) { usageError("-n needs a whole number of 0 or more, not \"${value}\"") }
 			opts.n = int(value)
 		} else if (a == "-u") {
 			opts.unit = value
 		} else if (a == "-p") {
 			if (!(value in ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug", "0", "1", "2", "3", "4", "5", "6", "7"])) {
-				return usageError("-p needs emerg, alert, crit, err, warning, notice, info, debug or 0 to 7, not \"${value}\"")
+				usageError("-p needs emerg, alert, crit, err, warning, notice, info, debug or 0 to 7, not \"${value}\"")
 			}
 			opts.priority = regex("^[0-7]$").match(value) != null ? int(value) : value
 		} else {
@@ -86,7 +87,7 @@ pub fn main(argv) {
 		}
 		i = i + 2
 	}
-	if (!journal.available()) { printErr("jctl: libsystemd or dksh-ffi is not here\n"); return 1 }
+	if (!journal.available()) { error(CommandError("jctl: libsystemd or dksh-ffi is not here", 1)) }
 	for (e in journal.read(opts)) {
 		print("${time.format("%b %d %H:%M:%S", time.at(e.time))} ${e.identifier orelse "-"}: ${e.message}\n")
 	}

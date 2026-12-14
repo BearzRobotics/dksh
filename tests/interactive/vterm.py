@@ -173,6 +173,10 @@ class Terminal:
         env.setdefault("DKSH_SYSCONFDIR", "/nonexistent-dksh-sysconfdir")
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
+            # A job started with & from a script has SIGINT and SIGQUIT ignored, and exec keeps that: Ctrl-C would do
+            # nothing in the program under test, however the suite was started.
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            signal.signal(signal.SIGQUIT, signal.SIG_DFL)
             if cwd:
                 os.chdir(cwd)
             os.execve(argv[0], argv, env)

@@ -274,6 +274,9 @@ pub fn build(b: *std.Build) void {
     const migrate_tests = b.addSystemCommand(&.{"tests/migrate.py"});
     migrate_tests.addArtifactArg(exe);
     migrate_tests.has_side_effects = true; // reads files the build does not track
+    const wrappers_tests = b.addSystemCommand(&.{"tests/wrappers.py"});
+    wrappers_tests.addArtifactArg(exe);
+    wrappers_tests.has_side_effects = true;
     const jctl_tests = b.addSystemCommand(&.{"tests/jctl.py"});
     jctl_tests.addArtifactArg(exe);
     jctl_tests.has_side_effects = true;
@@ -342,6 +345,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&manpage_tests.step);
     spec_step.dependOn(&migrate_tests.step);
     spec_step.dependOn(&jctl_tests.step);
+    spec_step.dependOn(&wrappers_tests.step);
     spec_step.dependOn(&lsp_tests.step);
     spec_step.dependOn(&fmt_tests.step);
     spec_step.dependOn(&doc_tests.step);

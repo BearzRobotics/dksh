@@ -1502,7 +1502,7 @@ then an executable found in `PATH` (or the path given if it contains `/`).
 `command` skips the first step, so a function can wrap a command of its own
 name:
 
-    fn ls(...rest) { command ls --color=auto @args }
+    fn ls(...rest) { command ls --color=auto @rest }
 
 # ERRORS
 
@@ -1740,6 +1740,21 @@ Your own errors extend `Error`:
     }
 
 `error("message")` raises a plain `Error`; `error(obj)` raises your object.
+
+**Ending with a chosen status.** `return 3` gives the caller the value 3 and leaves
+the status alone, and `exit` ends the whole shell. To end a function or a script
+with a status, raise a `CommandError`: `CommandError(message, status = 1)` (`argv`
+is empty). If nothing catches it, the function stops there and its status is the
+one given; a script ends with it, and at the prompt the message is shown and
+`status` says what you gave. A script that exits with a documented status of its own
+(usage 2, no journal 1) does it this way.
+
+    fn needs(n) {
+    	if (n < 1) { error(CommandError("needs: n must be 1 or more", 2)) }
+    	return n
+    }
+    try { needs(0) } catch (e: CommandError) { print("${e.status} ${e.message}\n") }   # 2 needs: n must be 1 or more
+
 Raising the caught object again inside its `catch` keeps the place it first came
 from. An uncaught `CommandError` ends the script with its `status`.
 
@@ -2025,10 +2040,24 @@ an error.
 - A module cannot be changed from outside.
 - `import "x"` looks for the file `x`, then `x.dksh`, then `x/main.dksh`, so a
   library can be one file or a folder.
-- A path containing `/` is first relative to the importing file's directory.
-- Otherwise, and for a bare name (`import "utils" as u`), the search is
-  `$XDG_DATA_HOME/dksh/lib` (default `~/.local/share/dksh/lib`),
-  `/usr/local/share/dksh/lib`, then `/usr/share/dksh/lib`.
+- **Where `import` looks**, in this order, and the first file found wins:
+  1. A path that contains a `/` (`./helpers`, `lib/disks`, `../common/x`) is
+     looked up first **relative to the directory of the file that imports it**,
+     not the current directory, so a script finds its own files however it is
+     started. An absolute path (`/opt/tools/x`) is used as it is.
+  2. The user's library directory: `$XDG_DATA_HOME/dksh/lib` (default
+     `~/.local/share/dksh/lib`).
+  3. The system's: `dksh/lib` under each directory of `$XDG_DATA_DIRS` (default
+     `/usr/local/share:/usr/share`), in the order listed.
+- A **bare name** (`import "utils" as u`, no `/`) skips step 1: it is a library,
+  looked up only in the directories of steps 2 and 3. To import a file that sits
+  next to yours, write `import "./utils"`.
+- A relative entry in `XDG_DATA_HOME` or `XDG_DATA_DIRS` is ignored, as the XDG
+  rules say, so the current directory never becomes a library directory by accident.
+- When nothing is found the error (E0021, `help E0021`) lists the directories it
+  looked in. To try a source tree's modules without installing them, set
+  `XDG_DATA_DIRS` to the `share` directory of its build (`zig build` leaves it in
+  `zig-out/share`).
 
 ## Shipped modules, and help for your own
 

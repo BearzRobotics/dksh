@@ -2,7 +2,7 @@
 """modules/migrate: what a bash or zsh startup file becomes. Every conversion rule, every reason for leaving a
 line, that the file read is never changed and nothing is written, that `show` prints and `tui` marks lines
 through a pseudo-terminal. Usage: migrate.py [path of dksh]"""
-import json, os, re, subprocess, sys, tempfile, shutil, time
+import json, os, re, signal, subprocess, sys, tempfile, shutil, time
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
 MOD = os.path.join(root, "modules/migrate/migrate")
@@ -122,6 +122,7 @@ script = os.path.join(tmp, "tui.dksh")
 open(script, "w").write('import "%s" as migrate\nmigrate.tui("%s")\n' % (MOD, f))
 pid, fd = pty.fork()
 if pid == 0:
+    signal.signal(signal.SIGINT, signal.SIG_DFL); signal.signal(signal.SIGQUIT, signal.SIG_DFL)
     os.environ.update(env); os.environ["TERM"] = "xterm-256color"
     os.execv(DKSH, [DKSH, script])
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))

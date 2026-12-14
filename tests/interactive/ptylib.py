@@ -5,6 +5,10 @@ class Session:
     def __init__(self, argv, env=None, cwd=None, cols=100):
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
+            # A job started with & from a script has SIGINT and SIGQUIT ignored, and exec keeps that: Ctrl-C would do
+            # nothing in the program under test, however the suite was started.
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            signal.signal(signal.SIGQUIT, signal.SIG_DFL)
             if cwd:
                 os.chdir(cwd)
             e = dict(os.environ)

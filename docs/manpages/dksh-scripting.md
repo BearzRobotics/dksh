@@ -1131,7 +1131,7 @@ starts with `+` adds to the colors already set instead of replacing them:
 dksh has no aliases; a function does the same. The `dkshrc.dksh` that dksh
 installs already colors GNU `ls`. To do it yourself:
 
-    fn ls(...rest) { command ls --color=auto @args }
+    fn ls(...rest) { command ls --color=auto @rest }
 
 `command ls` runs the program itself, not your function. A function named `ls`
 also stops the table that a program with a description file shows at the

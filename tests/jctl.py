@@ -15,8 +15,8 @@ def check(name, ok, got=None):
         failed.append(name); print("FAIL", name, "" if got is None else repr(got)[:300])
 
 def jctl(*argv):
-    # status is the exit status of main, which the shell function turns into the command's status
-    code = 'import "%s" as jctl\nvar rc = jctl.main(%s)\nexit(rc)' % (MOD, json_list(argv))
+    # main ends with the status of the CommandError it raises, which is how the script ends
+    code = 'import "%s" as jctl\njctl.main(%s)' % (MOD, json_list(argv))
     return subprocess.run([DKSH, "-c", code], capture_output=True, text=True, timeout=60,
                           env=dict(os.environ, XDG_DATA_HOME=os.path.join(root, "zig-out/share")))
 def json_list(a): return "[" + ", ".join('"%s"' % x.replace("\\", "\\\\").replace('"', '\\"') for x in a) + "]"

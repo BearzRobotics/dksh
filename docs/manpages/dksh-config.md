@@ -90,7 +90,7 @@ starts with `+` changes or adds the named entries and keeps the others.
 
 To color the output of `ls`, define a function (dksh has no aliases):
 
-    fn ls(...rest) { command ls --color=auto @args }
+    fn ls(...rest) { command ls --color=auto @rest }
 
 # FAILURES AT THE PROMPT
 

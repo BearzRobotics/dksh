@@ -4,6 +4,7 @@
 const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
+const libdirs = @import("libdirs.zig");
 const sys = @import("sys.zig");
 const source = @import("source.zig");
 const parser = @import("parser.zig");
@@ -1382,12 +1383,18 @@ pub const Interp = struct {
     fn moduleSearchHint(ip: *Interp, path: []const u8, span: Span) []const u8 {
         const data_home: []const u8 = if (ip.env_map.get("XDG_DATA_HOME")) |d| (if (d == .str and d.str.len > 0) d.str else "") else "";
         const home: []const u8 = if (ip.env_map.get("HOME")) |h| (if (h == .str) h.str else "") else "";
-        const user_lib = if (data_home.len > 0) mem.print("{s}/dksh/lib", .{data_home}) else mem.print("{s}/.local/share/dksh/lib", .{home});
+        const data_dirs: []const u8 = if (ip.env_map.get("XDG_DATA_DIRS")) |d| (if (d == .str) d.str else "") else "";
         const here = std.fs.path.dirname(source.get(span.file).name) orelse ".";
         const base = if (std.mem.startsWith(u8, path, "./")) path[2..] else path;
         const next_to = if (std.mem.indexOfScalar(u8, path, '/') != null and !std.fs.path.isAbsolute(path)) mem.print("`{s}`, ", .{here}) else "";
         const names = if (std.mem.endsWith(u8, base, ".dksh")) mem.print("`{s}`", .{base}) else mem.print("`{s}.dksh` and `{s}/main.dksh`", .{ base, base });
-        return mem.print("looked for {s} in {s}`{s}`, `/usr/local/share/dksh/lib` and `/usr/share/dksh/lib`", .{ names, next_to, user_lib });
+        var where: std.ArrayList(u8) = .empty;
+        const dirs = libdirs.list(data_home, home, data_dirs);
+        for (dirs, 0..) |d, i| {
+            if (i > 0) where.appendSlice(mem.gpa, if (i + 1 == dirs.len) " and " else ", ") catch @panic("out of memory");
+            where.print(mem.gpa, "`{s}`", .{d}) catch @panic("out of memory");
+        }
+        return mem.print("looked for {s} in {s}{s}", .{ names, next_to, where.items });
     }
 
     fn iterHint(v: Value) []const u8 {
@@ -1475,8 +1482,8 @@ pub const Interp = struct {
         // Then the library directories: the user's, then the system's.
         const data_home: []const u8 = if (ip.env_map.get("XDG_DATA_HOME")) |d| (if (d == .str and d.str.len > 0) d.str else "") else "";
         const home: []const u8 = if (ip.env_map.get("HOME")) |d| (if (d == .str) d.str else "") else "";
-        const user_lib = if (data_home.len > 0) mem.print("{s}/dksh/lib", .{data_home}) else mem.print("{s}/.local/share/dksh/lib", .{home});
-        for ([_][]const u8{ user_lib, "/usr/local/share/dksh/lib", "/usr/share/dksh/lib" }) |dir| {
+        const data_dirs: []const u8 = if (ip.env_map.get("XDG_DATA_DIRS")) |d| (if (d == .str) d.str else "") else "";
+        for (libdirs.list(data_home, home, data_dirs)) |dir| {
             const cand = std.fs.path.join(mem.gpa, &.{ dir, path }) catch continue;
             if (moduleAt(cand)) |found| return found;
         }

@@ -13,6 +13,7 @@
 
 const std = @import("std");
 const mem = @import("mem.zig");
+const libdirs = @import("libdirs.zig");
 const sys = @import("sys.zig");
 const help = @import("helpdata.zig");
 const parser = @import("parser.zig");
@@ -919,7 +920,7 @@ fn addFiles(b: *Builder, word: []const u8, mode: FileMode) void {
 
 fn addLibraries(b: *Builder, base: []const u8) void {
     const home = envValue(b.in.environ, "HOME") orelse "";
-    const dirs = [_][]const u8{ mem.print("{s}/.config/dksh/lib", .{home}), "/usr/local/share/dksh/lib", "/usr/share/dksh/lib" };
+    const dirs = libdirs.list(envValue(b.in.environ, "XDG_DATA_HOME") orelse "", home, envValue(b.in.environ, "XDG_DATA_DIRS") orelse "");
     const range = b.in.offset - base.len;
     for (dirs) |dir| {
         const names = sys.listDir(mem.gpa, dir) catch continue;

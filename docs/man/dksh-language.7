@@ -3066,7 +3066,7 @@ name:
 .PP
 .RS 4
 .nf
-fn ls(...rest) { command ls \-\-color=auto @args }
+fn ls(...rest) { command ls \-\-color=auto @rest }
 .fi
 .RE
 .SH "ERRORS"
@@ -3772,6 +3772,25 @@ try {
 .RE
 .PP
 \fBerror("message")\fR raises a plain \fBError\fR; \fBerror(obj)\fR raises your object.
+.PP
+\fBEnding with a chosen status.\fR \fBreturn 3\fR gives the caller the value 3 and leaves
+the status alone, and \fBexit\fR ends the whole shell. To end a function or a script
+with a status, raise a \fBCommandError\fR: \fBCommandError(message, status = 1)\fR (\fBargv\fR
+is empty). If nothing catches it, the function stops there and its status is the
+one given; a script ends with it, and at the prompt the message is shown and
+\fBstatus\fR says what you gave. A script that exits with a documented status of its own
+(usage 2, no journal 1) does it this way.
+.PP
+.RS 4
+.nf
+fn needs(n) {
+	if (n < 1) { error(CommandError("needs: n must be 1 or more", 2)) }
+	return n
+}
+try { needs(0) } catch (e: CommandError) { print("${e.status} ${e.message}\en") }   # 2 needs: n must be 1 or more
+.fi
+.RE
+.PP
 Raising the caught object again inside its \fBcatch\fR keeps the place it first came
 from. An uncaught \fBCommandError\fR ends the script with its \fBstatus\fR.
 .PP
@@ -4182,11 +4201,27 @@ A module cannot be changed from outside.
 \fBimport "x"\fR looks for the file \fBx\fR, then \fBx.dksh\fR, then \fBx/main.dksh\fR, so a
 library can be one file or a folder.
 .IP \(bu 2
-A path containing \fB/\fR is first relative to the importing file's directory.
+\fBWhere \fBimport\fR looks\fR, in this order, and the first file found wins:
+1. A path that contains a \fB/\fR (\fB./helpers\fR, \fBlib/disks\fR, \fB../common/x\fR) is
+looked up first \fBrelative to the directory of the file that imports it\fR,
+not the current directory, so a script finds its own files however it is
+started. An absolute path (\fB/opt/tools/x\fR) is used as it is.
+2. The user's library directory: \fB$XDG_DATA_HOME/dksh/lib\fR (default
+\fB~/.local/share/dksh/lib\fR).
+3. The system's: \fBdksh/lib\fR under each directory of \fB$XDG_DATA_DIRS\fR (default
+\fB/usr/local/share:/usr/share\fR), in the order listed.
 .IP \(bu 2
-Otherwise, and for a bare name (\fBimport "utils" as u\fR), the search is
-\fB$XDG_DATA_HOME/dksh/lib\fR (default \fB~/.local/share/dksh/lib\fR),
-\fB/usr/local/share/dksh/lib\fR, then \fB/usr/share/dksh/lib\fR.
+A \fBbare name\fR (\fBimport "utils" as u\fR, no \fB/\fR) skips step 1: it is a library,
+looked up only in the directories of steps 2 and 3. To import a file that sits
+next to yours, write \fBimport "./utils"\fR.
+.IP \(bu 2
+A relative entry in \fBXDG_DATA_HOME\fR or \fBXDG_DATA_DIRS\fR is ignored, as the XDG
+rules say, so the current directory never becomes a library directory by accident.
+.IP \(bu 2
+When nothing is found the error (E0021, \fBhelp E0021\fR) lists the directories it
+looked in. To try a source tree's modules without installing them, set
+\fBXDG_DATA_DIRS\fR to the \fBshare\fR directory of its build (\fBzig build\fR leaves it in
+\fBzig\-out/share\fR).
 .SS "Shipped modules, and help for your own"
 .PP
 A module that dksh ships is a \fB.dksh\fR file in \fBshare/dksh/lib\fR (\fB/usr/share/dksh/lib\fR), and a drop\-in in

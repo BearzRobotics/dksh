@@ -142,6 +142,23 @@ not exist you get `cannot run /no/such/interp` and status 127.
 | `/etc/dksh/dkshrc.dksh` | interactive shells |
 | `$XDG_CONFIG_HOME/dksh/dkshrc.dksh` | interactive shells |
 
+**Where a PATH addition goes.** `profile.dksh` is read only by login shells, and
+`dkshrc.dksh` by every interactive shell. If you log in with dksh (a console,
+`ssh host`, `su -`), `profile.dksh` is the place, and it also reaches
+`ssh host command` and `su - user -c command`, which never read `dkshrc.dksh`. A
+terminal window on a desktop usually starts dksh without a login, and the desktop's
+own login did not read dksh's profile either; there the line goes in
+`dkshrc.dksh`, where a nested shell would add it again unless it checks:
+
+```dksh skip=interactive
+# ~/.config/dksh/dkshrc.dksh: add a tool's directory to PATH once
+const zvm = "${env.HOME}/.zvm/bin"
+if (path.type(zvm) == "dir" && !(zvm in text.split(env.PATH, ":"))) { env.PATH = "${env.PATH}:${zvm}" }
+```
+
+If both cases apply to you, put it in both files; the check makes the second a
+no-op. `migrate` (see `help migrate`) prints such lines from your bash files.
+
 `zig build` also writes starter versions of the two user files to
 `etc/skel/.config/dksh/`. Installed in `/etc/skel`, they are copied into the home
 of every account made afterwards (`useradd -m`, `adduser`). Everything in them
@@ -196,7 +213,7 @@ fn prompt() { return "${path.short(cwd())} > " }
 
 There are no aliases; functions do the same job and take arguments:
 `ll /etc`, `mkcd a/b/c`, `up 2`. What an alias such as `ls='ls --color=auto'`
-does is written `fn ls(...rest) { command ls --color=auto @args }`.
+does is written `fn ls(...rest) { command ls --color=auto @rest }`.
 
 A function named `ls` has one cost: a program with a description file shows a
 table when you type it bare, and a function in its place gives the program's own
@@ -2049,6 +2066,7 @@ so this table is mostly for reading ahead.
 | `if [ -f x ]; then ...; fi` | `if (isFile("x")) { ... }` |
 | `if [ "$a" = "b" ]` | `if (a == "b")` |
 | `[[ $s =~ ^a ]]` | `if (s =~ '^a') { ... }` |
+| `[[ $s == *abc* ]]` (does `s` contain `abc`) | `if ("abc" in s) { ... }`; there is no `text.contains` |
 | `x=$(cmd)` | `var x = $(cmd)` |
 | `mapfile -t a < <(cmd)` | `var a = @(cmd)` |
 | `cmd; echo $?` | `cmd` then `status` (a number), or `var rc = status(cmd)` |
@@ -2062,7 +2080,7 @@ so this table is mostly for reading ahead.
 | `f() { echo $1; }` | `fn f(a) { print(a) }` |
 | `trap 'rm $f' EXIT` | `trap("EXIT", fn(s) { rm -f $f })` |
 | `(cd /tmp; ls)` | `subshell { cd /tmp; ls }` |
-| `alias ll='ls -l'` | `fn ll(...args) { ls -l @args }` |
+| `alias ll='ls -l'` | `fn ll(...rest) { ls -l @rest }` |
 | `cat <<EOF ... EOF` | `cat <<< "..."` with a multi-line string |
 | `echo foo >&2` | `printErr("foo")` |
 | `a{1,2}.txt` | not supported; build the list: `["a1.txt", "a2.txt"]` |
@@ -2126,8 +2144,8 @@ Like fish, dksh never splits a variable on spaces, and has syntax highlighting a
 | `$argv` | `args` |
 | `$status` | `status` |
 | `function f; ...; end` | `fn f(a) { ... }` |
-| `alias ll 'ls -l'` | `fn ll(...args) { ls -l @args }` |
-| `abbr -a gco 'git checkout'` | `fn gco(...args) { git checkout @args }` |
+| `alias ll 'ls -l'` | `fn ll(...rest) { ls -l @rest }` |
+| `abbr -a gco 'git checkout'` | `fn gco(...rest) { git checkout @rest }` |
 | `if test -f x; ...; end` | `if (isFile("x")) { ... }` |
 | `cmd1; and cmd2` | `cmd1 && cmd2` |
 | `cmd1; or cmd2` | `cmd1 \|\| cmd2` |

@@ -9,6 +9,7 @@
 const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
+const libdirs = @import("libdirs.zig");
 const sys = @import("sys.zig");
 const json = @import("json.zig");
 const value = @import("value.zig");
@@ -491,8 +492,7 @@ fn findModule(dir: []const u8, path: []const u8) ?[]const u8 {
         if (moduleAt(near)) |found| return found;
     }
     const data_home = environValue("XDG_DATA_HOME");
-    const user_lib = if (data_home.len > 0) mem.print("{s}/dksh/lib", .{data_home}) else mem.print("{s}/.local/share/dksh/lib", .{environValue("HOME")});
-    for ([_][]const u8{ user_lib, "/usr/local/share/dksh/lib", "/usr/share/dksh/lib" }) |lib| {
+    for (libdirs.list(data_home, environValue("HOME"), environValue("XDG_DATA_DIRS"))) |lib| {
         const cand = std.fs.path.join(mem.gpa, &.{ lib, path }) catch continue;
         if (moduleAt(cand)) |found| return found;
     }
