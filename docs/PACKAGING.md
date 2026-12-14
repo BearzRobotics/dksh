@@ -16,8 +16,9 @@ tree) installs everything a package needs. A package of dksh holds:
 | `share/dksh/lib/winfiles.dksh` | `/usr/share/dksh/lib/` | plain Windows files (hosts, services, tasks, answer files), imported by the drop-in `etc/dksh/dkshrc.d/55-winfiles.dksh` (all systems) |
 | `share/dksh/lib/evtx.dksh` | `/usr/share/dksh/lib/` | the event log module, imported by the drop-in `etc/dksh/dkshrc.d/50-evtx.dksh` (all systems) |
 | `share/dksh/lib/registry.dksh` | `/usr/share/dksh/lib/` | the registry module, imported by the drop-in `etc/dksh/dkshrc.d/45-registry.dksh` (all systems) |
+| `share/dksh/lib/migrate.dksh` | `/usr/share/dksh/lib/` | the migration aid (prints dksh lines from a bash or zsh startup file for review; never writes), imported by the drop-in `etc/dksh/dkshrc.d/60-migrate.dksh` (all systems) |
 | `share/dksh/lib/disk.dksh` | `/usr/share/dksh/lib/` | the disk module, imported by the drop-in `etc/dksh/dkshrc.d/40-disk.dksh` (all systems) |
-| `bin/jctl` | `/usr/bin/` | the journal viewer (a script; Linux builds with `ffi` only, with `share/dksh/lib/journal.dksh` and the drop-in `etc/dksh/dkshrc.d/30-journal.dksh`) |
+| `share/dksh/lib/journal.dksh`, `share/dksh/lib/jctl.dksh` | `/usr/share/dksh/lib/` | the journal module and the `jctl` viewer (Linux builds with `ffi` only), loaded by the drop-in `etc/dksh/dkshrc.d/30-journal.dksh`, which defines the `jctl` function. Nothing of the module goes in `bin/` |
 
 Build with `-Dcpu=baseline` for a package that must run on any machine of the
 architecture.

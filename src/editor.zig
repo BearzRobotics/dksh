@@ -394,6 +394,25 @@ fn termWidth() usize {
     return 80;
 }
 
+/// Output that did not end in a new line (`curl https://api.ipify.org`, `printf x`) leaves the cursor
+/// in the middle of a row, and the prompt starts with a return and a clear to the end of the screen:
+/// it would wipe that output. As zsh does, mark it: a reverse `%` goes after the output, the spaces wrap the
+/// cursor to the next row, and the prompt is drawn there. When the cursor was in the first column the same
+/// bytes fill the row exactly, wait at the edge, and the return and the space blank it again: nothing shows.
+fn markUnfinishedLine() void {
+    if (!sys.isatty(1)) return;
+    const width = termWidth();
+    if (width < 2) return;
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(mem.gpa);
+    out.appendSlice(mem.gpa, terminfo.reverse()) catch return;
+    out.append(mem.gpa, '%') catch return;
+    out.appendSlice(mem.gpa, terminfo.reset()) catch return;
+    out.appendNTimes(mem.gpa, ' ', width - 1) catch return;
+    out.appendSlice(mem.gpa, "\r \r") catch return;
+    sys.write(1, out.items);
+}
+
 const Key = union(enum) {
     char: u21,
     ctrl: u8, // letter, lower case
@@ -1346,6 +1365,7 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
         pending_text = null;
         setBuffer(&st, t);
     }
+    markUnfinishedLine();
     refresh(&st);
 
     var pending: ?Key = null;

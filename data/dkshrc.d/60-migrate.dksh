@@ -1,0 +1,3 @@
+# migrate: dksh lines for what a bash or zsh startup file sets (help migrate). A migration aid: it only prints,
+# for you to review, and nothing runs until you call it. Rename this file to 60-migrate.dksh.disabled to leave it out.
+import "migrate" as migrate

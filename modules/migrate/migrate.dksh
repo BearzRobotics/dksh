@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# migrate: dksh lines for what a bash or zsh startup file sets, for you to read and keep. A migration aid, not
+# a second way to configure dksh: your settings stay in ~/.config/dksh/profile.dksh and dkshrc.dksh.
+#
+#   import "migrate" as migrate
+#   migrate.files()                              # the startup files of other shells that are in your home
+#   migrate.show(migrate.read("~/.bashrc"))     # the dksh lines, and what it could not convert
+#   migrate.tui()                                # pick the lines in a menu, then they are printed
+#
+# It reads one file and never follows `source`. It never writes a file and never changes PATH or any
+# variable: it only prints. Only lines it can convert without guessing become dksh lines (export, a
+# variable set that already is exported, alias, `. ~/.cargo/env`); every other line is listed with the reason.
+# A shipped module (share/dksh/lib/migrate.dksh); the help is registered below.
+
+const D = text.chr(36)
+const QUOTED_DOUBLE = regex('^"([^"\\]*)"\s*(?:#.*)?$')
+const QUOTED_SINGLE = regex("^'([^']*)'\\s*(?:#.*)?$")
+const BARE = regex('^([^\s"\x27\\;&|<>()`]*)\s*(?:#.*)?$')
+const EXPORT = regex('^(?:export\s+)?(?<name>[A-Za-z_][A-Za-z0-9_]*)=(?<value>.*)$')
+const ALIAS = regex('^alias\s+(?<name>[^\s=]+)=(?<value>.*)$')
+const CARGO = regex('^(?:\.|source)\s+["\x27]?(?:\$HOME|\$\{HOME\}|~)/\.cargo/env["\x27]?\s*(?:#.*)?$')
+const OPEN = regex('^(?:if|for|while|until|case|select)\b')
+const CLOSE = regex('^(?:fi|done|esac)\b')
+const FUNCTION = regex('^(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))\s*(?:\(\s*\))?\s*\{?\s*$')
+
+# What the other shells' files are called, in the order they are read.
+const NAMES = [".bash_profile", ".bash_login", ".profile", ".bashrc", ".bash_aliases", ".zshenv", ".zprofile", ".zshrc", ".zlogin"]
+
+# The text of a bash word as the inside of a dksh double-quoted string: $HOME and ~ become ${env.HOME},
+# any $NAME becomes ${env.NAME}. null when it cannot be done without guessing (command substitution,
+# backslashes, quotes inside, ${NAME:-x} and the like).
+fn word(raw) {
+	var v = text.trim(raw)
+	var inner = null
+	var single = false
+	var m = QUOTED_DOUBLE.match(v)
+	if (m != null) { inner = m[1] } else {
+		m = QUOTED_SINGLE.match(v)
+		if (m != null) { inner = m[1]; single = true } else {
+			m = BARE.match(v)
+			if (m != null && m[1] != "") { inner = m[1] }
+		}
+	}
+	if (inner == null) { return null }
+	if (("`" in inner) || ("\"" in inner) || ("\\" in inner)) { return null }
+	if (single) {
+		if ((D in inner)) { return null }
+		return inner
+	}
+	if ((D + "(" in inner)) { return null }
+	if (inner == "~" || text.startsWith(inner, "~/")) { inner = D + "{env.HOME}" + text.slice(inner, 1) }
+	inner = regex('\$\{([A-Za-z_][A-Za-z0-9_]*)\}').replace(inner, fn(g) { return D + "{env." + g[1] + "}" })
+	inner = regex('\$([A-Za-z_][A-Za-z0-9_]*)').replace(inner, fn(g) { return D + "{env." + g[1] + "}" })
+	if ((D in inner)) {
+		# anything left with a dollar before something that is not ours is ${...:-x}, $1, $@ ...
+		var rest = text.replace(inner, D + "{env.", "")
+		if ((D in rest)) { return null }
+	}
+	return inner
+}
+
+fn skip(report, n, source, why) {
+	list.push(report.skipped, {line: n, source: source, why: why})
+}
+
+fn propose(report, n, source, target, dksh, note) {
+	list.push(report.proposals, {line: n, source: source, target: target, dksh: dksh, note: note})
+}
+
+# Why a line that is not one of ours is left alone, in words that help.
+fn reasonFor(line) {
+	if (regex('^eval\b').test(line)) { return "runs code the other shell makes (a tool's init such as starship, zoxide or direnv); look for that tool's own init for dksh, or leave it out" }
+	if (regex('^(?:shopt|set|bind|stty|complete|compgen|compopt|setopt|unsetopt|bindkey|zstyle|autoload|compinit)\b').test(line)) { return "an option or key binding of the other shell; dksh has its own (dksh config)" }
+	if (regex('^(?:export\s+)?(?:PS1|PS2|PROMPT|RPROMPT|PROMPT_COMMAND)=').test(line)) { return "a prompt of the other shell; the dksh prompt is the function prompt() in dkshrc.dksh" }
+	if (regex('^(?:export\s+)?(?:HIST[A-Z]*|SAVEHIST)=').test(line)) { return "history settings of the other shell; dksh keeps its own history (dksh config)" }
+	if (regex('^(?:\.|source)\s').test(line)) { return "reads another file, which is not followed; run migrate on that file as well" }
+	if (regex('^\[\[?\s.*(?:&&|\|\|)').test(line) || (" && " in line) || (" || " in line)) { return "a command that runs only under a condition; write it as an if in dksh" }
+	if (regex('^(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=').test(line)) { return "a value that needs the other shell to work out (command substitution, quoting, a default such as NAME:-x); write it by hand" }
+	if (regex('^alias\s').test(line)) { return "an alias with a pipe, a variable, quoting or several commands; write it as a function: fn name(...rest) { ... }" }
+	return "not recognized as an export, an alias or a rustup line; left for you"
+}
+
+# The report for one startup file: {file, proposals: [{line, source, target, dksh, note}], skipped: [{line, source, why}]}.
+# target is "profile" (profile.dksh: the environment, read by login shells) or "dkshrc" (dkshrc.dksh: functions).
+pub fn read(source_file) {
+	var name = path.expand(source_file)
+	if (path.type(name) != "file") { error("migrate.read: ${source_file} is not a file") }
+	var report = {file: name, proposals: [], skipped: []}
+	var raw = text.split(file.read(name), "\n")
+	# a line ending in a backslash goes on in the next one
+	var lines = []
+	var numbers = []
+	var i = 0
+	while (i < len(raw)) {
+		var l = raw[i]
+		var first = i + 1
+		while (text.endsWith(l, "\\") && i + 1 < len(raw)) {
+			i = i + 1
+			l = text.slice(l, 0, len(l) - 1) + " " + text.trim(raw[i])
+		}
+		list.push(lines, l)
+		list.push(numbers, first)
+		i = i + 1
+	}
+	var stack = []   # "block" for if/for/while/case, "fn" for a function body
+	for (k in 0..len(lines)) {
+		var source = text.trim(lines[k])
+		var n = numbers[k]
+		if (source == "" || text.startsWith(source, "#")) { continue }
+		if (CLOSE.test(source)) { if (len(stack) > 0) { list.pop(stack) }; continue }
+		if (source == "}") { if (len(stack) > 0) { list.pop(stack) }; continue }
+		if (FUNCTION.test(source)) {
+			list.push(stack, "fn")
+			if (!text.endsWith(source, "{")) { list.pop(stack); skip(report, n, source, "a function; write it in dksh by hand (fn name() { ... })") }
+			else { skip(report, n, source, "a function; write it in dksh by hand (fn name() { ... })") }
+			continue
+		}
+		if (OPEN.test(source)) {
+			list.push(stack, "block")
+			skip(report, n, source, "a condition or loop; the lines inside it are listed below, without it")
+			continue
+		}
+		if (regex('^(?:then|do|else|elif|;;|in)\b').test(source) || source == "{") { continue }
+		if ("fn" in stack) { skip(report, n, source, "inside a function body"); continue }
+		var where = len(stack) > 0 ? "inside an if, loop or case in the original: the dksh line is not conditional, wrap it in an if yourself if it must be" : null
+		var m = CARGO.match(source)
+		if (m != null) {
+			propose(report, n, source, "profile", "env.PATH = \"${D}{env.HOME}/.cargo/bin:${D}{env.PATH}\"", "rustup: what ~/.cargo/env does; once per login, so it belongs in profile.dksh")
+			continue
+		}
+		m = ALIAS.match(source)
+		if (m != null) {
+			var cmd = word(m.value)
+			var ok = cmd != null && !(D in cmd) && regex('^[A-Za-z_][A-Za-z0-9_]*$').test(m.name) && regex('^[A-Za-z0-9_./=:, -]+$').test(cmd)
+			if (!ok) { skip(report, n, source, m.name != "" && !regex('^[A-Za-z_][A-Za-z0-9_]*$').test(m.name) ? "an alias name that is not a valid function name; write a function by hand" : reasonFor(source)); continue }
+			var words = text.split(text.trim(cmd), " ")
+			var body = words[0] == m.name ? "command ${cmd}" : cmd
+			propose(report, n, source, "dkshrc", "fn ${m.name}(...rest) { ${body} @rest }", where orelse "dksh has no aliases: a function takes its place")
+			continue
+		}
+		m = EXPORT.match(source)
+		if (m != null) {
+			if (regex('^(?:PS1|PS2|PROMPT|RPROMPT|PROMPT_COMMAND|HIST[A-Z]*|SAVEHIST)$').test(m.name)) { skip(report, n, source, reasonFor(source)); continue }
+			var exported = text.startsWith(source, "export ") || m.name in env
+			if (!exported) { skip(report, n, source, "a shell variable that is not exported; dksh has no variable of this kind to carry over (use var in a script, or export it)"); continue }
+			var v = word(m.value)
+			if (v == null) { skip(report, n, source, reasonFor(source)); continue }
+			var note = where
+			if (note == null) {
+				for (g in regex('\$\{?([A-Za-z_][A-Za-z0-9_]*)').matchAll(m.value)) {
+					if (!(g[1] in ["HOME", "PATH"])) { note = "the variables in it are read from the environment; check they are exported in dksh too" }
+				}
+			}
+			propose(report, n, source, "profile", "env.${m.name} = \"${v}\"", note)
+			continue
+		}
+		skip(report, n, source, reasonFor(source))
+	}
+	return report
+}
+
+# The startup files of bash and zsh that exist in your home, in the order the shells read them.
+pub fn files() {
+	var found = []
+	for (name in NAMES) {
+		var p = "${env.HOME}/${name}"
+		if (path.type(p) == "file") { list.push(found, p) }
+	}
+	return found
+}
+
+fn short(f) { return path.short(f) }
+
+# One proposal as the lines it prints.
+fn proposalLines(report, p) {
+	var out = ["# ${path.base(report.file)}:${p.line}  ${p.source}"]
+	if (p.note != null) { list.push(out, "# note: ${p.note}") }
+	list.push(out, p.dksh)
+	return out
+}
+
+# Print a report (or only some of its proposals: settings {only: [proposals]}): the dksh lines for each target file,
+# then what was not converted. Nothing is written anywhere.
+pub fn show(report, settings = {}) {
+	var chosen = "only" in settings ? settings.only : report.proposals
+	print("# migrate: from ${short(report.file)}. Nothing was written and nothing was changed: read each line, then put the ones\n")
+	print("# you keep in the file its heading names (~/.config/dksh/profile.dksh or dkshrc.dksh). A new shell reads them.\n")
+	for (t in [{key: "profile", head: "profile.dksh (login shells: the environment)"}, {key: "dkshrc", head: "dkshrc.dksh (interactive shells: functions)"}]) {
+		var mine = []
+		for (p in chosen) { if (p.target == t.key) { list.push(mine, p) } }
+		if (len(mine) == 0) { continue }
+		print("\n# ---- for ${t.head} ----\n")
+		for (p in mine) {
+			for (l in proposalLines(report, p)) { print(l + "\n") }
+		}
+	}
+	if (len(report.skipped) > 0 && settings.skipped != false) {
+		print("\n# ---- not converted: write these by hand or leave them out ----\n")
+		for (s in report.skipped) {
+			print("# ${path.base(report.file)}:${s.line}  ${s.source}\n#     ${s.why}\n")
+		}
+	}
+	return null
+}
+
+# A menu over the same report: Enter marks or unmarks a line, the last entry prints the marked ones.
+# Needs a terminal. It prints the lines when you leave it, like show; it writes no file.
+pub fn tui(source_file = null) {
+	if (!term.isTerminal()) { error("migrate.tui: needs a terminal; use migrate.show(migrate.read(file)) here") }
+	var target = source_file
+	if (target == null) {
+		var found = files()
+		if (len(found) == 0) { error("migrate.tui: no bash or zsh startup file in ${env.HOME}; give a path: migrate.tui(\"/path/file\")") }
+		var shown = []
+		for (f in found) { list.push(shown, short(f)) }
+		var which = ui.menu(shown, {title: "migrate: read which file? (nothing is changed)"})
+		if (which == null) { return null }
+		target = found[which]
+	}
+	var report = read(target)
+	if (len(report.proposals) == 0) {
+		ui.view("Nothing in ${short(target)} could be converted without guessing.\n\n" + text.join(skippedText(report), "\n"), {title: "migrate"})
+		return null
+	}
+	var marked = []
+	for (p in report.proposals) { list.push(marked, true) }
+	var at = 0
+	while (true) {
+		var items = []
+		for (i in 0..len(report.proposals)) {
+			var p = report.proposals[i]
+			list.push(items, "${marked[i] ? "[x]" : "[ ]"} ${p.line:-4} ${p.dksh}")
+		}
+		list.push(items, "show the lines that are marked")
+		list.push(items, "show what was not converted (${len(report.skipped)})")
+		list.push(items, "quit without printing")
+		var picked = ui.menu(items, {title: "${short(target)}: Enter marks or unmarks a line", selected: at})
+		if (picked == null || picked == len(report.proposals) + 2) { return null }
+		at = picked
+		if (picked == len(report.proposals) + 1) {
+			ui.view(text.join(skippedText(report), "\n"), {title: "not converted"})
+		} else if (picked == len(report.proposals)) {
+			var only = []
+			for (i in 0..len(report.proposals)) { if (marked[i]) { list.push(only, report.proposals[i]) } }
+			show(report, {only: only, skipped: false})
+			return null
+		} else {
+			marked[picked] = !marked[picked]
+		}
+	}
+}
+
+fn skippedText(report) {
+	var out = []
+	for (s in report.skipped) { list.push(out, "${path.base(report.file)}:${s.line}  ${s.source}\n      ${s.why}\n") }
+	return out
+}
+
+module.help({name: "migrate", kind: "group", summary: "Migration aid: dksh lines for what a bash or zsh startup file sets, printed for you to review."})
+module.help({name: "migrate.files", usage: "migrate.files()",
+	summary: "The bash and zsh startup files that exist in your home.",
+	details: "Looks for ~/.bash_profile, .bash_login, .profile, .bashrc, .bash_aliases, .zshenv, .zprofile, .zshrc and .zlogin and gives the paths of those that are files."})
+module.help({name: "migrate.read", usage: "migrate.read(file)",
+	summary: "Read one startup file; give what could be converted and what could not.",
+	details: "Gives {file, proposals, skipped}. A proposal is {line, source, target, dksh, note}: the dksh line, and \"profile\" or \"dkshrc\" for the file it belongs in. A skipped line is {line, source, why}. It converts exports (and an assignment to a variable that is already exported), simple aliases (as functions) and `. ~/.cargo/env`; it does not follow `source`, does not run anything and writes nothing."})
+module.help({name: "migrate.show", usage: "migrate.show(report, {only, skipped})",
+	summary: "Print the dksh lines of a report for review, then the lines that were not converted.",
+	details: "Prints to standard output, so `migrate.show(r)` can be put in a file with a redirect and edited. only: a list of the report's proposals to print instead of all of them. skipped: false leaves out the not-converted list. It changes no file and no variable."})
+module.help({name: "migrate.tui", usage: "migrate.tui(source_file = null)",
+	summary: "A menu to mark the lines you want, then print them.",
+	details: "Without a file it asks which startup file of migrate.files() to read. Enter marks or unmarks a line; the entries at the end print the marked lines, show what was not converted, or quit. It needs a terminal, writes no file and changes nothing: what it prints is for you to put in profile.dksh or dkshrc.dksh."})

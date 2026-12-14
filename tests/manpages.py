@@ -160,6 +160,7 @@ for word in ("graphics", "screen", "text", "DKSH_TERM_LEVEL", "help ui", "docs/u
 modules_page = read("docs/manpages/dksh-modules.md")
 for src in sorted(glob.glob(os.path.join(ROOT, "modules/*/*.dksh"))):
     mod = os.path.basename(os.path.dirname(src))
+    if os.path.basename(src) != mod + ".dksh": continue   # a script beside the module (jctl.dksh) is not the module
     check(f"dksh-modules(7) has a section for {mod}", f"`{mod}`" in modules_page or f": {mod}" in modules_page or mod + "." in modules_page, mod)
     for fn in re.findall(r"^pub fn (\w+)\(", read(os.path.relpath(src, ROOT)), re.M):
         check(f"dksh-modules(7) documents {mod}.{fn}", f"{mod}.{fn}" in modules_page, f"{mod}.{fn}")

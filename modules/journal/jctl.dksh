@@ -1,15 +1,94 @@
-#!/usr/bin/dksh
-# jctl: a small journal viewer written with journal.dksh.
-#   jctl                      the last 20 entries
-#   jctl -n 50 -u ssh.service -p warning -g 'refused'
+# jctl: a small journal viewer written with journal.dksh. `jctl --help` says everything.
+# Not a program in a bin directory: the drop-in 30-journal.dksh defines the shell function `jctl`, which calls
+# main(argv) here; main returns the exit status (0, 1 or 2, see the help).
 import "journal" as journal
 
-var opts = {n: 20}
-for (var i = 0; i < len(args); i = i + 2) {
-	var value = i + 1 < len(args) ? args[i + 1] : ""
-	if (args[i] == "-n") { opts.n = int(value) } else if (args[i] == "-u") { opts.unit = value } else if (args[i] == "-p") { opts.priority = value } else if (args[i] == "-g") { opts.grep = value } else { printErr("usage: jctl [-n N] [-u UNIT] [-p PRIORITY] [-g REGEX]\n"); exit(2) }
+const HELP = "jctl - Show entries from the systemd journal.
+
+USAGE:
+    jctl [OPTIONS]
+    jctl -h | --help
+
+DESCRIPTION:
+    Prints the newest journal entries, oldest first, one per line:
+        MON DD HH:MM:SS IDENTIFIER: MESSAGE
+    The time is local time; IDENTIFIER is the syslog identifier of the program
+    that wrote the entry (\"-\" when it has none). Options narrow the entries;
+    all of them given together must match. Reads the local journal only, and
+    needs Linux with systemd, libsystemd.so.0 and the dksh-ffi helper.
+
+OPTIONS:
+    -n N         How many entries to show: the newest N that match.
+                 N is a whole number, 0 or more. Default: 20
+    -u UNIT      Only entries of this systemd unit, the full name with its
+                 suffix (ssh.service, not ssh).
+    -p PRIORITY  Only entries of this priority or more urgent. A name or a
+                 number: emerg 0, alert 1, crit 2, err 3, warning 4,
+                 notice 5, info 6, debug 7.
+    -g REGEX     Only entries whose message matches this regular expression
+                 (dksh regex syntax; matched anywhere in the message, and
+                 case sensitive).
+    -h, --help   Show this help on standard output and exit.
+
+    Each option that takes a value is given once, as its own word
+    (-n 50, not -n50), and the value may start with a dash. A repeated
+    option replaces the earlier one. There are no operands.
+
+EXIT STATUS:
+    0   success, including when no entry matches (nothing is printed)
+    1   the journal cannot be read: libsystemd or dksh-ffi is missing, or
+        the read failed
+    2   invalid usage; the reason is on standard error
+
+EXAMPLES:
+    Last 20 entries:           jctl
+    Last 100:                  jctl -n 100
+    One service, warnings up:  jctl -u ssh.service -p warning
+    Search the messages:       jctl -n 200 -g 'refused|denied'
+    Use in a pipeline:         jctl -n 1000 -p err | grep -c sshd
+
+DOCUMENTATION:
+    help journal    the journal module this is built on (in dksh)
+    man dksh-modules   the shipped modules (jctl is a shell function)
+"
+
+fn usageError(message) {
+	printErr("jctl: ${message}\nTry 'jctl --help'.\n")
+	return 2
 }
-if (!journal.available()) { printErr("jctl: libsystemd or dksh-ffi is not here\n"); exit(1) }
-for (e in journal.read(opts)) {
-	print("${time.format("%b %d %H:%M:%S", time.at(e.time))} ${e.identifier orelse "-"}: ${e.message}\n")
+
+pub fn main(argv) {
+	var opts = {n: 20}
+	var i = 0
+	while (i < len(argv)) {
+		var a = argv[i]
+		if (a == "-h" || a == "--help") {
+			print(HELP)
+			return 0
+		}
+		if (!(a in ["-n", "-u", "-p", "-g"])) {
+			return usageError(text.startsWith(a, "-") ? "unknown option ${a}" : "unexpected argument ${a} (jctl takes no operands)")
+		}
+		if (i + 1 >= len(argv)) { return usageError("option ${a} needs a value") }
+		var value = argv[i + 1]
+		if (a == "-n") {
+			if (regex("^[0-9]+$").match(value) == null) { return usageError("-n needs a whole number of 0 or more, not \"${value}\"") }
+			opts.n = int(value)
+		} else if (a == "-u") {
+			opts.unit = value
+		} else if (a == "-p") {
+			if (!(value in ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug", "0", "1", "2", "3", "4", "5", "6", "7"])) {
+				return usageError("-p needs emerg, alert, crit, err, warning, notice, info, debug or 0 to 7, not \"${value}\"")
+			}
+			opts.priority = regex("^[0-7]$").match(value) != null ? int(value) : value
+		} else {
+			opts.grep = value
+		}
+		i = i + 2
+	}
+	if (!journal.available()) { printErr("jctl: libsystemd or dksh-ffi is not here\n"); return 1 }
+	for (e in journal.read(opts)) {
+		print("${time.format("%b %d %H:%M:%S", time.at(e.time))} ${e.identifier orelse "-"}: ${e.message}\n")
+	}
+	return 0
 }

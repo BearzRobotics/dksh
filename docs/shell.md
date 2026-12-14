@@ -413,6 +413,14 @@ fn preexec(cmd) { print("\e]0;${cmd}\e\\") }
 If no `PS1` or `prompt` is defined, the default is `user@host dir > `
 (`#` instead of `>` for root).
 
+**Output without a final new line.** A command such as `curl https://api.ipify.org` or
+`printf x` can leave the cursor in the middle of a row. The prompt would then start
+on top of that text, so dksh does what zsh does: it writes a reverse-video `%` after
+the output and draws the prompt on the next row, and the output stays readable
+(`162.246.113.4%`). After output that ended in a new line, and after a command with no
+output, nothing extra appears. This needs a terminal that wraps long lines at the last
+column, which all current ones do.
+
 ## Editing keys
 
 | Keys | Action |

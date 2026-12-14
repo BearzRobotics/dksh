@@ -1,4 +1,11 @@
-# The systemd journal: journal.read, journal.send, journal.available (help journal).
-# Cheap to load: libsystemd is opened at the first call. Rename this file to
-# 30-journal.dksh.disabled to leave it out; `jctl` needs it only through `import "journal"`.
+# The systemd journal: journal.read, journal.send, journal.available (help journal), and the `jctl`
+# viewer (jctl --help). jctl is a function defined here, not a program in a bin directory; its code is
+# share/dksh/lib/jctl.dksh. Cheap to load: libsystemd is opened at the first call. Rename this file to
+# 30-journal.dksh.disabled to leave both out.
 import "journal" as journal
+import "jctl" as jctlmod
+
+fn jctl(...argv) {
+	var rc = jctlmod.main(argv)
+	if (rc != 0) { command sh -c "exit ${rc}" }
+}

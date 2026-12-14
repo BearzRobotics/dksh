@@ -144,12 +144,14 @@ pub fn build(b: *std.Build) void {
     b.installFile("data/dkshrc.d/50-evtx.dksh", "etc/dksh/dkshrc.d/50-evtx.dksh");
     b.installFile("modules/registry/registry.dksh", "share/dksh/lib/registry.dksh");
     b.installFile("data/dkshrc.d/45-registry.dksh", "etc/dksh/dkshrc.d/45-registry.dksh");
+    b.installFile("modules/migrate/migrate.dksh", "share/dksh/lib/migrate.dksh");
+    b.installFile("data/dkshrc.d/60-migrate.dksh", "etc/dksh/dkshrc.d/60-migrate.dksh");
     b.installFile("modules/disk/disk.dksh", "share/dksh/lib/disk.dksh");
     b.installFile("data/dkshrc.d/40-disk.dksh", "etc/dksh/dkshrc.d/40-disk.dksh");
     if (want_ffi and target.result.os.tag == .linux) {
         b.installFile("modules/journal/journal.dksh", "share/dksh/lib/journal.dksh");
         b.installFile("data/dkshrc.d/30-journal.dksh", "etc/dksh/dkshrc.d/30-journal.dksh");
-        b.installBinFile("modules/journal/jctl.dksh", "jctl");
+        b.installFile("modules/journal/jctl.dksh", "share/dksh/lib/jctl.dksh");
     }
     if (want_ffi) {
         // dksh's own target has no C ABI; a build for this machine uses the
@@ -269,6 +271,12 @@ pub fn build(b: *std.Build) void {
     fuzz_servers.addArtifactArg(exe);
     fuzz_servers.has_side_effects = true;
     // The manual pages say what the shell does: builtins, variables, options, keywords, escapes.
+    const migrate_tests = b.addSystemCommand(&.{"tests/migrate.py"});
+    migrate_tests.addArtifactArg(exe);
+    migrate_tests.has_side_effects = true; // reads files the build does not track
+    const jctl_tests = b.addSystemCommand(&.{"tests/jctl.py"});
+    jctl_tests.addArtifactArg(exe);
+    jctl_tests.has_side_effects = true;
     const manpage_tests = b.addSystemCommand(&.{"tests/manpages.py"});
     manpage_tests.addArtifactArg(exe);
     manpage_tests.has_side_effects = true; // reads files the build does not track
@@ -332,6 +340,8 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&fuzz_parser.step);
     spec_step.dependOn(&fuzz_servers.step);
     spec_step.dependOn(&manpage_tests.step);
+    spec_step.dependOn(&migrate_tests.step);
+    spec_step.dependOn(&jctl_tests.step);
     spec_step.dependOn(&lsp_tests.step);
     spec_step.dependOn(&fmt_tests.step);
     spec_step.dependOn(&doc_tests.step);

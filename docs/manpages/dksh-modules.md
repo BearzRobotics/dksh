@@ -1,7 +1,7 @@
 # NAME
 
 dksh-modules - the shipped modules: the systemd journal, disk layout, Windows
-registry hives, event logs and plain files
+registry hives, event logs and plain files, and the bash/zsh migration aid
 
 # SYNOPSIS
 
@@ -27,6 +27,10 @@ registry hives, event logs and plain files
     import "winfiles" as winfiles
     winfiles.hosts(path)   winfiles.services(path)   winfiles.task(path)
     winfiles.unattend(path, {secrets})
+
+    import "migrate" as migrate
+    migrate.files()   migrate.read(file)   migrate.show(report, {only, skipped})
+    migrate.tui(file)
 
 # DESCRIPTION
 
@@ -54,10 +58,11 @@ system's job; a script of your own can call them.
 # HOW A MODULE IS FOUND AND SWITCHED ON
 
     /usr/share/dksh/lib/            modules (the files)
-        journal.dksh  disk.dksh  registry.dksh  evtx.dksh  winfiles.dksh
+        journal.dksh  jctl.dksh  disk.dksh  registry.dksh  evtx.dksh  winfiles.dksh
+        migrate.dksh
     /etc/dksh/dkshrc.d/             drop-ins, read by the interactive shell
         30-journal.dksh  40-disk.dksh  45-registry.dksh
-        50-evtx.dksh     55-winfiles.dksh
+        50-evtx.dksh     55-winfiles.dksh  60-migrate.dksh
                 |
                 v   each drop-in is the one line:  import "NAME" as NAME
     every interactive shell has the group NAME
@@ -316,6 +321,52 @@ maps. An answer file can hold passwords: `winfiles.unattend` replaces them with
 accounts have one (`has_password`) either way. The product key is shown. A file
 of the wrong kind is refused with an error that names it
 (`winfiles.task: FILE is not a scheduled task (the root element is ...)`).
+
+# BASH AND ZSH STARTUP FILES: migrate
+
+A migration aid for someone coming from bash or zsh: it reads one startup file
+and prints the dksh lines for what it sets, so the lines can be reviewed and
+kept by hand. It is not a way to configure dksh: the settings stay in
+`~/.config/dksh/profile.dksh` and `dkshrc.dksh`. It never writes a file, never
+changes PATH or any variable, never runs anything from the file, and does not
+follow `source`. A line becomes a dksh line only when it can be converted
+without guessing; every other line is listed with the reason.
+
+    migrate.files()          paths of the bash and zsh startup files in your home
+                             (.bash_profile .bash_login .profile .bashrc
+                             .bash_aliases .zshenv .zprofile .zshrc .zlogin)
+    migrate.read(file)       {file, proposals, skipped}
+    migrate.show(report, {only, skipped})
+                             print the lines for review (standard output)
+    migrate.tui(file)        a menu: Enter marks or unmarks a line, then the
+                             marked lines are printed; needs a terminal
+
+A proposal is `{line, source, target, dksh, note}`: `target` is `"profile"`
+(`profile.dksh`, read by login shells: the environment) or `"dkshrc"`
+(`dkshrc.dksh`, read by interactive shells: functions). A skipped line is
+`{line, source, why}`.
+
+What is converted:
+
+    export NAME=value          env.NAME = "value"
+    NAME=value                 the same, only when NAME is already in the environment
+    export PATH="$PATH:~/x"    env.PATH = "${env.PATH}:${env.HOME}/x"
+    alias ll='ls -l'           fn ll(...rest) { ls -l @rest }
+    . "$HOME/.cargo/env"       env.PATH = "${env.HOME}/.cargo/bin:${env.PATH}"
+
+`$HOME`, `~` and `$NAME` in a value become `${env.HOME}`, `${env.NAME}`. A line
+inside an `if`, loop or `case` is converted without its condition and says so
+in its note. Not converted, and listed with a reason: command substitution,
+`${NAME:-x}`, backslashes and quotes inside a value, aliases with pipes,
+variables or several commands, functions, `eval`, `source`, `shopt`/`set`/`bind`
+and similar options, prompts and history variables, shell variables that are
+not exported, and conditional commands (`cmd && cmd`). Files of fish are not
+read.
+
+    $ dksh -c 'migrate.show(migrate.read("~/.bashrc"))' > review.dksh
+
+`migrate.show` writes standard output, so the lines can go to a file by
+redirection and be edited before anything is copied to the real files.
 
 # EXAMPLES
 
