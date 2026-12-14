@@ -144,6 +144,10 @@ pub fn childSetup(pgid: sys.pid_t, interactive: bool, front: bool) void {
     // SIGTTOU is still ignored here, as it must be.
     if (front) giveTerminal(if (pgid == 0) sys.getpid() else pgid);
     for ([_]linux.SIG{ .INT, .QUIT, .TSTP, .TTIN, .TTOU }) |s| setSignal(s, .dfl);
+    // The terminal may have sent Ctrl-C to this group (it is the foreground one) while the child still had the
+    // shell's handler, which only notes it: the program would then run on, and the shell, which is not in the
+    // group, never hears of it (a loop of programs went on for seconds). The Ctrl-C is the program's: take it now.
+    if (front and signals.interruptPending()) _ = linux.kill(sys.getpid(), .INT);
 }
 
 /// In the parent right after fork (the child does the same, so whoever runs first wins).
