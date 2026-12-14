@@ -1992,6 +1992,14 @@ here-documents, `eval`, aliases, brace expansion,
 process substitution (`<(cmd)`), `>&2`-style descriptor duplication other than
 `2>&1`.
 
+**Tables at the prompt.** `ls`, `df`, `du` and other programs that have a
+description file print a table at the prompt, not the text you are used to. For
+the program's own text, run `command ls` or put it in a pipe (`ls | cat`). To
+turn the tables off, run `dksh config set tables off` (kept for every shell),
+write `env.DKSH_TABLES = "off"` (this shell only), or start dksh with
+`DKSH_TABLES=off` in its environment; `on` turns them back on. Records for `|>`
+do not depend on it (`help tables`).
+
 ## Coming from zsh
 
 Most of what zsh and bash share is in [Coming from bash](#coming-from-bash). What is particular to zsh:
@@ -2013,6 +2021,14 @@ Most of what zsh and bash share is in [Coming from bash](#coming-from-bash). Wha
 | `syntax highlighting and autosuggestions plugins` | `built in` |
 
 A variable is never word-split, as in zsh. A pattern such as `*.txt` is expanded only where you write `glob("*.txt")` or give it to a command that globs.
+
+**Tables at the prompt.** `ls`, `df`, `du` and other programs that have a
+description file print a table at the prompt, not the text you are used to. For
+the program's own text, run `command ls` or put it in a pipe (`ls | cat`). To
+turn the tables off, run `dksh config set tables off` (kept for every shell),
+write `env.DKSH_TABLES = "off"` (this shell only), or start dksh with
+`DKSH_TABLES=off` in its environment; `on` turns them back on. Records for `|>`
+do not depend on it (`help tables`).
 
 ## Coming from fish
 
@@ -2042,6 +2058,14 @@ Like fish, dksh never splits a variable on spaces, and has syntax highlighting a
 | `fish_prompt` | `fn prompt()` |
 
 The syntax is not fish's: an expression is in parentheses and blocks use braces, not `end`.
+
+**Tables at the prompt.** `ls`, `df`, `du` and other programs that have a
+description file print a table at the prompt, not the text you are used to. For
+the program's own text, run `command ls` or put it in a pipe (`ls | cat`). To
+turn the tables off, run `dksh config set tables off` (kept for every shell),
+write `env.DKSH_TABLES = "off"` (this shell only), or start dksh with
+`DKSH_TABLES=off` in its environment; `on` turns them back on. Records for `|>`
+do not depend on it (`help tables`).
 
 ## Coming from nushell or PowerShell
 
@@ -2073,6 +2097,14 @@ Like nushell and PowerShell, dksh passes records between stages and prints a tab
 | `$env:HOME` | `env.HOME` |
 
 In the stages, `.field` means a field of the current item. Strings have no methods: `text.upper(s)`, not `s.to_upper()`. Errors are caught with `try` and `catch (e)`.
+
+**Tables at the prompt.** `ls`, `df`, `du` and other programs that have a
+description file print a table at the prompt, not the text you are used to. For
+the program's own text, run `command ls` or put it in a pipe (`ls | cat`). To
+turn the tables off, run `dksh config set tables off` (kept for every shell),
+write `env.DKSH_TABLES = "off"` (this shell only), or start dksh with
+`DKSH_TABLES=off` in its environment; `on` turns them back on. Records for `|>`
+do not depend on it (`help tables`).
 
 ## Coming from Python
 
