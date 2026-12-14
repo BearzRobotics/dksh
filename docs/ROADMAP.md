@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-13 (0.14.0 released). The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
+Updated 2026-12-14 (0.15.0 released). The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
 files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Owner's rules
@@ -14,7 +14,7 @@ files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Released
 
-0.1.0 to 0.14.0, in order: errors and strings, streaming, the language and library, the structured pipeline,
+0.1.0 to 0.15.0, in order: errors and strings, streaming, the language and library, the structured pipeline,
 tables and formats, speed, the debugger and DAP server, hints, flowcharts, the terminal and its widgets, editor
 support, documentation, a bug hunt, regular expressions, completion and descriptions, `dksh config`, `dksh fmt`,
 `struct`, `ffi`, Doom in dksh, the cheat sheet for language models, the BSDs and prebuilt packages, the regrouped
@@ -29,7 +29,7 @@ One theme per release cycle, in this order. The owner changes it.
 | **0.12.0** (released 2026-12-13) | The BSDs and prebuilt binaries | FreeBSD, NetBSD, OpenBSD, macOS; prebuilt packages for Linux (musl, glibc) and the BSDs |
 | **0.13.0** (released 2026-12-13) | The standard library to script in | Regroup, shortcomings, every example and document, the editors and syntax highlighting (VS Code, tree-sitter, Vim, language server), then the full bug audit |
 | **0.14.0** (released 2026-12-13) | Tooling | The profiler (flamegraphs), `plist`, ZFS descriptions, data breakpoints, whole-pipeline jobs; the rest moved on (see below) |
-| **0.15.0** | Modules shipped as `.dksh` files | The systemd journal and the Windows-disk readers, loaded the way a user loads their own builtins |
+| **0.15.0** (released 2026-12-14) | Modules shipped as `.dksh` files | The systemd journal and the Windows-disk readers, loaded the way a user loads their own builtins |
 | later | Unscheduled | Ziggy, terminal and games, the shell-neutral structured-pipe spec, Redox (waits for upstream Zig) |
 
 ## 0.12.0: the BSDs and prebuilt binaries (released 2026-12-13)
@@ -101,7 +101,7 @@ One cycle for what was left of the tools; each item is independent.
   - The BSDs have their own profilers (`pmcstat` on FreeBSD, `kdump`/`ktrace`); only Linux is in scope for the first
     version.
 
-## 0.15.0: modules shipped as `.dksh` files
+## 0.15.0: modules shipped as `.dksh` files (released 2026-12-14)
 
 The systemd journal (today `examples/journal`) and the Windows-disk readers (below) ship as real `.dksh` files, not
 as examples. They load the way a user loads their own custom builtins: a module is a file that `import` runs once, and a
@@ -149,7 +149,7 @@ a branch, a release. `main` is merged only for a release.
 1. 0.12.0: done (released, dkbuild told).
 2. 0.13.0: done (the regrouped library, the audit, released 2026-12-13).
 3. 0.14.0: done (tooling, released 2026-12-13).
-4. 0.15.0: modules shipped as `.dksh` files. Starts on a branch.
+4. 0.15.0: done (modules shipped as `.dksh` files: journal, disk, registry, evtx, winfiles; the tooling left-overs; released 2026-12-14).
 5. Take in the Redox scheme work-up when Redox is back on the schedule (`docs/PORTING.md`).
 
 ## For discussion later: a shell-neutral structured-pipe spec
