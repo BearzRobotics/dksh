@@ -609,7 +609,10 @@ const Resolver = struct {
             .ident => |name| {
                 if (std.mem.eql(u8, name, "super") or std.mem.eql(u8, name, "self")) {
                     if (!r.in_method) r.err(e.span, "`{s}` is only valid inside a method", .{name});
-                } else if (!r.known(name) and !(r.sources.* and (r.source_seen or r.fn_depth > 0))) {
+                } else if (!r.known(name)) {
+                    // A file that `source`s another may get its names from it, so an unknown name is not reported
+                    // there. A name that dksh moved or removed is: a script does not define a function called `split`.
+                    const sourced = r.sources.* and (r.source_seen or r.fn_depth > 0);
                     if (builtins.removed(name)) |hint| {
                         r.err(e.span, "`{s}` was removed", .{name});
                         r.mark(.renamed_function, hint);
@@ -619,7 +622,7 @@ const Resolver = struct {
                     } else if (std.mem.eql(u8, name, "status")) {
                         r.err(e.span, "`status` is not a variable", .{});
                         r.mark(.positional_parameter, "the last command's status is the command `status`, or `status()` in an expression; `status(cmd)` runs a command and gives its status");
-                    } else {
+                    } else if (!sourced) {
                         r.err(e.span, "undefined variable `{s}`", .{name});
                         var near: hints.Nearest = .{ .name = name };
                         // Looking at every name costs; the first errors are enough.

@@ -275,6 +275,15 @@ check("dksh -n a missing: status 127", r.returncode == 127, r.returncode)
 shipped = [os.path.join(dp, f) for top in ("examples", "modules") for dp, _, fs in os.walk(os.path.join(root, top)) for f in fs if f.endswith(".dksh")]
 r = subprocess.run([DKSH, "-n"] + shipped, capture_output=True, text=True)
 check("every example and module checks clean", r.returncode == 0 and r.stderr == "", r.stderr[:300])
+# The files dksh installs for every user (the profile, dkshrc.dksh, the drop-ins, the skeleton): one broken line
+# there breaks every shell. A file that `source`s another is still checked for the names dksh moved or removed.
+data_files = [os.path.join(dp, f) for dp, _, fs in os.walk(os.path.join(root, "data")) for f in fs if f.endswith(".dksh")]
+r = subprocess.run([DKSH, "-n"] + data_files, capture_output=True, text=True)
+check("every shipped data file (profile, dkshrc, drop-ins, skeleton) checks clean", r.returncode == 0 and "error" not in r.stderr, r.stderr[:400])
+sx = os.path.join(work, "sourcing.dksh")
+open(sx, "w").write('source "other.dksh"\nfn f() { return split("a", ":") }\nfn g() { return defined_elsewhere(1) }\n')
+r = subprocess.run([DKSH, "-n", sx], capture_output=True, text=True)
+check("a file that sources another still gets E0002 for a moved name, and no error for an unknown one", r.returncode != 0 and "E0002" in r.stderr and "defined_elsewhere" not in r.stderr, r.stderr[:300])
 
 shutil.rmtree(work, ignore_errors=True)
 print("disk layout: %d of %d checks passed" % (checks - len(failed), checks))

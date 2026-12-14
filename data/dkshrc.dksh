@@ -34,7 +34,7 @@ fn lsHasTable() {
 	if (!("--json" in capture(command ls --help).out)) { return false }
 	const home = env.XDG_DATA_HOME orelse "${env.HOME}/.local/share"
 	const system = env.XDG_DATA_DIRS orelse "/usr/local/share:/usr/share"
-	for (dir in split("${home}:${system}", ":")) {
+	for (dir in text.split("${home}:${system}", ":")) {
 		if (isFile("${dir}/structured/ls.json")) { return true }
 	}
 	return false

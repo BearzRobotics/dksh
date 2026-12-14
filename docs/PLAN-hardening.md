@@ -265,10 +265,33 @@ Adapted to the existing layout. Build steps: `zig build test`, `test-integration
 - Every fixed defect has a regression test where practical.
 - At least 30 days of actual daily-driver use.
 
+## 18. Wider command completion (owner, 2026-12-14: in the alpha)
+
+Added to this release by the owner. It adds files and options only: no syntax, no stdlib name and no existing
+behavior changes, and `complete_NAME` functions and the `--help` reader keep working as they are.
+
+- **Completion files**, one data file per command (`share/dksh/completions/NAME.json` or the format that matches the
+  description files), listing subcommands, options, which options take a value and of what kind (file, directory,
+  user, host, one of a set, the output of a declared command). Looked up in the same places as description files
+  (`XDG_DATA_HOME`, `XDG_DATA_DIRS`), so users and packages add their own. Shipped for the common tools first: git,
+  ssh, systemctl, mount, ip, zfs, kill, the package managers. They also serve programs whose `--help` reads badly and
+  scripts in `PATH`, which dksh never runs.
+- **Better use of `--help`:** more formats, and subcommands (`git commit --<Tab>` reads `git commit --help`), cached by
+  program and modification time as now.
+- **Argument sources by name:** users, groups, hosts (`known_hosts`, the ssh config), signals, job numbers, process
+  ids, environment variable names, block devices, systemd units, git branches.
+- **Descriptions beside candidates** in the list.
+- **A small `complete` group** for functions of one's own (candidates from files, directories or the sources above).
+  A new group name; chaining by `complete_NAME_10_system` stays.
+- Not done: bash completion scripts (`complete -F`, `_init_completion`), which depend on bash internals.
+- Limits kept: only compiled programs in root-only system directories are run for `--help`, with a time limit;
+  anything a completion file runs is declared in it and runs under the same limits. Fuzz the completion engine and
+  the completion files (section 2).
+
 ## Milestones
 
 The alpha, beta and release-candidate steps first proposed (alpha.1 to rc.2) were only a suggestion and are not
 used. **One alpha: 0.16.0-alpha.1**, made from the work above (the infrastructure and baselines first, then fuzzing and
-the stress, interactive, FFI, recovery and platform tests as far as they go), released as soon as it is ready. After it,
+the stress, interactive, FFI, recovery and platform tests as far as they go, and the wider command completion of section 18), released as soon as it is ready. After it,
 the project rests until the alpha has had real use; the findings of that use decide what 0.16.0 becomes. The 30 days
 of daily-driver use and the long soaks in the acceptance criteria belong to the final 0.16.0, not to the alpha.
