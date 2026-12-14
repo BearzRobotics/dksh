@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0 (in progress)
+
+- Objects, instances of classes and structs alike, keep their fields as a name list the class makes once and every object shares, plus one array of values per object, instead of a hash map each. Nothing in the language changes; making an object and reading or setting a field is cheaper (an object-heavy loop of 300,000 rounds: 0.19 s against 0.25 s).
+
 ## 0.15.0
 
 - Shipped modules, loaded by drop-ins: `module.help` lets a module register its own help (shown under "Custom builtin" and as `group (cust. builtin)`); journal, `disk` (MBR/GPT partitions, file system signatures, BitLocker recognized and never unlocked) and `registry` (Windows registry hives) install to `share/dksh/lib` and are enabled by `etc/dksh/dkshrc.d/*.dksh`.
