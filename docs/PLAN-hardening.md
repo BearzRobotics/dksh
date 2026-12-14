@@ -267,14 +267,8 @@ Adapted to the existing layout. Build steps: `zig build test`, `test-integration
 
 ## Milestones
 
-| Milestone | Focus |
-|---|---|
-| 0.16.0-alpha.1 | Testing infrastructure and baseline measurements |
-| 0.16.0-alpha.2 | Fuzzing and language correctness |
-| 0.16.0-alpha.3 | Memory, resources and process management |
-| 0.16.0-alpha.4 | Interactive shell, pipelines and FFI |
-| 0.16.0-beta.1 | Cross-platform and recovery testing |
-| 0.16.0-beta.2 | Performance optimization and regression testing |
-| 0.16.0-rc.1 | Daily-driver evaluation |
-| 0.16.0-rc.2 | Final corrections and extended soak testing |
-| 0.16.0 | Daily-driver candidate |
+The alpha, beta and release-candidate steps first proposed (alpha.1 to rc.2) were only a suggestion and are not
+used. **One alpha: 0.16.0-alpha.1**, made from the work above (the infrastructure and baselines first, then fuzzing and
+the stress, interactive, FFI, recovery and platform tests as far as they go), released as soon as it is ready. After it,
+the project rests until the alpha has had real use; the findings of that use decide what 0.16.0 becomes. The 30 days
+of daily-driver use and the long soaks in the acceptance criteria belong to the final 0.16.0, not to the alpha.
