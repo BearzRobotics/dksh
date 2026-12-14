@@ -151,7 +151,7 @@ fn envText(ip: *Interp, name: []const u8) []const u8 {
 
 /// The user's data directory, then the system's. Only absolute paths: a
 /// description adds arguments, so it must never come from the current directory.
-fn dataDirs(ip: *Interp) []const []const u8 {
+pub fn dataDirs(ip: *Interp) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     const home_data = envText(ip, "XDG_DATA_HOME");
     const home = envText(ip, "HOME");

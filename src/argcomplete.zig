@@ -184,12 +184,8 @@ fn killArgs(l: *List) ?Answer {
     return .{ .list = l.items.items, .files = false };
 }
 
-fn sshArgs(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
-    if (l.word.len > 0 and l.word[0] == '-') return null;
-    // After the host comes a command for the other machine.
-    if (operands(words, &.{ "-i", "-p", "-o", "-l", "-F", "-J", "-L", "-R", "-D" }).len > 0) return null;
-    const at = if (std.mem.indexOfScalar(u8, l.word, '@')) |i| i + 1 else 0;
-    const user = l.word[0..at];
+/// The host names of ~/.ssh/config and ~/.ssh/known_hosts.
+fn sshHosts(ip: *Interp) ?[]const []const u8 {
     const home = envText(ip, "HOME");
     if (home.len == 0) return null;
     var hosts: std.ArrayList([]const u8) = .empty;
@@ -215,7 +211,17 @@ fn sshArgs(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
             if (h.len > 0 and std.mem.indexOfAny(u8, h, "*?!") == null) hosts.append(mem.gpa, h) catch {};
         }
     }
-    for (hosts.items) |h| l.name(mem.print("{s}{s}", .{ user, h }));
+    return hosts.items;
+}
+
+fn sshArgs(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
+    if (l.word.len > 0 and l.word[0] == '-') return null;
+    // After the host comes a command for the other machine.
+    if (operands(words, &.{ "-i", "-p", "-o", "-l", "-F", "-J", "-L", "-R", "-D" }).len > 0) return null;
+    const at = if (std.mem.indexOfScalar(u8, l.word, '@')) |i| i + 1 else 0;
+    const user = l.word[0..at];
+    const hosts = sshHosts(ip) orelse return null;
+    for (hosts) |h| l.name(mem.print("{s}{s}", .{ user, h }));
     return .{ .list = l.items.items, .files = false };
 }
 
@@ -288,14 +294,9 @@ fn gitArgs(words: []const []const u8, l: *List) ?Answer {
     return null;
 }
 
-fn systemctlArgs(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
-    if (l.word.len > 0 and l.word[0] == '-') return null;
-    const ops = operands(words, &.{ "-H", "-M", "-t", "--type", "--state", "-p", "--property", "-n", "--lines", "-o", "--output", "-s", "--signal" });
-    if (ops.len == 0) return null; // the commands, from --help
-    if (!is(ops[0], &.{ "start", "stop", "restart", "reload", "try-restart", "reload-or-restart", "status", "show", "cat", "edit", "enable", "disable", "reenable", "mask", "unmask", "is-active", "is-enabled", "is-failed", "kill", "reset-failed", "list-dependencies" })) return null;
-    const path = findProgram(ip, "systemctl") orelse return null;
-    if (!trusted(path)) return null;
-    const user: []const u8 = if (is("--user", words)) "--user" else "--system";
+/// The units systemd knows, for `systemctl START<Tab>`.
+fn unitNames(ip: *Interp, path: []const u8, user_mode: bool, l: *List) void {
+    const user: []const u8 = if (user_mode) "--user" else "--system";
     for ([_][]const u8{ "list-units", "list-unit-files" }) |verb| {
         const out = capture(ip, &.{ path, user, verb, "--all", "--plain", "--no-legend", "--no-pager" }) orelse continue;
         var lines = std.mem.splitScalar(u8, out, '\n');
@@ -305,7 +306,264 @@ fn systemctlArgs(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
             if (std.mem.indexOfScalar(u8, unit, '.') != null) l.name(unit);
         }
     }
+}
+
+fn systemctlArgs(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
+    if (l.word.len > 0 and l.word[0] == '-') return null;
+    const ops = operands(words, &.{ "-H", "-M", "-t", "--type", "--state", "-p", "--property", "-n", "--lines", "-o", "--output", "-s", "--signal" });
+    if (ops.len == 0) return null; // the commands, from --help
+    if (!is(ops[0], &.{ "start", "stop", "restart", "reload", "try-restart", "reload-or-restart", "status", "show", "cat", "edit", "enable", "disable", "reenable", "mask", "unmask", "is-active", "is-enabled", "is-failed", "kill", "reset-failed", "list-dependencies" })) return null;
+    const path = findProgram(ip, "systemctl") orelse return null;
+    if (!trusted(path)) return null;
+    unitNames(ip, path, is("--user", words), l);
     return .{ .list = l.items.items, .files = false };
+}
+
+// ------------------------------------------------------------ completion files
+// A completion file describes one command: its options, subcommands and what each takes. dksh ships a few
+// (src/completions/NAME.json); share/dksh/completions/NAME.json in XDG_DATA_HOME and XDG_DATA_DIRS comes first.
+//
+//   {"options": [{"names": ["-C"], "value": "dir", "help": "run as if started in DIR"}],
+//    "subcommands": {"checkout": {"help": "switch branches", "args": "branch", "options": [...]}},
+//    "args": "file"}
+//
+// "value" and "args" are a kind (file dir user group host signal job pid env device mountpoint filesystem unit branch
+// iface none), a list of fixed words, or {"run": ["program", "arg"...], "field": N} (the Nth column of what a program
+// in a system directory prints, under the same rule as --help). "args" is also a list with one entry per position.
+// A file that is not valid is ignored; nothing is printed while a line is being edited.
+const shipped_specs = [_][2][]const u8{
+    .{ "git", @embedFile("completions/git.json") },
+    .{ "systemctl", @embedFile("completions/systemctl.json") },
+    .{ "ssh", @embedFile("completions/ssh.json") },
+    .{ "ip", @embedFile("completions/ip.json") },
+    .{ "apk", @embedFile("completions/apk.json") },
+};
+
+const Map = value.Map;
+const value = @import("value.zig");
+const json = @import("json.zig");
+const structured = @import("structured.zig");
+
+fn specFor(ip: *Interp, name: []const u8) ?*const Map {
+    if (name.len == 0 or std.mem.indexOfScalar(u8, name, '/') != null) return null;
+    for (structured.dataDirs(ip)) |dir| {
+        const text = readText(mem.print("{s}/dksh/completions/{s}.json", .{ dir, name }));
+        if (text.len == 0) continue;
+        if (parseSpec(text)) |m| return m;
+    }
+    for (shipped_specs) |s| if (std.mem.eql(u8, s[0], name)) return parseSpec(s[1]);
+    return null;
+}
+
+fn parseSpec(text: []const u8) ?*const Map {
+    var failure: json.Failure = undefined;
+    const doc = json.parse(text, &failure) orelse return null;
+    return if (doc == .map) doc.map else null;
+}
+
+fn strOf(m: *const Map, key: []const u8) []const u8 {
+    const v = m.get(key) orelse return "";
+    return if (v == .str) v.str else "";
+}
+
+fn itemsOf(v: ?value.Value) []const value.Value {
+    const a = v orelse return &.{};
+    return if (a == .array) a.array.items.items else &.{};
+}
+
+const Opt = struct { kind: ?value.Value };
+
+/// The option of one of the nodes (deepest first) that has this name.
+fn findOption(chain: []const *const Map, name: []const u8) ?Opt {
+    var d = chain.len;
+    while (d > 0) {
+        d -= 1;
+        for (itemsOf(chain[d].get("options"))) |o| {
+            if (o != .map) continue;
+            for (itemsOf(o.map.get("names"))) |n| {
+                if (n == .str and std.mem.eql(u8, n.str, name)) return .{ .kind = o.map.get("value") };
+            }
+        }
+    }
+    return null;
+}
+
+fn withHelp(text: []const u8, help: []const u8) ?[]const u8 {
+    return if (help.len > 0) mem.print("{s}  {s}", .{ text, help }) else null;
+}
+
+/// Adds what a kind of argument stands for. Returns whether file names fit too.
+fn addKind(ip: *Interp, kind: value.Value, l: *List) bool {
+    switch (kind) {
+        .array => {
+            for (kind.array.items.items) |w| if (w == .str) l.name(w.str);
+            return false;
+        },
+        .map => {
+            const argv_v = kind.map.get("run") orelse return false;
+            const items = itemsOf(argv_v);
+            if (items.len == 0 or items[0] != .str) return false;
+            const prog = findProgram(ip, items[0].str) orelse return false;
+            if (!trusted(prog) or acts(std.fs.path.basename(prog))) return false;
+            var argv: std.ArrayList([]const u8) = .empty;
+            argv.append(mem.gpa, prog) catch return false;
+            for (items[1..]) |a| if (a == .str) argv.append(mem.gpa, a.str) catch return false;
+            const out = capture(ip, argv.items) orelse return false;
+            const field: usize = if (kind.map.get("field")) |f| (if (f == .int and f.int >= 0) @intCast(f.int) else 0) else 0;
+            var lines = std.mem.splitScalar(u8, out, '\n');
+            while (lines.next()) |line| {
+                var f = std.mem.tokenizeAny(u8, line, " \t");
+                var k: usize = 0;
+                while (k < field) : (k += 1) _ = f.next() orelse break;
+                if (f.next()) |w| l.name(w);
+            }
+            return false;
+        },
+        .str => |s| {
+            if (is(s, &.{ "file", "dir" })) return true;
+            if (std.mem.eql(u8, s, "user") or std.mem.eql(u8, s, "group")) {
+                var lines = std.mem.splitScalar(u8, readText(if (s[0] == 'u') "/etc/passwd" else "/etc/group"), '\n');
+                while (lines.next()) |line| {
+                    const colon = std.mem.indexOfScalar(u8, line, ':') orelse continue;
+                    if (colon > 0 and line[0] != '#') l.name(line[0..colon]);
+                }
+            } else if (std.mem.eql(u8, s, "host")) {
+                for (sshHosts(ip) orelse &.{}) |h| l.name(h);
+            } else if (std.mem.eql(u8, s, "signal")) {
+                for (signals.names) |n| l.name(n.name);
+            } else if (std.mem.eql(u8, s, "job")) {
+                for (jobs.list()) |j| l.add(.{ .text = mem.print("%{d}", .{j.id}), .shown = mem.print("%{d} {s}", .{ j.id, j.command }) });
+            } else if (std.mem.eql(u8, s, "pid")) {
+                processes(l);
+            } else if (std.mem.eql(u8, s, "env")) {
+                for (ip.env_map.m.keys()) |k| l.name(k);
+            } else if (std.mem.eql(u8, s, "device")) {
+                partitions(l);
+            } else if (std.mem.eql(u8, s, "mountpoint")) {
+                mountTable("/proc/self/mounts", l, false, true);
+            } else if (std.mem.eql(u8, s, "filesystem")) {
+                var lines = std.mem.splitScalar(u8, readText("/proc/filesystems"), '\n');
+                while (lines.next()) |line| {
+                    var f = std.mem.tokenizeAny(u8, line, " \t");
+                    var name = f.next() orelse continue;
+                    if (std.mem.eql(u8, name, "nodev")) name = f.next() orelse continue;
+                    l.name(name);
+                }
+            } else if (std.mem.eql(u8, s, "iface")) {
+                for (sys.listDir(mem.gpa, "/sys/class/net") catch &.{}) |n| l.name(n);
+            } else if (std.mem.eql(u8, s, "unit")) {
+                const path = findProgram(ip, "systemctl") orelse return false;
+                if (trusted(path)) unitNames(ip, path, false, l);
+            } else if (std.mem.eql(u8, s, "branch")) {
+                gitRefs(l);
+            }
+            return false;
+        },
+        else => return false,
+    }
+}
+
+/// The kind the positional argument number `at` takes: "args" is one kind for all, or a list with one per position
+/// (the last repeats).
+fn argKind(node: *const Map, at: usize) ?value.Value {
+    const v = node.get("args") orelse return null;
+    if (v != .array) return v;
+    // A list of fixed words is one kind; a list of lists or maps and strings is one entry per position.
+    const items = v.array.items.items;
+    if (items.len == 0) return null;
+    var per_position = false;
+    for (items) |i| {
+        if (i == .array or i == .map) per_position = true;
+    }
+    if (!per_position) return v;
+    return items[@min(at, items.len - 1)];
+}
+
+fn fromSpec(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
+    const spec = specFor(ip, std.fs.path.basename(words[0])) orelse return null;
+    var chain: [8]*const Map = undefined;
+    chain[0] = spec;
+    var depth: usize = 1;
+    var positional: usize = 0;
+    var pending: ?value.Value = null;
+    var after_dashes = false;
+    for (words[1..]) |w| {
+        if (pending != null) {
+            pending = null;
+            continue;
+        }
+        if (!after_dashes and std.mem.eql(u8, w, "--")) {
+            after_dashes = true;
+            continue;
+        }
+        if (!after_dashes and w.len > 1 and w[0] == '-') {
+            if (findOption(chain[0..depth], w)) |o| {
+                if (o.kind) |k| if (std.mem.indexOfScalar(u8, w, '=') == null) {
+                    pending = k;
+                };
+            }
+            continue;
+        }
+        if (positional == 0 and depth < chain.len) {
+            if (chain[depth - 1].get("subcommands")) |subs| if (subs == .map) if (subs.map.get(w)) |s| if (s == .map) {
+                chain[depth] = s.map;
+                depth += 1;
+                continue;
+            };
+        }
+        positional += 1;
+    }
+    const word = l.word;
+    const node = chain[depth - 1];
+    if (pending) |kind| {
+        const files = addKind(ip, kind, l);
+        return .{ .list = l.items.items, .files = files };
+    }
+    if (word.len > 0 and word[0] == '-' and !after_dashes) {
+        // --name=VALUE: the value of that option, with the text before it kept.
+        if (std.mem.indexOfScalar(u8, word, '=')) |eq| {
+            const o = findOption(chain[0..depth], word[0..eq]) orelse return .{ .list = &.{}, .files = false };
+            const kind = o.kind orelse return .{ .list = &.{}, .files = false };
+            var inner: List = .{ .word = word[eq + 1 ..] };
+            const files = addKind(ip, kind, &inner);
+            for (inner.items.items) |c| l.add(.{ .text = mem.print("{s}{s}", .{ word[0 .. eq + 1], c.text }), .shown = c.shown, .append = c.append });
+            return .{ .list = l.items.items, .files = files };
+        }
+        var d = depth;
+        while (d > 0) {
+            d -= 1;
+            for (itemsOf(chain[d].get("options"))) |o| {
+                if (o != .map) continue;
+                const help = strOf(o.map, "help");
+                const takes = o.map.get("value") != null;
+                for (itemsOf(o.map.get("names"))) |n| {
+                    if (n != .str) continue;
+                    const long = std.mem.startsWith(u8, n.str, "--");
+                    l.add(.{ .text = n.str, .shown = withHelp(n.str, help), .append = if (takes and long) "=" else " " });
+                }
+            }
+        }
+        // Nothing listed for this command: --help may know.
+        if (l.items.items.len == 0) return null;
+        return .{ .list = l.items.items, .files = false };
+    }
+    var files = false;
+    var offered = false;
+    if (positional == 0) {
+        if (node.get("subcommands")) |subs| if (subs == .map) {
+            for (subs.map.m.keys(), subs.map.m.values()) |k, v| {
+                offered = true;
+                l.add(.{ .text = k, .shown = withHelp(k, if (v == .map) strOf(v.map, "help") else "") });
+            }
+        };
+    }
+    if (argKind(node, positional)) |kind| {
+        offered = true;
+        if (addKind(ip, kind, l)) files = true;
+    }
+    // A file that says nothing about this place leaves it to the other ways (the hand-written ones, --help, file names).
+    if (!offered) return null;
+    return .{ .list = l.items.items, .files = files };
 }
 
 // ------------------------------------------------------------ running a program
@@ -605,6 +863,8 @@ pub fn arguments(ip: *Interp, all_words: []const []const u8, word: []const u8) ?
     };
     const name = std.fs.path.basename(words[0]);
     var l: List = .{ .word = word };
+    // A completion file, if there is one, speaks for the command.
+    if (fromSpec(ip, words, &l)) |answer| return answer;
     if (word.len > 0 and word[0] == '-' and words.len == 1 and !std.mem.eql(u8, name, "kill") and builtinOptions(name, &l)) {
         if (l.items.items.len > 0) return .{ .list = l.items.items, .files = false };
     }
