@@ -288,10 +288,31 @@ behavior changes, and `complete_NAME` functions and the `--help` reader keep wor
   anything a completion file runs is declared in it and runs under the same limits. Fuzz the completion engine and
   the completion files (section 2).
 
+## 19. profile.d drop-in directories (owner, via dkbuild, 2026-12-14: for 0.16.0)
+
+Asked for by the owner and passed on by dkbuild. FenrirOS's `/etc/dksh/profile.dksh` (dkbuild's dksh package, r3) does this
+already, and dkde-session reads that file when it starts a session; the dksh default should do the same so that
+dkbuild can drop its copy. Additive: the profile gains drop-in directories.
+
+1. `profile.dksh` sources every `NAME.dksh` in `/usr/lib/profile.d` (the packages') and then `/etc/profile.d` (local),
+   in name order.
+2. It runs the `NAME.sh` files of the same two directories in ONE `sh` and takes over the variables they set or
+   changed; a `NAME.sh` with a `NAME.dksh` beside it is skipped. This is for the many packages that ship a POSIX
+   snippet that only adds to `PATH` (rustup, dotnet, claude-code, flatpak). dkbuild's version runs
+   `sh -c 'for f; do [ -r "$f" ] && . "$f"; done >/dev/null 2>&1; echo @@FENRIR-ENV@@; env' sh FILES` and reads the lines
+   after the marker, skipping PWD, OLDPWD, SHLVL, _, SHELL, LINES and COLUMNS. Known gap, to document: the import cannot
+   carry an unset variable, a function or an alias, and a value that spans lines is cut at its first line; the `.dksh`
+   route is for those.
+3. The install creates `/etc/profile.d` and `/usr/lib/profile.d` (empty), so a package can drop a snippet there.
+4. Real examples in both forms (a PATH-only `.dksh` snippet beside its `.sh`), documented in `dksh-config(5)` and
+   `docs/PACKAGING.md`, with a test that runs the profile over a fixture tree.
+5. To decide: run the `.sh` files only from directories that are root-owned and not group- or world-writable, as the
+   completion code does for `--help`, and say so in the documentation.
+
 ## Milestones
 
 The alpha, beta and release-candidate steps first proposed (alpha.1 to rc.2) were only a suggestion and are not
 used. **One alpha: 0.16.0-alpha.1**, made from the work above (the infrastructure and baselines first, then fuzzing and
-the stress, interactive, FFI, recovery and platform tests as far as they go, and the wider command completion of section 18), released as soon as it is ready. After it,
+the stress, interactive, FFI, recovery and platform tests as far as they go, the wider command completion of section 18, and the profile.d directories of section 19), released as soon as it is ready. After it,
 the project rests until the alpha has had real use; the findings of that use decide what 0.16.0 becomes. The 30 days
 of daily-driver use and the long soaks in the acceptance criteria belong to the final 0.16.0, not to the alpha.
