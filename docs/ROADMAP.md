@@ -30,6 +30,7 @@ One theme per release cycle, in this order. The owner changes it.
 | **0.13.0** (released 2026-12-13) | The standard library to script in | Regroup, shortcomings, every example and document, the editors and syntax highlighting (VS Code, tree-sitter, Vim, language server), then the full bug audit |
 | **0.14.0** (released 2026-12-13) | Tooling | The profiler (flamegraphs), `plist`, ZFS descriptions, data breakpoints, whole-pipeline jobs; the rest moved on (see below) |
 | **0.15.0** (released 2026-12-14) | Modules shipped as `.dksh` files | The systemd journal and the Windows-disk readers, loaded the way a user loads their own builtins |
+| **0.16.0** | Hardening and daily-driver readiness | Fuzzing, stress and resource tests, pty and recovery tests, FFI failure tests, performance baselines, cross-platform matrix, soaks; the plan is `docs/PLAN-hardening.md` |
 | later | Unscheduled | Ziggy, terminal and games, the shell-neutral structured-pipe spec, Redox (waits for upstream Zig) |
 
 ## 0.12.0: the BSDs and prebuilt binaries (released 2026-12-13)
@@ -129,6 +130,15 @@ what it does when that is missing (a clear error, as `journal.available()` does 
     in `docs/shell.md` has a test.
   - The untested entries in the descriptions guide (they need root or hardware) stay in the backlog.
 - **Tests that keep the modules honest** (`tests/modules.py`, in `zig build spec`).
+
+## 0.16.0: hardening and daily-driver readiness (planned)
+
+The plan is in `docs/PLAN-hardening.md`: language and parser stress tests, permanent fuzzing, memory and resource
+tests, pipeline and structured-pipeline torture tests, pseudo-terminal tests of the interactive shell, FFI failure
+tests, file system and resource-exhaustion tests, FenrirOS recovery tests (including PID 1), tests of the module
+mechanism, performance baselines against other shells, real administrative workloads, the platform matrix, and
+the soaks. The rule: every defect found is traced to its cause and its class, and gets a regression test. The
+regression corpus is collected from now on. Language deficiencies found are listed for 0.17.0.
 
 ## Unscheduled
 
