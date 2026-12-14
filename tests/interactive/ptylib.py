@@ -16,23 +16,31 @@ class Session:
             e.setdefault("DKSH_SYSCONFDIR", "/nonexistent-dksh-sysconfdir")
             os.execve(argv[0], argv, e)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, cols, 0, 0))
+        os.set_blocking(self.fd, False)
         self.buf = b""
 
     def send(self, data):
         if isinstance(data, str):
             data = data.encode()
+        deadline = time.time() + 120
         try:
             while data:  # a long write may be taken in parts (NetBSD's and macOS's pty take about a kilobyte at a time);
-                # what the shell echoes meanwhile is read, or both sides wait for the other for ever
-                r, w, _ = select.select([self.fd], [self.fd], [], 1.0)
+                # what the shell echoes meanwhile is read, or both sides wait for the other for ever. The write must not
+                # block either (macOS says "writable" and then waits for room for the whole piece), so it is not.
+                if time.time() > deadline:
+                    raise TimeoutError("the shell took no more input for 120 s (%d bytes left)" % len(data))
+                r, w, _ = select.select([self.fd], [self.fd], [], 0.5)
                 if r:
                     try:
                         self.buf += os.read(self.fd, 65536)
-                    except OSError:
+                    except (OSError, BlockingIOError):
                         pass
                 if w:
-                    n = os.write(self.fd, data[:1024])
-                    data = data[n:]
+                    try:
+                        n = os.write(self.fd, data[:1024])
+                        data = data[n:]
+                    except BlockingIOError:
+                        pass
         except OSError as e:  # the child has gone and closed its end: NetBSD says EIO, Linux accepts the bytes
             if e.errno != 5:
                 raise
@@ -46,6 +54,8 @@ class Session:
             if r:
                 try:
                     d = os.read(self.fd, 65536)
+                except BlockingIOError:
+                    continue
                 except OSError:
                     break
                 if not d:
