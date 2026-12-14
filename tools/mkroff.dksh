@@ -25,6 +25,7 @@ const pages = [
 	{name: "dksh-config", section: "5", title: "dksh configuration"},
 	{name: "dksh-descriptions", section: "5", title: "dksh structured-output descriptions"},
 	{name: "dksh-language", section: "7", title: "dksh language"},
+	{name: "dksh-modules", section: "7", title: "dksh shipped modules"},
 	{name: "dksh-scripting", section: "7", title: "dksh scripting"},
 	{name: "dksh-terminal", section: "7", title: "dksh terminal toolkit"},
 ]

@@ -30,6 +30,7 @@ Each page except `dksh(1)` is installed twice:
 | `dksh-language(7)` | `man7/dksh-language.7` | `man7/dksh-language.7.md` |
 | `dksh-scripting(7)` | `man7/dksh-scripting.7` | `man7/dksh-scripting.7.md` |
 | `dksh-terminal(7)` | `man7/dksh-terminal.7` | `man7/dksh-terminal.7.md` |
+| `dksh-modules(7)` | `man7/dksh-modules.7` | `man7/dksh-modules.7.md` |
 | `dksh-config(5)` | `man5/dksh-config.5` | `man5/dksh-config.5.md` |
 | `dksh-descriptions(5)` | `man5/dksh-descriptions.5` | `man5/dksh-descriptions.5.md` |
 

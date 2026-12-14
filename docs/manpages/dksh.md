@@ -45,7 +45,10 @@ the `args` list.
 : Interactive even if standard input is not a terminal.
 
 -n
-: Parse and resolve only. Reports errors and warnings. Runs nothing.
+: Parse and resolve only. Reports errors and warnings. Runs nothing. File names
+  after the first are checked too (`dksh -n a.dksh b.dksh c.dksh`); the status
+  is the worst of them (127 when a file cannot be read), so one call checks a
+  whole directory: `dksh -n examples/*.dksh`.
 
 -x
 : Trace. Print each command to standard error as `+ file:line function: cmd`
@@ -141,8 +144,12 @@ the `args` list.
   editor can set breakpoints, step, and look at the calls and variables of a
   script. It takes no script: the editor's launch request names it, with its
   arguments, directory and environment. The script's standard input is empty
-  and its output reaches the editor as output events. See
-  `editors/README.md`.
+  and its output reaches the editor as output events. A `$( )`, a pipeline
+  step, a `subshell` or a `&` job that reaches a breakpoint or a step gets a
+  debug session of its own when the editor can start sessions
+  (`supportsStartDebuggingRequest`); the launch setting `"followChildren":
+  false` turns that off, and the child then runs on without stopping. See
+  `editors/README.md` and the debugger section of `docs/shell.md`.
 
 --dump-on-error=file
 : When an error that nothing catches ends the script, write the error, the
@@ -237,7 +244,12 @@ source file
 
 jobs [-lp], fg [%n], bg [%n], wait [-n | %n], disown [%n]
 : Job control. `jobs -l` adds process ids and `-p` prints only them; `wait -n`
-  waits for one job to end (127 when there is none).
+  waits for one job to end (127 when there is none). Ctrl-Z stops the
+  foreground job. When it ran inside a loop, a function or a list of commands
+  (`f()`, `a; b`), the whole line stops with it and is listed as one job;
+  `fg` goes on where it stopped, `kill %n` ends it as Ctrl-C would (its `defer`
+  blocks run), and `bg` refuses it with an error, because the rest of the line
+  would wait for the program.
 
 kill [-s sig | -sig] pid|%n..., kill -l [n]
 : Send a signal, TERM unless given, to processes or jobs (`%%` is the current
@@ -416,7 +428,7 @@ $XDG_DATA_HOME/structured, $XDG_DATA_DIRS/structured
 # SEE ALSO
 
 **dksh-language**(7), **dksh-scripting**(7), **dksh-config**(5),
-**dksh-terminal**(7), **dksh-descriptions**(5), `docs/README.md` in the source.
+**dksh-terminal**(7), **dksh-descriptions**(5), **dksh-modules**(7), `docs/README.md` in the source.
 
 # BUGS
 

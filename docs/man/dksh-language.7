@@ -4192,7 +4192,7 @@ Otherwise, and for a bare name (\fBimport "utils" as u\fR), the search is
 A module that dksh ships is a \fB.dksh\fR file in \fBshare/dksh/lib\fR (\fB/usr/share/dksh/lib\fR), and a drop\-in in
 \fB/etc/dksh/dkshrc.d\fR imports it for every shell: the systemd journal is \fBjournal.read\fR there on Linux, \fBdisk.partitions\fR and \fBdisk.filesystem\fR read partition tables and file system signatures (read only, for
 looking at a Windows disk from Linux), and \fBregistry.open\fR, \fBregistry.key\fR, \fBregistry.get\fR read Windows registry hive
-files, and \fBevtx.open\fR and \fBevtx.read\fR read Windows event logs as records, and \fBwinfiles.hosts\fR, \fBwinfiles.task\fR and \fBwinfiles.unattend\fR read its plain files. Each module has a README in \fBmodules/\fR. You do the
+files, and \fBevtx.open\fR and \fBevtx.read\fR read Windows event logs as records, and \fBwinfiles.hosts\fR, \fBwinfiles.task\fR and \fBwinfiles.unattend\fR read its plain files. The modules are described in dksh\-modules(7) (\fBdksh\-modules\fR(7)); each also has a README in \fBmodules/\fR. You do the
 same for your own: put the file in \fB~/.local/share/dksh/lib\fR and \fBimport\fR it from your \fBdkshrc.dksh\fR. Group the
 functions as the module's alias (\fBjournal.read\fR), or leave them bare.
 .PP

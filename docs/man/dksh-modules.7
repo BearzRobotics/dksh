@@ -1,0 +1,416 @@
+.\" Written by tools/mkroff.dksh from docs/manpages/dksh-modules.md. Do not edit.
+.TH DKSH\-MODULES 7 "" "dksh 0.15.0" "dksh shipped modules"
+.ad l
+.SH "NAME"
+.PP
+dksh\-modules \- the shipped modules: the systemd journal, disk layout, Windows
+registry hives, event logs and plain files
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.nf
+import "journal" as journal
+journal.read({n, unit, priority, match, since, grep})
+journal.send(message, {priority, fields})
+
+import "disk" as disk
+disk.partitions(device)
+disk.filesystem(device, offset = 0)
+disk.check(device)
+
+import "registry" as registry
+registry.open(path, {logs, write})
+registry.machine(hive)    registry.services(hive)    registry.autoruns(hive)
+registry.accounts(hive)   registry.windows(hive)     registry.installed(hive)
+registry.key(hive, path)  registry.get(hive, path, name)  registry.walk(hive)
+
+import "evtx" as evtx
+evtx.open(path)
+evtx.read(events, {n, id, level, provider, since, until})
+
+import "winfiles" as winfiles
+winfiles.hosts(path)   winfiles.services(path)   winfiles.task(path)
+winfiles.unattend(path, {secrets})
+.fi
+.RE
+.SH "DESCRIPTION"
+.PP
+A module is a script that \fBimport\fR runs once and that defines functions, which
+then appear as a group named after the module (\fBjournal.read\fR, \fBdisk.check\fR).
+dksh ships five of them as ordinary \fB.dksh\fR files, so that they can be read,
+copied and changed like any script of your own. They are not part of the
+binary and are not built\-in groups: they are installed beside it and switched
+on by a drop\-in file.
+.PP
+They answer the questions people ask when a machine will not start or must be
+looked at from a rescue disk: what is in the system's journal, how a disk is
+partitioned and whether a file system still fits its partition, what a Windows
+installation is (name, time zone, services, programs, accounts), what its event
+log recorded, and what its plain configuration files say. Every answer is a
+list or a map, so it goes into a pipeline (\fB|> where(...)\fR, \fB|> to("json")\fR)
+the way the output of a built\-in does.
+.PP
+Except for \fBregistry.setValue\fR and \fBregistry.save\fR, which are described under
+WRITING A HIVE, the modules only read. They never mount a disk, unlock a
+volume, repair a file system or start a program on the disk they read. Mounting
+(\fBmount\fR, \fBntfs\-3g\fR) and repair (\fBntfsfix\fR, \fBchkdsk\fR on Windows, \fBfsck\fR) are the
+system's job; a script of your own can call them.
+.SH "HOW A MODULE IS FOUND AND SWITCHED ON"
+.PP
+.RS 4
+.nf
+/usr/share/dksh/lib/            modules (the files)
+    journal.dksh  disk.dksh  registry.dksh  evtx.dksh  winfiles.dksh
+/etc/dksh/dkshrc.d/             drop\-ins, read by the interactive shell
+    30\-journal.dksh  40\-disk.dksh  45\-registry.dksh
+    50\-evtx.dksh     55\-winfiles.dksh
+            |
+            v   each drop\-in is the one line:  import "NAME" as NAME
+every interactive shell has the group NAME
+.fi
+.RE
+.PP
+\fBimport "NAME" as NAME\fR looks for NAME.dksh next to the importing file, then in
+\fB$XDG_DATA_HOME/dksh/lib\fR, then \fB/usr/local/share/dksh/lib\fR, then
+\fB/usr/share/dksh/lib\fR. A system that installs under another prefix puts the
+files under that prefix's \fBshare/dksh/lib\fR and its \fBetc/dksh/dkshrc.d\fR (see
+dksh\-config(5)).
+.PP
+To leave a module out, rename its drop\-in to end in \fB.disabled\fR
+(\fB45\-registry.dksh.disabled\fR). A script does not need the drop\-in: it writes
+its own \fBimport "registry" as registry\fR. Drop\-ins are read only by an
+interactive shell, so a script that uses a module always imports it.
+.PP
+A module registers its own help with \fBmodule.help\fR. \fBhelp journal\fR,
+\fBhelp registry.open\fR and \fBhelp search registry\fR work after the import, and the
+topics appear under "Custom builtin" in \fBhelp categories\fR.
+.PP
+Mount points, file names and device names are always arguments. Paths with
+spaces or a leading dash need no special treatment, because they are strings,
+not words of a command line.
+.SH "THE SYSTEMD JOURNAL: journal"
+.PP
+Reads and writes the journal through libsystemd. It needs two things that the
+shell does not carry: the library \fBlibsystemd.so.0\fR and the helper program
+\fBdksh\-ffi\fR, which dksh starts to open libraries (see dksh\-language(7), group
+\fBffi\fR). It is for a running system that uses systemd; a copy of a journal from
+another machine is read with \fBjournalctl \-\-directory\fR, not with this module.
+.TP
+\fBjournal.available()\fR
+True when the library and the helper can be opened. Never fails.
+.TP
+\fBjournal.read({n, unit, priority, match, since, grep})\fR
+Gives a list of records, oldest first: \fB{time, priority, unit, identifier,
+pid, message, fields}\fR. \fBtime\fR is seconds since 1970, \fBpriority\fR a number
+from 0 (emerg) to 7 (debug), \fBfields\fR every field of the entry as a map of
+text. Options: \fBn\fR is how many (default 100: the last \fBn\fR that match);
+\fBunit\fR a unit name; \fBpriority\fR is a level and anything more urgent, as a name
+(\fB"emerg"\fR to \fB"debug"\fR) or a number 0 to 7; \fBmatch\fR is \fB{FIELD: value}\fR or
+\fB{FIELD: [value, ...]}\fR (a list is "any of these"); \fBsince\fR is seconds since
+1970 (the first \fBn\fR entries from then on); \fBgrep\fR is a regex the message must
+match. An unknown option is an error that names it.
+.TP
+\fBjournal.send(message, {priority, fields})\fR
+Writes one entry. Field names are capitals, digits and underscores and do
+not start with an underscore. journald stores the entry a moment later, so a
+\fBjournal.read\fR right after may not see it.
+.PP
+If the library is missing the error says so and names what to install:
+\fBjournal: needs the systemd library (libsystemd.so.0) and the dksh\-ffi helper,
+and cannot get them here (journal.available() says whether they are there)\fR.
+On BSD and macOS there is no journal; the module loads and \fBavailable()\fR is
+false.
+.SH "DISK LAYOUT: disk"
+.PP
+Reads the partition table and the first bytes of each partition of an image
+file or a device (\fB/dev/sda\fR, \fBdisk.img\fR). It reads at most a few megabytes and
+changes nothing. A device is read as it is: a disk that is being written to
+shows its current state.
+.TP
+\fBdisk.partitions(device)\fR
+Gives \fB{scheme, sector, disk_guid, size, gpt, partitions}\fR. \fBscheme\fR is
+\fB"gpt"\fR, \fB"mbr"\fR or \fB"none"\fR; \fBsector\fR 512 or 4096; \fBsize\fR the size in bytes
+(from the file, or from \fB/sys/class/block\fR for a device on Linux, else null).
+\fBgpt\fR is \fB{backup_lba, first_usable, last_usable, header_ok, table_ok,
+backup_ok}\fR for a GPT, null otherwise. A partition is \fB{index, start, size,
+type, type_name, name, guid, bootable, filesystem, fs_size}\fR: \fBstart\fR and
+\fBsize\fR in bytes, \fBtype\fR the GUID or the MBR type byte, \fBfilesystem\fR as under
+\fBdisk.filesystem\fR, \fBfs_size\fR the size the file system says it has (null when
+not known). Logical partitions of an MBR extended partition are followed.
+.TP
+\fBdisk.filesystem(device, offset = 0)\fR
+What starts at a byte offset: \fB"ntfs"\fR, \fB"bitlocker"\fR, \fB"exfat"\fR, \fB"refs"\fR,
+\fB"fat12"\fR, \fB"fat16"\fR, \fB"fat32"\fR, \fB"ext2"\fR, \fB"ext3"\fR, \fB"ext4"\fR, \fB"xfs"\fR,
+\fB"btrfs"\fR, \fB"swap"\fR, \fB"luks"\fR, \fB"lvm2"\fR, \fB"apfs"\fR or null. BitLocker and LUKS
+are recognised and never unlocked.
+.TP
+\fBdisk.check(device)\fR
+Gives a list of \fB{level, partition, problem, message}\fR; the list is empty when
+nothing is wrong. \fBlevel\fR is \fB"error"\fR (a boot or mount will fail),
+\fB"warning"\fR or \fB"info"\fR. The problems are:
+.PP
+.RS 4
+.nf
+  filesystem\-larger\-than\-partition   the file system claims more room than
+                                     the partition has (what a resize of
+                                     the partition alone leaves behind)
+  filesystem\-smaller\-than\-partition  free space after the file system, 1 MiB
+                                     or more (information only)
+  partition\-beyond\-disk              a partition ends after the disk does
+  partition\-outside\-usable           a GPT partition lies outside the usable
+                                     range
+  partitions\-overlap                 two partitions share sectors
+  gpt\-header\-crc, gpt\-table\-crc      the GPT is damaged
+  gpt\-backup\-missing                 there is no backup GPT
+  gpt\-backup\-not\-at\-end              the backup is not at the end of the
+                                     disk (the disk was cloned onto a bigger
+                                     one)
+  no\-partition\-table                 neither GPT nor MBR
+.fi
+.RE
+.PP
+The message of a \fBfilesystem\-larger\-than\-partition\fR finding names the tool for
+the file system (\fBntfsresize\fR, \fBresize2fs\fR, \fBxfs_growfs\fR, \fBbtrfs filesystem
+resize\fR), and \fBdisk\fR never runs it. The partition table is not changed either;
+that is for \fBsgdisk\fR, \fBsfdisk\fR or \fBparted\fR, and it destroys data when wrong.
+.PP
+.RS 4
+.nf
++\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+| MBR  | partition | partition 2          | unused           |
++\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+                          ^ file system ends here: its own size
+                          |<\-\-\-\- partition ends here \-\-\-\-\-\-\->|
+                 the gap is "filesystem\-smaller\-than\-partition";
+                 a file system that ends after the partition is
+                 "filesystem\-larger\-than\-partition"
+.fi
+.RE
+.PP
+Reading a device needs permission. The error is
+\fBdisk.partitions: cannot read /dev/sda: Permission denied (reading a device
+needs root, or membership of the group that owns it, usually disk)\fR; a name
+that does not exist is \fBdisk.partitions: NAME is not there\fR. A file system tool
+that is not installed does not matter: \fBdisk\fR reads the structures itself.
+.SH "WINDOWS REGISTRY HIVES: registry"
+.PP
+Reads the hive files (\fBregf\fR) of a Windows installation: \fBSYSTEM\fR, \fBSOFTWARE\fR,
+\fBSAM\fR, \fBSECURITY\fR, \fBDEFAULT\fR, a user's \fBNTUSER.DAT\fR and \fBBCD\fR. They are in
+\fBWindows/System32/config\fR and in each profile. A hive is a file; the module
+reads it whole into memory (a \fBSOFTWARE\fR hive of 100 MB takes a few seconds).
+.TP
+\fBregistry.open(path, {logs, write})\fR
+Gives a handle (a map holding the file), to give to the other functions. A
+hive that Windows did not close cleanly (its two sequence numbers differ: Fast
+Startup, hibernation, a crash, a power cut) is brought up to date from the
+transaction logs next to it, \fBNAME.LOG1\fR and \fBNAME.LOG2\fR, the way Windows does
+at boot. Each log entry is applied only if its checksum is right. \fBh.recovery\fR
+says what was done. \fBlogs: false\fR reads the hive as it is. \fBwrite: true\fR
+allows \fBsetValue\fR and \fBsave\fR.
+.TP
+\fBregistry.logs(path)\fR
+Describes the logs without applying them: \fB{hive: {sequence1, sequence2,
+dirty}, logs: [{file, size, format, entries}], replay}\fR. \fBreplay\fR lists the
+entries \fBopen\fR would apply. Only the current log format (Windows 8.1 and
+later) is read; an older log shows \fBformat: "old"\fR and is not applied.
+.PP
+registry.key(hive, path), registry.subkeys(hive, path), registry.get(hive, path,
+.TP
+\fBname), registry.walk(hive, path, limit)\fR
+The tree. \fBpath\fR is key names joined by a backslash
+(\fBMicrosoft\eWindows NT\eCurrentVersion\fR); case does not matter; \fB""\fR is the
+root. A value is \fB{name, type, data}\fR: text for REG_SZ and REG_EXPAND_SZ, a
+list for REG_MULTI_SZ, numbers for REG_DWORD, REG_QWORD, a byte string for the
+rest. The default value has the name \fB""\fR. A missing key or value is null.
+\fBwalk\fR stops after \fBlimit\fR keys (default 100000).
+.PP
+The questions people ask:
+.PP
+.RS 4
+.nf
+registry.windows(h)    SOFTWARE   product, edition, build, version, install
+                                  time, owner, root
+registry.installed(h)  SOFTWARE   [{name, version, publisher, installed, size}]
+registry.machine(h)    SYSTEM     {computer_name, time_zone,
+                                  utc_offset_minutes, control_set,
+                                  last_shutdown}
+registry.services(h)   SYSTEM     [{name, display, start, type, image,
+                                  account}]; start is boot, system,
+                                  automatic, manual or disabled
+registry.autoruns(h)   SOFTWARE   [{where, name, command}] from Run,
+                       NTUSER.DAT RunOnce and the Winlogon shell
+registry.accounts(h)   SAM        [{name, rid, enabled, has_password,
+                                  full_name, last_logon, password_set,
+                                  logons}]
+.fi
+.RE
+.PP
+\fBregistry.accounts\fR tells whether an account has a password record. It does not
+read, print or decrypt the hashes. An account that has the record may still
+have an empty password: Windows cannot say without decrypting. A hive of the
+wrong kind gives an empty list (or null for \fBmachine\fR and \fBwindows\fR), not an
+error.
+.SS "Writing a hive"
+.PP
+A hive is the database a Windows installation boots from. Changing one is
+destructive, and a wrong change can stop the installation from starting. Work
+on a copy, close the hive's owner first, and keep the original.
+.TP
+\fBregistry.setValue(hive, path, name, value)\fR
+Changes the data of a value that exists, in place. The type stays: text for
+REG_SZ, REG_EXPAND_SZ and REG_LINK, a list of text for REG_MULTI_SZ, numbers
+for REG_DWORD and REG_QWORD, a byte string for anything else. The new data
+must fit the room the old data has. Otherwise it refuses and changes nothing:
+\fBregistry.setValue: KEY\eNAME: 12 bytes do not fit the 8 bytes of room it
+has; this module only changes values in place\fR. It makes no new keys or
+values and does not touch big data (over 16344 bytes). It needs \fBopen\fR with
+\fB{write: true}\fR. Nothing reaches the disk until \fBsave\fR.
+.TP
+\fBregistry.save(hive, to, {inPlace})\fR
+Writes the changed hive, with the logs applied, the next sequence number in
+both places and a correct checksum, so that Windows takes it as cleanly
+closed. By default it writes a new file; saving over the file that was read
+needs \fB{inPlace: true}\fR (through a temporary file and a rename). The logs next
+to it are then older than the hive, and the answer's \fBstale\fR list names them:
+move them away. Gives \fB{path, bytes, sequence, stale}\fR.
+.PP
+Do not edit a disk Windows has hibernated or started with Fast Startup: Windows
+will restore its own memory image and the change is lost or conflicts. Turn Fast
+Startup off in Windows first, or boot it fully before the edit.
+.SH "WINDOWS EVENT LOGS: evtx"
+.PP
+Reads \fB.evtx\fR files (\fBWindows/System32/winevt/Logs\fR: \fBSystem.evtx\fR,
+\fBApplication.evtx\fR, \fBSecurity.evtx\fR, and many more). Only the current format
+(Windows Vista and later) is read.
+.TP
+\fBevtx.open(path)\fR
+Opens and indexes a log. Errors: \fBevtx.open: FILE is not a file\fR,
+\fBevtx.open: FILE is not an event log (no ElfFile header)\fR.
+.TP
+\fBevtx.info(events)\fR
+\fB{version, chunks, records, first, last, next_record, dirty, full}\fR; \fBfirst\fR
+and \fBlast\fR are times (seconds since 1970). \fBdirty\fR is true for a log that
+Windows had open when the machine stopped; \fBfull\fR for one that has wrapped.
+.TP
+\fBevtx.read(events, {n, id, level, provider, since, until})\fR
+The newest \fBn\fR events (default 100) that match, oldest first. \fBid\fR is an
+event id or a list of them; \fBlevel\fR is that severity or worse: \fB"critical"\fR,
+\fB"error"\fR, \fB"warning"\fR, \fB"information"\fR, \fB"verbose"\fR or 1 to 5; \fBprovider\fR is
+a name in any case; \fBsince\fR and \fBuntil\fR are seconds since 1970. An event is
+\fB{record, time, id, level, level_name, provider, provider_guid, channel,
+computer, task, opcode, keywords, process, thread, user, data, values}\fR.
+\fBdata\fR holds the named fields as a map (numbers, hex values as text, times,
+binary as hex, lists of text); \fBvalues\fR the fields without a name.
+.PP
+The text of an event's message is in the provider's DLL on the Windows disk, not
+in the log, so the module gives the provider, the id and the data, not the
+sentence that the Event Viewer shows. A log damaged in its middle gives the
+events that can be read, and an error \fBevtx: FILE: ...\fR naming what could not.
+.SH "PLAIN WINDOWS FILES: winfiles"
+.PP
+Reads the text and XML files of a Windows installation. Windows writes text as
+UTF\-16 (scheduled tasks), UTF\-8 with a byte order mark, or an 8\-bit code page;
+\fBwinfiles.read(path)\fR returns the text of any of them (Latin\-1 for bytes that are
+not UTF\-8) and every other function uses it. Files over 64 MiB are refused.
+.PP
+.RS 4
+.nf
+winfiles.hosts(path)      [{address, names, comment}]
+winfiles.services(path)   [{name, port, protocol, aliases, comment}]
+winfiles.protocols(path)  [{name, number, aliases, comment}]
+winfiles.bootini(path)    {timeout, default, systems: [{path, name, options}], other}
+winfiles.task(path)       {uri, author, description, date, enabled, hidden,
+                          principal, triggers, actions}
+winfiles.unattend(path, {secrets})
+                          {passes, accounts, computer_name, product_key,
+                          time_zone}
+.fi
+.RE
+.PP
+\fBwinfiles.task\fR reads a file of \fBWindows/System32/Tasks\fR: \fBtriggers\fR are
+\fB{type, enabled, start, data}\fR and \fBactions\fR \fB{type, command, arguments,
+working_directory, data}\fR; \fBdata\fR holds the element's other settings as nested
+maps. An answer file can hold passwords: \fBwinfiles.unattend\fR replaces them with
+\fB"<redacted>"\fR unless \fB{secrets: true}\fR is given, and \fBaccounts\fR tells which
+accounts have one (\fBhas_password\fR) either way. The product key is shown. A file
+of the wrong kind is refused with an error that names it
+(\fBwinfiles.task: FILE is not a scheduled task (the root element is ...)\fR).
+.SH "EXAMPLES"
+.PP
+Why will this Windows disk not boot (the disk is \fB/dev/sda\fR, read as root):
+.PP
+.RS 4
+.nf
+import "disk" as disk
+for (f in disk.check("/dev/sda")) { print("${f.level}: ${f.message}\en") }
+.fi
+.RE
+.PP
+Which programs run at login, and the services that start automatically, on a
+mounted Windows system (\fBntfs\-3g\fR mounts it read\-only with \fB\-o ro\fR):
+.PP
+.RS 4
+.nf
+import "registry" as registry
+var config = "/mnt/windows/Windows/System32/config"
+var software = registry.open("${config}/SOFTWARE")
+for (a in registry.autoruns(software)) { print("${a.name}: ${a.command}\en") }
+var system = registry.open("${config}/SYSTEM")
+registry.services(system) |> where(s => s.start == "automatic") |> to("jsonl")
+.fi
+.RE
+.PP
+The errors of the last day, newest last:
+.PP
+.RS 4
+.nf
+import "evtx" as evtx
+var events = evtx.open("/mnt/windows/Windows/System32/winevt/Logs/System.evtx")
+var day = time.since(0) \- 86400          # seconds since 1970, a day ago
+for (e in evtx.read(events, {n: 50, level: "error", since: day})) {
+    print("${e.record} ${e.provider} ${e.id}\en")
+}
+.fi
+.RE
+.PP
+Reset a forgotten setting on a copy (this changes a hive; read WRITING A HIVE
+first). Here the value \fBStart\fR of a service is set to 4 (disabled), which is a
+DWORD and so fits in place:
+.PP
+.RS 4
+.nf
+import "registry" as registry
+var h = registry.open("SYSTEM", {write: true})
+registry.setValue(h, "ControlSet001\e\eServices\e\eSpooler", "Start", 4)
+registry.save(h, "SYSTEM.changed")
+.fi
+.RE
+.SH "FILES"
+.TP
+\fB/usr/share/dksh/lib/NAME.dksh\fR
+The modules (\fB$PREFIX/share/dksh/lib\fR for another prefix). The user's own are
+in \fB$XDG_DATA_HOME/dksh/lib\fR (default \fB~/.local/share/dksh/lib\fR).
+.TP
+\fB/etc/dksh/dkshrc.d/NN\-NAME.dksh\fR
+The drop\-in that imports a module for interactive shells; \fB.disabled\fR at the
+end of the name switches it off.
+.SH "ENVIRONMENT"
+.TP
+\fBXDG_DATA_HOME\fR
+Where \fBimport\fR looks for modules first after the importing file's directory.
+.SH "EXIT STATUS"
+.PP
+A module function that fails stops the script with the error shown, status 1,
+like any other error; \fBtry\fR catches it. Nothing is half\-written: \fBregistry.save\fR
+writes a temporary file and renames it, and a refusal of \fBsetValue\fR changes
+nothing.
+.SH "SEE ALSO"
+.PP
+\fBdksh\fR(1), \fBdksh\-language\fR(7), \fBdksh\-config\fR(5), \fBdksh\-scripting\fR(7),
+\fBmodules/NAME/README.md\fR in the source, \fBntfs\-3g\fR(8), \fBsgdisk\fR(8)
+.SH "BUGS"
+.PP
+The registry module reads a hive whole; a hive over a few hundred megabytes is
+slow. Only the current transaction log format is applied. \fBevtx\fR reads no
+format older than Windows Vista and no message text. A BitLocker volume is never
+read. \fBdisk\fR knows the file systems listed above and calls anything else null.

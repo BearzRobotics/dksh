@@ -17,6 +17,7 @@ and the roff and Markdown copies agree on the list of builtins.
 Also: no page mentions a name the language dropped, and the roff page has no
 warnings from groff or mandoc where one of them is installed.
 """
+import glob
 import os
 import re
 import shutil
@@ -154,6 +155,16 @@ check("dksh-scripting(7) is a full manual", scripting.count("\n") > 1500, script
 # ------------------------------------------------------------ dksh-terminal(7)
 for word in ("graphics", "screen", "text", "DKSH_TERM_LEVEL", "help ui", "docs/ui-toolkit.md"):
     check(f"dksh-terminal(7) mentions {word}", word in terminal, word)
+
+# ------------------------------------------------------------ dksh-modules(7): every function of every shipped module
+modules_page = read("docs/manpages/dksh-modules.md")
+for src in sorted(glob.glob(os.path.join(ROOT, "modules/*/*.dksh"))):
+    mod = os.path.basename(os.path.dirname(src))
+    check(f"dksh-modules(7) has a section for {mod}", f"`{mod}`" in modules_page or f": {mod}" in modules_page or mod + "." in modules_page, mod)
+    for fn in re.findall(r"^pub fn (\w+)\(", read(os.path.relpath(src, ROOT)), re.M):
+        check(f"dksh-modules(7) documents {mod}.{fn}", f"{mod}.{fn}" in modules_page, f"{mod}.{fn}")
+    check(f"dksh-modules(7) names the drop-in of {mod}", re.search(r"\d\d-" + mod + r"\.dksh", modules_page) is not None, mod)
+check("dksh(1) points at dksh-modules(7)", "dksh-modules" in pages["dksh(1) markdown"])
 
 # ------------------------------------------------------------ the roff page renders cleanly
 # The roff pages in docs/man are made from the Markdown ones (tools/mkroff.dksh).

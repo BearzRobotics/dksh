@@ -94,6 +94,7 @@ LINKS = {
     "manpages/dksh-terminal.md": "dksh-terminal(7)",
     "manpages/dksh-descriptions.md": "dksh-descriptions(5)",
     "manpages/dksh-config.md": "dksh-config(5)",
+    "manpages/dksh-modules.md": "dksh-modules(7)",
     "style.md": "docs/style.md",
 }
 

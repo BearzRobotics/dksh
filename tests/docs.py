@@ -574,7 +574,7 @@ def facts():
     for path in ("/etc/dksh/profile.dksh", "/etc/dksh/dkshrc.dksh", "/etc/dksh/dkshrc.d/*.dksh", "history", "DKSH_SYSCONFDIR"):
         if path not in roff or path not in md:
             fail(f"{path} must be in both dksh.1 and dksh.md")
-    for name in ("dksh", "dksh-language", "dksh-scripting", "dksh-config", "dksh-terminal", "dksh-descriptions"):
+    for name in ("dksh", "dksh-language", "dksh-scripting", "dksh-config", "dksh-terminal", "dksh-descriptions", "dksh-modules"):
         if not os.path.exists(f"docs/manpages/{name}.md"):
             fail(f"docs/manpages/{name}.md is missing")
         if f"docs/manpages/{name}.md" not in read("build.zig"):

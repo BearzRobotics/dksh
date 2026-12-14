@@ -78,6 +78,7 @@ pub fn build(b: *std.Build) void {
         .{ "docs/manpages/dksh-config.md", "share/man/man5", "dksh-config.5.md" },
         .{ "docs/manpages/dksh-terminal.md", "share/man/man7", "dksh-terminal.7.md" },
         .{ "docs/manpages/dksh-descriptions.md", "share/man/man5", "dksh-descriptions.5.md" },
+        .{ "docs/manpages/dksh-modules.md", "share/man/man7", "dksh-modules.7.md" },
     };
     // And in roff, for man(1): made from the Markdown by tools/mkroff.dksh and
     // kept in docs/man. A system whose man program reads the Markdown pages
@@ -88,6 +89,7 @@ pub fn build(b: *std.Build) void {
         .{ "dksh-terminal.7", "share/man/man7" },
         .{ "dksh-config.5", "share/man/man5" },
         .{ "dksh-descriptions.5", "share/man/man5" },
+        .{ "dksh-modules.7", "share/man/man7" },
     };
     for (roff_pages) |pg| {
         b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(b.fmt("docs/man/{s}", .{pg[0]})), .{ .custom = pg[1] }, pg[0]).step);

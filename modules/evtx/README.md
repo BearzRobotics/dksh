@@ -9,16 +9,16 @@ job (`ntfs-3g`); the log is read as an ordinary file and never changed.
 ```dksh
 import "evtx" as evtx
 
-var log = evtx.open("/mnt/windows/Windows/System32/winevt/Logs/System.evtx")
-print("${evtx.info(log).records} events\n")
-for (e in evtx.read(log, {n: 20, level: "error"})) {
+var events = evtx.open("/mnt/windows/Windows/System32/winevt/Logs/System.evtx")
+print("${evtx.info(events).records} events\n")
+for (e in evtx.read(events, {n: 20, level: "error"})) {
 	print("${e.record} ${e.provider} ${e.id} ${json.stringify(e.data)}\n")
 }
 ```
 
 - `evtx.open(path)`: a handle, to give to the others.
-- `evtx.info(log)`: `{version, chunks, records, first, last, next_record, dirty, full}`; `first` and `last` are times.
-- `evtx.read(log, {n, id, level, provider, since, until})`: the newest `n` events that match (default 100), oldest
+- `evtx.info(events)`: `{version, chunks, records, first, last, next_record, dirty, full}`; `first` and `last` are times.
+- `evtx.read(events, {n, id, level, provider, since, until})`: the newest `n` events that match (default 100), oldest
   first. `level` is this or more severe: `"critical"`, `"error"`, `"warning"`, `"information"`, `"verbose"` or 1 to 5.
   An event is `{record, time, id, level, level_name, provider, provider_guid, channel, computer, task, opcode, keywords,
   process, thread, user, data, values}`: `time` is seconds since 1970 (as in `journal.read`), `data` the named fields as a
