@@ -30,6 +30,7 @@ try:
 
     for level in ("graphics", "screen"):
         t = start(["--level=" + level])
+        t.expect("T E T R I S", 20)  # a slow runner takes longer than the settle below to show the first frame
         t.settle(1.0, 6)
         text = t.screen.text()
         check(level + ": draws the frames", "T E T R I S" in text and "Hold" in text and "Next" in text, text[:200])

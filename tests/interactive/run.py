@@ -442,6 +442,12 @@ try:
         # goes to nobody, as in every shell that has job control. The wait is in the middle of a sleep instead.
         run(s, line + "\r", 0.5)
         s.send("\x03"); s.read(2.0)
+        if name == "a loop running programs":
+            # a Ctrl-C struck as a program ends goes to nobody (see the stress check below): press again, as a user does
+            for _ in range(4):
+                if "PS> " in s.text().split("^C")[-1]:
+                    break
+                s.send("\x03"); s.read(1.0)
         got = s.text()
         out = run(s, "echo still-\"here\"\r")
         check("Ctrl-C ends " + name, "still-here" in out and "after-" not in got and "caught" not in got and "error" not in got, got + out)
