@@ -1898,6 +1898,26 @@ at the end any of `/usr/local/sbin`, `/usr/local/bin`, `/usr/sbin`, `/usr/bin`,
 adds `/usr/pkg/sbin` and `/usr/pkg/bin`, where pkgsrc installs programs.
 Empty entries, which mean the current directory, are dropped.
 
+**profile.d.** After the `PATH` step the profile runs the snippets that packages and
+administrators drop into `/usr/lib/profile.d` (the packages') and then `/etc/profile.d`
+(this machine's); `DKSH_PROFILE_D`, a list with colons, names other directories (a system whose files
+live under `/usr/pkg/etc`). In each directory, in name order:
+
+| File | What happens |
+|---|---|
+| `NAME.dksh` | sourced, as dksh code. The form for anything beyond adding directories to `PATH`: unsetting a variable, a function, an alias |
+| `NAME.sh` | POSIX `sh`, the form many packages ship for other shells too (rustup, dotnet, flatpak add to `PATH` this way). All of them run in one `sh`, and the variables they set or changed (what `env` shows) come back to dksh. Skipped when a `NAME.dksh` sits beside it |
+| `NAME.dksh.disabled`, `NAME.sh.disabled`, `README` | not run; the install ships an example in each form |
+
+The import cannot carry a variable that was unset, a function or an alias, and a
+value that spans lines is cut at its first line; use a `.dksh` for those. `PWD`, `OLDPWD`, `SHLVL`, `_`, `SHELL`,
+`LINES` and `COLUMNS` are never taken over.
+
+A file is used only when it and its directory belong to root, or to the user who runs dksh,
+and nobody else can write them: both kinds run with your rights at every login, so one that
+others can write would be a way in. One that fails the check is skipped, and a warning
+names it; a `.dksh` with a mistake is reported and skipped, and the next one still runs.
+
 dksh never reads `/etc/profile` or `~/.profile` (they are `sh` syntax). Put
 what they would set up in `/etc/dksh/profile.dksh` or
 `~/.config/dksh/profile.dksh`: `PATH`, `umask`, `ulimit`, `EDITOR`, and so on.

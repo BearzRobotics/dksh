@@ -15,6 +15,9 @@ the user's files come after them, so the user's choices win. Full guide:
 \fB/etc/dksh/profile.dksh, ~/.config/dksh/profile.dksh\fR
 Login shells (\fBdksh \-l\fR).
 .TP
+\fB/usr/lib/profile.d/, /etc/profile.d/\fR
+Snippets the login profile runs: \fBNAME.dksh\fR sourced, \fBNAME.sh\fR imported.
+.TP
 \fB/etc/dksh/dkshrc.dksh\fR
 Interactive shells, system part. The installed file loads every
 \fB/etc/dksh/dkshrc.d/*.dksh\fR in name order, then returns.
@@ -38,6 +41,14 @@ Your description files. See \fBdksh\-descriptions\fR(5).
 \fBprofile.dksh\fR sets a default \fBPATH\fR when there is none, \fBEDITOR\fR to \fBvi\fR when it
 is not set, and \fBumask 022\fR. dksh never reads \fB/etc/profile\fR, which is \fBsh\fR
 syntax.
+.PP
+After that \fBprofile.dksh\fR runs the snippets in \fB/usr/lib/profile.d\fR and then
+\fB/etc/profile.d\fR (\fBDKSH_PROFILE_D\fR names others), in name order: each \fBNAME.dksh\fR
+is sourced, then every \fBNAME.sh\fR that has no \fBNAME.dksh\fR beside it runs in one
+POSIX \fBsh\fR and the variables it set or changed are taken over. Only files that root
+or you own and that nobody else can write are used; others are skipped with a
+warning. A \fB.sh\fR cannot unset a variable or carry a function, an alias or the
+second line of a value; use a \fB.dksh\fR. See \fBdocs/shell.md\fR, "profile.d".
 .PP
 \fBdkshrc.dksh\fR defines the prompt (\fBfn prompt()\fR, in the FenrirOS colors: bold
 cyan user, magenta \fB@\fR, yellow host, blue directory and sign, no colors when

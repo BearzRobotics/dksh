@@ -1,0 +1,25 @@
+profile.d: snippets run at login by dksh's profile.dksh.
+
+  /usr/lib/profile.d   the snippets of packages
+  /etc/profile.d       the snippets of this machine, which run after them
+
+In each directory, in name order (10-rust.dksh before 20-dotnet.dksh):
+
+  NAME.dksh   dksh code, sourced by the profile. Use this form for anything
+              beyond adding directories to PATH: unsetting a variable,
+              defining a function or an alias.
+  NAME.sh     POSIX sh, for packages that ship one for other shells too.
+              All of them run in one sh and the variables they set or changed
+              (what `env` shows) come back to dksh. Skipped when a NAME.dksh
+              sits beside it. Not carried: unset variables, functions,
+              aliases, and the lines after the first of a value that spans
+              several lines.
+
+A file runs only when it and its directory belong to root (or to the user who
+runs dksh) and nobody else can write them. One that fails that check is
+skipped and named in a warning.
+
+Files ending in .disabled are not run: example.dksh.disabled and
+example.sh.disabled do the same thing in both forms; copy one to a name
+without .disabled to use it. DKSH_PROFILE_D (a list with colons) names other
+directories than these two.

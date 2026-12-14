@@ -66,6 +66,14 @@ pub fn build(b: *std.Build) void {
     b.installFile("data/dkshrc.dksh", "etc/dksh/dkshrc.dksh");
     b.installFile("data/dkshrc.d/README", "etc/dksh/dkshrc.d/README");
     b.installFile("data/dkshrc.d/example.dksh.disabled", "etc/dksh/dkshrc.d/example.dksh.disabled");
+    // The drop-in directories of the profile: the packages' (PREFIX/lib/profile.d, /usr/lib/profile.d under
+    // /usr) and this machine's (etc/profile.d). A README and two disabled examples each, so that the
+    // directories exist and say what goes in them.
+    for ([_][]const u8{ "lib/profile.d", "etc/profile.d" }) |dir| {
+        for ([_][]const u8{ "README", "example.dksh.disabled", "example.sh.disabled" }) |name| {
+            b.installFile(b.fmt("data/profile.d/{s}", .{name}), b.fmt("{s}/{s}", .{ dir, name }));
+        }
+    }
     // What useradd copies into a new account's home.
     b.installFile("data/skel/profile.dksh", "etc/skel/.config/dksh/profile.dksh");
     b.installFile("data/skel/dkshrc.dksh", "etc/skel/.config/dksh/dkshrc.dksh");
@@ -227,6 +235,9 @@ pub fn build(b: *std.Build) void {
     const evtx_tests = b.addSystemCommand(&.{"tests/evtx_log.py"});
     evtx_tests.addArtifactArg(exe);
     evtx_tests.has_side_effects = true;
+    const profile_d_tests = b.addSystemCommand(&.{"tests/profile_d.py"});
+    profile_d_tests.addArtifactArg(exe);
+    profile_d_tests.has_side_effects = true;
     const winfiles_tests = b.addSystemCommand(&.{"tests/winfiles.py"});
     winfiles_tests.addArtifactArg(exe);
     winfiles_tests.has_side_effects = true;
@@ -310,6 +321,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&registry_tests.step);
     spec_step.dependOn(&evtx_tests.step);
     spec_step.dependOn(&winfiles_tests.step);
+    spec_step.dependOn(&profile_d_tests.step);
     spec_step.dependOn(&module_tests.step);
     spec_step.dependOn(&shell_tests.step);
     spec_step.dependOn(&debug_diff.step);

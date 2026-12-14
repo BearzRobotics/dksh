@@ -2,6 +2,7 @@
 
 ## 0.16.0 (in progress)
 
+- profile.d: the login profile sources `NAME.dksh` and imports `NAME.sh` (POSIX sh, run in one `sh`, the variables it set or changed taken over) from `/usr/lib/profile.d` and then `/etc/profile.d`, in name order, `DKSH_PROFILE_D` naming other directories. Only files that root or the user own and nobody else can write are used; others are skipped with a warning. The install creates both directories with a README and an example in each form. Asked for by dkbuild for FenrirOS.
 - Objects, instances of classes and structs alike, keep their fields as a name list the class makes once and every object shares, plus one array of values per object, instead of a hash map each. Nothing in the language changes; making an object and reading or setting a field is cheaper (an object-heavy loop of 300,000 rounds: 0.19 s against 0.25 s).
 
 ## 0.15.0

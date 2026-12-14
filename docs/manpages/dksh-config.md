@@ -14,6 +14,9 @@ the user's files come after them, so the user's choices win. Full guide:
 /etc/dksh/profile.dksh, ~/.config/dksh/profile.dksh
 : Login shells (`dksh -l`).
 
+/usr/lib/profile.d/, /etc/profile.d/
+: Snippets the login profile runs: `NAME.dksh` sourced, `NAME.sh` imported.
+
 /etc/dksh/dkshrc.dksh
 : Interactive shells, system part. The installed file loads every
   `/etc/dksh/dkshrc.d/*.dksh` in name order, then returns.
@@ -38,6 +41,14 @@ the user's files come after them, so the user's choices win. Full guide:
 `profile.dksh` sets a default `PATH` when there is none, `EDITOR` to `vi` when it
 is not set, and `umask 022`. dksh never reads `/etc/profile`, which is `sh`
 syntax.
+
+After that `profile.dksh` runs the snippets in `/usr/lib/profile.d` and then
+`/etc/profile.d` (`DKSH_PROFILE_D` names others), in name order: each `NAME.dksh`
+is sourced, then every `NAME.sh` that has no `NAME.dksh` beside it runs in one
+POSIX `sh` and the variables it set or changed are taken over. Only files that root
+or you own and that nobody else can write are used; others are skipped with a
+warning. A `.sh` cannot unset a variable or carry a function, an alias or the
+second line of a value; use a `.dksh`. See `docs/shell.md`, "profile.d".
 
 `dkshrc.dksh` defines the prompt (`fn prompt()`, in the FenrirOS colors: bold
 cyan user, magenta `@`, yellow host, blue directory and sign, no colors when

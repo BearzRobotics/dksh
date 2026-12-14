@@ -1,0 +1,5 @@
+# Add a directory to PATH, in dksh. Rename to 10-mytool.dksh (no .disabled) to use it.
+const mytoolBin = "/opt/mytool/bin"
+if (isDir(mytoolBin) && !(mytoolBin in text.split(env.PATH, ":"))) {
+	env.PATH = "${env.PATH}:${mytoolBin}"
+}

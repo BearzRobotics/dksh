@@ -1,0 +1,10 @@
+# Add a directory to PATH, in POSIX sh: the form other shells read too. Rename to
+# 10-mytool.sh (no .disabled) to use it; dksh takes over the variables it sets.
+mytool_bin=/opt/mytool/bin
+if [ -d "$mytool_bin" ]; then
+	case ":$PATH:" in
+		*":$mytool_bin:"*) ;;
+		*) PATH="$PATH:$mytool_bin"; export PATH ;;
+	esac
+fi
+unset mytool_bin
