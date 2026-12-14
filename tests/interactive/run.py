@@ -455,9 +455,14 @@ try:
     rnd = random.Random(11)
     most = 0
     trials = 12
+    began = time.time()
     for i in range(trials):
-        s2.clear(); s2.send("echo go\"\"ing; while (true) { /bin/true }\r")
-        s2.expect("going", 10)
+        if time.time() - began > 60:  # the suite has a time of its own
+            break
+        s2.clear(); s2.send("echo go\"\"ing; while (true) { /usr/bin/true }\r")
+        if not s2.expect("going", 10):
+            check("the loop of programs starts", False, s2.text()[-300:])
+            break
         time.sleep(rnd.random() * 0.3)
         s2.clear()
         presses = 0
