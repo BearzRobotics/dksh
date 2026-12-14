@@ -306,8 +306,11 @@ dkbuild can drop its copy. Additive: the profile gains drop-in directories.
 3. The install creates `/etc/profile.d` and `/usr/lib/profile.d` (empty), so a package can drop a snippet there.
 4. Real examples in both forms (a PATH-only `.dksh` snippet beside its `.sh`), documented in `dksh-config(5)` and
    `docs/PACKAGING.md`, with a test that runs the profile over a fixture tree.
-5. To decide: run the `.sh` files only from directories that are root-owned and not group- or world-writable, as the
-   completion code does for `--help`, and say so in the documentation.
+5. Decided (dkbuild confirmed FenrirOS fits: both directories and their parents are root:root 755, files 644): the
+   `.sh` AND the `.dksh` files are used only when the directory and the file are root-owned and not group- or
+   world-writable, as the completion code does for `--help` (a `.dksh` runs with the user's own rights at login, so a
+   writable one is as risky as a `.sh`). One that fails the check is skipped with a single warning naming it, not an
+   error. Say so in the documentation and test it with fixture trees that are writable.
 
 ## Milestones
 
