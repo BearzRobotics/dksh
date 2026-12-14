@@ -420,6 +420,30 @@ fn inputWaiting() bool {
     return linux.errno(rc) == .SUCCESS and rc == 1;
 }
 
+/// Wait up to `ms` for input; whether there is some.
+fn inputWithin(ms: i64) bool {
+    if (ms <= 0) return inputWaiting();
+    var fds = [_]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
+    const rc = linux.poll(&fds, 1, @intCast(ms));
+    return linux.errno(rc) == .SUCCESS and rc == 1;
+}
+
+fn monoMs() i64 {
+    var ts: linux.timespec = undefined;
+    _ = linux.clock_gettime(.MONOTONIC, &ts);
+    return @as(i64, @intCast(ts.sec)) * 1000 + @divTrunc(@as(i64, @intCast(ts.nsec)), 1_000_000);
+}
+
+/// A line this long is drawn at most this often while text keeps arriving (a big paste comes in pieces; drawing
+/// the whole line after each piece makes the output grow with the square of the length).
+const long_line = 2000;
+const draw_every_ms = 100;
+
+/// How long to leave between two drawings of a long line: the longer it is, the dearer each is.
+fn drawGap(len: usize) i64 {
+    return draw_every_ms + @as(i64, @intCast(len / 200));
+}
+
 /// The last `readByte` found the end of input. No byte value can say so: all
 /// 256 of them can be typed or pasted.
 var input_ended = false;
@@ -1325,7 +1349,14 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
     refresh(&st);
 
     var pending: ?Key = null;
+    var owed = false; // a drawing was skipped (see long_line)
+    var last_draw = monoMs();
     while (true) {
+        if (owed and pending == null and !inputWithin(drawGap(st.buf.items.len) - (monoMs() - last_draw))) {
+            refresh(&st);
+            last_draw = monoMs();
+            owed = false;
+        }
         const key = pending orelse readKey();
         pending = null;
         st.show_ghost = true;
@@ -1456,7 +1487,14 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
             st.ghost = ""; // not drawn, so it cannot be accepted
             continue;
         }
+        if (key == .char and st.buf.items.len >= long_line and monoMs() - last_draw < drawGap(st.buf.items.len)) {
+            st.ghost = "";
+            owed = true;
+            continue;
+        }
         refresh(&st);
+        last_draw = monoMs();
+        owed = false;
     }
 }
 

@@ -7,7 +7,7 @@ Ctrl-R search that finds nothing) and then a command whose output shows the shel
 
     python3 tests/interactive/odd_input.py ./zig-out/bin/dksh
 """
-import fcntl, os, random, re, signal, struct, sys, tempfile, termios, time
+import fcntl, os, random, re, select, signal, struct, sys, tempfile, termios, time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -131,6 +131,33 @@ def history(s):
 case("three hundred commands, then walking the history both ways", history)
 case("a command line with a very long single word", lambda s: (paste(s, "echo " + "w" * 5000 + "\r"), s.read(1.5)))
 case("an unmatched quote, brace and parenthesis, then Ctrl-C", lambda s: (s.send("echo \"abc\r{\r(\r"), s.read(0.5)))
+
+# A big paste arrives in pieces. Drawing the whole line after each piece made what the shell wrote grow with the
+# square of the length (ten million bytes for a hundred thousand), which a slow terminal or machine cannot take.
+s = Session([DKSH, "-i"], env=ENV, cwd=HOME)
+try:
+    s.expect(">", 5)
+    s.read(0.6)
+    before = len(s.buf)
+    n = 100000
+    data = b"p" * n
+    t0 = time.time()
+    for i in range(0, n, 512):
+        s.send(data[i:i + 512])
+        # the next piece comes after 10 ms (a slow terminal or machine takes a paste in pieces); what is echoed is read
+        if select.select([s.fd], [], [], 0.01)[0]:
+            s.buf += os.read(s.fd, 1 << 20)
+    s.send("\x03")
+    s.send("\x15")
+    s.send("print(\"alive${40 + 2}\\n\")\r")
+    answered = s.expect("alive42", 60)
+    took = time.time() - t0
+    wrote = len(s.buf) - before
+    print("paste of %d characters: %.1f s, the shell wrote %d bytes" % (n, took, wrote))
+    check("a paste of one hundred thousand characters is taken in a few seconds", answered and took < 8, "%.1f s" % took)
+    check("and the shell does not redraw the whole line for every piece", wrote < 8 * n, "%d bytes written for %d typed" % (wrote, n))
+finally:
+    s.close()
 
 # Ctrl-D on an empty line leaves; with text on the line it does not
 s = Session([DKSH, "-i"], env=ENV, cwd=HOME)
