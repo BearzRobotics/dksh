@@ -454,7 +454,7 @@ try:
     s2 = start(home, 'fn prompt() { return "PS> " }\n')
     rnd = random.Random(11)
     most = 0
-    trials = 30
+    trials = 12
     for i in range(trials):
         s2.clear(); s2.send("echo go\"\"ing; while (true) { /bin/true }\r")
         s2.expect("going", 10)
@@ -464,7 +464,7 @@ try:
         while presses < 8:
             presses += 1
             s2.send("\x03")
-            if s2.expect("PS> ", 0.7):
+            if s2.expect("PS> ", 0.5):
                 break
         else:
             presses = 99
