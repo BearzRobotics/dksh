@@ -206,6 +206,8 @@ pub const Class = struct {
     is_error: bool = false,
     /// A `struct`: copied when stored, compared by its fields.
     is_struct: bool = false,
+    /// The names of the fields of an object of this class, the parent's first: made when the class is declared.
+    layout: []const []const u8 = &.{},
 
     pub fn findMethod(self: *Class, name: []const u8) ?*Func {
         var c: ?*Class = self;
@@ -266,9 +268,89 @@ pub const View = struct {
 /// Where a field lies, and how to read it: `format` is a layout of that one value, as `bytes.unpack` takes.
 pub const ViewField = struct { offset: usize, size: usize, format: []const u8 };
 
+/// The fields of an object, in order. The names are a list the class made once and every object of it
+/// shares (never changed in place); each object holds only its values. Looking a field up is a scan of a
+/// few short names, with no hashing and no allocation of its own. A name the class does not declare (an
+/// error object gets `status` and `path`) is added by giving the object a longer list of its own.
+pub const Fields = struct {
+    names: []const []const u8 = &.{},
+    vals: []Value = &.{},
+
+    /// Fields named by `layout`, all null until set.
+    pub fn init(layout: []const []const u8) Fields {
+        const vals = mem.gpa.alloc(Value, layout.len) catch @panic("out of memory");
+        @memset(vals, .null_);
+        return .{ .names = layout, .vals = vals };
+    }
+
+    fn slot(self: *const Fields, name: []const u8) ?usize {
+        for (self.names, 0..) |n, i| {
+            if (n.len == name.len and std.mem.eql(u8, n, name)) return i;
+        }
+        return null;
+    }
+
+    pub fn get(self: *const Fields, name: []const u8) ?Value {
+        return self.vals[self.slot(name) orelse return null];
+    }
+
+    pub fn getPtr(self: *Fields, name: []const u8) ?*Value {
+        return &self.vals[self.slot(name) orelse return null];
+    }
+
+    pub fn contains(self: *const Fields, name: []const u8) bool {
+        return self.slot(name) != null;
+    }
+
+    pub fn count(self: *const Fields) usize {
+        return self.names.len;
+    }
+
+    pub fn keys(self: *const Fields) []const []const u8 {
+        return self.names;
+    }
+
+    pub fn values(self: *const Fields) []Value {
+        return self.vals;
+    }
+
+    /// Set a field, adding it at the end when the object has none of that name.
+    pub fn put(self: *Fields, _: std.mem.Allocator, name: []const u8, v: Value) error{OutOfMemory}!void {
+        if (self.slot(name)) |i| {
+            self.vals[i] = v;
+            return;
+        }
+        const names = try mem.gpa.alloc([]const u8, self.names.len + 1);
+        const vals = try mem.gpa.alloc(Value, self.names.len + 1);
+        @memcpy(names[0..self.names.len], self.names);
+        @memcpy(vals[0..self.names.len], self.vals);
+        names[self.names.len] = name;
+        vals[self.names.len] = v;
+        self.names = names;
+        self.vals = vals;
+    }
+
+    pub const Entry = struct { key_ptr: *const []const u8, value_ptr: *Value };
+
+    pub const Iterator = struct {
+        fields: *Fields,
+        at: usize = 0,
+
+        pub fn next(it: *Iterator) ?Entry {
+            if (it.at >= it.fields.names.len) return null;
+            defer it.at += 1;
+            return .{ .key_ptr = &it.fields.names[it.at], .value_ptr = &it.fields.vals[it.at] };
+        }
+    };
+
+    pub fn iterator(self: *Fields) Iterator {
+        return .{ .fields = self };
+    }
+};
+
 pub const Object = struct {
     class: *Class,
-    fields: std.StringArrayHashMapUnmanaged(Value) = .empty,
+    fields: Fields = .{},
     view: ?*const View = null,
     /// While a `catch` handles this error: where it was raised, so raising it
     /// again keeps that place.

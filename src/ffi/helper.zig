@@ -296,8 +296,58 @@ fn call(fd: c_int, obj: std.json.ObjectMap) bool {
     return reply(fd, out.items);
 }
 
+const about = "dksh-ffi " ++ build_options.version ++ " (protocol 1): the helper that calls C libraries for dksh.\n" ++
+    \\
+    \\This program is not run by hand. dksh starts it the first time a script uses
+    \\`ffi`, and talks to it over a socket on file descriptor 3.
+    \\
+    \\To use it, write a dksh script:
+    \\
+    \\    var m = ffi.open("libm.so.6")
+    \\    var pow = ffi.fn(m, "pow", "f64", ["f64", "f64"])
+    \\    print("${pow(2, 10)}\n")
+    \\
+    \\Where to read more:
+    \\    docs/ffi.md          how ffi works, pointers, views, crashes, installing this helper
+    \\    help ffi             in dksh, the functions with examples
+    \\    man dksh-language    the "C libraries" section
+    \\
+    \\Options: -h, --help (this text), -V, --version.
+    \\
+;
+
+fn say(fd: c_int, text: []const u8) void {
+    _ = writeAll(fd, text);
+}
+
+/// True when file descriptor 3 is a socket, as dksh makes it. Anything else means a person ran this by hand.
+fn hasSocket() bool {
+    var st: c.struct_stat = undefined;
+    if (c.fstat(3, &st) != 0) return false;
+    return (st.st_mode & c.S_IFMT) == c.S_IFSOCK;
+}
+
 pub fn main(init: std.process.Init.Minimal) u8 {
-    _ = init;
+    for (init.args.vector[1..]) |arg| {
+        const a = std.mem.span(arg);
+        if (std.mem.eql(u8, a, "-h") or std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "help")) {
+            say(1, about);
+            return 0;
+        }
+        if (std.mem.eql(u8, a, "-V") or std.mem.eql(u8, a, "--version")) {
+            say(1, "dksh-ffi " ++ build_options.version ++ " (protocol 1)\n");
+            return 0;
+        }
+        say(2, "dksh-ffi: unknown option `");
+        say(2, a);
+        say(2, "`; try --help\n");
+        return 2;
+    }
+    if (!hasSocket()) {
+        say(2, about);
+        say(2, "dksh-ffi: there is no dksh on file descriptor 3, so there is nothing to do. Run a dksh script that uses `ffi` instead.\n");
+        return 2;
+    }
     // The socket is file descriptor 3, given by dksh.
     const fd: c_int = 3;
     while (true) {

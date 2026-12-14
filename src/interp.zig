@@ -1265,6 +1265,13 @@ pub const Interp = struct {
         const cls = mem.gpa.create(value.Class) catch @panic("out of memory");
         env.capture();
         cls.* = .{ .name = c.name, .parent = parent, .fields = c.fields, .env = env, .is_error = if (parent) |p| p.is_error else false, .is_struct = c.is_struct };
+        {
+            const inherited: []const []const u8 = if (parent) |p| p.layout else &.{};
+            const names = mem.gpa.alloc([]const u8, inherited.len + c.fields.len) catch @panic("out of memory");
+            @memcpy(names[0..inherited.len], inherited);
+            for (c.fields, inherited.len..) |f, i| names[i] = f.name;
+            cls.layout = names;
+        }
         for (c.methods) |m| {
             const f = mem.gpa.create(value.Func) catch @panic("out of memory");
             f.* = .{ .decl = m, .env = env, .owner = cls };
@@ -1278,10 +1285,8 @@ pub const Interp = struct {
     pub fn copyStruct(v: Value) Value {
         if (v != .object or !v.object.class.is_struct) return v;
         const copy = mem.gpa.create(value.Object) catch @panic("out of memory");
-        copy.* = .{ .class = v.object.class, .view = v.object.view };
-        for (v.object.fields.keys(), v.object.fields.values()) |k, fv| {
-            copy.fields.put(mem.gpa, k, copyStruct(fv)) catch @panic("out of memory");
-        }
+        copy.* = .{ .class = v.object.class, .view = v.object.view, .fields = value.Fields.init(v.object.fields.names) };
+        for (v.object.fields.values(), copy.fields.vals) |fv, *slot| slot.* = copyStruct(fv);
         return .{ .object = copy };
     }
 
@@ -1323,7 +1328,7 @@ pub const Interp = struct {
             if (!known) return ip.raise(span, "{s} has no field `{s}`", .{ cls.name, n.name });
         }
         const obj = mem.gpa.create(value.Object) catch @panic("out of memory");
-        obj.* = .{ .class = cls };
+        obj.* = .{ .class = cls, .fields = value.Fields.init(cls.layout) };
         for (fields, 0..) |f, i| {
             const given = findNamed(named, f.name);
             var v: Value = undefined;
@@ -1336,7 +1341,7 @@ pub const Interp = struct {
                 v = try ip.eval(f.init, cls.env);
             } else return ip.raise(span, "{s} needs a value for `{s}`: {s}({s}: ...)", .{ cls.name, f.name, cls.name, f.name });
             v = try ip.checkField(cls, f, v, span);
-            obj.fields.put(mem.gpa, f.name, copyStruct(v)) catch @panic("out of memory");
+            obj.fields.vals[i] = copyStruct(v);
         }
         return .{ .object = obj };
     }
@@ -1347,18 +1352,19 @@ pub const Interp = struct {
         if (cls.is_struct) return ip.instantiateStruct(cls, args, named, span);
         if (named.len > 0) return ip.raise(span, "named arguments are for functions declared with fn, and for struct", .{});
         const obj = mem.gpa.create(value.Object) catch @panic("out of memory");
-        obj.* = .{ .class = cls };
+        obj.* = .{ .class = cls, .fields = value.Fields.init(cls.layout) };
         // Root-most class first so field order follows inheritance.
         var chain: std.ArrayList(*value.Class) = .empty;
         var c: ?*value.Class = cls;
         while (c) |cur| : (c = cur.parent) chain.append(mem.gpa, cur) catch @panic("out of memory");
         var i = chain.items.len;
+        var slot: usize = 0;
         while (i > 0) {
             i -= 1;
             const k = chain.items[i];
             for (k.fields) |f| {
-                const v = try ip.eval(f.init, k.env);
-                obj.fields.put(mem.gpa, f.name, v) catch @panic("out of memory");
+                obj.fields.vals[slot] = try ip.eval(f.init, k.env);
+                slot += 1;
             }
         }
         const result: Value = .{ .object = obj };
