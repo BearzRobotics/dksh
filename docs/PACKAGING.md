@@ -7,6 +7,7 @@ tree) installs everything a package needs. A package of dksh holds:
 |---|---|---|
 | `bin/dksh` | `/usr/bin/dksh` | the shell, one static binary. Add it to `/etc/shells` |
 | `etc/dksh/` | `/etc/dksh/` | the system's startup files (`profile.dksh`, `dkshrc.dksh`, `dkshrc.d/`) |
+| `share/dksh/completions/NAME.json` | `/usr/share/dksh/completions/` | completion files a package ships for a command (its subcommands, options and what they take); dksh has its own for `git`, `systemctl`, `ssh` and a few more built in, and a file here comes first |
 | `lib/profile.d/`, `etc/profile.d/` | `/usr/lib/profile.d/`, `/etc/profile.d/` | the drop-in directories of the login profile: a README and two disabled examples each, so that the directories exist. Packages put `NAME.dksh` or `NAME.sh` snippets in the first, the administrator in the second; both must be root-owned and not group- or world-writable |
 | `etc/skel/.config/dksh/` | `/etc/skel/.config/dksh/` | what a new account's home starts with: commented starter files |
 | `share/man/` | `/usr/share/man/` | the manual pages, see below |

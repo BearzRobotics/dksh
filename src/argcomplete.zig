@@ -329,14 +329,20 @@ fn systemctlArgs(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
 //
 // "value" and "args" are a kind (file dir user group host signal job pid env device mountpoint filesystem unit branch
 // iface none), a list of fixed words, or {"run": ["program", "arg"...], "field": N} (the Nth column of what a program
-// in a system directory prints, under the same rule as --help). "args" is also a list with one entry per position.
+// in a system directory prints, under the same rule as --help). "positional" is a list of kinds, one per position, the
+// last one repeating, for a command whose arguments differ.
 // A file that is not valid is ignored; nothing is printed while a line is being edited.
 const shipped_specs = [_][2][]const u8{
-    .{ "git", @embedFile("completions/git.json") },
-    .{ "systemctl", @embedFile("completions/systemctl.json") },
-    .{ "ssh", @embedFile("completions/ssh.json") },
-    .{ "ip", @embedFile("completions/ip.json") },
     .{ "apk", @embedFile("completions/apk.json") },
+    .{ "chgrp", @embedFile("completions/chgrp.json") },
+    .{ "chown", @embedFile("completions/chown.json") },
+    .{ "ffmpeg", @embedFile("completions/ffmpeg.json") },
+    .{ "git", @embedFile("completions/git.json") },
+    .{ "ip", @embedFile("completions/ip.json") },
+    .{ "journalctl", @embedFile("completions/journalctl.json") },
+    .{ "ssh", @embedFile("completions/ssh.json") },
+    .{ "su", @embedFile("completions/su.json") },
+    .{ "systemctl", @embedFile("completions/systemctl.json") },
 };
 
 const Map = value.Map;
@@ -428,7 +434,9 @@ fn addKind(ip: *Interp, kind: value.Value, l: *List) bool {
                     if (colon > 0 and line[0] != '#') l.name(line[0..colon]);
                 }
             } else if (std.mem.eql(u8, s, "host")) {
-                for (sshHosts(ip) orelse &.{}) |h| l.name(h);
+                // user@host: the part up to the @ stays as typed.
+                const prefix = if (std.mem.indexOfScalar(u8, l.word, '@')) |i| l.word[0 .. i + 1] else "";
+                for (sshHosts(ip) orelse &.{}) |h| l.name(mem.print("{s}{s}", .{ prefix, h }));
             } else if (std.mem.eql(u8, s, "signal")) {
                 for (signals.names) |n| l.name(n.name);
             } else if (std.mem.eql(u8, s, "job")) {
@@ -463,20 +471,15 @@ fn addKind(ip: *Interp, kind: value.Value, l: *List) bool {
     }
 }
 
-/// The kind the positional argument number `at` takes: "args" is one kind for all, or a list with one per position
-/// (the last repeats).
+/// The kind the positional argument number `at` takes: "positional" is one kind per position (the last repeats),
+/// "args" one kind (a name, a list of fixed words or a run) for all of them.
 fn argKind(node: *const Map, at: usize) ?value.Value {
-    const v = node.get("args") orelse return null;
-    if (v != .array) return v;
-    // A list of fixed words is one kind; a list of lists or maps and strings is one entry per position.
-    const items = v.array.items.items;
-    if (items.len == 0) return null;
-    var per_position = false;
-    for (items) |i| {
-        if (i == .array or i == .map) per_position = true;
+    if (node.get("positional")) |p| {
+        const items = itemsOf(p);
+        if (items.len == 0) return null;
+        return items[@min(at, items.len - 1)];
     }
-    if (!per_position) return v;
-    return items[@min(at, items.len - 1)];
+    return node.get("args");
 }
 
 fn fromSpec(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
@@ -565,6 +568,49 @@ fn fromSpec(ip: *Interp, words: []const []const u8, l: *List) ?Answer {
     if (!offered) return null;
     return .{ .list = l.items.items, .files = files };
 }
+
+/// complete.kind(kind, word = ""): the things a kind of argument stands for that start with `word`, the same kinds a
+/// completion file uses, for a script's own `complete_NAME` function.
+pub fn completeKind(ip: *Interp, args: []const value.Value, span: ast.Span) value.Error!value.Value {
+    if (args[0] != .str) return ip.raise(span, "complete.kind() takes the name of a kind: {s}", .{kind_names});
+    const kind = args[0].str;
+    const word: []const u8 = if (args.len > 1) (if (args[1] == .str) args[1].str else return ip.raise(span, "complete.kind() takes the word typed so far as a string", .{})) else "";
+    const out = value.Value.newArray();
+    var l: List = .{ .word = word };
+    if (is(kind, &.{ "file", "dir" })) {
+        // Entries of the directory the word names, a directory with a trailing slash.
+        const slash = std.mem.lastIndexOfScalar(u8, word, '/');
+        const dir_part: []const u8 = if (slash) |i| word[0 .. i + 1] else "";
+        const base = word[dir_part.len..];
+        const listed = sys.listDir(mem.gpa, if (dir_part.len == 0) "." else dir_part) catch &.{};
+        const names = mem.gpa.dupe([]u8, listed) catch @panic("out of memory");
+        std.mem.sort([]u8, names, {}, struct {
+            fn less(_: void, a: []u8, b: []u8) bool {
+                return std.mem.lessThan(u8, a, b);
+            }
+        }.less);
+        for (names) |n| {
+            if (!std.mem.startsWith(u8, n, base)) continue;
+            if (n.len > 0 and n[0] == '.' and base.len == 0) continue;
+            const full = mem.print("{s}{s}", .{ dir_part, n });
+            const is_dir = sys.kindOf(mem.gpa, if (full.len == 0) "." else full) == .dir;
+            if (kind[0] == 'd' and !is_dir) continue;
+            out.items.append(mem.gpa, .{ .str = if (is_dir) mem.print("{s}/", .{full}) else full }) catch @panic("out of memory");
+        }
+        return .{ .array = out };
+    }
+    var known = false;
+    for (kinds) |k| if (std.mem.eql(u8, k, kind)) {
+        known = true;
+    };
+    if (!known) return ip.raise(span, "complete.kind() does not know the kind `{s}`; the kinds are {s}", .{ kind, kind_names });
+    _ = addKind(ip, .{ .str = kind }, &l);
+    for (l.items.items) |c| out.items.append(mem.gpa, .{ .str = c.text }) catch @panic("out of memory");
+    return .{ .array = out };
+}
+
+const kinds = [_][]const u8{ "file", "dir", "user", "group", "host", "signal", "job", "pid", "env", "device", "mountpoint", "filesystem", "unit", "branch", "iface", "none" };
+const kind_names = "file, dir, user, group, host, signal, job, pid, env, device, mountpoint, filesystem, unit, branch, iface, none";
 
 // ------------------------------------------------------------ running a program
 

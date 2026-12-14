@@ -1,0 +1,73 @@
+{
+ "options": [
+  {
+   "names": [
+    "-l",
+    "--login"
+   ],
+   "help": "a login shell"
+  },
+  {
+   "names": [
+    "-c",
+    "--command"
+   ],
+   "value": "none",
+   "help": "run a command"
+  },
+  {
+   "names": [
+    "-s",
+    "--shell"
+   ],
+   "value": "file",
+   "help": "the shell"
+  },
+  {
+   "names": [
+    "-m",
+    "-p",
+    "--preserve-environment"
+   ],
+   "help": "keep the environment"
+  },
+  {
+   "names": [
+    "-g",
+    "--group"
+   ],
+   "value": "group",
+   "help": "the group"
+  },
+  {
+   "names": [
+    "-G",
+    "--supp-group"
+   ],
+   "value": "group",
+   "help": "a supplementary group"
+  },
+  {
+   "names": [
+    "-P",
+    "--pty"
+   ],
+   "help": "use a pty"
+  },
+  {
+   "names": [
+    "-h",
+    "--help"
+   ],
+   "help": "help"
+  },
+  {
+   "names": [
+    "-V",
+    "--version"
+   ],
+   "help": "version"
+  }
+ ],
+ "args": "user"
+}

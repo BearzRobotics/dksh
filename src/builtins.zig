@@ -2,6 +2,7 @@
 //! Built-in commands (SPEC 7.1) and the standard library (SPEC 7.2).
 
 const std = @import("std");
+const argcomplete = @import("argcomplete.zig");
 const chars = @import("text.zig");
 const case = @import("case.zig");
 const linux = @import("os.zig").linux;
@@ -1138,6 +1139,9 @@ const group_defs = [_]GroupDef{
         native("time.duration", 1, 1, glue.duration),
         native("time.since", 1, 1, glue.since),
         native("time.formatDuration", 1, 1, basics.formatDuration),
+    } },
+    .{ .name = "complete", .members = &.{
+        native("complete.kind", 1, 2, argcomplete.completeKind),
     } },
     .{ .name = "sys", .members = &.{
         native("sys.hostName", 0, 0, nHostName),

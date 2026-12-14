@@ -1,1 +1,464 @@
-{}
+{
+ "options": [
+  {
+   "names": [
+    "-s",
+    "--stats"
+   ],
+   "help": "more statistics"
+  },
+  {
+   "names": [
+    "-d",
+    "--details"
+   ],
+   "help": "more details"
+  },
+  {
+   "names": [
+    "-r",
+    "--resolve"
+   ],
+   "help": "resolve names"
+  },
+  {
+   "names": [
+    "-h",
+    "--human-readable"
+   ],
+   "help": "human numbers"
+  },
+  {
+   "names": [
+    "-f",
+    "--family"
+   ],
+   "value": [
+    "inet",
+    "inet6",
+    "bridge",
+    "mpls",
+    "link"
+   ],
+   "help": "protocol family"
+  },
+  {
+   "names": [
+    "-4"
+   ],
+   "help": "IPv4"
+  },
+  {
+   "names": [
+    "-6"
+   ],
+   "help": "IPv6"
+  },
+  {
+   "names": [
+    "-o",
+    "--oneline"
+   ],
+   "help": "one line per record"
+  },
+  {
+   "names": [
+    "-j",
+    "--json"
+   ],
+   "help": "JSON output"
+  },
+  {
+   "names": [
+    "-p",
+    "--pretty"
+   ],
+   "help": "pretty JSON"
+  },
+  {
+   "names": [
+    "-n",
+    "--netns"
+   ],
+   "value": "none",
+   "help": "in a namespace"
+  },
+  {
+   "names": [
+    "-t",
+    "--timestamp"
+   ],
+   "help": "timestamps"
+  },
+  {
+   "names": [
+    "-V",
+    "--Version"
+   ],
+   "help": "version"
+  },
+  {
+   "names": [
+    "-br",
+    "--brief"
+   ],
+   "help": "short tables"
+  },
+  {
+   "names": [
+    "-c",
+    "--color"
+   ],
+   "value": [
+    "always",
+    "auto",
+    "never"
+   ],
+   "help": "color"
+  },
+  {
+   "names": [
+    "-a",
+    "--all"
+   ],
+   "help": "all"
+  },
+  {
+   "names": [
+    "-l",
+    "--loops"
+   ],
+   "value": "none",
+   "help": "loops"
+  },
+  {
+   "names": [
+    "-B"
+   ],
+   "value": "file",
+   "help": "batch file"
+  }
+ ],
+ "subcommands": {
+  "link": {
+   "help": "network devices",
+   "subcommands": {
+    "show": {
+     "help": "show devices",
+     "args": "iface"
+    },
+    "add": {
+     "help": "add a device",
+     "args": "iface"
+    },
+    "delete": {
+     "help": "delete a device",
+     "args": "iface"
+    },
+    "set": {
+     "help": "change a device",
+     "args": "iface"
+    },
+    "property": {
+     "help": "alternative names",
+     "args": "iface"
+    },
+    "xstats": {
+     "help": "extended statistics",
+     "args": "iface"
+    },
+    "afstats": {
+     "help": "address family statistics",
+     "args": "iface"
+    }
+   }
+  },
+  "addr": {
+   "help": "addresses",
+   "subcommands": {
+    "show": {
+     "help": "show addresses",
+     "args": "iface"
+    },
+    "add": {
+     "help": "add an address",
+     "args": "iface"
+    },
+    "delete": {
+     "help": "delete an address",
+     "args": "iface"
+    },
+    "change": {
+     "help": "change an address",
+     "args": "iface"
+    },
+    "replace": {
+     "help": "add or change",
+     "args": "iface"
+    },
+    "flush": {
+     "help": "delete many",
+     "args": "iface"
+    },
+    "save": {
+     "help": "save to stdout",
+     "args": "iface"
+    },
+    "showdump": {
+     "help": "read a dump",
+     "args": "iface"
+    }
+   }
+  },
+  "route": {
+   "help": "routes",
+   "subcommands": {
+    "show": {
+     "help": "show routes",
+     "args": "none"
+    },
+    "add": {
+     "help": "add a route",
+     "args": "none"
+    },
+    "delete": {
+     "help": "delete a route",
+     "args": "none"
+    },
+    "change": {
+     "help": "change a route",
+     "args": "none"
+    },
+    "replace": {
+     "help": "add or change",
+     "args": "none"
+    },
+    "flush": {
+     "help": "delete many",
+     "args": "none"
+    },
+    "get": {
+     "help": "ask for a route",
+     "args": "none"
+    },
+    "save": {
+     "help": "save to stdout",
+     "args": "none"
+    },
+    "restore": {
+     "help": "restore from stdin",
+     "args": "none"
+    }
+   }
+  },
+  "rule": {
+   "help": "policy rules",
+   "subcommands": {
+    "list": {
+     "help": "show rules",
+     "args": "none"
+    },
+    "add": {
+     "help": "add a rule",
+     "args": "none"
+    },
+    "delete": {
+     "help": "delete a rule",
+     "args": "none"
+    },
+    "flush": {
+     "help": "delete many",
+     "args": "none"
+    },
+    "save": {
+     "help": "save",
+     "args": "none"
+    },
+    "restore": {
+     "help": "restore",
+     "args": "none"
+    }
+   }
+  },
+  "neigh": {
+   "help": "neighbors",
+   "subcommands": {
+    "show": {
+     "help": "show",
+     "args": "iface"
+    },
+    "add": {
+     "help": "add",
+     "args": "iface"
+    },
+    "delete": {
+     "help": "delete",
+     "args": "iface"
+    },
+    "change": {
+     "help": "change",
+     "args": "iface"
+    },
+    "replace": {
+     "help": "add or change",
+     "args": "iface"
+    },
+    "flush": {
+     "help": "delete many",
+     "args": "iface"
+    },
+    "get": {
+     "help": "look up",
+     "args": "iface"
+    }
+   }
+  },
+  "netns": {
+   "help": "network namespaces",
+   "subcommands": {
+    "list": {
+     "help": "list",
+     "args": "none"
+    },
+    "add": {
+     "help": "add",
+     "args": "none"
+    },
+    "delete": {
+     "help": "delete",
+     "args": "none"
+    },
+    "identify": {
+     "help": "name of a pid",
+     "args": "none"
+    },
+    "pids": {
+     "help": "pids in one",
+     "args": "none"
+    },
+    "exec": {
+     "help": "run a command in one",
+     "args": "none"
+    },
+    "monitor": {
+     "help": "watch",
+     "args": "none"
+    },
+    "attach": {
+     "help": "attach a process",
+     "args": "none"
+    },
+    "set": {
+     "help": "set an id",
+     "args": "none"
+    }
+   }
+  },
+  "maddress": {
+   "help": "multicast addresses",
+   "subcommands": {
+    "show": {
+     "help": "show",
+     "args": "iface"
+    },
+    "add": {
+     "help": "add",
+     "args": "iface"
+    },
+    "delete": {
+     "help": "delete",
+     "args": "iface"
+    }
+   }
+  },
+  "tunnel": {
+   "help": "tunnels",
+   "subcommands": {
+    "show": {
+     "help": "show",
+     "args": "none"
+    },
+    "add": {
+     "help": "add",
+     "args": "none"
+    },
+    "change": {
+     "help": "change",
+     "args": "none"
+    },
+    "delete": {
+     "help": "delete",
+     "args": "none"
+    },
+    "prl": {
+     "help": "potential routers",
+     "args": "none"
+    },
+    "6rd": {
+     "help": "6rd",
+     "args": "none"
+    }
+   }
+  },
+  "monitor": {
+   "help": "watch for changes"
+  },
+  "mroute": {
+   "help": "multicast routes"
+  },
+  "tcp_metrics": {
+   "help": "TCP metrics"
+  },
+  "token": {
+   "help": "IPv6 tokens"
+  },
+  "xfrm": {
+   "help": "IPsec"
+  },
+  "vrf": {
+   "help": "virtual routing"
+  },
+  "mptcp": {
+   "help": "multipath TCP"
+  },
+  "nexthop": {
+   "help": "next hops"
+  },
+  "stats": {
+   "help": "statistics"
+  },
+  "netconf": {
+   "help": "network configuration"
+  },
+  "l2tp": {
+   "help": "L2TP"
+  },
+  "fou": {
+   "help": "foo-over-UDP"
+  },
+  "macsec": {
+   "help": "MACsec"
+  },
+  "ntable": {
+   "help": "neighbor tables"
+  },
+  "sr": {
+   "help": "segment routing"
+  },
+  "ila": {
+   "help": "ILA"
+  },
+  "address": {
+   "help": "addresses"
+  },
+  "neighbor": {
+   "help": "neighbors"
+  },
+  "neighbour": {
+   "help": "neighbors"
+  },
+  "mrule": {
+   "help": "multicast rules"
+  }
+ }
+}

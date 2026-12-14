@@ -581,10 +581,15 @@ marked one, Escape leaves the line as it was, and typing on takes it and goes on
 - **After a dot on a variable:** fields and methods of maps and objects, and
   the methods of regexes.
 - **Common commands:** `mount` (devices and fstab entries, types after `-t`),
-  `umount` (what is mounted), `systemctl` (commands, then unit names), `kill`
-  (jobs, your processes by number or name, signals after `-`), `ssh` (hosts from
-  `~/.ssh/config` and `known_hosts`, not hashed ones) and `git` (commands, then
-  branches and tags). These also work after `sudo`.
+  `umount` (what is mounted), `kill` (jobs, your processes by number or name,
+  signals after `-`). These also work after `sudo`.
+- **Completion files** describe a command: its subcommands, its options with a
+  line of help each (shown beside them in the list), and what each takes. dksh
+  comes with them for `git`, `systemctl`, `journalctl`, `ssh`, `ip`, `apk`,
+  `ffmpeg`, `chown`, `chgrp` and `su`, such as `git checkout` taking branches and
+  tags, `systemctl start` taking unit names and `ssh` taking hosts from
+  `~/.ssh/config` and `known_hosts` (not hashed ones). They also work after
+  `sudo`. See Completion files below.
 - **Options and subcommands** of other programs come from their `--help`.
 - **Per-command completion:** define `fn complete_<command>(words, word)` that
   returns an array of candidate strings. `words` holds the command's words
@@ -604,6 +609,56 @@ fn complete_deploy(words, word) {
 # Now:  deploy st<Tab>  ->  deploy staging
 #       deploy staging -<Tab><Tab>  lists --dry-run --force
 ```
+
+### Completion files
+
+A completion file is `NAME.json` in `dksh/completions` under `$XDG_DATA_HOME`
+(default `~/.local/share`) or one of `$XDG_DATA_DIRS` (default
+`/usr/local/share:/usr/share`); yours comes before the system's, which comes
+before the ones built into dksh. A package puts its own in
+`/usr/share/dksh/completions/`. It is data, not a program: dksh reads it when you
+press Tab, and a file that is not valid JSON or has nothing to say about the place
+you are at is ignored without a word, leaving the usual completion (the
+`--help` reader, then file names). It is separate from a description file
+(`share/structured/NAME.json`, what a command prints): one says what you can type
+after a command, the other what comes out.
+
+```json
+{
+  "options": [
+    {"names": ["-v", "--verbose"], "help": "say more"},
+    {"names": ["--color"], "value": ["always", "never", "auto"], "help": "when"},
+    {"names": ["-u", "--user"], "value": "user"}
+  ],
+  "subcommands": {
+    "start": {"help": "begin work", "options": [{"names": ["--fast"]}], "args": ["slow", "fast"]},
+    "stop":  {"help": "end work", "args": "none"},
+    "load":  {"help": "a file", "args": "file"},
+    "pair":  {"positional": ["dir", ["red", "green"]]}
+  }
+}
+```
+
+- **`options`:** `names` are the spellings (`-v`, `--verbose`), `help` a line shown
+  beside them in the list, `value` what the option takes (leave it out for a flag).
+  A long option that takes a value completes with `=` (`--color=al<Tab>` gives
+  `--color=always`), and the word after `--color` completes too. Options of a
+  subcommand come with those of the command.
+- **`subcommands`:** each has a `help`, its own `options`, and again `subcommands`.
+- **`args`:** what the arguments take. **`positional`:** one entry per argument,
+  the last repeating, for a command whose arguments differ. Without either, a
+  subcommand's arguments are file names.
+- **Kinds** (for `value`, `args` and `positional`): `file`, `dir`, `user`, `group`,
+  `host`, `signal`, `job`, `pid`, `env` (variable names), `device`, `mountpoint`,
+  `filesystem`, `unit` (systemd), `branch` (git branches and tags), `iface`
+  (network interfaces) and `none` (nothing, not even file names); a list of
+  words (`["always", "never"]`); or `{"run": ["program", "argument"], "field": 0}`,
+  the first (or `field`-th) column of what a program prints, one value per line.
+  A `run` obeys the rule for `--help` below: only a compiled program in a system
+  directory that only root can change, with no input and one second.
+
+Inside your own `complete_NAME` function, `complete.kind(kind, word)` gives the
+same candidates as a list, starting with `word`: `return complete.kind("user", word)`.
 
 **Reading `--help` runs the program** when you press Tab, so dksh does that only
 for a compiled program (and `pip` and `npm`) in `/usr/bin`, `/bin`, `/usr/sbin`,

@@ -1,1 +1,680 @@
-{}
+{
+ "options": [
+  {
+   "names": [
+    "-h",
+    "--help"
+   ],
+   "help": "help"
+  },
+  {
+   "names": [
+    "-v",
+    "--verbose"
+   ],
+   "help": "more output"
+  },
+  {
+   "names": [
+    "-q",
+    "--quiet"
+   ],
+   "help": "less output"
+  },
+  {
+   "names": [
+    "-U",
+    "--update-cache"
+   ],
+   "help": "refresh the index first"
+  },
+  {
+   "names": [
+    "-s",
+    "--simulate"
+   ],
+   "help": "do nothing"
+  },
+  {
+   "names": [
+    "-f",
+    "--force"
+   ],
+   "help": "force"
+  },
+  {
+   "names": [
+    "-p",
+    "--root"
+   ],
+   "value": "dir",
+   "help": "install root"
+  },
+  {
+   "names": [
+    "-X",
+    "--repository"
+   ],
+   "value": "none",
+   "help": "a repository"
+  },
+  {
+   "names": [
+    "--no-cache"
+   ],
+   "help": "do not use the cache"
+  },
+  {
+   "names": [
+    "--no-network"
+   ],
+   "help": "stay offline"
+  },
+  {
+   "names": [
+    "--allow-untrusted"
+   ],
+   "help": "allow unsigned packages"
+  },
+  {
+   "names": [
+    "-i",
+    "--interactive"
+   ],
+   "help": "ask"
+  },
+  {
+   "names": [
+    "-u",
+    "--upgrade"
+   ],
+   "help": "upgrade while installing"
+  },
+  {
+   "names": [
+    "-t",
+    "--virtual"
+   ],
+   "value": "none",
+   "help": "a virtual package"
+  },
+  {
+   "names": [
+    "-L",
+    "--latest"
+   ],
+   "help": "the latest versions"
+  },
+  {
+   "names": [
+    "-a",
+    "--available"
+   ],
+   "help": "available versions"
+  },
+  {
+   "names": [
+    "--progress"
+   ],
+   "help": "show progress"
+  },
+  {
+   "names": [
+    "--no-progress"
+   ],
+   "help": "no progress"
+  },
+  {
+   "names": [
+    "--repositories-file"
+   ],
+   "value": "file",
+   "help": "repositories file"
+  },
+  {
+   "names": [
+    "--keys-dir"
+   ],
+   "value": "dir",
+   "help": "keys"
+  },
+  {
+   "names": [
+    "--cache-dir"
+   ],
+   "value": "dir",
+   "help": "cache"
+  },
+  {
+   "names": [
+    "--wait"
+   ],
+   "value": "none",
+   "help": "wait for the lock"
+  },
+  {
+   "names": [
+    "--purge"
+   ],
+   "help": "remove config files too"
+  },
+  {
+   "names": [
+    "--no-scripts"
+   ],
+   "help": "do not run scripts"
+  },
+  {
+   "names": [
+    "--arch"
+   ],
+   "value": "none",
+   "help": "architecture"
+  },
+  {
+   "names": [
+    "--print-arch"
+   ],
+   "help": "print the architecture"
+  }
+ ],
+ "subcommands": {
+  "add": {
+   "help": "install packages",
+   "options": [
+    {
+     "names": [
+      "-t",
+      "--virtual"
+     ],
+     "value": "none",
+     "help": "a virtual package"
+    },
+    {
+     "names": [
+      "--no-cache"
+     ],
+     "help": "do not use the cache"
+    },
+    {
+     "names": [
+      "-u",
+      "--upgrade"
+     ],
+     "help": "upgrade packages"
+    }
+   ],
+   "args": "file"
+  },
+  "del": {
+   "help": "remove packages",
+   "options": [
+    {
+     "names": [
+      "-r",
+      "--rdepends"
+     ],
+     "help": "also dependents"
+    }
+   ],
+   "args": {
+    "run": [
+     "apk",
+     "info"
+    ]
+   }
+  },
+  "fix": {
+   "help": "repair packages",
+   "options": [
+    {
+     "names": [
+      "-r",
+      "--reinstall"
+     ],
+     "help": "reinstall"
+    },
+    {
+     "names": [
+      "-u",
+      "--upgrade"
+     ],
+     "help": "upgrade"
+    },
+    {
+     "names": [
+      "-d",
+      "--depends"
+     ],
+     "help": "fix dependencies"
+    }
+   ],
+   "args": {
+    "run": [
+     "apk",
+     "info"
+    ]
+   }
+  },
+  "update": {
+   "help": "refresh the index"
+  },
+  "upgrade": {
+   "help": "upgrade packages",
+   "options": [
+    {
+     "names": [
+      "-a",
+      "--available"
+     ],
+     "help": "also downgrade"
+    },
+    {
+     "names": [
+      "-l",
+      "--latest"
+     ],
+     "help": "the latest"
+    },
+    {
+     "names": [
+      "--simulate"
+     ],
+     "help": "do nothing"
+    }
+   ]
+  },
+  "info": {
+   "help": "describe packages",
+   "options": [
+    {
+     "names": [
+      "-a",
+      "--all"
+     ],
+     "help": "everything"
+    },
+    {
+     "names": [
+      "-d",
+      "--description"
+     ],
+     "help": "descriptions"
+    },
+    {
+     "names": [
+      "-e",
+      "--installed"
+     ],
+     "help": "is it installed"
+    },
+    {
+     "names": [
+      "-L",
+      "--contents"
+     ],
+     "help": "files"
+    },
+    {
+     "names": [
+      "-R",
+      "--depends"
+     ],
+     "help": "dependencies"
+    },
+    {
+     "names": [
+      "-r",
+      "--rdepends"
+     ],
+     "help": "dependents"
+    },
+    {
+     "names": [
+      "-W",
+      "--who-owns"
+     ],
+     "value": "file",
+     "help": "who owns a file"
+    },
+    {
+     "names": [
+      "-w",
+      "--webpage"
+     ],
+     "help": "web pages"
+    },
+    {
+     "names": [
+      "-s",
+      "--size"
+     ],
+     "help": "sizes"
+    },
+    {
+     "names": [
+      "-P",
+      "--provides"
+     ],
+     "help": "what it provides"
+    },
+    {
+     "names": [
+      "-t",
+      "--triggers"
+     ],
+     "help": "triggers"
+    },
+    {
+     "names": [
+      "-I",
+      "--install-if"
+     ],
+     "help": "install-if"
+    },
+    {
+     "names": [
+      "--license"
+     ],
+     "help": "licenses"
+    }
+   ],
+   "args": {
+    "run": [
+     "apk",
+     "info"
+    ]
+   }
+  },
+  "list": {
+   "help": "list packages",
+   "options": [
+    {
+     "names": [
+      "-I",
+      "--installed"
+     ],
+     "help": "installed"
+    },
+    {
+     "names": [
+      "-a",
+      "--available"
+     ],
+     "help": "available"
+    },
+    {
+     "names": [
+      "-u",
+      "--upgradable",
+      "--upgradeable"
+     ],
+     "help": "upgradable"
+    },
+    {
+     "names": [
+      "-o",
+      "--origin"
+     ],
+     "help": "by origin"
+    },
+    {
+     "names": [
+      "-O",
+      "--orphaned"
+     ],
+     "help": "not needed"
+    },
+    {
+     "names": [
+      "-P",
+      "--providers"
+     ],
+     "help": "providers"
+    },
+    {
+     "names": [
+      "-d",
+      "--depends"
+     ],
+     "help": "dependencies"
+    },
+    {
+     "names": [
+      "-r",
+      "--rdepends"
+     ],
+     "help": "dependents"
+    }
+   ]
+  },
+  "search": {
+   "help": "search for packages",
+   "options": [
+    {
+     "names": [
+      "-a",
+      "--all"
+     ],
+     "help": "all versions"
+    },
+    {
+     "names": [
+      "-d",
+      "--description"
+     ],
+     "help": "in descriptions"
+    },
+    {
+     "names": [
+      "-e",
+      "--exact"
+     ],
+     "help": "exact name"
+    },
+    {
+     "names": [
+      "-x",
+      "--exact"
+     ],
+     "help": "exact name"
+    },
+    {
+     "names": [
+      "-o",
+      "--origin"
+     ],
+     "help": "by origin"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "more output"
+    }
+   ],
+   "args": "none"
+  },
+  "policy": {
+   "help": "show repository policy",
+   "args": "none"
+  },
+  "cache": {
+   "help": "manage the cache",
+   "args": [
+    "clean",
+    "download",
+    "purge",
+    "sync"
+   ]
+  },
+  "stats": {
+   "help": "show statistics"
+  },
+  "audit": {
+   "help": "check changed files",
+   "options": [
+    {
+     "names": [
+      "--backup"
+     ],
+     "help": "backup files"
+    },
+    {
+     "names": [
+      "--system"
+     ],
+     "help": "the whole system"
+    },
+    {
+     "names": [
+      "-r",
+      "--recursive"
+     ],
+     "help": "recurse"
+    }
+   ],
+   "args": "dir"
+  },
+  "verify": {
+   "help": "check package signatures",
+   "args": "file"
+  },
+  "index": {
+   "help": "make an index",
+   "options": [
+    {
+     "names": [
+      "-o",
+      "--output"
+     ],
+     "value": "file",
+     "help": "the output"
+    },
+    {
+     "names": [
+      "-d",
+      "--description"
+     ],
+     "value": "none",
+     "help": "a description"
+    },
+    {
+     "names": [
+      "--rewrite-arch"
+     ],
+     "value": "none",
+     "help": "set the architecture"
+    }
+   ],
+   "args": "file"
+  },
+  "fetch": {
+   "help": "download packages",
+   "options": [
+    {
+     "names": [
+      "-R",
+      "--recursive"
+     ],
+     "help": "with dependencies"
+    },
+    {
+     "names": [
+      "-s",
+      "--stdout"
+     ],
+     "help": "to stdout"
+    },
+    {
+     "names": [
+      "-o",
+      "--output"
+     ],
+     "value": "dir",
+     "help": "to a directory"
+    },
+    {
+     "names": [
+      "--simulate"
+     ],
+     "help": "do nothing"
+    }
+   ],
+   "args": "none"
+  },
+  "manifest": {
+   "help": "show checksums",
+   "args": "file"
+  },
+  "version": {
+   "help": "compare versions",
+   "options": [
+    {
+     "names": [
+      "-c",
+      "--check"
+     ],
+     "help": "check a version"
+    },
+    {
+     "names": [
+      "-l",
+      "--limit"
+     ],
+     "value": "none",
+     "help": "limit"
+    },
+    {
+     "names": [
+      "-t",
+      "--test"
+     ],
+     "help": "compare two"
+    },
+    {
+     "names": [
+      "-a",
+      "--all"
+     ],
+     "help": "all"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "more output"
+    }
+   ]
+  },
+  "dot": {
+   "help": "a dependency graph",
+   "options": [
+    {
+     "names": [
+      "--installed"
+     ],
+     "help": "installed packages"
+    }
+   ],
+   "args": {
+    "run": [
+     "apk",
+     "info"
+    ]
+   }
+  },
+  "mkndx": {
+   "help": "make an index"
+  },
+  "convdb": {
+   "help": "convert the database"
+  },
+  "convndx": {
+   "help": "convert an index",
+   "args": "file"
+  }
+ }
+}

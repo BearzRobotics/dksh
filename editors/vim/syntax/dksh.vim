@@ -72,6 +72,7 @@ let s:functions = ['CommandError', 'Error', 'FileError', 'assert', 'bool', 'capt
 " Library groups and their members: `path.base`, `json.parse`, ...
 " BEGIN modules
 let s:modules = {
+      \ 'complete': ['kind'],
       \ 'text': ['split', 'join', 'trim', 'slice', 'repeat', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
       \ 'list': ['push', 'pop', 'keys', 'values', 'collect', 'insert', 'remove', 'indexOf'],
       \ 'file': ['read', 'readAt', 'write', 'append', 'lines', 'tempDir', 'tempFile'],

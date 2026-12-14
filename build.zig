@@ -235,6 +235,9 @@ pub fn build(b: *std.Build) void {
     const evtx_tests = b.addSystemCommand(&.{"tests/evtx_log.py"});
     evtx_tests.addArtifactArg(exe);
     evtx_tests.has_side_effects = true;
+    const completion_files_tests = b.addSystemCommand(&.{"tests/completion_files.py"});
+    completion_files_tests.addArtifactArg(exe);
+    completion_files_tests.has_side_effects = true;
     const profile_d_tests = b.addSystemCommand(&.{"tests/profile_d.py"});
     profile_d_tests.addArtifactArg(exe);
     profile_d_tests.has_side_effects = true;
@@ -322,6 +325,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&evtx_tests.step);
     spec_step.dependOn(&winfiles_tests.step);
     spec_step.dependOn(&profile_d_tests.step);
+    spec_step.dependOn(&completion_files_tests.step);
     spec_step.dependOn(&module_tests.step);
     spec_step.dependOn(&shell_tests.step);
     spec_step.dependOn(&debug_diff.step);

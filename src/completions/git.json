@@ -1,1 +1,2729 @@
-{}
+{
+ "options": [
+  {
+   "names": [
+    "-C"
+   ],
+   "value": "dir",
+   "help": "run as if started in DIR"
+  },
+  {
+   "names": [
+    "-c"
+   ],
+   "value": "none",
+   "help": "set a config value for this run"
+  },
+  {
+   "names": [
+    "--version"
+   ],
+   "help": "version"
+  },
+  {
+   "names": [
+    "--help"
+   ],
+   "help": "help"
+  },
+  {
+   "names": [
+    "--no-pager"
+   ],
+   "help": "do not use a pager"
+  },
+  {
+   "names": [
+    "-p",
+    "--paginate"
+   ],
+   "help": "use a pager"
+  },
+  {
+   "names": [
+    "--git-dir"
+   ],
+   "value": "dir",
+   "help": "the repository"
+  },
+  {
+   "names": [
+    "--work-tree"
+   ],
+   "value": "dir",
+   "help": "the work tree"
+  },
+  {
+   "names": [
+    "--bare"
+   ],
+   "help": "treat as a bare repository"
+  },
+  {
+   "names": [
+    "--exec-path"
+   ],
+   "help": "where git's programs are"
+  },
+  {
+   "names": [
+    "--no-optional-locks"
+   ],
+   "help": "do not take optional locks"
+  },
+  {
+   "names": [
+    "--literal-pathspecs"
+   ],
+   "help": "paths are literal"
+  },
+  {
+   "names": [
+    "--namespace"
+   ],
+   "value": "none",
+   "help": "ref namespace"
+  }
+ ],
+ "subcommands": {
+  "add": {
+   "help": "add files to the index",
+   "options": [
+    {
+     "names": [
+      "-A",
+      "--all"
+     ],
+     "help": "all changes"
+    },
+    {
+     "names": [
+      "-n",
+      "--dry-run"
+     ],
+     "help": "show what would be added"
+    },
+    {
+     "names": [
+      "-p",
+      "--patch"
+     ],
+     "help": "choose hunks"
+    },
+    {
+     "names": [
+      "-u",
+      "--update"
+     ],
+     "help": "tracked files only"
+    },
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "also ignored files"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "say what is added"
+    },
+    {
+     "names": [
+      "-N",
+      "--intent-to-add"
+     ],
+     "help": "record that the path will be added"
+    }
+   ],
+   "args": "file"
+  },
+  "am": {
+   "help": "apply mailbox patches",
+   "options": [
+    {
+     "names": [
+      "--continue"
+     ],
+     "help": "go on after a conflict"
+    },
+    {
+     "names": [
+      "--abort"
+     ],
+     "help": "restore the branch"
+    },
+    {
+     "names": [
+      "--skip"
+     ],
+     "help": "skip this patch"
+    },
+    {
+     "names": [
+      "-3",
+      "--3way"
+     ],
+     "help": "fall back to a three-way merge"
+    },
+    {
+     "names": [
+      "-s",
+      "--signoff"
+     ],
+     "help": "add Signed-off-by"
+    }
+   ],
+   "args": "file"
+  },
+  "apply": {
+   "help": "apply a patch",
+   "options": [
+    {
+     "names": [
+      "--check"
+     ],
+     "help": "only check"
+    },
+    {
+     "names": [
+      "--stat"
+     ],
+     "help": "show a diffstat"
+    },
+    {
+     "names": [
+      "--index"
+     ],
+     "help": "also the index"
+    },
+    {
+     "names": [
+      "--cached"
+     ],
+     "help": "only the index"
+    },
+    {
+     "names": [
+      "-R",
+      "--reverse"
+     ],
+     "help": "apply in reverse"
+    },
+    {
+     "names": [
+      "-3",
+      "--3way"
+     ],
+     "help": "three-way merge"
+    }
+   ],
+   "args": "file"
+  },
+  "archive": {
+   "help": "make an archive",
+   "options": [
+    {
+     "names": [
+      "--format"
+     ],
+     "value": [
+      "tar",
+      "zip",
+      "tar.gz",
+      "tgz"
+     ],
+     "help": "archive format"
+    },
+    {
+     "names": [
+      "-o",
+      "--output"
+     ],
+     "value": "file",
+     "help": "write to FILE"
+    },
+    {
+     "names": [
+      "--prefix"
+     ],
+     "value": "none",
+     "help": "prepend to paths"
+    },
+    {
+     "names": [
+      "-l",
+      "--list"
+     ],
+     "help": "list the formats"
+    }
+   ],
+   "args": "branch"
+  },
+  "bisect": {
+   "help": "find the commit that broke something",
+   "args": [
+    "start",
+    "bad",
+    "good",
+    "new",
+    "old",
+    "reset",
+    "skip",
+    "log",
+    "run",
+    "replay",
+    "visualize",
+    "terms"
+   ]
+  },
+  "blame": {
+   "help": "who changed each line",
+   "options": [
+    {
+     "names": [
+      "-L"
+     ],
+     "value": "none",
+     "help": "line range"
+    },
+    {
+     "names": [
+      "-w"
+     ],
+     "help": "ignore whitespace"
+    },
+    {
+     "names": [
+      "-e",
+      "--show-email"
+     ],
+     "help": "show emails"
+    },
+    {
+     "names": [
+      "-C"
+     ],
+     "help": "find moved lines"
+    },
+    {
+     "names": [
+      "-M"
+     ],
+     "help": "find moved lines in a file"
+    },
+    {
+     "names": [
+      "--since"
+     ],
+     "value": "none",
+     "help": "after a date"
+    },
+    {
+     "names": [
+      "-l"
+     ],
+     "help": "long hashes"
+    },
+    {
+     "names": [
+      "-s"
+     ],
+     "help": "no author or date"
+    }
+   ],
+   "args": "file"
+  },
+  "branch": {
+   "help": "list, create or delete branches",
+   "options": [
+    {
+     "names": [
+      "-a",
+      "--all"
+     ],
+     "help": "local and remote"
+    },
+    {
+     "names": [
+      "-d",
+      "--delete"
+     ],
+     "help": "delete a merged branch"
+    },
+    {
+     "names": [
+      "-D"
+     ],
+     "help": "delete a branch"
+    },
+    {
+     "names": [
+      "-m",
+      "--move"
+     ],
+     "help": "rename"
+    },
+    {
+     "names": [
+      "-M"
+     ],
+     "help": "force a rename"
+    },
+    {
+     "names": [
+      "-r",
+      "--remotes"
+     ],
+     "help": "remote branches"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "show the last commit"
+    },
+    {
+     "names": [
+      "--merged"
+     ],
+     "value": "branch",
+     "help": "merged into"
+    },
+    {
+     "names": [
+      "--no-merged"
+     ],
+     "value": "branch",
+     "help": "not merged into"
+    },
+    {
+     "names": [
+      "--list"
+     ],
+     "help": "list"
+    },
+    {
+     "names": [
+      "-u",
+      "--set-upstream-to"
+     ],
+     "value": "branch",
+     "help": "set the upstream"
+    },
+    {
+     "names": [
+      "--unset-upstream"
+     ],
+     "help": "unset the upstream"
+    },
+    {
+     "names": [
+      "--show-current"
+     ],
+     "help": "print the current branch"
+    },
+    {
+     "names": [
+      "-c",
+      "--copy"
+     ],
+     "help": "copy"
+    },
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "reset an existing branch"
+    }
+   ],
+   "args": "branch"
+  },
+  "checkout": {
+   "help": "switch branches or restore files",
+   "options": [
+    {
+     "names": [
+      "-b"
+     ],
+     "value": "none",
+     "help": "create and switch"
+    },
+    {
+     "names": [
+      "-B"
+     ],
+     "value": "none",
+     "help": "create or reset and switch"
+    },
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "throw away changes"
+    },
+    {
+     "names": [
+      "--detach"
+     ],
+     "help": "detach HEAD"
+    },
+    {
+     "names": [
+      "-t",
+      "--track"
+     ],
+     "help": "track the remote"
+    },
+    {
+     "names": [
+      "--orphan"
+     ],
+     "value": "none",
+     "help": "a new unborn branch"
+    },
+    {
+     "names": [
+      "-p",
+      "--patch"
+     ],
+     "help": "choose hunks"
+    },
+    {
+     "names": [
+      "--ours"
+     ],
+     "help": "stage 2 of a conflict"
+    },
+    {
+     "names": [
+      "--theirs"
+     ],
+     "help": "stage 3 of a conflict"
+    },
+    {
+     "names": [
+      "-m",
+      "--merge"
+     ],
+     "help": "merge changes"
+    }
+   ],
+   "args": "branch"
+  },
+  "cherry-pick": {
+   "help": "apply commits",
+   "options": [
+    {
+     "names": [
+      "-x"
+     ],
+     "help": "record the source"
+    },
+    {
+     "names": [
+      "-n",
+      "--no-commit"
+     ],
+     "help": "do not commit"
+    },
+    {
+     "names": [
+      "--continue"
+     ],
+     "help": "go on"
+    },
+    {
+     "names": [
+      "--abort"
+     ],
+     "help": "stop"
+    },
+    {
+     "names": [
+      "--skip"
+     ],
+     "help": "skip this commit"
+    },
+    {
+     "names": [
+      "-e",
+      "--edit"
+     ],
+     "help": "edit the message"
+    },
+    {
+     "names": [
+      "-m",
+      "--mainline"
+     ],
+     "value": "none",
+     "help": "the parent number"
+    },
+    {
+     "names": [
+      "--ff"
+     ],
+     "help": "fast-forward when possible"
+    },
+    {
+     "names": [
+      "--signoff"
+     ],
+     "help": "add Signed-off-by"
+    }
+   ],
+   "args": "branch"
+  },
+  "clean": {
+   "help": "remove untracked files",
+   "options": [
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "really remove"
+    },
+    {
+     "names": [
+      "-d"
+     ],
+     "help": "also directories"
+    },
+    {
+     "names": [
+      "-n",
+      "--dry-run"
+     ],
+     "help": "show what would go"
+    },
+    {
+     "names": [
+      "-x"
+     ],
+     "help": "also ignored files"
+    },
+    {
+     "names": [
+      "-X"
+     ],
+     "help": "only ignored files"
+    },
+    {
+     "names": [
+      "-i",
+      "--interactive"
+     ],
+     "help": "ask"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    }
+   ],
+   "args": "file"
+  },
+  "clone": {
+   "help": "copy a repository",
+   "options": [
+    {
+     "names": [
+      "--depth"
+     ],
+     "value": "none",
+     "help": "history depth"
+    },
+    {
+     "names": [
+      "-b",
+      "--branch"
+     ],
+     "value": "none",
+     "help": "branch to check out"
+    },
+    {
+     "names": [
+      "--recursive",
+      "--recurse-submodules"
+     ],
+     "help": "also submodules"
+    },
+    {
+     "names": [
+      "--single-branch"
+     ],
+     "help": "only one branch"
+    },
+    {
+     "names": [
+      "--bare"
+     ],
+     "help": "a bare repository"
+    },
+    {
+     "names": [
+      "--mirror"
+     ],
+     "help": "a mirror"
+    },
+    {
+     "names": [
+      "-o",
+      "--origin"
+     ],
+     "value": "none",
+     "help": "name of the remote"
+    },
+    {
+     "names": [
+      "-n",
+      "--no-checkout"
+     ],
+     "help": "do not check out"
+    },
+    {
+     "names": [
+      "--shallow-submodules"
+     ],
+     "help": "shallow submodules"
+    },
+    {
+     "names": [
+      "--filter"
+     ],
+     "value": "none",
+     "help": "partial clone filter"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "say more"
+    }
+   ],
+   "args": "none"
+  },
+  "commit": {
+   "help": "record changes",
+   "options": [
+    {
+     "names": [
+      "-a",
+      "--all"
+     ],
+     "help": "all tracked changes"
+    },
+    {
+     "names": [
+      "-m",
+      "--message"
+     ],
+     "value": "none",
+     "help": "the message"
+    },
+    {
+     "names": [
+      "--amend"
+     ],
+     "help": "replace the last commit"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "show the diff in the editor"
+    },
+    {
+     "names": [
+      "-s",
+      "--signoff"
+     ],
+     "help": "add Signed-off-by"
+    },
+    {
+     "names": [
+      "-n",
+      "--no-verify"
+     ],
+     "help": "skip the hooks"
+    },
+    {
+     "names": [
+      "--allow-empty"
+     ],
+     "help": "allow an empty commit"
+    },
+    {
+     "names": [
+      "-p",
+      "--patch"
+     ],
+     "help": "choose hunks"
+    },
+    {
+     "names": [
+      "-S",
+      "--gpg-sign"
+     ],
+     "help": "sign the commit"
+    },
+    {
+     "names": [
+      "--fixup"
+     ],
+     "value": "branch",
+     "help": "fix up a commit"
+    },
+    {
+     "names": [
+      "-C",
+      "--reuse-message"
+     ],
+     "value": "branch",
+     "help": "reuse a message"
+    },
+    {
+     "names": [
+      "-c",
+      "--reedit-message"
+     ],
+     "value": "branch",
+     "help": "reuse and edit a message"
+    },
+    {
+     "names": [
+      "--no-edit"
+     ],
+     "help": "keep the message"
+    },
+    {
+     "names": [
+      "-F",
+      "--file"
+     ],
+     "value": "file",
+     "help": "message from FILE"
+    },
+    {
+     "names": [
+      "--author"
+     ],
+     "value": "none",
+     "help": "author"
+    },
+    {
+     "names": [
+      "--date"
+     ],
+     "value": "none",
+     "help": "date"
+    }
+   ],
+   "args": "file"
+  },
+  "config": {
+   "help": "read or set configuration",
+   "options": [
+    {
+     "names": [
+      "--global"
+     ],
+     "help": "the user's file"
+    },
+    {
+     "names": [
+      "--local"
+     ],
+     "help": "the repository's file"
+    },
+    {
+     "names": [
+      "--system"
+     ],
+     "help": "the system file"
+    },
+    {
+     "names": [
+      "--worktree"
+     ],
+     "help": "the worktree's file"
+    },
+    {
+     "names": [
+      "-l",
+      "--list"
+     ],
+     "help": "list everything"
+    },
+    {
+     "names": [
+      "--unset"
+     ],
+     "help": "remove a key"
+    },
+    {
+     "names": [
+      "--get"
+     ],
+     "help": "read a key"
+    },
+    {
+     "names": [
+      "--get-all"
+     ],
+     "help": "read all values"
+    },
+    {
+     "names": [
+      "--add"
+     ],
+     "help": "add a value"
+    },
+    {
+     "names": [
+      "-e",
+      "--edit"
+     ],
+     "help": "open in the editor"
+    },
+    {
+     "names": [
+      "--show-origin"
+     ],
+     "help": "show where each comes from"
+    },
+    {
+     "names": [
+      "--replace-all"
+     ],
+     "help": "replace all values"
+    }
+   ]
+  },
+  "describe": {
+   "help": "name a commit from a tag",
+   "options": [
+    {
+     "names": [
+      "--tags"
+     ],
+     "help": "any tag"
+    },
+    {
+     "names": [
+      "--always"
+     ],
+     "help": "a hash when no tag"
+    },
+    {
+     "names": [
+      "--abbrev"
+     ],
+     "value": "none",
+     "help": "digits"
+    },
+    {
+     "names": [
+      "--dirty"
+     ],
+     "help": "mark a dirty tree"
+    },
+    {
+     "names": [
+      "--long"
+     ],
+     "help": "always the long form"
+    },
+    {
+     "names": [
+      "--match"
+     ],
+     "value": "none",
+     "help": "tag pattern"
+    },
+    {
+     "names": [
+      "--exact-match"
+     ],
+     "help": "only an exact tag"
+    }
+   ],
+   "args": "branch"
+  },
+  "diff": {
+   "help": "show changes",
+   "options": [
+    {
+     "names": [
+      "--staged",
+      "--cached"
+     ],
+     "help": "the index against HEAD"
+    },
+    {
+     "names": [
+      "--stat"
+     ],
+     "help": "a diffstat"
+    },
+    {
+     "names": [
+      "--name-only"
+     ],
+     "help": "names only"
+    },
+    {
+     "names": [
+      "--name-status"
+     ],
+     "help": "names and states"
+    },
+    {
+     "names": [
+      "-w"
+     ],
+     "help": "ignore whitespace"
+    },
+    {
+     "names": [
+      "--check"
+     ],
+     "help": "look for whitespace errors"
+    },
+    {
+     "names": [
+      "--color"
+     ],
+     "value": [
+      "always",
+      "never",
+      "auto"
+     ],
+     "help": "color"
+    },
+    {
+     "names": [
+      "--no-color"
+     ],
+     "help": "no color"
+    },
+    {
+     "names": [
+      "-U",
+      "--unified"
+     ],
+     "value": "none",
+     "help": "lines of context"
+    },
+    {
+     "names": [
+      "--word-diff"
+     ],
+     "value": [
+      "color",
+      "plain",
+      "porcelain",
+      "none"
+     ],
+     "help": "word diff"
+    },
+    {
+     "names": [
+      "--shortstat"
+     ],
+     "help": "the summary line"
+    },
+    {
+     "names": [
+      "--no-index"
+     ],
+     "help": "compare two paths"
+    }
+   ],
+   "args": "branch"
+  },
+  "difftool": {
+   "help": "show changes with a diff tool",
+   "options": [
+    {
+     "names": [
+      "--staged",
+      "--cached"
+     ],
+     "help": "the index against HEAD"
+    },
+    {
+     "names": [
+      "-t",
+      "--tool"
+     ],
+     "value": "none",
+     "help": "the tool"
+    },
+    {
+     "names": [
+      "-y",
+      "--no-prompt"
+     ],
+     "help": "do not ask"
+    }
+   ],
+   "args": "branch"
+  },
+  "fetch": {
+   "help": "download objects and refs",
+   "options": [
+    {
+     "names": [
+      "--all"
+     ],
+     "help": "all remotes"
+    },
+    {
+     "names": [
+      "-p",
+      "--prune"
+     ],
+     "help": "remove deleted refs"
+    },
+    {
+     "names": [
+      "--tags"
+     ],
+     "help": "all tags"
+    },
+    {
+     "names": [
+      "-t"
+     ],
+     "help": "all tags"
+    },
+    {
+     "names": [
+      "--depth"
+     ],
+     "value": "none",
+     "help": "history depth"
+    },
+    {
+     "names": [
+      "--dry-run"
+     ],
+     "help": "show what would happen"
+    },
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "overwrite local refs"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "say more"
+    }
+   ],
+   "args": "none"
+  },
+  "grep": {
+   "help": "search tracked files",
+   "options": [
+    {
+     "names": [
+      "-n",
+      "--line-number"
+     ],
+     "help": "line numbers"
+    },
+    {
+     "names": [
+      "-i",
+      "--ignore-case"
+     ],
+     "help": "ignore case"
+    },
+    {
+     "names": [
+      "-w",
+      "--word-regexp"
+     ],
+     "help": "whole words"
+    },
+    {
+     "names": [
+      "-v",
+      "--invert-match"
+     ],
+     "help": "non-matching lines"
+    },
+    {
+     "names": [
+      "-l",
+      "--files-with-matches"
+     ],
+     "help": "only file names"
+    },
+    {
+     "names": [
+      "-c",
+      "--count"
+     ],
+     "help": "count per file"
+    },
+    {
+     "names": [
+      "-e"
+     ],
+     "value": "none",
+     "help": "the pattern"
+    },
+    {
+     "names": [
+      "-E",
+      "--extended-regexp"
+     ],
+     "help": "extended regular expressions"
+    },
+    {
+     "names": [
+      "-F",
+      "--fixed-strings"
+     ],
+     "help": "fixed strings"
+    },
+    {
+     "names": [
+      "-P",
+      "--perl-regexp"
+     ],
+     "help": "Perl regular expressions"
+    },
+    {
+     "names": [
+      "--untracked"
+     ],
+     "help": "also untracked files"
+    },
+    {
+     "names": [
+      "-I"
+     ],
+     "help": "skip binary files"
+    },
+    {
+     "names": [
+      "-h"
+     ],
+     "help": "no file names"
+    },
+    {
+     "names": [
+      "-H"
+     ],
+     "help": "file names"
+    }
+   ]
+  },
+  "init": {
+   "help": "create a repository",
+   "options": [
+    {
+     "names": [
+      "--bare"
+     ],
+     "help": "a bare repository"
+    },
+    {
+     "names": [
+      "-b",
+      "--initial-branch"
+     ],
+     "value": "none",
+     "help": "name of the first branch"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    },
+    {
+     "names": [
+      "--template"
+     ],
+     "value": "dir",
+     "help": "template directory"
+    }
+   ],
+   "args": "dir"
+  },
+  "log": {
+   "help": "show history",
+   "options": [
+    {
+     "names": [
+      "--oneline"
+     ],
+     "help": "one line per commit"
+    },
+    {
+     "names": [
+      "--graph"
+     ],
+     "help": "draw the history"
+    },
+    {
+     "names": [
+      "--all"
+     ],
+     "help": "all refs"
+    },
+    {
+     "names": [
+      "--decorate"
+     ],
+     "help": "show ref names"
+    },
+    {
+     "names": [
+      "-p",
+      "--patch"
+     ],
+     "help": "show the patch"
+    },
+    {
+     "names": [
+      "--stat"
+     ],
+     "help": "show a diffstat"
+    },
+    {
+     "names": [
+      "--since"
+     ],
+     "value": "none",
+     "help": "after a date"
+    },
+    {
+     "names": [
+      "--until"
+     ],
+     "value": "none",
+     "help": "before a date"
+    },
+    {
+     "names": [
+      "--author"
+     ],
+     "value": "none",
+     "help": "by author"
+    },
+    {
+     "names": [
+      "--grep"
+     ],
+     "value": "none",
+     "help": "message matches"
+    },
+    {
+     "names": [
+      "--pretty"
+     ],
+     "value": [
+      "oneline",
+      "short",
+      "medium",
+      "full",
+      "fuller",
+      "reference",
+      "email",
+      "raw"
+     ],
+     "help": "format"
+    },
+    {
+     "names": [
+      "--format"
+     ],
+     "value": "none",
+     "help": "format string"
+    },
+    {
+     "names": [
+      "--no-merges"
+     ],
+     "help": "leave out merges"
+    },
+    {
+     "names": [
+      "--follow"
+     ],
+     "help": "follow renames"
+    },
+    {
+     "names": [
+      "--name-only"
+     ],
+     "help": "names of changed files"
+    },
+    {
+     "names": [
+      "--name-status"
+     ],
+     "help": "names and states"
+    },
+    {
+     "names": [
+      "-n",
+      "--max-count"
+     ],
+     "value": "none",
+     "help": "at most N commits"
+    },
+    {
+     "names": [
+      "--first-parent"
+     ],
+     "help": "follow first parents"
+    }
+   ],
+   "args": "branch"
+  },
+  "ls-files": {
+   "help": "list files in the index",
+   "options": [
+    {
+     "names": [
+      "-c",
+      "--cached"
+     ],
+     "help": "cached files"
+    },
+    {
+     "names": [
+      "-m",
+      "--modified"
+     ],
+     "help": "modified files"
+    },
+    {
+     "names": [
+      "-o",
+      "--others"
+     ],
+     "help": "untracked files"
+    },
+    {
+     "names": [
+      "-d",
+      "--deleted"
+     ],
+     "help": "deleted files"
+    },
+    {
+     "names": [
+      "-s",
+      "--stage"
+     ],
+     "help": "stage numbers"
+    },
+    {
+     "names": [
+      "-i",
+      "--ignored"
+     ],
+     "help": "ignored files"
+    },
+    {
+     "names": [
+      "-z"
+     ],
+     "help": "NUL-separated"
+    }
+   ],
+   "args": "file"
+  },
+  "merge": {
+   "help": "join histories",
+   "options": [
+    {
+     "names": [
+      "--no-ff"
+     ],
+     "help": "always a merge commit"
+    },
+    {
+     "names": [
+      "--ff-only"
+     ],
+     "help": "only a fast-forward"
+    },
+    {
+     "names": [
+      "--squash"
+     ],
+     "help": "squash into the index"
+    },
+    {
+     "names": [
+      "--abort"
+     ],
+     "help": "stop the merge"
+    },
+    {
+     "names": [
+      "--continue"
+     ],
+     "help": "go on"
+    },
+    {
+     "names": [
+      "-m"
+     ],
+     "value": "none",
+     "help": "the message"
+    },
+    {
+     "names": [
+      "--no-commit"
+     ],
+     "help": "stop before committing"
+    },
+    {
+     "names": [
+      "-s",
+      "--strategy"
+     ],
+     "value": [
+      "ort",
+      "recursive",
+      "resolve",
+      "octopus",
+      "ours",
+      "subtree"
+     ],
+     "help": "the strategy"
+    },
+    {
+     "names": [
+      "-X",
+      "--strategy-option"
+     ],
+     "value": "none",
+     "help": "a strategy option"
+    },
+    {
+     "names": [
+      "--no-edit"
+     ],
+     "help": "keep the message"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    }
+   ],
+   "args": "branch"
+  },
+  "mergetool": {
+   "help": "resolve conflicts with a tool",
+   "options": [
+    {
+     "names": [
+      "-t",
+      "--tool"
+     ],
+     "value": "none",
+     "help": "the tool"
+    },
+    {
+     "names": [
+      "-y",
+      "--no-prompt"
+     ],
+     "help": "do not ask"
+    }
+   ],
+   "args": "file"
+  },
+  "mv": {
+   "help": "move or rename",
+   "options": [
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "overwrite"
+    },
+    {
+     "names": [
+      "-n",
+      "--dry-run"
+     ],
+     "help": "show what would happen"
+    },
+    {
+     "names": [
+      "-k"
+     ],
+     "help": "skip errors"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "say what is moved"
+    }
+   ],
+   "args": "file"
+  },
+  "pull": {
+   "help": "fetch and join",
+   "options": [
+    {
+     "names": [
+      "--rebase"
+     ],
+     "help": "rebase instead of merging"
+    },
+    {
+     "names": [
+      "--no-rebase"
+     ],
+     "help": "merge"
+    },
+    {
+     "names": [
+      "--ff-only"
+     ],
+     "help": "only a fast-forward"
+    },
+    {
+     "names": [
+      "--no-ff"
+     ],
+     "help": "always a merge commit"
+    },
+    {
+     "names": [
+      "--autostash"
+     ],
+     "help": "stash around the pull"
+    },
+    {
+     "names": [
+      "--all"
+     ],
+     "help": "all remotes"
+    },
+    {
+     "names": [
+      "-p",
+      "--prune"
+     ],
+     "help": "remove deleted refs"
+    },
+    {
+     "names": [
+      "--tags"
+     ],
+     "help": "all tags"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "say more"
+    }
+   ],
+   "args": "branch"
+  },
+  "push": {
+   "help": "upload refs",
+   "options": [
+    {
+     "names": [
+      "-u",
+      "--set-upstream"
+     ],
+     "help": "set the upstream"
+    },
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "overwrite remote history"
+    },
+    {
+     "names": [
+      "--force-with-lease"
+     ],
+     "help": "overwrite if nothing new arrived"
+    },
+    {
+     "names": [
+      "--tags"
+     ],
+     "help": "all tags"
+    },
+    {
+     "names": [
+      "--all"
+     ],
+     "help": "all branches"
+    },
+    {
+     "names": [
+      "-d",
+      "--delete"
+     ],
+     "help": "delete the remote ref"
+    },
+    {
+     "names": [
+      "-n",
+      "--dry-run"
+     ],
+     "help": "show what would happen"
+    },
+    {
+     "names": [
+      "--follow-tags"
+     ],
+     "help": "annotated tags that point at pushed commits"
+    },
+    {
+     "names": [
+      "--no-verify"
+     ],
+     "help": "skip the hooks"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "say more"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    }
+   ],
+   "args": "branch"
+  },
+  "rebase": {
+   "help": "replay commits",
+   "options": [
+    {
+     "names": [
+      "-i",
+      "--interactive"
+     ],
+     "help": "edit the list of commits"
+    },
+    {
+     "names": [
+      "--continue"
+     ],
+     "help": "go on"
+    },
+    {
+     "names": [
+      "--abort"
+     ],
+     "help": "stop"
+    },
+    {
+     "names": [
+      "--skip"
+     ],
+     "help": "skip this commit"
+    },
+    {
+     "names": [
+      "--onto"
+     ],
+     "value": "branch",
+     "help": "new base"
+    },
+    {
+     "names": [
+      "--autosquash"
+     ],
+     "help": "fold fixup commits"
+    },
+    {
+     "names": [
+      "--autostash"
+     ],
+     "help": "stash around the rebase"
+    },
+    {
+     "names": [
+      "--root"
+     ],
+     "help": "from the first commit"
+    },
+    {
+     "names": [
+      "-r",
+      "--rebase-merges"
+     ],
+     "help": "keep merges"
+    },
+    {
+     "names": [
+      "--no-verify"
+     ],
+     "help": "skip the hooks"
+    }
+   ],
+   "args": "branch"
+  },
+  "reflog": {
+   "help": "the log of ref changes",
+   "args": [
+    "show",
+    "expire",
+    "delete",
+    "exists"
+   ]
+  },
+  "remote": {
+   "help": "manage remotes",
+   "options": [
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "show the URLs"
+    }
+   ],
+   "subcommands": {
+    "add": {
+     "help": "add a remote",
+     "options": [
+      {
+       "names": [
+        "-f"
+       ],
+       "help": "fetch it"
+      },
+      {
+       "names": [
+        "--tags"
+       ],
+       "help": "all tags"
+      },
+      {
+       "names": [
+        "--no-tags"
+       ],
+       "help": "no tags"
+      },
+      {
+       "names": [
+        "-t"
+       ],
+       "value": "none",
+       "help": "track a branch"
+      }
+     ],
+     "args": "none"
+    },
+    "remove": {
+     "help": "remove a remote",
+     "args": {
+      "run": [
+       "git",
+       "remote"
+      ]
+     }
+    },
+    "rm": {
+     "help": "remove a remote",
+     "args": {
+      "run": [
+       "git",
+       "remote"
+      ]
+     }
+    },
+    "rename": {
+     "help": "rename a remote",
+     "args": {
+      "run": [
+       "git",
+       "remote"
+      ]
+     }
+    },
+    "set-url": {
+     "help": "change a URL",
+     "options": [
+      {
+       "names": [
+        "--push"
+       ],
+       "help": "the push URL"
+      },
+      {
+       "names": [
+        "--add"
+       ],
+       "help": "add a URL"
+      },
+      {
+       "names": [
+        "--delete"
+       ],
+       "help": "delete a URL"
+      }
+     ],
+     "args": {
+      "run": [
+       "git",
+       "remote"
+      ]
+     }
+    },
+    "show": {
+     "help": "describe a remote",
+     "args": {
+      "run": [
+       "git",
+       "remote"
+      ]
+     }
+    },
+    "prune": {
+     "help": "delete stale refs",
+     "options": [
+      {
+       "names": [
+        "-n",
+        "--dry-run"
+       ],
+       "help": "show what would go"
+      }
+     ],
+     "args": {
+      "run": [
+       "git",
+       "remote"
+      ]
+     }
+    },
+    "update": {
+     "help": "fetch remotes",
+     "args": {
+      "run": [
+       "git",
+       "remote"
+      ]
+     }
+    },
+    "get-url": {
+     "help": "print a URL",
+     "args": {
+      "run": [
+       "git",
+       "remote"
+      ]
+     }
+    }
+   }
+  },
+  "reset": {
+   "help": "move HEAD and reset state",
+   "options": [
+    {
+     "names": [
+      "--soft"
+     ],
+     "help": "keep the index and tree"
+    },
+    {
+     "names": [
+      "--mixed"
+     ],
+     "help": "reset the index"
+    },
+    {
+     "names": [
+      "--hard"
+     ],
+     "help": "reset the index and tree"
+    },
+    {
+     "names": [
+      "--keep"
+     ],
+     "help": "keep local changes"
+    },
+    {
+     "names": [
+      "--merge"
+     ],
+     "help": "reset and keep local changes"
+    },
+    {
+     "names": [
+      "-p",
+      "--patch"
+     ],
+     "help": "choose hunks"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    }
+   ],
+   "args": "branch"
+  },
+  "restore": {
+   "help": "restore files",
+   "options": [
+    {
+     "names": [
+      "-s",
+      "--source"
+     ],
+     "value": "branch",
+     "help": "restore from"
+    },
+    {
+     "names": [
+      "-S",
+      "--staged"
+     ],
+     "help": "the index"
+    },
+    {
+     "names": [
+      "-W",
+      "--worktree"
+     ],
+     "help": "the work tree"
+    },
+    {
+     "names": [
+      "-p",
+      "--patch"
+     ],
+     "help": "choose hunks"
+    },
+    {
+     "names": [
+      "--ours"
+     ],
+     "help": "stage 2"
+    },
+    {
+     "names": [
+      "--theirs"
+     ],
+     "help": "stage 3"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    }
+   ],
+   "args": "file"
+  },
+  "revert": {
+   "help": "undo commits",
+   "options": [
+    {
+     "names": [
+      "--no-edit"
+     ],
+     "help": "keep the message"
+    },
+    {
+     "names": [
+      "-n",
+      "--no-commit"
+     ],
+     "help": "do not commit"
+    },
+    {
+     "names": [
+      "--continue"
+     ],
+     "help": "go on"
+    },
+    {
+     "names": [
+      "--abort"
+     ],
+     "help": "stop"
+    },
+    {
+     "names": [
+      "--skip"
+     ],
+     "help": "skip this commit"
+    },
+    {
+     "names": [
+      "-m",
+      "--mainline"
+     ],
+     "value": "none",
+     "help": "the parent number"
+    }
+   ],
+   "args": "branch"
+  },
+  "rm": {
+   "help": "remove files",
+   "options": [
+    {
+     "names": [
+      "-r"
+     ],
+     "help": "recurse"
+    },
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "override checks"
+    },
+    {
+     "names": [
+      "--cached"
+     ],
+     "help": "only from the index"
+    },
+    {
+     "names": [
+      "-n",
+      "--dry-run"
+     ],
+     "help": "show what would go"
+    },
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    }
+   ],
+   "args": "file"
+  },
+  "shortlog": {
+   "help": "summarize history",
+   "options": [
+    {
+     "names": [
+      "-s",
+      "--summary"
+     ],
+     "help": "only counts"
+    },
+    {
+     "names": [
+      "-n",
+      "--numbered"
+     ],
+     "help": "sort by count"
+    },
+    {
+     "names": [
+      "-e",
+      "--email"
+     ],
+     "help": "show emails"
+    }
+   ],
+   "args": "branch"
+  },
+  "show": {
+   "help": "show an object",
+   "options": [
+    {
+     "names": [
+      "--stat"
+     ],
+     "help": "a diffstat"
+    },
+    {
+     "names": [
+      "--name-only"
+     ],
+     "help": "names only"
+    },
+    {
+     "names": [
+      "--oneline"
+     ],
+     "help": "one line"
+    },
+    {
+     "names": [
+      "--format"
+     ],
+     "value": "none",
+     "help": "format string"
+    },
+    {
+     "names": [
+      "-s",
+      "--no-patch"
+     ],
+     "help": "no diff"
+    }
+   ],
+   "args": "branch"
+  },
+  "stash": {
+   "help": "set changes aside",
+   "subcommands": {
+    "push": {
+     "help": "stash the changes",
+     "options": [
+      {
+       "names": [
+        "-u",
+        "--include-untracked"
+       ],
+       "help": "also untracked files"
+      },
+      {
+       "names": [
+        "-a",
+        "--all"
+       ],
+       "help": "also ignored files"
+      },
+      {
+       "names": [
+        "-m",
+        "--message"
+       ],
+       "value": "none",
+       "help": "the message"
+      },
+      {
+       "names": [
+        "-k",
+        "--keep-index"
+       ],
+       "help": "keep the index"
+      },
+      {
+       "names": [
+        "-p",
+        "--patch"
+       ],
+       "help": "choose hunks"
+      }
+     ],
+     "args": "file"
+    },
+    "save": {
+     "help": "stash with a message",
+     "options": [
+      {
+       "names": [
+        "-u",
+        "--include-untracked"
+       ],
+       "help": "also untracked files"
+      }
+     ],
+     "args": "none"
+    },
+    "pop": {
+     "help": "apply and drop",
+     "options": [
+      {
+       "names": [
+        "--index"
+       ],
+       "help": "also the index"
+      }
+     ],
+     "args": "none"
+    },
+    "apply": {
+     "help": "apply a stash",
+     "options": [
+      {
+       "names": [
+        "--index"
+       ],
+       "help": "also the index"
+      }
+     ],
+     "args": "none"
+    },
+    "list": {
+     "help": "list stashes"
+    },
+    "show": {
+     "help": "show a stash",
+     "options": [
+      {
+       "names": [
+        "-p",
+        "--patch"
+       ],
+       "help": "the patch"
+      },
+      {
+       "names": [
+        "--stat"
+       ],
+       "help": "a diffstat"
+      }
+     ],
+     "args": "none"
+    },
+    "drop": {
+     "help": "drop a stash",
+     "args": "none"
+    },
+    "clear": {
+     "help": "drop them all"
+    },
+    "branch": {
+     "help": "a branch from a stash",
+     "args": "none"
+    },
+    "create": {
+     "help": "make a stash commit"
+    }
+   }
+  },
+  "status": {
+   "help": "show the state",
+   "options": [
+    {
+     "names": [
+      "-s",
+      "--short"
+     ],
+     "help": "short form"
+    },
+    {
+     "names": [
+      "-b",
+      "--branch"
+     ],
+     "help": "show the branch"
+    },
+    {
+     "names": [
+      "--porcelain"
+     ],
+     "help": "machine form"
+    },
+    {
+     "names": [
+      "-u",
+      "--untracked-files"
+     ],
+     "value": [
+      "no",
+      "normal",
+      "all"
+     ],
+     "help": "untracked files"
+    },
+    {
+     "names": [
+      "--ignored"
+     ],
+     "help": "also ignored files"
+    },
+    {
+     "names": [
+      "-v",
+      "--verbose"
+     ],
+     "help": "show the diff"
+    }
+   ],
+   "args": "file"
+  },
+  "submodule": {
+   "help": "manage submodules",
+   "options": [
+    {
+     "names": [
+      "-q",
+      "--quiet"
+     ],
+     "help": "say nothing"
+    }
+   ],
+   "subcommands": {
+    "add": {
+     "help": "add a submodule",
+     "args": "none"
+    },
+    "status": {
+     "help": "show the state",
+     "options": [
+      {
+       "names": [
+        "--recursive"
+       ],
+       "help": "recurse"
+      }
+     ]
+    },
+    "init": {
+     "help": "initialize"
+    },
+    "deinit": {
+     "help": "unregister",
+     "options": [
+      {
+       "names": [
+        "-f",
+        "--force"
+       ],
+       "help": "even with changes"
+      },
+      {
+       "names": [
+        "--all"
+       ],
+       "help": "all of them"
+      }
+     ]
+    },
+    "update": {
+     "help": "update",
+     "options": [
+      {
+       "names": [
+        "--init"
+       ],
+       "help": "initialize first"
+      },
+      {
+       "names": [
+        "--recursive"
+       ],
+       "help": "recurse"
+      },
+      {
+       "names": [
+        "--remote"
+       ],
+       "help": "from the remote"
+      }
+     ]
+    },
+    "foreach": {
+     "help": "run a command in each",
+     "options": [
+      {
+       "names": [
+        "--recursive"
+       ],
+       "help": "recurse"
+      }
+     ]
+    },
+    "sync": {
+     "help": "sync URLs"
+    },
+    "summary": {
+     "help": "summarize changes"
+    },
+    "absorbgitdirs": {
+     "help": "move .git into the superproject"
+    }
+   }
+  },
+  "switch": {
+   "help": "switch branches",
+   "options": [
+    {
+     "names": [
+      "-c",
+      "--create"
+     ],
+     "value": "none",
+     "help": "create and switch"
+    },
+    {
+     "names": [
+      "-C",
+      "--force-create"
+     ],
+     "value": "none",
+     "help": "create or reset and switch"
+    },
+    {
+     "names": [
+      "--detach"
+     ],
+     "help": "detach HEAD"
+    },
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "throw away changes"
+    },
+    {
+     "names": [
+      "-t",
+      "--track"
+     ],
+     "help": "track the remote"
+    },
+    {
+     "names": [
+      "--orphan"
+     ],
+     "value": "none",
+     "help": "a new unborn branch"
+    },
+    {
+     "names": [
+      "-m",
+      "--merge"
+     ],
+     "help": "merge changes"
+    },
+    {
+     "names": [
+      "--discard-changes"
+     ],
+     "help": "throw away changes"
+    }
+   ],
+   "args": "branch"
+  },
+  "tag": {
+   "help": "make or list tags",
+   "options": [
+    {
+     "names": [
+      "-a",
+      "--annotate"
+     ],
+     "help": "an annotated tag"
+    },
+    {
+     "names": [
+      "-d",
+      "--delete"
+     ],
+     "help": "delete"
+    },
+    {
+     "names": [
+      "-l",
+      "--list"
+     ],
+     "help": "list"
+    },
+    {
+     "names": [
+      "-m",
+      "--message"
+     ],
+     "value": "none",
+     "help": "the message"
+    },
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "replace a tag"
+    },
+    {
+     "names": [
+      "-s",
+      "--sign"
+     ],
+     "help": "sign"
+    },
+    {
+     "names": [
+      "-v",
+      "--verify"
+     ],
+     "help": "verify"
+    },
+    {
+     "names": [
+      "--sort"
+     ],
+     "value": "none",
+     "help": "sort key"
+    },
+    {
+     "names": [
+      "-n"
+     ],
+     "value": "none",
+     "help": "lines of the message"
+    }
+   ],
+   "args": "branch"
+  },
+  "worktree": {
+   "help": "manage work trees",
+   "subcommands": {
+    "add": {
+     "positional": [
+      "dir",
+      "branch"
+     ],
+     "help": "add a work tree",
+     "options": [
+      {
+       "names": [
+        "-b"
+       ],
+       "value": "none",
+       "help": "a new branch"
+      },
+      {
+       "names": [
+        "-B"
+       ],
+       "value": "none",
+       "help": "a new or reset branch"
+      },
+      {
+       "names": [
+        "--detach"
+       ],
+       "help": "detach HEAD"
+      },
+      {
+       "names": [
+        "-f",
+        "--force"
+       ],
+       "help": "even if checked out"
+      }
+     ]
+    },
+    "list": {
+     "help": "list work trees",
+     "options": [
+      {
+       "names": [
+        "--porcelain"
+       ],
+       "help": "machine form"
+      }
+     ]
+    },
+    "remove": {
+     "help": "remove a work tree",
+     "options": [
+      {
+       "names": [
+        "-f",
+        "--force"
+       ],
+       "help": "even if dirty"
+      }
+     ],
+     "args": "dir"
+    },
+    "prune": {
+     "help": "prune records",
+     "options": [
+      {
+       "names": [
+        "-n",
+        "--dry-run"
+       ],
+       "help": "show what would go"
+      }
+     ]
+    },
+    "move": {
+     "help": "move a work tree",
+     "args": "dir"
+    },
+    "lock": {
+     "help": "lock a work tree",
+     "args": "dir"
+    },
+    "unlock": {
+     "help": "unlock a work tree",
+     "args": "dir"
+    },
+    "repair": {
+     "help": "repair links",
+     "args": "dir"
+    }
+   }
+  }
+ }
+}

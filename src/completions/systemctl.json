@@ -1,1 +1,668 @@
-{}
+{
+ "options": [
+  {
+   "names": [
+    "-t",
+    "--type"
+   ],
+   "value": [
+    "service",
+    "socket",
+    "target",
+    "device",
+    "mount",
+    "automount",
+    "swap",
+    "timer",
+    "path",
+    "slice",
+    "scope"
+   ],
+   "help": "unit type"
+  },
+  {
+   "names": [
+    "--state"
+   ],
+   "value": "none",
+   "help": "unit state"
+  },
+  {
+   "names": [
+    "-p",
+    "--property"
+   ],
+   "value": "none",
+   "help": "property"
+  },
+  {
+   "names": [
+    "-a",
+    "--all"
+   ],
+   "help": "all units"
+  },
+  {
+   "names": [
+    "-l",
+    "--full"
+   ],
+   "help": "do not ellipsize"
+  },
+  {
+   "names": [
+    "--no-pager"
+   ],
+   "help": "no pager"
+  },
+  {
+   "names": [
+    "--no-legend"
+   ],
+   "help": "no headers"
+  },
+  {
+   "names": [
+    "--no-ask-password"
+   ],
+   "help": "do not ask"
+  },
+  {
+   "names": [
+    "--user"
+   ],
+   "help": "the user's manager"
+  },
+  {
+   "names": [
+    "--system"
+   ],
+   "help": "the system manager"
+  },
+  {
+   "names": [
+    "-H",
+    "--host"
+   ],
+   "value": "host",
+   "help": "on a host"
+  },
+  {
+   "names": [
+    "-M",
+    "--machine"
+   ],
+   "value": "none",
+   "help": "in a container"
+  },
+  {
+   "names": [
+    "-n",
+    "--lines"
+   ],
+   "value": "none",
+   "help": "log lines"
+  },
+  {
+   "names": [
+    "-o",
+    "--output"
+   ],
+   "value": [
+    "short",
+    "short-iso",
+    "verbose",
+    "json",
+    "json-pretty",
+    "cat"
+   ],
+   "help": "log format"
+  },
+  {
+   "names": [
+    "--now"
+   ],
+   "help": "also start or stop"
+  },
+  {
+   "names": [
+    "--failed"
+   ],
+   "help": "failed units"
+  },
+  {
+   "names": [
+    "-q",
+    "--quiet"
+   ],
+   "help": "say nothing"
+  },
+  {
+   "names": [
+    "--plain"
+   ],
+   "help": "no tree"
+  },
+  {
+   "names": [
+    "--reverse"
+   ],
+   "help": "reverse dependencies"
+  },
+  {
+   "names": [
+    "--version"
+   ],
+   "help": "version"
+  },
+  {
+   "names": [
+    "-h",
+    "--help"
+   ],
+   "help": "help"
+  },
+  {
+   "names": [
+    "-f",
+    "--force"
+   ],
+   "help": "force"
+  },
+  {
+   "names": [
+    "-r",
+    "--recursive"
+   ],
+   "help": "also subunits"
+  },
+  {
+   "names": [
+    "-s",
+    "--signal"
+   ],
+   "value": "signal",
+   "help": "signal for kill"
+  },
+  {
+   "names": [
+    "--job-mode"
+   ],
+   "value": [
+    "fail",
+    "replace",
+    "replace-irreversibly",
+    "isolate",
+    "ignore-dependencies",
+    "ignore-requirements"
+   ],
+   "help": "how to queue"
+  },
+  {
+   "names": [
+    "--runtime"
+   ],
+   "help": "until reboot"
+  },
+  {
+   "names": [
+    "-i",
+    "--ignore-inhibitors"
+   ],
+   "help": "ignore inhibitors"
+  },
+  {
+   "names": [
+    "--no-block"
+   ],
+   "help": "do not wait"
+  },
+  {
+   "names": [
+    "--wait"
+   ],
+   "help": "wait for the end"
+  },
+  {
+   "names": [
+    "--check-inhibitors"
+   ],
+   "value": [
+    "auto",
+    "yes",
+    "no"
+   ],
+   "help": "check inhibitors"
+  },
+  {
+   "names": [
+    "-T",
+    "--show-transaction"
+   ],
+   "help": "show the transaction"
+  }
+ ],
+ "subcommands": {
+  "start": {
+   "help": "start units",
+   "args": "unit"
+  },
+  "stop": {
+   "help": "stop units",
+   "args": "unit"
+  },
+  "restart": {
+   "help": "restart units",
+   "args": "unit"
+  },
+  "reload": {
+   "help": "reload units",
+   "args": "unit"
+  },
+  "try-restart": {
+   "help": "restart if running",
+   "args": "unit"
+  },
+  "reload-or-restart": {
+   "help": "reload or restart",
+   "args": "unit"
+  },
+  "try-reload-or-restart": {
+   "help": "reload or restart if running",
+   "args": "unit"
+  },
+  "status": {
+   "help": "show the status",
+   "args": "unit",
+   "options": [
+    {
+     "names": [
+      "-l",
+      "--full"
+     ],
+     "help": "do not ellipsize"
+    },
+    {
+     "names": [
+      "-n",
+      "--lines"
+     ],
+     "value": "none",
+     "help": "log lines"
+    },
+    {
+     "names": [
+      "-o",
+      "--output"
+     ],
+     "value": [
+      "short",
+      "short-iso",
+      "short-precise",
+      "short-monotonic",
+      "verbose",
+      "json",
+      "json-pretty",
+      "cat"
+     ],
+     "help": "log format"
+    }
+   ]
+  },
+  "show": {
+   "help": "show properties",
+   "args": "unit"
+  },
+  "cat": {
+   "help": "show the unit files",
+   "args": "unit"
+  },
+  "edit": {
+   "help": "edit a unit file",
+   "args": "unit"
+  },
+  "enable": {
+   "help": "enable at boot",
+   "args": "unit",
+   "options": [
+    {
+     "names": [
+      "--now"
+     ],
+     "help": "also start"
+    },
+    {
+     "names": [
+      "--runtime"
+     ],
+     "help": "until reboot"
+    },
+    {
+     "names": [
+      "-f",
+      "--force"
+     ],
+     "help": "overwrite links"
+    }
+   ]
+  },
+  "disable": {
+   "help": "disable at boot",
+   "args": "unit",
+   "options": [
+    {
+     "names": [
+      "--now"
+     ],
+     "help": "also stop"
+    },
+    {
+     "names": [
+      "--runtime"
+     ],
+     "help": "until reboot"
+    }
+   ]
+  },
+  "reenable": {
+   "help": "disable and enable",
+   "args": "unit"
+  },
+  "mask": {
+   "help": "forbid starting",
+   "args": "unit",
+   "options": [
+    {
+     "names": [
+      "--now"
+     ],
+     "help": "also stop"
+    },
+    {
+     "names": [
+      "--runtime"
+     ],
+     "help": "until reboot"
+    }
+   ]
+  },
+  "unmask": {
+   "help": "allow starting",
+   "args": "unit"
+  },
+  "is-active": {
+   "help": "is it running",
+   "args": "unit"
+  },
+  "is-enabled": {
+   "help": "is it enabled",
+   "args": "unit"
+  },
+  "is-failed": {
+   "help": "has it failed",
+   "args": "unit"
+  },
+  "kill": {
+   "help": "send a signal",
+   "args": "unit",
+   "options": [
+    {
+     "names": [
+      "-s",
+      "--signal"
+     ],
+     "value": "signal",
+     "help": "the signal"
+    },
+    {
+     "names": [
+      "--kill-whom"
+     ],
+     "value": [
+      "main",
+      "control",
+      "all"
+     ],
+     "help": "which process"
+    }
+   ]
+  },
+  "reset-failed": {
+   "help": "forget failures",
+   "args": "unit"
+  },
+  "list-dependencies": {
+   "help": "show dependencies",
+   "args": "unit"
+  },
+  "clean": {
+   "help": "remove its data",
+   "args": "unit"
+  },
+  "freeze": {
+   "help": "freeze",
+   "args": "unit"
+  },
+  "thaw": {
+   "help": "unfreeze",
+   "args": "unit"
+  },
+  "set-property": {
+   "help": "change a property",
+   "args": "unit"
+  },
+  "revert": {
+   "help": "drop changes to a unit file",
+   "args": "unit"
+  },
+  "link": {
+   "help": "link a unit file",
+   "args": "unit"
+  },
+  "preset": {
+   "help": "reset to the preset",
+   "args": "unit"
+  },
+  "add-wants": {
+   "help": "add a Wants= dependency",
+   "args": "unit"
+  },
+  "add-requires": {
+   "help": "add a Requires= dependency",
+   "args": "unit"
+  },
+  "isolate": {
+   "help": "start one unit and stop the others",
+   "args": "unit"
+  },
+  "service-log-level": {
+   "help": "the log level",
+   "args": "unit"
+  },
+  "bind": {
+   "help": "bind a path into",
+   "args": "unit"
+  },
+  "mount-image": {
+   "help": "mount an image into",
+   "args": "unit"
+  },
+  "list-units": {
+   "help": "units in memory",
+   "options": [
+    {
+     "names": [
+      "--failed"
+     ],
+     "help": "failed units"
+    },
+    {
+     "names": [
+      "--state"
+     ],
+     "value": [
+      "active",
+      "inactive",
+      "failed",
+      "loaded",
+      "not-found",
+      "running",
+      "dead",
+      "exited",
+      "enabled",
+      "disabled",
+      "masked",
+      "static"
+     ],
+     "help": "by state"
+    },
+    {
+     "names": [
+      "-t",
+      "--type"
+     ],
+     "value": [
+      "service",
+      "socket",
+      "target",
+      "device",
+      "mount",
+      "automount",
+      "swap",
+      "timer",
+      "path",
+      "slice",
+      "scope"
+     ],
+     "help": "by type"
+    }
+   ]
+  },
+  "list-unit-files": {
+   "help": "installed unit files",
+   "options": [
+    {
+     "names": [
+      "--state"
+     ],
+     "value": [
+      "enabled",
+      "disabled",
+      "masked",
+      "static",
+      "generated",
+      "indirect"
+     ],
+     "help": "by state"
+    },
+    {
+     "names": [
+      "-t",
+      "--type"
+     ],
+     "value": [
+      "service",
+      "socket",
+      "target",
+      "mount",
+      "timer",
+      "path",
+      "slice"
+     ],
+     "help": "by type"
+    }
+   ]
+  },
+  "list-sockets": {
+   "help": "sockets"
+  },
+  "list-timers": {
+   "help": "timers"
+  },
+  "list-jobs": {
+   "help": "jobs"
+  },
+  "list-machines": {
+   "help": "machines"
+  },
+  "list-automounts": {
+   "help": "automounts"
+  },
+  "list-paths": {
+   "help": "path units"
+  },
+  "daemon-reload": {
+   "help": "reload systemd's configuration"
+  },
+  "daemon-reexec": {
+   "help": "re-execute systemd"
+  },
+  "reboot": {
+   "help": "reboot"
+  },
+  "poweroff": {
+   "help": "power off"
+  },
+  "halt": {
+   "help": "halt"
+  },
+  "suspend": {
+   "help": "suspend"
+  },
+  "hibernate": {
+   "help": "hibernate"
+  },
+  "hybrid-sleep": {
+   "help": "hybrid sleep"
+  },
+  "kexec": {
+   "help": "load a kernel and run it"
+  },
+  "rescue": {
+   "help": "rescue mode"
+  },
+  "emergency": {
+   "help": "emergency mode"
+  },
+  "default": {
+   "help": "the default target"
+  },
+  "get-default": {
+   "help": "show the default target"
+  },
+  "show-environment": {
+   "help": "show the manager's environment"
+  },
+  "is-system-running": {
+   "help": "the state of the system"
+  },
+  "preset-all": {
+   "help": "reset all to the preset"
+  },
+  "cancel": {
+   "help": "cancel jobs"
+  },
+  "exit": {
+   "help": "exit the user manager"
+  },
+  "switch-root": {
+   "help": "switch to another root"
+  },
+  "set-default": {
+   "help": "set the default target",
+   "args": "unit"
+  },
+  "set-environment": {
+   "help": "set manager variables",
+   "args": "none"
+  },
+  "unset-environment": {
+   "help": "unset manager variables",
+   "args": "env"
+  },
+  "import-environment": {
+   "help": "import variables",
+   "args": "env"
+  }
+ }
+}

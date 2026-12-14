@@ -1,1 +1,351 @@
-{}
+{
+ "options": [
+  {
+   "names": [
+    "-4"
+   ],
+   "help": "IPv4 only"
+  },
+  {
+   "names": [
+    "-6"
+   ],
+   "help": "IPv6 only"
+  },
+  {
+   "names": [
+    "-A"
+   ],
+   "help": "forward the agent"
+  },
+  {
+   "names": [
+    "-a"
+   ],
+   "help": "no agent forwarding"
+  },
+  {
+   "names": [
+    "-C"
+   ],
+   "help": "compress"
+  },
+  {
+   "names": [
+    "-f"
+   ],
+   "help": "go to the background"
+  },
+  {
+   "names": [
+    "-g"
+   ],
+   "help": "allow remote hosts on forwarded ports"
+  },
+  {
+   "names": [
+    "-K"
+   ],
+   "help": "GSSAPI authentication"
+  },
+  {
+   "names": [
+    "-k"
+   ],
+   "help": "no GSSAPI delegation"
+  },
+  {
+   "names": [
+    "-M"
+   ],
+   "help": "master mode for sharing"
+  },
+  {
+   "names": [
+    "-N"
+   ],
+   "help": "no remote command"
+  },
+  {
+   "names": [
+    "-n"
+   ],
+   "help": "stdin from /dev/null"
+  },
+  {
+   "names": [
+    "-q"
+   ],
+   "help": "quiet"
+  },
+  {
+   "names": [
+    "-s"
+   ],
+   "help": "a subsystem"
+  },
+  {
+   "names": [
+    "-T"
+   ],
+   "help": "no terminal"
+  },
+  {
+   "names": [
+    "-t"
+   ],
+   "help": "force a terminal"
+  },
+  {
+   "names": [
+    "-V"
+   ],
+   "help": "version"
+  },
+  {
+   "names": [
+    "-v"
+   ],
+   "help": "verbose"
+  },
+  {
+   "names": [
+    "-X"
+   ],
+   "help": "forward X11"
+  },
+  {
+   "names": [
+    "-x"
+   ],
+   "help": "no X11 forwarding"
+  },
+  {
+   "names": [
+    "-Y"
+   ],
+   "help": "trusted X11 forwarding"
+  },
+  {
+   "names": [
+    "-y"
+   ],
+   "help": "log to syslog"
+  },
+  {
+   "names": [
+    "-B"
+   ],
+   "value": "iface",
+   "help": "bind to an interface"
+  },
+  {
+   "names": [
+    "-b"
+   ],
+   "value": "none",
+   "help": "bind address"
+  },
+  {
+   "names": [
+    "-c"
+   ],
+   "value": "none",
+   "help": "ciphers"
+  },
+  {
+   "names": [
+    "-D"
+   ],
+   "value": "none",
+   "help": "dynamic port forward"
+  },
+  {
+   "names": [
+    "-E"
+   ],
+   "value": "file",
+   "help": "log to a file"
+  },
+  {
+   "names": [
+    "-e"
+   ],
+   "value": "none",
+   "help": "escape character"
+  },
+  {
+   "names": [
+    "-F"
+   ],
+   "value": "file",
+   "help": "config file"
+  },
+  {
+   "names": [
+    "-I"
+   ],
+   "value": "file",
+   "help": "PKCS#11 library"
+  },
+  {
+   "names": [
+    "-i"
+   ],
+   "value": "file",
+   "help": "identity file"
+  },
+  {
+   "names": [
+    "-J"
+   ],
+   "value": "host",
+   "help": "jump host"
+  },
+  {
+   "names": [
+    "-L"
+   ],
+   "value": "none",
+   "help": "local forward"
+  },
+  {
+   "names": [
+    "-l"
+   ],
+   "value": "user",
+   "help": "login name"
+  },
+  {
+   "names": [
+    "-m"
+   ],
+   "value": "none",
+   "help": "MAC algorithms"
+  },
+  {
+   "names": [
+    "-O"
+   ],
+   "value": [
+    "check",
+    "forward",
+    "cancel",
+    "exit",
+    "stop"
+   ],
+   "help": "control command"
+  },
+  {
+   "names": [
+    "-o"
+   ],
+   "value": [
+    "AddKeysToAgent=",
+    "AddressFamily=",
+    "BatchMode=",
+    "BindAddress=",
+    "CanonicalizeHostname=",
+    "CheckHostIP=",
+    "Ciphers=",
+    "Compression=",
+    "ConnectionAttempts=",
+    "ConnectTimeout=",
+    "ControlMaster=",
+    "ControlPath=",
+    "ControlPersist=",
+    "ForwardAgent=",
+    "ForwardX11=",
+    "GlobalKnownHostsFile=",
+    "HostKeyAlgorithms=",
+    "HostKeyAlias=",
+    "Hostname=",
+    "IdentitiesOnly=",
+    "IdentityFile=",
+    "IdentityAgent=",
+    "KbdInteractiveAuthentication=",
+    "LocalForward=",
+    "LogLevel=",
+    "MACs=",
+    "NumberOfPasswordPrompts=",
+    "PasswordAuthentication=",
+    "Port=",
+    "PreferredAuthentications=",
+    "ProxyCommand=",
+    "ProxyJump=",
+    "PubkeyAuthentication=",
+    "RemoteForward=",
+    "RequestTTY=",
+    "SendEnv=",
+    "ServerAliveCountMax=",
+    "ServerAliveInterval=",
+    "SetEnv=",
+    "StrictHostKeyChecking=",
+    "TCPKeepAlive=",
+    "User=",
+    "UserKnownHostsFile=",
+    "VisualHostKey=",
+    "UpdateHostKeys="
+   ],
+   "help": "an option"
+  },
+  {
+   "names": [
+    "-p"
+   ],
+   "value": "none",
+   "help": "port"
+  },
+  {
+   "names": [
+    "-Q"
+   ],
+   "value": [
+    "cipher",
+    "cipher-auth",
+    "help",
+    "mac",
+    "kex",
+    "key",
+    "key-cert",
+    "key-plain",
+    "key-sig",
+    "protocol-version",
+    "sig"
+   ],
+   "help": "query algorithms"
+  },
+  {
+   "names": [
+    "-R"
+   ],
+   "value": "none",
+   "help": "remote forward"
+  },
+  {
+   "names": [
+    "-S"
+   ],
+   "value": "file",
+   "help": "control socket"
+  },
+  {
+   "names": [
+    "-W"
+   ],
+   "value": "none",
+   "help": "forward stdio"
+  },
+  {
+   "names": [
+    "-w"
+   ],
+   "value": "none",
+   "help": "tunnel device"
+  }
+ ],
+ "positional": [
+  "host",
+  "none"
+ ]
+}

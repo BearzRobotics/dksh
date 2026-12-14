@@ -2657,6 +2657,7 @@ The programs `test` and `[` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
 | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `trap(sig, fn)` | see Signals above |
 | `term.expandPrompt(template)` | what `PS1` would show for a template (see The prompt) |
 | `status(cmd)`, `capture(cmd)` | (special forms) run a command; see Capturing output and status |
+| `complete.kind(kind, word = "")` | the things a kind of argument stands for that start with `word` (`file`, `dir`, `user`, `group`, `host`, `signal`, `job`, `pid`, `env`, `device`, `mountpoint`, `filesystem`, `unit`, `branch`, `iface`, `none`), the kinds a completion file uses, for a `complete_NAME` function |
 | `sys.hostName()`, `sys.pid()` | host name, process id of the shell |
 | `sys.user()` | map with `name`, `uid`, `gid`, `home` and `groups` (names) |
 | `sys.uid()`, `sys.isRoot()` | the user id of the process; whether it is 0 (root, or a program started with `sudo`) |

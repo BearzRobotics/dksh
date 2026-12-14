@@ -1,0 +1,291 @@
+{
+ "options": [
+  {
+   "names": [
+    "-f",
+    "--follow"
+   ],
+   "help": "follow new entries"
+  },
+  {
+   "names": [
+    "-n",
+    "--lines"
+   ],
+   "value": "none",
+   "help": "how many lines"
+  },
+  {
+   "names": [
+    "-u",
+    "--unit"
+   ],
+   "value": "unit",
+   "help": "of a unit"
+  },
+  {
+   "names": [
+    "--user-unit"
+   ],
+   "value": "unit",
+   "help": "of a user unit"
+  },
+  {
+   "names": [
+    "-b",
+    "--boot"
+   ],
+   "value": "none",
+   "help": "of a boot"
+  },
+  {
+   "names": [
+    "-k",
+    "--dmesg"
+   ],
+   "help": "kernel messages"
+  },
+  {
+   "names": [
+    "-p",
+    "--priority"
+   ],
+   "value": [
+    "emerg",
+    "alert",
+    "crit",
+    "err",
+    "warning",
+    "notice",
+    "info",
+    "debug"
+   ],
+   "help": "of a priority"
+  },
+  {
+   "names": [
+    "-S",
+    "--since"
+   ],
+   "value": "none",
+   "help": "after a time"
+  },
+  {
+   "names": [
+    "-U",
+    "--until"
+   ],
+   "value": "none",
+   "help": "before a time"
+  },
+  {
+   "names": [
+    "-r",
+    "--reverse"
+   ],
+   "help": "newest first"
+  },
+  {
+   "names": [
+    "-o",
+    "--output"
+   ],
+   "value": [
+    "short",
+    "short-iso",
+    "short-precise",
+    "short-monotonic",
+    "short-unix",
+    "verbose",
+    "export",
+    "json",
+    "json-pretty",
+    "json-sse",
+    "cat",
+    "with-unit"
+   ],
+   "help": "format"
+  },
+  {
+   "names": [
+    "-x",
+    "--catalog"
+   ],
+   "help": "explain messages"
+  },
+  {
+   "names": [
+    "-e",
+    "--pager-end"
+   ],
+   "help": "jump to the end"
+  },
+  {
+   "names": [
+    "--no-pager"
+   ],
+   "help": "no pager"
+  },
+  {
+   "names": [
+    "-a",
+    "--all"
+   ],
+   "help": "show all fields"
+  },
+  {
+   "names": [
+    "-g",
+    "--grep"
+   ],
+   "value": "none",
+   "help": "message matches"
+  },
+  {
+   "names": [
+    "-t",
+    "--identifier"
+   ],
+   "value": "none",
+   "help": "by identifier"
+  },
+  {
+   "names": [
+    "-m",
+    "--merge"
+   ],
+   "help": "all journals"
+  },
+  {
+   "names": [
+    "-D",
+    "--directory"
+   ],
+   "value": "dir",
+   "help": "a journal directory"
+  },
+  {
+   "names": [
+    "--file"
+   ],
+   "value": "file",
+   "help": "a journal file"
+  },
+  {
+   "names": [
+    "--disk-usage"
+   ],
+   "help": "show the disk use"
+  },
+  {
+   "names": [
+    "--vacuum-size"
+   ],
+   "value": "none",
+   "help": "shrink to a size"
+  },
+  {
+   "names": [
+    "--vacuum-time"
+   ],
+   "value": "none",
+   "help": "drop older entries"
+  },
+  {
+   "names": [
+    "--vacuum-files"
+   ],
+   "value": "none",
+   "help": "keep this many files"
+  },
+  {
+   "names": [
+    "--list-boots"
+   ],
+   "help": "list boots"
+  },
+  {
+   "names": [
+    "--header"
+   ],
+   "help": "show the header"
+  },
+  {
+   "names": [
+    "--verify"
+   ],
+   "help": "check the journal"
+  },
+  {
+   "names": [
+    "--flush"
+   ],
+   "help": "move to /var"
+  },
+  {
+   "names": [
+    "--rotate"
+   ],
+   "help": "rotate the files"
+  },
+  {
+   "names": [
+    "--sync"
+   ],
+   "help": "write to disk"
+  },
+  {
+   "names": [
+    "-q",
+    "--quiet"
+   ],
+   "help": "no hints"
+  },
+  {
+   "names": [
+    "--utc"
+   ],
+   "help": "UTC times"
+  },
+  {
+   "names": [
+    "--system"
+   ],
+   "help": "system journal"
+  },
+  {
+   "names": [
+    "--user"
+   ],
+   "help": "user journal"
+  },
+  {
+   "names": [
+    "-N",
+    "--fields"
+   ],
+   "help": "list the field names"
+  },
+  {
+   "names": [
+    "-F",
+    "--field"
+   ],
+   "value": "none",
+   "help": "values of a field"
+  },
+  {
+   "names": [
+    "-h",
+    "--help"
+   ],
+   "help": "help"
+  },
+  {
+   "names": [
+    "--version"
+   ],
+   "help": "version"
+  }
+ ]
+}
