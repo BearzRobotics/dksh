@@ -2,7 +2,7 @@
 print("${term.expandPrompt('plain text')}\n")
 print("${term.expandPrompt('\\ backslash, \101\102 octal, \x unknown')}\n")
 print("${term.expandPrompt('line1\nline2')}\n")
-print("${term.expandPrompt('\s')} ${term.expandPrompt('\v') =~ '^\d+\.\d+$'} ${term.expandPrompt('\V') =~ '^\d+\.\d+\.\d+$'}\n")
+print("${term.expandPrompt('\s')} ${term.expandPrompt('\v') =~ '^\d+\.\d+$'} ${term.expandPrompt('\V') =~ '^\d+\.\d+\.\d+(-[a-z0-9.]+)?$'}\n")
 print("${term.expandPrompt('status \?, jobs \j, cmd \#, hist \!')}\n")
 print("${len(term.expandPrompt('\e[0m'))} ${len(term.expandPrompt('\a'))}\n")
 var m = term.expandPrompt('\[x\]')

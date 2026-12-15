@@ -110,7 +110,12 @@ fn expandEscapes(ip: *Interp, t: []const u8) []const u8 {
                 } else o.appendSlice(mem.gpa, std.fs.path.basename(w)) catch {};
             },
             's' => o.appendSlice(mem.gpa, "dksh") catch {},
-            'v' => o.appendSlice(mem.gpa, version[0 .. std.mem.lastIndexOfScalar(u8, version, '.') orelse version.len]) catch {},
+            'v' => {
+                // major.minor: the text up to the second dot ("0.16.0-alpha.1" gives "0.16").
+                const first = std.mem.indexOfScalar(u8, version, '.') orelse version.len;
+                const second = if (first < version.len) std.mem.indexOfScalarPos(u8, version, first + 1, '.') orelse version.len else version.len;
+                o.appendSlice(mem.gpa, version[0..second]) catch {};
+            },
             'V' => o.appendSlice(mem.gpa, version) catch {},
             'j' => o.print(mem.gpa, "{d}", .{jobs.count()}) catch {},
             'l' => o.appendSlice(mem.gpa, ttyName()) catch {},
