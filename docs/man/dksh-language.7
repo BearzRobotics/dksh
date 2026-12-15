@@ -2300,7 +2300,10 @@ streams too; \fBtable\fR and \fBlist\fR do not, but they refuse text at its firs
 Each \fBwindow(n)\fR is a new list of \fBn\fR items, so a stream of \fBm\fR items makes \fBm\fR
 lists and the copying is \fBm * n\fR: \fBwindow(1000)\fR over a million items copies a
 billion values. The memory stays at \fBn\fR items if the windows are used as they
-come (\fBfirst\fR, \fBeach\fR), and a list result holds them all.
+come (\fBfirst\fR, \fBeach\fR, \fBcount\fR) over a stream, and a list result holds them
+all: \fBwindow(n)\fR over a list in memory (or into a variable) keeps \fBm * n\fR values,
+so use a stream when the list is long. Keeping the last \fBn\fR items costs a
+constant time per item; the copy of each window is the whole cost.
 .PP
 A string or a list in memory is already held, and the stages then give lists. A
 program's output, a producer, \fBfrom("csv")\fR of such a stream and the other

@@ -561,6 +561,8 @@ pub const Proc = struct {
     /// Text still to be given to the command, as it arrives from this source
     /// (`yes |> command cat`): the command is started first and fed as it reads.
     feed_src: ?*seq.Seq = null,
+    /// The command that was being fed before this one, while this one waits for its source (see `feeding`).
+    feed_outer: ?*Proc = null,
     /// The command's standard input, while it is open.
     feed_fd: sys.fd_t = -1,
     /// Lines pulled from `feed_src` and not yet written.
@@ -849,6 +851,9 @@ fn pump(ip: *Interp, p: *Proc) Error!void {
             var pulled: u32 = 0;
             while (true) {
                 const started = now();
+                p.feed_outer = feeding;
+                feeding = p;
+                defer feeding = p.feed_outer;
                 const item = try seq.next(ip, p.feed_src.?, p.span);
                 p.feed_slow = now() - started > 0.002;
                 if (item) |it| {
@@ -1010,6 +1015,11 @@ fn fill(ip: *Interp, p: *Proc) Error!void {
                 flushed = true;
             }
             try pollChildren(ip, p);
+            var c = feeding;
+            while (c) |f| : (c = f.feed_outer) {
+                if (f != p and f.running != null) try pollChildren(ip, f);
+            }
+            if (feeding != null and ip.promptInterrupt()) return ip.interrupted();
         }
     } else if (waiting_table) |t| {
         var fds = [_]linux.pollfd{.{ .fd = p.running.?.fd, .events = linux.POLL.IN, .revents = 0 }};
@@ -1259,7 +1269,13 @@ fn pollChildren(ip: *Interp, p: *Proc) Error!void {
             continue;
         };
         if (w.pid == 0) continue;
-        if (linux.W.IFSTOPPED(w.status)) stopped = true else r.reaped[i] = @intCast(w.status);
+        if (linux.W.IFSTOPPED(w.status)) {
+            stopped = true;
+        } else {
+            r.reaped[i] = @intCast(w.status);
+            // Killed by Ctrl-C, which only reached its group: the statement ends too.
+            if (linux.W.IFSIGNALED(w.status) and linux.W.TERMSIG(w.status) == .INT) signals.noteInterrupt();
+        }
     }
     if (stopped) try stoppedAt(ip, p);
 }
@@ -1384,6 +1400,10 @@ fn stopCommand(p: *Proc) void {
 
 /// The table being filled, shown early when its source is slow.
 var waiting_table: ?*table.Table = null;
+
+/// The fed commands that are waiting for their source to give more, the latest first. A source that is quiet blocks
+/// in `fill`, and Ctrl-Z or Ctrl-C of the terminal went to the fed command: `fill` looks at them too.
+var feeding: ?*Proc = null;
 
 /// One value, safe for a terminal.
 fn cell(line: *std.ArrayList(u8), v: Value) void {

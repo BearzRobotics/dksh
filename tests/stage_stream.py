@@ -120,6 +120,14 @@ case("lists: upsert on one record", 'var r = {a: 1}; print("${r |> upsert("b", 2
 case("lists: lines of a list and of a string", 'print("${["a\\nb", "", "c"] |> lines} ${"x\\ny\\n" |> lines}\\n")', out='["a", "b", "", "c"] ["x", "y"]\n')
 case("lists: window size 0 is refused", "var l = [1]; $l |> window(0)", err="takes a size of 1 or more", status=1)
 case("window of a big list memory stays small", 'var l = list.range(0, 200000); print("${$($l |> window(3) |> count)}\\n")', out="199998\n", fast=5)
+# window(n) over a stream: the held run is kept in O(1) per item (the cost is the copy of each window), the edges agree
+case("window(1) of a stream is every item alone", 'print("${$(seq 1 4 |> lines |> window(1))}\\n")', out='[["1"], ["2"], ["3"], ["4"]]\n')
+case("window(n) == length of a stream is one window", 'print("${$(seq 1 4 |> lines |> window(4))}\\n")', out='[["1", "2", "3", "4"]]\n')
+case("window(n) > length of a stream is nothing", 'print("${$(seq 1 4 |> lines |> window(5))}\\n")', out="[]\n")
+case("window(huge) of a stream is nothing and costs nothing", 'print("${$(seq 1 4 |> lines |> window(1000000000000))}\\n")', out="[]\n", fast=5)
+case("window(3) of a stream and of a list agree", 'var l = list.range(0, 9); print("${$(seq 0 8 |> lines |> window(3) |> count)} ${l |> window(3) |> count}\\n")', out="7 7\n")
+case("window(1000) over 20000 streamed items is fast", 'print("${$(seq 1 20000 |> lines |> window(1000) |> count)}\\n")', out="19001\n", fast=2)
+case("window(1000) streamed: the last window is the last 1000 items", 'seq 1 20000 |> lines |> window(1000) |> last(1) |> each(w => print("${w[0]} ${w[999]}\\n"))', out="19001 20000\n", fast=2)
 
 # ---- a program after |> is started first and fed as the items arrive ----------------------------------------------
 case("yes |> command cat |> first(2)", "yes |> command cat |> first(2)", out="y\ny\n", fast=3)
