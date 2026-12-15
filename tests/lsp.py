@@ -231,8 +231,10 @@ def protocol():
     answered(message("textDocument/didChange", {"textDocument": {"uri": URI}, "contentChanges": "x"}), "after a bad didChange")
     answered(message("textDocument/hover", {"textDocument": {"uri": "nope"}, "position": {"line": -4}}, 7), "after an unknown document")
     answered(frame(b'{"id":{},"method":"initialize"}'), "after a strange id")
-    out = answered(message("workspace/nothing", {}, 5), "after an unknown request")
-    check("unknown request gets an error", out[0]["error"]["code"] == -32601, out[0])
+    out = answered(message("workspace/nothing", {}, 5), "after a request before initialize")
+    check("a request before initialize gets -32002", out[0]["error"]["code"] == -32002, out[0])
+    code, out, err = session(message("initialize", {}, 1) + message("workspace/nothing", {}, 5) + END)
+    check("unknown request gets an error", [m for m in out if m.get("id") == 5][0]["error"]["code"] == -32601, out)
     big = 17 * 1024 * 1024
     out = answered(frame(b" " * big), "after an oversized message")
     check("oversized message gets an error", out[0]["error"]["code"] == -32600, out[0])
@@ -632,8 +634,264 @@ check("references of a function: the declaration and each call", r and sorted(x[
 check("references on a built-in or nothing is null", refs(4, lines[4].index("print") + 1) is None and refs(13, 0) is None, None)
 r = refs(2, lines[2].index("n ") , method="documentHighlight")
 check("highlight: a write for the declaration and reads for the rest", r and sorted((x["range"]["start"]["line"], x["kind"]) for x in r) == [(2, 2), (2, 3)], r)
-r, d = ask("fn f() {\n  return 1\n}\n", message("initialize", {}, 70))
+code, out, err = session(message("initialize", {}, 70) + END)
+r = {70: out[0]["result"]}
 check("the server announces references and highlights", r[70]["capabilities"]["referencesProvider"] is True and r[70]["capabilities"]["documentHighlightProvider"] is True, r[70])
+
+# ---- cross-file features, damaged files, static checks, completion places, limits and the protocol's order
+def run(text, uri, *requests, env=None, others=()):
+    """One session: initialize, open `text` (and the `others`: (uri, text)), the requests; returns {id: result} and the diagnostics by uri."""
+    data = message("initialize", {}, 0) + message("initialized", {})
+    for ouri, otext in others:
+        data += opened(otext, ouri)
+    data += opened(text, uri) + b"".join(requests)
+    code, out, err = session(data + END, env=env)
+    check("session exit status", code == 0, (code, err[:200]))
+    results = {m["id"]: m.get("result", m.get("error")) for m in out if "id" in m}
+    diags = {}
+    for m in out:
+        if m.get("method") == "textDocument/publishDiagnostics":
+            diags[m["params"]["uri"]] = m["params"]["diagnostics"]
+    return results, diags, out
+
+
+def cross_file_and_checks():
+    with tempfile.TemporaryDirectory() as dir:
+        with open(os.path.join(dir, "lib2.dksh"), "w") as f:
+            f.write("# Adds two numbers.\npub fn helper(a, b = 2) { return a }\n# The answer.\npub const CONST = 1\nfn hidden() { }\npub fn many(first, ...rest) { }\n")
+        uri = "file://" + dir + "/main.dksh"
+        text = ('import "./lib2.dksh" as lib\nvar h = lib.helper(1)\nprint(lib.CONST)\nlib.helper(2)\n'
+                'class Dog {\n    fn bark(times) { }\n    fn m(a, b) { }\n}\nvar d = Dog()\nd.bark(1)\nd.m(1, 2)\n')
+        r, dg, _ = run(text, uri,
+                       at("hover", 1, 14, 1, uri), at("definition", 1, 14, 2, uri), at("hover", 2, 11, 3, uri), at("definition", 2, 11, 4, uri),
+                       at("signatureHelp", 1, 19, 5, uri), at("signatureHelp", 3, 12, 6, uri),
+                       at("hover", 9, 3, 7, uri), at("definition", 9, 3, 8, uri), at("signatureHelp", 10, 6, 9, uri), at("signatureHelp", 9, 7, 10, uri))
+        check("hover on alias.function shows the declaration and the comment above it", r[1] and "pub fn helper(a, b = 2)" in r[1]["contents"]["value"] and "Adds two numbers." in r[1]["contents"]["value"], r[1])
+        check("definition of alias.function is the other file", r[2] and r[2]["uri"] == "file://" + dir + "/lib2.dksh" and span(r[2]["range"]) == (1, 7, 1, 13), r[2])
+        check("hover on alias.constant", r[3] and "pub const CONST = 1" in r[3]["contents"]["value"] and "The answer." in r[3]["contents"]["value"], r[3])
+        check("definition of alias.constant", r[4] and span(r[4]["range"]) == (3, 10, 3, 15), r[4])
+        check("signature help inside alias.function( has the parameters", r[5] and r[5]["signatures"][0]["label"] == "pub fn helper(a, b = 2)" and [p["label"] for p in r[5]["signatures"][0]["parameters"]] == ["a", "b = 2"] and r[5]["activeParameter"] == 0, r[5])
+        check("signature help carries the comment above the function", r[6] and r[6]["signatures"][0].get("documentation") == "Adds two numbers.", r[6])
+        check("hover on a method of an instance", r[7] and "fn bark(times)" in r[7]["contents"]["value"], r[7])
+        check("definition of a method of an instance", r[8] and span(r[8]["range"]) == (5, 7, 5, 11), r[8])
+        check("signature help of a method names that method", r[9] and r[9]["signatures"][0]["label"] == "fn m(a, b)" and r[9]["activeParameter"] == 1, r[9])
+        check("signature help of a method, first parameter", r[10] and r[10]["signatures"][0]["label"] == "fn bark(times)" and r[10]["activeParameter"] == 0, r[10])
+        check("a valid file with imports has no diagnostics", dg[uri] == [], dg[uri])
+
+        # a module with a syntax error still gives its names (the line the parser refused is read by its text)
+        with open(os.path.join(dir, "lib3.dksh"), "w") as f:
+            f.write("pub fn good(a) { return a }\npub var CONST = 1\nvar x = (\n")
+        t3 = 'import "./lib3.dksh" as lib\nlib.good(1)\nprint(lib.CONST)\n'
+        r, dg, _ = run(t3, uri, at("hover", 1, 6, 1, uri), at("hover", 2, 11, 2, uri), at("definition", 2, 11, 3, uri), at("signatureHelp", 1, 10, 4, uri))
+        check("hover in a module that does not parse", r[1] and "pub fn good(a)" in r[1]["contents"]["value"], r[1])
+        check("hover on a name the module's damaged line declares", r[2] and "pub var CONST = 1" in r[2]["contents"]["value"], r[2])
+        check("definition on that name", r[3] and r[3]["uri"].endswith("/lib3.dksh") and span(r[3]["range"]) == (1, 8, 1, 13), r[3])
+        check("signature help in a module that does not parse", r[4] and r[4]["signatures"][0]["label"] == "pub fn good(a)", r[4])
+
+        # modules found in the library directories, as the runtime does
+        share = os.path.join(dir, "share")
+        os.makedirs(os.path.join(share, "dksh", "lib"))
+        with open(os.path.join(share, "dksh", "lib", "zzlib.dksh"), "w") as f:
+            f.write("pub fn zed(x) { return x }\n")
+        t4 = 'import "zzlib" as z\nz.zed(1)\nz.nope(2)\n'
+        r, dg, _ = run(t4, uri, at("hover", 1, 3, 1, uri), env={"XDG_DATA_DIRS": share, "XDG_DATA_HOME": os.path.join(dir, "nohome")})
+        check("a bare import is found in XDG_DATA_DIRS", r[1] and "pub fn zed(x)" in r[1]["contents"]["value"], r[1])
+        check("no false report on the found bare import", not any("cannot find" in x["message"] for x in dg[uri]), dg[uri])
+
+        # static checks
+        def codes(src, **kw):
+            r, dg, _ = run(src, uri, **kw)
+            return [(x["range"]["start"]["line"], x.get("code"), x["message"].split("\n")[0]) for x in dg[uri]]
+
+        head = 'import "./lib2.dksh" as lib\n'
+        got = codes(head + "lib.hidden()\n")
+        check("calling a name that is not pub", got == [(1, None, "`hidden` is not `pub` in module lib")], got)
+        got = codes(head + "print(lib.nothing)\n")
+        check("a name the module does not have", got and got[0][2] == "module lib has no `nothing`", got)
+        got = codes('import "./missing.dksh" as m\n')
+        check("an import that resolves to nothing", got == [(0, "E0021", 'cannot find module "./missing.dksh"')], got)
+        got = codes(head + "lib.helper()\nlib.helper(1, 2, 3)\nlib.helper(1)\nlib.helper(1, b: 5)\nlib.many(1, 2, 3, 4)\n")
+        check("wrong argument counts to an imported function", [g[0] for g in got] == [1, 2] and got[0][1] == "E0007" and "expects 1 to 2 argument(s), got 0" in got[0][2] and "got 3" in got[1][2], got)
+        got = codes("fn f(a, b = 2) { }\nf()\nf(1)\nf(1, 2)\nf(1, 2, 3)\nfn g(...r) { }\ng()\ng(1, 2, 3)\nfn h(a) { }\nh(1, 2)\nh(b: 1)\n")
+        check("wrong argument counts to a function of the file", [g[0] for g in got] == [1, 4, 9, 10] and all(g[1] == "E0007" for g in got), got)
+        got = codes("fn f(a) { }\nvar x = [1]\nfn k(g) { g(1, 2, 3) }\nvar y = x |> f\n")
+        check("no report for shadowed names or stages", got == [], got)
+        got = codes("fn f(a) { }\nfn f(a, b) { }\nf(1)\n")
+        check("no argument check when the name is declared twice", all(g[1] != "E0007" for g in got), got)
+
+        # the same checks must stay quiet on every file the runtime accepts
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        sample = []
+        for sub in ("tests/spec", "examples"):
+            for base, _, names in os.walk(os.path.join(root, sub)):
+                sample += [os.path.join(base, n) for n in sorted(names) if n.endswith(".dksh")]
+        mine = ("is not `pub`", "has no `", "cannot find module", "argument(s), got", "has no parameter")
+        bad = []
+        for i in range(0, len(sample), 40):
+            batch = sample[i:i + 40]
+            data = message("initialize", {}, 0) + message("initialized", {})
+            for path in batch:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    data += opened(f.read(), "file://" + path)
+            code, out, err = session(data + END, timeout=300)
+            for m in out:
+                if m.get("method") == "textDocument/publishDiagnostics":
+                    for x in m["params"]["diagnostics"]:
+                        if any(k in x["message"] for k in mine):
+                            bad.append((m["params"]["uri"].rsplit("/", 1)[-1], x["range"]["start"]["line"], x["message"].split("\n")[0]))
+        # these files are tests of the very errors the checks find (the runtime refuses them too)
+        expected = {"err_arg_count.dksh", "err_import_missing.dksh", "err_rest_arity.dksh", "modules_pub.dksh", "fn_flags.dksh"}
+        bad = [b for b in bad if b[0] not in expected]
+        check("the static checks give no false report on tests/spec and examples (%d files)" % len(sample), bad == [], bad[:8])
+
+
+def damaged():
+    with tempfile.TemporaryDirectory() as dir:
+        with open(os.path.join(dir, "lib2.dksh"), "w") as f:
+            f.write("pub fn helper(a, b = 2) { return a }\npub const CONST = 1\n")
+        uri = "file://" + dir + "/main.dksh"
+        text = "var xs = [1]\nvar q = \nxs |> \nfn f(a) {\n return a\n}\nf(1)\n"
+        r, dg, _ = run(text, uri, at("hover", 6, 0, 1, uri), at("definition", 6, 0, 2, uri), message("textDocument/documentSymbol", {"textDocument": {"uri": uri}}, 3),
+                       at("signatureHelp", 6, 2, 4, uri), at("hover", 2, 1, 5, uri))
+        check("definition after a syntax error", r[2] and span(r[2]["range"]) == (3, 3, 3, 4), r[2])
+        check("hover after a syntax error", r[1] and "fn f(a)" in r[1]["contents"]["value"], r[1])
+        names = [x["name"] for x in r[3] or []]
+        check("document symbols after a syntax error", names == ["xs", "f"], names)
+        check("signature help after a syntax error", r[4] and r[4]["signatures"][0]["label"].startswith("fn f(a)"), r[4])
+        check("hover on the line before the error still works", r[5] and "var xs = [1]" in r[5]["contents"]["value"], r[5])
+        check("the syntax error is reported", len(dg[uri]) >= 1 and dg[uri][0]["severity"] == 1, dg[uri])
+
+        # completion after an unclosed (
+        lib = 'import "./lib2.dksh" as lib\nprint(\nvar h = 1\nlib.'
+        r, dg, _ = run(lib, uri, at("completion", 3, 4, 1, uri))
+        got = {i["label"] for i in r[1]["items"]}
+        check("alias. completion works when an earlier line has an unclosed (", got == {"helper", "CONST"}, got)
+        lib = 'import "./lib2.dksh" as lib\nfn f() {\n    var z = g(1,\n    var w = 2\n}\nlib.'
+        r, dg, _ = run(lib, uri, at("completion", 5, 4, 1, uri))
+        got = {i["label"] for i in r[1]["items"]}
+        check("alias. completion works after an unclosed ( inside a function", got == {"helper", "CONST"}, got)
+        # a call that is still open on following lines keeps its brackets
+        r, dg, _ = run("var xs = [\n    1,\n    ", uri, at("completion", 2, 4, 1, uri))
+        got = {i["label"] for i in r[1]["items"]}
+        check("inside an unfinished list a value is offered", "true" in got and "var" not in got, sorted(got)[:5])
+
+        # several errors, each with its place
+        many = "var a = )\nvar b = 1\nvar c = ]\nvar d = 2\nvar e = }\n"
+        r, dg, _ = run(many, uri)
+        lines = sorted(x["range"]["start"]["line"] for x in dg[uri])
+        check("several syntax errors are reported", lines == [0, 2, 4], lines)
+        r, dg, _ = run("var ok = 1\n" + "var a = )\nvar b = 1\n" * 40, uri)
+        check("at most 20 syntax errors are reported", len([x for x in dg[uri] if x["severity"] == 1]) == 20, len(dg[uri]))
+
+        # an unclosed bracket is reported where it opens, with the end of the file as related information
+        r, dg, _ = run("var a = 1\nvar b = f(1,\n  2\n\nprint(a)\n", uri)
+        d1 = dg[uri][0]
+        check("an unclosed ( is reported at the opening bracket", d1["range"]["start"] == {"line": 1, "character": 9} and "never closed" in d1["message"], d1)
+        rel = d1.get("relatedInformation") or []
+        check("an unclosed ( says where the parser gave up", rel and rel[0]["location"]["uri"] == uri and rel[0]["location"]["range"]["start"]["line"] == 4 and "gave up" in rel[0]["message"], d1)
+        r, dg, _ = run("var a = f(1,\n", uri)
+        rel = dg[uri][0].get("relatedInformation") or []
+        check("an unclosed ( at the end of the file names the end of the file", rel and "end of the file" in rel[0]["message"], dg[uri])
+        r, dg, _ = run("fn f() {\n  print(1)\n", uri)
+        d1 = dg[uri][0]
+        check("an unclosed { is reported at the brace", d1["range"]["start"] == {"line": 0, "character": 7} and "{" in d1["message"] and d1.get("relatedInformation"), d1)
+        r, dg, _ = run('var s = "abc\nprint(s)\n', uri)
+        check("an unterminated string is reported where it starts", dg[uri] and dg[uri][0]["range"]["start"] == {"line": 0, "character": 8}, dg[uri])
+
+
+def completion_places():
+    with tempfile.TemporaryDirectory() as dir:
+        for n in ("alpha.dksh", "beta.txt"):
+            with open(os.path.join(dir, n), "w") as f:
+                f.write("x")
+        os.makedirs(os.path.join(dir, "bin"))
+        for n in ("zzcmd",):
+            with open(os.path.join(dir, "bin", n), "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(os.path.join(dir, "bin", n), 0o755)
+        env = {"PATH": os.path.join(dir, "bin"), "ZZ_UPPER": "1", "HOME": dir, "XDG_DATA_HOME": os.path.join(dir, "nohome"), "XDG_DATA_DIRS": os.path.join(dir, "noshare")}
+        uri = "file://" + dir + "/main.dksh"
+
+        def offer(case):
+            off = case.index("§")
+            t = case.replace("§", "", 1)
+            before = t[:off]
+            line = before.count("\n")
+            col = len(before.split("\n")[-1].encode("utf-16-le")) // 2
+            r, dg, _ = run(t, uri, at("completion", line, col, 1, uri), env=env)
+            return [i["label"] for i in r[1]["items"]]
+
+        L = offer("var x = $(§)\n")
+        check("inside $( commands are offered, not keywords or files", "cd" in L and "var" not in L and "if" not in L and "alpha.dksh" not in L, L[:12])
+        check("inside $( programs are offered by their first letters", "zzcmd" in offer("var x = $(zz§)\n"), None)
+        L = offer("fn deploy() { }\nvar x = $(dep§)\n")
+        check("inside $( functions of the file are offered", "deploy" in L, L[:12])
+        L = offer("echo $(§\n")
+        check("inside an unclosed $( no files are offered", "alpha.dksh" not in L and "cd" in L, L[:12])
+        L = offer("ls | §\n")
+        check("after a pipe commands are offered, not keywords", "cd" in L and "var" not in L and "if" not in L, L[:12])
+        L = offer("ls |> §\n")
+        check("after |> stages are still offered", "where" in L, L[:12])
+        L = offer('import "§"\n')
+        check("an empty import string offers the directory's entries and library modules", {"alpha", "bin/"} <= set(L) and "/" not in L and "beta.txt" not in L, L)
+        r, dg, _ = run('import "', "untitled:Untitled-1", at("completion", 0, 8, 1, "untitled:Untitled-1"), env=env)
+        names = [i["label"] for i in r[1]["items"]]
+        check("an import string in a document without a place offers no directory", "alpha" not in names and "/" not in names, names)
+        L = offer("var count = 1\nfn inc() { }\nprint($§)\n")
+        check("$ offers the variables and functions of the file, not the environment", "count" in L and "inc" in L and "ZZ_UPPER" not in L and "HOME" not in L, L[:10])
+        L = offer("var count = 1\nprint($c§)\n")
+        check("$ and a lower-case letter offers names of the file only", "count" in L and "ZZ_UPPER" not in L, L[:10])
+        L = offer("var count = 1\nprint($Z§)\n")
+        check("$ and an upper-case letter offers the environment too", "ZZ_UPPER" in L, L[:10])
+        L = offer("print(env.§)\n")
+        check("env. offers the environment", "ZZ_UPPER" in L and "HOME" in L, L[:10])
+
+
+def limits_and_protocol():
+    # a file over the size limit says so, once on screen and in its diagnostic
+    big = "var a = 1\n" * 450000
+    check("the test file is over 4 MiB", len(big) > 4 * 1024 * 1024, len(big))
+    r, dg, out = run(big, URI)
+    d1 = dg[URI]
+    check("a file over the size limit has a warning diagnostic", len(d1) == 1 and d1[0]["severity"] == 2 and "larger than 4 MiB" in d1[0]["message"], d1[:1])
+    shown = [m for m in out if m.get("method") == "window/showMessage"]
+    check("a file over the size limit is announced once on screen", len(shown) == 1 and shown[0]["params"]["type"] == 2, shown)
+    r, dg, out = run("var a = 1\n" * 300000, URI)
+    check("a 3 MB file is checked", dg[URI] == [] and not [m for m in out if m.get("method") == "window/showMessage"], dg[URI][:1])
+    # more documents than the cap
+    data = message("initialize", {}, 0) + message("initialized", {})
+    for i in range(1030):
+        data += opened("var a = %d\n" % i, "file:///w/doc%d.dksh" % i)
+    code, out, err = session(data + END)
+    dgs = {m["params"]["uri"]: m["params"]["diagnostics"] for m in out if m.get("method") == "textDocument/publishDiagnostics"}
+    shown = [m for m in out if m.get("method") == "window/showMessage"]
+    check("1024 documents are tracked", all(dgs["file:///w/doc%d.dksh" % i] == [] for i in range(1024)), None)
+    check("a document over the cap gets a warning", dgs["file:///w/doc1029.dksh"] and "at most 1024" in dgs["file:///w/doc1029.dksh"][0]["message"], dgs.get("file:///w/doc1029.dksh"))
+    check("the document cap is announced once on screen", len(shown) == 1, shown)
+
+    # the version is the build's
+    version = subprocess.run([dksh, "--version"], capture_output=True, text=True).stdout.split()[-1]
+    code, out, err = session(message("initialize", {}, 1) + END)
+    check("serverInfo.version is the version of the build", out[0]["result"]["serverInfo"]["version"] == version, (out[0]["result"]["serverInfo"], version))
+
+    # the order of the protocol
+    code, out, err = session(message("textDocument/hover", {"textDocument": {"uri": URI}, "position": {"line": 0, "character": 0}}, 1) + message("initialize", {}, 2) + END)
+    got = {m["id"]: m for m in out if "id" in m}
+    check("a request before initialize gets -32002", got[1]["error"]["code"] == -32002 and "result" in got[2], got)
+    code, out, err = session(message("initialize", {}, 1) + message("initialize", {}, 2) + END)
+    got = {m["id"]: m for m in out if "id" in m}
+    check("a second initialize gets -32600", "result" in got[1] and got[2]["error"]["code"] == -32600, got)
+    code, out, err = session(message("initialize", {}, 1) + message("shutdown", id=2) + message("textDocument/hover", {"textDocument": {"uri": URI}, "position": {"line": 0, "character": 0}}, 3) + message("shutdown", id=4) + message("exit"))
+    got = {m["id"]: m for m in out if "id" in m}
+    check("requests after shutdown get -32600", got[3]["error"]["code"] == -32600 and got[4]["error"]["code"] == -32600 and code == 0, (got, code))
+    code, out, err = session(message("initialize", {}, 1) + changed("var a = nope\n", "file:///w/never.dksh") + END)
+    check("didChange for a document that was never opened is ignored", not [m for m in out if m.get("method") == "textDocument/publishDiagnostics"], out)
+
+
+cross_file_and_checks()
+damaged()
+completion_places()
+limits_and_protocol()
 
 print(f"language server: {checks - len(failed)} of {checks} checks passed")
 sys.exit(1 if failed else 0)

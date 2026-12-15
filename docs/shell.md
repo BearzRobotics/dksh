@@ -1786,6 +1786,102 @@ filetype files for Vim and Neovim (installed to `share/vim/vimfiles`), a
 tree-sitter grammar with queries for Neovim's nvim-treesitter, and
 highlighting for Microsoft Edit, are in [editors/](../editors/README.md).
 
+### The language server
+
+The server speaks JSON-RPC 2.0 with `Content-Length` framing on standard input and output, and
+takes no other option or file: an editor starts it as `dksh --lsp`. It reads each document the editor
+sends (the whole text, on every change), parses it and answers; the files a document
+imports are read and parsed, never run. Positions are UTF-16 code units, as the protocol says.
+`serverInfo.version` is the version of the build (`dksh --version`).
+
+| Capability | What it does |
+|---|---|
+| diagnostics | the errors and warnings of `dksh -n`, with their codes (`E0001`...), a `help:` line when there is a fix, and the checks of imports and calls below |
+| `hover` | the declaration of a name of the file, of `alias.name` in an imported file (with the comment lines above it), of a method of an instance (`d.bark`, `self.m`), and the help text of a built-in |
+| `definition` | where a name of the file is declared; the other file and line for `alias.name`; the top of the file for the alias itself |
+| `references`, `documentHighlight` | the uses of a name that resolve to the same declaration, in code only (not comments or plain text) |
+| `documentSymbol` | functions, classes with their members, enums, variables, constants and imports |
+| `completion` (triggers `. $ > / - "`, with `completionItem/resolve`) | see below |
+| `signatureHelp` (triggers `(` and `,`) | the parameters of a function of the file, of `alias.name(` in an imported file, of a method (`d.m(1,`) and of a built-in; the active parameter follows the commas |
+| `formatting` | the same as `dksh fmt`; follows the editor's tab setting |
+| `codeAction` (`quickfix`) | the names the language dropped: `$?` becomes `status`, a call of `filter` becomes `where`, `contains` becomes `in`, `substr` becomes a slice |
+
+**Completion** depends on where the cursor is:
+
+| Place | Offered |
+|---|---|
+| start of a statement | names of the file (nearest first), keywords, built-in functions, libraries, commands, programs of `PATH` that start with what you typed |
+| a value (after `=`, in `( )`, `[ ]`, `${ }`) | names, `true false null`, functions, libraries |
+| the first word of a command inside `$(`, or after a plain `|` | functions of the file, builtin commands and programs; never keywords or files |
+| after `\|>` | stages, then functions |
+| after `alias.` | the `pub` names of the imported file |
+| after `object.` | fields and methods of the class (parents included), the keys of a map literal, the fields of a date |
+| after `env.` | the names of the environment |
+| after `$` | the variables and functions of the file; environment names too, only once the word after `$` starts with a capital letter (`$HO` offers `HOME`; `env.` offers all) |
+| `import "` | the `.dksh` files and folders beside the document, and the modules of the library directories; a document with no place on disk (an unsaved buffer) gets the modules only |
+| arguments of a command | its options, then files |
+
+**Imports** are resolved as `import` does at run time: a path with a `/` is looked up beside the
+importing file, then in the library directories; a bare name only in the library directories
+(`$XDG_DATA_HOME/dksh/lib`, then `dksh/lib` under each directory of `XDG_DATA_DIRS`); each as `name.dksh` and
+`name/main.dksh`. Only one level is read: what an imported file imports is its own business.
+
+**A damaged file.** A file being typed is rarely valid, and one broken statement does not take the
+features for the rest of the file with it. On a syntax error the server blanks the
+culprit with spaces (so every position stays) and parses again, up to 40 times (fewer for
+a very large file with many errors: the failed parses may read 16 MiB in all). The culprit is the line where the parser stopped, or the
+line above it when that ends in an operator, comma or opening bracket (`xs |>`, `var q =`); a line that opens a
+`{` is blanked down to its `}`; an unclosed `{` is closed at the end of the text; an unclosed `(`, `[` or
+string is blanked from its line. The tree of the repaired text feeds symbols, hover, definition, references,
+signature help and the checks; completion reads the text itself, and forgets a `(` or `[` that a later line
+(no more indented, starting with `var`, `fn`, `if`, `return`...) shows was never closed. The same
+repair is applied to the files a document imports, and a `pub` line that the repair blanked is still read
+by its text, so hover and definition on `alias.name` work in a module being edited. The unused-variable and
+undefined-name warnings are given only for a file that needs no repair, as they would be wrong after one.
+
+**Syntax errors** are all reported, up to 20, each at the line where it is; an error on the line right after
+the previous one is dropped, as it may be the repair's doing. An unclosed bracket or string is
+reported where it opens ("`(` is never closed"), with related information naming where the parser gave up
+(the end of the file, or the token that came where `)` was expected).
+
+**Diagnostics the server adds to those of `dksh -n`:**
+
+| Code | Severity | When |
+|---|---|---|
+| `E0021` | error | `import "./missing.dksh"`: no file in the places above (not given for a document with no place on disk and a relative path) |
+| none | error | `alias.name` where the imported file declares `name` without `pub`: "`helper` is not `pub` in module lib" (the runtime's own message) |
+| `E0011` | error | `alias.name` where the imported file has no such name: "module lib has no `x`" |
+| `E0007` | error | a call to a function of the file (declared once) or a `pub` function of an imported file with too few arguments (a parameter without a default, not given by name), too many (and no `...rest`), or a named argument that is no parameter |
+
+These are what the program would raise when it runs the line, found without running it. A name
+declared twice, a parameter or variable that shadows a function, a call in a `|>` stage, a method and a class
+constructor are not checked, so a clean file is never flagged.
+
+**Limits.** A document over 4 MiB is not checked: it gets one warning ("larger than 4 MiB"), a
+`window/showMessage` once per session, and no hover, completion or symbols. At most 1024 documents are
+followed; one opened beyond that gets a warning diagnostic, and the same message is shown once. A message over
+16 MiB is skipped with an error. At most 200 diagnostics are sent for a document and 5000 symbols
+are made. Measured on a release build: a change to an 11 KB file takes about 1 ms, a 650 KB file 40 ms, a
+4 MiB file 0.35 s (0.7 s with 40 syntax errors to repair), and 1024 open files of 10 KB use about 500 MB of memory,
+so keep generated files out of the editor's server.
+
+**Protocol order.** A request before `initialize` gets error -32002; a second `initialize` and any request after
+`shutdown` get -32600; `exit` ends the server (status 0 after `shutdown`, 1 without). A change to a document
+that was never opened is ignored.
+
+**Troubleshooting.**
+
+- *No hover or completion for an imported name.* The file was not found (look for the `E0021` diagnostic: a bare
+  name is searched only in the library directories, write `./name` for a file beside yours), or it is over
+  4 MiB, or `XDG_DATA_DIRS` in the editor's environment differs from your shell's.
+- *"is not `pub`".* Put `pub` before the declaration in the imported file (a `pub` value must be `const`).
+- *A false report.* The checks name a call only when the function is declared once; send the
+  file as a bug if one is wrong.
+- *Nothing works after an error.* Look at the first diagnostic: the editor shows the first error of up to 20; fix
+  that one, as later lines may be read through a repair.
+- *Run it by hand* to see what an editor sees: `dksh --lsp` waits for framed JSON on standard input;
+  `tests/lsp.py` in the source drives it the way an editor would.
+
 ## Terminals, levels and pictures
 
 dksh asks what the terminal can do and adapts. `term.level()` says which of
