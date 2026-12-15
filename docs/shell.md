@@ -13,21 +13,26 @@ the source and listed by `tests/docs.py`.
 
 ## Contents
 
+- [Start here: your first ten minutes](#start-here-your-first-ten-minutes)
 - [Starting dksh](#starting-dksh)
 - [Startup files](#startup-files)
+- [Moving around](#moving-around)
 - [The prompt](#the-prompt)
 - [Editing keys](#editing-keys)
 - [Colors](#colors)
 - [History](#history)
 - [Tab completion](#tab-completion)
+- [Remembering where programs are](#remembering-where-programs-are)
 - [Job control and signals](#job-control-and-signals)
 - [Structured data at the prompt](#structured-data-at-the-prompt)
 - [Help, errors and hints](#help-errors-and-hints)
 - [Testing and debugging](#testing-and-debugging)
+- [Formatting scripts](#formatting-scripts)
 - [Editors](#editors)
 - [Terminals, levels and pictures](#terminals-levels-and-pictures)
 - [Environment variables](#environment-variables)
 - [Exit statuses](#exit-statuses)
+- [Running as init](#running-as-init)
 - [Using dksh as your login shell](#using-dksh-as-your-login-shell)
 - [Coming from bash](#coming-from-bash)
 - [Coming from zsh](#coming-from-zsh)
@@ -35,6 +40,70 @@ the source and listed by `tests/docs.py`.
 - [Coming from nushell or PowerShell](#coming-from-nushell-or-powershell)
 - [Coming from Python](#coming-from-python)
 - [Troubleshooting](#troubleshooting)
+
+## Start here: your first ten minutes
+
+*In short: type `dksh`, use it like any shell, and learn the four things that
+differ from bash. Everything else in this guide is a reference you can come
+back to.*
+
+If you know a little bash, most of what you type works as you expect: pipes,
+redirection, `cd`, globs, `&&`, Ctrl-C. Start it:
+
+```
+$ dksh
+u@host ~ > echo hello
+hello
+u@host ~ > ls | wc -l
+12
+u@host ~ > exit
+```
+
+`exit` or Ctrl-D on an empty line leaves. The prompt shows your user, host and
+folder; [The prompt](#the-prompt) changes it.
+
+**The four differences you will meet first.**
+
+1. **Variables are declared.** `var n = 3` makes one; `n = 4` changes it; using
+   a name that was never declared is an error, not an empty string. Print with
+   `echo $n` or `print("n is ${n}\n")`.
+2. **Environment variables are `env.NAME`.** Write `env.EDITOR = "vi"`, not
+   `export EDITOR=vi`. A variable is never split on spaces behind your back.
+3. **A failing command is an error.** In a script, the first command that
+   fails stops it and tells you the line. At the prompt only that command
+   fails and you carry on.
+4. **Blocks use braces.** `if (n > 3) { ... }`, `for (f in files) { ... }`,
+   no `then`/`fi`.
+
+What a mistake looks like. Typing a bash habit gets you the fix, not a riddle:
+
+```
+u@host ~ > export PATH=/x
+error[E0109]: command not found: export
+ --> <stdin>:1:1
+  |
+1 | export PATH=/x
+  | ^^^^^^
+help: write `env.PATH = "/x"`
+more: dksh --explain E0109
+```
+
+**Where to go next, in order.**
+
+| You want to | Read |
+|---|---|
+| change the prompt or the colors | [The prompt](#the-prompt), [Colors](#colors) |
+| set `PATH`, make helper functions, keep settings | [Startup files](#startup-files) |
+| find an old command | [History](#history) (Ctrl-R) |
+| type less | [Tab completion](#tab-completion) |
+| run things in the background, stop them | [Job control and signals](#job-control-and-signals) |
+| filter `ls`, `df` and other output as data | [Structured data at the prompt](#structured-data-at-the-prompt) |
+| look something up inside dksh | type `help`, or `help NAME` ([Help, errors and hints](#help-errors-and-hints)) |
+| write scripts | [The language](language.md) |
+| use dksh as your login shell | [login shell](#using-dksh-as-your-login-shell) (try it on a throwaway user first) |
+| port your bash habits | [Coming from bash](#coming-from-bash) |
+
+If something does not work, see [Troubleshooting](#troubleshooting).
 
 ## Starting dksh
 
@@ -134,6 +203,8 @@ run it. Options like `-x` apply to dksh scripts only. If the interpreter does
 not exist you get `cannot run /no/such/interp` and status 127.
 
 ## Startup files
+
+*In short: two files hold your settings, one for login shells and one for every interactive shell; most people only need `dkshrc.dksh`.*
 
 | File | Read by |
 |---|---|
@@ -287,6 +358,8 @@ fn precmd_50_timer() {
 
 ## Moving around
 
+*In short: `cd`, `pwd`, `cd -` and `CDPATH` work as in bash; links are kept in the name.*
+
 `cd DIR` changes the working directory; `cd` alone goes to `$HOME`, and `cd -`
 goes back to the previous directory and prints where it went. `pwd` prints the
 directory, and `cwd()` gives it as a value. `PWD` and `OLDPWD` are kept up to
@@ -321,6 +394,8 @@ cd dksh              # goes to ~/src/dksh and prints it
 
 ## The prompt
 
+*In short: set `PS1` for a quick change, or write a `prompt()` function when you want to compute something.*
+
 dksh offers two ways to set the prompt, and you can mix them.
 
 **1. `PS1` and `PS2` with bash escapes.** Set `env.PS1` (or `var PS1`) in your
@@ -335,7 +410,11 @@ env.PROMPT_DIRTRIM = "3"       # show at most the last 3 directories in \w
 ```
 
 Use **single quotes** so the backslashes and `$` reach the prompt code
-unchanged.
+unchanged. With double quotes dksh reads `\w` as a string escape and stops with
+`error[E0127]: unknown escape` (`\u` gives `expected {`), so the fix is to swap the quotes.
+
+*What you will see:* with `env.PS1 = '\u@\h \w \$ '` the prompt becomes
+`dakota@box ~/src $ `.
 
 | Escape | Expands to |
 |---|---|
@@ -441,6 +520,8 @@ column, which all current ones do.
 
 ## Editing keys
 
+*In short: the usual Emacs-style keys, plus suggestions from your history.*
+
 | Keys | Action |
 |---|---|
 | Ctrl-A / Ctrl-E, Home / End | start / end of line (End at the end accepts the suggestion) |
@@ -516,6 +597,8 @@ empty value means no color. Anything else is ignored, so the variable cannot
 send the terminal other sequences. `NO_COLOR` turns all of it off.
 
 ## History
+
+*In short: every command is saved; press Ctrl-R to search it, or Up to repeat one.*
 
 Every command is appended to `$XDG_STATE_HOME/dksh/history` (default
 `~/.local/state/dksh/history`) as it runs, so sessions share it. The
@@ -594,6 +677,8 @@ earlier on the `PATH` is found after `hash -r` (or any change of `PATH`).
 Functions, builtins and names with a slash never use the table.
 
 ## Tab completion
+
+*In short: press Tab to finish a word and Tab twice to see the choices; teach it your own commands with a `complete_NAME` function or a JSON file.*
 
 When several things fit, Tab adds what they share and a second Tab lists them
 under the line. Tab and the arrow keys move through the list, Enter takes the
@@ -694,6 +779,8 @@ gets no input, terminal or display and one second, and `shutdown`, `reboot`,
 
 ## Job control and signals
 
+*In short: Ctrl-C ends a command, Ctrl-Z pauses it, `bg` and `fg` resume it; the same keys work on a `|>` chain.*
+
 - Every pipeline runs in its own process group; the foreground job owns the
   terminal. So does the program in front of `|>`; see below.
 - **Ctrl-C** ends the command you typed, not the shell: the program running
@@ -753,6 +840,8 @@ u@host ~ >
 ```
 
 ## Structured data at the prompt
+
+*In short: after `|>`, programs that have a description give you rows with named fields instead of lines of text.*
 
 Programs print text. dksh can get **records** from some of them instead, so
 you can filter and reshape the output without `awk`.
@@ -926,6 +1015,8 @@ u@host ~ > history |> where(.status != 0) |> last(3) |> select(.command, .dir)
 ```
 
 ## Help, errors and hints
+
+*In short: type `help` to browse everything dksh documents; errors name the line and often the fix.*
 
 **`help`** lists everything dksh documents, grouped under categories: commands,
 functions, stages, error codes and topics. `help NAME` shows one entry with an
@@ -2436,8 +2527,14 @@ What is new to a Python programmer:
 
 ## Troubleshooting
 
+**`export`, `x=1` or another bash habit gives an error.** That is intended: the error names the dksh way (`env.X = "1"`, `var x = 1`). The table in [Help, errors and hints](#help-errors-and-hints) lists them.
+
+**My `PS1` gives `unknown escape`.** The value is in double quotes. Use single quotes: `env.PS1 = '\u@\h \$ '`.
+
 **A command word is red.** dksh found no function, builtin or program of that
 name in `PATH`. `which NAME` says what it finds.
+
+**`ls |> where(.size > 1)` fails with `string has no members`.** Without a description the stage gets lines of text, and a line has no `.size`. `ls` has no description until util-core is installed (see "Programs that have a description").
 
 **`|>` gives text, not records.** The program has no description. `help
 descriptions` says how dksh looks. Check that the file is
