@@ -1196,6 +1196,9 @@ See [Exit statuses](#exit-statuses) for the full list.
 
 ### Testing a script
 
+*In short:* write `test "name" { ... }` blocks in the script, and run
+`dksh --test script.dksh` to run only them.
+
 `test` blocks sit beside the code they test and are skipped when the script runs
 normally:
 
@@ -1243,13 +1246,21 @@ ok   doubles
 
 ### The debugger
 
-`dksh --debug script.dksh` stops before the first statement. A call to
-`debug.breakpoint()` in a script stops at that line, with or without `--debug`. The
-commands are the ones gdb and lldb use, so practice carries over.
+*In short:* `dksh --debug script.dksh` runs the script one step at a time, so
+you can look at the variables when it goes wrong.
+
+Use it when a script prints the wrong thing and you cannot see why. A *debugger*
+stops the script at a place you choose (a *breakpoint*), lets you look at the
+variables there, and then runs it on line by line. It stops before the first
+statement. A call to `debug.breakpoint()` in a script stops at that line, with
+or without `--debug`. The commands are the ones gdb and lldb use, so practice
+carries over.
 
 The line shown at a stop is the one **about to run**.
 
-A worked session. This script should print 20, and prints 16:
+A worked session. This script should print 20, and prints 16 (try it: save it
+as `average.dksh`). The text after each command below is a note for you; do not
+type it:
 
 ```dksh
 # average.dksh
@@ -1273,7 +1284,7 @@ print("${average([10, 20, 30])}\n")
 $ dksh --debug average.dksh
 dksh debugger. "help" lists the commands, "q" quits.
 top level at average.dksh:15
-15	print(average([10, 20, 30]))
+15	print("${average([10, 20, 30])}\n")
 (dksh) b total                     break when total() is called
 Breakpoint 1 at average.dksh:3
 (dksh) c                           continue to it
@@ -1299,6 +1310,17 @@ average() at average.dksh:12
 50
 (dksh) q
 ```
+
+The loop starts at 1 instead of 0, so the first number is never added: 20 + 30
+is 50, and 50 / 3 is 16. The fix is `for (i in 0..len(numbers))`. (`bt` marks the
+call you are looking at with `*`.)
+
+*If it does not work:* without a terminal, `--debug` stops with `dksh: --debug
+needs a terminal, or --ex COMMAND to give it commands`; give it `--ex` commands
+(see [Debugging without a terminal](#debugging-without-a-terminal)). `b nosuch`
+answers `Breakpoint 1 (nosuch) is pending: no code loaded so far matches it.`:
+the name is spelled wrong, or lives in a file that is not read yet. `b 99` past
+the end of the file says `There is no code at or after line 99 of that file.`
 
 | Command | Long form | Does |
 |---|---|---|
@@ -1494,6 +1516,30 @@ if that is further up than the caller.
 
 ### Debugging from an editor (DAP)
 
+*In short:* an editor can start `dksh --dap` for you, and then you set
+breakpoints by clicking in the margin of the editor. You never type
+`dksh --dap` yourself.
+
+*DAP* is the Debug Adapter Protocol, the common language that editors use to
+talk to debuggers. It does the same job as `dksh --debug`, with buttons. For
+Neovim (with nvim-dap) the whole setup is this, in `init.lua`:
+
+```lua
+local dap = require("dap")
+dap.adapters.dksh = { type = "executable", command = "dksh", args = { "--dap" } }
+dap.configurations.dksh = { {
+  type = "dksh", request = "launch", name = "Debug this file",
+  program = "${file}", cwd = "${workspaceFolder}",
+} }
+```
+
+The VS Code extension registers the debugger itself; Helix is in
+[editors/](../editors/README.md). Then put a breakpoint on a line and start
+"Debug this file".
+
+The rest of this section is the detail: what the editor can do, the launch
+settings, and the limits.
+
 `dksh --dap` speaks the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/)
 on standard input and output, so that an editor can show gutter breakpoints,
 the calls, the variables and a watch list, and step with buttons. It is the
@@ -1591,13 +1637,8 @@ Limits:
 - Displays and `until` are commands of the terminal debugger; the editor's watch list is
   evaluated at each stop instead.
 - It starts a script; it cannot attach to one that is running.
-- No hit-count breakpoints (conditions and log messages work). A breakpoint is
-  reported as set at once and a *breakpoint* event corrects it if the line moved
-  or has no code.
-- Standard input is empty, so a script that reads it gets end of file.
-- A breakpoint in a file the script has not read yet (an imported file) is
-  accepted at once and confirmed when the file is read; if it has no code at or
-  after the line, the editor is told then.
+- Hit counts, the script's standard input and breakpoints in files not yet
+  read are under "Known limits" below.
 
 **Ending a session.** `disconnect`, `terminate`, the editor closing its end (standard input), SIGTERM,
 SIGINT and SIGHUP of the adapter, and the end of the script all do the same: the request is answered first,
@@ -1643,13 +1684,16 @@ name is `fn`. There is one thread, with id 1; `stackTrace` for any other id, or 
   with `verified: false` and a `message`, says why it cannot be set (no code at or after the line). Watch the
   editor's gutter: a breakpoint that was drawn solid may turn hollow with that message.
 
-Troubleshooting: if a debug session hangs on Stop, update to 0.16.0 (before it, a script blocked in `sleep` or
+**If it does not work:** if a debug session hangs on Stop, update to 0.16.0 (before it, a script blocked in `sleep` or
 a program was not interrupted and its programs outlived the adapter); `ps -o pid,pgid,args --forest` shows
 what is left. "launch ... is refused" messages name the setting. A script that behaves differently under the
 editor than by hand usually differs in the folder it runs in (see "Where the script runs"), in standard input
 (above), or in its environment (`env` in the launch request is added to the editor's).
 
 ### Tracing, coverage and profiling
+
+*In short:* `-x` shows each command as it runs, `--coverage` shows which lines
+never ran, `--profile` shows where the time went.
 
 Three options watch a script run. None of them changes what it does, and none
 costs anything when it is not given.
@@ -1665,9 +1709,14 @@ command (see [Starting dksh](#starting-dksh)). `--trace=FORMAT` chooses the form
 
 ```text
 $ dksh --trace=calls total.dksh
-> total.dksh:14 total([1,2,3])
-< total returned 6 (28µs)
+> total.dksh:6 total([1,2,3])
+< total returned 6 (33µs)
+6
 ```
+
+(`total.dksh` defines `total(xs)` and calls it on line 6. The trace goes to
+standard error and the script's own output to standard output, so they may come
+in either order on a terminal. Times differ on every run.)
 
 In `json` each command is written **after** it has finished, with how long it
 took and its status. The objects:
@@ -1748,6 +1797,10 @@ shell waited for it shows. The three go with a script or `-c`, not with `-n`,
 `--tree`, `--dump-ast`, `--flowchart` or the prompt.
 
 ### Flowcharts
+
+*In short:* `dksh --flowchart script.dksh` draws what the script can do as
+boxes and arrows, without running it. Use it to understand a script you did
+not write, or to check that your own branches go where you meant.
 
 `dksh --flowchart script.dksh` draws what a script can do, without running it:
 one chart for the top level, and one for each function, method and `test`
@@ -1956,6 +2009,51 @@ highlighting for Microsoft Edit, are in [editors/](../editors/README.md).
 
 ### The language server
 
+*In short:* point your editor at the command `dksh --lsp`, and it shows errors
+as you type, completes names and shows help on hover. Nothing in your file is
+run.
+
+A *language server* is a program an editor starts to learn about a language.
+For Neovim 0.11 or later this is the whole setup, in `init.lua`:
+
+```lua
+vim.filetype.add({ extension = { dksh = "dksh" } })
+vim.lsp.config("dksh", { cmd = { "dksh", "--lsp" }, filetypes = { "dksh" } })
+vim.lsp.enable("dksh")
+```
+
+Helix and VS Code are in [editors/](../editors/README.md); the VS Code extension
+starts the server itself. Then open a file with a mistake. With
+
+```dksh skip=mistake-on-purpose
+var a = 1
+print(b)
+```
+
+the editor underlines `b` and shows `undefined variable `b``, with the code
+`E0001`; `dksh --explain E0001` says more. These are the same errors and warnings as `dksh -n`.
+
+The rest of this section is for people who set the server up or write an
+editor plugin: first the problems and their fixes, then what it answers, then
+its exact behavior.
+
+**If it does not work.**
+
+- *No hover or completion for an imported name.* The file was not found (look for the `E0021` diagnostic: a bare
+  name is searched only in the library directories, write `./name` for a file beside yours), or it is over
+  4 MiB, or `XDG_DATA_DIRS` in the editor's environment differs from your shell's.
+- *"is not `pub`".* Put `pub` before the declaration in the imported file (a `pub` value must be `const`).
+- *A false report.* The checks name a call only when the function is declared once; send the
+  file as a bug if one is wrong.
+- *Nothing works after an error.* Look at the first diagnostic: the editor shows the first error of up to 20; fix
+  that one, as later lines may be read through a repair.
+- *The editor says the server did not start.* Run `dksh --version` in the terminal the editor was started from:
+  the editor must find `dksh` in its own `PATH`, which can differ from your shell's.
+- *Run it by hand* to see what an editor sees: `dksh --lsp` waits for framed JSON on standard input;
+  `tests/lsp.py` in the source drives it the way an editor would.
+
+#### What the server answers
+
 The server speaks JSON-RPC 2.0 with `Content-Length` framing on standard input and output, and
 takes no other option or file: an editor starts it as `dksh --lsp`. It reads each document the editor
 sends (the whole text, on every change), parses it and answers; the files a document
@@ -1988,6 +2086,8 @@ imports are read and parsed, never run. Positions are UTF-16 code units, as the 
 | after `$` | the variables and functions of the file; environment names too, only once the word after `$` starts with a capital letter (`$HO` offers `HOME`; `env.` offers all) |
 | `import "` | the `.dksh` files and folders beside the document, and the modules of the library directories; a document with no place on disk (an unsaved buffer) gets the modules only |
 | arguments of a command | its options, then files |
+
+#### How it behaves, in detail
 
 **Imports** are resolved as `import` does at run time: a path with a `/` is looked up beside the
 importing file, then in the library directories; a bare name only in the library directories
@@ -2036,19 +2136,6 @@ so keep generated files out of the editor's server.
 **Protocol order.** A request before `initialize` gets error -32002; a second `initialize` and any request after
 `shutdown` get -32600; `exit` ends the server (status 0 after `shutdown`, 1 without). A change to a document
 that was never opened is ignored.
-
-**Troubleshooting.**
-
-- *No hover or completion for an imported name.* The file was not found (look for the `E0021` diagnostic: a bare
-  name is searched only in the library directories, write `./name` for a file beside yours), or it is over
-  4 MiB, or `XDG_DATA_DIRS` in the editor's environment differs from your shell's.
-- *"is not `pub`".* Put `pub` before the declaration in the imported file (a `pub` value must be `const`).
-- *A false report.* The checks name a call only when the function is declared once; send the
-  file as a bug if one is wrong.
-- *Nothing works after an error.* Look at the first diagnostic: the editor shows the first error of up to 20; fix
-  that one, as later lines may be read through a repair.
-- *Run it by hand* to see what an editor sees: `dksh --lsp` waits for framed JSON on standard input;
-  `tests/lsp.py` in the source drives it the way an editor would.
 
 ## Terminals, levels and pictures
 
@@ -2139,17 +2226,38 @@ to remove, `"NAME" in env`. `NAME=value cmd` sets one for one command.
 
 ## Exit statuses
 
+*In short:* 0 is success; anything else is a failure, and the number says which
+kind. Scripts and other programs read it (`status`, `$?` in other shells) to
+decide what to do next.
+
 | Status | Means |
 |---|---|
 | 0 | success |
 | 1 | a runtime error, such as `error("...")`, a failed `assert`, a failed test |
 | 2 | a syntax or name error, or a bad option |
 | the command's status | a command failed and stopped the script |
-| 126 | a program was found and cannot be run: `./tool` says `./tool is not executable` (E0126) and names `chmod +x ./tool` or `dksh ./tool`; a directory says `is a directory`; a script whose `#!` line names an interpreter that is missing or not executable says which one |
+| 126 | a program was found and cannot be run (see below) |
 | 127 | a command, or the script file, was not found |
 | 128 + N | a program was ended by signal N (137 is `kill -9`) |
 | 130 | ended by Ctrl-C |
 | N | `exit(N)` or `exit N` |
+
+What a few of them look like (all run on the real shell):
+
+```text
+$ dksh -c 'error("x")'; echo $?                 # 1: an error nothing caught
+$ dksh -c 'var = '; echo $?                     # 2: a syntax error
+$ dksh nosuch.dksh; echo $?                     # 127
+dksh: cannot read nosuch.dksh: No such file or directory
+$ dksh -c './tool'; echo $?                     # 126, when ./tool is not executable
+error[E0126]: ./tool is not executable
+help: make it executable with `chmod +x ./tool`, or run it as `dksh ./tool`
+$ dksh -c '/tmp'; echo $?                       # 126
+error[E0126]: /tmp is a directory
+```
+
+A script whose `#!` line names an interpreter that is missing or not
+executable also gives 126 and says which one.
 
 There is no `$?` variable. A bare `status` shows the exit status of the last
 command, and reading it does not change it, so `status` twice gives the same
@@ -2166,6 +2274,11 @@ var rc = status()      # the same number, in an expression
 ```
 
 ## Running as init
+
+*In short:* dksh can be the very first program the kernel starts, but then
+**you** write the boot script. It does none of init's jobs for you, except
+collecting orphaned child processes. Skip this chapter unless you build a
+minimal system or a rescue image.
 
 dksh is static and needs no libc, no loader and no shared library, so it can
 be the first process: boot with `init=/usr/bin/dksh` and give it a script, or
@@ -2203,8 +2316,12 @@ image you can read.
 
 ## Using dksh as your login shell
 
-dksh is a single static binary, so it can be a login shell even when
-`/usr/lib` is damaged. To try it safely:
+*In short:* install it, list it in `/etc/shells`, try it on a throwaway
+account, and only then run `chsh`.
+
+A *login shell* is the program you get when you log in, on the console, by
+`ssh` or with `su -`. dksh is a single static binary, so it can be a login
+shell even when `/usr/lib` is damaged. To try it safely:
 
 ```sh
 # 1. install the binary and the default startup files
@@ -2227,6 +2344,13 @@ chsh -s /usr/bin/dksh
 
 Keep a second root session (or a root account with bash) open while you test,
 and note `chsh -s /bin/bash` is the way back.
+
+*If you are locked out:* log in as root (or from a rescue system) and run
+`chsh -s /bin/bash USER` (or `usermod -s /bin/bash USER` on Linux). `chsh`
+refuses a shell that is not listed in `/etc/shells`, which is why step 2
+comes first. A login that ends at once usually means the path in
+`/etc/passwd` is wrong: `getent passwd USER` shows it and `ls -l` on that path
+shows whether the file exists and is executable.
 
 **What runs when:**
 
@@ -2307,16 +2431,24 @@ login shell is (see [Shebang](#shebang)).
 
 ## Coming from bash
 
-`help coming` in the shell starts these pages: `help bash`, `help zsh`, `help fish` and `help nushell`.
+*In short:* dksh reads like C, not like `sh`. Variables are declared, blocks
+use braces, and a variable never splits into words. Typing a bash habit at the
+prompt gets an error that names the dksh way, so you can learn as you go. This
+table is for reading ahead. `help coming` in the shell starts these pages:
+`help bash`, `help zsh`, `help fish` and `help nushell`.
 
-A bash habit typed at the prompt usually gets a `help:` line with the dksh way,
-so this table is mostly for reading ahead.
+The same thing in both shells, first the one you know:
+
+```text
+bash:   name="Ada Lovelace"; echo "hello $name"; ls | wc -l
+dksh:   var name = "Ada Lovelace"; echo hello $name; ls | wc -l
+```
 
 | bash | dksh |
 |---|---|
 | `x=5` | `var x = 5` |
 | `readonly x=5` | `const x = 5` |
-| `echo "$x"` | `echo $x` (never splits) or `print(x)` |
+| `echo "$x"` | `echo $x` (never splits, so no quotes are needed) or `print(x)` |
 | `export X=1` | `env.X = "1"` |
 | `unset X` | `env.X = null` |
 | `LANG=C sort f` | `LANG=C sort f` |
@@ -2346,8 +2478,7 @@ so this table is mostly for reading ahead.
 | `trap 'rm $f' EXIT` | `trap("EXIT", fn(s) { rm -f $f })` |
 | `(cd /tmp; ls)` | `subshell { cd /tmp; ls }` |
 | `alias ll='ls -l'` | `fn ll(...rest) { ls -l @rest }` |
-| `cat <<EOF ... EOF` | `cat <<< "..."` with a multi-line string |
-| `echo foo >&2` | `printErr("foo")` |
+| `cat <<EOF ... EOF` | `cat <<< "..."` with a multi-line string (a here-document is an error, `E0107`) |
 | `a{1,2}.txt` | not supported; build the list: `["a1.txt", "a2.txt"]` |
 | `eval "$s"` | not supported |
 | `source f` | `source f` (runs in the global scope) |
@@ -2358,7 +2489,8 @@ here-documents, `eval`, aliases, brace expansion,
 process substitution (`<(cmd)`), `>&2`-style descriptor duplication other than
 `2>&1`.
 
-**Tables at the prompt.** `ls`, `df`, `du` and other programs that have a
+
+**Tables at the prompt (every shell).** `ls`, `df`, `du` and other programs that have a
 description file print a table at the prompt, not the text you are used to. For
 the program's own text, run `command ls` or put it in a pipe (`ls | cat`). To
 turn the tables off, run `dksh config set tables off` (kept for every shell),
@@ -2372,29 +2504,22 @@ Most of what zsh and bash share is in [Coming from bash](#coming-from-bash). Wha
 
 | zsh | dksh |
 |---|---|
-| `arrays count from 1: a[1]` | `arrays count from 0: a[0]` |
-| `setopt, unsetopt` | `no options: dksh has one behavior` |
+| arrays count from 1: `a[1]` | arrays count from 0: `a[0]` |
+| `setopt`, `unsetopt` | none: dksh has one behavior |
 | `print -r -- text` | `print("text\n")` |
-| `typeset x=5, local x=5` | `var x = 5 (inside a function it is local)` |
+| `typeset x=5`, `local x=5` | `var x = 5` (inside a function it is local) |
 | `typeset -A m; m[k]=v` | `var m = {k: v}` |
-| `${(f)$(cmd)}` | `@(cmd), the lines of the output` |
-| `${(s:,:)s}` | `s.split(",") is text.split(s, ",")` |
-| `$path (an array)` | `env.PATH is one string: text.split(env.PATH, ":")` |
-| `*(.), *(/) glob qualifiers` | `glob("*") and then isFile(f), isDir(f), or path.type(f)` |
-| `**/*.zig` | `glob does not recurse: @(find . -name '*.zig')` |
-| `PROMPT, RPROMPT` | `fn prompt() in dkshrc.dksh returns the prompt` |
-| `compinit, compdef` | `completion is built in; there is no setup` |
-| `syntax highlighting and autosuggestions plugins` | `built in` |
+| `${(f)$(cmd)}` | `@(cmd)`: the lines of the output |
+| `${(s:,:)s}` | `text.split(s, ",")` |
+| `$path` (an array) | `env.PATH` is one string: `text.split(env.PATH, ":")` |
+| `*(.)`, `*(/)` (glob qualifiers) | `glob("*")`, then `isFile(f)`, `isDir(f)` or `path.type(f)` |
+| `**/*.zig` | `glob` goes one folder down at most: use `@(find . -name '*.zig')` |
+| `PROMPT`, `RPROMPT` | `fn prompt()` in `dkshrc.dksh` returns the prompt |
+| `compinit`, `compdef` | completion is built in; there is no setup |
+| syntax highlighting and autosuggestion plugins | built in |
 
 A variable is never word-split, as in zsh. A pattern such as `*.txt` is expanded only where you write `glob("*.txt")` or give it to a command that globs.
 
-**Tables at the prompt.** `ls`, `df`, `du` and other programs that have a
-description file print a table at the prompt, not the text you are used to. For
-the program's own text, run `command ls` or put it in a pipe (`ls | cat`). To
-turn the tables off, run `dksh config set tables off` (kept for every shell),
-write `env.DKSH_TABLES = "off"` (this shell only), or start dksh with
-`DKSH_TABLES=off` in its environment; `on` turns them back on. Records for `|>`
-do not depend on it (`help tables`).
 
 ## Coming from fish
 
@@ -2414,24 +2539,17 @@ Like fish, dksh never splits a variable on spaces, and has syntax highlighting a
 | `if test -f x; ...; end` | `if (isFile("x")) { ... }` |
 | `cmd1; and cmd2` | `cmd1 && cmd2` |
 | `cmd1; or cmd2` | `cmd1 \|\| cmd2` |
-| `for i in (seq 3)` | `for (i in 1..4) { ... }, the end is not included` |
+| `for i in (seq 3)` | `for (i in 1..4) { ... }` (the end is not included) |
 | `string upper $s` | `text.upper(s)` |
 | `string split , $s` | `text.split(s, ",")` |
 | `string match -r '^a' $s` | `s =~ '^a'` |
-| `math 1 + 2` | `1 + 2, in an expression` |
-| `$PATH (a list)` | `env.PATH is one string: text.split(env.PATH, ":")` |
-| `set -U (universal variables)` | `none: put the setting in dkshrc.dksh, or in dksh config` |
+| `math 1 + 2` | `1 + 2`, in an expression |
+| `$PATH` (a list) | `env.PATH` is one string: `text.split(env.PATH, ":")` |
+| `set -U` (universal variables) | none: put the setting in `dkshrc.dksh`, or in `dksh config` |
 | `fish_prompt` | `fn prompt()` |
 
 The syntax is not fish's: an expression is in parentheses and blocks use braces, not `end`.
 
-**Tables at the prompt.** `ls`, `df`, `du` and other programs that have a
-description file print a table at the prompt, not the text you are used to. For
-the program's own text, run `command ls` or put it in a pipe (`ls | cat`). To
-turn the tables off, run `dksh config set tables off` (kept for every shell),
-write `env.DKSH_TABLES = "off"` (this shell only), or start dksh with
-`DKSH_TABLES=off` in its environment; `on` turns them back on. Records for `|>`
-do not depend on it (`help tables`).
 
 ## Coming from nushell or PowerShell
 
@@ -2462,15 +2580,19 @@ Like nushell and PowerShell, dksh passes records between stages and prints a tab
 | `ForEach-Object { $_ }` | `map(x => x)` |
 | `$env:HOME` | `env.HOME` |
 
+Try it without any description file. This makes three records, keeps the big
+ones and shows the names:
+
+```sh run
+dksh -c 'echo "[{\"name\":\"a\",\"size\":3},{\"name\":\"b\",\"size\":9}]" |> from("json") |> where(.size > 4) |> get(.name) |> print'
+```
+
+```output
+["b"]
+```
+
 In the stages, `.field` means a field of the current item. Strings have no methods: `text.upper(s)`, not `s.to_upper()`. Errors are caught with `try` and `catch (e)`.
 
-**Tables at the prompt.** `ls`, `df`, `du` and other programs that have a
-description file print a table at the prompt, not the text you are used to. For
-the program's own text, run `command ls` or put it in a pipe (`ls | cat`). To
-turn the tables off, run `dksh config set tables off` (kept for every shell),
-write `env.DKSH_TABLES = "off"` (this shell only), or start dksh with
-`DKSH_TABLES=off` in its environment; `on` turns them back on. Records for `|>`
-do not depend on it (`help tables`).
 
 ## Coming from Python
 
@@ -2527,9 +2649,13 @@ What is new to a Python programmer:
 
 ## Troubleshooting
 
+*In short:* find your message below; each entry says what it means and what to
+type next. `dksh --explain CODE` explains any `E0...` code, and `dksh -n file`
+checks a script without running it.
+
 **`export`, `x=1` or another bash habit gives an error.** That is intended: the error names the dksh way (`env.X = "1"`, `var x = 1`). The table in [Help, errors and hints](#help-errors-and-hints) lists them.
 
-**My `PS1` gives `unknown escape`.** The value is in double quotes. Use single quotes: `env.PS1 = '\u@\h \$ '`.
+**My `PS1` gives `error[E0127]: expected `{` after `\u`` (or `unknown escape`).** The value is in double quotes, where `\u` and `\h` are string escapes. Use single quotes: `env.PS1 = '\u@\h \$ '`.
 
 **A command word is red.** dksh found no function, builtin or program of that
 name in `PATH`. `which NAME` says what it finds.
@@ -2565,6 +2691,19 @@ is handed to your login shell as a string, in `sh` syntax. See
 `time.measure(fn)` times a function. Building a long string with `+=` is fine;
 reading a huge file into one array is not: stream it with `readLines` or a
 producer. See [Advanced scripting](advanced-scripting.md).
+
+**`dksh: cannot read nosuch.dksh: No such file or directory`** (status 127). The script
+name is wrong or you are in another folder: `ls` shows what is here.
+
+**`error[E0126]: ./tool is not executable`** (status 126). Run `chmod +x ./tool`, or `dksh ./tool`.
+
+**`error[E0001]: undefined variable `x``** or **`error[E0003]: `y` is not declared; use `var y = 3``.** A name is used
+before it is declared, or misspelled. Declare it with `var`.
+
+**`ffi needs the helper program dksh-ffi, and it is not installed`.** Only `ffi` is affected. See [ffi](ffi.md#installing-the-helper).
+
+**`dksh: --debug needs a terminal, or --ex COMMAND to give it commands`.** See
+[Debugging without a terminal](#debugging-without-a-terminal).
 
 **A crash or wrong behaviour.** Run the script with `dksh -n` first. If dksh
 itself is wrong, keep the smallest script that shows it and report it at
