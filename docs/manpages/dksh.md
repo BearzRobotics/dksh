@@ -104,7 +104,19 @@ the `args` list.
 
 --lsp
 : Serve editors with the Language Server Protocol on standard input and
-  output. Nothing in a document is run.
+  output (JSON-RPC with `Content-Length` framing; no other option or file is
+  allowed). Nothing in a document is run; the files it imports are only parsed.
+  It gives diagnostics (the errors and warnings of `-n`, up to 20 syntax errors,
+  and checks of imports and of the number of arguments of calls), hover,
+  definition, references, highlights, document symbols, completion, signature
+  help (for functions, `alias.function(` and methods), formatting and quick
+  fixes. A file with a syntax error is repaired in memory so that these keep
+  working after the error. At most 1024 documents of at most 4 MiB each are
+  followed; beyond that the user gets a warning, once on screen and in the
+  document's diagnostics. A request before `initialize` gets error -32002; a
+  second `initialize` or a request after `shutdown` gets -32600. Exit status
+  0 after `shutdown` and `exit`, 1 when the input ends or `exit` comes without
+  `shutdown`. See the Editors section of the guide (`docs/shell.md`).
 
 --test
 : Run the script's `test` blocks. Exit 1 if any failed. A test that calls

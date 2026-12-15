@@ -9,7 +9,6 @@
 const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
-const libdirs = @import("libdirs.zig");
 const sys = @import("sys.zig");
 const json = @import("json.zig");
 const value = @import("value.zig");
@@ -17,6 +16,7 @@ const source = @import("source.zig");
 const parser = @import("parser.zig");
 const resolver = @import("resolver.zig");
 const hints = @import("hints.zig");
+const libdirs = @import("libdirs.zig");
 const complete = @import("lspcomplete.zig");
 const help = @import("helpdata.zig");
 const build_options = @import("build_options");
@@ -26,15 +26,20 @@ const Span = ast.Span;
 
 /// Larger messages are skipped unread.
 const max_message = 16 * 1024 * 1024;
-/// Larger documents are not checked.
-const max_document = 512 * 1024;
+/// Larger documents are not checked (4 MiB: a parse takes some tens of milliseconds per 100 KB, see docs/shell.md).
+const max_document = 4 * 1024 * 1024;
 const max_headers = 8 * 1024;
-const max_documents = 256;
+/// More open documents than this are not tracked.
+const max_documents = 1024;
 const max_diagnostics = 200;
+/// Syntax errors reported for one document.
+const max_errors = 20;
 const max_symbols = 5000;
-/// How often a broken document is patched up to get a tree for the other
-/// features.
-const max_repairs = 12;
+/// How often a broken document is patched up to get a tree for the other features, and how many bytes
+/// the failed parses of one analysis may read before they stop at their errors (a large file with many errors
+/// is repaired fewer times, so a change stays quick).
+const max_repairs = 40;
+const repair_budget = 16 * 1024 * 1024;
 
 fn oom() noreturn {
     @panic("out of memory");
@@ -208,6 +213,8 @@ const Decl = struct {
     scope: Span,
     /// The class or enum it belongs to, as an index into the list.
     parent: ?usize = null,
+    /// The parameters of a function or method.
+    fn_decl: ?*const ast.FnDecl = null,
 };
 
 const Document = struct {
@@ -221,8 +228,8 @@ const Document = struct {
     imported: []const Imported = &.{},
 };
 
-/// A `pub` name of an imported file, and where it is declared there.
-const ImportedName = struct { name: []const u8, start: usize, end: usize };
+/// A name declared at the top level of an imported file, and where. Names that are not `pub` are kept to say so.
+const ImportedName = struct { name: []const u8, start: usize, end: usize, is_pub: bool = true, fn_decl: ?*const ast.FnDecl = null };
 
 /// An imported file as `definition` and `hover` need it.
 const Imported = struct {
@@ -242,6 +249,9 @@ const Collector = struct {
     list: std.ArrayList(Decl) = .empty,
     scope: Span,
     parent: ?usize = null,
+    /// Every call and every `a.b` met on the way, for the static checks.
+    calls: std.ArrayList(ast.Expr) = .empty,
+    members: std.ArrayList(ast.Expr) = .empty,
 
     /// The first whole word `name` in `span`, or the span's start.
     fn nameIn(c: *Collector, span: Span, name: []const u8) Span {
@@ -286,13 +296,17 @@ const Collector = struct {
                     if (!std.mem.eql(u8, n, "_")) _ = c.add(n, if (u.is_const) .constant else .variable, c.nextIn(&rest, n), s.span);
                 }
             },
-            .fn_decl => |f| _ = c.add(f.name, .function, c.nameIn(s.span, f.name), s.span),
+            .fn_decl => |f| if (c.add(f.name, .function, c.nameIn(s.span, f.name), s.span)) |i| {
+                c.list.items[i].fn_decl = f;
+            },
             .class_decl => |k| {
                 const at = c.add(k.name, .class, c.nameIn(s.span, k.name), s.span);
                 c.scope = s.span;
                 c.parent = at;
                 for (k.fields) |f| _ = c.add(f.name, .variable, c.nameIn(f.span, f.name), f.span);
-                for (k.methods) |m| _ = c.add(m.name, .method, c.nameIn(m.span, m.name), m.span);
+                for (k.methods) |m| if (c.add(m.name, .method, c.nameIn(m.span, m.name), m.span)) |i| {
+                    c.list.items[i].fn_decl = m;
+                };
             },
             .enum_decl => |e| {
                 const at = c.add(e.name, .enum_, c.nameIn(s.span, e.name), s.span);
@@ -328,6 +342,11 @@ const Collector = struct {
     fn visit(c: *Collector, node: anytype) void {
         const T = @TypeOf(node);
         if (T == ast.Stmt) return c.stmt(node);
+        if (T == ast.Expr) switch (node.kind) {
+            .call => c.calls.append(mem.gpa, node) catch oom(),
+            .member => c.members.append(mem.gpa, node) catch oom(),
+            else => {},
+        };
         const scope = c.scope;
         defer c.scope = scope;
         if (T == ast.FnDecl) {
@@ -372,8 +391,8 @@ fn spanRange(d: *const Document, start: usize, end: usize) Value {
     });
 }
 
-fn addDiagnostic(d: *const Document, list: List, span: Span, severity: usize, code: ?hints.Code, message: []const u8, hint: []const u8) void {
-    if (list.len() >= max_diagnostics) return;
+fn addDiagnostic(d: *const Document, list: List, span: Span, severity: usize, code: ?hints.Code, message: []const u8, hint: []const u8) ?Value {
+    if (list.len() >= max_diagnostics) return null;
     const start: usize = @min(span.start, d.text.len);
     var end: usize = @min(@max(span.end, span.start), d.text.len);
     if (end <= start) end = if (start < d.text.len) start + charAt(d.text, start).bytes else start;
@@ -381,80 +400,323 @@ fn addDiagnostic(d: *const Document, list: List, span: Span, severity: usize, co
     const m = object(.{ .range = spanRange(d, start, end), .severity = int(severity), .source = str("dksh"), .message = str(full) });
     if (code) |c| m.map.put("code", str(hints.codeText(c)));
     list.add(m);
+    return m;
 }
 
-/// Replace the line holding `at` with spaces, or the nearest line before it
-/// that has anything. False when there is nothing left to blank.
-fn blankLine(text: []u8, at: usize) bool {
-    var pos = @min(at, text.len);
-    while (true) {
-        var start = pos;
-        while (start > 0 and text[start - 1] != '\n') start -= 1;
-        var end = pos;
-        while (end < text.len and text[end] != '\n') end += 1;
-        if (std.mem.trim(u8, text[start..end], " \t\r").len > 0) {
-            @memset(text[start..end], ' ');
-            return true;
-        }
-        if (start == 0) return false;
-        pos = start - 1;
+// ------------------------------------------------------------------ damaged files
+//
+// A file being typed is rarely valid, and one broken statement must not take the features for the rest of
+// the file with it. The parser stops at its first error, so the server repairs the text and parses again,
+// the same way for documents and for the files they import. THE RULE: on a syntax error, blank the culprit
+// with spaces (so every position stays where it was) and parse again; keep going until the text parses
+// (at most `max_repairs` times). The tree of the repaired text feeds symbols, hover, definition, references,
+// signature help and the static checks; completion works on the text itself.
+//
+// The culprit is the line where the parser stopped, except that
+//   - a line that starts at the error and follows a line ending in an operator, comma or opening bracket
+//     (`xs |>`, `var q =`) is a continuation, and the line above it is the culprit;
+//   - a line that opens more `{` than it closes is blanked down to its matching `}`, so a broken function
+//     head takes its body with it and the body's lines are not mistaken for statements;
+//   - an unclosed `{` is closed by appending `}` to the text; an unclosed `(`, `[` or string is blanked
+//     from its line.
+// Every error found on the way is reported (at most `max_errors`); one that comes right after the previous
+// one is dropped, as it may be the repair's own doing.
+
+const Repaired = struct {
+    stmts: ?[]const ast.Stmt,
+    /// The text that parsed (or the last attempt).
+    text: []const u8,
+    repairs: usize,
+};
+
+fn endsWithContinuation(line: []const u8) bool {
+    const t = std.mem.trimEnd(u8, line, " \t\r");
+    if (t.len == 0) return false;
+    return std.mem.indexOfScalar(u8, "=,+-*/&|([.?:<>!%", t[t.len - 1]) != null;
+}
+
+fn lineBounds(text: []const u8, at: usize) struct { start: usize, end: usize } {
+    var start = @min(at, text.len);
+    while (start > 0 and text[start - 1] != '\n') start -= 1;
+    var end = @min(at, text.len);
+    while (end < text.len and text[end] != '\n') end += 1;
+    return .{ .start = start, .end = end };
+}
+
+fn lineBlank(text: []const u8, start: usize, end: usize) bool {
+    return std.mem.trim(u8, text[start..end], " \t\r").len == 0;
+}
+
+/// Blank the statement around `at` as the rule above says. False when nothing is left to blank.
+fn repairAt(text: []u8, at: usize) bool {
+    var l = lineBounds(text, at);
+    // At the end of the text, or on an empty line: the nearest line above that has something.
+    while (lineBlank(text, l.start, l.end)) {
+        if (l.start == 0) return false;
+        l = lineBounds(text, l.start - 1);
     }
+    // The error is on the first token of the line: the line above may be what is unfinished.
+    var first = l.start;
+    while (first < l.end and (text[first] == ' ' or text[first] == '\t')) first += 1;
+    if (at <= first and l.start > 0) {
+        var up = lineBounds(text, l.start - 1);
+        while (lineBlank(text, up.start, up.end) and up.start > 0) up = lineBounds(text, up.start - 1);
+        if (!lineBlank(text, up.start, up.end) and endsWithContinuation(text[up.start..up.end])) l = up;
+    }
+    var end = l.start;
+    var depth: isize = 0;
+    var keep_closers = false;
+    var i = l.start;
+    while (i < text.len) : (i += 1) {
+        if (text[i] == '{') depth += 1;
+        if (text[i] == '}') depth -= 1;
+        if (text[i] == '\n') {
+            if (i <= l.end) keep_closers = depth < 0;
+            if (depth <= 0) break;
+            continue;
+        }
+        end = i + 1;
+    }
+    for (text[l.start..end]) |*ch| {
+        if (ch.* == '\n' or (keep_closers and ch.* == '}')) continue;
+        ch.* = ' ';
+    }
+    return true;
+}
+
+/// The opening bracket (or quote) of what is open at the end of `attempt`, as a diagnostic message.
+fn unclosedMessage(attempt: []const u8, o: complete.Unclosed) []const u8 {
+    const c = attempt[o.pos];
+    if (c == '"' or c == '\'') return mem.print("this string is never closed (the closing `{c}` is missing)", .{c});
+    return mem.print("`{c}` is never closed (the closing `{c}` is missing)", .{ c, o.close });
+}
+
+/// Parse `d.text`, repairing it as the rule above says. Syntax errors go to `list` when it is given.
+fn parseRepaired(d: *const Document, list: ?List, uri: []const u8) Repaired {
+    var attempt: []const u8 = d.text;
+    var stmts: ?[]const ast.Stmt = null;
+    var repairs: usize = 0;
+    var errors: usize = 0;
+    var last_line: ?usize = null;
+    var spent: usize = 0;
+    var buf: ?[]u8 = null;
+    while (true) {
+        source.set(d.file, attempt);
+        if (parser.parseFile(d.file)) |ok| {
+            stmts = ok;
+            break;
+        } else |e| {
+            const p = parser.diag;
+            var span = p.span;
+            var message = p.message;
+            var open: ?complete.Unclosed = null;
+            // Where the parser gave up, for the related information of an unclosed bracket.
+            var gave_up: usize = @min(span.start, attempt.len);
+            if (e == error.Incomplete) {
+                open = complete.unclosed(attempt);
+                gave_up = d.text.len;
+                // The parser meets the end of the file; the culprit is where the bracket or string opened.
+                if (open) |o| if (span.start >= attempt.len or attempt[o.pos] == '"' or attempt[o.pos] == '\'') {
+                    span = .{ .file = span.file, .start = @intCast(o.pos), .end = @intCast(o.pos + 1) };
+                    message = unclosedMessage(attempt, o);
+                };
+            } else if (std.mem.startsWith(u8, p.message, "expected ')'") or std.mem.startsWith(u8, p.message, "expected ']'") or std.mem.startsWith(u8, p.message, "expected '}'")) {
+                // A closing bracket was expected where something else came: what is open there is the culprit.
+                if (complete.unclosed(attempt[0..@min(span.start, attempt.len)])) |o| if (o.close == p.message[10]) {
+                    open = o;
+                    span = .{ .file = span.file, .start = @intCast(o.pos), .end = @intCast(o.pos + 1) };
+                    message = unclosedMessage(attempt, o);
+                };
+            }
+            if (std.mem.eql(u8, p.message, "unterminated string") and open == null) {
+                // The parser stops inside the string; the culprit is its opening quote.
+                const l = lineBounds(attempt, span.start);
+                if (std.mem.lastIndexOfAny(u8, attempt[l.start..@min(span.start, attempt.len)], "\"'")) |q| {
+                    span = .{ .file = span.file, .start = @intCast(l.start + q), .end = @intCast(l.start + q + 1) };
+                }
+            }
+            if (list) |out| if (errors < max_errors) {
+                const line = position(d.text, d.marks, @min(span.start, d.text.len)).line;
+                if (last_line == null or line > last_line.? + 1) {
+                    var code = p.code;
+                    var hint: []const u8 = "";
+                    if (code == null) if (hints.parse(attempt, p.span.start, p.message)) |h| {
+                        code = h.code;
+                        hint = h.text;
+                    };
+                    if (addDiagnostic(d, out, span, 1, code, message, hint)) |m| {
+                        if (open != null) {
+                            const stop = position(d.text, d.marks, gave_up);
+                            const here = object(.{ .line = int(stop.line), .character = int(stop.character) });
+                            const info = List.init();
+                            info.add(object(.{
+                                .location = object(.{ .uri = str(uri), .range = object(.{ .start = here, .end = here }) }),
+                                .message = str(if (e == error.Incomplete) "the end of the file is here: the parser reached it before this was closed" else "the parser gave up here, still looking for the closing bracket"),
+                            }));
+                            m.map.put("relatedInformation", info.val());
+                        }
+                    }
+                    errors += 1;
+                }
+                last_line = line;
+            };
+            spent += @min(p.span.start, attempt.len);
+            if (repairs >= max_repairs or spent > repair_budget or std.mem.indexOfScalar(u8, attempt, 0) != null) break;
+            repairs += 1;
+            if (open != null and open.?.close == '}') {
+                const longer = mem.print("{s}\n}}", .{attempt});
+                buf = longer;
+                attempt = longer;
+                continue;
+            }
+            // One private copy is blanked more and more.
+            const mine: []u8 = buf orelse (mem.gpa.dupe(u8, attempt) catch oom());
+            buf = mine;
+            attempt = mine;
+            if (!repairAt(mine, if (open) |o| o.pos else span.start)) break;
+        }
+    }
+    source.set(d.file, d.text);
+    return .{ .stmts = stmts, .text = attempt, .repairs = repairs };
 }
 
 /// Parse and resolve, publish what is wrong, and keep the declarations.
 fn analyze(uri: []const u8, d: *Document) void {
     const list = List.init();
+    d.imported = &.{};
+    d.modules = &.{};
     if (d.text.len > max_document) {
-        addDiagnostic(d, list, .{ .file = d.file }, 2, null, "this file is too large to check", "");
+        _ = addDiagnostic(d, list, .{ .file = d.file }, 2, null, "this file is larger than 4 MiB, the most the language server checks; it is not checked and offers no names", "");
         d.decls = &.{};
+        tellOnce(&told_size, "dksh language server: a file larger than 4 MiB is not checked");
         return publish(uri, list);
     }
 
-    var attempt: []const u8 = d.text;
-    var stmts: ?[]const ast.Stmt = null;
-    var repairs: usize = 0;
-    while (true) {
-        source.set(d.file, attempt);
-        if (parser.parseFile(d.file)) |s| {
-            stmts = s;
-            break;
-        } else |e| {
-            const p = parser.diag;
-            // Only the first error is reported: what follows a repair may be
-            // the repair's own doing.
-            if (repairs == 0) {
-                var code = p.code;
-                var hint: []const u8 = "";
-                if (code == null) if (hints.parse(attempt, p.span.start, p.message)) |h| {
-                    code = h.code;
-                    hint = h.text;
-                };
-                addDiagnostic(d, list, p.span, 1, code, p.message, hint);
-            }
-            if (repairs == max_repairs or std.mem.indexOfScalar(u8, attempt, 0) != null) break;
-            repairs += 1;
-            if (e == error.Incomplete and repairs <= max_repairs / 2) {
-                attempt = mem.print("{s}\n}}", .{attempt});
-            } else {
-                const copy = mem.gpa.dupe(u8, attempt) catch oom();
-                if (!blankLine(copy, p.span.start)) break;
-                attempt = copy;
-            }
-        }
-    }
-    source.set(d.file, d.text);
-
+    const r = parseRepaired(d, list, uri);
     // A document that could not be patched up has no names to offer.
-    if (stmts) |s| {
+    if (r.stmts) |s| {
         var c: Collector = .{ .text = d.text, .scope = .{ .file = d.file, .start = 0, .end = std.math.maxInt(u32) } };
         for (s) |st| c.stmt(st);
         d.decls = c.list.items;
-        d.modules = readModules(uri, s, &d.imported);
-        if (repairs == 0) for (resolver.resolve(s)) |r| {
-            addDiagnostic(d, list, r.span, if (r.warning) 2 else 1, r.code, r.message, r.hint);
+        d.modules = readModules(uri, s, &d.imported, d, list);
+        if (r.repairs == 0) for (resolver.resolve(s)) |x| {
+            _ = addDiagnostic(d, list, x.span, if (x.warning) 2 else 1, x.code, x.message, x.hint);
         };
-    }
+        checkUses(d, list, &c);
+    } else d.decls = &.{};
     publish(uri, list);
+}
+
+// ------------------------------------------------------------------ static checks
+
+/// What the runtime would refuse, found without running anything: a name the imported file does not
+/// have or keeps private, and the wrong number of arguments to a function this file declares or imports.
+fn checkUses(d: *const Document, list: List, c: *const Collector) void {
+    for (c.members.items) |e| {
+        const m = e.kind.member;
+        if (m.obj.kind != .ident or e.span.end < m.name.len) continue;
+        const alias = m.obj.kind.ident;
+        const owner = findDecl(d, alias, m.obj.span.start, false) orelse continue;
+        if (owner.kind != .module) continue;
+        const hit = importedName(d, alias, m.name) orelse continue;
+        const at: Span = .{ .file = e.span.file, .start = e.span.end - @as(u32, @intCast(m.name.len)), .end = e.span.end };
+        if (hit.at) |n| {
+            if (!n.is_pub) _ = addDiagnostic(d, list, at, 1, null, mem.print("`{s}` is not `pub` in module {s}", .{ m.name, alias }), mem.print("add `pub` to its declaration in {s}", .{std.fs.path.basename(hit.m.path)}));
+        } else _ = addDiagnostic(d, list, at, 1, .missing_field, mem.print("module {s} has no `{s}`", .{ alias, m.name }), "");
+    }
+    for (c.calls.items) |e| {
+        const call = e.kind.call;
+        var decl: ?*const ast.FnDecl = null;
+        var name: []const u8 = "";
+        switch (call.callee.kind) {
+            .ident => |id| {
+                const x = findDecl(d, id, call.callee.span.start, false) orelse continue;
+                if (x.kind != .function or x.fn_decl == null or declaredOnce(d, id) == false) continue;
+                decl = x.fn_decl;
+                name = id;
+            },
+            .member => |m| {
+                if (m.obj.kind != .ident) continue;
+                const owner = findDecl(d, m.obj.kind.ident, m.obj.span.start, false) orelse continue;
+                if (owner.kind != .module) continue;
+                const hit = importedName(d, m.obj.kind.ident, m.name) orelse continue;
+                const n = hit.at orelse continue;
+                if (!n.is_pub) continue;
+                decl = n.fn_decl;
+                name = m.name;
+            },
+            else => continue,
+        }
+        const fd = decl orelse continue;
+        if (checkArguments(d, fd, call.args)) |wrong| {
+            _ = addDiagnostic(d, list, call.callee.span, 1, .argument_count, mem.print("{s} {s}", .{ name, wrong }), mem.print("`{s}`", .{signatureText(name, fd)}));
+        }
+    }
+}
+
+/// Only one declaration of the name is in the file, so the call cannot mean another.
+fn declaredOnce(d: *const Document, name: []const u8) bool {
+    var n: usize = 0;
+    for (d.decls) |x| if (x.parent == null and x.kind != .member and std.mem.eql(u8, x.name, name)) {
+        n += 1;
+    };
+    return n == 1;
+}
+
+fn signatureText(name: []const u8, fd: *const ast.FnDecl) []const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    out.print(mem.gpa, "{s}(", .{name}) catch oom();
+    for (fd.params, 0..) |p, i| {
+        if (i > 0) out.appendSlice(mem.gpa, ", ") catch oom();
+        out.print(mem.gpa, "{s}{s}{s}", .{ if (p.rest) "..." else if (p.flag) "--" else "", p.name, if (p.default != null) " = ..." else "" }) catch oom();
+    }
+    out.append(mem.gpa, ')') catch oom();
+    return out.items;
+}
+
+/// Null when `args` fit `fd` as `callBody` in the interpreter counts them; else what is wrong.
+fn checkArguments(d: *const Document, fd: *const ast.FnDecl, args: []const *ast.Expr) ?[]const u8 {
+    var given: usize = 0;
+    for (args) |a| {
+        if (a.kind == .named) continue;
+        // `@list` spreads into any number of arguments.
+        if (a.span.start < d.text.len and d.text[a.span.start] == '@') return null;
+        given += 1;
+    }
+    const has_rest = fd.params.len > 0 and fd.params[fd.params.len - 1].rest;
+    var npos: usize = 0;
+    var required: usize = 0;
+    var all_required: usize = 0;
+    for (fd.params) |p| {
+        if (p.flag or p.rest) continue;
+        npos += 1;
+        if (p.default == null) all_required += 1;
+        var named = false;
+        for (args) |a| if (a.kind == .named and std.mem.eql(u8, a.kind.named.name, p.name)) {
+            named = true;
+        };
+        if (p.default == null and !named) required += 1;
+    }
+    for (args) |a| if (a.kind == .named) {
+        var known = false;
+        for (fd.params) |p| if (std.mem.eql(u8, p.name, a.kind.named.name)) {
+            known = true;
+        };
+        if (!known) return mem.print("has no parameter `{s}`", .{a.kind.named.name});
+    };
+    if (given >= required and (has_rest or given <= npos)) return null;
+    const wanted = if (has_rest) mem.print("at least {d}", .{required}) else if (all_required == npos) mem.print("{d}", .{npos}) else mem.print("{d} to {d}", .{ all_required, npos });
+    return mem.print("expects {s} argument(s), got {d}", .{ wanted, given });
+}
+
+var told_size = false;
+var told_documents = false;
+
+/// A message for the user's screen, once per session.
+fn tellOnce(flag: *bool, message: []const u8) void {
+    if (flag.*) return;
+    flag.* = true;
+    send(object(.{ .jsonrpc = str("2.0"), .method = str("window/showMessage"), .params = object(.{ .type = int(2), .message = str(message) }) }));
 }
 
 // ------------------------------------------------------------------ imports
@@ -481,7 +743,8 @@ fn moduleAt(path: []const u8) ?[]const u8 {
     return null;
 }
 
-/// Where `import "path"` finds its file, by the rules of the language.
+/// Where `import "path"` finds its file, by the rules of the interpreter (`findModule` in interp.zig): a path
+/// with a `/` is tried next to the importing file, then the library directories (see libdirs.zig).
 fn findModule(dir: []const u8, path: []const u8) ?[]const u8 {
     if (path.len == 0) return null;
     if (std.fs.path.isAbsolute(path)) return moduleAt(path);
@@ -491,8 +754,7 @@ fn findModule(dir: []const u8, path: []const u8) ?[]const u8 {
         const near = std.fs.path.join(mem.gpa, &.{ dir, rest }) catch return null;
         if (moduleAt(near)) |found| return found;
     }
-    const data_home = environValue("XDG_DATA_HOME");
-    for (libdirs.list(data_home, environValue("HOME"), environValue("XDG_DATA_DIRS"))) |lib| {
+    for (libdirs.list(environValue("XDG_DATA_HOME"), environValue("HOME"), environValue("XDG_DATA_DIRS"))) |lib| {
         const cand = std.fs.path.join(mem.gpa, &.{ lib, path }) catch continue;
         if (moduleAt(cand)) |found| return found;
     }
@@ -517,9 +779,26 @@ fn lineAt(text: []const u8, at: usize) []const u8 {
     return std.mem.trim(u8, text[s..e], " \t\r{");
 }
 
-/// The `pub` names of every file the document imports (one level: a module's
-/// own imports are its business).
-fn readModules(uri: []const u8, stmts: []const ast.Stmt, imported: *[]const Imported) []const complete.Module {
+/// A line `pub fn name` (or var, const, class, struct, enum) at the start of a line of `text`, for names that
+/// a damaged file lost in repair: `pub` names found by reading the text. Returns the name's place.
+fn pubNameInLine(text: []const u8, line_start: usize) ?struct { name: []const u8, start: usize, kind: DeclKind } {
+    var i = line_start;
+    const heads = [_]struct { w: []const u8, k: DeclKind }{ .{ .w = "pub fn ", .k = .function }, .{ .w = "pub const ", .k = .constant }, .{ .w = "pub var ", .k = .variable }, .{ .w = "pub class ", .k = .class }, .{ .w = "pub struct ", .k = .class }, .{ .w = "pub enum ", .k = .enum_ } };
+    for (heads) |h| if (std.mem.startsWith(u8, text[i..], h.w)) {
+        i += h.w.len;
+        const from = i;
+        while (i < text.len and isWord(text[i])) i += 1;
+        if (i == from) return null;
+        return .{ .name = text[from..i], .start = from, .kind = h.k };
+    };
+    return null;
+}
+
+/// The names of every file the document imports (one level: a module's own imports are its business). A
+/// module that does not parse is read after the same repair as a document, and the `pub` lines that the repair
+/// blanked are still found by their text, so hover and definition work in a file being edited. An import that
+/// resolves to nothing is reported.
+fn readModules(uri: []const u8, stmts: []const ast.Stmt, imported: *[]const Imported, d: *const Document, list: List) []const complete.Module {
     var out: std.ArrayList(complete.Module) = .empty;
     var seen: std.ArrayList(Imported) = .empty;
     defer imported.* = seen.items;
@@ -527,7 +806,18 @@ fn readModules(uri: []const u8, stmts: []const ast.Stmt, imported: *[]const Impo
     for (stmts) |st| {
         if (st.kind != .import or out.items.len >= max_modules) continue;
         const im = st.kind.import;
-        const found = findModule(dir, im.path) orelse continue;
+        const found = findModule(dir, im.path) orelse {
+            // Without the document's own place, `./name` cannot be looked for.
+            const relative = !std.fs.path.isAbsolute(im.path) and std.mem.indexOfScalar(u8, im.path, '/') != null;
+            if (relative and dir.len == 0) continue;
+            const beside = if (std.mem.indexOfScalar(u8, im.path, '/') == null and dir.len > 0)
+                moduleAt(std.fs.path.join(mem.gpa, &.{ dir, im.path }) catch "")
+            else
+                null;
+            const hint = if (beside != null) mem.print("to import a file beside yours, write `./{s}`", .{im.path}) else "the library directories are `$XDG_DATA_HOME/dksh/lib` and `dksh/lib` under each directory of `$XDG_DATA_DIRS`";
+            _ = addDiagnostic(d, list, st.span, 1, .module_not_found, mem.print("cannot find module \"{s}\"", .{im.path}), hint);
+            continue;
+        };
         const text = sys.readFile(mem.gpa, found) catch continue;
         if (text.len > max_document) continue;
         const key = mem.dupe(found);
@@ -538,16 +828,36 @@ fn readModules(uri: []const u8, stmts: []const ast.Stmt, imported: *[]const Impo
             break :blk Cached{ .file = f };
         } orelse continue;
         source.set(slot.file, text);
-        const parsed = parser.parseFile(slot.file) catch continue;
+        const doc: Document = .{ .text = text, .marks = index(text), .file = slot.file };
+        const fixed = parseRepaired(&doc, null, "");
+        const parsed = fixed.stmts orelse continue;
         var members: std.ArrayList(complete.Member) = .empty;
         var names: std.ArrayList(ImportedName) = .empty;
         var finder: Collector = .{ .text = text, .scope = .{ .file = slot.file, .start = 0, .end = std.math.maxInt(u32) } };
         for (parsed) |ps| {
-            if (!ps.is_pub) continue;
             const k = publicKind(ps) orelse continue;
-            members.append(mem.gpa, .{ .name = k.name, .kind = @enumFromInt(@intFromEnum(k.kind)), .detail = lineAt(text, ps.span.start) }) catch oom();
             const at = finder.nameIn(ps.span, k.name);
-            names.append(mem.gpa, .{ .name = k.name, .start = at.start, .end = at.end }) catch oom();
+            names.append(mem.gpa, .{ .name = k.name, .start = at.start, .end = at.end, .is_pub = ps.is_pub, .fn_decl = if (ps.kind == .fn_decl) ps.kind.fn_decl else null }) catch oom();
+            if (!ps.is_pub) continue;
+            members.append(mem.gpa, .{ .name = k.name, .kind = @enumFromInt(@intFromEnum(k.kind)), .detail = lineAt(text, ps.span.start) }) catch oom();
+        }
+        if (fixed.repairs > 0) {
+            // What repair blanked: its `pub` lines, by their text.
+            var ls: usize = 0;
+            while (ls <= text.len) {
+                const l = lineBounds(text, ls);
+                if (pubNameInLine(text, l.start)) |pn| {
+                    var have = false;
+                    for (names.items) |n| if (std.mem.eql(u8, n.name, pn.name)) {
+                        have = true;
+                    };
+                    if (!have) {
+                        names.append(mem.gpa, .{ .name = pn.name, .start = pn.start, .end = pn.start + pn.name.len }) catch oom();
+                        members.append(mem.gpa, .{ .name = pn.name, .kind = @enumFromInt(@intFromEnum(pn.kind)), .detail = lineAt(text, pn.start) }) catch oom();
+                    }
+                }
+                ls = l.end + 1;
+            }
         }
         out.append(mem.gpa, .{ .alias = im.alias, .members = members.items }) catch oom();
         seen.append(mem.gpa, .{ .alias = im.alias, .path = found, .text = text, .marks = index(text), .names = names.items }) catch oom();
@@ -561,7 +871,15 @@ fn publish(uri: []const u8, list: List) void {
 
 fn openDocument(uri: []const u8, content: []const u8) void {
     const d = documents.get(uri) orelse blk: {
-        if (documents.count() >= max_documents) return;
+        if (documents.count() >= max_documents) {
+            // Not tracked, and the user is told: once on screen, and on the document itself.
+            tellOnce(&told_documents, mem.print("dksh language server: more than {d} documents are open; the others get no diagnostics, hover or completion", .{max_documents}));
+            const list = List.init();
+            const at: Span = .{ .file = 0, .start = 0, .end = 0 };
+            const stub: Document = .{ .text = "", .marks = index(""), .file = 0 };
+            _ = addDiagnostic(&stub, list, at, 2, null, mem.print("the language server follows at most {d} open documents; this one is not checked (close some)", .{max_documents}), "");
+            return publish(uri, list);
+        }
         const fresh = mem.gpa.create(Document) catch oom();
         // A name in angle brackets keeps the source layer off the disk.
         const file = free_files.pop() orelse source.add("<document>", "");
@@ -670,10 +988,64 @@ fn entryText(e: help.Entry) []const u8 {
     return out.items;
 }
 
+/// The text after the `=` of a declaration, or "".
+fn initializerOf(d: *const Document, x: *const Decl) []const u8 {
+    if (x.kind != .variable and x.kind != .constant) return "";
+    const whole = d.text[@min(x.whole.start, d.text.len)..@min(x.whole.end, d.text.len)];
+    const eq = std.mem.indexOfScalar(u8, whole, '=') orelse return "";
+    return std.mem.trimStart(u8, whole[eq + 1 ..], " \t\r\n");
+}
+
+fn declIndex(d: *const Document, x: *const Decl) usize {
+    return (@intFromPtr(x) - @intFromPtr(d.decls.ptr)) / @sizeOf(Decl);
+}
+
+fn classNamed(d: *const Document, name: []const u8) ?usize {
+    for (d.decls, 0..) |x, i| if (x.parent == null and x.kind == .class and std.mem.eql(u8, x.name, name)) return i;
+    return null;
+}
+
+/// The class that `owner` is an instance of, as far as the file says: `self` inside a class, or a variable
+/// declared as `var owner = Class(...)`.
+fn classOfOwner(d: *const Document, owner: []const u8, offset: usize) ?usize {
+    if (std.mem.eql(u8, owner, "self")) {
+        var best: ?usize = null;
+        for (d.decls, 0..) |x, i| {
+            if (x.kind != .class or x.parent != null or offset < x.whole.start or offset > x.whole.end) continue;
+            if (best == null or x.whole.end - x.whole.start < d.decls[best.?].whole.end - d.decls[best.?].whole.start) best = i;
+        }
+        return best;
+    }
+    const x = findDecl(d, owner, offset, false) orelse return null;
+    if (x.kind == .class) return declIndex(d, x);
+    const init = initializerOf(d, x);
+    var n: usize = 0;
+    while (n < init.len and isWord(init[n])) n += 1;
+    if (n == 0 or n >= init.len or init[n] != '(') return null;
+    return classNamed(d, init[0..n]);
+}
+
+/// The method or field `name` of the class `owner` is an instance of, looking in its parents too.
+fn memberOfOwner(d: *const Document, owner: []const u8, name: []const u8, offset: usize) ?*const Decl {
+    var ci = classOfOwner(d, owner, offset);
+    var depth: usize = 0;
+    while (ci) |c| : (depth += 1) {
+        if (depth > 8) return null;
+        for (d.decls) |*x| if (x.parent != null and x.parent.? == c and std.mem.eql(u8, x.name, name)) return x;
+        const line = firstLine(d, d.decls[c].at);
+        const at = std.mem.indexOf(u8, line, "extends") orelse return null;
+        const rest = std.mem.trimStart(u8, line[at + 7 ..], " \t");
+        var n: usize = 0;
+        while (n < rest.len and isWord(rest[n])) n += 1;
+        ci = classNamed(d, rest[0..n]);
+    }
+    return null;
+}
+
 fn hover(d: *const Document, offset: usize) Value {
     const w = wordAt(d.text, offset) orelse return .null_;
     var shown: ?[]const u8 = null;
-    if (w.owner.len > 0) if (importedName(d, w.owner, w.name)) |hit| if (hit.at) |n| {
+    if (w.owner.len > 0) if (importedName(d, w.owner, w.name)) |hit| if (hit.at) |n| if (n.is_pub) {
         const comment = commentAbove(hit.m.text, n.start);
         const decl = lineAt(hit.m.text, n.start);
         const text = if (comment.len > 0) mem.print("```dksh\n{s}\n```\n{s}", .{ decl, comment }) else mem.print("```dksh\n{s}\n```", .{decl});
@@ -681,7 +1053,7 @@ fn hover(d: *const Document, offset: usize) Value {
     };
     if (w.owner.len > 0 and isGroup(w.owner)) {
         if (helpEntry(mem.print("{s}.{s}", .{ w.owner, w.name }))) |e| shown = entryText(e);
-    } else if (findDecl(d, w.name, offset, w.owner.len > 0)) |x| {
+    } else if ((if (w.owner.len > 0) memberOfOwner(d, w.owner, w.name, offset) else null) orelse findDecl(d, w.name, offset, w.owner.len > 0)) |x| {
         shown = mem.print("```dksh\n{s}\n```", .{firstLine(d, x.at)});
     } else if (w.owner.len == 0) {
         if (helpEntry(w.name)) |e| shown = entryText(e);
@@ -748,7 +1120,7 @@ fn commentAbove(text: []const u8, at: usize) []const u8 {
 
 fn definition(uri: []const u8, d: *const Document, offset: usize) Value {
     const w = wordAt(d.text, offset) orelse return .null_;
-    if (w.owner.len > 0) if (importedName(d, w.owner, w.name)) |hit| if (hit.at) |n| {
+    if (w.owner.len > 0) if (importedName(d, w.owner, w.name)) |hit| if (hit.at) |n| if (n.is_pub) {
         return object(.{ .uri = str(uriOfPath(hit.m.path)), .range = importedRange(hit.m, n.start, n.end) });
     };
     // The alias itself: the top of the file it names.
@@ -756,7 +1128,7 @@ fn definition(uri: []const u8, d: *const Document, offset: usize) Value {
         return object(.{ .uri = str(uriOfPath(hit.m.path)), .range = importedRange(hit.m, 0, 0) });
     };
     if (w.owner.len > 0 and isGroup(w.owner)) return .null_;
-    const x = findDecl(d, w.name, offset, w.owner.len > 0) orelse return .null_;
+    const x = (if (w.owner.len > 0) memberOfOwner(d, w.owner, w.name, offset) else null) orelse findDecl(d, w.name, offset, w.owner.len > 0) orelse return .null_;
     return object(.{ .uri = str(uri), .range = spanRange(d, x.at.start, x.at.end) });
 }
 
@@ -1016,13 +1388,56 @@ fn callAt(content: []const u8, offset: usize) ?struct { name: []const u8, argume
     return null;
 }
 
+/// `fn name(params)` of the declaration whose name starts at `at`: from `pub` or `fn` before the name to the
+/// bracket that closes the parameters, so several declarations on a line do not run together. Without a
+/// `(` after the name (a class), the line.
+fn declHead(text: []const u8, at: usize) []const u8 {
+    const line = lineBounds(text, @min(at, text.len));
+    var start = @min(at, text.len);
+    for ([_][]const u8{ "fn", "pub" }) |w| {
+        var q = start;
+        while (q > line.start and text[q - 1] == ' ') q -= 1;
+        if (q >= line.start + w.len and std.mem.eql(u8, text[q - w.len .. q], w) and (q - w.len == line.start or !isWord(text[q - w.len - 1]))) start = q - w.len;
+    }
+    var i = @min(at, text.len);
+    while (i < line.end and isWord(text[i])) i += 1;
+    if (i >= line.end or text[i] != '(') return std.mem.trim(u8, text[line.start..line.end], " \t\r{");
+    var depth: usize = 0;
+    while (i < line.end) : (i += 1) {
+        if (text[i] == '(') depth += 1;
+        if (text[i] == ')') {
+            depth -= 1;
+            if (depth == 0) return text[start .. i + 1];
+        }
+    }
+    return std.mem.trim(u8, text[start..line.end], " \t\r{");
+}
+
 fn signature(d: *const Document, offset: usize) Value {
     const call = callAt(d.text, offset) orelse return .null_;
     var label: []const u8 = "";
     var doc: []const u8 = "";
-    if (findDecl(d, call.name, offset, false)) |x| {
+    const dot = std.mem.lastIndexOfScalar(u8, call.name, '.');
+    if (dot) |at| {
+        // `alias.name(`: a function of an imported file; `object.name(`: a method; `group.name(`: the library.
+        const owner = call.name[0..at];
+        const name = call.name[at + 1 ..];
+        if (importedName(d, owner, name)) |hit| {
+            const n = hit.at orelse return .null_;
+            if (!n.is_pub) return .null_;
+            label = declHead(hit.m.text, n.start);
+            doc = commentAbove(hit.m.text, n.start);
+        } else if (memberOfOwner(d, owner, name, offset)) |x| {
+            if (x.kind != .method) return .null_;
+            label = declHead(d.text, x.at.start);
+        } else if (helpEntry(call.name)) |e| {
+            if (e.usage.len == 0) return .null_;
+            label = e.usage;
+            doc = e.summary;
+        } else return .null_;
+    } else if (findDecl(d, call.name, offset, false)) |x| {
         if (x.kind != .function and x.kind != .class) return .null_;
-        label = firstLine(d, x.at);
+        label = if (x.kind == .function) declHead(d.text, x.at.start) else firstLine(d, x.at);
     } else if (helpEntry(call.name)) |e| {
         if (e.usage.len == 0) return .null_;
         label = e.usage;
@@ -1031,14 +1446,27 @@ fn signature(d: *const Document, offset: usize) Value {
 
     const parameters = List.init();
     if (std.mem.indexOfScalar(u8, label, '(')) |open| {
-        const close = std.mem.lastIndexOfScalar(u8, label, ')') orelse label.len;
-        if (close > open) {
-            var it = std.mem.splitScalar(u8, label[open + 1 .. close], ',');
-            while (it.next()) |p| {
-                const name = std.mem.trim(u8, p, " ");
-                if (name.len > 0) parameters.add(object(.{ .label = str(name) }));
+        // The parameters are split at the commas of the head itself, not those of a default like `[1, 2]`.
+        var depth: usize = 0;
+        var from = open + 1;
+        var i = open;
+        while (i < label.len) : (i += 1) {
+            switch (label[i]) {
+                '(', '[', '{' => depth += 1,
+                ')', ']', '}' => {
+                    depth -= 1;
+                    if (depth == 0) break;
+                },
+                ',' => if (depth == 1) {
+                    const name = std.mem.trim(u8, label[from..i], " ");
+                    if (name.len > 0) parameters.add(object(.{ .label = str(name) }));
+                    from = i + 1;
+                },
+                else => {},
             }
         }
+        const name = std.mem.trim(u8, label[from..@min(i, label.len)], " ");
+        if (name.len > 0) parameters.add(object(.{ .label = str(name) }));
     }
     const one = object(.{ .label = str(label), .parameters = parameters.val() });
     if (doc.len > 0) one.map.put("documentation", str(doc));
@@ -1229,6 +1657,7 @@ fn codeActions(uri: []const u8, d: *const Document, first_line: usize, last_line
 // ------------------------------------------------------------------ protocol
 
 var shut_down = false;
+var initialized = false;
 
 fn initializeResult() Value {
     const dots = List.init();
@@ -1273,6 +1702,8 @@ fn handle(body: []const u8) ?u8 {
     const uri = text_(field(doc, "uri")) orelse "";
 
     if (std.mem.eql(u8, method, "exit")) return if (shut_down) 0 else 1;
+    // After `shutdown` nothing but `exit` is served.
+    if (shut_down and id == null) return null;
     if (std.mem.eql(u8, method, "textDocument/didOpen")) {
         if (text_(field(doc, "text"))) |t| openDocument(uri, t);
         return null;
@@ -1282,6 +1713,8 @@ fn handle(body: []const u8) ?u8 {
         const changes = field(params, "contentChanges") orelse return null;
         if (changes != .array or changes.array.items.items.len == 0) return null;
         const last = changes.array.items.items[changes.array.items.items.len - 1];
+        // A document that was never opened (or is not tracked) is not made up out of a change.
+        if (!documents.contains(uri)) return null;
         if (field(last, "range") == null) {
             if (text_(field(last, "text"))) |t| openDocument(uri, t);
         }
@@ -1298,10 +1731,23 @@ fn handle(body: []const u8) ?u8 {
         replyError(.null_, -32600, "the id must be a number or a string");
         return null;
     }
+    if (shut_down) {
+        replyError(request, -32600, "the server is shut down; send `exit`");
+        return null;
+    }
     if (std.mem.eql(u8, method, "initialize")) {
+        if (initialized) {
+            replyError(request, -32600, "initialize was already sent");
+            return null;
+        }
+        initialized = true;
         const snippet = field(field(field(field(field(params, "capabilities"), "textDocument"), "completion"), "completionItem"), "snippetSupport");
         client_snippets = snippet != null and snippet.? == .bool_ and snippet.?.bool_;
         reply(request, initializeResult());
+        return null;
+    }
+    if (!initialized and !std.mem.eql(u8, method, "shutdown")) {
+        replyError(request, -32002, "the server is not initialized: send `initialize` first");
         return null;
     }
     if (std.mem.eql(u8, method, "shutdown")) {

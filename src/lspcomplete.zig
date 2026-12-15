@@ -208,6 +208,47 @@ fn braceKind(text: []const u8, pos: usize) FrameKind {
     return .map;
 }
 
+fn indentOf(text: []const u8, at: usize) usize {
+    var i = lineStart(text, at);
+    const from = i;
+    while (i < text.len and (text[i] == ' ' or text[i] == '\t')) i += 1;
+    return i - from;
+}
+
+const statement_words = [_][]const u8{ "var", "const", "fn", "if", "while", "for", "return", "class", "enum", "struct", "import", "pub", "test", "try", "throw", "defer" };
+
+fn dropStaleBrackets(text: []const u8, newline: usize, frames: *std.ArrayList(Frame)) void {
+    if (frames.items.len == 0) return;
+    var j = newline + 1;
+    while (j < text.len and (text[j] == ' ' or text[j] == '\t')) j += 1;
+    const indent = j - (newline + 1);
+    var e = j;
+    while (e < text.len and isWord(text[e])) e += 1;
+    if (!isOneOf(text[j..e], &statement_words)) return;
+    while (frames.items.len > 0) {
+        const top = frames.items[frames.items.len - 1];
+        if (top.kind != .paren and top.kind != .bracket) break;
+        if (indentOf(text, top.pos) < indent) break;
+        _ = frames.pop();
+    }
+}
+
+pub const Unclosed = struct { pos: usize, close: u8 };
+
+/// What is still open at the end of `text`: the innermost bracket or string, and what would close it.
+pub fn unclosed(text: []const u8) ?Unclosed {
+    const s = scan(text, text.len);
+    if (s.comment) return null;
+    if (s.quote != 0) return .{ .pos = s.quote_at, .close = s.quote };
+    if (s.frames.len == 0) return null;
+    const top = s.frames[s.frames.len - 1];
+    return .{ .pos = top.pos, .close = switch (top.kind) {
+        .paren, .cmdsub => ')',
+        .bracket => ']',
+        else => '}',
+    } };
+}
+
 fn scan(text: []const u8, at: usize) Scan {
     var frames: std.ArrayList(Frame) = .empty;
     var quote: u8 = 0;
@@ -242,6 +283,10 @@ fn scan(text: []const u8, at: usize) Scan {
             continue;
         }
         switch (c) {
+            // Damaged text: a `(` or `[` left open ends where a later line, no more indented than the line that
+            // opened it, begins like a statement. Without this one unclosed bracket would hide the
+            // rest of the file from completion.
+            '\n' => dropStaleBrackets(text, i, &frames),
             '#' => if (i == 0 or text[i - 1] == ' ' or text[i - 1] == '\t' or text[i - 1] == '\n' or text[i - 1] == ';') {
                 var e = i;
                 while (e < text.len and text[e] != '\n') e += 1;
@@ -301,6 +346,8 @@ const Where = enum {
     expression,
     /// The word after `|>`.
     stage,
+    /// The first word of a command after `|` or inside `$(`: a function, a builtin command or a program.
+    command,
     /// An argument of a command.
     args,
     /// The name after a dot.
@@ -516,7 +563,8 @@ fn classify(in: Input) Context {
     // A statement level: where in the line are we?
     var from = ls;
     if (top) |t| {
-        const after = t.pos + (if (t.kind == .cmdsub) @as(usize, 2) else 1);
+        // A command substitution is pushed at its `(`, an interpolation at its `$`.
+        const after = t.pos + (if (t.kind == .cmdsub and text[t.pos] == '$') @as(usize, 2) else 1);
         if (after > from and after <= at) from = after;
     }
     const cut = cuts(text, @min(from, start), start);
@@ -535,7 +583,17 @@ fn classify(in: Input) Context {
     }
 
     const in_class = top != null and top.?.kind == .class_body;
+    if (seg.len == 0 and top != null and top.?.kind == .cmdsub) {
+        ctx.where = .command;
+        return ctx;
+    }
     if (seg.len == 0) {
+        // After a plain `|` (not `|>`) a command comes, not a statement.
+        const before = std.mem.trimEnd(u8, text[@min(from, start)..start], " \t\r");
+        if (before.len > 0 and before[before.len - 1] == '|' and !std.mem.endsWith(u8, before, "||")) {
+            ctx.where = .command;
+            return ctx;
+        }
         ctx.where = if (in_class) .class_body else .statement;
         return ctx;
     }
@@ -1313,9 +1371,16 @@ pub fn complete(in: Input) Result {
             addBuiltinFunctions(&b);
             addPrograms(&b);
         },
+        .command => {
+            addNames(&b, true, false);
+            addCommands(&b);
+            addPrograms(&b);
+        },
+        // `$name` is a variable or function of the file. Environment names come only when the word starts with a
+        // capital letter, as they do by convention (`$HOME`); `env.` lists all of them.
         .variable => {
             addNames(&b, false, false);
-            addEnvNames(&b, g_keyword);
+            if (ctx.prefix.len > 0 and std.ascii.isUpper(ctx.prefix[0])) addEnvNames(&b, g_keyword);
         },
         .member => addMembers(&b, ctx.owner),
         .extends => {
@@ -1326,7 +1391,8 @@ pub fn complete(in: Input) Result {
             addFiles(&b, ctx.path, .any);
         },
         .import_path => {
-            addFiles(&b, ctx.path, .dksh);
+            // Next to a document that has no place on disk there is no directory to list.
+            if (in.dir.len > 0 or std.fs.path.isAbsolute(ctx.path)) addFiles(&b, ctx.path, .dksh);
             if (std.mem.indexOfScalar(u8, ctx.path, '/') == null) addLibraries(&b, ctx.path);
         },
         .args => {
