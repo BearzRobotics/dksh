@@ -66,6 +66,10 @@ def skipped(name):
     return None
 
 
+# As root, a call that names "/" would really move or copy into it; those are left out then.
+ROOT_UNSAFE = {"file.copy", "file.move", "file.remove", "file.mkdir"}
+
+
 def calls(name, lo, hi):
     seen = set()
     for n in range(lo, hi + 1):
@@ -84,6 +88,8 @@ def calls(name, lo, hi):
                     t = list(DEFAULTS[:n])
                     t[pos] = v
                     seen.add(tuple(t))
+    if name in ROOT_UNSAFE and os.geteuid() == 0:
+        seen = {c for c in seen if '"/"' not in c}
     return sorted(seen)
 
 
