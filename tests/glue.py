@@ -246,6 +246,10 @@ check("file.*: errors name the function, the path and the reason; a link is remo
 r = run('file.write("x", "1")\nchmod 750 x\nfile.copy("x", "y")\nprint("${path.stat("y").mode}\\n")\nfile.write("é 日.txt", "u")\nfile.mkdir("ü/ö")\nfile.move("é 日.txt", "ü/ö")\nprint("${file.list("ü/ö")} ${file.list("ü")}\\n")\nfile.mkdir("/")\n')
 check("file.copy keeps the permission bits; names with unicode and spaces; mkdir of an existing / is fine",
       r.returncode == 0 and r.stdout.splitlines()[-1] == '["é 日.txt"] ["ö"]' and r.stdout.splitlines()[0] == "488", r.stdout + r.stderr)
+with tempfile.TemporaryDirectory() as home:
+    outs = [subprocess.run([dksh, "config"] + a, env={"PATH": "/usr/bin:/bin", "HOME": home}, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30) for a in ([], ["bogus"], ["get"], ["set", "prompt"], ["list", "x"])]
+check("dksh config with no verb, an unknown verb or missing operands prints the usage (status 2), never a crash",
+      all(o.returncode == 2 and o.stderr.startswith("usage: dksh config") and "panic" not in o.stderr for o in outs), [(o.returncode, o.stderr[:80]) for o in outs])
 r1 = run('file.mkdir("d")\nfile.write("d/b", "x")\nfile.copy("d/b", "d/nodir/x")\n')
 r2 = run('file.mkdir("d")\nfile.write("d/b", "x")\nfile.move("d/zz", "d/y")\n')
 check("file.copy and file.move: the hint names the missing path (the destination's folder, or the source)",

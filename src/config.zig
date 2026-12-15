@@ -213,7 +213,7 @@ pub fn run(args: []const []const u8, environ: []const [*:0]const u8) u8 {
         3
     else
         0;
-    if (args.len != want) {
+    if (want == 0 or args.len != want) {
         sys.write(2, usage);
         return 2;
     }
