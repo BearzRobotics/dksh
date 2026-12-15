@@ -32,7 +32,9 @@ you are told. That check has never failed on the code in this repository.
 ## The rules
 
 **One tab per level.** (`dksh fmt --indent=4` writes four spaces per level instead, 1 to 8 are
-accepted; nothing else in the style changes.) A line that continues inside `(`, `[` or `{`
+accepted; nothing else in the style changes. A project can set this once in an
+`.editorconfig` beside its scripts, with `indent_style`, `indent_size` and
+`tab_width`; `--indent` wins over the file, and standard input is never looked up.) A line that continues inside `(`, `[` or `{`
 is indented one level more than the line that opened it, whatever column the
 bracket was in. A line that starts with `|>` continues the statement above it,
 one level in.
@@ -122,7 +124,9 @@ after `{` or right before `}`, none at the end. The file ends in one newline.
 `camelCase` for functions and variables (`readFile`, `nextDrop`),
 `UPPER_CASE` for constants (`MIN_COLUMNS`), and `CapitalCase` for classes,
 structs and enums. A variable is not named like a built-in group (`path`, `time`,
-`text`, `file`, `table`, `log`...): at the top of a file that is a warning. **Line length** is not checked: break a long line where it reads best, with
+`text`, `file`, `table`, `log`...): at the top of a file that is a warning.
+
+**Line length** is not checked: break a long line where it reads best, with
 a bracket, and the indentation follows.
 
 ## Using it
@@ -148,6 +152,12 @@ its mode and owner, since it is written in place.
 `dksh fmt` is a command of `dksh`, not of the shell: it is not available as a
 word at the prompt. Use `dksh fmt` there, as above. (If you have a script that
 is itself called `fmt`, run it as `dksh ./fmt`.)
+
+`dksh fmt --migrate script.dksh` is a different job: it does not touch the
+layout, it only writes the new name of a function that moved into a group in an
+older script (`split(s, ",")` becomes `text.split(s, ",")`). Add `--diff` to see
+what it would change first. Run it once on an old script, then run `dksh fmt`
+for the layout.
 
 For continuous integration, `dksh fmt --check $(git ls-files '*.dksh')` fails the
 build when something is not formatted.
