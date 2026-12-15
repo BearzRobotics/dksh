@@ -25,6 +25,7 @@ const value = @import("value.zig");
 const seq = @import("seq.zig");
 const regex = @import("regex.zig");
 const textx = @import("textx.zig");
+const filex = @import("filex.zig");
 const timex = @import("timex.zig");
 const jobs = @import("jobs.zig");
 const lib = @import("lib.zig");
@@ -1031,6 +1032,11 @@ const group_defs = [_]GroupDef{
     native("file.write", 2, 2, nWriteFile),
     native("file.append", 2, 2, nAppendFile),
     native("file.lines", 0, 1, nReadLines),
+    native("file.mkdir", 1, 1, filex.mkdir),
+    native("file.copy", 2, 2, filex.copy),
+    native("file.move", 2, 2, filex.move),
+    native("file.remove", 1, 1, filex.remove),
+    native("file.list", 1, 1, filex.list),
     } },
     .{ .name = "list", .members = &.{
     native("list.push", 2, 2, nPush),
@@ -1041,12 +1047,28 @@ const group_defs = [_]GroupDef{
     native("list.collect", 1, 1, nCollect),
     native("list.repeat", 2, 2, textx.listRepeat),
     native("list.range", 2, 3, textx.listRange),
+    native("list.sum", 1, 1, basics.sum),
+    native("list.any", 2, 2, textx.listAny),
+    native("list.contains", 2, 2, textx.listContains),
+    native("list.sort", 1, many, textx.listSort),
+    native("list.reverse", 1, 1, textx.listReverse),
+    native("list.unique", 1, many, textx.listUnique),
+    native("list.flatten", 1, many, textx.listFlatten),
+    native("list.zip", 2, 2, textx.listZip),
+    native("list.chunk", 2, 2, textx.listChunk),
     native("list.keys", 1, 1, nKeys),
     native("list.values", 1, 1, nValues),
     } },
     .{ .name = "text", .members = &.{
     native("text.split", 1, 3, textx.split),
     native("text.cut", 2, 2, textx.cut),
+    native("text.contains", 2, 2, textx.textContains),
+    native("text.indexOf", 2, 2, textx.textIndexOf),
+    native("text.count", 2, 2, textx.textCount),
+    native("text.padLeft", 2, 3, textx.textPadLeft),
+    native("text.title", 1, 1, textx.textTitle),
+    native("text.reverse", 1, 1, textx.textReverse),
+    native("text.lines", 1, 1, textx.textLines),
     native("text.fit", 2, 3, textx.fit),
     native("text.encode", 2, 2, textx.encode),
     native("text.decode", 2, 2, textx.decode),
@@ -1218,6 +1240,10 @@ const group_defs = [_]GroupDef{
         bytesx.natives[4],
         bytesx.natives[5],
         bytesx.natives[6],
+        bytesx.natives[7],
+        bytesx.natives[8],
+        bytesx.natives[9],
+        bytesx.natives[10],
     } },
     .{ .name = "term", .members = &.{
         native("term.readPassword", 0, 1, nReadPassword),
@@ -1277,6 +1303,10 @@ const group_defs = [_]GroupDef{
         mathx.natives[13],
         mathx.natives[14],
         mathx.natives[15],
+        mathx.natives[16],
+        mathx.natives[17],
+        mathx.natives[18],
+        mathx.natives[19],
     } },
     .{ .name = "cli", .members = &.{
         native("cli.parse", 1, 2, lib.cliParse),

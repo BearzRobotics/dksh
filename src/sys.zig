@@ -535,6 +535,96 @@ pub fn removeTree(gpa: std.mem.Allocator, path: []const u8) void {
     _ = linux.rmdir(z.ptr);
 }
 
+/// Make the directory `path` and any missing parents; nothing to do when the directory is there.
+pub fn mkdirAll(gpa: std.mem.Allocator, path: []const u8) Error!void {
+    var p = path;
+    while (p.len > 1 and p[p.len - 1] == '/') p = p[0 .. p.len - 1];
+    mkdir(gpa, p, 0o777) catch |e| switch (last_errno) {
+        .EXIST => {
+            if (kindOf(gpa, p) == .dir) return;
+            last_errno = .EXIST;
+            return e;
+        },
+        .NOENT => {
+            const parent = std.fs.path.dirname(p) orelse return e;
+            if (parent.len == 0) return e;
+            try mkdirAll(gpa, parent);
+            mkdir(gpa, p, 0o777) catch |e2| {
+                if (last_errno == .EXIST and kindOf(gpa, p) == .dir) return;
+                return e2;
+            };
+        },
+        else => return e,
+    };
+}
+
+/// Copy the contents of the file `src` to `dst`, replacing `dst`, which gets the permission bits of `src`.
+pub fn copyFile(gpa: std.mem.Allocator, src: []const u8, dst: []const u8) Error!void {
+    const zs = dupeZ(gpa, src) catch {
+        last_errno = .NOMEM;
+        return error.SysError;
+    };
+    defer gpa.free(zs);
+    var sx: linux.Statx = undefined;
+    _ = try check(linux.statx(linux.AT.FDCWD, zs.ptr, 0, .{ .TYPE = true, .MODE = true }, &sx));
+    if (sx.mode & linux.S.IFMT == linux.S.IFDIR) {
+        last_errno = .ISDIR;
+        return error.SysError;
+    }
+    const from = open(gpa, src, .{ .CLOEXEC = true }, 0) catch return error.SysError;
+    defer close(from);
+    const to = open(gpa, dst, .{ .ACCMODE = .WRONLY, .CREAT = true, .TRUNC = true, .CLOEXEC = true }, @intCast(sx.mode & 0o777)) catch return error.SysError;
+    defer close(to);
+    var buf: [65536]u8 = undefined;
+    while (true) {
+        const n = try read(from, &buf);
+        if (n == 0) break;
+        try writeAll(to, buf[0..n]);
+    }
+}
+
+/// Rename `src` to `dst`, replacing a file there. Across file systems a file is copied and then removed.
+pub fn moveFile(gpa: std.mem.Allocator, src: []const u8, dst: []const u8) Error!void {
+    const zs = dupeZ(gpa, src) catch {
+        last_errno = .NOMEM;
+        return error.SysError;
+    };
+    defer gpa.free(zs);
+    const zd = dupeZ(gpa, dst) catch {
+        last_errno = .NOMEM;
+        return error.SysError;
+    };
+    defer gpa.free(zd);
+    _ = check(linux.rename(zs.ptr, zd.ptr)) catch |e| {
+        if (last_errno != .XDEV) return e;
+        const kind = (try typeOf(gpa, src)) orelse return e;
+        if (!std.mem.eql(u8, kind, "file")) {
+            last_errno = .XDEV;
+            return e;
+        }
+        try copyFile(gpa, src, dst);
+        _ = try check(linux.unlink(zs.ptr));
+    };
+}
+
+/// Remove the file or link `path`, or the empty directory `path`. Never what a directory holds.
+pub fn removePath(gpa: std.mem.Allocator, path: []const u8) Error!void {
+    const kind = (try typeOf(gpa, path)) orelse {
+        last_errno = .NOENT;
+        return error.SysError;
+    };
+    const z = dupeZ(gpa, path) catch {
+        last_errno = .NOMEM;
+        return error.SysError;
+    };
+    defer gpa.free(z);
+    if (std.mem.eql(u8, kind, "dir")) {
+        _ = try check(linux.rmdir(z.ptr));
+    } else {
+        _ = try check(linux.unlink(z.ptr));
+    }
+}
+
 /// NetBSD keeps `readdir` for programs older than its 3.0 (a 32-bit inode number); the record layout std knows is `__readdir30`.
 const readdir = if (builtin.os.tag == .netbsd) struct {
     extern "c" fn __readdir30(dir: *std.c.DIR) ?*std.c.dirent;

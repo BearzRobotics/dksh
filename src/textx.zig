@@ -9,6 +9,9 @@ const mem = @import("mem.zig");
 const value = @import("value.zig");
 const chars = @import("text.zig");
 const width = @import("width.zig");
+const stages = @import("stages.zig");
+const case = @import("case.zig");
+const lib = @import("lib.zig");
 const Interp = @import("interp.zig").Interp;
 
 const Value = value.Value;
@@ -418,4 +421,134 @@ pub fn hmac(ip: *Interp, args: []const Value, span: Span) Error!Value {
         return strOf(&h);
     }
     return ip.raise(span, "hash.hmac: the algorithms are \"sha256\" and \"sha512\", not \"{s}\"", .{algo});
+}
+
+// ------------------------------------------------- names for stages and operators
+//
+// The functions below add no behaviour of their own: each runs the stage or operator the help text
+// names, so a script gets the same result whichever it writes.
+
+/// Runs the stage; an error of the stage's own (raised at this call, not inside a function the
+/// script gave it) says which function was called, since the stage's messages name the stage.
+fn stageFn(comptime who: []const u8, comptime stage: []const u8) value.NativeFn {
+    return struct {
+        fn call(ip: *Interp, args: []const Value, span: Span) Error!Value {
+            return stages.run(ip, stage, args[0], args[1..], span) catch |e| {
+                if (e == error.Raise and ip.err.span.file == span.file and ip.err.span.start == span.start and ip.err.span.end == span.end and
+                    !std.mem.startsWith(u8, ip.err.message, who))
+                    ip.err.message = mem.print("{s}: {s}", .{ who, ip.err.message });
+                return e;
+            };
+        }
+    }.call;
+}
+
+/// `list.sort(items, by...)` is `items |> sortBy(by...)`.
+pub const listSort = stageFn("list.sort", "sortBy");
+/// `list.reverse(items)` is `items |> reverse`.
+pub const listReverse = stageFn("list.reverse", "reverse");
+/// `list.unique(items, by...)` is `items |> uniq(by...)`.
+pub const listUnique = stageFn("list.unique", "uniq");
+/// `list.flatten(items, by...)` is `items |> flatten(by...)`.
+pub const listFlatten = stageFn("list.flatten", "flatten");
+/// `list.zip(items, other)` is `items |> zip(other)`.
+pub const listZip = stageFn("list.zip", "zip");
+/// `list.chunk(items, n)` is `items |> chunks(n)`.
+pub const listChunk = stageFn("list.chunk", "chunks");
+/// `list.any(items, condition)` is `items |> any(condition)`.
+pub const listAny = stageFn("list.any", "any");
+/// `text.lines(s)` is `s |> lines`.
+pub const textLines = stageFn("text.lines", "lines");
+
+/// `list.contains(items_or_map, x)` is `x in items_or_map`.
+pub fn listContains(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .array and args[0] != .map) return ip.raise(span, "list.contains: the first argument must be a list or a map, got {s}", .{args[0].typeName()});
+    return ip.binaryOp(.in, args[1], args[0], span);
+}
+
+/// `text.contains(s, part)` is `part in s`.
+pub fn textContains(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "text.contains", "the text");
+    const part = try needStr(ip, args[1], span, "text.contains", "the part to find");
+    return .{ .bool_ = std.mem.indexOf(u8, s, part) != null };
+}
+
+/// `text.indexOf(s, part)` is `list.indexOf(s, part)`: the character position of the first `part`, or null.
+pub fn textIndexOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = try needStr(ip, args[0], span, "text.indexOf", "the text");
+    _ = try needStr(ip, args[1], span, "text.indexOf", "the part to find");
+    return lib.indexOf(ip, args, span);
+}
+
+/// `text.count(s, part)`: how many times `part` is in `s`, not overlapping.
+pub fn textCount(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "text.count", "the text");
+    const part = try needStr(ip, args[1], span, "text.count", "the part to count");
+    if (part.len == 0) return ip.raise(span, "text.count: the part to count must not be empty", .{});
+    var n: i64 = 0;
+    var at: usize = 0;
+    while (std.mem.indexOfPos(u8, s, at, part)) |hit| {
+        n += 1;
+        at = hit + part.len;
+    }
+    return .{ .int = n };
+}
+
+/// `text.reverse(s)`: the characters (code points) of `s` last first.
+pub fn textReverse(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "text.reverse", "the text");
+    const out = mem.gpa.alloc(u8, s.len) catch @panic("out of memory");
+    var i: usize = 0;
+    var end = s.len;
+    while (i < s.len) {
+        const n = chars.charLen(s, i);
+        @memcpy(out[end - n .. end], s[i .. i + n]);
+        end -= n;
+        i += n;
+    }
+    return .{ .str = out };
+}
+
+/// `text.title(s)`: the first letter of each word in upper case, the rest lower.
+/// A word starts at the start of the text or after white space.
+pub fn textTitle(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "text.title", "the text");
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    var start = true;
+    while (i < s.len) {
+        const n = chars.charLen(s, i);
+        const piece = s[i .. i + n];
+        i += n;
+        const c = cpAt(piece, 0);
+        if (c.cp < invalid_base and (c.cp == ' ' or c.cp == '\t' or c.cp == '\n' or c.cp == '\r' or c.cp == 0xA0 or c.cp == 0x3000)) {
+            start = true;
+            out.appendSlice(mem.gpa, piece) catch @panic("out of memory");
+            continue;
+        }
+        const changed = (if (start) case.upper(mem.gpa, piece, .default) else case.lower(mem.gpa, piece, .default)) catch @panic("out of memory");
+        out.appendSlice(mem.gpa, changed) catch @panic("out of memory");
+        start = false;
+    }
+    return .{ .str = out.items };
+}
+
+/// `text.padLeft(s, width, fill = " ")`: `s` with `fill` in front up to `width` terminal columns.
+/// Text that is as wide already is returned as it is; it is never cut (`text.fit` cuts).
+pub fn textPadLeft(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "text.padLeft", "the text");
+    const want = try needInt(ip, args[1], span, "text.padLeft", "the width");
+    if (want < 0 or want > 100_000) return ip.raise(span, "text.padLeft: the width is 0 to 100000, got {d}", .{want});
+    var fill: []const u8 = " ";
+    if (args.len > 2) {
+        fill = try needStr(ip, args[2], span, "text.padLeft", "the fill");
+        if (fill.len == 0 or width.of(fill) != 1 or chars.count(fill) != 1) return ip.raise(span, "text.padLeft: the fill is one character that takes one column, got \"{s}\"", .{fill});
+    }
+    const have = width.of(s);
+    const w: usize = @intCast(want);
+    if (have >= w) return .{ .str = s };
+    var out: std.ArrayList(u8) = .empty;
+    for (0..w - have) |_| out.appendSlice(mem.gpa, fill) catch @panic("out of memory");
+    out.appendSlice(mem.gpa, s) catch @panic("out of memory");
+    return .{ .str = out.items };
 }

@@ -33,6 +33,10 @@ pub const natives = [_]value.Native{
     native("fromHex", 1, 1, fromHex),
     native("pack", 2, 2, pack),
     native("unpack", 2, 3, unpack),
+    native("u8", 2, 3, readU8),
+    native("u16", 2, 3, readU16),
+    native("u32", 2, 3, readU32),
+    native("u64", 2, 3, readU64),
 };
 
 fn needStr(ip: *Interp, v: Value, span: Span, who: []const u8, what: []const u8) Error![]const u8 {
@@ -228,6 +232,40 @@ fn unpack(ip: *Interp, args: []const Value, span: Span) Error!Value {
         }
     }
     return .{ .array = out };
+}
+
+/// `bytes.u8/u16/u32/u64(s, at, {big: false})`: the unsigned number of 1, 2, 4 or 8 bytes at offset `at`.
+/// Little endian unless `big: true`. A u64 above 2^63 shows as the signed number of the same bits, as `unpack` gives `Q`.
+fn readUnit(ip: *Interp, args: []const Value, span: Span, comptime who: []const u8, w: usize) Error!Value {
+    const s = try needStr(ip, args[0], span, who, "the string");
+    const at = try needInt(ip, args[1], span, who, "the offset");
+    var big = false;
+    if (args.len > 2) {
+        if (args[2] != .map) return ip.raise(span, "{s}: the options are {{big}}, got {s}", .{ who, args[2].typeName() });
+        var it = args[2].map.m.iterator();
+        while (it.next()) |e| {
+            if (!std.mem.eql(u8, e.key_ptr.*, "big")) return ip.raise(span, "{s}: no option \"{s}\"; there is big", .{ who, e.key_ptr.* });
+            if (e.value_ptr.* != .bool_) return ip.raise(span, "{s}: big must be true or false, got {s}", .{ who, e.value_ptr.typeName() });
+            big = e.value_ptr.bool_;
+        }
+    }
+    if (at < 0 or at > s.len or s.len - @as(usize, @intCast(at)) < w)
+        return ip.raise(span, "{s}: needs {d} {s} at offset {d}; {d} are there", .{ who, w, if (w == 1) "byte" else "bytes", at, if (at < 0 or at > s.len) 0 else s.len - @as(usize, @intCast(at)) });
+    const o: usize = @intCast(at);
+    return .{ .int = @bitCast(readUnsigned(s[o .. o + w], w, big)) };
+}
+
+fn readU8(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return readUnit(ip, args, span, "bytes.u8", 1);
+}
+fn readU16(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return readUnit(ip, args, span, "bytes.u16", 2);
+}
+fn readU32(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return readUnit(ip, args, span, "bytes.u32", 4);
+}
+fn readU64(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return readUnit(ip, args, span, "bytes.u64", 8);
 }
 
 /// `bytes.pack(layout, values)`: a string of the values, laid out as said.

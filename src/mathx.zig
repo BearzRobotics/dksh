@@ -44,6 +44,10 @@ pub const natives = [_]value.Native{
     native("hypot", 2, 2, hypot),
     native("sign", 1, 1, sign),
     native("clamp", 3, 3, clamp),
+    native("gcd", 2, 2, gcd),
+    native("divmod", 2, 2, divmod),
+    native("trunc", 1, 1, trunc),
+    native("isNaN", 1, 1, isNaN),
 };
 
 pub const constants = [_]struct { name: []const u8, v: f64 }{
@@ -124,6 +128,56 @@ fn clamp(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const all_int = args[0] == .int and args[1] == .int and args[2] == .int;
     if (all_int) return .{ .int = std.math.clamp(args[0].int, args[1].int, args[2].int) };
     return .{ .float = std.math.clamp(x, lo, hi) };
+}
+
+/// `math.gcd(a, b)`: the greatest common divisor, 0 or more; `gcd(0, 0)` is 0.
+fn gcd(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    for (args) |a| if (a != .int) return ip.raise(span, "math.gcd: needs whole numbers, got {s}", .{a.typeName()});
+    var a: u64 = @abs(args[0].int);
+    var b: u64 = @abs(args[1].int);
+    while (b != 0) {
+        const t = a % b;
+        a = b;
+        b = t;
+    }
+    if (a > std.math.maxInt(i64)) return ip.raise(span, "math.gcd: the result does not fit a whole number", .{});
+    return .{ .int = @intCast(a) };
+}
+
+/// `math.divmod(a, b)`: `[a / b, a % b]` as the language's `/` and `%` give them on whole numbers
+/// (the quotient rounds toward zero, the remainder takes the sign of `a`).
+fn divmod(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    for (args) |a| if (a != .int) return ip.raise(span, "math.divmod: needs whole numbers, got {s}", .{a.typeName()});
+    const a = args[0].int;
+    const b = args[1].int;
+    if (b == 0) return ip.divideByZero(span);
+    if (a == std.math.minInt(i64) and b == -1) return ip.raise(span, "math.divmod: integer overflow", .{});
+    const out = Value.newArray();
+    out.items.append(@import("mem.zig").gpa, .{ .int = @divTrunc(a, b) }) catch @panic("out of memory");
+    out.items.append(@import("mem.zig").gpa, .{ .int = @rem(a, b) }) catch @panic("out of memory");
+    return .{ .array = out };
+}
+
+/// `math.trunc(x)`: the whole part of x, as an int; toward zero.
+fn trunc(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    switch (args[0]) {
+        .int => return args[0],
+        .float => |f| {
+            const r = @trunc(f);
+            if (!std.math.isFinite(r) or r >= 9.2233720368547758e18 or r < -9.2233720368547758e18) return ip.raise(span, "math.trunc: cannot make an int of {d}", .{f});
+            return .{ .int = @intFromFloat(r) };
+        },
+        else => return ip.raise(span, "math.trunc() needs a number, got {s}", .{args[0].typeName()}),
+    }
+}
+
+/// `math.isNaN(x)`: is x the float that is not a number (what 0.0 / 0.0 gives)?
+fn isNaN(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return switch (args[0]) {
+        .int => .{ .bool_ = false },
+        .float => |f| .{ .bool_ = std.math.isNan(f) },
+        else => ip.raise(span, "math.isNaN() needs a number, got {s}", .{args[0].typeName()}),
+    };
 }
 
 test "pow stays whole" {
