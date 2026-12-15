@@ -283,6 +283,21 @@ nothing in it, and it cannot hold another struct (like `pack`, a layout is a fla
 list of numbers and strings). Two views are equal when they have the same address
 and layout.
 
+## If it does not work
+
+The messages you meet first, and what to do. Each is an error you can catch with `try`.
+
+| Message | Cause and fix |
+|---|---|
+| `ffi: libnothing.so: cannot open shared object file: No such file or directory` | The library name is wrong or not installed. Give the name the loader knows (`libm.so.6`, not `libm`), or a full path. `ffi.open("")` is the C library. |
+| `ffi: no function `nosuchfn` in that library` | The name is spelled differently in the library. List it with `nm -D /path/to/lib.so`. |
+| `error[E0018]: pow() takes 2 argument(s), got 1` | The call has the wrong number of arguments for the types given to `ffi.fn`. |
+| `ffi: the helper program stopped (status 134, ...)` | The C code crashed. Call `ffi.close()`, then open and declare everything again. |
+| `ffi: ... speaks protocol 2, and this dksh needs protocol 1` | A `dksh-ffi` of another version was found. Install the one built with this dksh, or set `DKSH_FFI` to it. |
+| the helper "could not be run" | Built for the wrong C library (glibc against musl); see Installing the helper. |
+
+Run `dksh --version` and `ls $(dirname $(which dksh))` to see whether `dksh-ffi` is beside `dksh`.
+
 ## Installing the helper
 
 `zig build` builds `dksh-ffi` beside `dksh` (`zig build -Dffi=false` leaves it
