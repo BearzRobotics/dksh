@@ -12,6 +12,7 @@
 //! "error": "..."}`. The conversation is in docs/ffi.md.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const c = @import("c");
 const build_options = @import("build_options");
 
@@ -322,6 +323,13 @@ fn say(fd: c_int, text: []const u8) void {
 
 /// True when file descriptor 3 is a socket, as dksh makes it. Anything else means a person ran this by hand.
 fn hasSocket() bool {
+    if (builtin.os.tag == .linux) {
+        // Not through the C library's `struct stat`: musl's is opaque to translate-c.
+        const linux = std.os.linux;
+        var sx: linux.Statx = undefined;
+        if (linux.errno(linux.statx(3, "", linux.AT.EMPTY_PATH, .{ .TYPE = true }, &sx)) != .SUCCESS) return false;
+        return sx.mode & linux.S.IFMT == linux.S.IFSOCK;
+    }
     var st: c.struct_stat = undefined;
     if (c.fstat(3, &st) != 0) return false;
     return (st.st_mode & c.S_IFMT) == c.S_IFSOCK;
