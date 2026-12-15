@@ -20,6 +20,20 @@ levels, so a program is written once (see ui-toolkit.md in the source). Pictures
 protocol; a script asks with `term.hasGraphics()` and gives its own text when
 the answer is no. `help NAME` describes each function.
 
+In one line: use `term` when you want to place text, read single keys or show a picture, and `ui` when you want ready-made menus, questions and boxes. Both work, in a simpler form, when there is no screen at all.
+
+The simplest use is a menu. Ask which of two things to do; `menu` gives the number of the choice, counted from 0 (`null` when there is no way to answer). Run in a terminal, the user sees a menu; with plain input, as here, a numbered list:
+
+    var i = ui.menu(["start", "stop"])
+    print("${i}\n")
+
+    $ echo 2 | dksh menu.dksh
+    1) start
+    2) stop
+    Choose [1]: 1
+
+(2 was typed, the second item, so the index printed is 1.)
+
 Columns and rows are counted from 0 at the top left.
 
 ## Levels
@@ -63,6 +77,17 @@ xterm-like terminals, so a rescue system works.
 - A terminal without an alternate screen (the Linux console, vt100) is cleared
   on entering and leaving `screen`.
 - terminfo says nothing about pictures. Those are asked of the terminal.
+
+## If it does not work
+
+`error: term.screen needs a terminal`
+: The script was run with its output or input going elsewhere (a pipe, a file, cron). Check `term.isTerminal()` first, or use `ui` widgets, which fall back to lines. `term.level()` is `"text"` then.
+
+`ui.menu: no input to answer with`, and the result is `null`
+: At the text level the widgets read an answer from standard input and there was none (for example `</dev/null`). Test for `null` and give a default.
+
+Colors or pictures do not show
+: Run `print("${term.level()} ${term.hasGraphics()}\n")`. `text` means the terminal was not recognised or `DKSH_TERM_LEVEL=text` is set; `TERM=dumb` and `NO_COLOR` turn colors off on purpose.
 
 # FUNCTIONS
 

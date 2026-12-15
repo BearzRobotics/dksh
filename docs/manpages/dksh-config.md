@@ -9,6 +9,31 @@ dksh reads startup files written in dksh. The system's files set a baseline and
 the user's files come after them, so the user's choices win. Full guide:
 `docs/shell.md`, chapter "System baseline, your tuning".
 
+In short: you can change the common things (prompt, colors, tables) with one command, `dksh config set NAME VALUE`, and no file needs editing. For anything more, write dksh lines in `~/.config/dksh/dkshrc.dksh`. Your file is read after the system's, so what you write wins.
+
+# QUICK START
+
+Turn the tables of `ls` and similar commands off, look at all settings, then go back:
+
+    $ dksh config set tables off
+    $ dksh config list
+    prompt         full       default
+    color          on         default
+    tables         off        config.toml
+    editor         -          default
+    error-style    short      default
+    complete-help  on         default
+    $ dksh config reset tables
+
+The three columns are the name, the value and where it comes from (`default` or `config.toml`). `dksh config get NAME` prints one value, `dksh config list --json` gives the list for a program, and `dksh config tui` opens a menu (it needs a terminal). The settings are kept in `$XDG_CONFIG_HOME/dksh/config.toml` (default `~/.config/dksh/config.toml`) and apply to every new interactive shell, before your `dkshrc.dksh`.
+
+NAME and the values accepted: `prompt` (`full` or `dir`), `color` (`on` or `off`; `off` sets `NO_COLOR`), `tables` (`on` or `off`), `editor` (a command; sets `EDITOR`), `error-style` (`short` or `full`), `complete-help` (`on` or `off`). Anything else is refused with status 2 and nothing is written:
+
+    $ dksh config set prompt short
+    dksh config: prompt is full or dir, not 'short'
+    $ dksh config set bogus 1
+    dksh config: there is no setting 'bogus'; the settings are: prompt color tables editor error-style complete-help
+
 # FILES
 
 /etc/dksh/profile.dksh, ~/.config/dksh/profile.dksh
@@ -66,6 +91,8 @@ Set `PS1` to a template, or define `fn prompt()` that returns the text.
 Whichever you set last wins, so your file always beats the system's.
 
     env.PS1 = '\[\e[1;36m\]\u@\h\[\e[0m\] \w \$ '
+
+That puts the user name and host in cyan and then the directory, for example `ann@box ~/src $ ` (the colors show only on a terminal). To try a prompt without keeping it, type the line at the prompt; it is gone when the shell ends. To keep it, put the line in `~/.config/dksh/dkshrc.dksh`.
 
 Escapes: `\u` user, `\h` host, `\w` directory, `\$` `$` or `#`, `\n` newline,
 `\e` escape, `\[ \]` around color codes so the cursor stays right.
@@ -161,6 +188,23 @@ XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS
 CDPATH, HOME, PATH, PWD, OLDPWD, USER, TZ, EDITOR, LESS, COLUMNS, LINES, LANG, LC_ALL, LC_CTYPE, TERMINFO, TERMINFO_DIRS, TMUX
 : As described in **dksh**(1). Inside the shell, `help environment` lists every
   variable dksh reads or sets.
+
+# TROUBLESHOOTING
+
+My change in `dkshrc.dksh` does nothing.
+: That file is read only by an interactive shell. A login shell (`dksh -l`) reads `profile.dksh` instead; put variables such as `PATH` there. Start a new shell after the edit, or run `source ~/.config/dksh/dkshrc.dksh`. A mistake in the file is printed with its line when the shell starts.
+
+My prompt looks right but the cursor is in the wrong place.
+: Wrap every color code in `\[` and `\]` so that they are not counted as characters of the prompt.
+
+A setting I made with `dksh config` seems ignored.
+: Something in `dkshrc.dksh` sets it after the config does. `dksh config list` shows `config.toml` for a value from the config file; a line in `dkshrc.dksh` always wins over it.
+
+`dksh config: prompt is full or dir, not 'short'`
+: The value is not one the setting accepts. The message lists what is allowed.
+
+Files are skipped with a warning in `profile.d`.
+: A file there must be owned by root (or by you) and not writable by group or others: `chmod go-w FILE`.
 
 # SEE ALSO
 

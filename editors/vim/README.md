@@ -140,6 +140,20 @@ output, and the language id is `dksh`.
 
     { "languageserver": { "dksh": { "command": "dksh", "args": ["--lsp"], "filetypes": ["dksh"] } } }
 
+## If it does not work
+
+No colors in a `.dksh` file.
+: Run `:set filetype?`. It should say `filetype=dksh`. If it says nothing, the files are not on the runtime path: `:set runtimepath?` must list the directory you copied them to (see Install), and `syntax on` and `filetype plugin indent on` must be in your `vimrc` (Neovim has them by default). Run `:set filetype=dksh` to try by hand.
+
+A script without the `.dksh` ending is not recognised.
+: Detection looks at the first line. Start it with `#!/usr/bin/env dksh` or `#!/usr/bin/dksh`.
+
+`gg=G` re-indents with tabs and I want spaces.
+: The files use tabs, like `dksh fmt`. Run `dksh fmt --indent=4 FILE` for spaces, or set `expandtab` and `shiftwidth=4` in your own `ftplugin/dksh.vim`.
+
+The language server does not start.
+: Check that `dksh` is on the editor's `PATH` and that `dksh --version` works in the same shell. In Neovim, `:checkhealth vim.lsp` and `:LspLog` show the reason.
+
 ## Tests
 
 `python3 tests/vim.py` runs Vim without a user configuration (`vim -u NONE -es`)

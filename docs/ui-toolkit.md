@@ -14,6 +14,29 @@ cells, one with plain lines. The toolkit does that work.
 lowers it; nothing raises it. Plain text always works: a terminal is used to
 make a program better, never to make it possible.
 
+## The smallest program
+
+In one line: ask the user a question with `ui.confirm`, and the same script works in a full screen and in a plain pipe.
+
+```
+var name = "old.log"
+if (ui.confirm("Delete ${name}?")) {
+	print("deleting ${name}\n")
+} else {
+	print("kept ${name}\n")
+}
+```
+
+In a terminal that places the cursor the user sees a Yes / No question. At the text level, here with `echo y | dksh ask.dksh`, it is a line:
+
+```
+Delete old.log? [y/N] deleting old.log
+```
+
+Answering `n`, or giving no input at all (`dksh ask.dksh </dev/null`), takes the else branch; with no input dksh also says so on standard error: `ui.confirm: no input to answer with`. A script that asks should expect that answer when it runs from cron or a pipe.
+
+If something does not draw: `print("${term.level()}\n")` tells which level you got. `text` is what a pipe, `TERM=dumb` and `DKSH_TERM_LEVEL=text` give, and then the widgets are plain lines by design.
+
 ## What is in Zig and what is in dksh
 
 The split follows what must be fast and what must be right when a script is
