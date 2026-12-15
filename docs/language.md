@@ -1,19 +1,52 @@
 # The dksh language
 
-dksh is a Unix shell whose scripting language reads like C. At the prompt it
-behaves like any shell: pipelines, redirection, globs, job control, tab
-completion. In scripts you get declared variables, real types, braces,
-functions, classes and errors that stop the script instead of being ignored.
+**In one line:** dksh is a Unix shell whose scripts read like C: you declare
+variables, functions have braces, and a failed command stops the script instead
+of being ignored.
+
+At the prompt dksh behaves like any shell: pipelines, redirection, globs, job
+control, tab completion. In scripts you also get real types (numbers, text,
+lists, maps), functions, classes and errors you can catch.
 
 This is the reference for the language. Using the shell is in
 [shell.md](shell.md), larger scripts in [advanced-scripting.md](advanced-scripting.md).
-It is the user-facing reference. `SPEC.md` has the design rationale and
-`docs/grammar.ebnf` the exact syntax. `man dksh-language` is this page laid out
-as a manual page; it is generated from this file (`tools/mkmanuals.py`), so
-edit this file and not the manual.
+`SPEC.md` has the design rationale and `docs/grammar.ebnf` the exact syntax.
+`man dksh-language` is this page laid out as a manual page; it is generated
+from this file (`tools/mkmanuals.py`), so edit this file and not the manual.
 
-Every example below is checked with `dksh -n`, and the ones that print
-something show their output as comments.
+Every example is run or parsed by the test suite. An example followed by an
+`output` block shows exactly what it prints; in the others, a `# comment` after
+a line shows the value.
+
+## Where to start
+
+You do not need to read this page from top to bottom.
+
+1. **First hour.** [A quick tour](#a-quick-tour), then [Commands and
+   expressions](#commands-and-expressions) (the one idea that is new if you
+   know bash), then [Values and types](#values-and-types),
+   [Variables and scope](#variables-and-scope), [Strings](#strings),
+   [Control flow](#control-flow) and [Functions](#functions).
+2. **Scripts that run programs.** [Running commands](#running-commands) and
+   [Errors](#errors). Together they say what happens when a program fails.
+3. **When you need it.** Classes, modules, regular expressions, formatted
+   output and the [standard library reference](#standard-library-reference),
+   which is a lookup table. `help NAME` in the shell shows the same facts for
+   one function, with an example.
+
+Words this page uses without stopping to explain them:
+
+| Word | Meaning |
+|---|---|
+| command | a program or built-in and its words: `ls -l /tmp` |
+| call | a function and its arguments in parentheses: `print("hi")` |
+| expression | something that has a value: `1 + 2`, `name`, `len(items)` |
+| array, list | an ordered collection: `[1, 2, 3]` |
+| map | names and values: `{name: "dksh", port: 22}` |
+| record | a map that stands for one thing, such as one row of `ls` |
+| stage | a word after `\|>` that works on a list: `where`, `map`, `sortBy` |
+| sequence | values that are made one at a time while you read them |
+| error | a stop that a script can catch with `try` and `catch` |
 
 - [A quick tour](#a-quick-tour)
 - [Running dksh](#running-dksh)
@@ -30,6 +63,7 @@ something show their output as comments.
 - [Errors](#errors)
 - [Signals, cleanup and subshells](#signals-cleanup-and-subshells)
 - [Classes](#classes)
+- [Structs](#structs)
 - [Modules](#modules)
 - [Regular expressions](#regular-expressions)
 - [Formatted output](#formatted-output)
@@ -41,6 +75,36 @@ something show their output as comments.
 ---
 
 ## A quick tour
+
+A script is a text file. Put this in `hello.dksh` and run it with `dksh
+hello.dksh`:
+
+```dksh run
+var name = "dksh"
+const times = 3
+print("hello ${name}\n")
+for (i in 0..times) { print("${i} ") }
+print("\n")
+echo "a command: ${times * 2}"
+var words = text.split("a,b,c", ",")
+print("${len(words)} ${words}\n")
+print("${[3, 1, 2] |> sortBy |> map(x => x * 10)}\n")
+```
+
+```output
+hello dksh
+0 1 2 
+a command: 6
+3 ["a", "b", "c"]
+[10, 20, 30]
+```
+
+`var` makes a variable and `const` one that cannot change. `print` writes what
+you give it and adds no newline, so end a line with `\n`. `${...}` inside a
+string puts a value in the text. `echo` is a command, as in bash. The last line
+passes a list through two steps with `|>`, each step feeding the next.
+
+A longer script, mixing commands and functions:
 
 ```dksh
 #!/usr/bin/dksh
@@ -122,9 +186,31 @@ if (a < b) { print("block\n") } print("no separator needed after }\n")
 
 ## Commands and expressions
 
+**In short:** a line is either a *command* (`echo $n`) or *code* (`print(n + 1)`).
+The same character can mean different things in each: `>` writes to a file in a
+command and compares two numbers in code. dksh decides by fixed rules, listed
+below, so you never have to guess.
+
+```dksh run
+var n = 5
+echo $n
+print("${n + 1}\n")
+echo $n + 1
+```
+
+```output
+5
+6
+5 + 1
+```
+
+`echo $n` is a command: its words are `echo` and the value of `n`. `print(...)`
+is a function call, so what is inside the parentheses is code. The last line
+is a command too, so `+` is just a word that `echo` prints. That is the most
+common surprise for a newcomer, and the rules below explain it.
+
 A shell has to keep commands terse (`ls -la > out.txt`) while a programming
-language needs `>` and `<` as operators. dksh uses two modes with fixed rules,
-so there is never any guessing.
+language needs `>` and `<` as operators. dksh uses two modes with fixed rules.
 
 **Expression mode** is used:
 
@@ -1170,9 +1256,35 @@ sleep 10 &                       # run in the background
 
 ### Value pipe `|>`
 
+**In short:** `|>` hands a list, a map or any other value from one step to the
+next, so you can filter, sort and reshape data without parsing text. Use it
+when you would reach for `grep`, `sort` and `awk` on structured data.
+
 `|` connects processes with bytes. `|>` passes a *value* along, in the shell,
 so arrays, maps and objects stay intact. `x |> f(a)` is `f(x, a)`, and `x |> f`
 is `f(x)`. A chain may continue on the next line when it starts with `|>`.
+Start with a list of records (maps with the same keys):
+
+```dksh run
+var people = [{name: "Ann", age: 31}, {name: "Bo", age: 20}, {name: "Cy", age: 44}]
+var names = people
+	|> where(.age > 25)
+	|> map(.name)
+print("${names}\n")
+print("${people |> sortBy(.age) |> first(1)}\n")
+print("${people |> count}\n")
+```
+
+```output
+["Ann", "Cy"]
+[{name: "Bo", age: 20}]
+3
+```
+
+`where(.age > 25)` keeps the records whose `age` is above 25, and `.name` means
+"the `name` of each item". Each step gets the result of the one before. The
+table of stages is further down, and `help NAME` shows each one with an example.
+A real program works the same way when it can give JSON, as here:
 
 ```dksh
 var ifs = json.parse($(ip -j addr))             # external JSON tool into values
@@ -1806,7 +1918,19 @@ fn ls(...rest) { command ls --color=auto @rest }
 
 ## Errors
 
-dksh errors are loud and tell you where they happened.
+**In short:** when a command fails or something goes wrong, the script stops and
+the message says which line, and why. You choose what to do instead:
+
+| You want to | Write |
+|---|---|
+| ignore a failure | `cmd \|\| true` |
+| act on a failure | `if ! cmd { ... }` |
+| get the details (message, status, place) | `try { ... } catch (e) { ... }` |
+| run cleanup however the block ends | `defer cmd` or `finally { ... }` |
+| stop with your own message | `error("text")` |
+
+The sections below give each one with an example. dksh errors are loud and
+tell you where they happened.
 
 ```
 error: command failed with status 2: ls /nope
