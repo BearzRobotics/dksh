@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # fizzbuzz.dksh [N] - loops, conditions and integer math.
+#
+# Run:     dksh examples/fizzbuzz.dksh 15
+# You see: the numbers 1 to 15, with Fizz, Buzz and FizzBuzz in place of some
 
 const limit = len(args) > 0 ? int(args[0]) : 15
 

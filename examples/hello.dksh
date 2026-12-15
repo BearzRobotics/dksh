@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # hello.dksh [NAME...] - variables, interpolation, args and a function.
+#
+# Run:     dksh examples/hello.dksh Ada Bob
+# You see: Hello, Ada!, Hello, Bob!, then  called with 2 arguments  (with no names it greets the world)
 
 fn greet(name, punctuation = "!") {
 	return "Hello, ${name}${punctuation}"

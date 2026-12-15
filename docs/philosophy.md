@@ -4,6 +4,10 @@ dksh is written for system administrators first, and for the scripts they leave
 behind. That sets what it does, and what it refuses to do. This page says why;
 the other documents say how.
 
+If you only have a minute: dksh stops when something goes wrong, treats
+the files you read as data, and uses the programs you already have. The table
+at the end sums it up. Each section below says what you will notice as a user.
+
 ## It must work when the system does not
 
 An administrator reaches for the shell hardest when something is broken: a
@@ -34,6 +38,24 @@ stops. So in dksh:
 - a variable that was never declared is an error, not an empty string;
 - a variable is never split on spaces or expanded as a pattern behind your back.
 
+What it looks like: a command that fails ends the script, and the message
+points at the line.
+
+```text
+$ dksh -c 'false
+print("not reached\n")'
+error: command failed with status 1: false
+ --> -c:1:1
+  |
+1 | false
+  | ^^^^^
+```
+
+To go on after a failure on purpose, say so: `false || print("handled\n")`.
+A name that was never declared is the same kind of stop
+(`error[E0001]: undefined variable`, and `dksh --explain E0001` tells more).
+A variable holding `"a b"` stays one argument when you pass it to a command.
+
 The cost is a few more words in a script. The gain is that a script that
 finishes did what it says.
 
@@ -45,6 +67,11 @@ Most of an administrator's reading is not JSON: `/etc/fstab`, `/proc/mounts`,
 so a script says what it wants instead of cutting text with `awk` and hoping
 the layout never changes. `|>` passes those values between stages (`where`,
 `sortBy`, `select`), and a plain `|` still passes bytes, as in every shell.
+
+```dksh
+var cfg = ini.load("settings.ini")      # [db] host=localhost  becomes a value
+print("${cfg.db.host}\n")                # localhost
+```
 
 ## One way to do it
 

@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # trap_cleanup.dksh - temp files cleaned up on exit, even when the script fails.
+#
+# Run:     dksh examples/trap_cleanup.dksh; echo $?
+# You see: working, then an error message, then  cleaned up; the exit status is 1 on purpose, to show the cleanup runs after a failure
 
 var tmp = $(mktemp)
 trap("EXIT", fn(sig) {

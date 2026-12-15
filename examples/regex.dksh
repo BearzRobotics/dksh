@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # regex.dksh - the built-in regex engine: match, named groups, replace, split.
+#
+# Run:     dksh examples/regex.dksh
+# You see: name -> dksh, then  no match: bad line, then the other results
 
 const entry = regex('^(?<key>\w+)\s*=\s*(?<value>.*)$')
 for (line in ["name = dksh", "bad line", "version=0.0.1"]) {
