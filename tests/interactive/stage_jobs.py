@@ -19,7 +19,7 @@ failures = []
 def check(name, cond, detail=""):
     print(("ok   " if cond else "FAIL ") + name)
     if not cond:
-        print("    " + repr(detail)[:300])
+        print("    " + repr(detail)[:900])
         failures.append(name)
 
 
@@ -32,6 +32,12 @@ def procs(*marks):
         if m and any(k in m.group(3) for k in marks) and "ps -ax" not in m.group(3) and "stage_jobs" not in m.group(3):
             found[int(m.group(1))] = m.group(2)
     return found
+
+
+def ps_dump():
+    """What `ps` shows of the programs of these tests, for the detail of a failed check."""
+    out = subprocess.run(["ps", "-ax", "-o", "pid=,ppid=,stat=,command="], capture_output=True, text=True).stdout
+    return [l.strip()[:90] for l in out.splitlines() if re.search(r"sleep 73|ZZMARK|dksh", l) and "ps -ax" not in l][:8]
 
 
 def killall(*marks):
@@ -72,7 +78,7 @@ def interrupt_case(name, command, marks):
     s.send("\x03")
     gone = wait_for(lambda: len(procs(*marks)) == 0, 5)
     s.read(0.5)
-    check(name + ": programs started", started)
+    check(name + ": programs started", started, (procs(*marks), s.text()[-300:], ps_dump()))
     check(name + ": the first Ctrl-C ends them all", gone, procs(*marks))
     check(name + ": the prompt is back", alive(s, name.split()[0]), s.text()[-200:])
     killall(*marks)
@@ -94,7 +100,7 @@ s.clear()
 s.send("\x1a")
 stopped = wait_for(lambda: all("T" in st for st in procs("sleep 7345").values()) and procs("sleep 7345"))
 check("Ctrl-Z stops the program of a chain", stopped, procs("sleep 7345"))
-check("Ctrl-Z reports the job", s.expect("Stopped", 3), s.text()[-200:])
+check("Ctrl-Z reports the job", s.expect("Stopped", 3), (s.text()[-200:], ps_dump()))
 s.clear()
 s.send("jobs\n")
 s.read(0.6)
@@ -106,7 +112,7 @@ check("bg refuses it", "cannot run in the background" in s.text() and all("T" in
 s.clear()
 s.send("fg\n")
 resumed = wait_for(lambda: procs("sleep 7345") and all("T" not in st for st in procs("sleep 7345").values()))
-check("fg goes on", resumed, procs("sleep 7345"))
+check("fg goes on", resumed, (procs("sleep 7345"), s.text()[-200:], ps_dump()))
 s.send("\x03")
 gone = wait_for(lambda: len(procs("sleep 7345")) == 0)
 s.read(0.5)
