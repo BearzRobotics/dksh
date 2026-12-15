@@ -273,6 +273,10 @@ pub fn build(b: *std.Build) void {
     fuzz_text_time.addArtifactArg(exe);
     fuzz_text_time.addArgs(&.{ "1500", "1" });
     fuzz_text_time.has_side_effects = true;
+    // `|>`: what streams, what stops, what is refused; Ctrl-C and Ctrl-Z of a chain are in the interactive suites.
+    const stage_stream = b.addSystemCommand(&.{"tests/stage_stream.py"});
+    stage_stream.addArtifactArg(exe);
+    stage_stream.has_side_effects = true;
     const fuzz_servers = b.addSystemCommand(&.{"tests/fuzz_servers.py"});
     fuzz_servers.addArtifactArg(exe);
     fuzz_servers.has_side_effects = true;
@@ -349,6 +353,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&fuzz_parser.step);
     spec_step.dependOn(&fuzz_servers.step);
     spec_step.dependOn(&fuzz_text_time.step);
+    spec_step.dependOn(&stage_stream.step);
     spec_step.dependOn(&manpage_tests.step);
     spec_step.dependOn(&migrate_tests.step);
     spec_step.dependOn(&jctl_tests.step);

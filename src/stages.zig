@@ -28,7 +28,8 @@ pub const names = [_][]const u8{
     "select",  "reject", "get",    "columns", "sortBy",  "groupBy", "reverse",   "map",
     "each",    "insert", "update", "rename",  "default", "flatten", "enumerate", "append",
     "prepend", "merge",  "zip",    "count",   "measure", "reduce",  "schema",    "tap",
-    "from",    "to",     "lines",  "table",   "list",
+    "from",    "to",     "lines",  "table",   "list",    "drop",    "takeWhile", "skipWhile",
+    "chunks",  "window", "find",   "upsert",
 } ++ extra.names;
 
 pub fn isStage(name: []const u8) bool {
@@ -280,7 +281,44 @@ pub fn keep(ip: *Interp, f: Value, item: Value, span: Span) Error!bool {
 
 // ------------------------------------------------------------- row by row
 
-pub const OpKind = enum { skip, uniq, compact, reject, get, insert, update, rename, default, flatten, enumerate, append, prepend, merge, zip, tap, jsonl, csv };
+/// Does a record, or a plain item, show the text anywhere (ignoring case)?
+fn hits(item: Value, text: []const u8) bool {
+    switch (item) {
+        .map => |m| {
+            var it = m.m.iterator();
+            while (it.next()) |e| if (textHas(value.toDisplayString(e.value_ptr.*), text)) return true;
+            return false;
+        },
+        .object => |o| {
+            var it = o.fields.iterator();
+            while (it.next()) |e| if (textHas(value.toDisplayString(e.value_ptr.*), text)) return true;
+            return false;
+        },
+        else => return textHas(value.toDisplayString(item), text),
+    }
+}
+
+fn textHas(hay: []const u8, needle: []const u8) bool {
+    if (needle.len > hay.len) return false;
+    var i: usize = 0;
+    while (i + needle.len <= hay.len) : (i += 1) {
+        if (std.ascii.eqlIgnoreCase(hay[i .. i + needle.len], needle)) return true;
+    }
+    return false;
+}
+
+/// The condition of `takeWhile` and `skipWhile` for one item.
+fn condition(ip: *Interp, f: Value, item: Value, span: Span) Error!bool {
+    const r = try ip.callValue(f, &.{item}, span);
+    if (r != .bool_) {
+        const e = ip.raise(span, "the condition must be true or false, got {s}", .{r.typeName()});
+        if (f == .func) explain(ip, f.func.decl, item);
+        return e;
+    }
+    return r.bool_;
+}
+
+pub const OpKind = enum { skip, uniq, compact, reject, get, insert, update, rename, default, flatten, enumerate, append, prepend, merge, zip, tap, jsonl, csv, lines, takeWhile, skipWhile, chunks, window, find, upsert, drop };
 
 /// What `from("csv")`, `("tsv")` and `("zsv")` keep between lines of a stream.
 pub const Reader = struct {
@@ -306,6 +344,9 @@ pub const Op = struct {
     /// Items waiting to be given out.
     queue: std.ArrayList(Value) = .empty,
     at: usize = 0,
+    /// Items held back by `chunks`, `window` and `drop`: `buf[head..]`.
+    buf: std.ArrayList(Value) = .empty,
+    head: usize = 0,
     started: bool = false,
     drained: bool = false,
     seen: std.StringHashMapUnmanaged(void) = .empty,
@@ -316,7 +357,7 @@ pub const Op = struct {
         const c = source_columns orelse return null;
         var out: std.ArrayList([]const u8) = .empty;
         switch (o.kind) {
-            .skip, .uniq, .compact, .tap, .default, .update => return c,
+            .skip, .uniq, .compact, .tap, .default, .update, .takeWhile, .skipWhile, .find, .drop => return c,
             .reject => {
                 outer: for (c) |name| {
                     for (o.names) |n| if (std.mem.eql(u8, n, name)) continue :outer;
@@ -513,11 +554,82 @@ pub fn step(ip: *Interp, o: *Op) Error!?Value {
                 spliced(&o.queue, o.args);
                 if (o.queue.items.len > 0) continue;
             }
+            if (o.kind == .chunks and o.buf.items.len > 0) {
+                const last = Value.newArray();
+                last.items.appendSlice(mem.gpa, o.buf.items) catch oom();
+                o.buf = .empty;
+                return .{ .array = last };
+            }
             try done(ip, o.check);
             return null;
         };
         see(o.check, item);
         switch (o.kind) {
+            .lines => {
+                if (item != .str) return ip.raise(o.span, "lines needs text, got {s}", .{item.typeName()});
+                for (linesOf(item.str).items.items) |l| o.queue.append(mem.gpa, l) catch oom();
+                if (item.str.len == 0) o.queue.append(mem.gpa, item) catch oom();
+            },
+            .takeWhile => {
+                if (try condition(ip, o.args[0], item, o.span)) return item;
+                o.drained = true;
+                return null;
+            },
+            .skipWhile => {
+                if (o.n == 1) return item;
+                if (!try condition(ip, o.args[0], item, o.span)) {
+                    o.n = 1;
+                    return item;
+                }
+            },
+            .chunks => {
+                o.buf.append(mem.gpa, item) catch oom();
+                if (o.buf.items.len == @as(usize, @intCast(o.args[0].int))) {
+                    const c = Value.newArray();
+                    c.items.appendSlice(mem.gpa, o.buf.items) catch oom();
+                    o.buf.clearRetainingCapacity();
+                    return .{ .array = c };
+                }
+            },
+            .window => {
+                const size: usize = @intCast(o.args[0].int);
+                o.buf.append(mem.gpa, item) catch oom();
+                if (o.buf.items.len - o.head > size) o.head += 1;
+                // Move the run down now and then, so the list stays as long as the window.
+                if (o.head >= size) {
+                    const left = o.buf.items.len - o.head;
+                    std.mem.copyForwards(Value, o.buf.items[0..left], o.buf.items[o.head..]);
+                    o.buf.shrinkRetainingCapacity(left);
+                    o.head = 0;
+                }
+                if (o.buf.items.len - o.head == size) {
+                    const c = Value.newArray();
+                    c.items.appendSlice(mem.gpa, o.buf.items[o.head..]) catch oom();
+                    return .{ .array = c };
+                }
+            },
+            .drop => {
+                const size: usize = @intCast(o.args[0].int);
+                o.buf.append(mem.gpa, item) catch oom();
+                if (o.buf.items.len - o.head > size) {
+                    const out = o.buf.items[o.head];
+                    o.head += 1;
+                    if (o.head >= @max(size, 64)) {
+                        const left = o.buf.items.len - o.head;
+                        std.mem.copyForwards(Value, o.buf.items[0..left], o.buf.items[o.head..]);
+                        o.buf.shrinkRetainingCapacity(left);
+                        o.head = 0;
+                    }
+                    return out;
+                }
+            },
+            .find => if (hits(item, o.args[0].str)) return item,
+            .upsert => {
+                const m = try copyMap(ip, o, item, "upsert");
+                const new = o.args[0];
+                m.put(o.names[0], if (isCall(new)) try ip.callValue(new, &.{item}, o.span) else new);
+                return .{ .map = m };
+            },
             .append, .prepend => return item,
             .skip => {
                 if (o.n == 0) return item;
@@ -627,10 +739,11 @@ pub fn step(ip: *Interp, o: *Op) Error!?Value {
             .csv => unreachable,
             .jsonl => {
                 if (item != .str) return ip.raise(o.span, "from(\"jsonl\") needs lines of text, got {s}", .{item.typeName()});
-                if (std.mem.trim(u8, item.str, " \t\r").len == 0) continue;
+                const text = if (o.n == 0) withoutBom(item.str) else item.str;
+                if (std.mem.trim(u8, text, " \t\r").len == 0) continue;
                 o.n += 1;
                 var failure: json.Failure = undefined;
-                return json.parse(item.str, &failure) orelse badJsonRecord(ip, o, item.str, failure);
+                return json.parse(text, &failure) orelse badJsonRecord(ip, o, text, failure);
             },
         }
     }
@@ -658,7 +771,7 @@ fn asSeq(ip: *Interp, name: []const u8, input: Value, span: Span) Error!*seq.Seq
 /// A row-by-row stage over a sequence, a list or one record.
 fn rows(ip: *Interp, kind: OpKind, name: []const u8, input: Value, args: []const Value, wanted: []const []const u8, check: []const []const u8, span: Span) Error!Value {
     const single = isRecord(input) and switch (kind) {
-        .reject, .get, .insert, .update, .rename, .default, .merge => true,
+        .reject, .get, .insert, .update, .rename, .default, .merge, .upsert => true,
         else => false,
     };
     const source = if (single) blk: {
@@ -1017,7 +1130,7 @@ fn formatArg(ip: *Interp, name: []const u8, args: []const Value, span: Span) Err
 
 /// A string, or lines put back together.
 fn textOf(ip: *Interp, input: Value, what: []const u8, span: Span) Error![]const u8 {
-    if (input == .str) return input.str;
+    if (input == .str) return withoutBom(input.str);
     const lines = try itemsOf(ip, input, span, what);
     var all: std.ArrayList(u8) = .empty;
     for (lines.items.items, 0..) |line, i| {
@@ -1025,7 +1138,12 @@ fn textOf(ip: *Interp, input: Value, what: []const u8, span: Span) Error![]const
         if (i > 0) all.append(mem.gpa, '\n') catch oom();
         all.appendSlice(mem.gpa, line.str) catch oom();
     }
-    return all.items;
+    return withoutBom(all.items);
+}
+
+/// Text from a file may start with a UTF-8 byte order mark: it is no part of the data.
+fn withoutBom(text: []const u8) []const u8 {
+    return if (std.mem.startsWith(u8, text, "\xef\xbb\xbf")) text[3..] else text;
 }
 
 fn linesOf(text: []const u8) *value.Array {
@@ -1110,17 +1228,55 @@ pub fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Va
     }
 }
 
+/// Where in `v` the first thing is that JSON cannot hold, as a path (`$[0].a`),
+/// and what it is. Null when there is none.
+fn noJsonForm(v: Value, path: *std.ArrayList(u8), depth: usize) ?[]const u8 {
+    if (depth > 200) return "a value nested too deeply (or one that contains itself)";
+    switch (v) {
+        .array => |a| for (a.items.items, 0..) |x, i| {
+            const mark = path.items.len;
+            path.print(mem.gpa, "[{d}]", .{i}) catch oom();
+            if (noJsonForm(x, path, depth + 1)) |bad| return bad;
+            path.shrinkRetainingCapacity(mark);
+        },
+        .map => |m| for (m.m.keys(), m.m.values()) |k, x| {
+            const mark = path.items.len;
+            path.print(mem.gpa, ".{s}", .{k}) catch oom();
+            if (noJsonForm(x, path, depth + 1)) |bad| return bad;
+            path.shrinkRetainingCapacity(mark);
+        },
+        .float => |f| {
+            if (std.math.isNan(f)) return "nan";
+            if (std.math.isInf(f)) return if (f < 0) "-inf" else "inf";
+        },
+        else => {
+            var tmp: std.ArrayList(u8) = .empty;
+            if (json.stringify(&tmp, v, 0, 0)) |bad| return bad;
+        },
+    }
+    return null;
+}
+
+/// The error for a value that has no JSON form, naming the stage and where it is.
+fn noJson(ip: *Interp, format: []const u8, v: Value, span: Span) Error {
+    var path: std.ArrayList(u8) = .empty;
+    path.append(mem.gpa, '$') catch oom();
+    const bad = noJsonForm(v, &path, 0) orelse "a value";
+    const nonfinite = std.mem.eql(u8, bad, "nan") or std.mem.eql(u8, bad, "inf") or std.mem.eql(u8, bad, "-inf");
+    return ip.raise(span, "to(\"{s}\"): the value at {s} is {s}, which JSON cannot hold{s}", .{ format, path.items, bad, if (nonfinite) "; to(\"yaml\"), to(\"toml\") and to(\"csv\") write it" else "" });
+}
+
 pub fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
     const format = try formatArg(ip, "to", args, span);
     const v = if (input == .seq) try seq.collect(ip, input.seq, span) else input;
     var out: std.ArrayList(u8) = .empty;
     switch (format) {
-        .json => if (json.stringify(&out, v, 0, 0)) |bad| return ip.raise(span, "{s} has no JSON form", .{bad}),
+        .json => if (json.stringify(&out, v, 0, 0) != null) return noJson(ip, "json", v, span),
         .jsonl => {
             const list: []const Value = if (v == .array) v.array.items.items else &.{v};
             for (list, 0..) |item, i| {
                 if (i > 0) out.append(mem.gpa, '\n') catch oom();
-                if (json.stringify(&out, item, 0, 0)) |bad| return ip.raise(span, "{s} has no JSON form", .{bad});
+                if (json.stringify(&out, item, 0, 0) != null) return noJson(ip, "jsonl", item, span);
             }
         },
         .csv, .tsv => {
@@ -1185,6 +1341,34 @@ fn coversAll(columns: []const []const u8, list: []const Value) bool {
 
 /// `table` and `list`: the records drawn as text, without color. The width is
 /// the terminal's when there is one.
+/// All items, each checked to be a record as it arrives: a stream of text is
+/// refused at its first line, not after the whole of it has been read.
+fn recordsOf(ip: *Interp, input: Value, name: []const u8, span: Span) Error!*value.Array {
+    if (input == .seq) {
+        const q = input.seq;
+        try seq.begin(ip, q, span);
+        const out = listLikeSeq(q);
+        while (true) {
+            const item = seq.next(ip, q, span) catch |e| {
+                try seq.close(ip, q, span);
+                return e;
+            } orelse break;
+            if (!isRecord(item)) {
+                try seq.close(ip, q, span);
+                return ip.raise(span, "{s} needs records, got {s}", .{ name, item.typeName() });
+            }
+            push(out, item);
+        }
+        try seq.close(ip, q, span);
+        return out;
+    }
+    const all = try itemsOf(ip, input, span, name);
+    for (all.items.items) |item| {
+        if (!isRecord(item)) return ip.raise(span, "{s} needs records, got {s}", .{ name, item.typeName() });
+    }
+    return all;
+}
+
 fn draw(ip: *Interp, input: Value, args: []const Value, listing: bool, span: Span) Error!Value {
     const name: []const u8 = if (listing) "list" else "table";
     var wanted: ?[]const []const u8 = null;
@@ -1194,13 +1378,10 @@ fn draw(ip: *Interp, input: Value, args: []const Value, listing: bool, span: Spa
     var columns: ?[]const []const u8 = null;
     var units: ?[]const value.FieldUnit = null;
     if (!isRecord(input)) {
-        const all = try itemsOf(ip, input, span, name);
+        const all = try recordsOf(ip, input, name, span);
         items = all.items.items;
         columns = all.columns;
         units = all.units;
-    }
-    for (items) |item| {
-        if (!isRecord(item)) return ip.raise(span, "{s} needs records, got {s}", .{ name, item.typeName() });
     }
     const check = if (wanted) |w| Check.create(w, span) else null;
     for (items) |item| see(check, item);
@@ -1223,7 +1404,7 @@ fn draw(ip: *Interp, input: Value, args: []const Value, listing: bool, span: Spa
 /// `input |> name(args)`.
 pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, span: Span) Error!Value {
     if (extra.has(name)) return extra.run(ip, name, input, args, span);
-    const Name = enum { where, first, last, skip, uniq, any, all, compact, select, reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update, rename, default, flatten, enumerate, append, prepend, merge, zip, count, measure, reduce, schema, tap, from, to, lines, table, list };
+    const Name = enum { where, first, last, skip, uniq, any, all, compact, select, reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update, rename, default, flatten, enumerate, append, prepend, merge, zip, count, measure, reduce, schema, tap, from, to, lines, table, list, drop, takeWhile, skipWhile, chunks, window, find, upsert };
     switch (std.meta.stringToEnum(Name, name).?) {
         .from => return from(ip, input, args, span),
         .table => return draw(ip, input, args, false, span),
@@ -1357,7 +1538,7 @@ pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, spa
         .columns => {
             try arity(ip, name, args, 0, 0, "()", span);
             const one = [_]Value{input};
-            const list: []const Value = if (isRecord(input)) &one else (try itemsOf(ip, input, span, name)).items.items;
+            const list: []const Value = if (isRecord(input)) &one else (try recordsOf(ip, input, name, span)).items.items;
             const out = Value.newArray();
             for (columnNames(list)) |c| push(out, .{ .str = c });
             return .{ .array = out };
@@ -1365,7 +1546,7 @@ pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, spa
         .schema => {
             try arity(ip, name, args, 0, 0, "()", span);
             const one = [_]Value{input};
-            const list: []const Value = if (isRecord(input)) &one else (try itemsOf(ip, input, span, name)).items.items;
+            const list: []const Value = if (isRecord(input)) &one else (try recordsOf(ip, input, name, span)).items.items;
             return schema(list);
         },
         .reverse => {
@@ -1495,14 +1676,33 @@ pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, spa
         .lines => {
             try arity(ip, name, args, 0, 0, "()", span);
             if (input == .str) return .{ .array = linesOf(input.str) };
-            const in = try itemsOf(ip, input, span, name);
-            const out = Value.newArray();
-            for (in.items.items) |item| {
-                if (item != .str) return ip.raise(span, "lines needs text, got {s}", .{item.typeName()});
-                for (linesOf(item.str).items.items) |l| push(out, l);
-                if (item.str.len == 0) push(out, item);
-            }
-            return .{ .array = out };
+            return rows(ip, .lines, name, input, &.{}, &.{}, &.{}, span);
+        },
+        .drop => {
+            _ = try countArg(ip, name, args, span);
+            return rows(ip, .drop, name, input, args, &.{}, &.{}, span);
+        },
+        .takeWhile, .skipWhile => {
+            try arity(ip, name, args, 1, 1, "(.field == value)", span);
+            try needCall(ip, args[0], span);
+            return rows(ip, if (std.mem.eql(u8, name, "takeWhile")) .takeWhile else .skipWhile, name, input, args, &.{}, &.{}, span);
+        },
+        .chunks, .window => {
+            try arity(ip, name, args, 1, 1, "(n)", span);
+            if (args[0] != .int or args[0].int < 1) return ip.raise(span, "{s} takes a size of 1 or more", .{name});
+            return rows(ip, if (std.mem.eql(u8, name, "chunks")) .chunks else .window, name, input, args, &.{}, &.{}, span);
+        },
+        .find => {
+            try arity(ip, name, args, 1, 1, "(\"text\")", span);
+            if (args[0] != .str or args[0].str.len == 0) return ip.raise(span, "find takes the text to look for", .{});
+            return rows(ip, .find, name, input, args, &.{}, &.{}, span);
+        },
+        .upsert => {
+            try arity(ip, name, args, 2, 2, "(\"field\", value or fn)", span);
+            const field = try fieldName(ip, name, args[0], span);
+            const wanted = mem.gpa.alloc([]const u8, 1) catch oom();
+            wanted[0] = field;
+            return rows(ip, .upsert, name, input, args[1..], wanted, &.{}, span);
         },
     }
 }

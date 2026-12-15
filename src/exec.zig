@@ -825,6 +825,10 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span, handled: bool) Erro
     return .{ .status = status, .span = fail_span, .stage = fail_stage };
 }
 
+/// The write end of the pipe that feeds the first command of a source: the
+/// commands forked by `launch` that do not exec close it.
+pub var feed_close: sys.fd_t = -1;
+
 /// A command running as the source of a `|>` chain.
 pub const Spawned = struct {
     /// Its standard output; -1 once it has been waited for.
@@ -845,6 +849,13 @@ pub const Spawned = struct {
     fed_files: bool = false,
     /// Runs still to come, when records are more than one run takes.
     runs: []const []const []const u8 = &.{},
+    /// Its own process group while the shell has job control, so that Ctrl-C
+    /// and Ctrl-Z reach it and not the shell; 0 when it shares the shell's.
+    pgid: sys.pid_t = 0,
+    /// The terminal was given to that group and not yet taken back.
+    held: bool = false,
+    /// What each process's wait gave, once it was reaped early (-1: not yet).
+    reaped: []i32 = &.{},
 };
 
 fn missingHint(ip: *Interp, cmd: ast.Command, argv: []const []const u8, env: *Env) hints.Hint {
@@ -954,18 +965,24 @@ fn launch(ip: *Interp, spawned: *Spawned, input: sys.fd_t, span: Span) Error!voi
     if (ip.trace and spawned.desc != null and !(spawned.fed_files and stages.len == 1)) traceCommand(ip, stages[stages.len - 1].span, stages[stages.len - 1].sets, stages[stages.len - 1].argv);
     const pids = mem.gpa.alloc(sys.pid_t, stages.len) catch @panic("out of memory");
     var prev_read: sys.fd_t = -1;
+    // The line can stop and go on again (jobs.zig) only where it is on its own stack.
+    const grouped = ip.interactive and jobs.suspendable(ip) != null;
+    var pgid: sys.pid_t = 0;
     for (stages, 0..) |st, i| {
         const piped = spawned.capture or i + 1 < stages.len;
         const fds: [2]sys.fd_t = if (piped) sys.pipe() catch return ip.raise(span, "cannot create pipe: {s}", .{sys.errnoText()}) else .{ -1, -1 };
         const pid = sys.fork() catch return ip.raise(span, "cannot fork: {s}", .{sys.errnoText()});
         if (pid == 0) {
-            // These stay in the shell's process group, so Ctrl-C reaches them
-            // while the shell reads. Ctrl-Z stays ignored: the shell could not
-            // be resumed.
-            if (ip.interactive) {
+            if (grouped) {
+                jobs.childSetup(pgid, true, true);
+            } else if (ip.interactive) {
+                // These stay in the shell's process group, so Ctrl-C reaches
+                // them while the shell reads. Ctrl-Z stays ignored: the line
+                // could not be stopped and go on again.
                 jobs.resetSignals();
                 signals.set(.TSTP, .ignore);
             }
+            if (feed_close >= 0) sys.close(feed_close);
             if (i == 0 and input >= 0) sys.dup2(input, 0) catch sys.exit(1);
             if (prev_read >= 0) sys.dup2(prev_read, 0) catch sys.exit(1);
             if (piped) sys.dup2(fds[1], 1) catch sys.exit(1);
@@ -975,6 +992,10 @@ fn launch(ip: *Interp, spawned: *Spawned, input: sys.fd_t, span: Span) Error!voi
                 sys.close(fds[1]);
             }
             childMain(ip, st, false);
+        }
+        if (grouped) {
+            if (pgid == 0) pgid = pid;
+            jobs.parentSetup(ip, pid, pgid, true);
         }
         pids[i] = pid;
         if (prev_read >= 0) sys.close(prev_read);
@@ -988,6 +1009,13 @@ fn launch(ip: *Interp, spawned: *Spawned, input: sys.fd_t, span: Span) Error!voi
     spawned.fd = prev_read;
     spawned.pids = pids;
     spawned.done = false;
+    spawned.pgid = pgid;
+    spawned.reaped = mem.gpa.alloc(i32, pids.len) catch @panic("out of memory");
+    @memset(spawned.reaped, -1);
+    if (pgid != 0) {
+        jobs.takeTerminal(pgid);
+        spawned.held = true;
+    }
 }
 
 /// Start the next run, if there is one.

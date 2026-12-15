@@ -754,7 +754,7 @@ pub const Parser = struct {
             _ = try p.tryRedirect(&redirs);
             if (record) |r| r.commands.append(mem.gpa, p.span(redirect_at)) catch oom();
         }
-        if (p.peekc() == '|' and p.at(1) != '|') return p.fail(p.pos, "a `|>` chain cannot continue with `|`", .{});
+        if (p.peekc() == '|' and p.at(1) != '|') return p.fail(p.pos, "a `|>` chain cannot continue with `|`; start the next program with `|>`", .{});
         if (p.startsWith("&&") or p.startsWith("||") or p.peekc() == '&') return p.fail(p.pos, "`&&`, `||` and `&` cannot follow a `|>` chain", .{});
         return .{ .span = p.span(start), .kind = .{ .show = .{ .e = e, .redirs = redirs.items } } };
     }
