@@ -3289,7 +3289,7 @@ A log-rotation script using most of the language:
     var old = @(find $logDir -name '*.log' -mtime +${days})
 
     for (log in old) {
-    	var size = int($(stat -c %s $log))
+    	var size = int(text.trim($(wc -c < $log)))
     	try {
     		gzip -f $log
     		report.add(path.base(log), size)
