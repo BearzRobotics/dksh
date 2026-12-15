@@ -35,7 +35,7 @@ def check(name, cond, detail=""):
 
 def procs(*marks):
     """{pid: state} of the processes whose command line holds one of `marks`."""
-    out = subprocess.run(["ps", "-ax", "-o", "pid=,stat=,command="], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-ax", "-o", "pid=", "-o", "stat=", "-o", "command="], capture_output=True, text=True).stdout
     found = {}
     for line in out.splitlines():
         m = re.match(r"\s*(\d+)\s+(\S+)\s+(.*)$", line)
@@ -46,7 +46,7 @@ def procs(*marks):
 
 def ps_dump():
     """What `ps` shows of the programs of these tests, for the detail of a failed check."""
-    out = subprocess.run(["ps", "-ax", "-o", "pid=,ppid=,stat=,command="], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-ax", "-o", "pid=", "-o", "ppid=", "-o", "stat=", "-o", "command="], capture_output=True, text=True).stdout
     return [l.strip()[:90] for l in out.splitlines() if re.search(r"sleep 73|ZZMARK|bin/dksh", l) and "ps -ax" not in l and "python" not in l.lower()][:8]
 
 
@@ -58,18 +58,29 @@ def killall(*marks):
             pass
 
 
+CURRENT = []  # the open session: while the test waits it must keep reading, as a terminal does
+
+
 def wait_for(cond, seconds=5.0):
+    """Poll `cond`. The terminal is read meanwhile: a pty of the BSDs holds little output, and a shell
+    whose output is not read stops at the write (a real terminal always reads)."""
     end = time.time() + seconds
     while time.time() < end:
         if cond():
             return True
-        time.sleep(0.1)
+        if CURRENT:
+            try:
+                CURRENT[-1].read(0.05)
+            except OSError:
+                pass
+        time.sleep(0.05)
     return cond()
 
 
 def session():
     s = Session([DKSH], env={"PS1": "> "})
     s.read(1.0)
+    CURRENT.append(s)
     return s
 
 
