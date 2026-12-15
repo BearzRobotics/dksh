@@ -1149,7 +1149,10 @@ streams too; `table` and `list` do not, but they refuse text at its first line
 Each `window(n)` is a new list of `n` items, so a stream of `m` items makes `m`
 lists and the copying is `m * n`: `window(1000)` over a million items copies a
 billion values. The memory stays at `n` items if the windows are used as they
-come (`first`, `each`), and a list result holds them all.
+come (`first`, `each`, `count`) over a stream, and a list result holds them
+all: `window(n)` over a list in memory (or into a variable) keeps `m * n` values,
+so use a stream when the list is long. Keeping the last `n` items costs a
+constant time per item; the copy of each window is the whole cost.
 
 A string or a list in memory is already held, and the stages then give lists. A
 program's output, a producer, `from("csv")` of such a stream and the other
