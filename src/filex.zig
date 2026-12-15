@@ -37,6 +37,12 @@ pub fn mkdir(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .null_;
 }
 
+/// The path a failure is about, for the hint: a missing path is the destination's folder when the source is there.
+fn blamed(src: []const u8, dst: []const u8) []const u8 {
+    if (sys.last_errno == .NOENT and sys.kindOf(mem.gpa, src) != .none) return dst;
+    return src;
+}
+
 /// `file.copy(src, dst)`: the contents of the file `src` in `dst`; `dst` may be a directory.
 pub fn copy(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const src = try path(ip, args[0], span, "file.copy", "the source");
@@ -44,7 +50,7 @@ pub fn copy(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const dst = into(src, given);
     if (sys.kindOf(mem.gpa, src) == .dir) return ip.raise(span, "file.copy: {s} is a directory; copy its files one by one", .{src});
     if (sys.sameFile(mem.gpa, src, dst)) return ip.raise(span, "file.copy: {s} and {s} are the same file", .{ src, dst });
-    sys.copyFile(mem.gpa, src, dst) catch return ip.raiseFile(span, src, "file.copy: cannot copy {s} to {s}: {s}", .{ src, dst, sys.errnoText() });
+    sys.copyFile(mem.gpa, src, dst) catch return ip.raiseFile(span, blamed(src, dst), "file.copy: cannot copy {s} to {s}: {s}", .{ src, dst, sys.errnoText() });
     return .null_;
 }
 
@@ -54,7 +60,7 @@ pub fn move(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const given = try path(ip, args[1], span, "file.move", "the destination");
     const dst = into(src, given);
     if (sys.sameFile(mem.gpa, src, dst)) return ip.raise(span, "file.move: {s} and {s} are the same file", .{ src, dst });
-    sys.moveFile(mem.gpa, src, dst) catch return ip.raiseFile(span, src, "file.move: cannot move {s} to {s}: {s}", .{ src, dst, sys.errnoText() });
+    sys.moveFile(mem.gpa, src, dst) catch return ip.raiseFile(span, blamed(src, dst), "file.move: cannot move {s} to {s}: {s}", .{ src, dst, sys.errnoText() });
     return .null_;
 }
 

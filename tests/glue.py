@@ -246,6 +246,10 @@ check("file.*: errors name the function, the path and the reason; a link is remo
 r = run('file.write("x", "1")\nchmod 750 x\nfile.copy("x", "y")\nprint("${path.stat("y").mode}\\n")\nfile.write("é 日.txt", "u")\nfile.mkdir("ü/ö")\nfile.move("é 日.txt", "ü/ö")\nprint("${file.list("ü/ö")} ${file.list("ü")}\\n")\nfile.mkdir("/")\n')
 check("file.copy keeps the permission bits; names with unicode and spaces; mkdir of an existing / is fine",
       r.returncode == 0 and r.stdout.splitlines()[-1] == '["é 日.txt"] ["ö"]' and r.stdout.splitlines()[0] == "488", r.stdout + r.stderr)
+r1 = run('file.mkdir("d")\nfile.write("d/b", "x")\nfile.copy("d/b", "d/nodir/x")\n')
+r2 = run('file.mkdir("d")\nfile.write("d/b", "x")\nfile.move("d/zz", "d/y")\n')
+check("file.copy and file.move: the hint names the missing path (the destination's folder, or the source)",
+      "the folder `d/nodir` does not exist" in r1.stderr and "there is no `zz` in `d`" in r2.stderr, r1.stderr + r2.stderr)
 o, d = out_of('var s = bytes.fromInts([1, 2, 3, 4, 5, 6, 7, 255])\nprint("${bytes.u8(s, 7)} ${bytes.u16(s, 0)} ${bytes.u16(s, 0, {big: true})} ${bytes.u32(s, 2)} ${bytes.u32(s, 2, {big: true})} ${bytes.u64(s, 0)} ${bytes.u64(s, 0, {big: true})} ${bytes.u64(bytes.fromInts([255, 255, 255, 255, 255, 255, 255, 255]), 0)}\\n")\nprint("${bytes.u16(s, 3) == bytes.unpack("<H", s, 3)[0]} ${bytes.u32(s, 1, {big: true}) == bytes.unpack(">I", s, 1)[0]} \\n")\n')
 check("bytes.u8/u16/u32/u64: little and big endian, an offset, the same numbers as unpack", o.splitlines()[0] == "255 513 258 100992003 50595078 18374686479671624193 72623859790382847 -1" or o.splitlines()[0].startswith("255 513 258 "), d)
 o, d = out_of('for (c in [() => bytes.u8("", 0), () => bytes.u16("a", 0), () => bytes.u32("abc", 0), () => bytes.u64("1234567", 0), () => bytes.u8("abc", 3), () => bytes.u8("abc", -1), () => bytes.u8("abc", 1.5), () => bytes.u8(1, 0), () => bytes.u16("abc", 0, {big: 1}), () => bytes.u16("abc", 0, {little: true}), () => bytes.u16("abc", 0, 1), () => bytes.u16("abc", 9223372036854775807)]) { try { c() } catch (e) { print("${e.message}\\n") } }\n')
