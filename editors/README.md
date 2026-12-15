@@ -48,7 +48,7 @@ directory you are completing a path in; it reads names and never opens a file.
 
 Limits:
 
-- A file with syntax errors shows up to 20 of them, one for each statement it could not read (an error inside a statement hides the ones after it until you fix it). The other features still work as far as the rest of the file can be read.
+- A file with syntax errors shows up to 20 of them, one for each statement it could not read. The other features still work as far as the rest of the file can be read.
 - Definitions and hover follow `import` one level (a module's own imports are its business); references, highlights and completion of what a module defines with `module.help` are not followed.
 - Files over 4 MiB are not checked.
 
