@@ -96,8 +96,8 @@ Known limits:
 - No rename, no workspace symbols (Ctrl+T), no semantic tokens (colors come from
   the grammar alone), no folding ranges (VS Code folds by indentation and the
   brackets in `language-configuration.json`), no range formatting.
-- A file with a syntax error shows only that one error.
-- Files over 512 KiB are not checked.
+- A file with syntax errors shows up to 20 of them, one for each statement it could not read; the other features keep working on the rest of the file.
+- Files over 4 MiB are not checked.
 - Imported files are followed one level for definition and hover.
 
 ## Debugging
