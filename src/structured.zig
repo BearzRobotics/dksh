@@ -568,6 +568,8 @@ pub const Proc = struct {
     feed_at: usize = 0,
     /// The last item took long to arrive, so the command's answer to the one before is waited for a moment.
     feed_slow: bool = false,
+    /// How many items the next piece may hold: 1, then twice as many each time, up to 4096.
+    feed_batch: u32 = 1,
     /// Whether the command has answered such a wait; once it has not, it is not waited for again.
     feed_lag: bool = true,
 
@@ -773,7 +775,6 @@ fn now() f64 {
 fn pump(ip: *Interp, p: *Proc) Error!void {
     const out = p.running.?.fd;
     var chunk: [16 * 1024]u8 = undefined;
-    var tick: u32 = 0;
     while (true) {
         if (ip.promptInterrupt()) return ip.interrupted();
         const open = p.feed_fd >= 0;
@@ -807,9 +808,9 @@ fn pump(ip: *Interp, p: *Proc) Error!void {
         }
         const pending = p.feed_out.items.len - p.feed_at;
         const pulling = p.feed_fd >= 0 and pending == 0 and p.feed_src != null;
-        tick +%= 1;
         const waits = p.feed_slow and p.feed_lag;
-        if (out < 0 or !pulling or waits or tick % 64 == 0) {
+        // Every pass looks at the command's output: a pass is a whole piece of items now, not one.
+        {
             var fds = [2]linux.pollfd{
                 .{ .fd = out, .events = linux.POLL.IN, .revents = 0 },
                 .{ .fd = p.feed_fd, .events = linux.POLL.OUT, .revents = 0 },
@@ -861,8 +862,10 @@ fn pump(ip: *Interp, p: *Proc) Error!void {
                     break;
                 }
                 pulled += 1;
-                if (p.feed_slow or pulled >= 4096 or p.feed_out.items.len - p.feed_at >= 32 * 1024) break;
+                if (p.feed_slow or pulled >= p.feed_batch or p.feed_out.items.len - p.feed_at >= 32 * 1024) break;
             }
+            // The first pieces are small, so that the first lines come back at once; a long run grows to big ones.
+            p.feed_batch = if (p.feed_slow) 1 else @min(p.feed_batch * 2, 4096);
         }
     }
 }
