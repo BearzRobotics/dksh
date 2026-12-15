@@ -9,6 +9,21 @@ dksh-descriptions - the files that tell dksh how to get records from a program
 
 # DESCRIPTION
 
+In one sentence: a description tells dksh "this program can print JSON if you pass it `--json`", so that `program |> ...` gives you records you can sort and filter instead of text you have to cut apart.
+
+The smallest case. A program `fruit` prints `apple 1.5`, or `{"name":"apple","kg":1.5}` with `--json`. With this file saved as `~/.local/share/structured/fruit.json`:
+
+    {"version": 1, "command": "fruit", "json_args": ["--json"]}
+
+dksh runs `fruit --json` for you and the pipe sees a record:
+
+    $ fruit |> map(r => r.name)
+    apple
+
+Without the file the same line fails, because the pipe would get the text line `apple 1.5`, and a line of text has no `name`:
+
+    error[E0012]: string has no members
+
 A description is a small JSON file named after a program. It says which
 options make the program print JSON. When a command line is followed by `|>`,
 dksh looks for a description of the program, runs the program with those
@@ -143,10 +158,11 @@ Its description, saved as `~/.local/share/structured/fruit.json`:
   "command": "fruit",
   "identify": ["--json"],
   "json_args": ["--json"],
-  "columns": ["name", "kg"],
-  "types": {"kg": "bytes"}
+  "columns": ["name", "kg"]
 }
 ```
+
+`columns` makes a table when you type `fruit` alone at the prompt. To show a number as a size, a date or a percentage, add for example `"types": {"size": "bytes"}`.
 
 A program with subcommands, where only some give a list:
 
@@ -178,7 +194,16 @@ A program whose list is inside an object:
 # DIAGNOSTICS
 
 dksh: ignoring FILE: MESSAGE
-: The file is not valid, so it is skipped. The message says which key is wrong.
+: The file is not valid, so it is skipped. The message says which key is wrong. Example: `dksh: ignoring .../fruit.json: "version" must be the number 1 (the only format this dksh reads)`. Fix the key and run the command again; nothing else is affected.
+
+`error[E0012]: string has no members` after `program |> ...`
+: The program has no usable description, so `|>` got plain text. Check, in order: the file is named `NAME.json` and sits in `$XDG_DATA_HOME/structured/` (default `~/.local/share/structured/`); its `command` is the program's name; `identify` texts really occur in the output of `NAME --help`; no `no_json_options` option is on your command line. Dksh prints the "ignoring" line above when the file itself is wrong.
+
+`error: a record has no `path` to say which file it is; nothing was run`
+: The records were handed to something that works on files, and they have no field naming the file (`path`, or the field `path_key` names). Nothing ran. Give it records that come from a listing, such as `ls`.
+
+No table appears when you type the program
+: A table needs `columns` (or `shape` `"map"`), an interactive terminal, nothing after the command, and `DKSH_TABLES` not set to `off`.
 
 # SECURITY CONSIDERATIONS
 

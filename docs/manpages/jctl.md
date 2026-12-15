@@ -11,6 +11,16 @@ jctl - show entries from the systemd journal
 
 # DESCRIPTION
 
+In short: type `jctl` to read the latest lines of the system log, then add options to narrow them down (one service, only errors, only this boot, a word to search for). It is a friendlier `journalctl` for the dksh shell. Use it when you ask "what did that service just say?" or "why did it fail?".
+
+The simplest use, and what it prints (your lines will differ):
+
+    $ jctl -n 2
+    Dec 15 06:10:26 dksh-ffi: dksh-follow-test-2271505
+    Dec 15 06:10:26 dksh-ffi: dksh-jctl-test-2271505
+
+Each line is the time, the name of the program that wrote it, a colon, and its message.
+
 **jctl** prints the newest journal entries, oldest first, one per line: the local time (`MON DD HH:MM:SS`), the syslog identifier of the program that wrote the entry (`-` when it has none), then the message.
 
 It is not a program in a bin directory. It is a module installed in the dksh library directory (`share/dksh/lib/jctl.dksh`), and the drop-in `30-journal.dksh` defines the shell function `jctl` that calls it, so it exists in interactive dksh. Remove the drop-in to remove the command.
@@ -107,6 +117,38 @@ Records for a script:
 Count errors in a pipeline:
 
     jctl -n 1000 -p err | grep -c sshd
+
+Only the message text, for `grep` or a file (`-o cat` drops the time and the program name):
+
+    $ jctl -n 2 -o cat
+    dksh-follow-test-2271505
+    dksh-jctl-test-2271505
+
+# TROUBLESHOOTING
+
+`jctl` prints nothing.
+: No entry matches. Remove options one at a time, starting with `-g` and `-u`. A unit must be written in full: `ssh.service`, not `ssh`. Try `jctl -b` to see this boot's entries without a filter.
+
+`jctl: -p needs emerg, alert, crit, err, warning, notice, info, debug or 0 to 7, not "bogus"`
+: A priority is one of the eight names or a number from 0 (worst) to 7. Status 2.
+
+`jctl: -n needs a whole number of 0 or more, not "abc"`
+: `-n` counts entries; give digits only.
+
+`jctl: --since needs a time such as 2026-12-14 10:30, 10:30, -2h, yesterday or @SECONDS, not "junk"`
+: Write the time in one of the forms listed under `--since`. Quote it when it has a space: `--since '2026-12-14 09:00'`.
+
+`jctl: -f cannot be used with --since or --until`
+: `-f` shows what arrives from now on; pick one. For a window in the past leave `-f` out.
+
+`jctl: option --since needs a value`
+: Every option except `-b`, `-f` and `--view` takes a value as the next word.
+
+Status 1 and a message about libsystemd or dksh-ffi
+: This system has no systemd journal, or the `dksh-ffi` helper is not installed beside `dksh`. `jctl` works only on Linux with systemd. On other systems read the system's own log files.
+
+"Permission denied" or only your own entries
+: Reading the whole system journal needs membership of the `systemd-journal` (or `adm`) group, or root. Add your account to the group and log in again.
 
 # SEE ALSO
 
