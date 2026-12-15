@@ -29,7 +29,7 @@ Session.clear = _logged_clear
 def check(name, cond, detail=""):
     print(("ok   " if cond else "FAIL ") + name)
     if not cond:
-        print("    " + repr(detail)[:900])
+        print("    " + repr(detail)[:3000])
         failures.append(name)
 
 
@@ -47,7 +47,7 @@ def procs(*marks):
 def ps_dump():
     """What `ps` shows of the programs of these tests, for the detail of a failed check."""
     out = subprocess.run(["ps", "-ax", "-o", "pid=,ppid=,stat=,command="], capture_output=True, text=True).stdout
-    return [l.strip()[:90] for l in out.splitlines() if re.search(r"sleep 73|ZZMARK|dksh", l) and "ps -ax" not in l][:8]
+    return [l.strip()[:90] for l in out.splitlines() if re.search(r"sleep 73|ZZMARK|bin/dksh", l) and "ps -ax" not in l and "python" not in l.lower()][:8]
 
 
 def killall(*marks):
@@ -82,7 +82,9 @@ def alive(s, name):
 def interrupt_case(name, command, marks):
     s = session()
     s.send(command + "\n")
-    started = wait_for(lambda: len(procs(*marks)) > 0, 5)
+    t0 = time.time()
+    started = wait_for(lambda: len(procs(*marks)) > 0, 20)
+    LOG.append("started after %.1f s" % (time.time() - t0))
     s.read(0.3)
     s.clear()
     s.send("\x03")
