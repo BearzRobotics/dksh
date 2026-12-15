@@ -669,6 +669,188 @@ r = c2.call("attach", {"childPipe": "../../etc/passwd", "token": "x"})
 check("a childPipe that is a path is refused", r and not r["success"] and "name" in r["message"], r)
 c2.close()
 
+# ---- the end: a script blocked in a program or a sleep must still be answered, and nothing is left behind
+def proc_table():
+    table = {}
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % name) as f:
+                rest = f.read().rsplit(")", 1)[1].split()
+        except OSError:
+            continue
+        table[int(name)] = (rest[0], int(rest[1]))  # state, parent
+    return table
+
+
+def descendants(pid):
+    table = proc_table()
+    found = []
+    todo = [pid]
+    while todo:
+        top = todo.pop()
+        for p, (state, parent) in table.items():
+            if parent == top and p not in found:
+                found.append(p)
+                todo.append(p)
+    return found
+
+
+def alive(pids):
+    table = proc_table()
+    return [p for p in pids if p in table and table[p][0] != "Z"]
+
+
+def blocked_session(body):
+    c, path = session('print("start\\n")\n' + body + '\nprint("after\\n")\n')
+    deadline = time.time() + 20
+    while "start" not in c.output("stdout") and time.time() < deadline:
+        m = c.message(1)
+        if m:
+            c.file(m)
+    time.sleep(0.4)
+    kids = descendants(c.proc.pid)
+    return c, kids
+
+
+def ended_by(c, kids, label, limit=6):
+    t0 = time.time()
+    try:
+        c.proc.wait(timeout=limit)
+    except subprocess.TimeoutExpired:
+        check("%s: the adapter ends within %d seconds" % (label, limit), False, None)
+        c.proc.kill()
+        c.proc.wait()
+    check("%s: the adapter ends in time" % label, time.time() - t0 < limit, None)
+    time.sleep(0.3)
+    check("%s: the program and the reader are gone" % label, alive(kids) == [], alive(kids))
+    for p in alive(kids):
+        os.kill(p, 9)
+
+
+for what in ("sleep 300", "sleep(300)", "var s = $(sleep 300)"):
+    for how in ("disconnect", "terminate"):
+        label = "%s then %s" % (what, how)
+        c, kids = blocked_session(what)
+        check("%s: something to wait for runs" % label, len(kids) >= 2 or what == "sleep(300)", kids)
+        t0 = time.time()
+        r = c.call(how, timeout=5)
+        check("%s: it is answered" % label, r is not None and r["success"], r)
+        check("%s: answered quickly" % label, time.time() - t0 < 4, time.time() - t0)
+        if how == "terminate":
+            check("%s: terminated is sent" % label, c.event("terminated", 5) is not None, None)
+        ended_by(c, kids, label)
+        c.proc.stdout.close()
+        c.proc.stderr.close()
+        c.proc.stdin.close() if not c.proc.stdin.closed else None
+
+for how in ("eof", "SIGTERM", "SIGINT"):
+    c, kids = blocked_session("sleep 300")
+    if how == "eof":
+        c.proc.stdin.close()
+    else:
+        os.kill(c.proc.pid, getattr(__import__("signal"), how))
+    ended_by(c, kids, "sleep 300 then " + how)
+
+# pause cannot stop a program: it is answered, says so, and the script stops at its next statement
+c, kids = blocked_session("sleep 2")
+t0 = time.time()
+r = c.call("pause", {"threadId": 1}, timeout=5)
+check("pause in a sleep is answered", r is not None and r["success"] and time.time() - t0 < 1.5, r)
+c.drain(0.5)
+check("pause in a sleep says the script is in a program", "waiting for a program" in c.output("console"), c.output("console"))
+st = c.event("stopped", 10)
+check("pause in a sleep stops after it, with reason pause", st is not None and st["body"]["reason"] == "pause", st)
+r = c.call("disconnect", timeout=5)
+check("disconnect after that is answered", r is not None and r["success"], r)
+ended_by(c, kids, "pause then disconnect")
+
+# ---- the launch: where the script runs
+def raw_launch(client_cwd, launch):
+    c = Client(cwd=client_cwd)
+    c.call("initialize", {"adapterID": "dksh"})
+    seq = c.send("launch", launch)
+    while True:
+        m = c.message(10)
+        if m is None:
+            return c, None, None
+        if m["type"] == "response" and m["request_seq"] == seq:
+            return c, m, seq
+        if m["type"] == "event" and m["event"] == "initialized":
+            c.call("setExceptionBreakpoints", {"filters": []})
+            c.call("configurationDone")
+            return c, c.response(seq), seq
+
+
+where = os.path.realpath(tempfile.mkdtemp())
+elsewhere = os.path.realpath(tempfile.mkdtemp())
+sub = os.path.join(where, "sub")
+os.mkdir(sub)
+with open(os.path.join(sub, "pwd.dksh"), "w") as f:
+    f.write("pwd\n")
+c, r, _ = raw_launch(elsewhere, {"program": os.path.join(sub, "pwd.dksh")})
+c.event("terminated", 20)
+check("no cwd: the script runs in its own folder", c.output("stdout").strip() == sub, c.output("stdout"))
+c.close()
+c, r, _ = raw_launch(elsewhere, {"program": os.path.join(sub, "pwd.dksh"), "cwd": where})
+c.event("terminated", 20)
+check("cwd given: the script runs there", c.output("stdout").strip() == where, c.output("stdout"))
+c.close()
+c, r, _ = raw_launch(where, {"program": "sub/pwd.dksh"})
+c.event("terminated", 20)
+check("a relative program is found from the adapter's folder, and runs in its own", r and r["success"] and c.output("stdout").strip() == sub, (r, c.output("stdout")))
+c.close()
+c, r, _ = raw_launch(elsewhere, {"program": "pwd.dksh", "cwd": sub})
+c.event("terminated", 20)
+check("a relative program is found from cwd", r and r["success"] and c.output("stdout").strip() == sub, (r, c.output("stdout")))
+c.close()
+c, r, _ = raw_launch(elsewhere, {"program": "pwd.dksh"})
+check("a relative program that is not there is refused", r is not None and not r["success"] and "not a file" in r["message"], r)
+c.close()
+
+for label, launch, word in (("args that is a string", {"args": "one two"}, "args"), ("args that is a number", {"args": 3}, "args"),
+                            ("stopOnEntry that is a string", {"stopOnEntry": "yes"}, "stopOnEntry"), ("noDebug that is a number", {"noDebug": 1}, "noDebug"),
+                            ("cwd that is a list", {"cwd": ["x"]}, "cwd")):
+    launch["program"] = os.path.join(sub, "pwd.dksh")
+    c, r, _ = raw_launch(elsewhere, launch)
+    check("%s is refused with its name" % label, r is not None and not r["success"] and word in r["message"], r)
+    c.close()
+
+# ---- stackTrace of a thread that is not there; hover that only looks; names of functions with no name
+HOVER = """\
+var n = 0
+var data = {items: [10, 20]}
+fn bump() {
+    n += 1
+    return n
+}
+var f = fn(x) {
+    return x + 1
+}
+var r = f(1)
+print("n is ${n}\\n")
+"""
+c, path = session(HOVER, breakpoints={"s": [{"line": 8}]})
+st = c.event("stopped", 20)
+r = c.call("stackTrace", {"threadId": 2})
+check("stackTrace of an unknown thread is an error", r and not r["success"] and "thread" in r["message"], r)
+r = c.call("stackTrace", {})
+check("stackTrace without a thread is an error", r and not r["success"], r)
+r = c.call("stackTrace", {"threadId": 1})
+frames = r["body"]["stackFrames"]
+check("a function with no name is called fn, without ()", frames[0]["name"] == "fn", frames)
+for text, ok in (("bump()", False), ("n = 5", False), ("data.items[0]", True), ("n", True), ("data[\"items\"][1 + 0]", True),
+                 ("$(echo hi)", False), ("data[bump()]", False), ("\"a${bump()}\"", False), ("n += 1", False), ("a\nb", False)):
+    r = c.call("evaluate", {"expression": text, "context": "hover", "frameId": 2})
+    check("hover %r %s" % (text, "is shown" if ok else "is refused"), r is not None and r["success"] == ok, r)
+r = c.call("evaluate", {"expression": "n", "context": "hover", "frameId": 2})
+check("hover changed nothing", r and r["success"] and r["body"]["result"] == "0", r)
+r = c.call("evaluate", {"expression": "bump()", "context": "watch", "frameId": 2})
+check("a watch expression may still call", r and r["success"], r)
+c.call("disconnect")
+c.close()
+
 # ---- the option checks
 r = subprocess.run([dksh, "--dap", "script.dksh"], capture_output=True, text=True, timeout=20)
 check("--dap with a script is refused with a reason", r.returncode == 2 and "launch request" in r.stderr, r)

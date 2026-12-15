@@ -143,8 +143,17 @@ the `args` list.
 : Speak the Debug Adapter Protocol on standard input and output, so that an
   editor can set breakpoints, step, and look at the calls and variables of a
   script. It takes no script: the editor's launch request names it, with its
-  arguments, directory and environment. The script's standard input is empty
-  and its output reaches the editor as output events. A `$( )`, a pipeline
+  arguments, directory and environment. The script runs in its own folder
+  unless the request gives `cwd`; `args` must be a list and `stopOnEntry` a
+  boolean, or the launch is refused. The script's standard input is empty
+  (`input()` gives null, `$(cat)` an empty string: use the editor's Run command
+  for a script that reads input) and its output reaches the editor as output
+  events. `disconnect`, `terminate`, the editor closing standard input and
+  SIGTERM, SIGINT or SIGHUP end the script's programs (SIGTERM, then SIGKILL),
+  even while it waits in `sleep` or a program; `pause` there is answered and
+  takes effect at the next statement. Hit-count breakpoints are not supported,
+  and a breakpoint may be shown as verified before its file is loaded; a later
+  `breakpoint` event corrects it. A `$( )`, a pipeline
   step, a `subshell` or a `&` job that reaches a breakpoint or a step gets a
   debug session of its own when the editor can start sessions
   (`supportsStartDebuggingRequest`); the launch setting `"followChildren":

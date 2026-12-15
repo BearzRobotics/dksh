@@ -24,6 +24,11 @@ fn handler(sig: linux.SIG) callconv(.c) void {
     @atomicStore(bool, &alarm, true, .release);
 }
 
+/// Set by whoever wants attention at the next place a wait is cut short (the debug adapter, when the editor
+/// sends a request while the script waits for a program), and what to do then.
+pub var poked: bool = false;
+pub var on_poke: ?*const fn () void = null;
+
 /// A `time.timeout` limit is running.
 pub fn active() bool {
     return depth > 0;
@@ -179,9 +184,18 @@ pub fn pop(id: u32) bool {
     return expired;
 }
 
+/// Do what `on_poke` was set to, once, if `poked` was set.
+pub fn answerPoke() void {
+    if (@atomicLoad(bool, &poked, .acquire)) {
+        @atomicStore(bool, &poked, false, .release);
+        if (on_poke) |f| f();
+    }
+}
+
 /// Act on a timer signal: mark the limits that ran out and stop their
 /// children; send SIGKILL to the ones that ignored SIGTERM.
 pub fn service() void {
+    answerPoke();
     if (!fired()) return;
     @atomicStore(bool, &alarm, false, .release);
     const t = now();
