@@ -465,6 +465,45 @@ missing: not there
 The types are `"file"`, `"dir"`, `"link"`, `"blockDevice"`, `"charDevice"`,
 `"pipe"` and `"socket"`.
 
+#### Make, copy, move, remove and list files
+
+Five functions do the daily file jobs and give you values instead of text to
+parse. Their errors can be caught like any other. The program is still the
+right tool for a whole tree (`cp -r`, `rm -r`).
+
+```dksh run
+file.mkdir("site/css")                      # like mkdir -p; fine if it is there
+file.write("site/index.html", "<p>hi</p>\n")
+file.copy("site/index.html", "site/backup.html")
+file.move("site/backup.html", "site/css")   # into a directory, keeping the name
+for (name in file.list("site")) {
+	print("${name}\n")
+}
+print("${file.list("site/css")}\n")
+file.remove("site/css/backup.html")
+file.remove("site/css")                     # an empty directory may go
+print("${file.list("site")}\n")
+
+try {
+	file.remove("site")                     # not empty: refused
+} catch (e) {
+	print("refused: ${e.message}\n")
+}
+```
+
+```output
+css
+index.html
+["backup.html"]
+["index.html"]
+refused: file.remove: cannot remove site: Directory not empty
+```
+
+`file.list` gives sorted names (hidden ones too), never `.` or `..`.
+`file.copy` and `file.move` replace a file already at the new name, so check
+with `exists` first when that would hurt. Nothing here ever walks into a
+directory: that is what stops a typo from deleting a tree.
+
 ### Run a command and use its output
 
 `$(command)` gives what the command printed, without the last newline.
