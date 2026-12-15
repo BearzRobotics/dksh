@@ -55,7 +55,7 @@ fn load() {
 	}
 }
 
-fn word(p, n) { return bytes.unpack("<Q", ffi.read(p, 8))[0] }
+fn word(p, n) { return bytes.u64(ffi.read(p, 8), 0) }
 
 fn failed(what, rc) {
 	error("journal: ${what} failed (error ${-rc})")

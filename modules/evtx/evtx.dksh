@@ -16,9 +16,9 @@ const MAX_EVENTS = 1000000
 const FIXED = ["", "", "", "1", "1", "2", "2", "4", "4", "8", "8", "4", "8", "4", "", "16", "", "8", "16", "", "4", "8"]
 const LEVELS = ["LogAlways", "Critical", "Error", "Warning", "Information", "Verbose"]
 
-fn u8(c, p) { return bytes.unpack("<B", c, p)[0] }
-fn u16(c, p) { return bytes.unpack("<H", c, p)[0] }
-fn u32(c, p) { return bytes.unpack("<I", c, p)[0] }
+fn u8(c, p) { return bytes.u8(c, p) }
+fn u16(c, p) { return bytes.u16(c, p) }
+fn u32(c, p) { return bytes.u32(c, p) }
 fn i64(c, p) { return bytes.unpack("<q", c, p)[0] }
 
 fn bad(h, why) { error("evtx: ${h.path}: ${why}") }
@@ -42,7 +42,7 @@ fn sidText(b) {
 	if (bytes.len(b) < 8 + count * 4) { return null }
 	var auth = bytes.unpack(">Q", bytes.fromHex("0000") + bytes.slice(b, 2, 6))[0]
 	var out = "S-${bytes.get(b, 0)}-${auth}"
-	for (i in 0..count) { out += "-" + str(bytes.unpack("<I", b, 8 + i * 4)[0]) }
+	for (i in 0..count) { out += "-" + str(bytes.u32(b, 8 + i * 4)) }
 	return out
 }
 
@@ -73,26 +73,26 @@ fn decodeValue(c, at, size, kind) {
 	if (base == 1) { return text.trimEnd(wide(s), "\u{0}") }
 	if (base == 2) { return text.trimEnd(s, "\u{0}") }
 	if (base == 3) { return bytes.unpack("<b", s)[0] }
-	if (base == 4) { return bytes.unpack("<B", s)[0] }
+	if (base == 4) { return bytes.u8(s, 0) }
 	if (base == 5) { return bytes.unpack("<h", s)[0] }
-	if (base == 6) { return bytes.unpack("<H", s)[0] }
+	if (base == 6) { return bytes.u16(s, 0) }
 	if (base == 7) { return bytes.unpack("<i", s)[0] }
-	if (base == 8) { return bytes.unpack("<I", s)[0] }
+	if (base == 8) { return bytes.u32(s, 0) }
 	if (base == 9) { return bytes.unpack("<q", s)[0] }
 	if (base == 10) { return size == 8 ? bytes.unpack("<q", s)[0] : null }
 	if (base == 11) { return bytes.unpack("<f", s)[0] }
 	if (base == 12) { return bytes.unpack("<d", s)[0] }
-	if (base == 13) { return bytes.unpack("<I", s)[0] != 0 }
+	if (base == 13) { return bytes.u32(s, 0) != 0 }
 	if (base == 14) { return hex(s) }
 	if (base == 15) { return guidText(s, 0) }
-	if (base == 16) { return size == 4 ? bytes.unpack("<I", s)[0] : bytes.unpack("<q", s)[0] }
+	if (base == 16) { return size == 4 ? bytes.u32(s, 0) : bytes.unpack("<q", s)[0] }
 	if (base == 17) { return filetime(bytes.unpack("<q", s)[0]) }
 	if (base == 18) {
 		var t = bytes.unpack("<8H", s)
 		return "${t[0]}-${two(t[1])}-${two(t[3])}T${two(t[4])}:${two(t[5])}:${two(t[6])}.${t[7]}"
 	}
 	if (base == 19) { return sidText(s) }
-	if (base == 20) { return "0x" + hex(bytes.pack(">I", [bytes.unpack("<I", s)[0]])) }
+	if (base == 20) { return "0x" + hex(bytes.pack(">I", [bytes.u32(s, 0)])) }
 	if (base == 21) { return "0x" + hex(s) }
 	return hex(s)
 }
@@ -316,7 +316,7 @@ pub fn open(filename) {
 	var data = file.read(filename)
 	if (bytes.len(data) < 4096 || bytes.slice(data, 0, 7) != "ElfFile") { error("evtx.open: ${filename} is not an event log (no ElfFile header)") }
 	var head = bytes.unpack("<QQQIHHHH", data, 8)
-	var h = {path: filename, data: data, nextRecord: head[2], minor: head[4], major: head[5], chunks: head[7], flags: bytes.unpack("<I", data, 120)[0], index: null, templates: {}, names: {}}
+	var h = {path: filename, data: data, nextRecord: head[2], minor: head[4], major: head[5], chunks: head[7], flags: bytes.u32(data, 120), index: null, templates: {}, names: {}}
 	return h
 }
 
@@ -330,7 +330,7 @@ fn index(h) {
 	while (4096 + chunk * CHUNK + 512 <= total && chunk < 100000) {
 		var base = 4096 + chunk * CHUNK
 		if (bytes.slice(h.data, base, 8) == "ElfChnk" + bytes.fromHex("00")) {
-			var free = bytes.unpack("<I", h.data, base + 48)[0]
+			var free = bytes.u32(h.data, base + 48)
 			var pos = 512
 			while (pos + 24 <= CHUNK && pos < free && base + pos + 24 <= total) {
 				if (bytes.slice(h.data, base + pos, 4) != bytes.fromHex("2a2a0000")) { break }

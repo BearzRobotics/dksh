@@ -84,9 +84,9 @@ pub fn filesystem(dev, offset = 0) {
 	if (bytes.slice(b, 32, 4) == "NXSB") { return "apfs" }
 	if (bytes.slice(b, 512, 8) == "LABELONE") { return "lvm2" }
 	if (bytes.len(b) >= 4096 && bytes.slice(b, 4086, 10) == "SWAPSPACE2") { return "swap" }
-	if (bytes.len(b) >= 1082 && bytes.unpack("<H", b, 1080)[0] == 61267) {
-		var compat = bytes.unpack("<I", b, 1024 + 92)[0]
-		var incompat = bytes.unpack("<I", b, 1024 + 96)[0]
+	if (bytes.len(b) >= 1082 && bytes.u16(b, 1080) == 61267) {
+		var compat = bytes.u32(b, 1024 + 92)
+		var incompat = bytes.u32(b, 1024 + 96)
 		if ((incompat & 64) != 0 || (incompat & 512) != 0) { return "ext4" }
 		return (compat & 4) != 0 ? "ext3" : "ext2"
 	}
@@ -101,18 +101,18 @@ fn fsSize(dev, offset, name) {
 	var n = null
 	if (name == "ntfs") {
 		# the sectors the boot sector counts, and one more: the backup boot sector after them
-		n = (bytes.unpack("<q", b, 40)[0] + 1) * bytes.unpack("<H", b, 11)[0]
+		n = (bytes.unpack("<q", b, 40)[0] + 1) * bytes.u16(b, 11)
 	} else if (name == "fat12" || name == "fat16" || name == "fat32") {
-		var total = bytes.unpack("<H", b, 19)[0]
-		if (total == 0) { total = bytes.unpack("<I", b, 32)[0] }
-		n = total * bytes.unpack("<H", b, 11)[0]
+		var total = bytes.u16(b, 19)
+		if (total == 0) { total = bytes.u32(b, 32) }
+		n = total * bytes.u16(b, 11)
 	} else if (name == "exfat") {
-		var shift = bytes.unpack("<B", b, 108)[0]
+		var shift = bytes.u8(b, 108)
 		if (shift >= 9 && shift <= 12) { n = bytes.unpack("<q", b, 72)[0] * (1 << shift) }
 	} else if (name == "ext2" || name == "ext3" || name == "ext4") {
-		var blocks = bytes.unpack("<I", b, 1028)[0]
-		if ((bytes.unpack("<I", b, 1120)[0] & 128) != 0) { blocks += bytes.unpack("<I", b, 1360)[0] * 4294967296 }
-		var shift = bytes.unpack("<I", b, 1048)[0]
+		var blocks = bytes.u32(b, 1028)
+		if ((bytes.u32(b, 1120) & 128) != 0) { blocks += bytes.u32(b, 1360) * 4294967296 }
+		var shift = bytes.u32(b, 1048)
 		if (shift <= 6) { n = blocks * (1024 << shift) }
 	} else if (name == "btrfs") {
 		n = bytes.unpack("<q", file.readAt(dev, offset + 65536 + 112, 8))[0]
@@ -166,7 +166,7 @@ fn mbrPartitions(dev, first, sector) {
 		var k = 4
 		for (round in 0..MAX_LOGICAL) {
 			var ebr = file.readAt(dev, at * sector, 512)
-			if (bytes.len(ebr) < 512 || bytes.unpack("<H", ebr, 510)[0] != 43605) { break }
+			if (bytes.len(ebr) < 512 || bytes.u16(ebr, 510) != 43605) { break }
 			var l = bytes.unpack("<B3xB3xII", ebr, 446)
 			var link = bytes.unpack("<B3xB3xII", ebr, 462)
 			var ltype = byteHex(l[1])
@@ -190,17 +190,17 @@ fn le32hex(n) { return bytes.hex(bytes.pack(">I", [n])) }
 fn headerOk(dev, lba, sector) {
 	var h = file.readAt(dev, lba * sector, 512)
 	if (bytes.len(h) < 92 || bytes.slice(h, 0, 8) != "EFI PART") { return false }
-	var hs = bytes.unpack("<I", h, 12)[0]
+	var hs = bytes.u32(h, 12)
 	if (hs < 92 || hs > 512) { return false }
 	var zeroed = bytes.slice(h, 0, 16) + bytes.fromHex("00000000") + bytes.slice(h, 20, hs - 20)
-	return crcHex(zeroed) == le32hex(bytes.unpack("<I", h, 16)[0])
+	return crcHex(zeroed) == le32hex(bytes.u32(h, 16))
 }
 
 fn gptPartitions(dev, sector) {
 	var h = file.readAt(dev, sector, 92)
-	var meta = bytes.unpack("<Q", h, 72)[0]
-	var count = bytes.unpack("<I", h, 80)[0]
-	var size = bytes.unpack("<I", h, 84)[0]
+	var meta = bytes.u64(h, 72)
+	var count = bytes.u32(h, 80)
+	var size = bytes.u32(h, 84)
 	if (count > MAX_ENTRIES || size < 128 || size > 1024 || size % 8 != 0) { error("disk.partitions: ${dev}: the GPT header gives ${count} entries of ${size} bytes, which is not a partition table") }
 	var entries = file.readAt(dev, meta * sector, count * size)
 	var out = []
@@ -218,7 +218,7 @@ fn gptPartitions(dev, sector) {
 	var info = {
 		backup_lba: lim[0], first_usable: lim[1], last_usable: lim[2],
 		header_ok: headerOk(dev, 1, sector),
-		table_ok: crcHex(entries) == le32hex(bytes.unpack("<I", h, 88)[0]),
+		table_ok: crcHex(entries) == le32hex(bytes.u32(h, 88)),
 		backup_ok: lim[0] > 1 && headerOk(dev, lim[0], sector)
 	}
 	return {id: guid(h, 56), partitions: out, gpt: info}
@@ -236,7 +236,7 @@ pub fn partitions(dev) {
 		error("disk.partitions: cannot read ${dev}: ${e.message} (reading a device needs root, or membership of the group that owns it, usually disk)")
 	}
 	var total = diskSize(dev)
-	if (bytes.len(first) < 512 || bytes.unpack("<H", first, 510)[0] != 43605) {
+	if (bytes.len(first) < 512 || bytes.u16(first, 510) != 43605) {
 		# a GPT without the protective MBR is not a disk anyone made on purpose, but it can be looked at
 		if (file.readAt(dev, 512, 8) != "EFI PART" && file.readAt(dev, 4096, 8) != "EFI PART") {
 			return {scheme: "none", sector: 512, disk_guid: null, size: total, gpt: null, partitions: []}

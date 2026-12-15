@@ -16,8 +16,8 @@ const MAX_SUBKEYS = 1000000
 const MAX_VALUES = 100000
 const MAX_DATA = 134217728
 
-fn u32(h, at) { return bytes.unpack("<I", h.data, at)[0] }
-fn u16(h, at) { return bytes.unpack("<H", h.data, at)[0] }
+fn u32(h, at) { return bytes.u32(h.data, at) }
+fn u16(h, at) { return bytes.u16(h.data, at) }
 
 fn bad(h, why) { error("registry: ${h.path}: ${why}") }
 
@@ -161,7 +161,7 @@ pub fn logs(hivePath) {
 			list.push(items, {sequence: e.sequence, pages: e.pages, size: e.size})
 			bySeq[str(e.sequence)] = true
 		}
-		list.push(out.logs, {file: f, size: bytes.len(raw), format: format, sequence1: bytes.unpack("<I", raw, 4)[0] orelse 0, entries: items})
+		list.push(out.logs, {file: f, size: bytes.len(raw), format: format, sequence1: bytes.u32(raw, 4) orelse 0, entries: items})
 	}
 	var next = s[1]
 	while (str(next) in bySeq && len(out.replay) < 100000) {
@@ -179,7 +179,7 @@ fn recover(hivePath, data) {
 	var want = s[1]
 	var pages = {}
 	var last = null
-	var bins = bytes.unpack("<I", data, 40)[0]
+	var bins = bytes.u32(data, 40)
 	var found = {}
 	for (f in logFiles(hivePath)) {
 		var raw = file.read(f)
@@ -263,7 +263,7 @@ pub fn open(filename, options = {}) {
 		}
 	}
 	var h = {path: filename, data: data, root: 0, seen: 0, known: {}, recovery: recovery, write: options.write == true, changed: false}
-	h.root = bytes.unpack("<I", data, 36)[0]
+	h.root = bytes.u32(data, 36)
 	var at = cell(h, h.root, "the root key")
 	if (bytes.slice(data, at + 4, 2) != "nk") { bad(h, "the root cell is not a key") }
 	return h
@@ -300,7 +300,7 @@ fn node(h, offset) {
 	return {
 		offset: offset,
 		name: (flags & 32) != 0 ? latin1(raw) : wide(raw),
-		written: filetime(bytes.unpack("<Q", h.data, d + 4)[0]),
+		written: filetime(bytes.u64(h.data, d + 4)),
 		subkeys: u32(h, d + 20),
 		subkeyList: u32(h, d + 28),
 		values: u32(h, d + 36),
@@ -373,8 +373,8 @@ fn decode(type, raw) {
 		for (x in items) { if (x != "") { list.push(out, x) } }
 		return out
 	}
-	if (type == 4 && bytes.len(raw) >= 4) { return bytes.unpack("<I", raw)[0] }
-	if (type == 5 && bytes.len(raw) >= 4) { return bytes.unpack(">I", raw)[0] }
+	if (type == 4 && bytes.len(raw) >= 4) { return bytes.u32(raw, 0) }
+	if (type == 5 && bytes.len(raw) >= 4) { return bytes.u32(raw, 0, {big: true}) }
 	if (type == 11 && bytes.len(raw) >= 8) { return bytes.unpack("<q", raw)[0] }
 	return raw
 }
@@ -488,7 +488,7 @@ pub fn save(h, to, options = {}) {
 	if (to == h.path && options.inPlace != true) { error("registry.save: ${to} is the hive that was read; give another file, or {inPlace: true} to replace it") }
 	var s = bytes.unpack("<II", h.data, 4)
 	var seq = math.max(s[0], s[1]) + 1
-	var out = newHeader(bytes.slice(h.data, 0, 4096), seq, bytes.unpack("<I", h.data, 40)[0]) + bytes.slice(h.data, 4096, bytes.len(h.data) - 4096)
+	var out = newHeader(bytes.slice(h.data, 0, 4096), seq, bytes.u32(h.data, 40)) + bytes.slice(h.data, 4096, bytes.len(h.data) - 4096)
 	var stale = []
 	if (to == h.path) {
 		var temp = to + ".dksh-new"
@@ -667,10 +667,10 @@ pub fn accounts(h) {
 		if (v == null || f == null || bytes.len(v) < 204 || bytes.len(f) < 60) { continue }
 		var user = vText(v, 1)
 		var full = vText(v, 2)
-		var flags = bytes.unpack("<H", f, 56)[0]
+		var flags = bytes.u16(f, 56)
 		var pwlen = bytes.unpack("<II", v, 13 * 12)[1]
 		list.push(out, {name: user, rid: int("0x" + n), enabled: (flags & 1) == 0, has_password: pwlen > 4 && (flags & 4) == 0, full_name: full == "" ? null : full,
-			last_logon: filetime(bytes.unpack("<q", f, 8)[0]), password_set: filetime(bytes.unpack("<q", f, 24)[0]), logons: bytes.unpack("<H", f, 66)[0]})
+			last_logon: filetime(bytes.unpack("<q", f, 8)[0]), password_set: filetime(bytes.unpack("<q", f, 24)[0]), logons: bytes.u16(f, 66)})
 	}
 	return out
 }
