@@ -2,6 +2,7 @@
 
 ## 0.16.0 (in progress)
 
+- Tables of `ls` (and `dir`, `vdir`) follow `LS_COLORS`: an executable is green, a folder, link, socket, pipe or device has the color the variable gives it, and `*.ext` patterns color a file by its name, in the order `ls` uses. Without `LS_COLORS` only folders and links are colored, as before. Only SGR parameters are taken from it.
 - Objects, instances of classes and structs alike, keep their fields as a name list the class makes once and every object shares, plus one array of values per object, instead of a hash map each. Nothing in the language changes; making an object and reading or setting a field is cheaper (an object-heavy loop of 300,000 rounds: 0.19 s against 0.25 s).
 
 ## 0.15.0
