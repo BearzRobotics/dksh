@@ -15,6 +15,21 @@ dksh printed. Examples that cannot be run unattended say so in their source;
 If you know Python and not bash: dksh scripts read like C or JavaScript, and
 the shell part is the same as everywhere. Comments start with `#`, not `//`.
 
+## How to read this guide
+
+You do not read it in order.
+
+1. Read [The shape of a script](#the-shape-of-a-script) once. It is one complete
+   script, run, with every part explained.
+2. Then use [Common tasks](#common-tasks) as a cookbook: each entry answers one
+   "how do I...?" with a short example and its output, and stands alone. From a
+   shell, `help search WORD` finds the entry for a word.
+3. When a script misbehaves, read [Failure](#failure-what-stops-a-script) and
+   [Patterns and mistakes](#patterns-and-mistakes). They list the messages dksh
+   prints and what to change.
+4. The other chapters (modules, producers, data formats, jobs, tests, speed)
+   you read when the script needs them.
+
 ## Contents
 
 1. [The shape of a script](#the-shape-of-a-script)

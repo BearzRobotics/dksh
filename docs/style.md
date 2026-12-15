@@ -4,6 +4,11 @@ dksh is a language in the C and Zig family, and its code looks like theirs.
 `dksh fmt` writes that layout for you, so nobody has to argue about it or fix it
 by hand. This page is the style, then the tool.
 
+**In short:** run `dksh fmt script.dksh` and the file is laid out the dksh way.
+It changes spacing and indentation only, never your commands, strings,
+comments or line breaks, and it refuses to write a file whose meaning would
+change. To try it without changing anything: `dksh fmt --diff script.dksh`.
+
 ## What it changes, and what it never touches
 
 `dksh fmt` changes **layout**: indentation (a tab per level), the space between the parts of an

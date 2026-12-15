@@ -1,5 +1,10 @@
 # Design: one way to do it
 
+**In short:** for each simple job there is one form that the documentation
+teaches. A second form exists only when it does a different job, or when it is
+labeled a migration aid for people coming from bash. If you only want to know
+which form to use, go to [Which one do I use](#which-one-do-i-use).
+
 dksh is meant to be learned from a page or two of examples, by people who may
 know little bash. A language where every simple task has several spellings
 cannot be learned that way: the learner has to read other people's scripts
