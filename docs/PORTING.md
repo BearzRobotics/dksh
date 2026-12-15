@@ -1,16 +1,18 @@
 # Platforms and porting
 
-dksh is built and tested on **Linux** (x86_64 and aarch64). A port to the BSD family and macOS
-is under way (branch `bsd-port`); this page says what is done and where the work is. Windows is
-a different kind of system (no process groups, no `fork`) and is not a target.
+dksh is built and tested on **Linux** (x86_64 and aarch64), **FreeBSD**, **NetBSD**, **OpenBSD** and
+**macOS**. The BSD and macOS port has been part of dksh since 0.12.0 (see `CHANGELOG.md`); this page says
+what differs on each system and what is still missing. Windows is a different kind of system (no process
+groups, no `fork`) and is not a target.
 
 | System | Builds | Runs the golden tests | Notes |
 |---|---|---|---|
 | Linux, no libc (the default) | yes | yes | one static binary, raw system calls |
 | Linux with glibc (`-Dlibc=true`) | yes | yes | for the prebuilt glibc binary |
 | FreeBSD 15 (x86_64) | yes | yes, in a virtual machine | links the system libc; tests of GNU programs and Linux facts are skipped |
-| NetBSD, OpenBSD | yes | not yet run | |
-| macOS (arm64, x86_64) | yes | in CI only (`.github/workflows/ci.yml`) | Apple allows macOS only on Apple hardware |
+| NetBSD 11 | yes | yes, in a virtual machine | links the system libc |
+| OpenBSD 8 | yes | yes, in a virtual machine | links the system libc |
+| macOS 15 (arm64 and Intel) | yes | yes, in CI (`.github/workflows/ci.yml`) | Apple allows macOS only on Apple hardware; the `dksh-ffi` helper is not built there yet |
 | DragonFly, illumos | no | | Zig cannot provide a libc for them |
 | Redox | no | | blocked: Zig has no Redox target (`-target x86_64-redox` is `UnknownOperatingSystem`), and no stable libc ABI to build against |
 
@@ -29,7 +31,8 @@ What a script can ask: `sys.platform()` says what this dksh was built for (`os`,
    function that needs another kind of fact says so in its error and does not
    guess.
 3. **A feature that cannot work elsewhere fails with a clear message**, not a
-   crash: the debugger and `--postmortem` (they use `ptrace`) are the main case.
+   crash. The debugger does not use `ptrace` and works on every system; what differs is listed under
+   "What differs between the systems".
 
 ### Redox
 
@@ -68,8 +71,7 @@ change its names.
 fields as on other systems where they make sense (`path` is the scheme path, such as `/scheme/tcp`) and `null` where they
 do not (sizes, for a scheme that has none). One function answers "what is mounted"; no `sys.schemes()`.
 
-Not available on Redox, and failing with a clear message: the debugger and `--postmortem` that use `ptrace` (its
-`/scheme/proc/PID/trace` exists but is not the same interface), `memfd`, and anything that needs `/proc/PID/cmdline`
+Not available on Redox, and failing with a clear message: `memfd`, and anything that needs `/proc/PID/cmdline`
 or `environ` (there is none).
 
 ## How the port is built
@@ -184,8 +186,8 @@ property lists (plists) under `/Library/Preferences` and `/Library/LaunchDaemons
 | Disks | `diskutil list -plist`, `diskutil info -plist` | plist | gap |
 
 Two tools turn plists into something dksh reads: `plutil -convert json -o - FILE` and `defaults export DOMAIN -` (a
-plist on standard output). A plist reader of its own (XML and binary) is on the backlog; until then, dksh can
-run `plutil` and read the JSON: `plutil -convert json -o - /Library/LaunchDaemons/x.plist |> from("json")`.
+plist on standard output). dksh also reads plists itself: `plist.load(path)` and `plist.parse(text)` (XML and binary, read only). Without
+them, `plutil -convert json -o - /Library/LaunchDaemons/x.plist |> from("json")` works too.
 
 Sources: [config locations](https://cloudstreet-dev.github.io/macOS-and-Unix/appendices/config-locations.html),
 [the `/etc` directory](https://www.oreilly.com/library/view/mac-os-x/0596003560/apas01s01.html),
@@ -193,31 +195,24 @@ Sources: [config locations](https://cloudstreet-dev.github.io/macOS-and-Unix/app
 
 ## What a port touches
 
-| File | What is Linux-specific |
-|---|---|
-| `src/sys.zig` | the thin wrappers over system calls: `fork`, `execve`, `pipe`, `dup2`, `wait`, signals, `uname`, file status |
-| `src/jobs.zig`, `src/exec.zig`, `src/signals.zig` | process groups, terminal ownership, `waitpid` flags, signal numbers, `/proc` for job state |
-| `src/term.zig`, `src/editor.zig` | `termios` and window-size ioctls (the request numbers and structure layouts differ) |
-| `src/gc.zig` | `mmap` reservation and the machine-stack and register roots (per architecture) |
-| `src/sysinfo.zig` | `/proc`, `/sys`, `/etc/os-release` |
-| `src/debug.zig`, `src/dap.zig` | `ptrace` and the register layout |
-| `src/prompt.zig`, `src/argcomplete.zig` | a few `/proc` and `/etc/passwd` reads |
-
-There are about 350 direct uses of `std.os.linux` in these files. The work is to
-put them behind one platform module per operating system, with the call numbers
-and structure layouts of that system.
+The Linux-specific code is behind two files. `src/os.zig` chooses between `std.os.linux` and
+`src/bsd.zig`; `src/sys.zig` wraps the system calls (`fork`, `execve`, `pipe`, `wait`, signals, file
+status). Terminal ioctls (`termios`, window size) are in `src/term.zig` and `src/editor.zig`, process
+groups and job state in `src/jobs.zig`, `src/exec.zig` and `src/signals.zig`, the garbage collector's
+stack and register roots (per architecture) in `src/gc.zig`, and the facts of `/proc`, `/sys` and
+`/etc/os-release` in `src/sysinfo.zig`. A new system adds its names to `bsd.zig` (or a module like it)
+and a branch in `sysinfo.zig`.
 
 ## The libc question
 
 dksh links no C library (SPEC 4.2), so one static binary runs on any Linux. The
 other systems differ:
 
-- **FreeBSD, OpenBSD, NetBSD:** system calls are reachable without libc on some,
-  not on all. A port may need a `-Dlibc` build option that links the system
-  libc. That is acceptable for a port: the no-libc rule is a promise about the
-  Linux binary, not a reason to leave other systems out.
+- **FreeBSD, OpenBSD, NetBSD:** the builds link the system's C library; only
+  the Linux binary is static with no libc. The no-libc rule is a promise about
+  the Linux binary, not a reason to leave other systems out.
 - **macOS:** Apple does not support programs that make system calls directly, so
-  a port must link `libSystem`. `ptrace` is restricted there.
+  the build links `libSystem`. `ptrace` is restricted there.
 - **FreeBSD's Linux compatibility layer** may run the Linux binary unchanged.
   That is untested; job control and the debugger are the likely failures.
 
