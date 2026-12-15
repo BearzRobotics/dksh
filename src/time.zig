@@ -356,6 +356,33 @@ pub fn localCivil(ts: i64, tz_env: ?[]const u8) Civil {
     return civilFromTimestamp(ts, o.off, o.abbr);
 }
 
+/// Whether `tz` names a zone: a file of the zoneinfo database (or a path), or a POSIX rule such as EST5EDT.
+pub fn zoneKnown(tz_in: []const u8) bool {
+    var tz = tz_in;
+    if (tz.len > 0 and tz[0] == ':') tz = tz[1..];
+    if (tz.len == 0) return false;
+    if (std.mem.eql(u8, tz, "UTC") or std.mem.eql(u8, tz, "UTC0")) return true;
+    const path = if (tz[0] == '/') tz else mem.print("/usr/share/zoneinfo/{s}", .{tz});
+    if (sys.readFile(mem.gpa, path)) |data| {
+        if (parseTzif(data) != null) return true;
+    } else |_| {}
+    return parsePosix(tz) != null;
+}
+
+/// What `useZone` replaced, for `restoreZone`.
+pub const Saved = struct { cache: ?Local };
+
+/// Make `tz` (a value like TZ) the local zone until `restoreZone`: the way to see one moment in another zone.
+pub fn useZone(tz: []const u8) Saved {
+    const saved: Saved = .{ .cache = local_cache };
+    local_cache = loadLocal(tz);
+    return saved;
+}
+
+pub fn restoreZone(saved: Saved) void {
+    local_cache = saved.cache;
+}
+
 /// Forget the cached zone (after TZ changes).
 pub fn resetZone() void {
     local_cache = null;

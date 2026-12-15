@@ -32,39 +32,10 @@ fn cell(h, offset, what) {
 }
 
 # Windows-1252 enough: a byte over 127 is the character of that code point.
-fn latin1(s) {
-	if (text.isAscii(s)) { return s }
-	var out = ""
-	for (b in bytes.toInts(s)) { out += text.chr(b) }
-	return out
-}
+fn latin1(s) { return text.decode(s, "latin1") }
 
-# UTF-16 little-endian bytes as text.
-fn wide(s) {
-	var count = bytes.len(s) - bytes.len(s) % 2
-	if (count == 0) { return "" }
-	var u = bytes.unpack("<${count / 2}H", s)
-	var out = ""
-	var i = 0
-	while (i < len(u)) {
-		var c = u[i]
-		if (c >= 55296 && c < 56320 && i + 1 < len(u) && u[i + 1] >= 56320 && u[i + 1] < 57344) {
-			c = 65536 + (c - 55296) * 1024 + (u[i + 1] - 56320)
-			i += 1
-		} else if (c >= 55296 && c < 57344) {
-			c = 65533
-		}
-		out += text.chr(c)
-		i += 1
-	}
-	return out
-}
-
-fn stripZeros(s) {
-	var n = len(s)
-	while (n > 0 && text.slice(s, n - 1, n) == "\u{0}") { n -= 1 }
-	return text.slice(s, 0, n)
-}
+# UTF-16 little-endian bytes as text (a half code unit at the end is left off).
+fn wide(s) { return text.decode(bytes.slice(s, 0, bytes.len(s) - bytes.len(s) % 2), "utf-16le") }
 
 fn filetime(t) {
 	if (t <= 0) { return null }
@@ -394,7 +365,7 @@ fn dataBytes(h, size, field) {
 }
 
 fn decode(type, raw) {
-	if (type == 1 || type == 2 || type == 6) { return stripZeros(wide(raw)) }
+	if (type == 1 || type == 2 || type == 6) { return text.trimEnd(wide(raw), "\u{0}") }
 	if (type == 7) {
 		var s = wide(raw)
 		var items = text.split(s, "\u{0}")
@@ -440,25 +411,7 @@ fn valuesOf(h, n) {
 
 # ---- writing: only what can be done in place, and only into a new file unless you say otherwise
 
-fn units(s) {
-	var out = []
-	for (ch in text.chars(s)) {
-		var c = text.ord(ch)
-		if (c >= 65536) {
-			list.push(out, 55296 + (c - 65536) / 1024)
-			list.push(out, 56320 + (c - 65536) % 1024)
-		} else {
-			list.push(out, c)
-		}
-	}
-	return out
-}
-
-fn utf16(s) {
-	var u = units(s)
-	if (len(u) == 0) { return "" }
-	return bytes.pack("<${len(u)}H", u)
-}
+fn utf16(s) { return text.encode(s, "utf-16le") }
 
 # The bytes a value of this registry type is stored as.
 fn encode(kind, value) {

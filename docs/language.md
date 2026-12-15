@@ -2569,6 +2569,8 @@ while (true) {
 | `map(arr, fn)` | new array of `fn(x)` for each element; on a sequence, a lazy sequence |
 | `where(arr, fn)` | elements for which `fn(x)` is `true`; on a sequence, a lazy sequence |
 | `list.collect(v)` | all items of a sequence as an array (a copy, for an array) |
+| `list.repeat(v, n)` | a list of `n` copies of `v`; an array or map is copied for each place, so they are not shared |
+| `list.range(start, end, step = 1)` | the ints from `start` up to, not including, `end` (a negative `step` counts down); `for (i in 0..n)` counts without making the list |
 
 ### C libraries: `ffi`
 
@@ -2602,18 +2604,23 @@ print("${pow(2, 10)}\n")
 |---|---|
 | `text.chars(s)` | array of the characters |
 | `text.width(s)` | columns the string takes on a terminal |
-| `bytes.len(s)`, `bytes.slice(s, start, length)` | like `len` and a slice, counting bytes |
+| `bytes.len(s)`, `bytes.slice(s, start, length = the rest)` | like `len` and a slice, counting bytes |
 | `bytes.get`, `bytes.toInts`, `bytes.fromInts`, `bytes.hex`, `bytes.fromHex`, `bytes.pack`, `bytes.unpack` | bytes to and from numbers, hex text and fixed layouts |
-| `text.split(s, sep)` | array of pieces; `sep = ""` splits into characters |
+| `text.split(s, sep, limit)` | array of pieces; `sep = ""` splits into characters; without `sep`, at runs of white space with no empty pieces; `limit` is the most pieces, the last holding the rest |
+| `text.cut(s, sep)` | `[before, after]` at the first `sep`, or `null` |
 | `text.join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
-| `text.trim(s)` | strip leading and trailing whitespace |
+| `text.trim(s, chars)`, `text.trimStart(s, chars)`, `text.trimEnd(s, chars)` | strip white space, or the characters in `chars`, at both ends or at one |
+| `text.trimPrefix(s, p)`, `text.trimSuffix(s, p)` | remove `p` from the start or the end when it is there |
+| `text.fit(s, columns, {align, ellipsis, fill})` | exactly `columns` terminal columns: cut (with the ellipsis) or padded; `align` is `left`, `right` or `center` |
+| `text.encode(s, encoding)`, `text.decode(bytes, encoding)` | `utf-8`, `utf-16le`, `utf-16be` and `latin1`; what cannot be read becomes U+FFFD |
+| `text.regexEscape(s)` | `s` for use inside a pattern: its syntax characters escaped |
 | `text.slice(s, start, length)` | part of a string, counted in characters (it also works on a list, but `a[1..3]` is the way for both); a negative `start` counts from the end, and what lies outside is left out |
 | `text.repeat(s, n)` | the string `n` times (there is no `*` for strings) |
 | `text.dos2unix(s)`, `text.unix2dos(s)` | line ends CR LF to LF, and LF to CR LF, as the commands of those names do (a CR alone stays; an LF that follows a CR is not doubled) |
 | `text.ord(s)`, `text.chr(n)` | the code point of a one-character string, and the character of a code point |
 | `bytes.formatSize(n, {si})` | `1536` as `1.5 KiB` (`1.5 kB` with `si: true`) |
 | `text.startsWith(s, p)`, `text.endsWith(s, p)` | tests; `sub in s` asks whether `s` holds `sub` |
-| `text.replace(s, old, new)` | replace every occurrence (`old` must not be empty) |
+| `text.replace(s, old, new, count)` | replace every occurrence, or the first `count` (`old` must not be empty) |
 | `text.upper(s)`, `text.lower(s)` | case conversion by the Unicode simple mappings; `{lang: "tr"}` for Turkish |
 | `text.shellQuote(s)` | `s` as one word that `sh` and dksh both read back unchanged |
 | `text.toAscii(s, {mode, replacement})` | `s` as ASCII: `"translit"` (default) writes readable text (é to e, ß to ss, — to --), `"escape"` keeps everything (`\u{e9}`), `"drop"`, `"strict"` (an error with line and column) |
@@ -2644,6 +2651,8 @@ print("${text.replace("a.b.c", ".", "/")} ${text.upper("MiXed")} ${text.shellQuo
 | `path.join(a, b, ...)` | parts joined with one `/`; empty parts are skipped, and a later `/` does not start over |
 | `path.short(p)` | replace the home directory prefix with `~` |
 | `path.ext(p)`, `path.stem(p)` | the extension with its dot, and the name without it: `path.ext("a.tar.gz")` is `.gz`, `path.stem` is `a.tar`; `.bashrc` has no extension |
+| `path.clean(p)` | `.`, repeated slashes and what `..` cancels removed, not made absolute (`..` it cannot cancel stays); `.` for nothing |
+| `path.relative(p, base)` | how to get to `p` from the directory `base` (both made absolute first; `.` for the same place) |
 | `path.abs(p)` | absolute and tidy, from the current directory; `.`, `..` and repeated slashes go, links are not followed, the path need not exist |
 | `path.expand(p)` | a leading `~` or `~user` replaced by a home directory; anything else unchanged |
 | `path.stat(p, {follow: true})` | map with `size`, `mode`, `perms` (`"0644"`), `uid`, `gid`, `owner`, `group`, `mtime`, `atime`, `ctime`, `type` and `links`; `null` when there is nothing there |
@@ -2864,6 +2873,7 @@ names and other people's text are safe to draw. `print` does not filter them.
 | `math.min(a, b, ...)`, `math.max(...)` | smallest or largest of the arguments, or of one array |
 | `math.abs(n)` | absolute value |
 | `math.floor(x)`, `math.ceil(x)`, `math.round(x)` | an `int`; `round` goes away from zero at a half |
+| `math.round(x, digits)` | with `digits` above 0 a float with that many decimals; below 0 an int rounded to that power of ten (`math.round(1234, -2)` is `1200`) |
 | `math.random()` | float from 0 up to 1 |
 | `math.random(n)`, `math.random(a, b)` | int from 0 (or `a`) up to, not including, `n` (or `b`) |
 | `math.hex(n, bits?)`, `math.oct`, `math.bin` | text with prefix; with `bits`, padded and two's complement |
@@ -2888,9 +2898,12 @@ A `datetime` is one of the four kinds TOML has: with an offset
 | Function | Description |
 |---|---|
 | `time.now()` | this moment, with the local offset |
-| `time.at(seconds)` | the moment so many seconds after 1970 |
-| `time.parse(text)` | any of the four forms above |
-| `time.format(format = "%Y-%m-%d %H:%M:%S", when = now)` | text via `strftime` conversions; `when` is a datetime or seconds |
+| `time.at(seconds, zone)` | the moment so many seconds after 1970, seen in `zone` (a `TZ` value such as `Asia/Tokyo`, `UTC`, `EST5EDT`) when given |
+| `time.parse(text, format)` | any of the four forms above; with a `format`, as strptime reads it (`%Y %y %m %d %e %j %H %I %M %S %f %p %b %B %a %A %z %s %T %F %R %D`) |
+| `time.format(format = "%Y-%m-%d %H:%M:%S", when = now, zone)` | text via `strftime` conversions; `when` is a datetime or seconds, shown in `zone` when given |
+| `time.monotonic()` | seconds from a clock that never goes back; use the difference of two readings |
+| `time.add(t, {years, months, days, hours, minutes, seconds})` | calendar arithmetic: Jan 31 plus a month is the last day of February |
+| `time.truncate(t, unit)` | the start of the `second`, `minute`, `hour`, `day`, `week` (Monday), `month` or `year` |
 | `time.measure(fn)` | run `fn()` and return the seconds it took, a float |
 | `time.duration(text)` | seconds, as a float, for `"1h30m"`, `"90s"`, `"2d"`, `"1.5h"`, `"250ms"`, `"1d2h"`; units `ns us ms s m h d w`; text that is not a duration is an error |
 | `time.formatDuration(seconds)` | seconds as `1h 30m 5s` (`250ms` under a second): the other way from `time.duration` |
@@ -3248,6 +3261,18 @@ print("${hash.sha256("abc")}\n")
 
 ```output
 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+```
+
+`hash.hmac(algorithm, key, message)` gives the HMAC (the keyed hash that signs web
+hooks and API requests) as lowercase hex; the algorithms are `"sha256"` and
+`"sha512"`.
+
+```dksh
+print("${hash.hmac("sha256", "key", "The quick brown fox jumps over the lazy dog")}\n")
+```
+
+```output
+f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8
 ```
 
 ### 3D pictures: `gfx`

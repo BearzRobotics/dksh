@@ -21,8 +21,8 @@
             .hash = "xml-0.4.0-qj7RMzAMBQBdqhncP7Z9SuUhwnyyNuhzbGKl0TqEhScG",
         },
         .kitty = .{
-            .url = "https://github.com/BearzRobotics/kitty-zig/archive/refs/tags/v0.2.0.tar.gz",
-            .hash = "kitty-0.2.0-zf14I8qgAQB8C8SAbgqRhnAntTC8eZ7pTB60s3W9rnKo",
+            .url = "https://github.com/BearzRobotics/kitty-zig/archive/refs/tags/v0.2.1.tar.gz",
+            .hash = "kitty-0.2.1-zf14I-ihAQB60psgYoWLQVrY2i7h88W3uNWrxBmCcGeP",
         },
         .libffi = .{
             .url = "https://github.com/allyourcodebase/libffi/archive/83c3b263ce55d3c05eebcced8c8d09d83b84c706.tar.gz",

@@ -24,6 +24,8 @@ const glob = @import("glob.zig");
 const value = @import("value.zig");
 const seq = @import("seq.zig");
 const regex = @import("regex.zig");
+const textx = @import("textx.zig");
+const timex = @import("timex.zig");
 const jobs = @import("jobs.zig");
 const lib = @import("lib.zig");
 const ascii = @import("ascii.zig");
@@ -1004,6 +1006,7 @@ const GroupDef = struct { name: []const u8, members: []const value.Native };
 const hash_members = [_]value.Native{
     native("hash.sha256", 1, 1, glue.sha256),
     native("hash.sha256File", 1, 1, glue.sha256File),
+    native("hash.hmac", 3, 3, textx.hmac),
 } ++ encode.hash_natives;
 
 const group_defs = [_]GroupDef{
@@ -1036,13 +1039,24 @@ const group_defs = [_]GroupDef{
     native("list.remove", 2, 2, lib.remove),
     native("list.indexOf", 2, 2, lib.indexOf),
     native("list.collect", 1, 1, nCollect),
+    native("list.repeat", 2, 2, textx.listRepeat),
+    native("list.range", 2, 3, textx.listRange),
     native("list.keys", 1, 1, nKeys),
     native("list.values", 1, 1, nValues),
     } },
     .{ .name = "text", .members = &.{
-    native("text.split", 2, 2, nSplit),
+    native("text.split", 1, 3, textx.split),
+    native("text.cut", 2, 2, textx.cut),
+    native("text.fit", 2, 3, textx.fit),
+    native("text.encode", 2, 2, textx.encode),
+    native("text.decode", 2, 2, textx.decode),
+    native("text.regexEscape", 1, 1, textx.regexEscape),
+    native("text.trimStart", 1, 2, textx.trimStart),
+    native("text.trimEnd", 1, 2, textx.trimEnd),
+    native("text.trimPrefix", 2, 2, textx.trimPrefix),
+    native("text.trimSuffix", 2, 2, textx.trimSuffix),
     native("text.join", 2, 2, nJoin),
-    native("text.trim", 1, 1, nTrim),
+    native("text.trim", 1, 2, textx.trim),
     native("text.slice", 2, 3, basics.slice),
     native("text.repeat", 2, 2, basics.repeat),
     native("text.dos2unix", 1, 1, basics.dos2unix),
@@ -1051,7 +1065,7 @@ const group_defs = [_]GroupDef{
     native("text.chr", 1, 1, basics.chr),
     native("text.startsWith", 2, 2, nStartsWith),
     native("text.endsWith", 2, 2, nEndsWith),
-    native("text.replace", 3, 3, nReplace),
+    native("text.replace", 3, 4, nReplace),
     native("text.upper", 1, 2, nUpper),
     native("text.lower", 1, 2, nLower),
     native("text.shellQuote", 1, 1, nShellQuote),
@@ -1073,6 +1087,8 @@ const group_defs = [_]GroupDef{
         native("path.ext", 1, 1, pathx.pathExt),
         native("path.stem", 1, 1, pathx.pathStem),
         native("path.abs", 1, 1, sysinfo.pathAbs),
+        native("path.clean", 1, 1, sysinfo.pathClean),
+        native("path.relative", 2, 2, sysinfo.pathRelative),
         native("path.expand", 1, 1, sysinfo.pathExpand),
         native("path.stat", 1, 2, sysinfo.pathStat),
     } },
@@ -1134,13 +1150,16 @@ const group_defs = [_]GroupDef{
     } },
     .{ .name = "time", .members = &.{
         native("time.now", 0, 0, lib.timeNow),
-        native("time.at", 1, 1, lib.timeAt),
-        native("time.parse", 1, 1, lib.timeParse),
-        native("time.format", 0, 2, lib.timeFormat),
+        native("time.at", 1, 2, timex.at),
+        native("time.parse", 1, 2, timex.parse),
+        native("time.format", 0, 3, timex.format),
         native("time.measure", 1, 1, nTime),
         native("time.duration", 1, 1, glue.duration),
         native("time.since", 1, 1, glue.since),
         native("time.when", 1, 1, glue.when),
+        native("time.monotonic", 0, 0, timex.monotonic),
+        native("time.add", 2, 2, timex.add),
+        native("time.truncate", 2, 2, timex.truncate),
         native("time.fromFiletime", 1, 1, glue.fromFiletime),
         native("time.toFiletime", 1, 1, glue.toFiletime),
         native("time.fromDos", 1, 1, glue.fromDos),
@@ -1190,7 +1209,7 @@ const group_defs = [_]GroupDef{
     } },
     .{ .name = "bytes", .members = &.{
         native("bytes.len", 1, 1, nByteLen),
-        native("bytes.slice", 3, 3, nByteSlice),
+        native("bytes.slice", 2, 3, nByteSlice),
         native("bytes.formatSize", 1, 2, basics.formatSize),
         bytesx.natives[0],
         bytesx.natives[1],
@@ -1232,7 +1251,7 @@ const group_defs = [_]GroupDef{
         native("math.abs", 1, 1, lib.abs),
         native("math.floor", 1, 1, lib.floor),
         native("math.ceil", 1, 1, lib.ceil),
-        native("math.round", 1, 1, lib.round),
+        native("math.round", 1, 2, lib.round),
         native("math.random", 0, 2, lib.random),
         native("math.hex", 1, 2, lib.hex),
         native("math.oct", 1, 2, lib.oct),
@@ -1682,6 +1701,7 @@ fn nMap(ip: *Interp, args: []const Value, span: Span) Error!Value {
 /// against a string `len` units long.
 fn startLength(ip: *Interp, args: []const Value, len: usize, span: Span, name: []const u8) Error![2]usize {
     const start = try ip.sliceBound(len, args[1], span);
+    if (args.len < 3) return .{ start, len - start };
     if (args[2] != .int) return ip.raise(span, "{s}() length must be an int, got {s}", .{ name, args[2].typeName() });
     const n = args[2].int;
     if (n < 0 or n > len - start) return ip.raise(span, "{s}() length {d} out of range ({d} left after the start)", .{ name, n, len - start });
@@ -1699,24 +1719,6 @@ fn nByteLen(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .int = @intCast(s.len) };
 }
 
-fn nSplit(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "first argument");
-    const sep = try needStr(ip, args[1], span, "separator");
-    const out = Value.newArray();
-    if (sep.len == 0) {
-        var i: usize = 0;
-        while (i < s.len) {
-            const e = i + chars.charLen(s, i);
-            out.items.append(mem.gpa, .{ .str = s[i..e] }) catch @panic("out of memory");
-            i = e;
-        }
-        return .{ .array = out };
-    }
-    var it = std.mem.splitSequence(u8, s, sep);
-    while (it.next()) |piece| out.items.append(mem.gpa, .{ .str = piece }) catch @panic("out of memory");
-    return .{ .array = out };
-}
-
 fn nJoin(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const a = try needArray(ip, args[0], span, "first argument");
     const sep = try needStr(ip, args[1], span, "separator");
@@ -1726,10 +1728,6 @@ fn nJoin(ip: *Interp, args: []const Value, span: Span) Error!Value {
         value.display(&buf, item, false);
     }
     return .{ .str = buf.items };
-}
-
-fn nTrim(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .str = std.mem.trim(u8, try needStr(ip, args[0], span, "argument"), " \t\r\n") };
 }
 
 fn nStartsWith(ip: *Interp, args: []const Value, span: Span) Error!Value {
@@ -1745,7 +1743,20 @@ fn nReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const old = try needStr(ip, args[1], span, "old text");
     const new = try needStr(ip, args[2], span, "new text");
     if (old.len == 0) return ip.raise(span, "text.replace(): the text to replace must not be empty", .{});
-    return .{ .str = std.mem.replaceOwned(u8, mem.gpa, s, old, new) catch @panic("out of memory") };
+    if (args.len < 4) return .{ .str = std.mem.replaceOwned(u8, mem.gpa, s, old, new) catch @panic("out of memory") };
+    // text.replace(s, old, new, count): the first `count` only
+    if (args[3] != .int or args[3].int < 0) return ip.raise(span, "text.replace(): the count is the most replacements, 0 or more, got {s}", .{value.toDisplayString(args[3])});
+    var out: std.ArrayList(u8) = .empty;
+    var rest = s;
+    var left: usize = @intCast(args[3].int);
+    while (left > 0) : (left -= 1) {
+        const at = std.mem.indexOf(u8, rest, old) orelse break;
+        out.appendSlice(mem.gpa, rest[0..at]) catch @panic("out of memory");
+        out.appendSlice(mem.gpa, new) catch @panic("out of memory");
+        rest = rest[at + old.len ..];
+    }
+    out.appendSlice(mem.gpa, rest) catch @panic("out of memory");
+    return .{ .str = out.items };
 }
 
 /// The `{lang: "tr"}` option of `text.upper` and `text.lower`.

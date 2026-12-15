@@ -750,8 +750,8 @@ Global:
 |---|---|
 | Output and input | `print(...)`, `printErr(...)`, `write(...)`, `input(prompt = "")`, `file.lines(path = "-")`, `readStdin()` |
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
-| Collections | `len(v)`, `list.push(arr, v)`, `list.pop(arr)`, `list.insert(arr, i, v)`, `list.remove(arr or map, i or key)`, `list.indexOf(v, x)`, `list.keys(map)`, `list.values(map)`, `map(arr, fn)`, `list.collect(seq)`; `where(arr, f)`, `sortBy(arr, ...)`, `groupBy`, `uniq` and the other item stages also work as functions with the list first (the stage `|>` form is the same call) |
-| Strings | `text.slice(s, start, length)`, `text.repeat(s, n)`, `text.dos2unix(s)`, `text.unix2dos(s)`, `text.ord(s)`, `text.chr(n)`, `text.chars(s)`, `text.split(s, sep)`, `text.join(arr, sep)`, `text.trim(s)`, `text.startsWith(s, p)`, `text.endsWith(s, p)`, `text.replace(s, old, new)`, `text.upper(s)`, `text.lower(s)`, `text.shellQuote(s)`, `regex(pattern, flags)` (5.12), `text.width(s)`, `text.toAscii(s, options)`, `text.fromAscii(s, options)`, `text.isAscii(s)`, `text.isUtf8(s)`, `text.nonAscii(s)` |
+| Collections | `len(v)`, `list.push(arr, v)`, `list.pop(arr)`, `list.insert(arr, i, v)`, `list.remove(arr or map, i or key)`, `list.repeat(v, n)`, `list.range(start, end, step = 1)`, `list.indexOf(v, x)`, `list.keys(map)`, `list.values(map)`, `map(arr, fn)`, `list.collect(seq)`; `where(arr, f)`, `sortBy(arr, ...)`, `groupBy`, `uniq` and the other item stages also work as functions with the list first (the stage `|>` form is the same call) |
+| Strings | `text.slice(s, start, length)`, `text.repeat(s, n)`, `text.dos2unix(s)`, `text.unix2dos(s)`, `text.cut(s, sep)`, `text.trimStart(s, chars)`, `text.trimEnd(s, chars)`, `text.trimPrefix(s, p)`, `text.trimSuffix(s, p)`, `text.fit(s, columns, options)`, `text.encode(s, encoding)`, `text.decode(bytes, encoding)`, `text.regexEscape(s)`, `text.ord(s)`, `text.chr(n)`, `text.chars(s)`, `text.split(s, sep)`, `text.join(arr, sep)`, `text.trim(s)`, `text.startsWith(s, p)`, `text.endsWith(s, p)`, `text.replace(s, old, new)`, `text.upper(s)`, `text.lower(s)`, `text.shellQuote(s)`, `regex(pattern, flags)` (5.12), `text.width(s)`, `text.toAscii(s, options)`, `text.fromAscii(s, options)`, `text.isAscii(s)`, `text.isUtf8(s)`, `text.nonAscii(s)` |
 | Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `isLink(p)`, `path.type(p)`, `file.read(p)`, `file.readAt(p, offset, length)`, `file.write(p, s)`, `file.append(p, s)`, `glob(pattern)`, `cwd()` |
 | Control | `assert(cond, message = null)`, `debug.breakpoint()`, `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `flow.retry(times, fn, options = {})`, `flow.waitFor(fn, seconds, interval = 0.5)`, `flow.timeout(seconds, fn)`, `debug.pipeStatus()`, `status(cmd)`, `capture(cmd)` |
 
@@ -762,15 +762,15 @@ name hides it (`-n` warns).
 
 | Group | Functions |
 |---|---|
-| `path` | `base`, `dir`, `short`, `join`, `type`, `ext`, `stem`, `abs`, `expand`, `stat` |
+| `path` | `base`, `dir`, `short`, `join`, `type`, `ext`, `stem`, `abs`, `clean`, `relative`, `expand`, `stat` |
 | `json`, `toml`, `yaml`, `xml`, `ziggy` | `parse`, `stringify`, `load`, `save` |
 | `envfile`, `ini` | `parse`, `stringify`, `load`, `save`: strings only; `save` replaces the file whole |
 | `table` | `parse` (reads only) |
 | `csv`, `tsv` | `parse`, `stringify`, `load`, `save`: the reader and writer of `from("csv")` and `to("csv")` |
 | `zsv` | `parse`, `stringify`, `load`, `save`, `schema`: format version 0 |
-| `time` | `now`, `at`, `parse`, `format`, `measure`, `duration`, `since`, `formatDuration`, `when`, `fromFiletime`, `toFiletime`, `fromDos`, `toDos` |
+| `time` | `now`, `at`, `parse`, `format`, `measure`, `duration`, `since`, `formatDuration`, `when`, `fromFiletime`, `toFiletime`, `fromDos`, `toDos`, `monotonic`, `add`, `truncate` |
 | `log` | `debug`, `info`, `warn`, `error`, `fatal`, `setup`, `level` |
-| `hash` | `sha256`, `sha256File`, `sha1`, `sha1File`, `sha512`, `sha512File`, `md5`, `md5File`, `crc32`, `crc32File` |
+| `hash` | `sha256`, `sha256File`, `sha1`, `sha1File`, `sha512`, `sha512File`, `md5`, `md5File`, `crc32`, `crc32File`, `hmac` |
 | `ffi` | `open`, `fn`, `alloc`, `free`, `read`, `write`, `errno`, `close` (C libraries, through the helper `dksh-ffi`) |
 | `std` | every other group by name (`std.path.join`): the way back to a group a script hid |
 | `base64` | `encode`, `decode` |

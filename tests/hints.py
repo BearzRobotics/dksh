@@ -49,7 +49,7 @@ CASES = [
     ('const n = 1\nn = 2', "E0006", "`var`", 'var n = 1\nn = 2'),
     # calls and types
     ('fn f(a, b = 2) { }\nf(1, 2, 3)', "E0007", "`f(a, b = ...)`", 'fn f(a, b = 2) { }\nf(1, 2)'),
-    ('print(text.split("a b"))', "E0007", "`text.split(s, sep)`", 'print(text.split("a b", " "))'),
+    ('print(text.split())', "E0007", "`text.split(s, sep = white space, limit = all)`", 'print(text.split("a b"))'),
     ('print("n" + 1)', "E0008", "`str(x)`", 'print("n" + str(1))'),
     ('var n = 1\nprint("n is " + n)', "E0008", '`"${...}"`', 'var n = 1\nprint("n is ${n}")'),
     ('print("5" - 1)', "E0008", "`int(x)`", 'print(int("5") - 1)'),

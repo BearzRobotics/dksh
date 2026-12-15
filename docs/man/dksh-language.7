@@ -4932,6 +4932,20 @@ T}	T{
 .ad l
 all items of a sequence as an array (a copy, for an array)
 T}
+T{
+.ad l
+\fBlist.repeat(v, n)\fR
+T}	T{
+.ad l
+a list of \fBn\fR copies of \fBv\fR; an array or map is copied for each place, so they are not shared
+T}
+T{
+.ad l
+\fBlist.range(start, end, step = 1)\fR
+T}	T{
+.ad l
+the ints from \fBstart\fR up to, not including, \fBend\fR (a negative \fBstep\fR counts down); \fBfor (i in 0..n)\fR counts without making the list
+T}
 .TE
 .SS "C libraries: ffi"
 .PP
@@ -5037,7 +5051,7 @@ columns the string takes on a terminal
 T}
 T{
 .ad l
-\fBbytes.len(s)\fR, \fBbytes.slice(s, start, length)\fR
+\fBbytes.len(s)\fR, \fBbytes.slice(s, start, length = the rest)\fR
 T}	T{
 .ad l
 like \fBlen\fR and a slice, counting bytes
@@ -5051,10 +5065,17 @@ bytes to and from numbers, hex text and fixed layouts
 T}
 T{
 .ad l
-\fBtext.split(s, sep)\fR
+\fBtext.split(s, sep, limit)\fR
 T}	T{
 .ad l
-array of pieces; \fBsep = ""\fR splits into characters
+array of pieces; \fBsep = ""\fR splits into characters; without \fBsep\fR, at runs of white space with no empty pieces; \fBlimit\fR is the most pieces, the last holding the rest
+T}
+T{
+.ad l
+\fBtext.cut(s, sep)\fR
+T}	T{
+.ad l
+\fB[before, after]\fR at the first \fBsep\fR, or \fBnull\fR
 T}
 T{
 .ad l
@@ -5065,10 +5086,38 @@ pieces joined with \fBsep\fR (elements converted to text)
 T}
 T{
 .ad l
-\fBtext.trim(s)\fR
+\fBtext.trim(s, chars)\fR, \fBtext.trimStart(s, chars)\fR, \fBtext.trimEnd(s, chars)\fR
 T}	T{
 .ad l
-strip leading and trailing whitespace
+strip white space, or the characters in \fBchars\fR, at both ends or at one
+T}
+T{
+.ad l
+\fBtext.trimPrefix(s, p)\fR, \fBtext.trimSuffix(s, p)\fR
+T}	T{
+.ad l
+remove \fBp\fR from the start or the end when it is there
+T}
+T{
+.ad l
+\fBtext.fit(s, columns, {align, ellipsis, fill})\fR
+T}	T{
+.ad l
+exactly \fBcolumns\fR terminal columns: cut (with the ellipsis) or padded; \fBalign\fR is \fBleft\fR, \fBright\fR or \fBcenter\fR
+T}
+T{
+.ad l
+\fBtext.encode(s, encoding)\fR, \fBtext.decode(bytes, encoding)\fR
+T}	T{
+.ad l
+\fButf\-8\fR, \fButf\-16le\fR, \fButf\-16be\fR and \fBlatin1\fR; what cannot be read becomes U+FFFD
+T}
+T{
+.ad l
+\fBtext.regexEscape(s)\fR
+T}	T{
+.ad l
+\fBs\fR for use inside a pattern: its syntax characters escaped
 T}
 T{
 .ad l
@@ -5114,10 +5163,10 @@ tests; \fBsub in s\fR asks whether \fBs\fR holds \fBsub\fR
 T}
 T{
 .ad l
-\fBtext.replace(s, old, new)\fR
+\fBtext.replace(s, old, new, count)\fR
 T}	T{
 .ad l
-replace every occurrence (\fBold\fR must not be empty)
+replace every occurrence, or the first \fBcount\fR (\fBold\fR must not be empty)
 T}
 T{
 .ad l
@@ -5266,6 +5315,20 @@ T{
 T}	T{
 .ad l
 the extension with its dot, and the name without it: \fBpath.ext("a.tar.gz")\fR is \fB.gz\fR, \fBpath.stem\fR is \fBa.tar\fR; \fB.bashrc\fR has no extension
+T}
+T{
+.ad l
+\fBpath.clean(p)\fR
+T}	T{
+.ad l
+\fB.\fR, repeated slashes and what \fB..\fR cancels removed, not made absolute (\fB..\fR it cannot cancel stays); \fB.\fR for nothing
+T}
+T{
+.ad l
+\fBpath.relative(p, base)\fR
+T}	T{
+.ad l
+how to get to \fBp\fR from the directory \fBbase\fR (both made absolute first; \fB.\fR for the same place)
 T}
 T{
 .ad l
@@ -5708,6 +5771,13 @@ an \fBint\fR; \fBround\fR goes away from zero at a half
 T}
 T{
 .ad l
+\fBmath.round(x, digits)\fR
+T}	T{
+.ad l
+with \fBdigits\fR above 0 a float with that many decimals; below 0 an int rounded to that power of ten (\fBmath.round(1234, \-2)\fR is \fB1200\fR)
+T}
+T{
+.ad l
 \fBmath.random()\fR
 T}	T{
 .ad l
@@ -5808,24 +5878,45 @@ this moment, with the local offset
 T}
 T{
 .ad l
-\fBtime.at(seconds)\fR
+\fBtime.at(seconds, zone)\fR
 T}	T{
 .ad l
-the moment so many seconds after 1970
+the moment so many seconds after 1970, seen in \fBzone\fR (a \fBTZ\fR value such as \fBAsia/Tokyo\fR, \fBUTC\fR, \fBEST5EDT\fR) when given
 T}
 T{
 .ad l
-\fBtime.parse(text)\fR
+\fBtime.parse(text, format)\fR
 T}	T{
 .ad l
-any of the four forms above
+any of the four forms above; with a \fBformat\fR, as strptime reads it (\fB%Y %y %m %d %e %j %H %I %M %S %f %p %b %B %a %A %z %s %T %F %R %D\fR)
 T}
 T{
 .ad l
-\fBtime.format(format = "%Y\-%m\-%d %H:%M:%S", when = now)\fR
+\fBtime.format(format = "%Y\-%m\-%d %H:%M:%S", when = now, zone)\fR
 T}	T{
 .ad l
-text via \fBstrftime\fR conversions; \fBwhen\fR is a datetime or seconds
+text via \fBstrftime\fR conversions; \fBwhen\fR is a datetime or seconds, shown in \fBzone\fR when given
+T}
+T{
+.ad l
+\fBtime.monotonic()\fR
+T}	T{
+.ad l
+seconds from a clock that never goes back; use the difference of two readings
+T}
+T{
+.ad l
+\fBtime.add(t, {years, months, days, hours, minutes, seconds})\fR
+T}	T{
+.ad l
+calendar arithmetic: Jan 31 plus a month is the last day of February
+T}
+T{
+.ad l
+\fBtime.truncate(t, unit)\fR
+T}	T{
+.ad l
+the start of the \fBsecond\fR, \fBminute\fR, \fBhour\fR, \fBday\fR, \fBweek\fR (Monday), \fBmonth\fR or \fByear\fR
 T}
 T{
 .ad l
@@ -6550,6 +6641,24 @@ Output:
 .RS 4
 .nf
 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+.fi
+.RE
+.PP
+\fBhash.hmac(algorithm, key, message)\fR gives the HMAC (the keyed hash that signs web
+hooks and API requests) as lowercase hex; the algorithms are \fB"sha256"\fR and
+\fB"sha512"\fR.
+.PP
+.RS 4
+.nf
+print("${hash.hmac("sha256", "key", "The quick brown fox jumps over the lazy dog")}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8
 .fi
 .RE
 .SS "3D pictures: gfx"

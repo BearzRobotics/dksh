@@ -54,19 +54,9 @@ fn guid(b, at) {
 
 # UTF-16 little-endian, up to the first zero unit.
 fn utf16(b, at, units) {
-	var out = ""
-	var u = bytes.unpack("<${units}H", b, at)
-	var i = 0
-	while (i < len(u) && u[i] != 0) {
-		var c = u[i]
-		if (c >= 55296 && c < 56320 && i + 1 < len(u) && u[i + 1] >= 56320 && u[i + 1] < 57344) {
-			c = 65536 + (c - 55296) * 1024 + (u[i + 1] - 56320)
-			i += 1
-		}
-		out += text.chr(c)
-		i += 1
-	}
-	return out
+	var whole = text.decode(bytes.slice(b, at, units * 2), "utf-16le")
+	var z = text.cut(whole, "\u{0}")
+	return z == null ? whole : z[0]
 }
 
 # What file system starts at byte `offset` of `dev`: "ntfs", "bitlocker", "exfat", "refs", "fat12", "fat16",

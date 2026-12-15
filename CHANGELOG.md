@@ -2,6 +2,13 @@
 
 ## 0.16.0 (in progress)
 
+- Text: `text.split(s)` cuts at runs of white space and `text.split(s, sep, limit)` stops after `limit` pieces; `text.cut(s, sep)` splits at the first `sep` only; `text.trim`, `text.trimStart` and `text.trimEnd` take the characters to remove; `text.trimPrefix` and `text.trimSuffix`; `text.replace(s, old, new, count)`; `text.fit(s, columns, {align, ellipsis, fill})` makes text exactly that many terminal columns; `text.encode` and `text.decode` for `utf-8`, `utf-16le`, `utf-16be` and `latin1`; `text.regexEscape`. The `disk`, `evtx` and `registry` modules use `text.decode` and `text.encode` instead of their own UTF-16 loops.
+- Lists, bytes, math, hash and path: `list.repeat(v, n)` (arrays and maps are copied for each place), `list.range(start, end, step)`, `bytes.slice(s, start)` (the length is optional), `math.round(x, digits)`, `hash.hmac("sha256" or "sha512", key, message)`, `path.clean(p)` and `path.relative(p, base)`.
+- Time: `time.parse(text, format)` reads strptime formats (`%Y %y %m %d %e %j %H %I %M %S %f %p %b %B %a %A %z %s %T %F %R %D`); `time.at` and `time.format` take a zone (`Asia/Tokyo`, `UTC`, `EST5EDT`); `time.monotonic()`; `time.add(t, {years, months, days, hours, minutes, seconds})` and `time.truncate(t, unit)`.
+- `journal.read` and `jctl -g` read the message first and the other fields only for the entries that match: a search over a range of the journal is about thirteen times faster. `journal.available()` says false where `sys.platform()` is not Linux.
+- Hardened: every new function runs in the edge tests (`list.range` no longer allocates before it knows the size; `math.round` and `time.toFiletime` name themselves in their errors), `tests/fuzz_text_time.py` feeds them random input and checks the round trips, and `tests/interactive/jctl.py` checks `jctl` on a terminal (colors, `--view`, Ctrl-C in `-f`).
+- kitty-zig 0.2.1.
+
 - `jctl` is closer to `journalctl`: `-f`/`--follow`, `-b`/`--boot`, `--since` and `--until` (a date and time, `-2h`, `90m ago`, `yesterday`, `@SECONDS`), `-o short|cat|json`, `--view` (the full-screen viewer of `ui.view`), and priorities in color on a terminal. `journal.read` has `until`, `boot` and `n: null`; `journal.follow(options, each)` is new. `jctl(1)` is a manual page.
 - `time.when(text)` reads a moment the way people write one (a time of today, a date's midnight, `now`, `today`, `yesterday`, `tomorrow`, `-2h`, `90m ago`, `@SECONDS`, and everything `time.parse` reads); the result always has a date.
 - Windows times: `time.fromFiletime(ticks)` and `time.toFiletime(t)` (100-nanosecond ticks since 1601, as NTFS, the registry and event logs store them), and `time.fromDos(n)` and `time.toDos(t)` (the packed MS-DOS timestamp of FAT and zip).

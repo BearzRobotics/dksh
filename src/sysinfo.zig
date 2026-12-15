@@ -422,6 +422,63 @@ pub fn pathAbs(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return str(pathx.absolute(mem.gpa, try cwdOf(ip, span), p));
 }
 
+/// `path.clean(p)`: `p` with `.`, repeated slashes and what `..` cancels removed, without making it absolute.
+/// A relative path keeps the `..` it cannot cancel; an empty result is `.`.
+pub fn pathClean(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const p = try needStr(ip, args[0], span, "path.clean: the path");
+    const absolute = p.len > 0 and p[0] == '/';
+    var parts: std.ArrayList([]const u8) = .empty;
+    var it = std.mem.splitScalar(u8, p, '/');
+    while (it.next()) |c| {
+        if (c.len == 0 or std.mem.eql(u8, c, ".")) continue;
+        if (std.mem.eql(u8, c, "..")) {
+            if (parts.items.len > 0 and !std.mem.eql(u8, parts.items[parts.items.len - 1], "..")) {
+                _ = parts.pop();
+            } else if (!absolute) parts.append(mem.gpa, c) catch @panic("out of memory");
+            continue;
+        }
+        parts.append(mem.gpa, c) catch @panic("out of memory");
+    }
+    var out: std.ArrayList(u8) = .empty;
+    if (absolute) out.append(mem.gpa, '/') catch @panic("out of memory");
+    for (parts.items, 0..) |c, i| {
+        if (i > 0) out.append(mem.gpa, '/') catch @panic("out of memory");
+        out.appendSlice(mem.gpa, c) catch @panic("out of memory");
+    }
+    if (out.items.len == 0) return str(".");
+    return str(out.items);
+}
+
+/// `path.relative(p, base)`: how to get to `p` from the directory `base`; both are made absolute first
+/// (against the current directory), without looking at symbolic links.
+pub fn pathRelative(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const cwd = try cwdOf(ip, span);
+    const p = pathx.absolute(mem.gpa, cwd, try needStr(ip, args[0], span, "path.relative: the path"));
+    const base = pathx.absolute(mem.gpa, cwd, try needStr(ip, args[1], span, "path.relative: the base"));
+    var a: std.ArrayList([]const u8) = .empty;
+    var b: std.ArrayList([]const u8) = .empty;
+    var ia = std.mem.tokenizeScalar(u8, p, '/');
+    while (ia.next()) |c| a.append(mem.gpa, c) catch @panic("out of memory");
+    var ib = std.mem.tokenizeScalar(u8, base, '/');
+    while (ib.next()) |c| b.append(mem.gpa, c) catch @panic("out of memory");
+    var common: usize = 0;
+    while (common < a.items.len and common < b.items.len and std.mem.eql(u8, a.items[common], b.items[common])) common += 1;
+    var out: std.ArrayList(u8) = .empty;
+    var first = true;
+    for (b.items[common..]) |_| {
+        if (!first) out.append(mem.gpa, '/') catch @panic("out of memory");
+        out.appendSlice(mem.gpa, "..") catch @panic("out of memory");
+        first = false;
+    }
+    for (a.items[common..]) |c| {
+        if (!first) out.append(mem.gpa, '/') catch @panic("out of memory");
+        out.appendSlice(mem.gpa, c) catch @panic("out of memory");
+        first = false;
+    }
+    if (out.items.len == 0) return str(".");
+    return str(out.items);
+}
+
 // ----------------------------------------------------------- path.expand
 
 /// The home directory for `~` (when `user` is empty) or `~user`, or null.

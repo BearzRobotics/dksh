@@ -189,7 +189,23 @@ pub fn ceil(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 pub fn round(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return toWhole(ip, args[0], span, .round);
+    if (args.len < 2) return toWhole(ip, args[0], span, .round);
+    // math.round(x, digits): digits above 0 give a float with that many decimals; 0 and below an int
+    // rounded to that power of ten (math.round(1234, -2) is 1200).
+    if (args[1] != .int) return ip.raise(span, "math.round: the digits must be a whole number, got {s}", .{args[1].typeName()});
+    const digits = args[1].int;
+    if (digits < -15 or digits > 15) return ip.raise(span, "math.round: the digits are -15 to 15, got {d}", .{digits});
+    if (args[0] != .int and args[0] != .float) return ip.raise(span, "math.round() needs a number, got {s}", .{args[0].typeName()});
+    const x: f64 = if (args[0] == .int) @floatFromInt(args[0].int) else args[0].float;
+    const scale = std.math.pow(f64, 10, @floatFromInt(@abs(digits)));
+    if (digits > 0) {
+        if (args[0] == .int) return args[0];
+        const r = @round(x * scale) / scale;
+        return .{ .float = if (std.math.isFinite(r)) r else x };
+    }
+    const r = @round(x / scale) * scale;
+    if (!std.math.isFinite(r) or @abs(r) >= 9.2233720368547758e18) return ip.raise(span, "math.round: cannot make an int of {d}", .{x});
+    return .{ .int = @intFromFloat(r) };
 }
 
 /// After `math.seed(n)` the numbers come from a generator that n starts, so a

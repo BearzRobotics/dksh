@@ -21,6 +21,8 @@ var lib = null
 var calls = null
 
 pub fn available() {
+	# the journal is systemd's, and dksh knows what it was built for
+	if (sys.platform().os != "linux") { return false }
 	try {
 		ffi.open("libsystemd.so.0")
 		return true
@@ -48,6 +50,7 @@ fn load() {
 		enumerate: ffi.fn(lib, "sd_journal_enumerate_data", "i32", ["ptr", "ptr", "ptr"]),
 		realtime: ffi.fn(lib, "sd_journal_get_realtime_usec", "i32", ["ptr", "ptr"]),
 		wait: ffi.fn(lib, "sd_journal_wait", "i32", ["ptr", "u64"]),
+		getData: ffi.fn(lib, "sd_journal_get_data", "i32", ["ptr", "cstr", "ptr", "ptr"]),
 		strerror: null
 	}
 }
@@ -67,6 +70,15 @@ fn level(p) {
 		if (names[i] == p) { return i }
 	}
 	error("journal: a priority is one of ${names} or 0 to 7, not \"${p}\"")
+}
+
+# Just the message of the entry at the journal's current position, which is what a grep looks at: reading one
+# field is much cheaper than all of them, and most entries do not match.
+fn messageOf(j, cell) {
+	if (calls.getData(j, "MESSAGE", cell, cell.offset(8)) < 0) { return "" }
+	var data = ffi.Pointer(address: word(cell, 0), generation: cell.generation)
+	var line = ffi.read(data, word(cell.offset(8), 0))
+	return std.text.slice(line, 8, len(line))
 }
 
 # One entry at the journal's current position.
@@ -168,17 +180,19 @@ pub fn read(options = {}) {
 	if ("since" in options) {
 		calls.seekTime(j, int(options.since * 1000000))
 		while ((count == null || len(out) < count) && calls.next(j) > 0) {
+			if (filter != null && filter.match(messageOf(j, cell)) == null) { continue }
 			var e = entry(j, cell)
 			if (until != null && e.time > until) { break }
-			if (filter == null || filter.match(e.message) != null) { list.push(out, e) }
+			list.push(out, e)
 		}
 		return out
 	}
 	if (until != null) { calls.seekTime(j, int(until * 1000000)) } else { calls.tail(j) }
 	while ((count == null || len(out) < count) && calls.previous(j) > 0) {
+		if (filter != null && filter.match(messageOf(j, cell)) == null) { continue }
 		var e = entry(j, cell)
 		if (until != null && e.time > until) { continue }
-		if (filter == null || filter.match(e.message) != null) { list.push(out, e) }
+		list.push(out, e)
 	}
 	var oldestFirst = []
 	for (var i = len(out) - 1; i >= 0; i--) { list.push(oldestFirst, out[i]) }
@@ -199,8 +213,8 @@ pub fn follow(options, each) {
 	var count = "n" in options ? options.n : 10
 	calls.tail(j)
 	while (len(backlog) < count && calls.previous(j) > 0) {
-		var e = entry(j, cell)
-		if (filter == null || filter.match(e.message) != null) { list.push(backlog, e) }
+		if (filter != null && filter.match(messageOf(j, cell)) == null) { continue }
+		list.push(backlog, entry(j, cell))
 	}
 	for (var i = len(backlog) - 1; i >= 0; i--) {
 		if (each(backlog[i]) == false) { return null }
@@ -213,9 +227,8 @@ pub fn follow(options, each) {
 		var rc = calls.next(j)
 		if (rc < 0) { failed("next", rc) }
 		if (rc > 0) {
-			var e = entry(j, cell)
-			if (filter == null || filter.match(e.message) != null) {
-				if (each(e) == false) { return null }
+			if (filter == null || filter.match(messageOf(j, cell)) != null) {
+				if (each(entry(j, cell)) == false) { return null }
 			}
 		} else {
 			if ("timeout" in options && time.now() - began >= options.timeout) { return null }

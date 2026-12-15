@@ -269,6 +269,10 @@ pub fn build(b: *std.Build) void {
     fuzz_parser.addArtifactArg(exe);
     fuzz_parser.addArgs(&.{ "3000", "1" });
     fuzz_parser.has_side_effects = true;
+    const fuzz_text_time = b.addSystemCommand(&.{"tests/fuzz_text_time.py"});
+    fuzz_text_time.addArtifactArg(exe);
+    fuzz_text_time.addArgs(&.{ "1500", "1" });
+    fuzz_text_time.has_side_effects = true;
     const fuzz_servers = b.addSystemCommand(&.{"tests/fuzz_servers.py"});
     fuzz_servers.addArtifactArg(exe);
     fuzz_servers.has_side_effects = true;
@@ -344,6 +348,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&debug_diff.step);
     spec_step.dependOn(&fuzz_parser.step);
     spec_step.dependOn(&fuzz_servers.step);
+    spec_step.dependOn(&fuzz_text_time.step);
     spec_step.dependOn(&manpage_tests.step);
     spec_step.dependOn(&migrate_tests.step);
     spec_step.dependOn(&jctl_tests.step);
