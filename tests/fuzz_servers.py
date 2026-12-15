@@ -32,7 +32,7 @@ def frame(o):
 
 
 def limits():
-    resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+    resource.setrlimit(getattr(resource, "RLIMIT_AS", None) or resource.RLIMIT_DATA, (1 << 30, 1 << 30))
 
 
 def run(mode, data, cwd):

@@ -88,7 +88,9 @@ def calls(name, lo, hi):
 
 
 def limits():
-    resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+    # OpenBSD has no address-space limit: its data limit is the nearest thing.
+    which = getattr(resource, "RLIMIT_AS", None) or resource.RLIMIT_DATA
+    resource.setrlimit(which, (1 << 30, 1 << 30))
     os.setsid()
 
 

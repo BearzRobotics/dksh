@@ -30,7 +30,7 @@ SKIP_PREFIX = ("err_",)  # they end in an error on purpose: the status is compar
 
 
 def limits():
-    resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
+    resource.setrlimit(getattr(resource, "RLIMIT_AS", None) or resource.RLIMIT_DATA, (2 << 30, 2 << 30))
 
 
 def run(cmd, cwd):

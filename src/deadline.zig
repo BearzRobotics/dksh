@@ -14,6 +14,7 @@
 //! This file knows nothing of the interpreter, so that `sys.zig` can use it.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const linux = @import("os.zig").linux;
 
 /// Set by the SIGALRM handler; cleared by `service`.
@@ -90,9 +91,83 @@ fn arm() void {
     _ = linux.setitimer(0, @ptrCast(&it), null);
 }
 
-/// Our children right now, from /proc; false when the kernel does not say.
+/// The children `sys.fork` started and `sys.waitpid` has not collected. Where there is no /proc (the BSDs and
+/// macOS) this is what `children` answers: our own children, but not what they started in turn.
+var started: [max_children]i32 = @splat(0);
+
+pub fn track(pid: i32) void {
+    for (&started) |*slot| {
+        if (slot.* == 0) {
+            slot.* = pid;
+            return;
+        }
+    }
+}
+
+pub fn untrack(pid: i32) void {
+    if (pid <= 0) return;
+    for (&started) |*slot| {
+        if (slot.* == pid) slot.* = 0;
+    }
+}
+
+/// The children of `of`, where there is no /proc: the process list from `ps`, which every one of these systems
+/// has at /bin/ps, with each process and its parent on a line. False when `ps` could not be run.
+fn psChildren(of: i32, out: *[max_children]i32, len: *usize) bool {
+    var fds: [2]linux.fd_t = undefined;
+    if (linux.errno(linux.pipe2(&fds, .{ .CLOEXEC = true })) != .SUCCESS) return false;
+    const rc = linux.fork();
+    if (linux.errno(rc) != .SUCCESS) {
+        _ = linux.close(fds[0]);
+        _ = linux.close(fds[1]);
+        return false;
+    }
+    if (rc == 0) {
+        _ = linux.dup2(fds[1], 1);
+        const argv = [_:null]?[*:0]const u8{ "ps", "-ax", "-o", "pid=", "-o", "ppid=" };
+        const env = [_:null]?[*:0]const u8{ "PATH=/bin:/usr/bin", "LC_ALL=C" };
+        _ = linux.execve("/bin/ps", &argv, &env);
+        linux.exit_group(127);
+    }
+    _ = linux.close(fds[1]);
+    var buf: [1 << 17]u8 = undefined;
+    var n: usize = 0;
+    while (n < buf.len) {
+        const r = linux.read(fds[0], buf[n..].ptr, buf.len - n);
+        if (linux.errno(r) == .INTR) continue;
+        if (linux.errno(r) != .SUCCESS or r == 0) break;
+        n += r;
+    }
+    _ = linux.close(fds[0]);
+    var status: i32 = 0;
+    while (linux.errno(linux.waitpid(@intCast(rc), &status, 0)) == .INTR) {}
+    if (n == 0) return false;
+    var lines = std.mem.tokenizeScalar(u8, buf[0..n], '\n');
+    while (lines.next()) |line| {
+        var words = std.mem.tokenizeAny(u8, line, " \t");
+        const pid = std.fmt.parseInt(i32, words.next() orelse continue, 10) catch continue;
+        const parent = std.fmt.parseInt(i32, words.next() orelse continue, 10) catch continue;
+        if (parent == of and pid != @as(i32, @intCast(rc)) and len.* < max_children) {
+            out[len.*] = pid;
+            len.* += 1;
+        }
+    }
+    return true;
+}
+
+/// Our children right now, from /proc; false when the system does not say.
 fn children(of: i32, out: *[max_children]i32, len: *usize) bool {
     len.* = 0;
+    if (comptime builtin.os.tag != .linux) {
+        if (of != linux.getpid()) return psChildren(of, out, len);
+        for (started) |pid| {
+            if (pid != 0) {
+                out[len.*] = pid;
+                len.* += 1;
+            }
+        }
+        return true;
+    }
     var path: [64]u8 = undefined;
     const p = std.fmt.bufPrint(path[0 .. path.len - 1], "/proc/{d}/task/{d}/children", .{ of, of }) catch return false;
     path[p.len] = 0;

@@ -13,7 +13,7 @@ or `chmod +x` it and run it directly (each has a `#!/usr/bin/dksh` line).
 | `regex.dksh` | regular expressions: named groups, replace, split, `=~` |
 | `pipeline.dksh` | pipes, redirection, `$(...)` and `@(...)` capture, `trap`, `join` of two lists |
 | `json.dksh` | `json.stringify` / `json.parse` |
-| `files.dksh` | a directory report using `find`, `stat` and a struct |
+| `files.dksh` | a directory report using `find`, `wc` and a struct |
 | `structs.dksh` | structs: typed fields, copies, `==` by fields, bytes into a struct |
 | `commands.dksh` | a `fn` as a command: flags, types, named arguments, `--help`, a two-word command |
 | `ffi.dksh` | calling C libraries with `ffi` (needs `dksh-ffi`) |

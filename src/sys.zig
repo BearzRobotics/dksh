@@ -169,7 +169,7 @@ pub fn fork() Error!pid_t {
     partial_line = false; // a program that runs writes its own lines
     if (!init_mode) {
         const pid: pid_t = @intCast(try check(linux.fork()));
-        if (pid == 0) dieWithParent();
+        if (pid == 0) dieWithParent() else deadline.track(pid);
         return pid;
     }
     // As PID 1: record the child before SIGCHLD can say anything about it.
@@ -190,7 +190,10 @@ pub fn fork() Error!pid_t {
         dieWithParent();
         const dfl: linux.Sigaction = .{ .handler = .{ .handler = linux.SIG.DFL }, .mask = linux.sigemptyset(), .flags = 0 };
         _ = linux.sigaction(.CHLD, &dfl, null);
-    } else remember(pid);
+    } else {
+        remember(pid);
+        deadline.track(pid);
+    }
     _ = linux.sigprocmask(linux.SIG.SETMASK, &old, null);
     return pid;
 }
@@ -214,6 +217,7 @@ fn remember(pid: pid_t) void {
 }
 
 fn forget(pid: pid_t) void {
+    deadline.untrack(pid);
     if (!init_mode or pid <= 0) return;
     for (&known) |*slot| {
         if (slot.cmpxchgStrong(pid, 0, .seq_cst, .seq_cst) == null) return;

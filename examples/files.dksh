@@ -16,6 +16,6 @@ struct Tally {
 
 var t = Tally()
 for (entry in @(find $dir -maxdepth 1 -type f)) {
-	t.add(int($(stat -c %s $entry)))
+	t.add(int(text.trim($(wc -c < $entry))))
 }
 print("${dir}: ${t.files} files, ${t.bytes} bytes\n")
