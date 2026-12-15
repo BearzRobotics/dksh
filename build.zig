@@ -81,6 +81,7 @@ pub fn build(b: *std.Build) void {
     // The same pages in Markdown, named NAME.SECTION.md (what dkman reads).
     const md_pages = [_][3][]const u8{
         .{ "docs/manpages/dksh.md", "share/man/man1", "dksh.1.md" },
+        .{ "docs/manpages/jctl.md", "share/man/man1", "jctl.1.md" },
         .{ "docs/manpages/dksh-language.md", "share/man/man7", "dksh-language.7.md" },
         .{ "docs/manpages/dksh-scripting.md", "share/man/man7", "dksh-scripting.7.md" },
         .{ "docs/manpages/dksh-config.md", "share/man/man5", "dksh-config.5.md" },
@@ -92,6 +93,7 @@ pub fn build(b: *std.Build) void {
     // kept in docs/man. A system whose man program reads the Markdown pages
     // (dkman) does not need these.
     const roff_pages = [_][2][]const u8{
+        .{ "jctl.1", "share/man/man1" },
         .{ "dksh-language.7", "share/man/man7" },
         .{ "dksh-scripting.7", "share/man/man7" },
         .{ "dksh-terminal.7", "share/man/man7" },

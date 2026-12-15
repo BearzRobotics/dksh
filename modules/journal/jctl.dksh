@@ -49,7 +49,7 @@ EXAMPLES:
 
 DOCUMENTATION:
     help journal    the journal module this is built on (in dksh)
-    man dksh-modules   the shipped modules (jctl is a shell function)
+    man jctl        the manual page (jctl is a shell function)
 "
 
 # A bad use ends jctl with status 2, a journal that cannot be read with status 1: the error carries the status

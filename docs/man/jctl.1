@@ -1,0 +1,120 @@
+.\" Written by tools/mkroff.dksh from docs/manpages/jctl.md. Do not edit.
+.TH JCTL 1 "" "dksh 0.15.0" "jctl"
+.ad l
+.SH "NAME"
+.PP
+jctl \- show entries from the systemd journal
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.nf
+jctl [\-n N] [\-u UNIT] [\-p PRIORITY] [\-g REGEX]
+
+jctl \-h | \-\-help
+.fi
+.RE
+.SH "DESCRIPTION"
+.PP
+\fBjctl\fR prints the newest journal entries, oldest first, one per line: the local time (\fBMON DD HH:MM:SS\fR), the syslog identifier of the program that wrote the entry (\fB\-\fR when it has none), then the message.
+.PP
+It is not a program in a bin directory. It is a module installed in the dksh library directory (\fBshare/dksh/lib/jctl.dksh\fR), and the drop\-in \fB30\-journal.dksh\fR defines the shell function \fBjctl\fR that calls it, so it exists in interactive dksh. Remove the drop\-in to remove the command.
+.PP
+It reads the local journal only. It needs Linux with systemd, \fBlibsystemd.so.0\fR and the \fBdksh\-ffi\fR helper.
+.SH "OPTIONS"
+.TP
+\fB\-n N\fR
+How many entries to show: the newest N that match. N is a whole number, 0 or more. Default: 20.
+.TP
+\fB\-u UNIT\fR
+Only entries of this systemd unit, written in full with its suffix (\fBssh.service\fR, not \fBssh\fR).
+.TP
+\fB\-p PRIORITY\fR
+Only entries of this priority or more urgent. A name or a number: emerg 0, alert 1, crit 2, err 3, warning 4, notice 5, info 6, debug 7.
+.TP
+\fB\-g REGEX\fR
+Only entries whose message matches this regular expression (dksh regex syntax; matched anywhere in the message, case sensitive).
+.TP
+\fB\-h, \-\-help\fR
+Print help on standard output and exit with status 0.
+.PP
+Options given together must all match. An option that takes a value is given once, as its own word (\fB\-n 50\fR, not \fB\-n50\fR); the value may start with a dash. A repeated option replaces the earlier one. There are no operands.
+.SH "OUTPUT"
+.PP
+Standard output holds the entries, one per line. Nothing is printed when no entry matches. Standard error holds the reason for a failure.
+.SH "EXIT STATUS"
+.PP
+.TS
+allbox;
+lw(10n) lx.
+T{
+.ad l
+\fBStatus\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+0
+T}	T{
+.ad l
+Success, including when no entry matches.
+T}
+T{
+.ad l
+1
+T}	T{
+.ad l
+The journal cannot be read: libsystemd or dksh\-ffi is missing, or the read failed.
+T}
+T{
+.ad l
+2
+T}	T{
+.ad l
+Invalid usage; the reason is on standard error.
+T}
+.TE
+.SH "FILES"
+.TP
+\fBshare/dksh/lib/jctl.dksh\fR
+The module with the code and the help text.
+.TP
+\fBetc/dksh/dkshrc.d/30\-journal.dksh\fR
+The drop\-in that defines the \fBjctl\fR function.
+.SH "EXAMPLES"
+.PP
+Last 20 entries:
+.PP
+.RS 4
+.nf
+jctl
+.fi
+.RE
+.PP
+One service, warnings and worse:
+.PP
+.RS 4
+.nf
+jctl \-u ssh.service \-p warning
+.fi
+.RE
+.PP
+Search the messages:
+.PP
+.RS 4
+.nf
+jctl \-n 200 \-g 'refused|denied'
+.fi
+.RE
+.PP
+Count errors in a pipeline:
+.PP
+.RS 4
+.nf
+jctl \-n 1000 \-p err | grep \-c sshd
+.fi
+.RE
+.SH "SEE ALSO"
+.PP
+dksh(1), dksh\-modules(7)

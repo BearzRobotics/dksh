@@ -12,6 +12,8 @@ bless=0
 [ "${2:-}" = "--bless" ] && bless=1
 cd "${SPEC_DIR:-$root/tests/spec}" || exit 1
 export HOME=/nonexistent PATH=/usr/bin:/bin TZ=UTC LC_ALL=C DKSH_FFI="$root/zig-out/bin/dksh-ffi"
+# The import search path reads these; the golden names the directories it looked in.
+unset XDG_DATA_HOME XDG_DATA_DIRS
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 pass=0; fail=0; skipped=0

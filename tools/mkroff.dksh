@@ -22,6 +22,7 @@ const opts = cli.parse({
 
 const root = path.dir(sys.scriptDir())
 const pages = [
+	{name: "jctl", section: "1", title: "jctl"},
 	{name: "dksh-config", section: "5", title: "dksh configuration"},
 	{name: "dksh-descriptions", section: "5", title: "dksh structured-output descriptions"},
 	{name: "dksh-language", section: "7", title: "dksh language"},
