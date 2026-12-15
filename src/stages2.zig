@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! More stages for lists and records: `drop`, `takeWhile`, `skipWhile`,
-//! `chunks`, `window`, `upsert`, `transpose`, `join`, `items`, `find`, `union`,
+//! More stages for lists and records: `transpose`, `join`, `items`, `union`,
 //! `intersect` and `except`. They work on the whole list (a sequence is read to
-//! its end first), which is what they need: most look at more than one item.
+//! its end first), which is what they need: they look at more than one item.
+//! The stages that go item by item (`drop`, `takeWhile`, `chunks`, `find`...)
+//! are in stages.zig.
 
 const std = @import("std");
 const ast = @import("ast.zig");
@@ -15,7 +16,7 @@ const Value = value.Value;
 const Span = ast.Span;
 const Error = value.Error;
 
-pub const names = [_][]const u8{ "drop", "takeWhile", "skipWhile", "chunks", "window", "upsert", "transpose", "join", "items", "find", "union", "intersect", "except" };
+pub const names = [_][]const u8{ "transpose", "join", "items", "union", "intersect", "except" };
 
 pub fn has(name: []const u8) bool {
     for (names) |n| if (std.mem.eql(u8, n, name)) return true;
@@ -47,16 +48,6 @@ fn copyRecord(ip: *Interp, who: []const u8, item: Value, span: Span) Error!*valu
     return m;
 }
 
-fn condition(ip: *Interp, f: Value, item: Value, span: Span) Error!bool {
-    const r = try ip.callValue(f, &.{item}, span);
-    if (r != .bool_) {
-        const e = ip.raise(span, "the condition must be true or false, got {s}", .{r.typeName()});
-        if (f == .func) stages.explain(ip, f.func.decl, item);
-        return e;
-    }
-    return r.bool_;
-}
-
 fn contains(list: []const Value, v: Value) bool {
     for (list) |x| if (value.equal(x, v)) return true;
     return false;
@@ -68,7 +59,7 @@ fn otherList(ip: *Interp, who: []const u8, v: Value, span: Span) Error!*value.Ar
 }
 
 pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, span: Span) Error!Value {
-    const Name = enum { drop, takeWhile, skipWhile, chunks, window, upsert, transpose, join, items, find, union_, intersect, except };
+    const Name = enum { transpose, join, items, union_, intersect, except };
     const which: Name = if (std.mem.eql(u8, name, "union")) .union_ else std.meta.stringToEnum(Name, name).?;
     switch (which) {
         .items => {
@@ -85,15 +76,6 @@ pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, spa
             }
             return .{ .array = out };
         },
-        .upsert => {
-            try stages.arity(ip, name, args, 2, 2, "(\"field\", value or fn)", span);
-            const field = try stages.fieldName(ip, name, args[0], span);
-            if (stages.isRecord(input)) return try upsertOne(ip, field, args[1], input, span);
-            const in = try stages.itemsOf(ip, input, span, name);
-            const out = stages.listLike(in);
-            for (in.items.items) |item| push(out, try upsertOne(ip, field, args[1], item, span));
-            return .{ .array = out };
-        },
         .transpose => {
             try stages.arity(ip, name, args, 0, 0, "()", span);
             if (stages.isRecord(input)) return columnsToRows(ip, input, span);
@@ -104,54 +86,6 @@ pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, spa
     const in = try stages.itemsOf(ip, input, span, name);
     const all = in.items.items;
     switch (which) {
-        .drop => {
-            const n = try stages.countArg(ip, name, args, span);
-            const out = stages.listLike(in);
-            for (all[0 .. all.len - @min(n, all.len)]) |x| push(out, x);
-            return .{ .array = out };
-        },
-        .takeWhile, .skipWhile => {
-            try stages.arity(ip, name, args, 1, 1, "(.field == value)", span);
-            try stages.needCall(ip, args[0], span);
-            const out = stages.listLike(in);
-            const take = which == .takeWhile;
-            var at: usize = 0;
-            while (at < all.len and try condition(ip, args[0], all[at], span)) : (at += 1) {
-                if (take) push(out, all[at]);
-            }
-            if (!take) for (all[at..]) |x| push(out, x);
-            return .{ .array = out };
-        },
-        .chunks, .window => {
-            try stages.arity(ip, name, args, 1, 1, "(n)", span);
-            if (args[0] != .int or args[0].int < 1) return ip.raise(span, "{s} takes a size of 1 or more", .{name});
-            const n: usize = @intCast(args[0].int);
-            const out = Value.newArray();
-            if (which == .chunks) {
-                var i: usize = 0;
-                while (i < all.len) : (i += n) {
-                    const c = Value.newArray();
-                    c.items.appendSlice(mem.gpa, all[i..@min(i + n, all.len)]) catch oom();
-                    push(out, .{ .array = c });
-                }
-            } else if (all.len >= n) {
-                for (0..all.len - n + 1) |i| {
-                    const c = Value.newArray();
-                    c.items.appendSlice(mem.gpa, all[i .. i + n]) catch oom();
-                    push(out, .{ .array = c });
-                }
-            }
-            return .{ .array = out };
-        },
-        .find => {
-            try stages.arity(ip, name, args, 1, 1, "(\"text\")", span);
-            if (args[0] != .str or args[0].str.len == 0) return ip.raise(span, "find takes the text to look for", .{});
-            const out = stages.listLike(in);
-            for (all) |item| {
-                if (hits(ip, item, args[0].str)) push(out, item);
-            }
-            return .{ .array = out };
-        },
         .union_, .intersect, .except => {
             try stages.arity(ip, name, args, 1, 1, "(list)", span);
             const other = (try otherList(ip, name, args[0], span)).items.items;
@@ -172,39 +106,6 @@ pub fn run(ip: *Interp, name: []const u8, input: Value, args: []const Value, spa
         .join => return join(ip, in, args, span),
         else => unreachable,
     }
-}
-
-/// Does a record, or a plain item, show the text anywhere (ignoring case)?
-fn hits(ip: *Interp, item: Value, text: []const u8) bool {
-    _ = ip;
-    switch (item) {
-        .map => |m| {
-            var it = m.m.iterator();
-            while (it.next()) |e| if (textHas(value.toDisplayString(e.value_ptr.*), text)) return true;
-            return false;
-        },
-        .object => |o| {
-            var it = o.fields.iterator();
-            while (it.next()) |e| if (textHas(value.toDisplayString(e.value_ptr.*), text)) return true;
-            return false;
-        },
-        else => return textHas(value.toDisplayString(item), text),
-    }
-}
-
-fn textHas(hay: []const u8, needle: []const u8) bool {
-    if (needle.len > hay.len) return false;
-    var i: usize = 0;
-    while (i + needle.len <= hay.len) : (i += 1) {
-        if (std.ascii.eqlIgnoreCase(hay[i .. i + needle.len], needle)) return true;
-    }
-    return false;
-}
-
-fn upsertOne(ip: *Interp, field: []const u8, v: Value, item: Value, span: Span) Error!Value {
-    const m = try copyRecord(ip, "upsert", item, span);
-    m.put(field, if (stages.isCall(v)) try ip.callValue(v, &.{item}, span) else v);
-    return .{ .map = m };
 }
 
 /// A list of records as a record of lists: `[{a: 1}, {a: 2}]` is `{a: [1, 2]}`.

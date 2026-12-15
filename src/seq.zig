@@ -341,7 +341,7 @@ pub fn close(ip: *Interp, s: *Seq, span: Span) Error!void {
         .map, .filter, .where => |l| return close(ip, l.source, span),
         .select => |l| return close(ip, l.source, span),
         .first => |l| return close(ip, l.source, span),
-        .proc => |pr| structured.stop(pr),
+        .proc => |pr| try structured.stop(ip, pr),
         .list => {},
         .op => |o| return close(ip, o.source, span),
         .gen => |g| {

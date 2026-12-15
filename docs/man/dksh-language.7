@@ -1870,10 +1870,27 @@ function \fBls\fR; \fBls() |> ...\fR starts from the function's result.
 string. Without stages or a program after \fB|>\fR, \fB$( )\fR is unchanged.
 .IP \(bu 2
 Items are read as they arrive. When a stage has had enough, the command is
-stopped.
+stopped: \fByes |> first(2)\fR prints two lines and ends, the way \fByes | head \-2\fR
+does. Which stages work item by item and which must see the whole input is
+listed under What streams and what is held.
 .IP \(bu 2
 If the command fails, or writes something that is not the JSON it promised,
-the chain raises an error, just as a failed command does.
+the chain raises an error, just as a failed command does. A command that a
+stage stopped early is not a failure: the stage stopped it (the status of a
+step is in \fBdebug.pipeStatus()\fR when the source is a \fB|\fR pipeline).
+.IP \(bu 2
+A source pipeline whose first step fails is named by that step:
+\fBls /nonexistent | cat |> count\fR ends with "command failed with status 2:
+\fBls /nonexistent\fR", as \fBls /nonexistent | cat\fR does.
+.IP \(bu 2
+\fBCtrl\-C\fR at the prompt ends the whole statement: the commands are stopped,
+no program that was still to start is started, and the status is 130.
+\fBCtrl\-Z\fR stops the commands of the chain and the statement with them; it is
+listed by \fBjobs\fR (\fB[1]+ Stopped  sleep 60 |> count\fR) and \fBfg\fR goes on where it
+stopped. \fBbg\fR refuses it, because the shell itself is reading the output and
+cannot go on without it. Ctrl\-Z does nothing to a stage that is only dksh
+itself (\fBseq 1 3 |> each(f)\fR, a producer): no program is running that could
+be stopped. See Job control (\fBdksh\fR(1)).
 .SS "Stages"
 .PP
 These names are stages directly after \fB|>\fR. A function of your own with the
@@ -1898,13 +1915,16 @@ print("${sortBy([3, 1, 2], (a, b) => b \- a)}\en")        # [3, 2, 1]
 .PP
 .TS
 allbox;
-lw(32n) lx.
+lw(24n) lx lx.
 T{
 .ad l
 \fBStage\fR
 T}	T{
 .ad l
 \fBResult\fR
+T}	T{
+.ad l
+\fBHolds in memory\fR
 T}
 T{
 .ad l
@@ -1912,6 +1932,9 @@ T{
 T}	T{
 .ad l
 the items for which it is true
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -1919,6 +1942,9 @@ T{
 T}	T{
 .ad l
 the first \fBn\fR items; without \fBn\fR, the first item or \fBnull\fR
+T}	T{
+.ad l
+item; stops the source
 T}
 T{
 .ad l
@@ -1926,6 +1952,9 @@ T{
 T}	T{
 .ad l
 the same from the end
+T}	T{
+.ad l
+\fBn\fR items
 T}
 T{
 .ad l
@@ -1933,6 +1962,9 @@ T{
 T}	T{
 .ad l
 all but the first \fBn\fR, all but the last \fBn\fR
+T}	T{
+.ad l
+item; \fBn\fR items
 T}
 T{
 .ad l
@@ -1940,6 +1972,9 @@ T{
 T}	T{
 .ad l
 the items before, and from, the first one for which \fBcond\fR is false
+T}	T{
+.ad l
+item; \fBtakeWhile\fR stops the source
 T}
 T{
 .ad l
@@ -1947,6 +1982,9 @@ T{
 T}	T{
 .ad l
 the items in lists of \fBn\fR, and every run of \fBn\fR in a row
+T}	T{
+.ad l
+\fBn\fR items
 T}
 T{
 .ad l
@@ -1954,6 +1992,9 @@ T{
 T}	T{
 .ad l
 the first of each equal item; no sorting needed
+T}	T{
+.ad l
+one key per distinct item
 T}
 T{
 .ad l
@@ -1961,6 +2002,9 @@ T{
 T}	T{
 .ad l
 \fBtrue\fR or \fBfalse\fR
+T}	T{
+.ad l
+item; stops at the answer
 T}
 T{
 .ad l
@@ -1968,6 +2012,9 @@ T{
 T}	T{
 .ad l
 without nulls, or records where \fB.a\fR is null
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -1975,6 +2022,9 @@ T{
 T}	T{
 .ad l
 only, or all but, those fields
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -1982,6 +2032,9 @@ T{
 T}	T{
 .ad l
 the value of a field
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -1989,6 +2042,9 @@ T{
 T}	T{
 .ad l
 the field names; the names with their types
+T}	T{
+.ad l
+all
 T}
 T{
 .ad l
@@ -1996,6 +2052,9 @@ T{
 T}	T{
 .ad l
 add, change, or set (add when missing) a field; \fBv\fR may be a function of the record
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2003,6 +2062,9 @@ T{
 T}	T{
 .ad l
 rename a field; fill in a missing or null one
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2010,6 +2072,9 @@ T{
 T}	T{
 .ad l
 sorted by fields or by a function; missing values last
+T}	T{
+.ad l
+all
 T}
 T{
 .ad l
@@ -2017,6 +2082,9 @@ T{
 T}	T{
 .ad l
 records \fB{key, count, items}\fR
+T}	T{
+.ad l
+all
 T}
 T{
 .ad l
@@ -2024,6 +2092,9 @@ T{
 T}	T{
 .ad l
 last first
+T}	T{
+.ad l
+all
 T}
 T{
 .ad l
@@ -2031,6 +2102,9 @@ T{
 T}	T{
 .ad l
 \fBf\fR of each item; call \fBf\fR for each and give nothing
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2038,6 +2112,9 @@ T{
 T}	T{
 .ad l
 call \fBf\fR and pass the item on
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2045,6 +2122,9 @@ T{
 T}	T{
 .ad l
 spread out inner lists
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2052,6 +2132,9 @@ T{
 T}	T{
 .ad l
 records \fB{index, item}\fR
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2059,6 +2142,9 @@ T{
 T}	T{
 .ad l
 more items, from values or lists
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2066,6 +2152,9 @@ T{
 T}	T{
 .ad l
 add a record's fields; pairs
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2073,6 +2162,9 @@ T{
 T}	T{
 .ad l
 records of two lists that share a key value, as one record (\fB{left: true}\fR keeps unmatched rows)
+T}	T{
+.ad l
+all
 T}
 T{
 .ad l
@@ -2080,6 +2172,9 @@ T{
 T}	T{
 .ad l
 a list of records as a record of lists, and back
+T}	T{
+.ad l
+all
 T}
 T{
 .ad l
@@ -2087,6 +2182,9 @@ T{
 T}	T{
 .ad l
 a record as a list of \fB{key, value}\fR
+T}	T{
+.ad l
+one record
 T}
 T{
 .ad l
@@ -2094,6 +2192,9 @@ T{
 T}	T{
 .ad l
 the items, or records with a field, that show the text; case ignored
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2101,6 +2202,9 @@ T{
 T}	T{
 .ad l
 set operations; each item once
+T}	T{
+.ad l
+all
 T}
 T{
 .ad l
@@ -2108,6 +2212,9 @@ T{
 T}	T{
 .ad l
 how many; \fB{count, sum, min, max, avg}\fR
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2115,6 +2222,9 @@ T{
 T}	T{
 .ad l
 one value from all
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2122,6 +2232,9 @@ T{
 T}	T{
 .ad l
 read or write \fB"json"\fR, \fB"jsonl"\fR, \fB"csv"\fR, \fB"tsv"\fR, \fB"zsv"\fR, \fB"toml"\fR, \fB"yaml"\fR, \fB"xml"\fR or \fB"ziggy"\fR
+T}	T{
+.ad l
+\fBjsonl\fR, \fBcsv\fR, \fBtsv\fR, \fBzsv\fR: line; the other formats, and \fBto\fR: all
 T}
 T{
 .ad l
@@ -2129,6 +2242,9 @@ T{
 T}	T{
 .ad l
 a string split into lines
+T}	T{
+.ad l
+item
 T}
 T{
 .ad l
@@ -2136,6 +2252,9 @@ T{
 T}	T{
 .ad l
 the records drawn as a table, as a string
+T}	T{
+.ad l
+all
 T}
 T{
 .ad l
@@ -2143,20 +2262,55 @@ T{
 T}	T{
 .ad l
 each record one field a line, as a string
+T}	T{
+.ad l
+all
 T}
 .TE
+.SS "What streams and what is held"
 .PP
-\fBMemory.\fR Given a program's output or a producer, these stages work one item
-at a time and never hold the stream: \fBwhere\fR, \fBfirst(n)\fR (which also stops the
-program), \fBskip\fR, \fBselect\fR, \fBmap\fR, \fBeach\fR, \fBget\fR, \fBcount\fR, \fBmeasure\fR, \fBreduce\fR,
-\fBany\fR, \fBall\fR, \fBlast\fR (it keeps only the last \fBn\fR), \fBuniq\fR (it remembers one
-short key per distinct item) and \fBfrom("jsonl")\fR, \fBfrom("csv")\fR, \fBfrom("tsv")\fR
-and \fBfrom("zsv")\fR. \fBsortBy\fR and \fBgroupBy\fR cannot give their first item before
-they have seen the last, so they hold everything; they read the stream straight
-into the list they sort or group, without a copy of the stream first, so the
-cost is one record per item. \fBreverse\fR and \fBto(fmt)\fR hold the whole stream. The
-formats \fBjson\fR, \fBtoml\fR, \fByaml\fR, \fBxml\fR and \fBziggy\fR are read from the whole text. A string
-or a list in memory is already held, and the stages then give lists.
+The last column of the table says how much a stage keeps. "item" means that it
+works on one item at a time and gives it on at once, so the source may be
+endless and memory does not grow. "\fBn\fR items" is a window the size you asked
+for. "all" means the stage cannot give its first item before it has seen the
+last (\fBsortBy\fR, \fBreverse\fR, \fBgroupBy\fR, \fBjoin\fR, \fBto\fR), or gives one value for the
+whole input (\fBcolumns\fR, \fBschema\fR, \fBtable\fR, \fBlist\fR), so it reads everything first
+and the cost is one value per item. A source that never ends gives no answer to
+those: \fByes |> sortBy\fR runs until the memory is gone.
+.PP
+The stages that stream also stop their source. When \fBfirst(n)\fR, \fBtakeWhile\fR,
+\fBany\fR or \fBall\fR has its answer it ends the chain, and a command that is still
+writing is stopped (it gets SIGPIPE, then SIGTERM, then SIGKILL, as it would
+from \fB| head\fR):
+.PP
+.RS 4
+.nf
+print("${$(yes |> lines |> find("y") |> chunks(2) |> first(2))}\en")   # [["y", "y"], ["y", "y"]]
+print("${$(yes |> window(3) |> first(1))}\en")   # [["y", "y", "y"]]
+print("${$(yes |> takeWhile(l => true) |> drop(1) |> first(1))}\en")   # ["y"]
+.fi
+.RE
+.PP
+Cheap to say and easy to forget: \fBlines\fR splits each item at line breaks, so it
+streams too; \fBtable\fR and \fBlist\fR do not, but they refuse text at its first line
+(\fByes |> table\fR is an error at once, not after the whole of the endless output).
+\fBschema\fR and \fBcolumns\fR take records, as \fBtable\fR does: text is an error
+("needs records"), not an empty answer.
+.PP
+Each \fBwindow(n)\fR is a new list of \fBn\fR items, so a stream of \fBm\fR items makes \fBm\fR
+lists and the copying is \fBm * n\fR: \fBwindow(1000)\fR over a million items copies a
+billion values. The memory stays at \fBn\fR items if the windows are used as they
+come (\fBfirst\fR, \fBeach\fR), and a list result holds them all.
+.PP
+A string or a list in memory is already held, and the stages then give lists. A
+program's output, a producer, \fBfrom("csv")\fR of such a stream and the other
+stages above give sequences, which are read once.
+.PP
+\fBFormats.\fR \fBfrom("jsonl")\fR, \fBfrom("csv")\fR, \fBfrom("tsv")\fR and \fBfrom("zsv")\fR
+(without options) read a stream of lines as it arrives. \fBjson\fR, \fBtoml\fR, \fByaml\fR,
+\fBxml\fR and \fBziggy\fR, and \fBzsv\fR with options, need the whole text, so a stream
+given to them is read to its end first; \fBto(fmt)\fR writes one string for the
+whole input.
 .PP
 Rows marked \fB"total": true\fR (as \fBwc\fR and \fBdu\fR may give) are left out by
 \fBwhere\fR, \fBcount\fR, \fBmeasure\fR, \fBgroupBy\fR and when records are given to a command,
@@ -2185,6 +2339,46 @@ stops the program early and \fBcount\fR, \fBmeasure\fR, \fBlast\fR and \fBuniq\f
 than they need. Given a string or a list they give a list. \fBzsv\fR with options
 (\fBcheck\fR, \fBpartition\fR, \fBdense\fR) and the formats \fBjson\fR, \fBtoml\fR, \fByaml\fR, \fBxml\fR and \fBziggy\fR
 need the whole text. \fBjsonl\fR is read line by line as well.
+.PP
+\fBOdd input.\fR
+.IP \(bu 2
+A UTF\-8 byte order mark at the start of the text (many Windows tools write
+one) is no part of the data: \fBfrom("json")\fR, \fB"jsonl"\fR, \fB"csv"\fR, \fB"tsv"\fR,
+\fB"zsv"\fR, \fB"toml"\fR, \fB"yaml"\fR, \fB"xml"\fR and \fB"ziggy"\fR skip it.
+.IP \(bu 2
+Lines keep a carriage return. Text from Windows, \fBa\er\enb\er\en\fR, is the lines
+\fB"a\er"\fR and \fB"b\er"\fR, because only the line feed ends a line, as in every
+Unix tool. Take the \fB\er\fR off with \fBtext.trimEnd(line, "\er")\fR, or convert the
+whole text first with \fBtext.dos2unix(s)\fR (it changes CR LF to LF, and leaves
+a CR that is alone). The CSV and JSON readers accept both line ends.
+.IP \(bu 2
+No input is no items for \fBfrom("csv")\fR, \fB"tsv"\fR, \fB"zsv"\fR and \fB"jsonl"\fR, and
+the empty document for the formats that always give one value: \fBfrom("toml")\fR
+of nothing is \fB{}\fR (a TOML file is a table, and an empty file is an empty
+table). \fBfrom("json")\fR of nothing is an error (a JSON text has one value), and
+\fBfrom("yaml")\fR of nothing is \fBnull\fR.
+.IP \(bu 2
+\fBnan\fR and \fBinf\fR can be read: TOML (\fBa = nan\fR, \fBb = \-inf\fR) and YAML (\fB.nan\fR,
+\fB.inf\fR), and JSON numbers too large for a float (\fB1e400\fR) give them, and so
+does arithmetic. Reading and showing them is fine (\fB{a: nan}\fR). Writing them
+follows what the format can say: \fBto("yaml")\fR writes \fB.nan\fR and \fB.inf\fR,
+\fBto("toml")\fR writes \fBnan\fR and \fBinf\fR, \fBto("csv")\fR and \fBto("tsv")\fR write the
+words, and \fBto("json")\fR and \fBto("jsonl")\fR refuse, because JSON has no such
+numbers. The error names the stage and where the value is:
+\fBto("json"): the value at $.a[1] is inf, which JSON cannot hold\fR.
+.IP \(bu 2
+\fBto("csv")\fR of an empty list is the empty string: with no records there are
+no field names to make a header of. A string is shown with a line end, so the
+prompt shows an empty line; \fBx |> to("csv")\fR as a value is \fB""\fR.
+.PP
+.RS 4
+.nf
+var lines = $(command printf 'a\er\enb\er\en' |> map(l => text.trimEnd(l, "\er")) |> to("json"))
+print("${lines}\en")   # ["a","b"]
+print("${$(command printf '\exef\exbb\exbf[1, 2]' |> from("json"))}\en")   # [1, 2]
+print("${$(printf 'a = nan\en' |> from("toml"))}\en")   # {a: nan}
+.fi
+.RE
 .PP
 A JSON document may be of any size when it is read with \fBfile.read(path) |>
 from("json")\fR or \fBjson.load\fR. Read from a program (\fBcat big.json |>
@@ -2227,7 +2421,31 @@ as the destination; \fBrsync\fR and \fBscp\fR are refused;
 \fBrm\fR, \fBtouch\fR and the like are refused plain text. Say what it is:
 \fBmap(s => ({path: s}))\fR.
 .PP
-\fBOther items\fR arrive as lines on standard input.
+\fBOther items\fR arrive as lines on standard input, \fBas they are made\fR. The
+program is started when the first item has arrived and is given the next ones as
+it reads them, so \fByes |> command cat |> first(2)\fR and a producer that never ends
+(\fBfn g() { while true { yield 1 } }; g() |> command cat\fR) work, and a slow source
+(\fBtail \-f log |> grep \-\-line\-buffered x\fR) is answered as it goes. The shell reads
+the program's output meanwhile, so neither side waits for the other. Giving
+stops, and the source with it, when the program has read enough or ended: the
+shell sees a closed pipe (EPIPE) as \fB| head\fR does, so \fByes |> head \-n 1\fR ends at
+once with the status of \fBhead\fR. A program that never reads (\fByes |> command
+sleep 5\fR) is simply written to until the pipe is full, and then waited for.
+Records are different: they name files, so all of them must be known before the
+program starts (see above), and the source is read to its end first. A source
+that gives text first and a record later is an error ("fed records or text, not
+both").
+.PP
+Items given to a program are text, numbers, booleans and dates, one per line;
+a list or a record among text is an error.
+.PP
+.RS 4
+.nf
+print("${$(seq 1 4 |> command grep \-v 2)}\en")   # ["1", "3", "4"]
+print("${$(seq 1 3 |> command cat | tr 1 X)}\en")   # ["X", "2", "3"]
+print("${$(yes |> command cat |> first(2))}\en")   # ["y", "y"]
+.fi
+.RE
 .PP
 With no items at all the program is not run. At the end of a statement it writes
 to the terminal itself, so pagers and editors work and \fB> file\fR applies to it.
@@ -2252,10 +2470,17 @@ per line, so use a stage that works on items (\fBmap(upper)\fR, \fBcount()\fR,
 \fBecho hi | cat |> text.upper()\fR is error E0018. To use the whole output as one
 string, take it with \fB$( )\fR: \fB$(echo hi | cat) |> text.upper()\fR.
 .IP \(bu 2
-\fB\fB|\fR after \fB|>\fR is an error\fR, `\fBa \fR|>\fB chain cannot continue with \fR|\fB \fR\fB.
-To send the values to a program, make that program the next stage with \fR|>\fB
+\fB\fB|\fR after a stage is an error\fR, `\fBa \fR|>\fB chain cannot continue with \fR|\fB \fR\fB.
+To send the values to a program, make that program the next step with \fR|>\fB
 (see Giving items to a program), as in
 \fR|> tr a\-z A\-Z\fB above. Its output becomes items again before another \fR|>`.
+.IP \(bu 2
+\fB\fB|\fR after a program is part of that program's command.\fR After \fB|>\fR there
+is either a stage (\fBmap\fR, \fBfirst\fR, \fBcount\fR, ...) or a program, and a program
+takes its own pipeline: \fBseq 1 3 |> command cat | tr 1 X\fR runs \fBcat | tr 1 X\fR
+as one command that is given the items, and \fB|> first(1) | cat\fR is an error
+because \fBfirst\fR is a stage. The rule has no other exception: a \fB|\fR can
+follow only what is a program.
 .SS "Shell state"
 .PP
 \fBjobs\fR, \fBhistory\fR and \fBwhich name...\fR give records before \fB|>\fR:

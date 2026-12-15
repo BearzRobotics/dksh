@@ -344,6 +344,86 @@ pub fn waitForeground(ip: *Interp, pids: []const sys.pid_t, pgid: sys.pid_t, spa
     }
 }
 
+
+// ----------------------------------------------- a command that feeds a `|>` chain
+
+/// The groups of the commands that give or take the items of a `|>` chain, the
+/// latest last. The terminal is the latest one's while the shell reads from them.
+var source_groups: std.ArrayList(sys.pid_t) = .empty;
+
+/// Whether a command that Ctrl-Z stops can be waited for here: the whole line
+/// then stops with it and goes on from the same place (`fg`). Not inside a
+/// producer, a trap, a `timeout` or a forked child.
+pub fn suspendable(ip: *Interp) ?*Line {
+    const l = current_line orelse return null;
+    if (coro.current != &l.stack or ip.gen != null or ip.in_child or ip.in_trap or deadline.active()) return null;
+    return l;
+}
+
+/// A command of a `|>` chain has the terminal, in its own process group.
+pub fn takeTerminal(pgid: sys.pid_t) void {
+    source_groups.append(mem.gpa, pgid) catch @panic("out of memory");
+    giveTerminal(pgid);
+}
+
+/// It has ended: the terminal is the previous one's, or the shell's.
+pub fn releaseTerminal(pgid: sys.pid_t) void {
+    var i = source_groups.items.len;
+    while (i > 0) {
+        i -= 1;
+        if (source_groups.items[i] == pgid) {
+            _ = source_groups.orderedRemove(i);
+            break;
+        }
+    }
+    if (source_groups.items.len > 0) {
+        giveTerminal(source_groups.items[source_groups.items.len - 1]);
+    } else if (shell_pgid != 0) {
+        giveTerminal(shell_pgid);
+        restoreShellModes();
+    }
+}
+
+pub const SourceStop = enum { went_on, ended };
+
+/// Ctrl-Z stopped the processes of a `|>` chain's command: the whole line stops
+/// with them, listed as a job, and goes on from here when `fg` says so.
+/// `finished` says which of `pids` have ended already.
+pub fn sourceStopped(ip: *Interp, pids: []const sys.pid_t, finished: []const bool, pgid: sys.pid_t) SourceStop {
+    const l = suspendable(ip) orelse {
+        // Nothing could wait for it: it goes on.
+        _ = linux.kill(-pgid, .CONT);
+        return .went_on;
+    };
+    const j = newJob(pids, pgid, oneLine(l.text), .stopped);
+    @memcpy(j.done, finished);
+    if (l.id != 0) {
+        var taken = false;
+        for (table.items) |o| {
+            if (o != j and o.id == l.id) taken = true;
+        }
+        if (!taken) j.id = l.id;
+    }
+    // Everything else that holds the terminal stays where it is; the shell has it for the prompt.
+    giveTerminal(shell_pgid);
+    restoreShellModes();
+    l.id = j.id;
+    j.line = l;
+    printJob(j, true);
+    j.notify = false;
+    suspendLine(ip, l);
+    if (l.abort) {
+        j.line = null;
+        remove(j);
+        return .ended;
+    }
+    // `fg`: the same group again, in front.
+    remove(j);
+    giveTerminal(pgid);
+    _ = linux.kill(-pgid, .CONT);
+    return .went_on;
+}
+
 /// Run one interactive command line. It runs on its own stack so that a stopped program can stop all of it.
 pub fn runLine(ip: *Interp, name: []const u8, text: []const u8) u8 {
     if (shell_pgid == 0 or ip.in_child or current_line != null) return ip.runSource(name, text, ip.globals);
@@ -501,6 +581,11 @@ pub fn waitAny(ip: *Interp) u8 {
 
 /// Collect state changes of background jobs; call before showing each prompt.
 pub fn reapAndReport() void {
+    // Whatever left the terminal with a command of a `|>` chain, the prompt is the shell's.
+    if (shell_pgid != 0) {
+        source_groups.clearRetainingCapacity();
+        giveTerminal(shell_pgid);
+    }
     while (true) {
         const r = sys.waitpid(-1, linux.W.NOHANG | linux.W.UNTRACED | linux.W.CONTINUED) catch break;
         if (r.pid == 0) break;
@@ -600,7 +685,38 @@ pub fn signalJob(spec: []const u8, sig: linux.SIG) ?linux.E {
     }
     // A stopped process only acts on the signal once it runs again.
     if (j.state == .stopped and (sig == .TERM or sig == .HUP)) _ = linux.kill(-j.pgid, .CONT);
+    // A line that waits for it ends at the next prompt: have the news by then, not one prompt later.
+    if (j.line != null and result == .SUCCESS and (sig == .TERM or sig == .HUP or sig == .KILL or sig == .INT)) settle(j);
     return result;
+}
+
+/// Wait a moment for the processes of a job that was just sent a terminating signal.
+fn settle(j: *Job) void {
+    var waited: u32 = 0;
+    while (waited < 500) {
+        var all = true;
+        for (j.pids, 0..) |pid, i| {
+            if (j.done[i]) continue;
+            const r = sys.waitpid(pid, linux.W.NOHANG) catch {
+                j.done[i] = true;
+                continue;
+            };
+            if (r.pid == 0) {
+                all = false;
+                continue;
+            }
+            j.done[i] = true;
+            j.status = sys.exitStatus(r.status);
+        }
+        if (all) {
+            j.state = .done;
+            j.notify = true;
+            return;
+        }
+        const t: linux.timespec = .{ .sec = 0, .nsec = 5_000_000 };
+        _ = linux.nanosleep(&t, null);
+        waited += 5;
+    }
 }
 
 /// Signal `root` and everything it started. They are held still while being

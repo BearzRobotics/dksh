@@ -19,6 +19,7 @@ const builtins = @import("builtins.zig");
 const exec = @import("exec.zig");
 const seq = @import("seq.zig");
 const jobs = @import("jobs.zig");
+const signals = @import("signals.zig");
 const stages = @import("stages.zig");
 const feed = @import("feed.zig");
 const editor = @import("editor.zig");
@@ -557,6 +558,18 @@ pub const Proc = struct {
     direct: bool = false,
     /// What the source of the fed records called its files.
     fed_key: ?[]const u8 = null,
+    /// Text still to be given to the command, as it arrives from this source
+    /// (`yes |> command cat`): the command is started first and fed as it reads.
+    feed_src: ?*seq.Seq = null,
+    /// The command's standard input, while it is open.
+    feed_fd: sys.fd_t = -1,
+    /// Lines pulled from `feed_src` and not yet written.
+    feed_out: std.ArrayList(u8) = .empty,
+    feed_at: usize = 0,
+    /// The last item took long to arrive, so the command's answer to the one before is waited for a moment.
+    feed_slow: bool = false,
+    /// Whether the command has answered such a wait; once it has not, it is not waited for again.
+    feed_lag: bool = true,
 
     pub fn columns(p: *const Proc) ?[]const []const u8 {
         if (p.ready) |a| return a.columns;
@@ -592,6 +605,10 @@ pub fn runDirect(ip: *Interp, list: *ast.CommandList, env: *Env, input: Value, s
     p.* = .{ .list = list, .env = env, .input = input, .span = span, .direct = true };
     try start(ip, p);
     if (p.nothing) return;
+    pump(ip, p) catch |e| {
+        stop(ip, p) catch {};
+        return e;
+    };
     while (true) {
         finish(ip, p) catch |e| {
             exec.dropRuns(&p.running.?);
@@ -625,7 +642,35 @@ fn start(ip: *Interp, p: *Proc) Error!void {
         p.running = try exec.spawnSource(ip, p.list, p.env, fd, null, p.span, !p.direct);
         return;
     }
-    if (input == .seq) input = try seq.collect(ip, input.seq, p.span);
+    if (input == .seq) {
+        const q = input.seq;
+        try seq.begin(ip, q, p.span);
+        const first = seq.next(ip, q, p.span) catch |e| {
+            seq.close(ip, q, p.span) catch {};
+            return e;
+        };
+        if (first == null) {
+            try seq.close(ip, q, p.span);
+            p.nothing = true;
+            return;
+        }
+        if (!stages.isRecord(first.?)) return startStream(ip, p, q, first.?);
+        // Records are given as the files they name: all of them must be known first.
+        const all = Value.newArray();
+        all.items.append(mem.gpa, first.?) catch @panic("out of memory");
+        while (true) {
+            const item = seq.next(ip, q, p.span) catch |e| {
+                seq.close(ip, q, p.span) catch {};
+                return e;
+            } orelse break;
+            all.items.append(mem.gpa, item) catch @panic("out of memory");
+        }
+        all.columns = seq.columnsOf(q);
+        all.path_key = seq.pathKeyOf(q);
+        all.units = seq.unitsOf(q);
+        try seq.close(ip, q, p.span);
+        input = .{ .array = all };
+    }
     if (stages.isRecord(input)) {
         const one = Value.newArray();
         one.items.append(mem.gpa, input) catch @panic("out of memory");
@@ -667,6 +712,137 @@ fn start(ip: *Interp, p: *Proc) Error!void {
     const fd = try textFile(ip, text.items, p.span);
     defer sys.close(fd);
     p.running = try exec.spawnSource(ip, p.list, p.env, fd, null, p.span, !p.direct);
+}
+
+/// The line a program is given for an item.
+fn feedLine(ip: *Interp, p: *Proc, item: Value) Error!void {
+    switch (item) {
+        .str, .int, .float, .bool_, .datetime, .enum_value => {},
+        .map, .object => return ip.raise(p.span, "a program is fed records or text, not both", .{}),
+        else => return ip.raise(p.span, "a program is fed text or records, not {s}", .{item.typeName()}),
+    }
+    p.feed_out.appendSlice(mem.gpa, value.toDisplayString(item)) catch @panic("out of memory");
+    p.feed_out.append(mem.gpa, '\n') catch @panic("out of memory");
+}
+
+/// Start the command now and give it the items as they arrive.
+fn startStream(ip: *Interp, p: *Proc, q: *seq.Seq, first: Value) Error!void {
+    errdefer seq.close(ip, q, p.span) catch {};
+    if (p.list.first.cmds[0].words.len > 0) {
+        const w = p.list.first.cmds[0].words[0];
+        if (w.parts.len == 1 and w.parts[0] == .text) try feed.checkText(ip, w.parts[0].text.s, p.span);
+    }
+    try feedLine(ip, p, first);
+    const fds = sys.pipe() catch return ip.raise(p.span, "cannot create pipe: {s}", .{sys.errnoText()});
+    exec.feed_close = fds[1];
+    defer exec.feed_close = -1;
+    p.running = exec.spawnSource(ip, p.list, p.env, fds[0], null, p.span, !p.direct) catch |e| {
+        sys.close(fds[0]);
+        sys.close(fds[1]);
+        return e;
+    };
+    sys.close(fds[0]);
+    // Never waits for room: it is the shell that reads the output meanwhile.
+    _ = linux.fcntl(fds[1], linux.F.SETFL, @as(u32, @bitCast(linux.O{ .NONBLOCK = true })));
+    p.feed_fd = fds[1];
+    p.feed_src = q;
+}
+
+/// No more is given to the command: it sees the end of its input, and what
+/// feeds it is stopped if it has not ended.
+fn endFeed(ip: *Interp, p: *Proc) Error!void {
+    if (p.feed_fd >= 0) sys.close(p.feed_fd);
+    p.feed_fd = -1;
+    p.feed_out.clearRetainingCapacity();
+    p.feed_at = 0;
+    const q = p.feed_src orelse return;
+    p.feed_src = null;
+    try seq.close(ip, q, p.span);
+}
+
+fn now() f64 {
+    var ts: linux.timespec = undefined;
+    _ = linux.clock_gettime(.MONOTONIC, &ts);
+    return @as(f64, @floatFromInt(ts.sec)) + @as(f64, @floatFromInt(ts.nsec)) / 1e9;
+}
+
+/// Read more of the output of a command that is being fed: give it input as
+/// it takes it, and return when it has written something or ended. With no
+/// output to read (`... |> less` at the end of a statement), feed it until its
+/// input has ended.
+fn pump(ip: *Interp, p: *Proc) Error!void {
+    const out = p.running.?.fd;
+    var chunk: [16 * 1024]u8 = undefined;
+    var tick: u32 = 0;
+    while (true) {
+        if (ip.promptInterrupt()) return ip.interrupted();
+        const open = p.feed_fd >= 0;
+        if (out < 0 and !open) return;
+        if (open and p.feed_out.items.len > p.feed_at) {
+            // A program that has gone must not kill the shell: the write says so (EPIPE).
+            var old: linux.Sigaction = undefined;
+            _ = linux.sigaction(.PIPE, &.{ .handler = .{ .handler = linux.SIG.IGN }, .mask = linux.sigemptyset(), .flags = 0 }, &old);
+            const w = linux.write(p.feed_fd, p.feed_out.items[p.feed_at..].ptr, p.feed_out.items.len - p.feed_at);
+            _ = linux.sigaction(.PIPE, &old, null);
+            switch (linux.errno(w)) {
+                .SUCCESS => {
+                    p.feed_at += w;
+                    if (p.feed_at == p.feed_out.items.len) {
+                        p.feed_out.clearRetainingCapacity();
+                        p.feed_at = 0;
+                    }
+                },
+                .INTR, .AGAIN => {},
+                // The command no longer reads: nothing more is made for it.
+                else => {
+                    try endFeed(ip, p);
+                    continue;
+                },
+            }
+        }
+        const pending = p.feed_out.items.len - p.feed_at;
+        const pulling = p.feed_fd >= 0 and pending == 0 and p.feed_src != null;
+        tick +%= 1;
+        const waits = p.feed_slow and p.feed_lag;
+        if (out < 0 or !pulling or waits or tick % 64 == 0) {
+            var fds = [2]linux.pollfd{
+                .{ .fd = out, .events = linux.POLL.IN, .revents = 0 },
+                .{ .fd = p.feed_fd, .events = linux.POLL.OUT, .revents = 0 },
+            };
+            const watching: usize = if (p.feed_fd >= 0 and pending > 0) 2 else 1;
+            const grouped = p.running.?.pgid != 0;
+            const timeout: i32 = if (pulling) (if (waits and out >= 0) 30 else 0) else if (grouped) 100 else if (waiting_table != null) 200 else -1;
+            const rc = linux.poll(&fds, watching, timeout);
+            if (linux.errno(rc) == .INTR) continue;
+            if (out >= 0 and fds[0].revents & (linux.POLL.IN | linux.POLL.HUP | linux.POLL.ERR) != 0) {
+                const n = sys.read(out, &chunk) catch return ip.raise(p.span, "cannot read from {s}: {s}", .{ programName(p), sys.errnoText() });
+                if (n == 0) {
+                    p.eof = true;
+                    try endFeed(ip, p);
+                } else {
+                    p.buf.appendSlice(mem.gpa, chunk[0..n]) catch @panic("out of memory");
+                    if (p.feed_slow) p.feed_lag = true;
+                }
+                return;
+            }
+            if (pulling and waits and rc == 0) p.feed_lag = false;
+            if (!pulling) {
+                if (rc == 0) {
+                    if (waiting_table) |t| t.flush();
+                    try pollChildren(ip, p);
+                }
+                continue;
+            }
+        }
+        if (pulling) {
+            const started = now();
+            const item = try seq.next(ip, p.feed_src.?, p.span);
+            p.feed_slow = now() - started > 0.002;
+            if (item) |it| {
+                try feedLine(ip, p, it);
+            } else try endFeed(ip, p);
+        }
+    }
 }
 
 // ------------------------------------------------------------ shell records
@@ -790,7 +966,25 @@ fn fill(ip: *Interp, p: *Proc) Error!void {
     if (p.buf.items.len - p.pos > record_max) {
         return ip.raise(p.span, "{s} wrote more than {d} MiB without ending a record", .{ programName(p), record_max >> 20 });
     }
-    if (waiting_table) |t| {
+    if (p.feed_fd >= 0) return pump(ip, p);
+    if (p.running.?.pgid != 0) {
+        // In a group of its own: look now and then whether it was stopped.
+        var flushed = false;
+        while (true) {
+            var fds = [_]linux.pollfd{.{ .fd = p.running.?.fd, .events = linux.POLL.IN, .revents = 0 }};
+            const rc = linux.poll(&fds, 1, 100);
+            if (linux.errno(rc) == .INTR) {
+                if (ip.promptInterrupt()) return ip.interrupted();
+                continue;
+            }
+            if (rc != 0) break;
+            if (!flushed) {
+                if (waiting_table) |t| t.flush();
+                flushed = true;
+            }
+            try pollChildren(ip, p);
+        }
+    } else if (waiting_table) |t| {
         var fds = [_]linux.pollfd{.{ .fd = p.running.?.fd, .events = linux.POLL.IN, .revents = 0 }};
         if (linux.poll(&fds, 1, 200) == 0) t.flush();
     }
@@ -798,6 +992,8 @@ fn fill(ip: *Interp, p: *Proc) Error!void {
     const n = sys.read(p.running.?.fd, &chunk) catch return ip.raise(p.span, "cannot read from {s}: {s}", .{ programName(p), sys.errnoText() });
     if (n == 0) {
         p.eof = true;
+        // Ctrl-C ended what was running: the statement ends, with no result.
+        if (ip.promptInterrupt()) return ip.interrupted();
     } else p.buf.appendSlice(mem.gpa, chunk[0..n]) catch @panic("out of memory");
 }
 
@@ -1004,7 +1200,7 @@ pub fn next(ip: *Interp, p: *Proc) Error!?Value {
             if (p.running.?.desc != null) break :blk nextJson(ip, p);
             break :blk nextLine(ip, p);
         } catch |e| {
-            stop(p);
+            stop(ip, p) catch {};
             return e;
         };
         if (item != null) return item;
@@ -1023,8 +1219,52 @@ pub fn next(ip: *Interp, p: *Proc) Error!?Value {
     }
 }
 
+/// Look, without waiting, for a process of a source that has stopped or ended.
+/// A stop (Ctrl-Z) stops the whole line with it, until `fg`.
+fn pollChildren(ip: *Interp, p: *Proc) Error!void {
+    const r = &p.running.?;
+    if (r.pgid == 0 or r.done) return;
+    var stopped = false;
+    for (r.pids, 0..) |pid, i| {
+        if (r.reaped[i] >= 0) continue;
+        const w = sys.waitpid(pid, linux.W.NOHANG | linux.W.UNTRACED) catch {
+            r.reaped[i] = 0;
+            continue;
+        };
+        if (w.pid == 0) continue;
+        if (linux.W.IFSTOPPED(w.status)) stopped = true else r.reaped[i] = @intCast(w.status);
+    }
+    if (stopped) try stoppedAt(ip, p);
+}
+
+fn stoppedAt(ip: *Interp, p: *Proc) Error!void {
+    const r = &p.running.?;
+    // The others of the group are stopping too: take their news now, or each would be told later as another stop.
+    var waited: u32 = 0;
+    while (waited < 500) {
+        var pending = false;
+        for (r.pids, 0..) |pid, i| {
+            if (r.reaped[i] >= 0) continue;
+            const w = sys.waitpid(pid, linux.W.NOHANG | linux.W.UNTRACED) catch {
+                r.reaped[i] = 0;
+                continue;
+            };
+            if (w.pid == 0) pending = true else if (!linux.W.IFSTOPPED(w.status)) r.reaped[i] = @intCast(w.status);
+        }
+        if (!pending) break;
+        nap(5);
+        waited += 5;
+    }
+    const finished = mem.gpa.alloc(bool, r.pids.len) catch @panic("out of memory");
+    for (r.reaped, finished) |c, *f| f.* = c >= 0;
+    switch (jobs.sourceStopped(ip, r.pids, finished, r.pgid)) {
+        .went_on => {},
+        .ended => return ip.interrupted(),
+    }
+}
+
 /// Wait for the commands of a source whose output has ended.
-fn wait(ip: *Interp, p: *Proc) u8 {
+fn wait(ip: *Interp, p: *Proc) Error!u8 {
     const r = &p.running.?;
     if (r.done) return ip.last_status;
     r.done = true;
@@ -1035,13 +1275,34 @@ fn wait(ip: *Interp, p: *Proc) u8 {
     r.failed = r.pids.len - 1;
     for (r.pids, 0..) |pid, i| {
         codes[i] = 0;
-        const w = sys.waitpid(pid, 0) catch continue;
-        codes[i] = sys.exitStatus(w.status);
+        var raw: u32 = undefined;
+        if (r.reaped[i] >= 0) {
+            raw = @intCast(r.reaped[i]);
+        } else while (true) {
+            const w = sys.waitpid(pid, if (r.pgid != 0) linux.W.UNTRACED else 0) catch break;
+            if (linux.W.IFSTOPPED(w.status)) {
+                r.done = false;
+                try stoppedAt(ip, p);
+                r.done = true;
+                continue;
+            }
+            raw = w.status;
+            r.reaped[i] = @intCast(raw);
+            break;
+        }
+        if (r.reaped[i] < 0) continue;
+        codes[i] = sys.exitStatus(raw);
+        // Killed by Ctrl-C, which only reached its group: the statement ends too.
+        if (r.pgid != 0 and linux.W.IFSIGNALED(raw) and linux.W.TERMSIG(raw) == .INT) signals.noteInterrupt();
         if (codes[i] == 141 and i + 1 < r.pids.len) continue;
         if (codes[i] != 0) {
             status = codes[i];
             r.failed = i;
         }
+    }
+    if (r.held) {
+        r.held = false;
+        jobs.releaseTerminal(r.pgid);
     }
     if (r.pids.len > 1) ip.pipe_status = codes;
     ip.last_status = status;
@@ -1051,18 +1312,34 @@ fn wait(ip: *Interp, p: *Proc) u8 {
 /// The output has ended: wait, and fail if the command did.
 fn finish(ip: *Interp, p: *Proc) Error!void {
     if (p.running.?.done) return;
-    const status = wait(ip, p);
+    const status = try wait(ip, p);
+    if (p.running.?.pgid != 0 and ip.promptInterrupt()) return ip.interrupted();
     if (status != 0 and ip.errexit) return exec.raiseSource(ip, p.running.?, p.running.?.failed, status);
 }
 
 /// The consumer stopped early: close the pipe and make sure the command ends.
-pub fn stop(p: *Proc) void {
+pub fn stop(ip: *Interp, p: *Proc) Error!void {
+    const fed = p.feed_src;
+    p.feed_src = null;
+    if (p.feed_fd >= 0) sys.close(p.feed_fd);
+    p.feed_fd = -1;
+    stopCommand(p);
+    if (fed) |q| try seq.close(ip, q, p.span);
+}
+
+fn stopCommand(p: *Proc) void {
     const r = if (p.running) |*r| r else return;
     exec.dropRuns(r);
+    if (r.held) {
+        r.held = false;
+        jobs.releaseTerminal(r.pgid);
+    }
     if (r.fd < 0) return;
     sys.close(r.fd);
     r.fd = -1;
     r.done = true;
+    // A stopped process only ends when it runs again.
+    if (r.pgid != 0) _ = linux.kill(-r.pgid, .CONT);
     var status: u8 = 0;
     for (r.pids) |pid| {
         // As `| head` would; then firmer, for one that is not writing.
@@ -1105,7 +1382,12 @@ fn showItem(ip: *Interp, v: Value, tty: bool, span: Span) Error!void {
     if (tty) {
         cell(&line, v);
     } else switch (v) {
-        .map, .array, .null_ => if (json.stringify(&line, v, 0, 0)) |bad| return ip.raise(span, "cannot write {s}", .{bad}),
+        .map, .array, .null_ => if (json.stringify(&line, v, 0, 0)) |bad| {
+            // Reading `nan` or `inf` out of a TOML or YAML file is fine, and so is showing it: in dksh's own notation.
+            if (!std.mem.eql(u8, bad, "nan or inf")) return ip.raise(span, "cannot write {s}", .{bad});
+            line.clearRetainingCapacity();
+            value.display(&line, v, false);
+        },
         else => line.appendSlice(mem.gpa, value.toDisplayString(v)) catch {},
     }
     line.append(mem.gpa, '\n') catch {};
@@ -1429,7 +1711,7 @@ pub fn showPrompt(ip: *Interp, spawned: exec.Spawned, span: Span) Error!u8 {
     p.one_record = d.one_record;
     var screen: Screen = .{};
     defer screen.end();
-    errdefer stop(&p);
+    errdefer stopCommand(&p);
 
     // A program that answers in text after all is passed through as it is.
     var at: usize = 0;
@@ -1452,7 +1734,7 @@ pub fn showPrompt(ip: *Interp, spawned: exec.Spawned, span: Span) Error!u8 {
         } else try screen.item(ip, item, d.columns, d.units, span);
     }
     screen.end();
-    return wait(ip, &p);
+    return try wait(ip, &p);
 }
 
 test "the end of a value is found across reads" {

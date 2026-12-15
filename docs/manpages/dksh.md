@@ -249,7 +249,12 @@ jobs [-lp], fg [%n], bg [%n], wait [-n | %n], disown [%n]
   (`f()`, `a; b`), the whole line stops with it and is listed as one job;
   `fg` goes on where it stopped, `kill %n` ends it as Ctrl-C would (its `defer`
   blocks run), and `bg` refuses it with an error, because the rest of the line
-  would wait for the program.
+  would wait for the program. The same holds for a `|>` chain whose source or
+  program is an external command (`sleep 60 |> count`): the programs stop and
+  the statement waits with them as one job. Ctrl-C ends the whole chain
+  (status 130), and no program that was still to start is started. A stage
+  that is only dksh (`seq 1 3 |> each(f)`) has no process to stop, so Ctrl-Z does
+  nothing to it. See the job control section of `docs/shell.md`.
 
 kill [-s sig | -sig] pid|%n..., kill -l [n]
 : Send a signal, TERM unless given, to processes or jobs (`%%` is the current

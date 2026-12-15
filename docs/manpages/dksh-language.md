@@ -1046,9 +1046,24 @@ how to ask the program for JSON, and lines of text otherwise.
 - `$( )` containing stages gives the value itself (a list for records), not a
   string. Without stages or a program after `|>`, `$( )` is unchanged.
 - Items are read as they arrive. When a stage has had enough, the command is
-  stopped.
+  stopped: `yes |> first(2)` prints two lines and ends, the way `yes | head -2`
+  does. Which stages work item by item and which must see the whole input is
+  listed under What streams and what is held.
 - If the command fails, or writes something that is not the JSON it promised,
-  the chain raises an error, just as a failed command does.
+  the chain raises an error, just as a failed command does. A command that a
+  stage stopped early is not a failure: the stage stopped it (the status of a
+  step is in `debug.pipeStatus()` when the source is a `|` pipeline).
+- A source pipeline whose first step fails is named by that step:
+  `ls /nonexistent | cat |> count` ends with "command failed with status 2:
+  `ls /nonexistent`", as `ls /nonexistent | cat` does.
+- **Ctrl-C** at the prompt ends the whole statement: the commands are stopped,
+  no program that was still to start is started, and the status is 130.
+  **Ctrl-Z** stops the commands of the chain and the statement with them; it is
+  listed by `jobs` (`[1]+ Stopped  sleep 60 |> count`) and `fg` goes on where it
+  stopped. `bg` refuses it, because the shell itself is reading the output and
+  cannot go on without it. Ctrl-Z does nothing to a stage that is only dksh
+  itself (`seq 1 3 |> each(f)`, a producer): no program is running that could
+  be stopped. See Job control (**dksh**(1)).
 
 ### Stages
 
@@ -1068,54 +1083,83 @@ the item (`where`, `sortBy`, `groupBy`, `uniq`, `any`, `all`, `each`, `map`,
     print("${sortBy([3, 1, 2])} ${sortBy(people, .name)[0].name}\n")   # [1, 2, 3] Ann
     print("${sortBy([3, 1, 2], (a, b) => b - a)}\n")        # [3, 2, 1]
 
-| Stage | Result |
-|---|---|
-| `where(cond)` | the items for which it is true |
-| `first(n)`, `first` | the first `n` items; without `n`, the first item or `null` |
-| `last(n)`, `last` | the same from the end |
-| `skip(n)`, `drop(n)` | all but the first `n`, all but the last `n` |
-| `takeWhile(cond)`, `skipWhile(cond)` | the items before, and from, the first one for which `cond` is false |
-| `chunks(n)`, `window(n)` | the items in lists of `n`, and every run of `n` in a row |
-| `uniq`, `uniq(.a)` | the first of each equal item; no sorting needed |
-| `any(cond)`, `all(cond)` | `true` or `false` |
-| `compact`, `compact(.a)` | without nulls, or records where `.a` is null |
-| `select(.a, .b)`, `reject(.a)` | only, or all but, those fields |
-| `get(.a)`, `get("a.b")` | the value of a field |
-| `columns`, `schema` | the field names; the names with their types |
-| `insert("n", v)`, `update("n", v)`, `upsert("n", v)` | add, change, or set (add when missing) a field; `v` may be a function of the record |
-| `rename("a", "b")`, `default("a", v)` | rename a field; fill in a missing or null one |
-| `sortBy(.a, ...)` | sorted by fields or by a function; missing values last |
-| `groupBy(.a)` | records `{key, count, items}` |
-| `reverse` | last first |
-| `map(f)`, `each(f)` | `f` of each item; call `f` for each and give nothing |
-| `tap(f)` | call `f` and pass the item on |
-| `flatten`, `flatten(.a)` | spread out inner lists |
-| `enumerate` | records `{index, item}` |
-| `append(x)`, `prepend(x)` | more items, from values or lists |
-| `merge(r)`, `zip(list)` | add a record's fields; pairs |
-| `join(other, .key)` | records of two lists that share a key value, as one record (`{left: true}` keeps unmatched rows) |
-| `transpose` | a list of records as a record of lists, and back |
-| `items` | a record as a list of `{key, value}` |
-| `find("text")` | the items, or records with a field, that show the text; case ignored |
-| `union(list)`, `intersect(list)`, `except(list)` | set operations; each item once |
-| `count`, `measure(.a)` | how many; `{count, sum, min, max, avg}` |
-| `reduce(f, start)` | one value from all |
-| `from(fmt)`, `from("csv", {types: false})`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"zsv"`, `"toml"`, `"yaml"`, `"xml"` or `"ziggy"` |
-| `lines` | a string split into lines |
-| `table`, `table("a", "b")` | the records drawn as a table, as a string |
-| `list`, `list("a")` | each record one field a line, as a string |
+| Stage | Result | Holds in memory |
+|---|---|---|
+| `where(cond)` | the items for which it is true | item |
+| `first(n)`, `first` | the first `n` items; without `n`, the first item or `null` | item; stops the source |
+| `last(n)`, `last` | the same from the end | `n` items |
+| `skip(n)`, `drop(n)` | all but the first `n`, all but the last `n` | item; `n` items |
+| `takeWhile(cond)`, `skipWhile(cond)` | the items before, and from, the first one for which `cond` is false | item; `takeWhile` stops the source |
+| `chunks(n)`, `window(n)` | the items in lists of `n`, and every run of `n` in a row | `n` items |
+| `uniq`, `uniq(.a)` | the first of each equal item; no sorting needed | one key per distinct item |
+| `any(cond)`, `all(cond)` | `true` or `false` | item; stops at the answer |
+| `compact`, `compact(.a)` | without nulls, or records where `.a` is null | item |
+| `select(.a, .b)`, `reject(.a)` | only, or all but, those fields | item |
+| `get(.a)`, `get("a.b")` | the value of a field | item |
+| `columns`, `schema` | the field names; the names with their types | all |
+| `insert("n", v)`, `update("n", v)`, `upsert("n", v)` | add, change, or set (add when missing) a field; `v` may be a function of the record | item |
+| `rename("a", "b")`, `default("a", v)` | rename a field; fill in a missing or null one | item |
+| `sortBy(.a, ...)` | sorted by fields or by a function; missing values last | all |
+| `groupBy(.a)` | records `{key, count, items}` | all |
+| `reverse` | last first | all |
+| `map(f)`, `each(f)` | `f` of each item; call `f` for each and give nothing | item |
+| `tap(f)` | call `f` and pass the item on | item |
+| `flatten`, `flatten(.a)` | spread out inner lists | item |
+| `enumerate` | records `{index, item}` | item |
+| `append(x)`, `prepend(x)` | more items, from values or lists | item |
+| `merge(r)`, `zip(list)` | add a record's fields; pairs | item |
+| `join(other, .key)` | records of two lists that share a key value, as one record (`{left: true}` keeps unmatched rows) | all |
+| `transpose` | a list of records as a record of lists, and back | all |
+| `items` | a record as a list of `{key, value}` | one record |
+| `find("text")` | the items, or records with a field, that show the text; case ignored | item |
+| `union(list)`, `intersect(list)`, `except(list)` | set operations; each item once | all |
+| `count`, `measure(.a)` | how many; `{count, sum, min, max, avg}` | item |
+| `reduce(f, start)` | one value from all | item |
+| `from(fmt)`, `from("csv", {types: false})`, `to(fmt)` | read or write `"json"`, `"jsonl"`, `"csv"`, `"tsv"`, `"zsv"`, `"toml"`, `"yaml"`, `"xml"` or `"ziggy"` | `jsonl`, `csv`, `tsv`, `zsv`: line; the other formats, and `to`: all |
+| `lines` | a string split into lines | item |
+| `table`, `table("a", "b")` | the records drawn as a table, as a string | all |
+| `list`, `list("a")` | each record one field a line, as a string | all |
 
-**Memory.** Given a program's output or a producer, these stages work one item
-at a time and never hold the stream: `where`, `first(n)` (which also stops the
-program), `skip`, `select`, `map`, `each`, `get`, `count`, `measure`, `reduce`,
-`any`, `all`, `last` (it keeps only the last `n`), `uniq` (it remembers one
-short key per distinct item) and `from("jsonl")`, `from("csv")`, `from("tsv")`
-and `from("zsv")`. `sortBy` and `groupBy` cannot give their first item before
-they have seen the last, so they hold everything; they read the stream straight
-into the list they sort or group, without a copy of the stream first, so the
-cost is one record per item. `reverse` and `to(fmt)` hold the whole stream. The
-formats `json`, `toml`, `yaml`, `xml` and `ziggy` are read from the whole text. A string
-or a list in memory is already held, and the stages then give lists.
+### What streams and what is held
+
+The last column of the table says how much a stage keeps. "item" means that it
+works on one item at a time and gives it on at once, so the source may be
+endless and memory does not grow. "`n` items" is a window the size you asked
+for. "all" means the stage cannot give its first item before it has seen the
+last (`sortBy`, `reverse`, `groupBy`, `join`, `to`), or gives one value for the
+whole input (`columns`, `schema`, `table`, `list`), so it reads everything first
+and the cost is one value per item. A source that never ends gives no answer to
+those: `yes |> sortBy` runs until the memory is gone.
+
+The stages that stream also stop their source. When `first(n)`, `takeWhile`,
+`any` or `all` has its answer it ends the chain, and a command that is still
+writing is stopped (it gets SIGPIPE, then SIGTERM, then SIGKILL, as it would
+from `| head`):
+
+    print("${$(yes |> lines |> find("y") |> chunks(2) |> first(2))}\n")   # [["y", "y"], ["y", "y"]]
+    print("${$(yes |> window(3) |> first(1))}\n")   # [["y", "y", "y"]]
+    print("${$(yes |> takeWhile(l => true) |> drop(1) |> first(1))}\n")   # ["y"]
+
+Cheap to say and easy to forget: `lines` splits each item at line breaks, so it
+streams too; `table` and `list` do not, but they refuse text at its first line
+(`yes |> table` is an error at once, not after the whole of the endless output).
+`schema` and `columns` take records, as `table` does: text is an error
+("needs records"), not an empty answer.
+
+Each `window(n)` is a new list of `n` items, so a stream of `m` items makes `m`
+lists and the copying is `m * n`: `window(1000)` over a million items copies a
+billion values. The memory stays at `n` items if the windows are used as they
+come (`first`, `each`), and a list result holds them all.
+
+A string or a list in memory is already held, and the stages then give lists. A
+program's output, a producer, `from("csv")` of such a stream and the other
+stages above give sequences, which are read once.
+
+**Formats.** `from("jsonl")`, `from("csv")`, `from("tsv")` and `from("zsv")`
+(without options) read a stream of lines as it arrives. `json`, `toml`, `yaml`,
+`xml` and `ziggy`, and `zsv` with options, need the whole text, so a stream
+given to them is read to its end first; `to(fmt)` writes one string for the
+whole input.
 
 Rows marked `"total": true` (as `wc` and `du` may give) are left out by
 `where`, `count`, `measure`, `groupBy` and when records are given to a command,
@@ -1144,6 +1188,38 @@ stops the program early and `count`, `measure`, `last` and `uniq` hold no more
 than they need. Given a string or a list they give a list. `zsv` with options
 (`check`, `partition`, `dense`) and the formats `json`, `toml`, `yaml`, `xml` and `ziggy`
 need the whole text. `jsonl` is read line by line as well.
+
+**Odd input.**
+
+- A UTF-8 byte order mark at the start of the text (many Windows tools write
+  one) is no part of the data: `from("json")`, `"jsonl"`, `"csv"`, `"tsv"`,
+  `"zsv"`, `"toml"`, `"yaml"`, `"xml"` and `"ziggy"` skip it.
+- Lines keep a carriage return. Text from Windows, `a\r\nb\r\n`, is the lines
+  `"a\r"` and `"b\r"`, because only the line feed ends a line, as in every
+  Unix tool. Take the `\r` off with `text.trimEnd(line, "\r")`, or convert the
+  whole text first with `text.dos2unix(s)` (it changes CR LF to LF, and leaves
+  a CR that is alone). The CSV and JSON readers accept both line ends.
+- No input is no items for `from("csv")`, `"tsv"`, `"zsv"` and `"jsonl"`, and
+  the empty document for the formats that always give one value: `from("toml")`
+  of nothing is `{}` (a TOML file is a table, and an empty file is an empty
+  table). `from("json")` of nothing is an error (a JSON text has one value), and
+  `from("yaml")` of nothing is `null`.
+- `nan` and `inf` can be read: TOML (`a = nan`, `b = -inf`) and YAML (`.nan`,
+  `.inf`), and JSON numbers too large for a float (`1e400`) give them, and so
+  does arithmetic. Reading and showing them is fine (`{a: nan}`). Writing them
+  follows what the format can say: `to("yaml")` writes `.nan` and `.inf`,
+  `to("toml")` writes `nan` and `inf`, `to("csv")` and `to("tsv")` write the
+  words, and `to("json")` and `to("jsonl")` refuse, because JSON has no such
+  numbers. The error names the stage and where the value is:
+  `to("json"): the value at $.a[1] is inf, which JSON cannot hold`.
+- `to("csv")` of an empty list is the empty string: with no records there are
+  no field names to make a header of. A string is shown with a line end, so the
+  prompt shows an empty line; `x |> to("csv")` as a value is `""`.
+
+    var lines = $(command printf 'a\r\nb\r\n' |> map(l => text.trimEnd(l, "\r")) |> to("json"))
+    print("${lines}\n")   # ["a","b"]
+    print("${$(command printf '\xef\xbb\xbf[1, 2]' |> from("json"))}\n")   # [1, 2]
+    print("${$(printf 'a = nan\n' |> from("toml"))}\n")   # {a: nan}
 
 A JSON document may be of any size when it is read with `file.read(path) |>
 from("json")` or `json.load`. Read from a program (`cat big.json |>
@@ -1180,7 +1256,27 @@ Because the program may destroy things:
 - `rm`, `touch` and the like are refused plain text. Say what it is:
   `map(s => ({path: s}))`.
 
-**Other items** arrive as lines on standard input.
+**Other items** arrive as lines on standard input, **as they are made**. The
+program is started when the first item has arrived and is given the next ones as
+it reads them, so `yes |> command cat |> first(2)` and a producer that never ends
+(`fn g() { while true { yield 1 } }; g() |> command cat`) work, and a slow source
+(`tail -f log |> grep --line-buffered x`) is answered as it goes. The shell reads
+the program's output meanwhile, so neither side waits for the other. Giving
+stops, and the source with it, when the program has read enough or ended: the
+shell sees a closed pipe (EPIPE) as `| head` does, so `yes |> head -n 1` ends at
+once with the status of `head`. A program that never reads (`yes |> command
+sleep 5`) is simply written to until the pipe is full, and then waited for.
+Records are different: they name files, so all of them must be known before the
+program starts (see above), and the source is read to its end first. A source
+that gives text first and a record later is an error ("fed records or text, not
+both").
+
+Items given to a program are text, numbers, booleans and dates, one per line;
+a list or a record among text is an error.
+
+    print("${$(seq 1 4 |> command grep -v 2)}\n")   # ["1", "3", "4"]
+    print("${$(seq 1 3 |> command cat | tr 1 X)}\n")   # ["X", "2", "3"]
+    print("${$(yes |> command cat |> first(2))}\n")   # ["y", "y"]
 
 With no items at all the program is not run. At the end of a statement it writes
 to the terminal itself, so pagers and editors work and `> file` applies to it.
@@ -1201,10 +1297,16 @@ after a `|>`.
   `where(...)`). A function that wants one string gets a sequence and fails:
   `echo hi | cat |> text.upper()` is error E0018. To use the whole output as one
   string, take it with `$( )`: `$(echo hi | cat) |> text.upper()`.
-- **`|` after `|>` is an error**, ``a `|>` chain cannot continue with `|` ``.
-  To send the values to a program, make that program the next stage with `|>`
+- **`|` after a stage is an error**, ``a `|>` chain cannot continue with `|` ``.
+  To send the values to a program, make that program the next step with `|>`
   (see Giving items to a program), as in
   `|> tr a-z A-Z` above. Its output becomes items again before another `|>`.
+- **`|` after a program is part of that program's command.** After `|>` there
+  is either a stage (`map`, `first`, `count`, ...) or a program, and a program
+  takes its own pipeline: `seq 1 3 |> command cat | tr 1 X` runs `cat | tr 1 X`
+  as one command that is given the items, and `|> first(1) | cat` is an error
+  because `first` is a stage. The rule has no other exception: a `|` can
+  follow only what is a program.
 
 ### Shell state
 

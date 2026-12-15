@@ -695,7 +695,7 @@ gets no input, terminal or display and one second, and `shutdown`, `reboot`,
 ## Job control and signals
 
 - Every pipeline runs in its own process group; the foreground job owns the
-  terminal.
+  terminal. So does the program in front of `|>`; see below.
 - **Ctrl-C** ends the command you typed, not the shell: the program running
   and any loop or function around it. `defer` and `finally` still run, `catch`
   does not take it, and the status is 130. A `trap("INT", ...)` takes it
@@ -708,6 +708,21 @@ gets no input, terminal or display and one second, and `shutdown`, `reboot`,
   same number. `bg` refuses such a job (the rest of the line waits for the
   program), `kill %n` ends it as Ctrl-C would, and its `defer` blocks run.
   Ctrl-C ends the loop.
+- **A `|>` chain** (`sleep 60 |> count`, `yes |> command cat |> first(2)`) is
+  stopped and resumed like any other line. Its programs run in a process group
+  of their own while the shell reads their output, so Ctrl-C and Ctrl-Z reach
+  them and not the shell. Ctrl-C ends the whole statement, with status 130: the
+  programs are killed, a program the chain had not started yet is never started,
+  and nothing of the statement is left running. Ctrl-Z stops the programs, and
+  the statement waits with them as one job (`[1]+  Stopped    sleep 60 |> count`):
+  `fg` goes on where it stopped; `bg` refuses it, because the shell itself reads
+  the output and cannot go on without it; `kill %1` ends it. The shell notices
+  a stop within a tenth of a second. Limits: a stage that is dksh itself and no
+  program (`seq 1 3 |> each(f)`, a producer's `yield`) has no process to stop, so
+  Ctrl-Z does nothing to it; and inside a producer, a `trap` handler or a
+  `timeout` the line cannot wait, so a `|>` chain run there ignores Ctrl-Z.
+  With several programs in a chain (`a |> command b`), the one started last
+  has the terminal, and it is the one Ctrl-C and Ctrl-Z reach first.
 - `jobs` lists jobs (`jobs -l` adds process ids, `jobs -p` prints only them); `fg [%n]` and `bg [%n]` resume one in the foreground or
   background; `wait` waits for every job and is 0 however they ended, `wait %n`
   waits for one and gives its status; `wait -n` waits for whichever ends first; `disown [%n]` forgets one; `kill %n` signals
