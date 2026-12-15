@@ -540,7 +540,8 @@ pub fn mkdirAll(gpa: std.mem.Allocator, path: []const u8) Error!void {
     var p = path;
     while (p.len > 1 and p[p.len - 1] == '/') p = p[0 .. p.len - 1];
     mkdir(gpa, p, 0o777) catch |e| switch (last_errno) {
-        .EXIST => {
+        // The BSDs answer a directory that is there (`/`) with EISDIR instead of EEXIST.
+        .EXIST, .ISDIR => {
             if (kindOf(gpa, p) == .dir) return;
             last_errno = .EXIST;
             return e;
