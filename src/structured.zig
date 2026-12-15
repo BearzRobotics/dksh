@@ -817,7 +817,9 @@ fn pump(ip: *Interp, p: *Proc) Error!void {
             };
             const watching: usize = if (p.feed_fd >= 0 and pending > 0) 2 else 1;
             const grouped = p.running.?.pgid != 0;
-            const timeout: i32 = if (pulling) (if (waits and out >= 0) 30 else 0) else if (grouped) 100 else if (waiting_table != null) 200 else -1;
+            // With no output to watch, only the write to the command says that it has gone, and OpenBSD's poll does
+            // not wake for a pipe nobody reads any more: look at the command now and then (see pollChildren).
+            const timeout: i32 = if (pulling) (if (waits and out >= 0) 30 else 0) else if (grouped or out < 0) 100 else if (waiting_table != null) 200 else -1;
             const rc = linux.poll(&fds, watching, timeout);
             if (linux.errno(rc) == .INTR) continue;
             if (out >= 0 and fds[0].revents & (linux.POLL.IN | linux.POLL.HUP | linux.POLL.ERR) != 0) {
