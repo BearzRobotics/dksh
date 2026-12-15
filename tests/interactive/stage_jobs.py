@@ -14,6 +14,16 @@ from ptylib import Session
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
 failures = []
+LOG = []  # what each session showed before it was cleared, for the detail of a failed check
+_clear = Session.clear
+
+
+def _logged_clear(self):
+    LOG.append(self.text()[-160:])
+    _clear(self)
+
+
+Session.clear = _logged_clear
 
 
 def check(name, cond, detail=""):
@@ -78,7 +88,7 @@ def interrupt_case(name, command, marks):
     s.send("\x03")
     gone = wait_for(lambda: len(procs(*marks)) == 0, 5)
     s.read(0.5)
-    check(name + ": programs started", started, (procs(*marks), s.text()[-300:], ps_dump()))
+    check(name + ": programs started", started, (procs(*marks), s.text()[-300:], LOG[-4:], ps_dump()))
     check(name + ": the first Ctrl-C ends them all", gone, procs(*marks))
     check(name + ": the prompt is back", alive(s, name.split()[0]), s.text()[-200:])
     killall(*marks)
@@ -112,7 +122,7 @@ check("bg refuses it", "cannot run in the background" in s.text() and all("T" in
 s.clear()
 s.send("fg\n")
 resumed = wait_for(lambda: procs("sleep 7345") and all("T" not in st for st in procs("sleep 7345").values()))
-check("fg goes on", resumed, (procs("sleep 7345"), s.text()[-200:], ps_dump()))
+check("fg goes on", resumed, (procs("sleep 7345"), s.text()[-200:], LOG[-5:], ps_dump()))
 s.send("\x03")
 gone = wait_for(lambda: len(procs("sleep 7345")) == 0)
 s.read(0.5)
