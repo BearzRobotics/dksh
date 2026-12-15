@@ -790,6 +790,11 @@ fn pump(ip: *Interp, p: *Proc) Error!void {
                     if (p.feed_at == p.feed_out.items.len) {
                         p.feed_out.clearRetainingCapacity();
                         p.feed_at = 0;
+                        // The source ended while this was waiting to be written: now the command's input ends.
+                        if (p.feed_src == null) {
+                            try endFeed(ip, p);
+                            continue;
+                        }
                     }
                 },
                 .INTR, .AGAIN => {},
@@ -835,12 +840,29 @@ fn pump(ip: *Interp, p: *Proc) Error!void {
             }
         }
         if (pulling) {
-            const started = now();
-            const item = try seq.next(ip, p.feed_src.?, p.span);
-            p.feed_slow = now() - started > 0.002;
-            if (item) |it| {
-                try feedLine(ip, p, it);
-            } else try endFeed(ip, p);
+            // A source that answers at once is read until there is a good piece to write: one system call
+            // for each item costs more than the rest of the work (seconds for a few hundred thousand items on
+            // NetBSD). A source that is slow is written for at once, so that nothing waits behind it.
+            var pulled: u32 = 0;
+            while (true) {
+                const started = now();
+                const item = try seq.next(ip, p.feed_src.?, p.span);
+                p.feed_slow = now() - started > 0.002;
+                if (item) |it| {
+                    try feedLine(ip, p, it);
+                } else {
+                    // What was read is still to be written: the source is finished with now, and the command's
+                    // input is closed when the last of it has been taken (see below).
+                    if (p.feed_out.items.len > p.feed_at) {
+                        const q = p.feed_src.?;
+                        p.feed_src = null;
+                        try seq.close(ip, q, p.span);
+                    } else try endFeed(ip, p);
+                    break;
+                }
+                pulled += 1;
+                if (p.feed_slow or pulled >= 4096 or p.feed_out.items.len - p.feed_at >= 32 * 1024) break;
+            }
         }
     }
 }

@@ -25,7 +25,10 @@ passed = 0
 
 
 def limits():
-    resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
+    try:   # OpenBSD has no address-space limit and refuses a data limit above its own
+        resource.setrlimit(getattr(resource, "RLIMIT_AS", None) or resource.RLIMIT_DATA, (3 << 30, 3 << 30))
+    except (ValueError, OSError):
+        pass
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.setsid()  # a runaway child of the case is ended with the case
 
@@ -125,15 +128,20 @@ case("a producer that never ends |> command cat", ENDLESS + "g() |> command cat 
 case("yes |> command head -n1 ends at once", "yes |> command head -n1", out="y\n", fast=3)
 case("seq 1 3 |> command cat | tr 1 X (| after a program is its own)", "seq 1 3 |> command cat | tr 1 X", out="X\n2\n3\n")
 case("seq into sort", 'printf "b\\na\\n" |> command sort', out="a\nb\n")
-case("many items are not collected first", "seq 1 300000 |> command wc -l |> first(1)", out="300000\n", fast=8)
+case("many items are not collected first", "seq 1 300000 |> command wc -l |> map(s => text.trim(s)) |> first(1)", out="300000\n", fast=8)
+# Items are written in pieces: not one item may be lost or doubled at the end of a piece or of the source.
+for n in (1, 4095, 4096, 4097, 100000):
+    case("every one of %d items reaches the program" % n, "seq 1 %d |> command wc -l |> map(s => text.trim(s)) |> first(1)" % n, out="%d\n" % n, fast=8)
+case("the last item arrives", "seq 1 5000 |> command tail -n 1", out="5000\n", fast=8)
+case("a slow source is written as it goes", 'fn g() { for (i in 1..4) { sleep 0.2; yield i } }; g() |> command cat', out="1\n2\n3\n", fast=5)
 case("the status of the program is kept", 'seq 1 5 |> command sh -c "exit 3"', status=3, err="status 3")
 case("a program that never reads does not hang the shell", "seq 1 100000 |> command true; print(\"done\\n\")", out="done\n", fast=5)
 case("yes |> command false", "yes |> command false", status=1, fast=3)
 case("no items: the program is not run", 'printf "" |> command sh -c "echo ran"; print("end\\n")', out="end\n")
-case("a source that fails is not hidden", "ls /nonexistent-dir-xyz |> command cat", status=2, err="status 2")
-case("a failing first step of a source pipeline is named", "ls /nonexistent-dir-xyz | cat |> count", status=2, err="ls /nonexistent-dir-xyz")
+case("a source that fails is not hidden", 'sh -c "exit 2" |> command cat', status=2, err="status 2")
+case("a failing first step of a source pipeline is named", 'sh -c "exit 2" | cat |> count', status=2, err='sh -c "exit 2"')
 case("text then a record is refused", 'var l = ["a", {b: 1}]; $l |> command cat', err="records or text", status=1)
-case("records are given as files", 'var r = [{path: "/dev/null"}]; $r |> command wc -c', out="0 /dev/null\n")
+case("records are given as files", 'var r = [{path: "/dev/null"}]; $r |> command wc -c |> map(s => text.trim(s))', out="0 /dev/null\n")
 case("a source that fails while it feeds stops the program", 'fn g() { yield 1; yield 2; error("boom") }; g() |> command cat |> count', err="boom", status=1, fast=5)
 case("a producer's finally runs when the program stops reading",
      'fn g() { try { while true { yield 1 } } finally { printErr("closed\\n") } }; g() |> command head -n1', out="1\n", err="closed", fast=5)
@@ -152,7 +160,7 @@ case("to(yaml) writes .inf", 'var v = {a: 1e999999}; $v |> to("yaml")', out="a: 
 case("to(toml) writes inf", 'var v = {a: 1e999999}; $v |> to("toml")', out="a = inf\n")
 case("to(csv) writes inf", 'var v = [{a: 1e999999}]; $v |> to("csv")', out="a\ninf\n")
 case("to(csv) of an empty list is empty", 'var v = []; print("[${v |> to("csv")}]\\n")', out="[]\n")
-BOM = "\\xef\\xbb\\xbf"
+BOM = "\\357\\273\\277"
 for fmt, text, want in [("json", "[1]", "1\n"), ("jsonl", '{"a":1}\\n{"a":2}\\n', '{"a":1}\n{"a":2}\n'), ("yaml", "a: 1\\n", '{"a":1}\n'),
                         ("toml", "a = 1\\n", '{"a":1}\n'), ("xml", "<a/>", '{"tag":"a","attrs":{},"content":[]}\n'),
                         ("tsv", "a\\tb\\n1\\t2\\n", '{"a":1,"b":2}\n'), ("csv", "a,b\\n1,2\\n", '{"a":1,"b":2}\n'),
