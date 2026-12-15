@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/jctl.md. Do not edit.
-.TH JCTL 1 "" "dksh 0.15.0" "jctl"
+.TH JCTL 1 "" "dksh 0.16.0-alpha.1" "jctl"
 .ad l
 .SH "NAME"
 .PP
@@ -15,6 +15,20 @@ jctl \-h | \-\-help
 .fi
 .RE
 .SH "DESCRIPTION"
+.PP
+In short: type \fBjctl\fR to read the latest lines of the system log, then add options to narrow them down (one service, only errors, only this boot, a word to search for). It is a friendlier \fBjournalctl\fR for the dksh shell. Use it when you ask "what did that service just say?" or "why did it fail?".
+.PP
+The simplest use, and what it prints (your lines will differ):
+.PP
+.RS 4
+.nf
+$ jctl \-n 2
+Dec 15 06:10:26 dksh\-ffi: dksh\-follow\-test\-2271505
+Dec 15 06:10:26 dksh\-ffi: dksh\-jctl\-test\-2271505
+.fi
+.RE
+.PP
+Each line is the time, the name of the program that wrote it, a colon, and its message.
 .PP
 \fBjctl\fR prints the newest journal entries, oldest first, one per line: the local time (\fBMON DD HH:MM:SS\fR), the syslog identifier of the program that wrote the entry (\fB\-\fR when it has none), then the message.
 .PP
@@ -166,6 +180,41 @@ Count errors in a pipeline:
 jctl \-n 1000 \-p err | grep \-c sshd
 .fi
 .RE
+.PP
+Only the message text, for \fBgrep\fR or a file (\fB\-o cat\fR drops the time and the program name):
+.PP
+.RS 4
+.nf
+$ jctl \-n 2 \-o cat
+dksh\-follow\-test\-2271505
+dksh\-jctl\-test\-2271505
+.fi
+.RE
+.SH "TROUBLESHOOTING"
+.TP
+\fBjctl prints nothing.\fR
+No entry matches. Remove options one at a time, starting with \fB\-g\fR and \fB\-u\fR. A unit must be written in full: \fBssh.service\fR, not \fBssh\fR. Try \fBjctl \-b\fR to see this boot's entries without a filter.
+.TP
+\fBjctl: \-p needs emerg, alert, crit, err, warning, notice, info, debug or 0 to 7, not "bogus"\fR
+A priority is one of the eight names or a number from 0 (worst) to 7. Status 2.
+.TP
+\fBjctl: \-n needs a whole number of 0 or more, not "abc"\fR
+\fB\-n\fR counts entries; give digits only.
+.TP
+\fBjctl: \-\-since needs a time such as 2026\-12\-14 10:30, 10:30, \-2h, yesterday or @SECONDS, not "junk"\fR
+Write the time in one of the forms listed under \fB\-\-since\fR. Quote it when it has a space: \fB\-\-since '2026\-12\-14 09:00'\fR.
+.TP
+\fBjctl: \-f cannot be used with \-\-since or \-\-until\fR
+\fB\-f\fR shows what arrives from now on; pick one. For a window in the past leave \fB\-f\fR out.
+.TP
+\fBjctl: option \-\-since needs a value\fR
+Every option except \fB\-b\fR, \fB\-f\fR and \fB\-\-view\fR takes a value as the next word.
+.TP
+\fBStatus 1 and a message about libsystemd or dksh\-ffi\fR
+This system has no systemd journal, or the \fBdksh\-ffi\fR helper is not installed beside \fBdksh\fR. \fBjctl\fR works only on Linux with systemd. On other systems read the system's own log files.
+.TP
+\fB"Permission denied" or only your own entries\fR
+Reading the whole system journal needs membership of the \fBsystemd\-journal\fR (or \fBadm\fR) group, or root. Add your account to the group and log in again.
 .SH "SEE ALSO"
 .PP
 dksh(1), dksh\-modules(7)

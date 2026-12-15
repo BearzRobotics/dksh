@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-14 (0.15.0 released). The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
+Updated 2026-12-15 (0.16.0-alpha.1 released; 0.15.0 is the last full release). The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
 files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Owner's rules
@@ -131,7 +131,7 @@ what it does when that is missing (a clear error, as `journal.available()` does 
   - The untested entries in the descriptions guide (they need root or hardware) stay in the backlog.
 - **Tests that keep the modules honest** (`tests/modules.py`, in `zig build spec`).
 
-## 0.16.0: hardening and daily-driver readiness (planned)
+## 0.16.0: hardening and daily-driver readiness (alpha.1 released 2026-12-15)
 
 The plan is in `docs/PLAN-hardening.md`: language and parser stress tests, permanent fuzzing, memory and resource
 tests, pipeline and structured-pipeline torture tests, pseudo-terminal tests of the interactive shell, FFI failure

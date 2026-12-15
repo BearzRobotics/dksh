@@ -32,6 +32,39 @@ each level of indentation; `print` and `printErr` no longer end the line, so
 write `print("text\n")`; `write` is removed (`print` does what it did). The
 examples below use all three.
 
+# HOW TO READ THIS GUIDE
+
+You do not read it in order.
+
+1. Read The shape of a script once. It is one complete
+   script, run, with every part explained.
+2. Then use Common tasks as a cookbook: each entry answers one
+   "how do I...?" with a short example and its output, and stands alone. From a
+   shell, `help search WORD` finds the entry for a word.
+3. When a script misbehaves, read Failure and
+   Patterns and mistakes. They list the messages dksh
+   prints and what to change.
+4. The other chapters (modules, producers, data formats, jobs, tests, speed)
+   you read when the script needs them.
+
+1. The shape of a script
+2. Common tasks
+3. Modules
+4. Failure: what stops a script
+5. Error classes and cleanup
+6. Producers and lazy data
+7. Records from programs
+8. Data formats
+9. Running programs
+10. Signals and traps
+11. Jobs
+12. Logging and retrying in admin scripts
+13. Tests
+14. Debugging
+15. Speed and memory
+16. Portability
+17. Patterns and mistakes
+
 # THE SHAPE OF A SCRIPT
 
 A larger script has the same parts, in the same order: a first line that names
@@ -445,6 +478,43 @@ Output:
 
 The types are `"file"`, `"dir"`, `"link"`, `"blockDevice"`, `"charDevice"`,
 `"pipe"` and `"socket"`.
+
+## Make, copy, move, remove and list files
+
+Five functions do the daily file jobs and give you values instead of text to
+parse. Their errors can be caught like any other. The program is still the
+right tool for a whole tree (`cp -r`, `rm -r`).
+
+    file.mkdir("site/css")                      # like mkdir -p; fine if it is there
+    file.write("site/index.html", "<p>hi</p>\n")
+    file.copy("site/index.html", "site/backup.html")
+    file.move("site/backup.html", "site/css")   # into a directory, keeping the name
+    for (name in file.list("site")) {
+    	print("${name}\n")
+    }
+    print("${file.list("site/css")}\n")
+    file.remove("site/css/backup.html")
+    file.remove("site/css")                     # an empty directory may go
+    print("${file.list("site")}\n")
+
+    try {
+    	file.remove("site")                     # not empty: refused
+    } catch (e) {
+    	print("refused: ${e.message}\n")
+    }
+
+Output:
+
+    css
+    index.html
+    ["backup.html"]
+    ["index.html"]
+    refused: file.remove: cannot remove site: Directory not empty
+
+`file.list` gives sorted names (hidden ones too), never `.` or `..`.
+`file.copy` and `file.move` replace a file already at the new name, so check
+with `exists` first when that would hurt. Nothing here ever walks into a
+directory: that is what stops a typo from deleting a tree.
 
 ## Run a command and use its output
 
@@ -1587,7 +1657,7 @@ Output:
     [{ip: "10.0.0.2", method: "GET", url: "/missing", code: 404}]
     [{key: "10.0.0.1", count: 2}, {key: "10.0.0.2", count: 1}, {key: "10.0.0.3", count: 1}]
 
-`readLines` reads a whole file before it gives the first line. To read as lines
+`file.lines` reads a whole file before it gives the first line. To read as lines
 arrive, start the chain with a command: `tail -f log |> first(3)`.
 
 # RECORDS FROM PROGRAMS
@@ -2508,7 +2578,7 @@ Things that cost:
   `@list`.
 - `$( )` and `capture` hold the whole output. Use `|>` and a producer, or a
   pipe, for large output.
-- `readFile` and `readLines` read the whole file first. For a very large file,
+- `file.read` and `file.lines` read the whole file first. For a very large file,
   start the chain with a command (`cat big.log |> where(...)`), which streams.
 - A `|` pipeline is one process per program. A `|>` chain runs in the shell.
 
@@ -2634,7 +2704,7 @@ Output:
 once, at the end, in a human format or `--json`. Output and logic then test
 separately.
 
-**Keep a lock.** Make it with `writeFile`, remove it with `defer` or an `EXIT`
+**Keep a lock.** Make it with `file.write`, remove it with `defer` or an `EXIT`
 trap, as under Signals and traps.
 
 ## Mistakes, with what dksh says

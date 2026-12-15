@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-modules.md. Do not edit.
-.TH DKSH\-MODULES 7 "" "dksh 0.15.0" "dksh shipped modules"
+.TH DKSH\-MODULES 7 "" "dksh 0.16.0-alpha.1" "dksh shipped modules"
 .ad l
 .SH "NAME"
 .PP
@@ -42,7 +42,7 @@ migrate.tui(file)
 .PP
 A module is a script that \fBimport\fR runs once and that defines functions, which
 then appear as a group named after the module (\fBjournal.read\fR, \fBdisk.check\fR).
-dksh ships five of them as ordinary \fB.dksh\fR files, so that they can be read,
+dksh ships six of them (and the \fBjctl\fR viewer built on journal) as ordinary \fB.dksh\fR files, so that they can be read,
 copied and changed like any script of your own. They are not part of the
 binary and are not built\-in groups: they are installed beside it and switched
 on by a drop\-in file.
@@ -60,6 +60,43 @@ WRITING A HIVE, the modules only read. They never mount a disk, unlock a
 volume, repair a file system or start a program on the disk they read. Mounting
 (\fBmount\fR, \fBntfs\-3g\fR) and repair (\fBntfsfix\fR, \fBchkdsk\fR on Windows, \fBfsck\fR) are the
 system's job; a script of your own can call them.
+.SH "A FIRST EXAMPLE"
+.PP
+In one line: after \fBimport "journal" as journal\fR, \fBjournal.read({...})\fR gives you the system log as a list of records. This prints the last two errors:
+.PP
+.RS 4
+.nf
+import "journal" as journal
+for (e in journal.read({n: 2, priority: "err"})) {
+    print("${e.identifier}: ${e.message}\en")
+}
+.fi
+.RE
+.PP
+On a machine where a program called \fBdksh\-ffi\fR logged two errors it prints:
+.PP
+.RS 4
+.nf
+dksh\-ffi: dksh\-jctl\-pty\-2235702
+dksh\-ffi: dksh\-jctl\-test\-2271505
+.fi
+.RE
+.PP
+The other modules work the same way: import, call a function, get a list or a map, and use it in a pipeline. In an interactive shell the drop\-ins have done the \fBimport\fR for you, so you can type \fBjournal.read(...)\fR directly. In a script, write the \fBimport\fR line yourself.
+.PP
+If it does not work:
+.TP
+\fBerror[E0021]: cannot find module "journal"\fR
+The module files are not where dksh looks. Check that \fBshare/dksh/lib/journal.dksh\fR exists under a directory of \fBXDG_DATA_DIRS\fR (default \fB/usr/local/share:/usr/share\fR) or in \fB~/.local/share/dksh/lib\fR. For a build in the source tree, set \fBXDG_DATA_DIRS=$PWD/zig\-out/share\fR.
+.TP
+\fBjournal.read: no option "bogus"; there are n, unit, priority, match, boot, since, until, grep\fR
+An option name is misspelled. The message lists the names that exist; an unknown option is always an error, never ignored.
+.TP
+\fBjournal.available() is false\fR
+\fBlibsystemd.so.0\fR or \fBdksh\-ffi\fR cannot be opened. See THE SYSTEMD JOURNAL below; set \fBDKSH_FFI\fR to the helper's path when it is not next to \fBdksh\fR.
+.TP
+\fBdisk.partitions: /nonexistent is not there\fR
+The device or image file path is wrong. Run \fBls \-l\fR on it first; reading a device needs permission, usually root.
 .SH "HOW A MODULE IS FOUND AND SWITCHED ON"
 .PP
 .RS 4

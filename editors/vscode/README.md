@@ -19,8 +19,8 @@ install the file it makes:
 ```sh
 cd editors/vscode
 npm install                       # also installs the test tools; package-lock.json pins them
-npx @vscode/vsce package          # writes dksh-0.15.0.vsix (the version in package.json)
-code --install-extension dksh-0.15.0.vsix     # or: codium, cursor, ...
+npx @vscode/vsce package          # writes dksh-0.16.0.vsix (the version in package.json)
+code --install-extension dksh-0.16.0.vsix     # or: codium, cursor, ...
 ```
 
 Or in the editor: Extensions, `...`, "Install from VSIX...".

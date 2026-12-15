@@ -30,7 +30,89 @@ Changes that can break a script written for dksh 0.8 or earlier, in 0.9.0:
 write `print("text\n")`; `write` is removed (`print` does what it did); older
 changes are in the CHANGELOG.
 
+# WHERE TO START
+
+You do not need to read this page from top to bottom.
+
+1. **First hour.** A quick tour, then Commands and
+   expressions (the one idea that is new if you
+   know bash), then Values and types,
+   Variables and scope, Strings,
+   Control flow and Functions.
+2. **Scripts that run programs.** Running commands and
+   Errors. Together they say what happens when a program fails.
+3. **When you need it.** Classes, modules, regular expressions, formatted
+   output and the standard library reference,
+   which is a lookup table. `help NAME` in the shell shows the same facts for
+   one function, with an example.
+
+Words this page uses without stopping to explain them:
+
+| Word | Meaning |
+|---|---|
+| command | a program or built-in and its words: `ls -l /tmp` |
+| call | a function and its arguments in parentheses: `print("hi")` |
+| expression | something that has a value: `1 + 2`, `name`, `len(items)` |
+| array, list | an ordered collection: `[1, 2, 3]` |
+| map | names and values: `{name: "dksh", port: 22}` |
+| record | a map that stands for one thing, such as one row of `ls` |
+| stage | a word after `\|>` that works on a list: `where`, `map`, `sortBy` |
+| sequence | values that are made one at a time while you read them |
+| error | a stop that a script can catch with `try` and `catch` |
+
+- A quick tour
+- Running dksh
+- Source text
+- Commands and expressions
+- Values and types
+- Variables and scope
+- Strings
+- Operators
+- Arrays and maps
+- Control flow
+- Functions
+- Running commands
+- Errors
+- Signals, cleanup and subshells
+- Classes
+- Structs
+- Modules
+- Regular expressions
+- Formatted output
+- Standard library reference
+- The shell around the language
+- A complete example
+- Known limits
+
 # A QUICK TOUR
+
+A script is a text file. Put this in `hello.dksh` and run it with `dksh
+hello.dksh`:
+
+    var name = "dksh"
+    const times = 3
+    print("hello ${name}\n")
+    for (i in 0..times) { print("${i} ") }
+    print("\n")
+    echo "a command: ${times * 2}"
+    var words = text.split("a,b,c", ",")
+    print("${len(words)} ${words}\n")
+    print("${[3, 1, 2] |> sortBy |> map(x => x * 10)}\n")
+
+Output:
+
+    hello dksh
+    0 1 2
+    a command: 6
+    3 ["a", "b", "c"]
+    [10, 20, 30]
+
+`var` makes a variable and `const` one that cannot change. `print` writes what
+you give it and adds no newline, so end a line with `\n`. `${...}` inside a
+string puts a value in the text. `echo` is a command, as in bash. The last line
+passes a list through two steps with `|>`, each step feeding the next.
+
+A longer script, mixing commands and functions:
 
     #!/usr/bin/dksh
 
@@ -101,9 +183,29 @@ the shell guide (**dksh**(1)).
 
 # COMMANDS AND EXPRESSIONS
 
+**In short:** a line is either a *command* (`echo $n`) or *code* (`print(n + 1)`).
+The same character can mean different things in each: `>` writes to a file in a
+command and compares two numbers in code. dksh decides by fixed rules, listed
+below, so you never have to guess.
+
+    var n = 5
+    echo $n
+    print("${n + 1}\n")
+    echo $n + 1
+
+Output:
+
+    5
+    6
+    5 + 1
+
+`echo $n` is a command: its words are `echo` and the value of `n`. `print(...)`
+is a function call, so what is inside the parentheses is code. The last line
+is a command too, so `+` is just a word that `echo` prints. That is the most
+common surprise for a newcomer, and the rules below explain it.
+
 A shell has to keep commands terse (`ls -la > out.txt`) while a programming
-language needs `>` and `<` as operators. dksh uses two modes with fixed rules,
-so there is never any guessing.
+language needs `>` and `<` as operators. dksh uses two modes with fixed rules.
 
 **Expression mode** is used:
 
@@ -353,6 +455,22 @@ strings, `$name` and `${expr}` are interpolation (see below).
 
 `args` is the array of script arguments. `dksh script.dksh a b` gives
 `args == ["a", "b"]`.
+
+## Common mistakes with values and variables
+
+The messages below are what dksh prints; each has a `more:` line, so `dksh
+--explain E0006` and so on show a fuller page.
+
+| You wrote | dksh says | Fix |
+|---|---|---|
+| `const limit = 10` then `limit = 11` | `error[E0006]: cannot assign to constant` and the name | declare it with `var` if it has to change |
+| `var x = 1` twice in one block | `error[E0005]: ... is already declared in this scope` (given when that line runs; `dksh -n` does not find it) | drop the second `var`: `x = 2` |
+| `print("5" + 1)` | `error[E0008]: cannot apply `+` to string and int` | `int("5") + 1`, or `"5${1}"` to join text |
+| `print(7 / 0)` | `error[E0016]: division by zero` | test the divisor first |
+| `print(9223372036854775807 + 1)` | `error: integer overflow` | ints are 64-bit and never wrap; use a float |
+| `var [a, b] = [1, 2, 3]` | `error: cannot unpack 3 item(s) into 2 name(s)` | the counts must match |
+| `p.y` on an object with no field `y` | `error[E0011]: P has no field or method ...` | fields are fixed by the class |
+| `for (i in 5) { }` | `error[E0019]: cannot iterate over int` | `for (i in 0..5) { }` |
 
 # STRINGS
 
@@ -1019,9 +1137,33 @@ expect:
 
 ## Value pipe `|>`
 
+**In short:** `|>` hands a list, a map or any other value from one step to the
+next, so you can filter, sort and reshape data without parsing text. Use it
+when you would reach for `grep`, `sort` and `awk` on structured data.
+
 `|` connects processes with bytes. `|>` passes a *value* along, in the shell,
 so arrays, maps and objects stay intact. `x |> f(a)` is `f(x, a)`, and `x |> f`
 is `f(x)`. A chain may continue on the next line when it starts with `|>`.
+Start with a list of records (maps with the same keys):
+
+    var people = [{name: "Ann", age: 31}, {name: "Bo", age: 20}, {name: "Cy", age: 44}]
+    var names = people
+    	|> where(.age > 25)
+    	|> map(.name)
+    print("${names}\n")
+    print("${people |> sortBy(.age) |> first(1)}\n")
+    print("${people |> count}\n")
+
+Output:
+
+    ["Ann", "Cy"]
+    [{name: "Bo", age: 20}]
+    3
+
+`where(.age > 25)` keeps the records whose `age` is above 25, and `.name` means
+"the `name` of each item". Each step gets the result of the one before. The
+table of stages is further down, and `help NAME` shows each one with an example.
+A real program works the same way when it can give JSON, as here:
 
     var ifs = json.parse($(ip -j addr))             # external JSON tool into values
     var names = ifs
@@ -1611,7 +1753,19 @@ name:
 
 # ERRORS
 
-dksh errors are loud and tell you where they happened.
+**In short:** when a command fails or something goes wrong, the script stops and
+the message says which line, and why. You choose what to do instead:
+
+| You want to | Write |
+|---|---|
+| ignore a failure | `cmd \|\| true` |
+| act on a failure | `if ! cmd { ... }` |
+| get the details (message, status, place) | `try { ... } catch (e) { ... }` |
+| run cleanup however the block ends | `defer cmd` or `finally { ... }` |
+| stop with your own message | `error("text")` |
+
+The sections below give each one with an example. dksh errors are loud and
+tell you where they happened.
 
     error: command failed with status 2: ls /nope
      --> backup.dksh:2:2
@@ -1805,7 +1959,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 |---|---|---|
 | `Error` | `error("text")` and the language itself | `message` `file` `line` `column` `stack` |
 | `CommandError` | a failed or missing command, `$( )`, `subshell` | also `status` `argv` |
-| `FileError` | `readFile` `readLines` `writeFile` `appendFile`, redirections | also `path` |
+| `FileError` | `file.read` `file.lines` `file.write` `file.append`, redirections | also `path` |
 
 `stack` lists the active calls, innermost first. Each entry has `function`
 (`"Class.method"` for a method, `"fn"` for an unnamed function, `null` for an
@@ -2343,8 +2497,18 @@ hides the group. Writing `path.base(x)` where `path` is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); `dksh -n` also warns where
 the variable is declared. Names that are common for variables (`path`, `time`,
-`json`) are allowed as names. Everything else, such as listing,
-copying and deleting files, is a command.
+`json`) are allowed as names. Whatever is not a function here, such as copying a
+whole directory tree or listing it in long form, is a command (`cp -r`, `ls -l`).
+
+If you are new to the library, read it in this order: Output and input, Strings
+and Collections (the everyday tools), Files and paths, then
+Math and Dates and times. The rest (terminal
+screens, file formats, checksums, logging) you look up when you need it. The
+tables are for looking things up; the examples show the result you will see.
+
+Most functions fail with an error that names the function and says what is
+wrong (`math.gcd: needs whole numbers, got float`). Where a group has errors
+you are likely to meet, they are listed under its example.
 
 ## Output and input
 
@@ -2480,6 +2644,81 @@ Output:
     print("${text.replace("a.b.c", ".", "/")} ${text.upper("MiXed")} ${text.shellQuote("it's a file")}\n")
     # a/b/c MIXED 'it'\''s a file'
 
+### Reading numbers out of bytes: `bytes.u8`, `u16`, `u32`, `u64`
+
+A binary file or network packet stores numbers as raw bytes. These four read
+one unsigned number of 1, 2, 4 or 8 bytes at a position you give (the first
+byte is position 0). Use them to read a header without learning `bytes.unpack`'s
+layout letters. Numbers are little endian (the low byte first, as on x86 and
+ARM); add `{big: true}` for big endian, the order of network protocols.
+
+    var b = bytes.fromInts([1, 2, 0, 0, 0, 7, 255, 255])
+    print("${bytes.u8(b, 0)} ${bytes.u8(b, 1)}\n")                  # 1 2
+    print("${bytes.u16(b, 0)} ${bytes.u16(b, 0, {big: true})}\n")     # 513 258
+    print("${bytes.u32(b, 2, {big: true})}\n")                       # 7
+    print("${bytes.u64(b, 0)}\n")                                    # -273778395315711
+
+`513` is `1 + 2 * 256`; read the same two bytes big endian and it is
+`1 * 256 + 2`. Because an `int` is signed, a `u64` whose top bit is set shows as
+the negative number with the same bits (the last line); `u8`, `u16` and `u32`
+never go negative.
+
+An offset that leaves too few bytes is an error, and so is a negative one:
+
+    error: bytes.u16: needs 2 bytes at offset 7; 1 are there
+
+Check with `bytes.len(data)` first when the input is not yours.
+
+### What the new `list` and `text` names do
+
+The `list` names below call the same code as the stage of the same meaning, so
+there is one behaviour, only a spelling that is easier to find:
+
+| Call | Result |
+|---|---|
+| `list.sort([3, 1, 2])` | `[1, 2, 3]` |
+| `list.sort(people, "name")` | the items by their `name` field |
+| `list.reverse([1, 2, 3])` | `[3, 2, 1]` |
+| `list.unique([1, 2, 1, 3, 2])` | `[1, 2, 3]` (the first of each) |
+| `list.flatten([[1, 2], [3]])` | `[1, 2, 3]` (one level) |
+| `list.zip([1, 2], ["a", "b"])` | `[[1, "a"], [2, "b"]]` (stops at the shorter list) |
+| `list.chunk([1, 2, 3, 4, 5], 2)` | `[[1, 2], [3, 4], [5]]` |
+| `list.sum([1, 2, 3])` | `6` |
+| `list.any([1, 5], fn(x) { return x > 4 })` | `true` |
+| `list.contains([1, 2], 2)` | `true` |
+
+A field is given as a string here (`"name"`); the `.name` form belongs to
+`sortBy` and to the stages after `|>`.
+
+    var people = [{name: "Bo", age: 31}, {name: "Al", age: 31}, {name: "Cy", age: 25}]
+    for (p in list.sort(people, "name")) { print("${p.name} ") }     # Al Bo Cy
+    print("\n")
+    print("${len(list.unique(people, "age"))}\n")                    # 2
+    print("${list.chunk(list.range(1, 8), 3)}\n")                   # [[1, 2, 3], [4, 5, 6], [7]]
+
+The four new `text` functions:
+
+| Call | Result | Use it for |
+|---|---|---|
+| `text.padLeft("7", 3, "0")` | `007` | numbers that line up; width counts terminal columns, so a wide character takes two |
+| `text.title("hello wORLD")` | `Hello World` | headings (the rest of each word becomes lower case) |
+| `text.reverse("abc")` | `cba` | reversing by characters, not bytes |
+| `text.count("banana", "an")` | `2` | how often a part occurs; matches do not overlap (`"aaaa"` holds `"aa"` twice) |
+
+    print("[${text.padLeft("7", 3, "0")}] [${text.padLeft("é", 3)}] ${text.title("hello wORLD")}\n")   # [007] [  é] Hello World
+    print("${text.reverse("abc")} ${text.count("banana", "an")} ${text.count("aaaa", "aa")}\n")        # cba 2 2
+
+Mistakes and what you see:
+
+| You see | Fix |
+|---|---|
+| `list.chunk: chunks takes a size of 1 or more` | the size must be at least 1 |
+| `list.sort: cannot sort string and int together without a comparison function` | give a function: `list.sort(items, fn(a, b) { return a - b })`, or make the items one type |
+| `list.sort: sortBy takes a list or a sequence, got int` | the first argument is the list |
+| `text.count: the part to count must not be empty` | count a real piece of text |
+| `text.padLeft: the fill is one character that takes one column, got "ab"` | `fill` is a single character |
+| `text.title: the text must be a string, got int` | `text.title(str(n))` |
+
 ## Files and paths
 
 | Function | Description |
@@ -2505,6 +2744,51 @@ Output:
 | `path.abs(p)` | absolute and tidy, from the current directory; `.`, `..` and repeated slashes go, links are not followed, the path need not exist |
 | `path.expand(p)` | a leading `~` or `~user` replaced by a home directory; anything else unchanged |
 | `path.stat(p, {follow: true})` | map with `size`, `mode`, `perms` (`"0644"`), `uid`, `gid`, `owner`, `group`, `mtime`, `atime`, `ctime`, `type` and `links`; `null` when there is nothing there |
+
+### Changing files: `file.mkdir`, `file.copy`, `file.move`, `file.remove`, `file.list`
+
+These five do the everyday jobs of `mkdir -p`, `cp`, `mv`, `rm` and `ls`, and
+they give you values: an error you can `catch`, and a list you can loop over,
+with no quoting to get wrong. They work on one file or one directory at a time.
+For a whole tree use the program (`cp -r`, `rm -r`).
+
+    file.mkdir("demo/logs/2026")                  # makes demo, demo/logs and demo/logs/2026
+    file.write("demo/a.txt", "hello\n")
+    file.copy("demo/a.txt", "demo/b.txt")          # a second file with the same text
+    file.copy("demo/a.txt", "demo/logs")           # into a directory: demo/logs/a.txt
+    file.move("demo/b.txt", "demo/c.txt")          # a new name (a file at the new name is replaced)
+    print("${file.list("demo")}\n")                 # ["a.txt", "c.txt", "logs"]
+    print("${file.list("demo/logs")}\n")            # ["2026", "a.txt"]
+    file.remove("demo/c.txt")
+    print("${file.list("demo")}\n")                 # ["a.txt", "logs"]
+    for (name in file.list("demo")) {
+    	print("${name}: ${path.type(path.join("demo", name))}\n")
+    }
+
+The loop prints `a.txt: file` and then `logs: dir`.
+
+What to know:
+
+- `file.list` gives names, not paths, sorted, hidden ones included (`.git` is
+  there), without `.` and `..`. Join with `path.join(dir, name)`. `glob` is the
+  one that skips hidden names.
+- `file.mkdir` on a directory that is there does nothing, so it is safe to call
+  at the top of a script.
+- `file.copy` and `file.move` replace a file that is already at the new name,
+  without asking. Check with `exists` first when that would be a loss.
+- `file.remove` removes one file, one symbolic link (never what it points to)
+  or one empty directory.
+
+| You see | Because | Do |
+|---|---|---|
+| `file.copy: cannot copy a to b: No such file or directory` | `a` is missing, or the directory above `b` is | make the folder above `b` with `file.mkdir`, and check that `a` exists |
+| `file.copy: demo is a directory; copy its files one by one` | it copies files, not trees | loop over `file.list`, or run `cp -r` |
+| `file.remove: cannot remove demo: Directory not empty` | only empty directories can go | remove what is inside first (or `rm -r`, on purpose) |
+| `file.mkdir: cannot make a.txt: File exists` | a file, not a directory, has that name | choose another name |
+| `file.list: cannot read x: Not a directory` | `x` is a file | `isDir(x)` first |
+
+All of these are error E0020 (an operating-system failure) and stop the script
+unless you `try` them; see Errors.
 
 In an `if`, ask about the link first when it matters:
 
@@ -2720,6 +3004,34 @@ names and other people's text are safe to draw. `print` does not filter them.
 
     print("${math.hex(175)} ${math.oct(175)} ${math.bin(175)}\n")   # 0xaf 0o257 0b10101111
     print("${math.bin(-1, 8)} ${math.hex(-175)}\n")               # 0b11111111 -0xaf
+
+### Whole-number helpers: `math.gcd`, `math.divmod`, `math.trunc`, `math.isNaN`
+
+- `math.gcd(a, b)` is the largest whole number that divides both: use it to
+  reduce a fraction or find a common step. It is never negative, and
+  `math.gcd(0, 5)` is `5`.
+- `math.divmod(a, b)` gives `[quotient, remainder]` in one call. Both round
+  toward zero, exactly like `/` and `%`, so `math.divmod(-7, 2)` is `[-3, -1]`,
+  not the `[-4, 1]` that Python gives. Both arguments are whole numbers.
+- `math.trunc(x)` drops the fraction and gives an `int`: `-2.7` becomes `-2`
+  (`math.floor` would give `-3`).
+- `math.isNaN(x)` says whether a float is "not a number". Ask it this way:
+  `x == x` cannot tell you, because NaN is equal to nothing, itself included.
+  Most arithmetic here is an error before it makes a NaN (`math.sqrt(-1)`), so
+  you meet one mostly from `float("nan")` or from data you read.
+
+    print("${math.gcd(12, 18)} ${math.gcd(-4, 6)}\n")                # 6 2
+    var qr = math.divmod(125, 60)
+    print("${qr[0]} minutes, ${qr[1]} seconds left\n")               # 2 minutes, 5 seconds left
+    print("${math.divmod(-7, 2)} ${math.trunc(-2.7)} ${math.floor(-2.7)}\n")   # [-3, -1] -2 -3
+    print("${math.isNaN(float("nan"))} ${math.isNaN(1.5)}\n")        # true false
+
+| You see | Because |
+|---|---|
+| `math.gcd: needs whole numbers, got float` | `gcd` and `divmod` take ints; use `math.trunc` or `int` first |
+| `division by zero` (E0016) | `math.divmod(n, 0)`, as for `/` |
+| `math.trunc() needs a number, got string` | the same for `math.isNaN`; use `float(text)` first |
+| `math.trunc: cannot make an int of 1000000000000000000000000000000` | too large for 64 bits |
 
 ## Dates and times
 
@@ -3336,7 +3648,7 @@ Run it with tracing to see every command:
   not several statements.
 - A trap handler runs between statements; it cannot interrupt a command that
   is already running.
-- `readLines` reads the whole input before giving the first line. To read as
+- `file.lines` reads the whole input before giving the first line. To read as
   lines arrive, start a chain with a command (`tail -f log |> ...`).
 - There are no aliases; use functions.
 - The debugger stops in forked parts (`$( )`, `|` steps, `subshell`, `&`) only

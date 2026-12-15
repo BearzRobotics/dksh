@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-language.md. Do not edit.
-.TH DKSH\-LANGUAGE 7 "" "dksh 0.15.0" "dksh language"
+.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.1" "dksh language"
 .ad l
 .SH "NAME"
 .PP
@@ -29,7 +29,183 @@ Changes that can break a script written for dksh 0.8 or earlier, in 0.9.0:
 \-\-indent=4\fR writes spaces); \fBprint\fR and \fBprintErr\fR no longer end the line, so
 write \fBprint("text\en")\fR; \fBwrite\fR is removed (\fBprint\fR does what it did); older
 changes are in the CHANGELOG.
+.SH "WHERE TO START"
+.PP
+You do not need to read this page from top to bottom.
+.IP 1. 3
+\fBFirst hour.\fR A quick tour, then Commands and
+expressions (the one idea that is new if you
+know bash), then Values and types,
+Variables and scope, Strings,
+Control flow and Functions.
+.IP 2. 3
+\fBScripts that run programs.\fR Running commands and
+Errors. Together they say what happens when a program fails.
+.IP 3. 3
+\fBWhen you need it.\fR Classes, modules, regular expressions, formatted
+output and the standard library reference,
+which is a lookup table. \fBhelp NAME\fR in the shell shows the same facts for
+one function, with an example.
+.PP
+Words this page uses without stopping to explain them:
+.PP
+.TS
+allbox;
+lw(15n) lx.
+T{
+.ad l
+\fBWord\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+command
+T}	T{
+.ad l
+a program or built\-in and its words: \fBls \-l /tmp\fR
+T}
+T{
+.ad l
+call
+T}	T{
+.ad l
+a function and its arguments in parentheses: \fBprint("hi")\fR
+T}
+T{
+.ad l
+expression
+T}	T{
+.ad l
+something that has a value: \fB1 + 2\fR, \fBname\fR, \fBlen(items)\fR
+T}
+T{
+.ad l
+array, list
+T}	T{
+.ad l
+an ordered collection: \fB[1, 2, 3]\fR
+T}
+T{
+.ad l
+map
+T}	T{
+.ad l
+names and values: \fB{name: "dksh", port: 22}\fR
+T}
+T{
+.ad l
+record
+T}	T{
+.ad l
+a map that stands for one thing, such as one row of \fBls\fR
+T}
+T{
+.ad l
+stage
+T}	T{
+.ad l
+a word after \fB|>\fR that works on a list: \fBwhere\fR, \fBmap\fR, \fBsortBy\fR
+T}
+T{
+.ad l
+sequence
+T}	T{
+.ad l
+values that are made one at a time while you read them
+T}
+T{
+.ad l
+error
+T}	T{
+.ad l
+a stop that a script can catch with \fBtry\fR and \fBcatch\fR
+T}
+.TE
+.IP \(bu 2
+A quick tour
+.IP \(bu 2
+Running dksh
+.IP \(bu 2
+Source text
+.IP \(bu 2
+Commands and expressions
+.IP \(bu 2
+Values and types
+.IP \(bu 2
+Variables and scope
+.IP \(bu 2
+Strings
+.IP \(bu 2
+Operators
+.IP \(bu 2
+Arrays and maps
+.IP \(bu 2
+Control flow
+.IP \(bu 2
+Functions
+.IP \(bu 2
+Running commands
+.IP \(bu 2
+Errors
+.IP \(bu 2
+Signals, cleanup and subshells
+.IP \(bu 2
+Classes
+.IP \(bu 2
+Structs
+.IP \(bu 2
+Modules
+.IP \(bu 2
+Regular expressions
+.IP \(bu 2
+Formatted output
+.IP \(bu 2
+Standard library reference
+.IP \(bu 2
+The shell around the language
+.IP \(bu 2
+A complete example
+.IP \(bu 2
+Known limits
 .SH "A QUICK TOUR"
+.PP
+A script is a text file. Put this in \fBhello.dksh\fR and run it with \fBdksh
+hello.dksh\fR:
+.PP
+.RS 4
+.nf
+var name = "dksh"
+const times = 3
+print("hello ${name}\en")
+for (i in 0..times) { print("${i} ") }
+print("\en")
+echo "a command: ${times * 2}"
+var words = text.split("a,b,c", ",")
+print("${len(words)} ${words}\en")
+print("${[3, 1, 2] |> sortBy |> map(x => x * 10)}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+hello dksh
+0 1 2
+a command: 6
+3 ["a", "b", "c"]
+[10, 20, 30]
+.fi
+.RE
+.PP
+\fBvar\fR makes a variable and \fBconst\fR one that cannot change. \fBprint\fR writes what
+you give it and adds no newline, so end a line with \fB\en\fR. \fB${...}\fR inside a
+string puts a value in the text. \fBecho\fR is a command, as in bash. The last line
+passes a list through two steps with \fB|>\fR, each step feeding the next.
+.PP
+A longer script, mixing commands and functions:
 .PP
 .RS 4
 .nf
@@ -111,9 +287,37 @@ are allowed as names.
 Source is UTF\-8. A NUL byte in a script is an error.
 .SH "COMMANDS AND EXPRESSIONS"
 .PP
+\fBIn short:\fR a line is either a *command* (\fBecho $n\fR) or *code* (\fBprint(n + 1)\fR).
+The same character can mean different things in each: \fB>\fR writes to a file in a
+command and compares two numbers in code. dksh decides by fixed rules, listed
+below, so you never have to guess.
+.PP
+.RS 4
+.nf
+var n = 5
+echo $n
+print("${n + 1}\en")
+echo $n + 1
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+5
+6
+5 + 1
+.fi
+.RE
+.PP
+\fBecho $n\fR is a command: its words are \fBecho\fR and the value of \fBn\fR. \fBprint(...)\fR
+is a function call, so what is inside the parentheses is code. The last line
+is a command too, so \fB+\fR is just a word that \fBecho\fR prints. That is the most
+common surprise for a newcomer, and the rules below explain it.
+.PP
 A shell has to keep commands terse (\fBls \-la > out.txt\fR) while a programming
-language needs \fB>\fR and \fB<\fR as operators. dksh uses two modes with fixed rules,
-so there is never any guessing.
+language needs \fB>\fR and \fB<\fR as operators. dksh uses two modes with fixed rules.
 .PP
 \fBExpression mode\fR is used:
 .IP \(bu 2
@@ -814,6 +1018,105 @@ strings, \fB$name\fR and \fB${expr}\fR are interpolation (see below).
 .PP
 \fBargs\fR is the array of script arguments. \fBdksh script.dksh a b\fR gives
 \fBargs == ["a", "b"]\fR.
+.SS "Common mistakes with values and variables"
+.PP
+The messages below are what dksh prints; each has a \fBmore:\fR line, so \fBdksh
+\-\-explain E0006\fR and so on show a fuller page.
+.PP
+.TS
+allbox;
+lw(29n) lx lx.
+T{
+.ad l
+\fBYou wrote\fR
+T}	T{
+.ad l
+\fBdksh says\fR
+T}	T{
+.ad l
+\fBFix\fR
+T}
+T{
+.ad l
+\fBconst limit = 10\fR then \fBlimit = 11\fR
+T}	T{
+.ad l
+\fBerror[E0006]: cannot assign to constant\fR and the name
+T}	T{
+.ad l
+declare it with \fBvar\fR if it has to change
+T}
+T{
+.ad l
+\fBvar x = 1\fR twice in one block
+T}	T{
+.ad l
+\fBerror[E0005]: ... is already declared in this scope\fR (given when that line runs; \fBdksh \-n\fR does not find it)
+T}	T{
+.ad l
+drop the second \fBvar\fR: \fBx = 2\fR
+T}
+T{
+.ad l
+\fBprint("5" + 1)\fR
+T}	T{
+.ad l
+\fBerror[E0008]: cannot apply \fR+\fB to string and int\fR
+T}	T{
+.ad l
+\fBint("5") + 1\fR, or \fB"5${1}"\fR to join text
+T}
+T{
+.ad l
+\fBprint(7 / 0)\fR
+T}	T{
+.ad l
+\fBerror[E0016]: division by zero\fR
+T}	T{
+.ad l
+test the divisor first
+T}
+T{
+.ad l
+\fBprint(9223372036854775807 + 1)\fR
+T}	T{
+.ad l
+\fBerror: integer overflow\fR
+T}	T{
+.ad l
+ints are 64\-bit and never wrap; use a float
+T}
+T{
+.ad l
+\fBvar [a, b] = [1, 2, 3]\fR
+T}	T{
+.ad l
+\fBerror: cannot unpack 3 item(s) into 2 name(s)\fR
+T}	T{
+.ad l
+the counts must match
+T}
+T{
+.ad l
+\fBp.y\fR on an object with no field \fBy\fR
+T}	T{
+.ad l
+\fBerror[E0011]: P has no field or method ...\fR
+T}	T{
+.ad l
+fields are fixed by the class
+T}
+T{
+.ad l
+\fBfor (i in 5) { }\fR
+T}	T{
+.ad l
+\fBerror[E0019]: cannot iterate over int\fR
+T}	T{
+.ad l
+\fBfor (i in 0..5) { }\fR
+T}
+.TE
 .SH "STRINGS"
 .PP
 .TS
@@ -1834,9 +2137,41 @@ change it.
 A standalone \fB}\fR word always ends a command; quote it to pass a brace: \fBecho '}'\fR.
 .SS "Value pipe |>"
 .PP
+\fBIn short:\fR \fB|>\fR hands a list, a map or any other value from one step to the
+next, so you can filter, sort and reshape data without parsing text. Use it
+when you would reach for \fBgrep\fR, \fBsort\fR and \fBawk\fR on structured data.
+.PP
 \fB|\fR connects processes with bytes. \fB|>\fR passes a *value* along, in the shell,
 so arrays, maps and objects stay intact. \fBx |> f(a)\fR is \fBf(x, a)\fR, and \fBx |> f\fR
 is \fBf(x)\fR. A chain may continue on the next line when it starts with \fB|>\fR.
+Start with a list of records (maps with the same keys):
+.PP
+.RS 4
+.nf
+var people = [{name: "Ann", age: 31}, {name: "Bo", age: 20}, {name: "Cy", age: 44}]
+var names = people
+	|> where(.age > 25)
+	|> map(.name)
+print("${names}\en")
+print("${people |> sortBy(.age) |> first(1)}\en")
+print("${people |> count}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+["Ann", "Cy"]
+[{name: "Bo", age: 20}]
+3
+.fi
+.RE
+.PP
+\fBwhere(.age > 25)\fR keeps the records whose \fBage\fR is above 25, and \fB.name\fR means
+"the \fBname\fR of each item". Each step gets the result of the one before. The
+table of stages is further down, and \fBhelp NAME\fR shows each one with an example.
+A real program works the same way when it can give JSON, as here:
 .PP
 .RS 4
 .nf
@@ -3299,7 +3634,58 @@ fn ls(...rest) { command ls \-\-color=auto @rest }
 .RE
 .SH "ERRORS"
 .PP
-dksh errors are loud and tell you where they happened.
+\fBIn short:\fR when a command fails or something goes wrong, the script stops and
+the message says which line, and why. You choose what to do instead:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBYou want to\fR
+T}	T{
+.ad l
+\fBWrite\fR
+T}
+T{
+.ad l
+ignore a failure
+T}	T{
+.ad l
+\fBcmd || true\fR
+T}
+T{
+.ad l
+act on a failure
+T}	T{
+.ad l
+\fBif ! cmd { ... }\fR
+T}
+T{
+.ad l
+get the details (message, status, place)
+T}	T{
+.ad l
+\fBtry { ... } catch (e) { ... }\fR
+T}
+T{
+.ad l
+run cleanup however the block ends
+T}	T{
+.ad l
+\fBdefer cmd\fR or \fBfinally { ... }\fR
+T}
+T{
+.ad l
+stop with your own message
+T}	T{
+.ad l
+\fBerror("text")\fR
+T}
+.TE
+.PP
+The sections below give each one with an example. dksh errors are loud and
+tell you where they happened.
 .PP
 .RS 4
 .nf
@@ -3947,7 +4333,7 @@ T{
 \fBFileError\fR
 T}	T{
 .ad l
-\fBreadFile\fR \fBreadLines\fR \fBwriteFile\fR \fBappendFile\fR, redirections
+\fBfile.read\fR \fBfile.lines\fR \fBfile.write\fR \fBfile.append\fR, redirections
 T}	T{
 .ad l
 also \fBpath\fR
@@ -4880,8 +5266,18 @@ hides the group. Writing \fBpath.base(x)\fR where \fBpath\fR is such a variable 
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); \fBdksh \-n\fR also warns where
 the variable is declared. Names that are common for variables (\fBpath\fR, \fBtime\fR,
-\fBjson\fR) are allowed as names. Everything else, such as listing,
-copying and deleting files, is a command.
+\fBjson\fR) are allowed as names. Whatever is not a function here, such as copying a
+whole directory tree or listing it in long form, is a command (\fBcp \-r\fR, \fBls \-l\fR).
+.PP
+If you are new to the library, read it in this order: Output and input, Strings
+and Collections (the everyday tools), Files and paths, then
+Math and Dates and times. The rest (terminal
+screens, file formats, checksums, logging) you look up when you need it. The
+tables are for looking things up; the examples show the result you will see.
+.PP
+Most functions fail with an error that names the function and says what is
+wrong (\fBmath.gcd: needs whole numbers, got float\fR). Where a group has errors
+you are likely to meet, they are listed under its example.
 .SS "Output and input"
 .PP
 .TS
@@ -5490,6 +5886,257 @@ print("${text.replace("a.b.c", ".", "/")} ${text.upper("MiXed")} ${text.shellQuo
 # a/b/c MIXED 'it'\e''s a file'
 .fi
 .RE
+.SS "Reading numbers out of bytes: bytes.u8, u16, u32, u64"
+.PP
+A binary file or network packet stores numbers as raw bytes. These four read
+one unsigned number of 1, 2, 4 or 8 bytes at a position you give (the first
+byte is position 0). Use them to read a header without learning \fBbytes.unpack\fR's
+layout letters. Numbers are little endian (the low byte first, as on x86 and
+ARM); add \fB{big: true}\fR for big endian, the order of network protocols.
+.PP
+.RS 4
+.nf
+var b = bytes.fromInts([1, 2, 0, 0, 0, 7, 255, 255])
+print("${bytes.u8(b, 0)} ${bytes.u8(b, 1)}\en")                  # 1 2
+print("${bytes.u16(b, 0)} ${bytes.u16(b, 0, {big: true})}\en")     # 513 258
+print("${bytes.u32(b, 2, {big: true})}\en")                       # 7
+print("${bytes.u64(b, 0)}\en")                                    # \-273778395315711
+.fi
+.RE
+.PP
+\fB513\fR is \fB1 + 2 * 256\fR; read the same two bytes big endian and it is
+\fB1 * 256 + 2\fR. Because an \fBint\fR is signed, a \fBu64\fR whose top bit is set shows as
+the negative number with the same bits (the last line); \fBu8\fR, \fBu16\fR and \fBu32\fR
+never go negative.
+.PP
+An offset that leaves too few bytes is an error, and so is a negative one:
+.PP
+.RS 4
+.nf
+error: bytes.u16: needs 2 bytes at offset 7; 1 are there
+.fi
+.RE
+.PP
+Check with \fBbytes.len(data)\fR first when the input is not yours.
+.SS "What the new list and text names do"
+.PP
+The \fBlist\fR names below call the same code as the stage of the same meaning, so
+there is one behaviour, only a spelling that is easier to find:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBCall\fR
+T}	T{
+.ad l
+\fBResult\fR
+T}
+T{
+.ad l
+\fBlist.sort([3, 1, 2])\fR
+T}	T{
+.ad l
+\fB[1, 2, 3]\fR
+T}
+T{
+.ad l
+\fBlist.sort(people, "name")\fR
+T}	T{
+.ad l
+the items by their \fBname\fR field
+T}
+T{
+.ad l
+\fBlist.reverse([1, 2, 3])\fR
+T}	T{
+.ad l
+\fB[3, 2, 1]\fR
+T}
+T{
+.ad l
+\fBlist.unique([1, 2, 1, 3, 2])\fR
+T}	T{
+.ad l
+\fB[1, 2, 3]\fR (the first of each)
+T}
+T{
+.ad l
+\fBlist.flatten([[1, 2], [3]])\fR
+T}	T{
+.ad l
+\fB[1, 2, 3]\fR (one level)
+T}
+T{
+.ad l
+\fBlist.zip([1, 2], ["a", "b"])\fR
+T}	T{
+.ad l
+\fB[[1, "a"], [2, "b"]]\fR (stops at the shorter list)
+T}
+T{
+.ad l
+\fBlist.chunk([1, 2, 3, 4, 5], 2)\fR
+T}	T{
+.ad l
+\fB[[1, 2], [3, 4], [5]]\fR
+T}
+T{
+.ad l
+\fBlist.sum([1, 2, 3])\fR
+T}	T{
+.ad l
+\fB6\fR
+T}
+T{
+.ad l
+\fBlist.any([1, 5], fn(x) { return x > 4 })\fR
+T}	T{
+.ad l
+\fBtrue\fR
+T}
+T{
+.ad l
+\fBlist.contains([1, 2], 2)\fR
+T}	T{
+.ad l
+\fBtrue\fR
+T}
+.TE
+.PP
+A field is given as a string here (\fB"name"\fR); the \fB.name\fR form belongs to
+\fBsortBy\fR and to the stages after \fB|>\fR.
+.PP
+.RS 4
+.nf
+var people = [{name: "Bo", age: 31}, {name: "Al", age: 31}, {name: "Cy", age: 25}]
+for (p in list.sort(people, "name")) { print("${p.name} ") }     # Al Bo Cy
+print("\en")
+print("${len(list.unique(people, "age"))}\en")                    # 2
+print("${list.chunk(list.range(1, 8), 3)}\en")                   # [[1, 2, 3], [4, 5, 6], [7]]
+.fi
+.RE
+.PP
+The four new \fBtext\fR functions:
+.PP
+.TS
+allbox;
+lw(24n) lx lx.
+T{
+.ad l
+\fBCall\fR
+T}	T{
+.ad l
+\fBResult\fR
+T}	T{
+.ad l
+\fBUse it for\fR
+T}
+T{
+.ad l
+\fBtext.padLeft("7", 3, "0")\fR
+T}	T{
+.ad l
+\fB007\fR
+T}	T{
+.ad l
+numbers that line up; width counts terminal columns, so a wide character takes two
+T}
+T{
+.ad l
+\fBtext.title("hello wORLD")\fR
+T}	T{
+.ad l
+\fBHello World\fR
+T}	T{
+.ad l
+headings (the rest of each word becomes lower case)
+T}
+T{
+.ad l
+\fBtext.reverse("abc")\fR
+T}	T{
+.ad l
+\fBcba\fR
+T}	T{
+.ad l
+reversing by characters, not bytes
+T}
+T{
+.ad l
+\fBtext.count("banana", "an")\fR
+T}	T{
+.ad l
+\fB2\fR
+T}	T{
+.ad l
+how often a part occurs; matches do not overlap (\fB"aaaa"\fR holds \fB"aa"\fR twice)
+T}
+.TE
+.PP
+.RS 4
+.nf
+print("[${text.padLeft("7", 3, "0")}] [${text.padLeft("é", 3)}] ${text.title("hello wORLD")}\en")   # [007] [  é] Hello World
+print("${text.reverse("abc")} ${text.count("banana", "an")} ${text.count("aaaa", "aa")}\en")        # cba 2 2
+.fi
+.RE
+.PP
+Mistakes and what you see:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBYou see\fR
+T}	T{
+.ad l
+\fBFix\fR
+T}
+T{
+.ad l
+\fBlist.chunk: chunks takes a size of 1 or more\fR
+T}	T{
+.ad l
+the size must be at least 1
+T}
+T{
+.ad l
+\fBlist.sort: cannot sort string and int together without a comparison function\fR
+T}	T{
+.ad l
+give a function: \fBlist.sort(items, fn(a, b) { return a \- b })\fR, or make the items one type
+T}
+T{
+.ad l
+\fBlist.sort: sortBy takes a list or a sequence, got int\fR
+T}	T{
+.ad l
+the first argument is the list
+T}
+T{
+.ad l
+\fBtext.count: the part to count must not be empty\fR
+T}	T{
+.ad l
+count a real piece of text
+T}
+T{
+.ad l
+\fBtext.padLeft: the fill is one character that takes one column, got "ab"\fR
+T}	T{
+.ad l
+\fBfill\fR is a single character
+T}
+T{
+.ad l
+\fBtext.title: the text must be a string, got int\fR
+T}	T{
+.ad l
+\fBtext.title(str(n))\fR
+T}
+.TE
 .SS "Files and paths"
 .PP
 .TS
@@ -5650,6 +6297,114 @@ T}	T{
 map with \fBsize\fR, \fBmode\fR, \fBperms\fR (\fB"0644"\fR), \fBuid\fR, \fBgid\fR, \fBowner\fR, \fBgroup\fR, \fBmtime\fR, \fBatime\fR, \fBctime\fR, \fBtype\fR and \fBlinks\fR; \fBnull\fR when there is nothing there
 T}
 .TE
+.SS "Changing files: file.mkdir, file.copy, file.move, file.remove, file.list"
+.PP
+These five do the everyday jobs of \fBmkdir \-p\fR, \fBcp\fR, \fBmv\fR, \fBrm\fR and \fBls\fR, and
+they give you values: an error you can \fBcatch\fR, and a list you can loop over,
+with no quoting to get wrong. They work on one file or one directory at a time.
+For a whole tree use the program (\fBcp \-r\fR, \fBrm \-r\fR).
+.PP
+.RS 4
+.nf
+file.mkdir("demo/logs/2026")                  # makes demo, demo/logs and demo/logs/2026
+file.write("demo/a.txt", "hello\en")
+file.copy("demo/a.txt", "demo/b.txt")          # a second file with the same text
+file.copy("demo/a.txt", "demo/logs")           # into a directory: demo/logs/a.txt
+file.move("demo/b.txt", "demo/c.txt")          # a new name (a file at the new name is replaced)
+print("${file.list("demo")}\en")                 # ["a.txt", "c.txt", "logs"]
+print("${file.list("demo/logs")}\en")            # ["2026", "a.txt"]
+file.remove("demo/c.txt")
+print("${file.list("demo")}\en")                 # ["a.txt", "logs"]
+for (name in file.list("demo")) {
+	print("${name}: ${path.type(path.join("demo", name))}\en")
+}
+.fi
+.RE
+.PP
+The loop prints \fBa.txt: file\fR and then \fBlogs: dir\fR.
+.PP
+What to know:
+.IP \(bu 2
+\fBfile.list\fR gives names, not paths, sorted, hidden ones included (\fB.git\fR is
+there), without \fB.\fR and \fB..\fR. Join with \fBpath.join(dir, name)\fR. \fBglob\fR is the
+one that skips hidden names.
+.IP \(bu 2
+\fBfile.mkdir\fR on a directory that is there does nothing, so it is safe to call
+at the top of a script.
+.IP \(bu 2
+\fBfile.copy\fR and \fBfile.move\fR replace a file that is already at the new name,
+without asking. Check with \fBexists\fR first when that would be a loss.
+.IP \(bu 2
+\fBfile.remove\fR removes one file, one symbolic link (never what it points to)
+or one empty directory.
+.PP
+.TS
+allbox;
+lw(24n) lx lx.
+T{
+.ad l
+\fBYou see\fR
+T}	T{
+.ad l
+\fBBecause\fR
+T}	T{
+.ad l
+\fBDo\fR
+T}
+T{
+.ad l
+\fBfile.copy: cannot copy a to b: No such file or directory\fR
+T}	T{
+.ad l
+\fBa\fR is missing, or the directory above \fBb\fR is
+T}	T{
+.ad l
+make the folder above \fBb\fR with \fBfile.mkdir\fR, and check that \fBa\fR exists
+T}
+T{
+.ad l
+\fBfile.copy: demo is a directory; copy its files one by one\fR
+T}	T{
+.ad l
+it copies files, not trees
+T}	T{
+.ad l
+loop over \fBfile.list\fR, or run \fBcp \-r\fR
+T}
+T{
+.ad l
+\fBfile.remove: cannot remove demo: Directory not empty\fR
+T}	T{
+.ad l
+only empty directories can go
+T}	T{
+.ad l
+remove what is inside first (or \fBrm \-r\fR, on purpose)
+T}
+T{
+.ad l
+\fBfile.mkdir: cannot make a.txt: File exists\fR
+T}	T{
+.ad l
+a file, not a directory, has that name
+T}	T{
+.ad l
+choose another name
+T}
+T{
+.ad l
+\fBfile.list: cannot read x: Not a directory\fR
+T}	T{
+.ad l
+\fBx\fR is a file
+T}	T{
+.ad l
+\fBisDir(x)\fR first
+T}
+.TE
+.PP
+All of these are error E0020 (an operating\-system failure) and stop the script
+unless you \fBtry\fR them; see Errors.
 .PP
 In an \fBif\fR, ask about the link first when it matters:
 .PP
@@ -6166,6 +6921,73 @@ print("${math.hex(175)} ${math.oct(175)} ${math.bin(175)}\en")   # 0xaf 0o257 0b
 print("${math.bin(\-1, 8)} ${math.hex(\-175)}\en")               # 0b11111111 \-0xaf
 .fi
 .RE
+.SS "Whole\-number helpers: math.gcd, math.divmod, math.trunc, math.isNaN"
+.IP \(bu 2
+\fBmath.gcd(a, b)\fR is the largest whole number that divides both: use it to
+reduce a fraction or find a common step. It is never negative, and
+\fBmath.gcd(0, 5)\fR is \fB5\fR.
+.IP \(bu 2
+\fBmath.divmod(a, b)\fR gives \fB[quotient, remainder]\fR in one call. Both round
+toward zero, exactly like \fB/\fR and \fB%\fR, so \fBmath.divmod(\-7, 2)\fR is \fB[\-3, \-1]\fR,
+not the \fB[\-4, 1]\fR that Python gives. Both arguments are whole numbers.
+.IP \(bu 2
+\fBmath.trunc(x)\fR drops the fraction and gives an \fBint\fR: \fB\-2.7\fR becomes \fB\-2\fR
+(\fBmath.floor\fR would give \fB\-3\fR).
+.IP \(bu 2
+\fBmath.isNaN(x)\fR says whether a float is "not a number". Ask it this way:
+\fBx == x\fR cannot tell you, because NaN is equal to nothing, itself included.
+Most arithmetic here is an error before it makes a NaN (\fBmath.sqrt(\-1)\fR), so
+you meet one mostly from \fBfloat("nan")\fR or from data you read.
+.PP
+.RS 4
+.nf
+print("${math.gcd(12, 18)} ${math.gcd(\-4, 6)}\en")                # 6 2
+var qr = math.divmod(125, 60)
+print("${qr[0]} minutes, ${qr[1]} seconds left\en")               # 2 minutes, 5 seconds left
+print("${math.divmod(\-7, 2)} ${math.trunc(\-2.7)} ${math.floor(\-2.7)}\en")   # [\-3, \-1] \-2 \-3
+print("${math.isNaN(float("nan"))} ${math.isNaN(1.5)}\en")        # true false
+.fi
+.RE
+.PP
+.TS
+allbox;
+lw(35n) lx.
+T{
+.ad l
+\fBYou see\fR
+T}	T{
+.ad l
+\fBBecause\fR
+T}
+T{
+.ad l
+\fBmath.gcd: needs whole numbers, got float\fR
+T}	T{
+.ad l
+\fBgcd\fR and \fBdivmod\fR take ints; use \fBmath.trunc\fR or \fBint\fR first
+T}
+T{
+.ad l
+\fBdivision by zero\fR (E0016)
+T}	T{
+.ad l
+\fBmath.divmod(n, 0)\fR, as for \fB/\fR
+T}
+T{
+.ad l
+\fBmath.trunc() needs a number, got string\fR
+T}	T{
+.ad l
+the same for \fBmath.isNaN\fR; use \fBfloat(text)\fR first
+T}
+T{
+.ad l
+\fBmath.trunc: cannot make an int of 1000000000000000000000000000000\fR
+T}	T{
+.ad l
+too large for 64 bits
+T}
+.TE
 .SS "Dates and times"
 .PP
 A \fBdatetime\fR is one of the four kinds TOML has: with an offset
@@ -7497,7 +8319,7 @@ not several statements.
 A trap handler runs between statements; it cannot interrupt a command that
 is already running.
 .IP \(bu 2
-\fBreadLines\fR reads the whole input before giving the first line. To read as
+\fBfile.lines\fR reads the whole input before giving the first line. To read as
 lines arrive, start a chain with a command (\fBtail \-f log |> ...\fR).
 .IP \(bu 2
 There are no aliases; use functions.

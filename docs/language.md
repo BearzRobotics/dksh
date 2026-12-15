@@ -3049,7 +3049,7 @@ What to know:
 
 | You see | Because | Do |
 |---|---|---|
-| `file.copy: cannot copy a to b: No such file or directory` | `a` is missing, or the directory above `b` is | `file.mkdir(path.dir(b))` first, and check `exists(a)` |
+| `file.copy: cannot copy a to b: No such file or directory` | `a` is missing, or the directory above `b` is | make the folder above `b` with `file.mkdir`, and check that `a` exists |
 | `file.copy: demo is a directory; copy its files one by one` | it copies files, not trees | loop over `file.list`, or run `cp -r` |
 | `file.remove: cannot remove demo: Directory not empty` | only empty directories can go | remove what is inside first (or `rm -r`, on purpose) |
 | `file.mkdir: cannot make a.txt: File exists` | a file, not a directory, has that name | choose another name |

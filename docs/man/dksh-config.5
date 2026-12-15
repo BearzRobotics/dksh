@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-config.md. Do not edit.
-.TH DKSH\-CONFIG 5 "" "dksh 0.15.0" "dksh configuration"
+.TH DKSH\-CONFIG 5 "" "dksh 0.16.0-alpha.1" "dksh configuration"
 .ad l
 .SH "NAME"
 .PP
@@ -10,6 +10,38 @@ of dksh
 dksh reads startup files written in dksh. The system's files set a baseline and
 the user's files come after them, so the user's choices win. Full guide:
 \fBdocs/shell.md\fR, chapter "System baseline, your tuning".
+.PP
+In short: you can change the common things (prompt, colors, tables) with one command, \fBdksh config set NAME VALUE\fR, and no file needs editing. For anything more, write dksh lines in \fB~/.config/dksh/dkshrc.dksh\fR. Your file is read after the system's, so what you write wins.
+.SH "QUICK START"
+.PP
+Turn the tables of \fBls\fR and similar commands off, look at all settings, then go back:
+.PP
+.RS 4
+.nf
+$ dksh config set tables off
+$ dksh config list
+prompt         full       default
+color          on         default
+tables         off        config.toml
+editor         \-          default
+error\-style    short      default
+complete\-help  on         default
+$ dksh config reset tables
+.fi
+.RE
+.PP
+The three columns are the name, the value and where it comes from (\fBdefault\fR or \fBconfig.toml\fR). \fBdksh config get NAME\fR prints one value, \fBdksh config list \-\-json\fR gives the list for a program, and \fBdksh config tui\fR opens a menu (it needs a terminal). The settings are kept in \fB$XDG_CONFIG_HOME/dksh/config.toml\fR (default \fB~/.config/dksh/config.toml\fR) and apply to every new interactive shell, before your \fBdkshrc.dksh\fR.
+.PP
+NAME and the values accepted: \fBprompt\fR (\fBfull\fR or \fBdir\fR), \fBcolor\fR (\fBon\fR or \fBoff\fR; \fBoff\fR sets \fBNO_COLOR\fR), \fBtables\fR (\fBon\fR or \fBoff\fR), \fBeditor\fR (a command; sets \fBEDITOR\fR), \fBerror\-style\fR (\fBshort\fR or \fBfull\fR), \fBcomplete\-help\fR (\fBon\fR or \fBoff\fR). Anything else is refused with status 2 and nothing is written:
+.PP
+.RS 4
+.nf
+$ dksh config set prompt short
+dksh config: prompt is full or dir, not 'short'
+$ dksh config set bogus 1
+dksh config: there is no setting 'bogus'; the settings are: prompt color tables editor error\-style complete\-help
+.fi
+.RE
 .SH "FILES"
 .TP
 \fB/etc/dksh/profile.dksh, ~/.config/dksh/profile.dksh\fR
@@ -69,6 +101,8 @@ Whichever you set last wins, so your file always beats the system's.
 env.PS1 = '\e[\ee[1;36m\e]\eu@\eh\e[\ee[0m\e] \ew \e$ '
 .fi
 .RE
+.PP
+That puts the user name and host in cyan and then the directory, for example \fBann@box ~/src $ \fR (the colors show only on a terminal). To try a prompt without keeping it, type the line at the prompt; it is gone when the shell ends. To keep it, put the line in \fB~/.config/dksh/dkshrc.dksh\fR.
 .PP
 Escapes: \fB\eu\fR user, \fB\eh\fR host, \fB\ew\fR directory, \fB\e$\fR \fB$\fR or \fB#\fR, \fB\en\fR newline,
 \fB\ee\fR escape, \fB\e[ \e]\fR around color codes so the cursor stays right.
@@ -168,6 +202,22 @@ Where the files above are, instead of \fB~/.config\fR, \fB~/.local/state\fR,
 \fBCDPATH, HOME, PATH, PWD, OLDPWD, USER, TZ, EDITOR, LESS, COLUMNS, LINES, LANG, LC_ALL, LC_CTYPE, TERMINFO, TERMINFO_DIRS, TMUX\fR
 As described in \fBdksh\fR(1). Inside the shell, \fBhelp environment\fR lists every
 variable dksh reads or sets.
+.SH "TROUBLESHOOTING"
+.TP
+\fBMy change in dkshrc.dksh does nothing.\fR
+That file is read only by an interactive shell. A login shell (\fBdksh \-l\fR) reads \fBprofile.dksh\fR instead; put variables such as \fBPATH\fR there. Start a new shell after the edit, or run \fBsource ~/.config/dksh/dkshrc.dksh\fR. A mistake in the file is printed with its line when the shell starts.
+.TP
+\fBMy prompt looks right but the cursor is in the wrong place.\fR
+Wrap every color code in \fB\e[\fR and \fB\e]\fR so that they are not counted as characters of the prompt.
+.TP
+\fBA setting I made with dksh config seems ignored.\fR
+Something in \fBdkshrc.dksh\fR sets it after the config does. \fBdksh config list\fR shows \fBconfig.toml\fR for a value from the config file; a line in \fBdkshrc.dksh\fR always wins over it.
+.TP
+\fBdksh config: prompt is full or dir, not 'short'\fR
+The value is not one the setting accepts. The message lists what is allowed.
+.TP
+\fBFiles are skipped with a warning in profile.d.\fR
+A file there must be owned by root (or by you) and not writable by group or others: \fBchmod go\-w FILE\fR.
 .SH "SEE ALSO"
 .PP
 \fBdksh\fR(1), \fBdksh\-scripting\fR(7), \fBdocs/shell.md\fR.

@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-scripting.md. Do not edit.
-.TH DKSH\-SCRIPTING 7 "" "dksh 0.15.0" "dksh scripting"
+.TH DKSH\-SCRIPTING 7 "" "dksh 0.16.0-alpha.1" "dksh scripting"
 .ad l
 .SH "NAME"
 .PP
@@ -34,6 +34,57 @@ Changes in 0.9.0 that can break a script: the style and \fBdksh fmt\fR use a tab
 each level of indentation; \fBprint\fR and \fBprintErr\fR no longer end the line, so
 write \fBprint("text\en")\fR; \fBwrite\fR is removed (\fBprint\fR does what it did). The
 examples below use all three.
+.SH "HOW TO READ THIS GUIDE"
+.PP
+You do not read it in order.
+.IP 1. 3
+Read The shape of a script once. It is one complete
+script, run, with every part explained.
+.IP 2. 3
+Then use Common tasks as a cookbook: each entry answers one
+"how do I...?" with a short example and its output, and stands alone. From a
+shell, \fBhelp search WORD\fR finds the entry for a word.
+.IP 3. 3
+When a script misbehaves, read Failure and
+Patterns and mistakes. They list the messages dksh
+prints and what to change.
+.IP 4. 3
+The other chapters (modules, producers, data formats, jobs, tests, speed)
+you read when the script needs them.
+.IP 1. 3
+The shape of a script
+.IP 2. 3
+Common tasks
+.IP 3. 3
+Modules
+.IP 4. 3
+Failure: what stops a script
+.IP 5. 3
+Error classes and cleanup
+.IP 6. 3
+Producers and lazy data
+.IP 7. 3
+Records from programs
+.IP 8. 3
+Data formats
+.IP 9. 3
+Running programs
+.IP 10. 3
+Signals and traps
+.IP 11. 3
+Jobs
+.IP 12. 3
+Logging and retrying in admin scripts
+.IP 13. 3
+Tests
+.IP 14. 3
+Debugging
+.IP 15. 3
+Speed and memory
+.IP 16. 3
+Portability
+.IP 17. 3
+Patterns and mistakes
 .SH "THE SHAPE OF A SCRIPT"
 .PP
 A larger script has the same parts, in the same order: a first line that names
@@ -569,6 +620,50 @@ missing: not there
 .PP
 The types are \fB"file"\fR, \fB"dir"\fR, \fB"link"\fR, \fB"blockDevice"\fR, \fB"charDevice"\fR,
 \fB"pipe"\fR and \fB"socket"\fR.
+.SS "Make, copy, move, remove and list files"
+.PP
+Five functions do the daily file jobs and give you values instead of text to
+parse. Their errors can be caught like any other. The program is still the
+right tool for a whole tree (\fBcp \-r\fR, \fBrm \-r\fR).
+.PP
+.RS 4
+.nf
+file.mkdir("site/css")                      # like mkdir \-p; fine if it is there
+file.write("site/index.html", "<p>hi</p>\en")
+file.copy("site/index.html", "site/backup.html")
+file.move("site/backup.html", "site/css")   # into a directory, keeping the name
+for (name in file.list("site")) {
+	print("${name}\en")
+}
+print("${file.list("site/css")}\en")
+file.remove("site/css/backup.html")
+file.remove("site/css")                     # an empty directory may go
+print("${file.list("site")}\en")
+
+try {
+	file.remove("site")                     # not empty: refused
+} catch (e) {
+	print("refused: ${e.message}\en")
+}
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+css
+index.html
+["backup.html"]
+["index.html"]
+refused: file.remove: cannot remove site: Directory not empty
+.fi
+.RE
+.PP
+\fBfile.list\fR gives sorted names (hidden ones too), never \fB.\fR or \fB..\fR.
+\fBfile.copy\fR and \fBfile.move\fR replace a file already at the new name, so check
+with \fBexists\fR first when that would hurt. Nothing here ever walks into a
+directory: that is what stops a typo from deleting a tree.
 .SS "Run a command and use its output"
 .PP
 \fB$(command)\fR gives what the command printed, without the last newline.
@@ -2144,7 +2239,7 @@ Output:
 .fi
 .RE
 .PP
-\fBreadLines\fR reads a whole file before it gives the first line. To read as lines
+\fBfile.lines\fR reads a whole file before it gives the first line. To read as lines
 arrive, start the chain with a command: \fBtail \-f log |> first(3)\fR.
 .SH "RECORDS FROM PROGRAMS"
 .PP
@@ -3436,7 +3531,7 @@ instead of a program per file; give a program all its arguments at once with
 \fB$( )\fR and \fBcapture\fR hold the whole output. Use \fB|>\fR and a producer, or a
 pipe, for large output.
 .IP \(bu 2
-\fBreadFile\fR and \fBreadLines\fR read the whole file first. For a very large file,
+\fBfile.read\fR and \fBfile.lines\fR read the whole file first. For a very large file,
 start the chain with a command (\fBcat big.log |> where(...)\fR), which streams.
 .IP \(bu 2
 A \fB|\fR pipeline is one process per program. A \fB|>\fR chain runs in the shell.
@@ -3611,7 +3706,7 @@ true false
 once, at the end, in a human format or \fB\-\-json\fR. Output and logic then test
 separately.
 .PP
-\fBKeep a lock.\fR Make it with \fBwriteFile\fR, remove it with \fBdefer\fR or an \fBEXIT\fR
+\fBKeep a lock.\fR Make it with \fBfile.write\fR, remove it with \fBdefer\fR or an \fBEXIT\fR
 trap, as under Signals and traps.
 .SS "Mistakes, with what dksh says"
 .PP
