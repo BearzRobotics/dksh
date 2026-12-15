@@ -112,6 +112,19 @@ pub fn read(fd: fd_t, buf: []u8) Error!usize {
 pub fn open(gpa: std.mem.Allocator, path: []const u8, flags: linux.O, mode: linux.mode_t) !fd_t {
     const z = try dupeZ(gpa, path);
     defer gpa.free(z);
+    // NetBSD lets read(2) return the raw blocks of a directory where every other system says "Is a directory":
+    // a plain read-only open of one is refused here, so that a file function says it everywhere.
+    if (comptime builtin.os.tag == .netbsd) {
+        if (flags.ACCMODE == .RDONLY and !flags.DIRECTORY) {
+            var sx: linux.Statx = undefined;
+            if (linux.errno(linux.statx(linux.AT.FDCWD, z.ptr, 0, .{ .TYPE = true, .MODE = true }, &sx)) == .SUCCESS and
+                sx.mode & linux.S.IFMT == linux.S.IFDIR)
+            {
+                last_errno = .ISDIR;
+                return error.SysError;
+            }
+        }
+    }
     const rc = try check(linux.open(z.ptr, flags, mode));
     return @intCast(rc);
 }
