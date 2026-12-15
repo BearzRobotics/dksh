@@ -37,7 +37,7 @@ registry hives, event logs and plain files, and the bash/zsh migration aid
 
 A module is a script that `import` runs once and that defines functions, which
 then appear as a group named after the module (`journal.read`, `disk.check`).
-dksh ships five of them as ordinary `.dksh` files, so that they can be read,
+dksh ships six of them (and the `jctl` viewer built on journal) as ordinary `.dksh` files, so that they can be read,
 copied and changed like any script of your own. They are not part of the
 binary and are not built-in groups: they are installed beside it and switched
 on by a drop-in file.
@@ -55,6 +55,36 @@ WRITING A HIVE, the modules only read. They never mount a disk, unlock a
 volume, repair a file system or start a program on the disk they read. Mounting
 (`mount`, `ntfs-3g`) and repair (`ntfsfix`, `chkdsk` on Windows, `fsck`) are the
 system's job; a script of your own can call them.
+
+# A FIRST EXAMPLE
+
+In one line: after `import "journal" as journal`, `journal.read({...})` gives you the system log as a list of records. This prints the last two errors:
+
+    import "journal" as journal
+    for (e in journal.read({n: 2, priority: "err"})) {
+        print("${e.identifier}: ${e.message}\n")
+    }
+
+On a machine where a program called `dksh-ffi` logged two errors it prints:
+
+    dksh-ffi: dksh-jctl-pty-2235702
+    dksh-ffi: dksh-jctl-test-2271505
+
+The other modules work the same way: import, call a function, get a list or a map, and use it in a pipeline. In an interactive shell the drop-ins have done the `import` for you, so you can type `journal.read(...)` directly. In a script, write the `import` line yourself.
+
+If it does not work:
+
+`error[E0021]: cannot find module "journal"`
+: The module files are not where dksh looks. Check that `share/dksh/lib/journal.dksh` exists under a directory of `XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`) or in `~/.local/share/dksh/lib`. For a build in the source tree, set `XDG_DATA_DIRS=$PWD/zig-out/share`.
+
+`journal.read: no option "bogus"; there are n, unit, priority, match, boot, since, until, grep`
+: An option name is misspelled. The message lists the names that exist; an unknown option is always an error, never ignored.
+
+`journal.available()` is `false`
+: `libsystemd.so.0` or `dksh-ffi` cannot be opened. See THE SYSTEMD JOURNAL below; set `DKSH_FFI` to the helper's path when it is not next to `dksh`.
+
+`disk.partitions: /nonexistent is not there`
+: The device or image file path is wrong. Run `ls -l` on it first; reading a device needs permission, usually root.
 
 # HOW A MODULE IS FOUND AND SWITCHED ON
 
