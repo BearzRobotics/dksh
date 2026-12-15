@@ -121,7 +121,7 @@ var steps = [
 after `{` or right before `}`, none at the end. The file ends in one newline.
 
 **Names.** `fmt` does not rename anything; the code in this repository uses
-`camelCase` for functions and variables (`readFile`, `nextDrop`),
+`camelCase` for functions and variables (`loadConfig`, `nextDrop`),
 `UPPER_CASE` for constants (`MIN_COLUMNS`), and `CapitalCase` for classes,
 structs and enums. A variable is not named like a built-in group (`path`, `time`,
 `text`, `file`, `table`, `log`...): at the top of a file that is a warning.

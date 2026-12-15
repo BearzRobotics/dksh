@@ -2010,7 +2010,7 @@ try {
 |---|---|---|
 | `Error` | `error("text")` and the language itself | `message` `file` `line` `column` `stack` |
 | `CommandError` | a failed or missing command, `$( )`, `subshell` | also `status` `argv` |
-| `FileError` | `readFile` `readLines` `writeFile` `appendFile`, redirections | also `path` |
+| `FileError` | `file.read` `file.lines` `file.write` `file.append`, redirections | also `path` |
 
 `stack` lists the active calls, innermost first. Each entry has `function`
 (`"Class.method"` for a method, `"fn"` for an unnamed function, `null` for an
@@ -3859,7 +3859,7 @@ dksh -x rotate.dksh /var/log/myapp 14
   not several statements.
 - A trap handler runs between statements; it cannot interrupt a command that
   is already running.
-- `readLines` reads the whole input before giving the first line. To read as
+- `file.lines` reads the whole input before giving the first line. To read as
   lines arrive, start a chain with a command (`tail -f log |> ...`).
 - There are no aliases; use functions.
 - The debugger stops in forked parts (`$( )`, `|` steps, `subshell`, `&`) only

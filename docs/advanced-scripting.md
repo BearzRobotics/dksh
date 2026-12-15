@@ -1739,7 +1739,7 @@ print("${perIp}\n")
 [{key: "10.0.0.1", count: 2}, {key: "10.0.0.2", count: 1}, {key: "10.0.0.3", count: 1}]
 ```
 
-`readLines` reads a whole file before it gives the first line. To read as lines
+`file.lines` reads a whole file before it gives the first line. To read as lines
 arrive, start the chain with a command: `tail -f log |> first(3)`.
 
 ## Records from programs
@@ -2714,7 +2714,7 @@ Things that cost:
   `@list`.
 - `$( )` and `capture` hold the whole output. Use `|>` and a producer, or a
   pipe, for large output.
-- `readFile` and `readLines` read the whole file first. For a very large file,
+- `file.read` and `file.lines` read the whole file first. For a very large file,
   start the chain with a command (`cat big.log |> where(...)`), which streams.
 - A `|` pipeline is one process per program. A `|>` chain runs in the shell.
 
@@ -2846,7 +2846,7 @@ true false
 once, at the end, in a human format or `--json`. Output and logic then test
 separately.
 
-**Keep a lock.** Make it with `writeFile`, remove it with `defer` or an `EXIT`
+**Keep a lock.** Make it with `file.write`, remove it with `defer` or an `EXIT`
 trap, as under [Signals and traps](#signals-and-traps).
 
 ### Mistakes, with what dksh says
