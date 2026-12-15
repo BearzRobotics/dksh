@@ -27,6 +27,28 @@ it has had very little real-world use. Do not make it the login shell of a
 machine you cannot recover. See [CHANGELOG.md](CHANGELOG.md) and
 [docs/ROADMAP.md](docs/ROADMAP.md), which lists known problems.
 
+## Try it in one minute
+
+After the build in the next section, run the dksh you just made (use `dksh` if you installed it):
+
+```
+$ zig-out/bin/dksh -c 'var n = 3; print("n times two is ${n * 2}\n")'
+n times two is 6
+$ zig-out/bin/dksh examples/hello.dksh Ada
+Hello, Ada!
+called with 1 argument
+$ zig-out/bin/dksh                    # the interactive shell; leave with exit or Ctrl-D
+```
+
+Where to read next:
+
+| You are | Start with |
+|---|---|
+| going to use it as a shell | [docs/shell.md](docs/shell.md), the "Start here" section |
+| going to write scripts | [examples/README.md](examples/README.md), then [docs/language.md](docs/language.md) |
+| wondering why it is different | [docs/philosophy.md](docs/philosophy.md) |
+| coming from bash, zsh or fish | "Coming from" in [docs/shell.md](docs/shell.md) |
+
 ## Install
 
 Needs Zig 0.17.1. The five Zig libraries it uses,
