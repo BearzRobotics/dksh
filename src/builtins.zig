@@ -2009,7 +2009,9 @@ fn nSleep(ip: *Interp, args: []const Value, span: Span) Error!Value {
 /// Sleep `secs`, or until a signal or a time limit asks for attention.
 pub fn sleepFor(secs: f64) void {
     const end = nowSeconds(.MONOTONIC) + secs;
-    while (!signals.anyPending() and !term.wasInterrupted() and !deadline.fired()) {
+    while (true) {
+        deadline.answerPoke();
+        if (signals.anyPending() or term.wasInterrupted() or deadline.fired()) break;
         const left = @min(end - nowSeconds(.MONOTONIC), 0.1);
         if (left <= 0) break;
         var piece: @import("os.zig").linux.timespec = .{ .sec = 0, .nsec = @intFromFloat(left * 1e9) };

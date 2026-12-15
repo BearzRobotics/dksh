@@ -10,10 +10,21 @@
 //! events. Every message is written under a lock, so the two processes never interleave.
 //!
 //! The script's own thread is the only thread. Requests that arrive while it runs are looked at
-//! every 256 statements (`tick`): breakpoints can be changed and `pause` and `disconnect` work,
-//! but a program the script is waiting for is not interrupted.
+//! every 256 statements (`tick`): breakpoints can be changed and `pause` and `disconnect` work.
+//! While the script waits for a program, a command substitution or `sleep`, no statement runs, so
+//! the reader process (which has the editor's input in view too) sends SIGIO to the adapter when a
+//! request is waiting; that cuts the wait short and `whileBlocked` answers the request.
+//!
+//! Ending: the adapter is the leader of a process group of its own, and the script's programs are
+//! in it. Every way out (`disconnect`, `terminate`, the editor closing standard input, SIGTERM,
+//! SIGINT, SIGHUP, the end of the script) goes through `stopWorld`: SIGTERM to the group, SIGKILL
+//! a second later to what is left, so no program of the script outlives the debugging session.
+//! On Linux each process the script starts also asks the kernel for SIGKILL when the adapter dies
+//! in a way that runs no code (SIGKILL, a crash).
 
 const std = @import("std");
+const builtin = @import("builtin");
+const deadline = @import("deadline.zig");
 const linux = @import("os.zig").linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
@@ -46,6 +57,13 @@ var first_stop = true;
 var running = true;
 var ticks: u32 = 0;
 var exiting = false;
+/// The adapter's own process, and the process group it leads (0: none could be made).
+var adapter_pid: i32 = 0;
+var world: i32 = 0;
+var world_stopped = false;
+var in_hook = false;
+/// The script is waiting for a program or a sleep while a request is looked at.
+var blocked = false;
 
 // ------------------------------------------------------------------ values
 
@@ -281,6 +299,100 @@ fn nextRequest(timeout: i32) ?Value {
             .idle => return Value.null_,
             .closed => return null,
         }
+    }
+}
+
+// ------------------------------------------------------------------ ending, and waiting for programs
+
+fn nap(ms: u32) void {
+    const ts: linux.timespec = .{ .sec = 0, .nsec = @as(isize, ms) * std.time.ns_per_ms };
+    _ = linux.nanosleep(&ts, null);
+}
+
+/// Take in the children that have ended; true when the group has no process left.
+/// Only system calls: this runs in a signal handler too.
+fn groupGone(left: bool) bool {
+    while (true) {
+        var status: i32 = 0;
+        const rc = linux.waitpid(-1, &status, linux.W.NOHANG);
+        if (linux.errno(rc) != .SUCCESS or rc == 0) break;
+    }
+    if (!left) return false;
+    return linux.errno(linux.kill(-world, @enumFromInt(0))) == .SRCH;
+}
+
+/// End every program of the script: SIGTERM to the group, SIGKILL after a second to what is left.
+/// The adapter first moves itself into the reader's group, so that the signals do not reach it.
+/// Only system calls, no allocation: a signal handler calls this.
+fn stopWorld() void {
+    if (world == 0 or world_stopped or linux.getpid() != adapter_pid) return;
+    world_stopped = true;
+    const left = reader_pid > 0 and linux.errno(linux.setpgid(0, reader_pid)) == .SUCCESS;
+    _ = linux.kill(-world, .TERM);
+    var waited: u32 = 0;
+    while (waited < 100) : (waited += 1) {
+        if (groupGone(left)) return;
+        nap(10);
+    }
+    if (!left) return;
+    _ = linux.kill(-world, .KILL);
+    waited = 0;
+    while (waited < 50) : (waited += 1) {
+        if (groupGone(left)) return;
+        nap(10);
+    }
+}
+
+/// SIGTERM, SIGINT or SIGHUP of the adapter: end the programs, the reader, and go.
+fn onTerminate(sig: linux.SIG) callconv(.c) void {
+    if (linux.getpid() != adapter_pid) {
+        // A process the script forked (`$( )`): it dies of the signal like any other.
+        const dfl: linux.Sigaction = .{ .handler = .{ .handler = linux.SIG.DFL }, .mask = linux.sigemptyset(), .flags = 0 };
+        _ = linux.sigaction(sig, &dfl, null);
+        _ = linux.kill(linux.getpid(), sig);
+        return;
+    }
+    if (world_stopped) return;
+    stopWorld();
+    if (reader_pid > 0) _ = linux.kill(reader_pid, .KILL);
+    linux.exit_group(128 + @as(u8, @intCast(@intFromEnum(sig) & 0x7f)));
+}
+
+/// SIGIO from the reader: the editor has sent something. The waits look at this flag when they
+/// are cut short.
+fn onInput(_: linux.SIG) callconv(.c) void {
+    @atomicStore(bool, &deadline.poked, true, .release);
+}
+
+fn setupEnding() void {
+    adapter_pid = sys.getpid();
+    const rc = linux.setpgid(0, 0);
+    const e = linux.errno(rc);
+    // Already a group leader (a session leader is one) is as good as having made the group.
+    if (e == .SUCCESS or e == .PERM) world = adapter_pid;
+    sys.die_with_parent = true;
+    const term: linux.Sigaction = .{ .handler = .{ .handler = onTerminate }, .mask = linux.sigemptyset(), .flags = 0 };
+    for ([_]linux.SIG{ .TERM, .INT, .HUP }) |sig| _ = linux.sigaction(sig, &term, null);
+    // No SA.RESTART: the wait for a program has to end when the signal comes.
+    const io: linux.Sigaction = .{ .handler = .{ .handler = onInput }, .mask = linux.sigemptyset(), .flags = 0 };
+    _ = linux.sigaction(.IO, &io, null);
+    deadline.on_poke = whileBlocked;
+}
+
+/// The script waits for a program or a sleep and the editor has sent a request.
+fn whileBlocked() void {
+    const d = debugger orelse return;
+    if (!active or exiting or !running or in_hook or linux.getpid() != adapter_pid) return;
+    in_hook = true;
+    blocked = true;
+    defer {
+        in_hook = false;
+        blocked = false;
+    }
+    while (true) {
+        const req = nextRequest(0) orelse leave(1, false);
+        if (req == .null_) break;
+        handleRunning(d, req);
     }
 }
 
@@ -568,9 +680,16 @@ fn jsonEscapeAppend(buf: []u8, at: *usize, bytes: []const u8) void {
 
 /// The reader process: what the script writes becomes `output` events. It allocates nothing.
 fn readerLoop(fd_out: sys.fd_t, fd_err: sys.fd_t) noreturn {
+    // Not the adapter's handlers, and no part of its process group.
+    const dfl: linux.Sigaction = .{ .handler = .{ .handler = linux.SIG.DFL }, .mask = linux.sigemptyset(), .flags = 0 };
+    for ([_]linux.SIG{ .TERM, .INT, .HUP, .IO }) |sig| _ = linux.sigaction(sig, &dfl, null);
+    _ = linux.setpgid(0, 0);
+    if (builtin.os.tag == .linux) _ = linux.prctl(@intFromEnum(linux.PR.SET_PDEATHSIG), 9, 0, 0, 0);
     var fds = [_]linux.pollfd{
         .{ .fd = fd_out, .events = linux.POLL.IN, .revents = 0 },
         .{ .fd = fd_err, .events = linux.POLL.IN, .revents = 0 },
+        // The editor's input is only looked at, never read here.
+        .{ .fd = in_fd, .events = linux.POLL.IN, .revents = 0 },
     };
     const categories = [_][]const u8{ "stdout", "stderr" };
     var carry: [2][4]u8 = undefined;
@@ -578,10 +697,17 @@ fn readerLoop(fd_out: sys.fd_t, fd_err: sys.fd_t) noreturn {
     var number: i64 = 1_000_000_000;
     var live: usize = 2;
     while (live > 0) {
-        const rc = linux.poll(&fds, 2, -1);
+        const rc = linux.poll(&fds, 3, 1000);
         if (linux.errno(rc) == .INTR) continue;
         if (linux.errno(rc) != .SUCCESS) break;
-        for (&fds, 0..) |*p, k| {
+        // Ends with the adapter where the system has no way to tell it (the others have PDEATHSIG).
+        if (linux.getppid() != adapter_pid) linux.exit_group(0);
+        if (fds[2].revents != 0) {
+            // A request is waiting: cut short whatever wait the script is in, and look again soon.
+            _ = linux.kill(adapter_pid, .IO);
+            nap(30);
+        }
+        for (fds[0..2], 0..) |*p, k| {
             if (p.fd < 0 or p.revents == 0) continue;
             var raw: [512]u8 = undefined;
             const room = raw.len - carried[k];
@@ -649,12 +775,14 @@ fn separateStreams() bool {
     const null_fd = sys.open(mem.gpa, "/dev/null", .{ .ACCMODE = .RDONLY }, 0) catch return false;
     const pid = sys.fork() catch return false;
     if (pid == 0) {
+        sys.die_with_parent = false;
         sys.close(po[1]);
         sys.close(pe[1]);
         sys.close(null_fd);
         readerLoop(po[0], pe[0]);
     }
     reader_pid = pid;
+    _ = linux.setpgid(pid, pid);
     sys.close(po[0]);
     sys.close(pe[0]);
     sys.dup2(null_fd, 0) catch return false;
@@ -974,6 +1102,7 @@ pub fn start(environ: []const [*:0]const u8) ?Launch {
         return null;
     }
     active = true;
+    setupEnding();
     var launch_req: ?Value = null;
     var launch: ?Launch = null;
     while (true) {
@@ -1045,26 +1174,48 @@ fn readLaunch(req: Value, args: Value) ?Launch {
         fail(req, "launch \"program\" is empty");
         return null;
     }
-    if (textField(args, "cwd")) |dir| {
+    // A relative program is looked for in "cwd" when it is given, else in the directory the adapter
+    // was started in (the editor's workspace). Without "cwd" the script then runs in its own folder.
+    var given_cwd = false;
+    if (field(args, "cwd")) |c| if (c != .null_) {
+        const dir = textField(args, "cwd") orelse {
+            fail(req, "launch \"cwd\" is a folder name (a string)");
+            return null;
+        };
+        given_cwd = true;
         sys.chdir(mem.gpa, dir) catch {
             fail(req, mem.print("launch \"cwd\" {s} cannot be entered: {s}", .{ dir, sys.errnoText() }));
             return null;
         };
-    }
-    cwd = sys.getcwd(mem.gpa) catch "/";
-    const full = if (program[0] == '/') program else mem.print("{s}/{s}", .{ std.mem.trimEnd(u8, cwd, "/"), if (std.mem.startsWith(u8, program, "./")) program[2..] else program });
+    };
+    const here = sys.getcwd(mem.gpa) catch "/";
+    const full = if (program[0] == '/') program else mem.print("{s}/{s}", .{ std.mem.trimEnd(u8, here, "/"), if (std.mem.startsWith(u8, program, "./")) program[2..] else program });
     if (sys.kindOf(mem.gpa, full) != .file) {
         fail(req, mem.print("launch \"program\" {s} is not a file that can be read", .{full}));
         return null;
     }
+    if (!given_cwd) {
+        const folder = std.fs.path.dirname(full) orelse "/";
+        sys.chdir(mem.gpa, folder) catch {
+            fail(req, mem.print("the script's folder {s} cannot be entered: {s}; give \"cwd\" in the launch request", .{ folder, sys.errnoText() }));
+            return null;
+        };
+    }
+    cwd = sys.getcwd(mem.gpa) catch "/";
     var list: std.ArrayList([]const u8) = .empty;
-    for (listField(args, "args")) |a| {
-        if (a != .str) {
-            fail(req, "launch \"args\" is a list of strings");
+    if (field(args, "args")) |given| if (given != .null_) {
+        if (given != .array) {
+            fail(req, mem.print("launch \"args\" is a list of strings, such as [\"one\", \"two\"], not {s}", .{given.typeName()}));
             return null;
         }
-        list.append(mem.gpa, mem.dupe(a.str)) catch {};
-    }
+        for (given.array.items.items) |a| {
+            if (a != .str) {
+                fail(req, "launch \"args\" is a list of strings");
+                return null;
+            }
+            list.append(mem.gpa, mem.dupe(a.str)) catch {};
+        }
+    };
     var env: std.ArrayList([2][]const u8) = .empty;
     if (field(args, "env")) |e| if (e == .map) {
         var it = e.map.m.iterator();
@@ -1076,6 +1227,12 @@ fn readLaunch(req: Value, args: Value) ?Launch {
             env.append(mem.gpa, .{ mem.dupe(entry.key_ptr.*), mem.dupe(entry.value_ptr.str) }) catch {};
         }
     };
+    for ([_][]const u8{ "followChildren", "stopOnEntry", "noDebug" }) |name| {
+        if (field(args, name)) |given| if (given != .null_ and given != .bool_) {
+            fail(req, mem.print("launch \"{s}\" is true or false, not {s}", .{ name, given.typeName() }));
+            return null;
+        };
+    }
     follow_children = boolField(args, "followChildren") orelse true;
     stop_on_entry = boolField(args, "stopOnEntry") orelse false;
     no_debug = boolField(args, "noDebug") orelse false;
@@ -1311,8 +1468,23 @@ fn frameIndex(view: *const View, args: Value) ?usize {
     return @intCast(id - 1);
 }
 
-fn stackBody(d: *Debugger, view: *View, req: Value) *Map {
+/// The name of a frame for the editor. A function with no name is `fn` (the interpreter labels it `fn()`,
+/// which would read as a call to a function called fn).
+fn frameName(label: []const u8) []const u8 {
+    if (std.mem.eql(u8, label, "fn()") or std.mem.endsWith(u8, label, ".fn()")) return label[0 .. label.len - 2];
+    return label;
+}
+
+fn stackBody(d: *Debugger, view: *View, req: Value) ?*Map {
     const args = field(req, "arguments") orelse Value.null_;
+    const thread = intField(args, "threadId") orelse {
+        fail(req, "stackTrace needs a threadId; dksh has one thread, with id 1 (see the threads request)");
+        return null;
+    };
+    if (thread != 1) {
+        fail(req, mem.print("stackTrace: there is no thread {d}; dksh has one thread, with id 1", .{thread}));
+        return null;
+    }
     const first: usize = @intCast(@max(intField(args, "startFrame") orelse 0, 0));
     const levels: usize = @intCast(@max(intField(args, "levels") orelse 0, 0));
     const total = view.frames.len + 1;
@@ -1324,7 +1496,7 @@ fn stackBody(d: *Debugger, view: *View, req: Value) *Map {
         const level = Debugger.levelOf(view, k);
         const m = Value.newMap();
         m.put("id", int(k + 1));
-        m.put("name", str(textField(.{ .map = f }, "label") orelse "?"));
+        m.put("name", str(frameName(textField(.{ .map = f }, "label") orelse "?")));
         m.put("source", .{ .map = sourceOf(level.span.file) });
         m.put("line", int(intField(.{ .map = f }, "line") orelse 1));
         m.put("column", int(1));
@@ -1358,6 +1530,40 @@ fn scopesBody(view: *View, req: Value) ?*Map {
     return body;
 }
 
+/// A hover may only look: names, numbers, strings without `${ }`, fields (`a.b`), indexing (`a[0]`, `a["k"]`)
+/// and operators (`sum + n * 10`, `a == b`, `not done`). Nothing that calls, assigns, substitutes or runs a
+/// program gets through, because moving the mouse must not change anything. Null when the text is
+/// acceptable, else what is wrong.
+fn hoverProblem(text: []const u8) ?[]const u8 {
+    const refused = "hover shows names, fields, indexing and operators only (such as a.b[0] + 1); it never runs calls or commands, or assigns. Use the debug console to evaluate more";
+    var depth: usize = 0;
+    var quote: u8 = 0;
+    for (text, 0..) |c, i| {
+        if (quote != 0) {
+            if (c == quote) quote = 0 else if (c == '$' or c == '\\' or c == '\n') return refused;
+            continue;
+        }
+        switch (c) {
+            'a'...'z', 'A'...'Z', '0'...'9', '_', '.', ' ', '+', '-', '*', '/', '%', '<', '>', '!' => {},
+            '[' => depth += 1,
+            ']' => {
+                if (depth == 0) return refused;
+                depth -= 1;
+            },
+            '"', '\'' => quote = c,
+            // Only as part of ==, <=, >= and !=: a lone = assigns.
+            '=' => {
+                const after = i + 1 < text.len and text[i + 1] == '=';
+                const before = i > 0 and std.mem.indexOfScalar(u8, "=<>!", text[i - 1]) != null;
+                if (!after and !before) return refused;
+            },
+            else => return refused,
+        }
+    }
+    if (depth != 0 or quote != 0) return refused;
+    return null;
+}
+
 fn evaluateBody(d: *Debugger, ip: *Interp, view: *View, req: Value, args: Value) ?*Map {
     const text = std.mem.trim(u8, textField(args, "expression") orelse "", " \t\n");
     const k = frameIndex(view, args) orelse {
@@ -1370,6 +1576,10 @@ fn evaluateBody(d: *Debugger, ip: *Interp, view: *View, req: Value, args: Value)
     }
     const context = textField(args, "context") orelse "repl";
     const env = Debugger.levelOf(view, k).env orelse ip.globals;
+    if (std.mem.eql(u8, context, "hover")) if (hoverProblem(text)) |why| {
+        fail(req, why);
+        return null;
+    };
     const body = Value.newMap();
     if (std.mem.eql(u8, context, "repl")) {
         // The debug console: what `p` does, an expression or an assignment, shown as it would be.
@@ -1508,8 +1718,15 @@ fn resumeWith(d: *Debugger, view: *View, how: enum { run, over, into, out }, req
 
 /// Leave at the editor's wish: nothing more of the script runs.
 fn leave(status: u8, tell_end: bool) noreturn {
+    exiting = true;
+    stopWorld();
     flushOutput();
-    if (tell_end) event("terminated", null);
+    if (tell_end) {
+        const body = Value.newMap();
+        body.put("exitCode", int(status));
+        event("exited", body);
+        event("terminated", null);
+    }
     sys.exit(status);
 }
 
@@ -1525,7 +1742,7 @@ fn handleStopped(d: *Debugger, ip: *Interp, view: *View, req: Value) Flow {
     if (is(command, "threads")) {
         respond(req, threadsBody());
     } else if (is(command, "stackTrace")) {
-        respond(req, stackBody(d, view, req));
+        if (stackBody(d, view, req)) |b| respond(req, b);
     } else if (is(command, "scopes")) {
         if (scopesBody(view, req)) |b| respond(req, b) else fail(req, "scopes: that frame no longer exists; the script has moved on");
     } else if (is(command, "variables")) {
@@ -1672,6 +1889,7 @@ fn handleRunning(d: *Debugger, req: Value) void {
     } else if (is(command, "pause")) {
         d.interrupted = true;
         respond(req, null);
+        if (blocked) console("dksh: the script is waiting for a program or a sleep, which cannot be stopped from here. It stops at its next statement, when the program is done. To end the program, use Stop or Disconnect.\n");
     } else if (is(command, "continue")) {
         const body = Value.newMap();
         body.put("allThreadsContinued", flag(true));
@@ -1706,6 +1924,12 @@ pub fn tick(d: *Debugger, ip: *Interp) void {
 
 /// The script is over: say how, let the output through, and wait briefly for the editor's goodbye.
 pub fn finish(status: u8) void {
+    finishSession(status);
+    // What the script left running (`&`) goes with the session.
+    stopWorld();
+}
+
+fn finishSession(status: u8) void {
     exiting = true;
     flushOutput();
     const body = Value.newMap();

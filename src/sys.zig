@@ -155,9 +155,23 @@ pub fn setInheritable(fd: fd_t) void {
 /// The last thing `print` wrote left the line unfinished: the shell ends it before the next prompt.
 pub var partial_line = false;
 
+/// A debug adapter asks that every process it starts dies with it (`dksh --dap`): on Linux the kernel
+/// sends SIGKILL to a child whose parent ends. Elsewhere there is no such call, and the adapter ends them itself.
+pub var die_with_parent = false;
+
+fn dieWithParent() void {
+    if (comptime builtin.os.tag != .linux) return;
+    if (!die_with_parent) return;
+    _ = linux.prctl(@intFromEnum(linux.PR.SET_PDEATHSIG), 9, 0, 0, 0);
+}
+
 pub fn fork() Error!pid_t {
     partial_line = false; // a program that runs writes its own lines
-    if (!init_mode) return @intCast(try check(linux.fork()));
+    if (!init_mode) {
+        const pid: pid_t = @intCast(try check(linux.fork()));
+        if (pid == 0) dieWithParent();
+        return pid;
+    }
     // As PID 1: record the child before SIGCHLD can say anything about it.
     var chld = linux.sigemptyset();
     linux.sigaddset(&chld, .CHLD);
@@ -173,6 +187,7 @@ pub fn fork() Error!pid_t {
     if (pid == 0) {
         // The child is no init: its own children are its own.
         init_mode = false;
+        dieWithParent();
         const dfl: linux.Sigaction = .{ .handler = .{ .handler = linux.SIG.DFL }, .mask = linux.sigemptyset(), .flags = 0 };
         _ = linux.sigaction(.CHLD, &dfl, null);
     } else remember(pid);

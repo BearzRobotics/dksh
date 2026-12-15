@@ -1406,13 +1406,22 @@ The editor sends a *launch request*, not a script on the command line:
 
 | Setting | Meaning |
 |---|---|
-| `program` | the script to run (required) |
-| `args` | its arguments: its `args` |
-| `cwd` | the directory to run in |
-| `env` | variables to add to its environment |
-| `stopOnEntry` | stop before the first statement; off by default |
-| `noDebug` | run without stopping: breakpoints are ignored |
-| `followChildren` | open a session for a child process that stops (see below); on by default, and only for an editor that can start sessions |
+| `program` | the script to run (required): a string. A relative name is looked for in `cwd` if that is given, else in the folder the adapter was started in (the editor's workspace) |
+| `args` | its arguments, a list of strings (default: none): its `args`. Anything else is refused |
+| `cwd` | the directory to run in, a string. Default: the folder the script is in, not the editor's workspace |
+| `env` | variables to add to its environment: a map of strings |
+| `stopOnEntry` | `true` or `false`: stop before the first statement; `false` by default. Anything else is refused |
+| `noDebug` | `true` or `false`: run without stopping, breakpoints are ignored; `false` by default. Anything else is refused |
+| `followChildren` | `true` or `false`: open a session for a child process that stops (see below); `true` by default, and only for an editor that can start sessions |
+
+A launch request that cannot be used is answered with an error that says which setting is wrong and why
+(`launch "args" is a list of strings, such as ["one", "two"], not string`, `launch "program" /x/y.dksh is not a
+file that can be read`, `launch "cwd" /nope cannot be entered: ...`), and the editor shows it. Nothing is started.
+
+**Where the script runs.** Without `cwd` the script runs in its own folder: `launch` with `program:
+"${file}"` and no `cwd` makes `pwd`, `open("data.txt")` and relative paths in the script mean the folder of the
+script, as when you run it by hand from there. A script that wants the workspace asks for it with `"cwd":
+"${workspaceFolder}"`. (Before 0.16.0 the script ran in the folder the adapter was started in.)
 
 What the editor can do:
 
@@ -1471,15 +1480,64 @@ Limits:
   looks at the editor's requests only when the child is stopped: *pause* and breakpoint changes made while it runs
   take effect at its next stop.
 - While the script runs, the adapter looks at the editor's requests every 256
-  statements. Setting breakpoints, `pause` and stopping work then; a program the
-  script is waiting for (`sleep 100`) is not interrupted, and the stop comes when
-  it returns.
+  statements, and at once while the script waits for a program, `sleep` or a `$( )`
+  (see "Ending a session" below). Setting breakpoints, `pause` and stopping work then.
 - Displays and `until` are commands of the terminal debugger; the editor's watch list is
   evaluated at each stop instead.
 - It starts a script; it cannot attach to one that is running.
 - A breakpoint in a file the script has not read yet (an imported file) is
   accepted at once and confirmed when the file is read; if it has no code at or
   after the line, the editor is told then.
+
+**Ending a session.** `disconnect`, `terminate`, the editor closing its end (standard input), SIGTERM,
+SIGINT and SIGHUP of the adapter, and the end of the script all do the same: the request is answered first,
+then every program the script started (a `sleep 300`, a `$( )`, a `&` job) gets SIGTERM, whatever is left a
+second later gets SIGKILL, the reader process of the output goes, the editor gets *exited* and *terminated*
+(`terminate`), and the adapter exits. This works while the script is blocked in a program or in `sleep(...)` too:
+the adapter looks at the editor within a tenth of a second, whatever the script is doing. The adapter leads a
+process group of its own and the script's programs are in it; a program that leaves the group (`setsid`) is not
+reached. On Linux every process the script starts also asks the kernel for SIGKILL when the adapter dies without
+running any code (killed with SIGKILL, a crash); on FreeBSD, NetBSD, OpenBSD and macOS that cannot be asked, so
+only the reader process ends then, and a program the script was waiting for may live on. Exit status of the
+adapter: 1 after `disconnect` or `terminate`, 128 plus the signal number after a signal, 0 after a normal end.
+
+**`pause`.** While the script runs statements, `pause` stops it at the next one (*stopped*, reason `pause`).
+While it waits for a program or a `sleep` there is no statement to stop at, and a running program cannot be
+stopped without ending it. `pause` is then answered (success) and the debug console says "the script is waiting
+for a program or a sleep, which cannot be stopped from here"; the script stops at its next statement, when the
+program is done. To end the program, use Stop (`terminate`) or Disconnect.
+
+**Hovers.** A hover (`evaluate` with context `hover`) never changes anything: it accepts names, numbers, strings
+without `${ }`, fields, indexing and operators (`sum + n * 10`, `data.items[i + 1]`, `a == b`), and refuses
+calls, assignments (`=`, `+=`), `$( )` and anything else with the error "hover shows names, fields, indexing and
+operators only". The debug console (`repl`) and the watch list evaluate anything, with the side effects it has;
+a watch expression that calls a function runs it at every stop.
+
+**Frames and threads.** A frame is named after its function (`total()`, `Account.deposit()`); a function with no
+name is `fn`. There is one thread, with id 1; `stackTrace` for any other id, or without one, is an error.
+
+**Known limits.**
+
+- *The script cannot read standard input.* Under the debugger standard input belongs to the editor (the protocol
+  runs on it), so the script's own standard input is `/dev/null`: `input()` gives `null` and `$(cat)` gives an
+  empty string, with no error and no prompt. To run a script that reads input, use the editor's Run command
+  without debugging (a terminal run of `dksh script.dksh`, which has your terminal), or `dksh --debug` in a
+  terminal, or give the data in a file the script opens.
+- *Hit counts are not supported.* A breakpoint's `hitCondition` is ignored, and the adapter says so with
+  `supportsHitConditionalBreakpoints: false`. Use a condition with a counter in the script instead:
+  `if (count == 5)`, or `b LINE if i == 4` in the terminal debugger.
+- *Breakpoint verification is optimistic.* `setBreakpoints` for a file the script has not loaded yet (an imported
+  module, or any file before the script starts) answers `verified: true` at once, because dksh cannot know
+  where the code is until it reads the file. When the file is read, a `breakpoint` event (reason `changed`)
+  gives the line the breakpoint really sits on (a line with no code moves to the next one that has some) or,
+  with `verified: false` and a `message`, says why it cannot be set (no code at or after the line). Watch the
+  editor's gutter: a breakpoint that was drawn solid may turn hollow with that message.
+
+Troubleshooting: if a debug session hangs on Stop, update to 0.16.0 (before it, a script blocked in `sleep` or
+a program was not interrupted and its programs outlived the adapter); `ps -o pid,pgid,args --forest` shows
+what is left. "launch ... is refused" messages name the setting. A script that behaves differently under the
+editor than by hand usually differs in the folder it runs in (see "Where the script runs"), in standard input
+(above), or in its environment (`env` in the launch request is added to the editor's).
 
 ### Tracing, coverage and profiling
 
