@@ -2240,7 +2240,7 @@ so this table is mostly for reading ahead.
 | `if [ -f x ]; then ...; fi` | `if (isFile("x")) { ... }` |
 | `if [ "$a" = "b" ]` | `if (a == "b")` |
 | `[[ $s =~ ^a ]]` | `if (s =~ '^a') { ... }` |
-| `[[ $s == *abc* ]]` (does `s` contain `abc`) | `if ("abc" in s) { ... }`; there is no `text.contains` |
+| `[[ $s == *abc* ]]` (does `s` contain `abc`) | `if ("abc" in s) { ... }` (`text.contains(s, "abc")` is the same test) |
 | `x=$(cmd)` | `var x = $(cmd)` |
 | `mapfile -t a < <(cmd)` | `var a = @(cmd)` |
 | `cmd; echo $?` | `cmd` then `status` (a number), or `var rc = status(cmd)` |

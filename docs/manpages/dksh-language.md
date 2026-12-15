@@ -2410,6 +2410,8 @@ To handle lines as they arrive, before the input ends, loop on `input`:
 | `where(arr, fn)` | elements for which `fn(x)` is `true`; on a sequence, a lazy sequence |
 | `list.collect(v)` | all items of a sequence as an array (a copy, for an array) |
 | `list.repeat(v, n)` | a list of `n` copies of `v`; an array or map is copied for each place, so they are not shared |
+| `list.sum(items)`, `list.any(items, cond)`, `list.contains(items, x)` | `math.sum`; the stage `any`; the operator `x in items` (also for a map's keys) |
+| `list.sort(items, by...)`, `list.reverse(items)`, `list.unique(items, by...)`, `list.flatten(items, by...)`, `list.zip(items, other)`, `list.chunk(items, n)` | the stages `sortBy`, `reverse`, `uniq`, `flatten`, `zip` and `chunks`, called with the list first; they run the same code, so there is one behaviour. Added for those who look for these names in the group (they duplicate the stages) |
 | `list.range(start, end, step = 1)` | the ints from `start` up to, not including, `end` (a negative `step` counts down); `for (i in 0..n)` counts without making the list |
 
 ## C libraries: `ffi`
@@ -2443,8 +2445,12 @@ Output:
 | `text.chars(s)` | array of the characters |
 | `text.width(s)` | columns the string takes on a terminal |
 | `bytes.len(s)`, `bytes.slice(s, start, length = the rest)` | like `len` and a slice, counting bytes |
+| `bytes.u8(s, at)`, `bytes.u16(s, at, {big})`, `bytes.u32(s, at, {big})`, `bytes.u64(s, at, {big})` | one unsigned number of 1, 2, 4 or 8 bytes at an offset; little endian, big endian with `big: true`; an offset out of range is an error (a `u64` above 2^63 is the signed number of the same bits, as `bytes.unpack` gives `Q`) |
 | `bytes.get`, `bytes.toInts`, `bytes.fromInts`, `bytes.hex`, `bytes.fromHex`, `bytes.pack`, `bytes.unpack` | bytes to and from numbers, hex text and fixed layouts |
 | `text.split(s, sep, limit)` | array of pieces; `sep = ""` splits into characters; without `sep`, at runs of white space with no empty pieces; `limit` is the most pieces, the last holding the rest |
+| `text.contains(s, part)`, `text.indexOf(s, part)`, `text.count(s, part)` | `part in s`; the character position of the first `part`, or `null` (as `list.indexOf`); how many times `part` is in `s`, not overlapping (an empty `part` is an error) |
+| `text.padLeft(s, width, fill = " ")` | `fill` in front up to `width` terminal columns (as `text.width` counts them); text that wide already is not cut |
+| `text.title(s)`, `text.reverse(s)`, `text.lines(s)` | each word capitalised (rest lower case); the characters last first; the stage `lines` |
 | `text.cut(s, sep)` | `[before, after]` at the first `sep`, or `null` |
 | `text.join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
 | `text.trim(s, chars)`, `text.trimStart(s, chars)`, `text.trimEnd(s, chars)` | strip white space, or the characters in `chars`, at both ends or at one |
@@ -2481,6 +2487,10 @@ Output:
 | `file.read(p)` | whole file as a string (error if unreadable) |
 | `file.readAt(p, offset, length)` | a piece of a file or device from a byte offset (at most 1 GiB; fewer at the end) |
 | `file.write(p, s)`, `file.append(p, s)` | write or append |
+| `file.mkdir(p)` | the directory and its missing parents (`mkdir -p`); nothing happens when it is there |
+| `file.copy(src, dst)`, `file.move(src, dst)` | copy a file, or rename (a file at `dst` is replaced); `dst` may be a directory; a file crossing file systems is copied and removed, a directory cannot cross; never a directory tree (`cp -r` is the program) |
+| `file.remove(p)` | a file, a link (not its target) or an empty directory; never what a directory holds (`rm -r` is the program) |
+| `file.list(dir)` | sorted names in a directory, without `.` and `..`, hidden ones included |
 | `glob(pattern)` | sorted array of matching paths (empty if none; no error) |
 | `cwd()` | current directory |
 | `path.base(p)`, `path.dir(p)` | `path.base("/usr/lib/libc.so")` is `libc.so`, `path.dir` is `/usr/lib` |
@@ -2699,6 +2709,8 @@ names and other people's text are safe to draw. `print` does not filter them.
 | `math.sin`, `math.cos`, `math.tan`, `math.asin`, `math.acos`, `math.atan`, `math.atan2(y, x)` | trigonometry, in radians |
 | `math.exp(x)`, `math.log(x, base?)`, `math.log2(x)`, `math.log10(x)` | exponent and logarithms (`log` is natural without a base) |
 | `math.sign(x)`, `math.clamp(x, low, high)`, `math.sum(list)` | -1, 0 or 1; x held between two limits; the total of a list |
+| `math.gcd(a, b)`, `math.divmod(a, b)` | the greatest common divisor (never negative); `[a / b, a % b]` of whole numbers, rounding toward zero like `/` and `%` (dividing by 0 is the usual error) |
+| `math.trunc(x)`, `math.isNaN(x)` | the whole part as an int, toward zero; is it the float that is not a number (`x == x` cannot ask, NaN equals nothing) |
 | `math.avg(list)`, `math.median(list)`, `math.stddev(list)` | the mean, the middle value, and the standard deviation (of the whole list) |
 | `math.pi`, `math.e`, `math.tau` | constants |
 | `math.seed(n)`, `math.seed()` | make `math.random` repeatable, or go back to the system's numbers |
