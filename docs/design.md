@@ -33,7 +33,7 @@ three results, three forms.
 | write a line of text | `print("${x}\n")` | `print` adds no newline. `echo x` ends its line and is for bash users; `printErr(x)` goes to standard error |
 | build text from values | `"hello ${name}"` | `text.join(list, sep)` for a list. `str(x)` converts one value |
 | take part of a string or list | a slice, `s[1..3]` | none: `substr` is gone |
-| ask whether something is inside | `x in s` | none: `contains` is gone |
+| ask whether something is inside | `x in s` | `text.contains(s, x)` and `list.contains(items, x)` run the very same code; they exist because people look for the name, not as a second behaviour |
 | add to a list | `list.push(list, x)` | `list += [x]` also works |
 | keep a command's output | `$(cmd)` text, `@(cmd)` lines | `capture(cmd)` when you also want the errors and the status |
 | ask whether a command worked | `status(cmd)` | `capture(cmd).status` when you also want its output |
@@ -41,6 +41,9 @@ three results, three forms.
 | ask about a path | `isFile(p)`, `isDir(p)`, `exists(p)` | `path.type(p)` for a `switch` on every kind. `test -f p` and `[ -f p ]` are for bash users |
 | read a file | `file.read(p)`, or `file.lines(p)` for its lines | `cat p` is a program; `p` read in a pipeline is `cat p \|> lines` |
 | write a file | `file.write(p, text)` | `cmd > p` for what a command prints |
+| make, copy, move or remove one file or directory | `file.mkdir(p)`, `file.copy(a, b)`, `file.move(a, b)`, `file.remove(p)` | the programs `mkdir`, `cp`, `mv` and `rm` for whole trees (`cp -r`) and for their options |
+| list a directory | `file.list(dir)` for the names, `glob("dir/*")` for matching paths | `ls` shows them to a person; `ls \|> where(...)` gives records |
+| sort a list | `sortBy(items)` | `list.sort(items)` runs the same code (likewise `list.reverse`, `list.unique`, `list.flatten`, `list.zip`, `list.chunk` and the stages of those names) |
 | read data in text you hold | `json.parse(s)` | `s \|> from("json")` in a chain |
 | read data from a file | `json.load(p)` | `file.read(p) \|> from("json")` |
 | read data from a command | `cmd \|> from("json")` | `json.parse($(cmd))` |
