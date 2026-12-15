@@ -495,6 +495,22 @@ strings, `$name` and `${expr}` are interpolation (see below).
 `args` is the array of script arguments. `dksh script.dksh a b` gives
 `args == ["a", "b"]`.
 
+### Common mistakes with values and variables
+
+The messages below are what dksh prints; each has a `more:` line, so `dksh
+--explain E0006` and so on show a fuller page.
+
+| You wrote | dksh says | Fix |
+|---|---|---|
+| `const limit = 10` then `limit = 11` | `error[E0006]: cannot assign to constant` and the name | declare it with `var` if it has to change |
+| `var x = 1` twice in one block | `error[E0005]: ... is already declared in this scope` | drop the second `var`: `x = 2` |
+| `print("5" + 1)` | `error[E0008]: cannot apply `+` to string and int` | `int("5") + 1`, or `"5${1}"` to join text |
+| `print(7 / 0)` | `error[E0016]: division by zero` | test the divisor first |
+| `print(9223372036854775807 + 1)` | `error: integer overflow` | ints are 64-bit and never wrap; use a float |
+| `var [a, b] = [1, 2, 3]` | `error: cannot unpack 3 item(s) into 2 name(s)` | the counts must match |
+| `p.y` on an object with no field `y` | `error[E0011]: P has no field or method ...` | fields are fixed by the class |
+| `for (i in 5) { }` | `error[E0019]: cannot iterate over int` | `for (i in 0..5) { }` |
+
 ---
 
 ## Strings
