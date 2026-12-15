@@ -1,0 +1,9 @@
+# journal.follow sees an entry sent while it waits (tests/journal.sh sends it from another process).
+import "../../modules/journal/journal" as journal
+var want = env.FOLLOW_MARK
+var got = null
+journal.follow({n: 0, timeout: 20, grep: "^${want}$"}, fn(e) {
+	got = e
+	return false
+})
+print("${got != null && got.message == want} ${got != null && got.priority == 4}\n")

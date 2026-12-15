@@ -26,12 +26,16 @@ for flag in ("-h", "--help"):
     check(flag + ": status 0, help on stdout, nothing on stderr", r.returncode == 0 and r.stdout.startswith("jctl - ") and not r.stderr, (r.returncode, r.stderr))
 h = jctl("-h").stdout
 check("help has the sections", all(x in h for x in ("USAGE:", "DESCRIPTION:", "OPTIONS:", "EXIT STATUS:", "EXAMPLES:", "DOCUMENTATION:")), h[:200])
-check("help names every option", all(re.search(r"^\s+%s\b" % re.escape(o), h, re.M) for o in ("-n N", "-u UNIT", "-p PRIORITY", "-g REGEX", "-h, --help")))
+check("help names every option", all(re.search(r"^\s+%s\b" % re.escape(o), h, re.M) for o in ("-n N", "-u UNIT", "-p PRIORITY", "-g REGEX", "-b, --boot", "--since TIME", "--until TIME", "-f, --follow", "-o FORMAT", "--view", "-h, --help")))
 check("help says the default and the priority names", "Default: 20" in h and all(p in h for p in ("emerg 0", "debug 7")))
 check("help fits 78 columns", max(len(l) for l in h.split("\n")) <= 78, max(h.split("\n"), key=len))
 check("help works redirected: no escape codes", "\x1b" not in h)
 for argv, word in [(["-x"], "unknown option -x"), (["foo"], "takes no operands"), (["-n"], "needs a value"), (["-n", "abc"], "whole number"),
-                   (["-n", "-1"], "whole number"), (["-p", "loud"], "-p needs"), (["-u"], "needs a value"), (["-g"], "needs a value")]:
+                   (["-n", "-1"], "whole number"), (["-p", "loud"], "-p needs"), (["-u"], "needs a value"), (["-g"], "needs a value"),
+                   (["-o"], "needs a value"), (["-o", "xml"], "-o needs short, cat or json"), (["--since"], "needs a value"),
+                   (["--since", "banana"], "--since needs a time"), (["--until", "someday"], "--until needs a time"),
+                   (["-f", "--since", "-1h"], "-f cannot be used with --since"), (["-f", "--until", "-1h"], "-f cannot be used"),
+                   (["-f", "--view"], "-f cannot be used with --view"), (["-b", "extra"], "takes no operands")]:
     r = jctl(*argv)
     check("refused: jctl " + " ".join(argv), r.returncode == 2 and word in r.stderr and "--help" in r.stderr and not r.stdout, (r.returncode, r.stderr, r.stdout))
 print("jctl: %d checks, %d failed" % (checks, len(failed)))

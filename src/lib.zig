@@ -353,17 +353,22 @@ fn dated(ip: *Interp, d: ?DateTime, span: Span) Error!Value {
 }
 
 /// A moment given as a datetime or as seconds since 1970.
-fn momentOf(ip: *Interp, v: Value, span: Span) Error!DateTime {
+pub fn momentOf(ip: *Interp, v: Value, span: Span) Error!DateTime {
+    return momentOfNamed(ip, v, span, "");
+}
+
+/// The same, with errors that begin with `who` (the name of the function asking, with its colon and space).
+pub fn momentOfNamed(ip: *Interp, v: Value, span: Span, who: []const u8) Error!DateTime {
     switch (v) {
         .datetime => |d| return d.*,
-        .int => |i| return datetime.fromUnix(i, 0, tzOf(ip)) orelse ip.raise(span, "the time is outside the years 0 to 9999", .{}),
+        .int => |i| return datetime.fromUnix(i, 0, tzOf(ip)) orelse ip.raise(span, "{s}the time is outside the years 0 to 9999", .{who}),
         .float => |f| {
-            if (!std.math.isFinite(f) or @abs(f) > 1e12) return ip.raise(span, "the time is outside the years 0 to 9999", .{});
+            if (!std.math.isFinite(f) or @abs(f) > 1e12) return ip.raise(span, "{s}the time is outside the years 0 to 9999", .{who});
             const whole = @floor(f);
             const nanos: u32 = @intFromFloat(@min(999_999_999, (f - whole) * 1e9));
-            return datetime.fromUnix(@intFromFloat(whole), nanos, tzOf(ip)) orelse ip.raise(span, "the time is outside the years 0 to 9999", .{});
+            return datetime.fromUnix(@intFromFloat(whole), nanos, tzOf(ip)) orelse ip.raise(span, "{s}the time is outside the years 0 to 9999", .{who});
         },
-        else => return ip.raise(span, "expected a datetime or seconds since 1970, got {s}", .{v.typeName()}),
+        else => return ip.raise(span, "{s}expected a datetime or seconds since 1970, got {s}", .{ who, v.typeName() }),
     }
 }
 

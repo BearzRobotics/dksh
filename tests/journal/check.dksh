@@ -19,3 +19,17 @@ for (bad in [{bogus: 1}, {priority: "loud"}, {priority: 9}]) {
 	try { journal.read(bad) } catch (e) { print("${e.message}\n") }
 }
 try { journal.send("x", {fields: {bad: 1}}) } catch (e) { print("${e.message}\n") }
+
+# until, boot, n: null
+var now = time.now().unix
+print("${len(journal.read({n: 3, until: now - 100000})) == 3}\n")
+print("${len(journal.read({n: 50, until: 1000})) == 0}\n")
+print("${len(journal.read({n: 3, boot: true})) == 3} ${len(journal.read({n: 3, boot: "00000000000000000000000000000000"})) == 0}\n")
+print("${len(journal.read({n: null, since: now - 2, grep: mark})) == 1}\n")
+var win = journal.read({n: 5, since: last.time - 1, until: last.time + 1, match: {JOB: "nightly"}})
+print("${len(win) >= 1 && win[len(win) - 1].time <= last.time + 1}\n")
+try { journal.read({boot: "abc"}) } catch (e) { print("${e.message}\n") }
+# follow: the backlog, then an entry sent while it waits, then the timeout
+var seen = []
+journal.follow({n: 2, timeout: 0.3}, fn(e) { list.push(seen, e.message) })
+print("${len(seen) == 2}\n")

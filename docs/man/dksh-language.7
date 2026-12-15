@@ -5075,7 +5075,7 @@ T{
 \fBtext.slice(s, start, length)\fR
 T}	T{
 .ad l
-part of a string, counted in characters (also works on lists); a negative \fBstart\fR counts from the end, and what lies outside is left out
+part of a string, counted in characters (it also works on a list, but \fBa[1..3]\fR is the way for both); a negative \fBstart\fR counts from the end, and what lies outside is left out
 T}
 T{
 .ad l
@@ -5083,6 +5083,13 @@ T{
 T}	T{
 .ad l
 the string \fBn\fR times (there is no \fB*\fR for strings)
+T}
+T{
+.ad l
+\fBtext.dos2unix(s)\fR, \fBtext.unix2dos(s)\fR
+T}	T{
+.ad l
+line ends CR LF to LF, and LF to CR LF, as the commands of those names do (a CR alone stays; an LF that follows a CR is not doubled)
 T}
 T{
 .ad l
@@ -5847,6 +5854,27 @@ T{
 T}	T{
 .ad l
 seconds from a datetime, or from seconds since 1970, to now
+T}
+T{
+.ad l
+\fBtime.when(text)\fR
+T}	T{
+.ad l
+a moment from the way people write one: what \fBtime.parse\fR reads, a time alone (today), a date alone (its midnight), \fBnow\fR, \fBtoday\fR, \fByesterday\fR, \fBtomorrow\fR, an offset from now (\fB\-2h\fR, \fB+1d\fR, \fB90m ago\fR) and \fB@SECONDS\fR; always has a date, so \fB.unix\fR is a number
+T}
+T{
+.ad l
+\fBtime.fromFiletime(ticks)\fR, \fBtime.toFiletime(t)\fR
+T}	T{
+.ad l
+a Windows FILETIME (100\-nanosecond ticks since 1601\-01\-01 UTC) and the moment it stands for
+T}
+T{
+.ad l
+\fBtime.fromDos(n)\fR, \fBtime.toDos(t)\fR
+T}	T{
+.ad l
+a packed MS\-DOS (FAT, zip) timestamp, the date in the high 16 bits and the time in the low 16, and the local date and time it stands for
 T}
 .TE
 .PP

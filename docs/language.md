@@ -2607,8 +2607,9 @@ print("${pow(2, 10)}\n")
 | `text.split(s, sep)` | array of pieces; `sep = ""` splits into characters |
 | `text.join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
 | `text.trim(s)` | strip leading and trailing whitespace |
-| `text.slice(s, start, length)` | part of a string, counted in characters (also works on lists); a negative `start` counts from the end, and what lies outside is left out |
+| `text.slice(s, start, length)` | part of a string, counted in characters (it also works on a list, but `a[1..3]` is the way for both); a negative `start` counts from the end, and what lies outside is left out |
 | `text.repeat(s, n)` | the string `n` times (there is no `*` for strings) |
+| `text.dos2unix(s)`, `text.unix2dos(s)` | line ends CR LF to LF, and LF to CR LF, as the commands of those names do (a CR alone stays; an LF that follows a CR is not doubled) |
 | `text.ord(s)`, `text.chr(n)` | the code point of a one-character string, and the character of a code point |
 | `bytes.formatSize(n, {si})` | `1536` as `1.5 KiB` (`1.5 kB` with `si: true`) |
 | `text.startsWith(s, p)`, `text.endsWith(s, p)` | tests; `sub in s` asks whether `s` holds `sub` |
@@ -2894,6 +2895,9 @@ A `datetime` is one of the four kinds TOML has: with an offset
 | `time.duration(text)` | seconds, as a float, for `"1h30m"`, `"90s"`, `"2d"`, `"1.5h"`, `"250ms"`, `"1d2h"`; units `ns us ms s m h d w`; text that is not a duration is an error |
 | `time.formatDuration(seconds)` | seconds as `1h 30m 5s` (`250ms` under a second): the other way from `time.duration` |
 | `time.since(t)` | seconds from a datetime, or from seconds since 1970, to now |
+| `time.when(text)` | a moment from the way people write one: what `time.parse` reads, a time alone (today), a date alone (its midnight), `now`, `today`, `yesterday`, `tomorrow`, an offset from now (`-2h`, `+1d`, `90m ago`) and `@SECONDS`; always has a date, so `.unix` is a number |
+| `time.fromFiletime(ticks)`, `time.toFiletime(t)` | a Windows FILETIME (100-nanosecond ticks since 1601-01-01 UTC) and the moment it stands for |
+| `time.fromDos(n)`, `time.toDos(t)` | a packed MS-DOS (FAT, zip) timestamp, the date in the high 16 bits and the time in the low 16, and the local date and time it stands for |
 
 Fields: `year month day hour minute second nanosecond offset` (minutes),
 `weekday`, `unix` (seconds). A part the value does not have is `null`.

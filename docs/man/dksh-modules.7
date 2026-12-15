@@ -10,7 +10,8 @@ registry hives, event logs and plain files, and the bash/zsh migration aid
 .RS 4
 .nf
 import "journal" as journal
-journal.read({n, unit, priority, match, since, grep})
+journal.read({n, unit, priority, match, boot, since, until, grep})
+journal.follow({n, unit, priority, match, boot, grep, timeout}, each)
 journal.send(message, {priority, fields})
 
 import "disk" as disk
@@ -109,16 +110,25 @@ another machine is read with \fBjournalctl \-\-directory\fR, not with this modul
 \fBjournal.available()\fR
 True when the library and the helper can be opened. Never fails.
 .TP
-\fBjournal.read({n, unit, priority, match, since, grep})\fR
+\fBjournal.read({n, unit, priority, match, boot, since, until, grep})\fR
 Gives a list of records, oldest first: \fB{time, priority, unit, identifier,
 pid, message, fields}\fR. \fBtime\fR is seconds since 1970, \fBpriority\fR a number
 from 0 (emerg) to 7 (debug), \fBfields\fR every field of the entry as a map of
 text. Options: \fBn\fR is how many (default 100: the last \fBn\fR that match);
 \fBunit\fR a unit name; \fBpriority\fR is a level and anything more urgent, as a name
 (\fB"emerg"\fR to \fB"debug"\fR) or a number 0 to 7; \fBmatch\fR is \fB{FIELD: value}\fR or
-\fB{FIELD: [value, ...]}\fR (a list is "any of these"); \fBsince\fR is seconds since
-1970 (the first \fBn\fR entries from then on); \fBgrep\fR is a regex the message must
-match. An unknown option is an error that names it.
+\fB{FIELD: [value, ...]}\fR (a list is "any of these"); \fBboot\fR is \fBtrue\fR for the
+current boot or a boot id of 32 hex digits; \fBsince\fR is seconds since 1970
+(the first \fBn\fR entries from then on) and \fBuntil\fR seconds since 1970 (nothing
+later; with no \fBsince\fR, the last \fBn\fR up to then); \fBn: null\fR gives all of
+them; \fBgrep\fR is a regex the message must match. An unknown option is an error
+that names it.
+.TP
+\fBjournal.follow({n, unit, priority, match, boot, grep, timeout}, each)\fR
+Calls \fBeach(entry)\fR for the last \fBn\fR entries (default 10, oldest first), then
+for every new one as it arrives. It ends when \fBeach\fR returns \fBfalse\fR, when
+\fBtimeout\fR seconds have passed (default: never) or on Ctrl\-C. The options are
+those of \fBjournal.read\fR without \fBsince\fR and \fBuntil\fR.
 .TP
 \fBjournal.send(message, {priority, fields})\fR
 Writes one entry. Field names are capitals, digits and underscores and do

@@ -2,6 +2,11 @@
 
 ## 0.16.0 (in progress)
 
+- `jctl` is closer to `journalctl`: `-f`/`--follow`, `-b`/`--boot`, `--since` and `--until` (a date and time, `-2h`, `90m ago`, `yesterday`, `@SECONDS`), `-o short|cat|json`, `--view` (the full-screen viewer of `ui.view`), and priorities in color on a terminal. `journal.read` has `until`, `boot` and `n: null`; `journal.follow(options, each)` is new. `jctl(1)` is a manual page.
+- `time.when(text)` reads a moment the way people write one (a time of today, a date's midnight, `now`, `today`, `yesterday`, `tomorrow`, `-2h`, `90m ago`, `@SECONDS`, and everything `time.parse` reads); the result always has a date.
+- Windows times: `time.fromFiletime(ticks)` and `time.toFiletime(t)` (100-nanosecond ticks since 1601, as NTFS, the registry and event logs store them), and `time.fromDos(n)` and `time.toDos(t)` (the packed MS-DOS timestamp of FAT and zip).
+- `text.dos2unix(s)` and `text.unix2dos(s)` change line ends as the commands of those names do.
+
 - `import` honors `XDG_DATA_DIRS`: a bare name is looked up in `$XDG_DATA_HOME/dksh/lib`, then in `dksh/lib` under each directory of `XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`), as `envvars` always said; it used two fixed system directories. The same list now serves the "module not found" message (E0021), the language server and the editor's completion for `import "..."`, which had looked in `~/.config/dksh/lib`, a directory `import` never searched. A relative entry in either variable is ignored. The guide, `help modules`, `help E0021` and dksh-modules(7) now say where `import` looks, including that a path with a `/` is relative to the importing file and a bare name is not.
 - `error(CommandError(message, status))` is the documented way to end a function or a script with a chosen status (`return 3` leaves the status alone and `exit` ends the shell); `jctl` uses it for its status 2 and 1 and no longer prints a second error line. `help CommandError` and the guide have it.
 - The interactive test helpers reset SIGINT and SIGQUIT in the program under test: a suite started as a background job (`&` from a script) hands those down as ignored, which made 19 Ctrl-C and pager checks fail. They pass whichever way the suite is started.

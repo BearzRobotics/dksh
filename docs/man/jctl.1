@@ -8,7 +8,8 @@ jctl \- show entries from the systemd journal
 .PP
 .RS 4
 .nf
-jctl [\-n N] [\-u UNIT] [\-p PRIORITY] [\-g REGEX]
+jctl [\-n N] [\-u UNIT] [\-p PRIORITY] [\-g REGEX] [\-b] [\-\-since TIME]
+     [\-\-until TIME] [\-f] [\-o FORMAT] [\-\-view]
 
 jctl \-h | \-\-help
 .fi
@@ -19,11 +20,13 @@ jctl \-h | \-\-help
 .PP
 It is not a program in a bin directory. It is a module installed in the dksh library directory (\fBshare/dksh/lib/jctl.dksh\fR), and the drop\-in \fB30\-journal.dksh\fR defines the shell function \fBjctl\fR that calls it, so it exists in interactive dksh. Remove the drop\-in to remove the command.
 .PP
+On a terminal, errors are red, warnings yellow and debug messages dim (\fBNO_COLOR\fR is respected).
+.PP
 It reads the local journal only. It needs Linux with systemd, \fBlibsystemd.so.0\fR and the \fBdksh\-ffi\fR helper.
 .SH "OPTIONS"
 .TP
 \fB\-n N\fR
-How many entries to show: the newest N that match. N is a whole number, 0 or more. Default: 20.
+How many entries to show: the newest N that match. N is a whole number, 0 or more. Default: 20 (10 with \fB\-f\fR; all of them with \fB\-\-since\fR or \fB\-\-until\fR, unless \fB\-n\fR is given, which then keeps the last N of them).
 .TP
 \fB\-u UNIT\fR
 Only entries of this systemd unit, written in full with its suffix (\fBssh.service\fR, not \fBssh\fR).
@@ -33,6 +36,21 @@ Only entries of this priority or more urgent. A name or a number: emerg 0, alert
 .TP
 \fB\-g REGEX\fR
 Only entries whose message matches this regular expression (dksh regex syntax; matched anywhere in the message, case sensitive).
+.TP
+\fB\-b, \-\-boot\fR
+Only entries of the current boot.
+.TP
+\fB\-\-since TIME, \-\-until TIME\fR
+Only entries from, or up to, TIME. TIME is a date and time (\fB2026\-12\-14 10:30\fR), a date (its midnight), a time (of today), \fBnow\fR, \fBtoday\fR, \fByesterday\fR, \fBtomorrow\fR, an offset from now (\fB\-2h\fR, \fB+1d\fR, \fB90m ago\fR) or \fB@SECONDS\fR since 1970. Local time unless it ends in \fBZ\fR or an offset.
+.TP
+\fB\-f, \-\-follow\fR
+Show the newest entries, then new ones as they arrive, until Ctrl\-C. Not with \fB\-\-since\fR, \fB\-\-until\fR or \fB\-\-view\fR.
+.TP
+\fB\-o FORMAT\fR
+\fBshort\fR (the default), \fBcat\fR (the message only) or \fBjson\fR (one JSON record per line: \fBtime\fR, \fBpriority\fR, \fBunit\fR, \fBidentifier\fR, \fBpid\fR, \fBmessage\fR, \fBfields\fR).
+.TP
+\fB\-\-view\fR
+Show the entries in a full\-screen viewer (arrows, PgUp, PgDn, \fBq\fR), or through \fBless\fR where there is no screen. Without a terminal the entries are printed.
 .TP
 \fB\-h, \-\-help\fR
 Print help on standard output and exit with status 0.
@@ -105,6 +123,39 @@ Search the messages:
 .RS 4
 .nf
 jctl \-n 200 \-g 'refused|denied'
+.fi
+.RE
+.PP
+This boot, errors only:
+.PP
+.RS 4
+.nf
+jctl \-b \-p err
+.fi
+.RE
+.PP
+The last two hours, and a window:
+.PP
+.RS 4
+.nf
+jctl \-\-since \-2h
+jctl \-\-since '2026\-12\-14 09:00' \-\-until 10:00
+.fi
+.RE
+.PP
+Watch a service:
+.PP
+.RS 4
+.nf
+jctl \-f \-u ssh.service
+.fi
+.RE
+.PP
+Records for a script:
+.PP
+.RS 4
+.nf
+jctl \-n 50 \-o json
 .fi
 .RE
 .PP

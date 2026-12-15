@@ -1,0 +1,3 @@
+# Runs jctl's main with the arguments of this script (tests/journal.sh).
+import "../../modules/journal/jctl" as jctl
+jctl.main(args)

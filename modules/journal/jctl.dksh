@@ -14,12 +14,14 @@ DESCRIPTION:
         MON DD HH:MM:SS IDENTIFIER: MESSAGE
     The time is local time; IDENTIFIER is the syslog identifier of the program
     that wrote the entry (\"-\" when it has none). Options narrow the entries;
-    all of them given together must match. Reads the local journal only, and
+    all of them given together must match. On a terminal, errors are red,
+    warnings yellow and debug messages dim. Reads the local journal only, and
     needs Linux with systemd, libsystemd.so.0 and the dksh-ffi helper.
 
 OPTIONS:
     -n N         How many entries to show: the newest N that match.
-                 N is a whole number, 0 or more. Default: 20
+                 N is a whole number, 0 or more. Default: 20 (10 with -f;
+                 all of them with --since or --until, unless -n is given)
     -u UNIT      Only entries of this systemd unit, the full name with its
                  suffix (ssh.service, not ssh).
     -p PRIORITY  Only entries of this priority or more urgent. A name or a
@@ -28,11 +30,28 @@ OPTIONS:
     -g REGEX     Only entries whose message matches this regular expression
                  (dksh regex syntax; matched anywhere in the message, and
                  case sensitive).
+    -b, --boot   Only entries of the current boot.
+    --since TIME Only entries from TIME on.
+    --until TIME Only entries up to TIME.
+    -f, --follow Show the newest entries, then new ones as they arrive,
+                 until Ctrl-C. Not with --since, --until or --view.
+    -o FORMAT    short (the default), cat (the message only) or json (one
+                 JSON record per line: time, priority, unit, identifier,
+                 pid, message, fields).
+    --view       Show the entries in a full-screen viewer (arrows, PgUp,
+                 PgDn, q), or through less where there is no screen. Without
+                 a terminal the entries are printed.
     -h, --help   Show this help on standard output and exit.
+
+    TIME is a date and time (2026-12-14 10:30 or 2026-12-14T10:30:00), a date
+    (midnight), a time (today), now, today, yesterday, tomorrow, an offset
+    from now (-2h, +1d, 90m ago) or @SECONDS (since 1970). Local time, unless
+    it ends in Z or an offset.
 
     Each option that takes a value is given once, as its own word
     (-n 50, not -n50), and the value may start with a dash. A repeated
-    option replaces the earlier one. There are no operands.
+    option replaces the earlier one. There are no operands. With --since and
+    -n, the entries are the last N since then, as with journalctl.
 
 EXIT STATUS:
     0   success, including when no entry matches (nothing is printed)
@@ -45,6 +64,11 @@ EXAMPLES:
     Last 100:                  jctl -n 100
     One service, warnings up:  jctl -u ssh.service -p warning
     Search the messages:       jctl -n 200 -g 'refused|denied'
+    This boot, errors:         jctl -b -p err
+    The last two hours:        jctl --since -2h
+    A window:                  jctl --since '2026-12-14 09:00' --until 10:00
+    Watch a service:           jctl -f -u ssh.service
+    Records for a script:      jctl -n 50 -o json | jq .message
     Use in a pipeline:         jctl -n 1000 -p err | grep -c sshd
 
 DOCUMENTATION:
@@ -58,8 +82,33 @@ fn usageError(message) {
 	error(CommandError("jctl: ${message}\nTry 'jctl --help'.", 2))
 }
 
+# Seconds since 1970 for the text of --since or --until (time.when says what it understands).
+fn parseTime(flag, spec) {
+	try {
+		return time.when(spec).unix
+	} catch (e) {
+		usageError("${flag} needs a time such as 2026-12-14 10:30, 10:30, -2h, yesterday or @SECONDS, not \"${spec}\"")
+	}
+}
+
+# One entry as a line of the chosen format; a terminal gets color.
+fn render(e, format) {
+	if (format == "json") { return json.stringify(e) }
+	if (format == "cat") { return e.message }
+	var line = "${time.format("%b %d %H:%M:%S", time.at(e.time))} ${e.identifier orelse "-"}: ${e.message}"
+	if (e.priority <= 2) { return term.style(line, {fg: "red", bold: true}) }
+	if (e.priority == 3) { return term.style(line, {fg: "red"}) }
+	if (e.priority == 4) { return term.style(line, {fg: "yellow"}) }
+	if (e.priority == 7) { return term.style(line, {dim: true}) }
+	return line
+}
+
 pub fn main(argv) {
-	var opts = {n: 20}
+	var opts = {}
+	var format = "short"
+	var follow = false
+	var viewer = false
+	var count = null
 	var i = 0
 	while (i < len(argv)) {
 		var a = argv[i]
@@ -67,14 +116,29 @@ pub fn main(argv) {
 			print(HELP)
 			return 0
 		}
-		if (!(a in ["-n", "-u", "-p", "-g"])) {
+		if (a == "-b" || a == "--boot") {
+			opts.boot = true
+			i = i + 1
+			continue
+		}
+		if (a == "-f" || a == "--follow") {
+			follow = true
+			i = i + 1
+			continue
+		}
+		if (a == "--view") {
+			viewer = true
+			i = i + 1
+			continue
+		}
+		if (!(a in ["-n", "-u", "-p", "-g", "-o", "--since", "--until"])) {
 			usageError(text.startsWith(a, "-") ? "unknown option ${a}" : "unexpected argument ${a} (jctl takes no operands)")
 		}
 		if (i + 1 >= len(argv)) { usageError("option ${a} needs a value") }
 		var value = argv[i + 1]
 		if (a == "-n") {
 			if (regex("^[0-9]+$").match(value) == null) { usageError("-n needs a whole number of 0 or more, not \"${value}\"") }
-			opts.n = int(value)
+			count = int(value)
 		} else if (a == "-u") {
 			opts.unit = value
 		} else if (a == "-p") {
@@ -82,14 +146,38 @@ pub fn main(argv) {
 				usageError("-p needs emerg, alert, crit, err, warning, notice, info, debug or 0 to 7, not \"${value}\"")
 			}
 			opts.priority = regex("^[0-7]$").match(value) != null ? int(value) : value
-		} else {
+		} else if (a == "-o") {
+			if (!(value in ["short", "cat", "json"])) { usageError("-o needs short, cat or json, not \"${value}\"") }
+			format = value
+		} else if (a == "-g") {
 			opts.grep = value
+		} else {
+			opts[a == "--since" ? "since" : "until"] = parseTime(a, value)
 		}
 		i = i + 2
 	}
+	var ranged = "since" in opts || "until" in opts
+	if (follow && ranged) { usageError("-f cannot be used with --since or --until") }
+	if (follow && viewer) { usageError("-f cannot be used with --view") }
 	if (!journal.available()) { error(CommandError("jctl: libsystemd or dksh-ffi is not here", 1)) }
-	for (e in journal.read(opts)) {
-		print("${time.format("%b %d %H:%M:%S", time.at(e.time))} ${e.identifier orelse "-"}: ${e.message}\n")
+
+	if (follow) {
+		if (count != null) { opts.n = count }
+		journal.follow(opts, fn(e) { print("${render(e, format)}\n") })
+		return 0
 	}
+	# --since or --until alone: everything in the range, unless -n says how many (the last ones)
+	opts.n = ranged ? null : (count == null ? 20 : count)
+	var entries = journal.read(opts)
+	if (ranged && count != null && len(entries) > count) { 
+		entries = entries[len(entries) - count..]
+	}
+	if (viewer && term.isTerminal()) {
+		var lines = []
+		for (e in entries) { list.push(lines, render(e, format)) }
+		ui.view(std.text.join(lines, "\n"), {title: "jctl"})
+		return 0
+	}
+	for (e in entries) { print("${render(e, format)}\n") }
 	return 0
 }

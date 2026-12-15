@@ -73,7 +73,7 @@ let s:functions = ['CommandError', 'Error', 'FileError', 'assert', 'bool', 'capt
 " BEGIN modules
 let s:modules = {
       \ 'complete': ['kind'],
-      \ 'text': ['split', 'join', 'trim', 'slice', 'repeat', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
+      \ 'text': ['split', 'join', 'trim', 'slice', 'repeat', 'dos2unix', 'unix2dos', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
       \ 'list': ['push', 'pop', 'keys', 'values', 'collect', 'insert', 'remove', 'indexOf'],
       \ 'file': ['read', 'readAt', 'write', 'append', 'lines', 'tempDir', 'tempFile'],
       \ 'debug': ['breakpoint', 'pipeStatus', 'gc', 'noLeak', 'gcStress'],
@@ -89,7 +89,7 @@ let s:modules = {
       \ 'tsv': ['parse', 'stringify', 'load', 'save'],
       \ 'zsv': ['parse', 'stringify', 'load', 'save', 'schema'],
       \ 'toml': ['parse', 'stringify', 'load', 'save'],
-      \ 'time': ['now', 'at', 'parse', 'format', 'measure', 'duration', 'since', 'formatDuration'],
+      \ 'time': ['now', 'at', 'parse', 'format', 'measure', 'duration', 'since', 'when', 'fromFiletime', 'toFiletime', 'fromDos', 'toDos', 'formatDuration'],
       \ 'sys': ['hostName', 'pid', 'user', 'uid', 'isRoot', 'scriptDir', 'ppid', 'os', 'which', 'platform', 'exe', 'arch', 'kernel', 'cpuCount', 'memory', 'uptime', 'loadavg', 'mounts', 'users', 'groups', 'services'],
       \ 'envfile': ['parse', 'stringify', 'load', 'save'],
       \ 'ini': ['parse', 'stringify', 'load', 'save'],

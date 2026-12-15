@@ -54,6 +54,31 @@ pub fn slice(ip: *Interp, args: []const Value, span: Span) Error!Value {
     }
 }
 
+/// `dos2unix(s)`: every CR LF becomes LF, as dos2unix(1) does. A CR that is not followed by LF stays.
+pub fn dos2unix(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .str) return ip.raise(span, "text.dos2unix: needs a string, got {s}", .{args[0].typeName()});
+    const s = args[0].str;
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (i < s.len) : (i += 1) {
+        if (s[i] == '\r' and i + 1 < s.len and s[i + 1] == '\n') continue;
+        out.append(mem.gpa, s[i]) catch @panic("out of memory");
+    }
+    return .{ .str = out.items };
+}
+
+/// `unix2dos(s)`: every LF that is not already part of a CR LF becomes CR LF, as unix2dos(1) does.
+pub fn unix2dos(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .str) return ip.raise(span, "text.unix2dos: needs a string, got {s}", .{args[0].typeName()});
+    const s = args[0].str;
+    var out: std.ArrayList(u8) = .empty;
+    for (s, 0..) |c, i| {
+        if (c == '\n' and (i == 0 or s[i - 1] != '\r')) out.append(mem.gpa, '\r') catch @panic("out of memory");
+        out.append(mem.gpa, c) catch @panic("out of memory");
+    }
+    return .{ .str = out.items };
+}
+
 /// `repeat(s, n)`: the string n times.
 pub fn repeat(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args[0] != .str) return ip.raise(span, "text.repeat: needs a string, got {s}", .{args[0].typeName()});

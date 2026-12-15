@@ -6,7 +6,8 @@ registry hives, event logs and plain files, and the bash/zsh migration aid
 # SYNOPSIS
 
     import "journal" as journal
-    journal.read({n, unit, priority, match, since, grep})
+    journal.read({n, unit, priority, match, boot, since, until, grep})
+    journal.follow({n, unit, priority, match, boot, grep, timeout}, each)
     journal.send(message, {priority, fields})
 
     import "disk" as disk
@@ -102,16 +103,25 @@ another machine is read with `journalctl --directory`, not with this module.
 journal.available()
 : True when the library and the helper can be opened. Never fails.
 
-journal.read({n, unit, priority, match, since, grep})
+journal.read({n, unit, priority, match, boot, since, until, grep})
 : Gives a list of records, oldest first: `{time, priority, unit, identifier,
   pid, message, fields}`. `time` is seconds since 1970, `priority` a number
   from 0 (emerg) to 7 (debug), `fields` every field of the entry as a map of
   text. Options: `n` is how many (default 100: the last `n` that match);
   `unit` a unit name; `priority` is a level and anything more urgent, as a name
   (`"emerg"` to `"debug"`) or a number 0 to 7; `match` is `{FIELD: value}` or
-  `{FIELD: [value, ...]}` (a list is "any of these"); `since` is seconds since
-  1970 (the first `n` entries from then on); `grep` is a regex the message must
-  match. An unknown option is an error that names it.
+  `{FIELD: [value, ...]}` (a list is "any of these"); `boot` is `true` for the
+  current boot or a boot id of 32 hex digits; `since` is seconds since 1970
+  (the first `n` entries from then on) and `until` seconds since 1970 (nothing
+  later; with no `since`, the last `n` up to then); `n: null` gives all of
+  them; `grep` is a regex the message must match. An unknown option is an error
+  that names it.
+
+journal.follow({n, unit, priority, match, boot, grep, timeout}, each)
+: Calls `each(entry)` for the last `n` entries (default 10, oldest first), then
+  for every new one as it arrives. It ends when `each` returns `false`, when
+  `timeout` seconds have passed (default: never) or on Ctrl-C. The options are
+  those of `journal.read` without `since` and `until`.
 
 journal.send(message, {priority, fields})
 : Writes one entry. Field names are capitals, digits and underscores and do

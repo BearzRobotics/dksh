@@ -107,6 +107,127 @@ pub fn since(ip: *Interp, args: []const Value, span: Span) Error!Value {
     }
 }
 
+// ------------------------------------------------- moments from text, Windows times
+
+/// Seconds from 1601-01-01 (where a Windows FILETIME starts) to 1970-01-01.
+const filetime_epoch: i64 = 11644473600;
+const filetime_ticks: i64 = 10_000_000;
+
+fn needWhole(ip: *Interp, v: Value, span: Span, who: []const u8, what: []const u8) Error!i64 {
+    if (v != .int) return ip.raise(span, "{s}: {s} must be a whole number, got {s}", .{ who, what, v.typeName() });
+    return v.int;
+}
+
+fn outsideYears(ip: *Interp, span: Span, who: []const u8) Error {
+    return ip.raise(span, "{s}: the time is outside the years 0 to 9999", .{who});
+}
+
+/// Midnight (local time) of the day `d` falls on.
+fn midnightOf(d: datetime.DateTime) datetime.DateTime {
+    return .{ .kind = .local, .year = d.year, .month = d.month, .day = d.day };
+}
+
+/// `time.when(text)`: a moment from the way people write one.
+pub fn when(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const raw = try needStr(ip, args[0], span, "time.when", "the text");
+    const s = std.mem.trim(u8, raw, " \t");
+    const tz = lib.tzOf(ip);
+    const now_d = datetime.now(tz);
+    const give = struct {
+        fn it(d: datetime.DateTime) Value {
+            return .{ .datetime = datetime.create(d) };
+        }
+    }.it;
+    if (std.mem.eql(u8, s, "now")) return give(now_d);
+    if (std.mem.eql(u8, s, "today")) return give(midnightOf(now_d));
+    if (std.mem.eql(u8, s, "yesterday") or std.mem.eql(u8, s, "tomorrow")) {
+        var day = midnightOf(now_d);
+        day.kind = .date;
+        const moved = datetime.move(day, if (s[0] == 'y') -86400 else 86400) catch return outsideYears(ip, span, "time.when");
+        return give(midnightOf(moved));
+    }
+    if (s.len > 1 and s[0] == '@') {
+        const secs = std.fmt.parseInt(i64, s[1..], 10) catch
+            return ip.raise(span, "time.when: `{s}` is not seconds since 1970; write @ and a whole number", .{s});
+        return give(datetime.fromUnix(secs, 0, tz) orelse return outsideYears(ip, span, "time.when"));
+    }
+    var offset_text: ?[]const u8 = null;
+    var sign: f64 = 1;
+    if (s.len > 1 and (s[0] == '-' or s[0] == '+')) {
+        offset_text = s[1..];
+        if (s[0] == '-') sign = -1;
+    } else if (std.mem.endsWith(u8, s, " ago")) {
+        offset_text = s[0 .. s.len - 4];
+        sign = -1;
+    }
+    if (offset_text) |t| {
+        const secs = parseDuration(t) orelse
+            return ip.raise(span, "time.when: `{s}` is not an offset; write a number and a unit (ns, us, ms, s, m, h, d, w), as in -2h, +1d or 90m ago", .{s});
+        return give(datetime.move(now_d, sign * secs) catch return outsideYears(ip, span, "time.when"));
+    }
+    const parsed = datetime.parse(s) orelse
+        return ip.raise(span, "time.when: not a time: \"{s}\"; write a date and time (2026-12-14 10:30), a date, a time of today (10:30), now, today, yesterday, tomorrow, an offset (-2h, 90m ago) or @SECONDS", .{s});
+    return switch (parsed.kind) {
+        .clock => give(.{ .kind = .local, .year = now_d.year, .month = now_d.month, .day = now_d.day, .hour = parsed.hour, .minute = parsed.minute, .second = parsed.second, .nanosecond = parsed.nanosecond }),
+        .date => give(midnightOf(parsed)),
+        else => give(parsed),
+    };
+}
+
+/// `time.fromFiletime(ticks)`: the moment of a Windows FILETIME (100-nanosecond ticks since 1601-01-01 UTC).
+pub fn fromFiletime(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const ticks = try needWhole(ip, args[0], span, "time.fromFiletime", "the ticks");
+    const secs = @divFloor(ticks, filetime_ticks) - filetime_epoch;
+    const nanos: u32 = @intCast(@mod(ticks, filetime_ticks) * 100);
+    const d = datetime.fromUnix(secs, nanos, lib.tzOf(ip)) orelse return outsideYears(ip, span, "time.fromFiletime");
+    return .{ .datetime = datetime.create(d) };
+}
+
+/// `time.toFiletime(t)`: Windows FILETIME ticks for a datetime or seconds since 1970.
+pub fn toFiletime(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const d = try lib.momentOfNamed(ip, args[0], span, "time.toFiletime: ");
+    const secs = d.unix(lib.tzOf(ip)) orelse return ip.raise(span, "time.toFiletime: {s} has no date, so it is not a moment", .{d.text()});
+    const whole = std.math.mul(i64, secs + filetime_epoch, filetime_ticks) catch return outsideYears(ip, span, "time.toFiletime");
+    return .{ .int = std.math.add(i64, whole, @divTrunc(@as(i64, d.nanosecond), 100)) catch return outsideYears(ip, span, "time.toFiletime") };
+}
+
+fn daysIn(year: u16, month: u8) u8 {
+    const leap = (year % 4 == 0 and year % 100 != 0) or year % 400 == 0;
+    return switch (month) {
+        2 => if (leap) 29 else 28,
+        4, 6, 9, 11 => 30,
+        else => 31,
+    };
+}
+
+/// `time.fromDos(n)`: the date and time of a packed MS-DOS (FAT, zip) timestamp: the date in the high 16 bits,
+/// the time in the low 16. No zone: the value is local time.
+pub fn fromDos(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const n = try needWhole(ip, args[0], span, "time.fromDos", "the timestamp");
+    if (n < 0 or n > 0xFFFFFFFF) return ip.raise(span, "time.fromDos: the timestamp is 32 bits (the date in the high 16, the time in the low 16), got {d}", .{n});
+    const date: u32 = @intCast(n >> 16);
+    const clock: u32 = @intCast(n & 0xFFFF);
+    const year: u16 = @intCast(1980 + (date >> 9));
+    const month: u8 = @intCast((date >> 5) & 15);
+    const day: u8 = @intCast(date & 31);
+    const hour: u8 = @intCast(clock >> 11);
+    const minute: u8 = @intCast((clock >> 5) & 63);
+    const second: u8 = @intCast((clock & 31) * 2);
+    if (month < 1 or month > 12 or day < 1 or day > daysIn(year, month) or hour > 23 or minute > 59)
+        return ip.raise(span, "time.fromDos: {d} is not a valid DOS date and time", .{n});
+    return .{ .datetime = datetime.create(.{ .kind = .local, .year = year, .month = month, .day = day, .hour = hour, .minute = minute, .second = second }) };
+}
+
+/// `time.toDos(t)`: the packed MS-DOS timestamp of a datetime: its date and time as written, seconds rounded down to even.
+pub fn toDos(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const d = try lib.momentOfNamed(ip, args[0], span, "time.toDos: ");
+    if (!d.hasDate()) return ip.raise(span, "time.toDos: {s} has no date", .{d.text()});
+    if (d.year < 1980 or d.year > 2107) return ip.raise(span, "time.toDos: DOS times cover the years 1980 to 2107, not {d}", .{d.year});
+    const date: i64 = (@as(i64, d.year) - 1980) << 9 | @as(i64, d.month) << 5 | d.day;
+    const clock: i64 = @as(i64, d.hour) << 11 | @as(i64, d.minute) << 5 | d.second / 2;
+    return .{ .int = date << 16 | clock };
+}
+
 // ------------------------------------------------------------------ waiting
 
 /// `retry(times, fn, {delay: 0, backoff: 1})`: call `fn` until it

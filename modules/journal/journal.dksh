@@ -47,6 +47,7 @@ fn load() {
 		restart: ffi.fn(lib, "sd_journal_restart_data", "void", ["ptr"]),
 		enumerate: ffi.fn(lib, "sd_journal_enumerate_data", "i32", ["ptr", "ptr", "ptr"]),
 		realtime: ffi.fn(lib, "sd_journal_get_realtime_usec", "i32", ["ptr", "ptr"]),
+		wait: ffi.fn(lib, "sd_journal_wait", "i32", ["ptr", "u64"]),
 		strerror: null
 	}
 }
@@ -95,27 +96,37 @@ fn entry(j, cell) {
 	}
 }
 
-# options: n (how many, default 100), unit, priority (this one or more urgent: a name or 0 to 7),
-# match ({FIELD: value or [values]}), since (seconds since the epoch: the first n entries from then on,
-# instead of the last n), grep (a regex the message must match).
-pub fn read(options = {}) {
-	load()
+fn checkOptions(who, options, known) {
 	for (k in list.keys(options)) {
-		if (!(k in ["n", "unit", "priority", "match", "since", "grep"])) {
-			error("journal.read: no option \"${k}\"; there are n, unit, priority, match, since and grep")
+		if (!(k in known)) {
+			error("journal.${who}: no option \"${k}\"; there are ${std.text.join(known, ", ")}")
 		}
 	}
-	var count = "n" in options ? options.n : 100
-	var out = []
+}
+
+# The id of the boot an entry belongs to, as the journal writes it: 32 hex digits, no dashes.
+fn bootId(b) {
+	if (b == true) { return std.text.replace(std.text.trim(file.read("/proc/sys/kernel/random/boot_id")), "-", "") }
+	if (type(b) == "string" && regex("^[0-9a-fA-F]{32}$").match(b) != null) { return std.text.lower(b) }
+	error("journal: boot is true (this boot) or a boot id of 32 hex digits, not ${b}")
+}
+
+# A journal handle with the options' matches applied. The caller closes it.
+fn start(options) {
 	var cell = ffi.alloc(16)
 	defer { ffi.free(cell) }
 	var rc = calls.open(cell, LOCAL_ONLY)
 	if (rc < 0) { failed("open", rc) }
 	var j = ffi.Pointer(address: word(cell, 0), generation: cell.generation)
-	defer { calls.close(j) }
+	var done = false
+	defer { if (!done) { calls.close(j) } }
 
 	if ("unit" in options) {
 		rc = calls.match(j, "_SYSTEMD_UNIT=${options.unit}", 0)
+		if (rc < 0) { failed("match", rc) }
+	}
+	if ("boot" in options && options.boot != false) {
+		rc = calls.match(j, "_BOOT_ID=${bootId(options.boot)}", 0)
 		if (rc < 0) { failed("match", rc) }
 	}
 	if ("priority" in options) {
@@ -134,24 +145,84 @@ pub fn read(options = {}) {
 			}
 		}
 	}
+	done = true
+	return j
+}
+
+# options: n (how many, default 100; null for all of them), unit, priority (this one or more urgent: a name or
+# 0 to 7), match ({FIELD: value or [values]}), boot (true for this boot, or a boot id), since and until
+# (seconds since the epoch: since gives the first n entries from then on, instead of the last n; until
+# stops at that time), grep (a regex the message must match).
+pub fn read(options = {}) {
+	load()
+	checkOptions("read", options, ["n", "unit", "priority", "match", "boot", "since", "until", "grep"])
+	var count = "n" in options ? options.n : 100
+	var out = []
+	var cell = ffi.alloc(16)
+	defer { ffi.free(cell) }
+	var j = start(options)
+	defer { calls.close(j) }
 	var filter = "grep" in options ? regex(options.grep) : null
+	var until = "until" in options ? options.until : null
 
 	if ("since" in options) {
 		calls.seekTime(j, int(options.since * 1000000))
-		while (len(out) < count && calls.next(j) > 0) {
+		while ((count == null || len(out) < count) && calls.next(j) > 0) {
 			var e = entry(j, cell)
+			if (until != null && e.time > until) { break }
 			if (filter == null || filter.match(e.message) != null) { list.push(out, e) }
 		}
 		return out
 	}
-	calls.tail(j)
-	while (len(out) < count && calls.previous(j) > 0) {
+	if (until != null) { calls.seekTime(j, int(until * 1000000)) } else { calls.tail(j) }
+	while ((count == null || len(out) < count) && calls.previous(j) > 0) {
 		var e = entry(j, cell)
+		if (until != null && e.time > until) { continue }
 		if (filter == null || filter.match(e.message) != null) { list.push(out, e) }
 	}
 	var oldestFirst = []
 	for (var i = len(out) - 1; i >= 0; i--) { list.push(oldestFirst, out[i]) }
 	return oldestFirst
+}
+
+# journal.follow(options, each): calls each(entry) for the last n entries (default 10, oldest first), then for
+# every new one as it arrives, until each returns false, timeout seconds have passed, or Ctrl-C.
+pub fn follow(options, each) {
+	load()
+	checkOptions("follow", options, ["n", "unit", "priority", "match", "boot", "grep", "timeout"])
+	var cell = ffi.alloc(16)
+	defer { ffi.free(cell) }
+	var j = start(options)
+	defer { calls.close(j) }
+	var filter = "grep" in options ? regex(options.grep) : null
+	var backlog = []
+	var count = "n" in options ? options.n : 10
+	calls.tail(j)
+	while (len(backlog) < count && calls.previous(j) > 0) {
+		var e = entry(j, cell)
+		if (filter == null || filter.match(e.message) != null) { list.push(backlog, e) }
+	}
+	for (var i = len(backlog) - 1; i >= 0; i--) {
+		if (each(backlog[i]) == false) { return null }
+	}
+	# stand on the newest entry; next gives what comes after it
+	calls.tail(j)
+	calls.previous(j)
+	var began = time.now()
+	while (true) {
+		var rc = calls.next(j)
+		if (rc < 0) { failed("next", rc) }
+		if (rc > 0) {
+			var e = entry(j, cell)
+			if (filter == null || filter.match(e.message) != null) {
+				if (each(e) == false) { return null }
+			}
+		} else {
+			if ("timeout" in options && time.now() - began >= options.timeout) { return null }
+			rc = calls.wait(j, 200000)
+			if (rc < 0) { failed("wait", rc) }
+		}
+	}
 }
 
 # journal.send(message, {priority, fields}): one entry, from this program. Field names are capitals,
@@ -189,9 +260,12 @@ pub fn send(message, options = {}) {
 }
 
 module.help({name: "journal", kind: "group", summary: "Read and write the systemd journal, through libsystemd and ffi."})
-module.help({name: "journal.read", usage: "journal.read({n, unit, priority, match, since, grep})",
+module.help({name: "journal.read", usage: "journal.read({n, unit, priority, match, boot, since, until, grep})",
 	summary: "Journal entries as records, oldest first.",
-	details: "Options: n (how many, default 100: the last n), unit, priority (this one or more urgent: a name from emerg to debug, or 0 to 7), match ({FIELD: value or [values]}), since (seconds since the epoch: the first n entries from then on) and grep (a regex the message must match).\n\nA record is {time, priority, unit, identifier, pid, message, fields}: time is seconds since the epoch, priority a number 0 (emerg) to 7 (debug), and fields every field of the entry as a map of strings."})
+	details: "Options: n (how many, default 100: the last n; null for all of them), unit, priority (this one or more urgent: a name from emerg to debug, or 0 to 7), match ({FIELD: value or [values]}), boot (true for this boot, or a boot id of 32 hex digits), since (seconds since the epoch: the first n entries from then on), until (seconds since the epoch: nothing later) and grep (a regex the message must match).\n\nA record is {time, priority, unit, identifier, pid, message, fields}: time is seconds since the epoch, priority a number 0 (emerg) to 7 (debug), and fields every field of the entry as a map of strings."})
+module.help({name: "journal.follow", usage: "journal.follow({n, unit, priority, match, boot, grep, timeout}, each)",
+	summary: "Call each(entry) for the newest entries, then for new ones as they arrive.",
+	details: "Gives the last n entries first (default 10, oldest first), then waits for new ones. It ends when each returns false, when timeout seconds have passed (default: never), or on Ctrl-C. The options are those of journal.read, without since and until; the entries are the records journal.read gives."})
 module.help({name: "journal.send", usage: "journal.send(message, {priority, fields})",
 	summary: "Write one entry to the journal.",
 	details: "Field names are capitals, digits and underscores, and do not start with an underscore. journald stores the entry a moment later, so a read right after may not see it."})
