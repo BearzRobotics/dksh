@@ -97,3 +97,71 @@ test "only SGR parameters get through" {
     try t.expectEqualStrings("33", of("+command=33", .command));
     try t.expectEqualStrings("32", of("commands=1:command:=:command=1111111111111111111111111111111111111111111111111", .command));
 }
+
+/// The SGR parameters `LS_COLORS` gives a file in a listing, or null when it says nothing about it (the
+/// caller then uses dksh's own colors). `kind` is the file type as the table has it ("directory",
+/// "symlink", "fifo", "socket", "char_device", "block_device", anything else is a plain file), `mode` the
+/// ten characters of `ls -l` ("-rwxr-xr-x"), `name` the file name. The order is ls's: a folder by its
+/// sticky and other-writable bits, a plain file by setuid, setgid, then any execute bit (`ex`), then the
+/// `*.ext` patterns, then `fi`.
+pub fn ofListing(ls_colors: []const u8, kind: []const u8, mode: []const u8, name: []const u8) ?[]const u8 {
+    if (ls_colors.len == 0) return null;
+    const m = if (mode.len >= 10) mode else "----------";
+    const eql = std.mem.eql;
+    if (eql(u8, kind, "directory")) {
+        const sticky = m[9] == 't' or m[9] == 'T';
+        const other_write = m[8] == 'w';
+        if (sticky and other_write) if (lsEntry(ls_colors, "tw")) |c| return c;
+        if (other_write) if (lsEntry(ls_colors, "ow")) |c| return c;
+        if (sticky) if (lsEntry(ls_colors, "st")) |c| return c;
+        return lsEntry(ls_colors, "di");
+    }
+    if (eql(u8, kind, "symlink")) return lsEntry(ls_colors, "ln");
+    if (eql(u8, kind, "fifo")) return lsEntry(ls_colors, "pi");
+    if (eql(u8, kind, "socket")) return lsEntry(ls_colors, "so");
+    if (eql(u8, kind, "block_device")) return lsEntry(ls_colors, "bd");
+    if (eql(u8, kind, "char_device")) return lsEntry(ls_colors, "cd");
+    if (m[3] == 's' or m[3] == 'S') if (lsEntry(ls_colors, "su")) |c| return c;
+    if (m[6] == 's' or m[6] == 'S') if (lsEntry(ls_colors, "sg")) |c| return c;
+    if (m[3] == 'x' or m[3] == 's' or m[6] == 'x' or m[6] == 's' or m[9] == 'x' or m[9] == 't') if (lsEntry(ls_colors, "ex")) |c| return c;
+    // `*.tar=01;31`: the last matching pattern wins, as in ls.
+    var found: ?[]const u8 = null;
+    var parts = std.mem.splitScalar(u8, ls_colors, ':');
+    while (parts.next()) |part| {
+        if (part.len < 3 or part[0] != '*') continue;
+        const equals = std.mem.indexOfScalar(u8, part, '=') orelse continue;
+        const pattern = part[1..equals];
+        if (pattern.len > 0 and std.mem.endsWith(u8, name, pattern) and valid(part[equals + 1 ..])) found = part[equals + 1 ..];
+    }
+    if (found) |c| return c;
+    return lsEntry(ls_colors, "fi");
+}
+
+/// The value of `key=` in an `LS_COLORS` text; the last one wins. Only SGR parameters are accepted.
+fn lsEntry(ls_colors: []const u8, key: []const u8) ?[]const u8 {
+    var found: ?[]const u8 = null;
+    var parts = std.mem.splitScalar(u8, ls_colors, ':');
+    while (parts.next()) |part| {
+        const equals = std.mem.indexOfScalar(u8, part, '=') orelse continue;
+        if (std.mem.eql(u8, part[0..equals], key) and valid(part[equals + 1 ..])) found = part[equals + 1 ..];
+    }
+    return found;
+}
+
+test "LS_COLORS colors a listing the way ls does" {
+    const t = std.testing;
+    const lsc = "rs=0:di=01;34:ln=01;36:ex=01;32:su=37;41:pi=33:*.tar=01;31:*.png=01;35:fi=0:tw=30;42";
+    try t.expectEqualStrings("01;34", ofListing(lsc, "directory", "drwxr-xr-x", "src").?);
+    try t.expectEqualStrings("30;42", ofListing(lsc, "directory", "drwxrwxrwt", "tmp").?);
+    try t.expectEqualStrings("01;36", ofListing(lsc, "symlink", "lrwxrwxrwx", "l").?);
+    // An executable is green, a setuid one has its own color, a data file has none.
+    try t.expectEqualStrings("01;32", ofListing(lsc, "file", "-rwxr-xr-x", "run.sh").?);
+    try t.expectEqualStrings("37;41", ofListing(lsc, "file", "-rwsr-xr-x", "sudo").?);
+    try t.expectEqualStrings("01;31", ofListing(lsc, "file", "-rw-r--r--", "a.tar").?);
+    try t.expectEqualStrings("01;35", ofListing(lsc, "file", "-rw-r--r--", "pic.png").?);
+    try t.expectEqualStrings("0", ofListing(lsc, "file", "-rw-r--r--", "notes").?);
+    try t.expectEqualStrings("33", ofListing(lsc, "fifo", "prw-r--r--", "p").?);
+    // Nothing set: dksh's own colors apply. Anything but SGR parameters is ignored.
+    try t.expect(ofListing("", "directory", "drwxr-xr-x", "d") == null);
+    try t.expect(ofListing("di=\x1b]0;x\x07", "directory", "drwxr-xr-x", "d") == null);
+}

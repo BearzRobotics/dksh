@@ -8,6 +8,7 @@ const linux = @import("os.zig").linux;
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const source = @import("source.zig");
+const terminfo = @import("terminfo.zig");
 const json = @import("json.zig");
 const value = @import("value.zig");
 const width = @import("width.zig");
@@ -423,6 +424,16 @@ pub const Table = struct {
     fn color(record: Value) []const u8 {
         const kind = field(record, "type") orelse return "";
         if (kind != .str) return "";
+        // The user's LS_COLORS first: an executable is green, a folder as ls shows it.
+        const ls_colors = source.envText("LS_COLORS");
+        if (ls_colors.len > 0) {
+            const mode = if (field(record, "mode_string")) |m| (if (m == .str) m.str else "") else "";
+            const name = if (field(record, "name")) |n| (if (n == .str) n.str else "") else "";
+            if (colors.ofListing(ls_colors, kind.str, mode, name)) |code| {
+                if (code.len == 0 or std.mem.eql(u8, code, "0") or std.mem.eql(u8, code, "00")) return "";
+                return mem.print("\x1b[{s}m", .{terminfo.adapt(code)});
+            }
+        }
         if (std.mem.eql(u8, kind.str, "directory") or std.mem.eql(u8, kind.str, "dir")) return on(.directory);
         if (std.mem.eql(u8, kind.str, "symlink") or std.mem.eql(u8, kind.str, "link")) return on(.link);
         return "";
