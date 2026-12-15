@@ -1,5 +1,6 @@
 #!/usr/bin/dksh
-# files.dksh DIR - walk a directory and report sizes. Uses a struct for the report.
+# files.dksh [DIR] - count the files of a directory and add up their sizes (DIR defaults to ".").
+# A program lists the files (find), the language reads their sizes (path.stat), a struct holds the tally.
 
 const dir = len(args) > 0 ? args[0] : "."
 if (!isDir(dir)) { error("not a directory: ${dir}") }
@@ -16,6 +17,6 @@ struct Tally {
 
 var t = Tally()
 for (entry in @(find $dir -maxdepth 1 -type f)) {
-	t.add(int(text.trim($(wc -c < $entry))))
+	t.add(path.stat(entry).size)
 }
 print("${dir}: ${t.files} files, ${t.bytes} bytes\n")
