@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # structs.dksh - structs: typed fields, copies, and reading bytes into a struct.
+#
+# Run:     dksh examples/structs.dksh
+# You see: four lines; the second is  Job.weight must be a float, got string
 
 enum Mode { fast, slow }
 

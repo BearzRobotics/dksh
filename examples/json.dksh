@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # json.dksh - build a value, serialize it, parse it back.
+#
+# Run:     dksh examples/json.dksh
+# You see: an indented JSON document, then  dksh zig true  (the value survived the round trip)
 
 var doc = {name: "dksh", tags: ["shell", "zig"], stable: false, size: 6.5}
 var out = json.stringify(doc, 2)

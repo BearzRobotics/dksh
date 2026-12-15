@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # classes.dksh - classes, inheritance and super; and a struct, which is copied.
+#
+# Run:     dksh examples/classes.dksh
+# You see: five lines; the first is  Generic makes a sound  and the second  Rex barks
 
 class Animal {
 	var name = ""

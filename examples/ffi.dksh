@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # ffi.dksh - call C libraries (needs the dksh-ffi helper; see docs/ffi.md).
+#
+# Run:     dksh examples/ffi.dksh
+# You see: 1024.0 5.0, then  6 true, then  42-2.5  (needs dksh-ffi installed next to dksh)
 
 var m = ffi.open("libm.so.6")
 var pow = ffi.fn(m, "pow", "f64", ["f64", "f64"])

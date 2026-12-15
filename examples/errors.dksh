@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # errors.dksh - try/catch/finally; failed commands raise errors.
+#
+# Run:     dksh examples/errors.dksh
+# You see: caught: something went wrong, then  cleanup always runs, then three more lines
 
 try {
 	error("something went wrong")

@@ -1,6 +1,9 @@
 #!/usr/bin/dksh
 # files.dksh [DIR] - count the files of a directory and add up their sizes (DIR defaults to ".").
 # A program lists the files (find), the language reads their sizes (path.stat), a struct holds the tally.
+#
+# Run:     dksh examples/files.dksh /etc
+# You see: one line such as  /etc: 120 files, 530000 bytes  (your numbers differ)
 
 const dir = len(args) > 0 ? args[0] : "."
 if (!isDir(dir)) { error("not a directory: ${dir}") }

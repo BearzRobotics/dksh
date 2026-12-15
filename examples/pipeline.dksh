@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # pipeline.dksh - ordinary shell work: pipes, redirection, capturing output.
+#
+# Run:     dksh examples/pipeline.dksh
+# You see: a sorted count of fruit names, then  ---, then the results of capturing output
 
 var dir = $(mktemp -d)
 trap("EXIT", fn(sig) { rm -rf $dir })

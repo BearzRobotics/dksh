@@ -1,5 +1,8 @@
 #!/usr/bin/dksh
 # collections.dksh - arrays, maps, map/filter/sort and closures.
+#
+# Run:     dksh examples/collections.dksh
+# You see: one line per step, each starting with its label, such as  sorted:   [1, 2, 3, 5, 8, 9]
 
 var nums = [5, 3, 8, 1, 9, 2]
 print("sorted:   ${sortBy(nums)}\n")
