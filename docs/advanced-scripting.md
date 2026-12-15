@@ -465,7 +465,7 @@ missing: not there
 The types are `"file"`, `"dir"`, `"link"`, `"blockDevice"`, `"charDevice"`,
 `"pipe"` and `"socket"`.
 
-#### Make, copy, move, remove and list files
+### Make, copy, move, remove and list files
 
 Five functions do the daily file jobs and give you values instead of text to
 parse. Their errors can be caught like any other. The program is still the

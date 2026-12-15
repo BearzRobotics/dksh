@@ -17,6 +17,7 @@ pub const tasks = [_]Task{
     .{ .title = "Read the lines of a file, or of standard input", .words = "readLines readFile stdin file lines read writeFile appendFile" },
     .{ .title = "Print and format output", .words = "print printf sprintf format width padding decimals hex newline printErr stderr echo output" },
     .{ .title = "Test whether a path exists, and what it is", .words = "exists isFile isDir isLink path.type symlink link directory device node pipe socket test -f -d if" },
+    .{ .title = "Make, copy, move, remove and list files", .words = "file.mkdir file.copy file.move file.remove file.list mkdir cp mv rm ls directory folder copy move rename delete remove list create names" },
     .{ .title = "Run a command and use its output", .words = "command output capture status substitution result run call program" },
     .{ .title = "Handle a command that fails or is missing", .words = "fail failure error missing not found || try catch set +e -e stop exit status 127" },
     .{ .title = "Get a value out of a subshell", .words = "subshell value return child copy" },
