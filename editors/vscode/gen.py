@@ -56,14 +56,17 @@ def rule(name, match, **kw):
     return r
 
 
+# Braces and parentheses nest inside "${ }" and "$( )": a map, a lambda body or a call
+# in there must not end the interpolation at its own closing character.
+NEST = [{"include": "#braces"}, {"include": "#parens"}, {"include": "$self"}]
 interp = {"begin": r"\$\{", "end": r"\}", "name": "meta.interpolation.dksh",
           "beginCaptures": {"0": {"name": "punctuation.section.interpolation.begin.dksh"}},
           "endCaptures": {"0": {"name": "punctuation.section.interpolation.end.dksh"}},
-          "patterns": [{"include": "$self"}]}
+          "patterns": NEST}
 cmdsub = {"begin": r"[$@]\(", "end": r"\)", "name": "meta.substitution.dksh",
           "beginCaptures": {"0": {"name": "punctuation.section.substitution.begin.dksh"}},
           "endCaptures": {"0": {"name": "punctuation.section.substitution.end.dksh"}},
-          "patterns": [{"include": "$self"}]}
+          "patterns": NEST}
 inside = [rule("constant.character.escape.dksh", r"\\(u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|.)"), interp, cmdsub,
           rule("variable.other.dksh", r"\$[A-Za-z_]\w*")]
 
@@ -71,10 +74,12 @@ grammar = {
     "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     "name": "dksh",
     "scopeName": "source.dksh",
-    "patterns": [{"include": "#comment"}, {"include": "#string"}, {"include": "#number"},
-                 {"include": "#keyword"}, {"include": "#definition"}, {"include": "#builtin"},
+    "patterns": [{"include": "#comment"}, {"include": "#string"}, {"include": "#redirect"}, {"include": "#number"},
+                 {"include": "#definition"}, {"include": "#keyword"}, {"include": "#builtin"},
                  {"include": "#variable"}, {"include": "#operator"}, {"include": "#command"}],
     "repository": {
+        "braces": {"begin": r"\{", "end": r"\}", "patterns": NEST},
+        "parens": {"begin": r"\(", "end": r"\)", "patterns": NEST},
         "comment": {"patterns": [
             rule("comment.line.shebang.dksh", r"\A#!.*$"),
             rule("comment.line.number-sign.dksh", r"(?:^|(?<=\s))#.*$")]},
@@ -90,18 +95,30 @@ grammar = {
             rule("constant.numeric.integer.dksh", r"\b\d[\d_]*\b")]},
         "keyword": {"patterns": [
             rule("constant.language.dksh", r"\b(%s)\b" % alt(LITERALS)),
+            rule("variable.language.self.dksh", r"\b(self|super)\b"),
             rule("storage.modifier.dksh", r"\b(%s)\b" % alt(storage)),
             rule("keyword.control.dksh", r"\b(%s)\b" % alt(control)),
             rule("keyword.declaration.dksh", r"\b(%s)\b" % alt(other)),
             rule("keyword.declaration.dksh", r"\btest\b(?=\s+[\"'])")]},
         "definition": {"patterns": [
+            {"match": r"\b(fn)\s+(init)\b", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.function.constructor.dksh"}}},
             {"match": r"\b(fn)\s+([A-Za-z_]\w*)", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.function.dksh"}}},
-            {"match": r"\b(class|struct|enum|extends)\s+([A-Za-z_]\w*)", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.type.dksh"}}}]},
+            {"match": r"\b(fn)\s+(\"[^\"\n]*\")", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.function.command.dksh"}}},
+            {"match": r"\b(class)\s+([A-Za-z_]\w*)", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.type.class.dksh"}}},
+            {"match": r"\b(struct)\s+([A-Za-z_]\w*)", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.type.struct.dksh"}}},
+            {"match": r"\b(enum)\s+([A-Za-z_]\w*)", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.name.type.enum.dksh"}}},
+            {"match": r"\b(extends)\s+([A-Za-z_]\w*)", "captures": {"1": {"name": "keyword.declaration.dksh"}, "2": {"name": "entity.other.inherited-class.dksh"}}},
+            {"match": r"\b(catch)\s*\(\s*([A-Za-z_]\w*)(?:\s*(:)\s*([A-Za-z_][\w.]*))?", "captures": {"1": {"name": "keyword.control.dksh"}, "2": {"name": "variable.parameter.dksh"}, "3": {"name": "punctuation.separator.type.dksh"}, "4": {"name": "entity.name.type.dksh"}}},
+            {"match": r"(:)\s*\b(string|int|float|bool)\b(?!\s*\()", "captures": {"1": {"name": "punctuation.separator.type.dksh"}, "2": {"name": "storage.type.dksh"}}}]},
+        "redirect": {"patterns": [
+            rule("keyword.operator.redirect.dksh", r"(?<=^|\s)[12]>&[12](?=\s|$)|(?<=^|\s)[12]>>?(?![=>])|&>>?|<<<|(?<=\s)>>(?=\s)")]},
         "builtin": {"patterns": [
             rule("support.function.library.dksh", r"\b(%s)\.(?:%s)\b" % (alt(members), alt({m for ms in members.values() for m in ms}))),
             rule("support.function.stage.dksh", r"(?<=\|>)\s*\b(%s)\b" % alt(stages)),
             rule("entity.name.function.stage.dksh", r"(?<=\|>)\s*[A-Za-z_]\w*"),
             rule("support.function.builtin.dksh", r"(?<![.\w])(%s)(?=\()" % alt(functions)),
+            rule("entity.name.function.method.dksh", r"(?<=\.)[A-Za-z_]\w*(?=\()"),
+            rule("variable.other.property.dksh", r"(?<=[(,]|[(,]\s|=>\s)\.[A-Za-z_]\w*"),
             rule("entity.name.function.call.dksh", r"(?<![.\w])[A-Za-z_]\w*(?=\()"),
             rule("variable.language.dksh", r"\benv(?=\.)")]},
         "variable": {"patterns": [
@@ -110,8 +127,7 @@ grammar = {
             cmdsub, interp]},
         "operator": {"patterns": [
             rule("keyword.operator.pipe.dksh", r"\|>"),
-            rule("keyword.operator.redirect.dksh", r"\b\d>>?(?:&\d\b)?|&>>?"),
-            rule("keyword.operator.dksh", r"\|\||&&|==|!=|=~|!~|<=|>=|=>|\.\.\.?|\+\+|--|<<<|<<=|>>=|[-+*/%&|^]=|(?<=\s)[-+*/%&|^<>=~?:!](?=\s)"),
+            rule("keyword.operator.dksh", r"\|\||&&|==|!=|=~|!~|<=|>=|=>|\.\.\.?|\+\+|--|<<=|>>=|[-+*/%&|^]=|(?<=\s)[-+*/%&|^<>=~?:!](?=\s)"),
             rule("variable.parameter.option.dksh", r"(?<=^|\s)--?[A-Za-z][-\w]*"),
             rule("constant.other.job.dksh", r"(?<=\s)%\d+\b")]},
         "command": {"patterns": [

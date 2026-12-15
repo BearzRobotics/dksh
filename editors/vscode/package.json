@@ -15,6 +15,8 @@
   },
   "categories": [
     "Programming Languages",
+    "Debuggers",
+    "Snippets",
     "Formatters",
     "Linters"
   ],
@@ -22,7 +24,6 @@
   "activationEvents": [
     "onLanguage:dksh",
     "onDebugResolve:dksh",
-    "onDebugDynamicConfigurations:dksh",
     "onCommand:dksh.debugFile"
   ],
   "contributes": {
@@ -105,7 +106,7 @@
           "default": true,
           "description": "Run the language server (dksh --lsp). Highlighting works without it."
         },
-        "dksh.server.trace": {
+        "dksh.trace.server": {
           "type": "string",
           "enum": [
             "off",
@@ -113,7 +114,8 @@
             "verbose"
           ],
           "default": "off",
-          "description": "Log the messages between the editor and the server in the dksh output channel."
+          "scope": "window",
+          "description": "Log the messages between the editor and the language server in the dksh output channel: off, messages (method names) or verbose (with the contents)."
         },
         "dksh.run.arguments": {
           "type": "array",
@@ -270,6 +272,18 @@
     "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {
-    "@vscode/vsce": "^3.0.0"
-  }
+    "@vscode/vsce": "^3.0.0",
+    "vscode-textmate": "^9.2.0",
+    "vscode-oniguruma": "^2.0.1"
+  },
+  "keywords": [
+    "dksh",
+    "shell",
+    "scripting",
+    "language server",
+    "debugger",
+    "dap",
+    "textmate",
+    "snippets"
+  ]
 }

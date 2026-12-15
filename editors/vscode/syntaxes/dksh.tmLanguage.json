@@ -10,13 +10,16 @@
       "include": "#string"
     },
     {
+      "include": "#redirect"
+    },
+    {
       "include": "#number"
     },
     {
-      "include": "#keyword"
+      "include": "#definition"
     },
     {
-      "include": "#definition"
+      "include": "#keyword"
     },
     {
       "include": "#builtin"
@@ -32,6 +35,36 @@
     }
   ],
   "repository": {
+    "braces": {
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "#parens"
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    "parens": {
+      "begin": "\\(",
+      "end": "\\)",
+      "patterns": [
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "#parens"
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
     "comment": {
       "patterns": [
         {
@@ -71,6 +104,12 @@
               },
               "patterns": [
                 {
+                  "include": "#braces"
+                },
+                {
+                  "include": "#parens"
+                },
+                {
                   "include": "$self"
                 }
               ]
@@ -90,6 +129,12 @@
                 }
               },
               "patterns": [
+                {
+                  "include": "#braces"
+                },
+                {
+                  "include": "#parens"
+                },
                 {
                   "include": "$self"
                 }
@@ -126,6 +171,12 @@
               },
               "patterns": [
                 {
+                  "include": "#braces"
+                },
+                {
+                  "include": "#parens"
+                },
+                {
                   "include": "$self"
                 }
               ]
@@ -145,6 +196,12 @@
                 }
               },
               "patterns": [
+                {
+                  "include": "#braces"
+                },
+                {
+                  "include": "#parens"
+                },
                 {
                   "include": "$self"
                 }
@@ -194,6 +251,10 @@
           "match": "\\b(false|null|true)\\b"
         },
         {
+          "name": "variable.language.self.dksh",
+          "match": "\\b(self|super)\\b"
+        },
+        {
           "name": "storage.modifier.dksh",
           "match": "\\b(const|pub|var)\\b"
         },
@@ -214,6 +275,17 @@
     "definition": {
       "patterns": [
         {
+          "match": "\\b(fn)\\s+(init)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.dksh"
+            },
+            "2": {
+              "name": "entity.name.function.constructor.dksh"
+            }
+          }
+        },
+        {
           "match": "\\b(fn)\\s+([A-Za-z_]\\w*)",
           "captures": {
             "1": {
@@ -225,15 +297,95 @@
           }
         },
         {
-          "match": "\\b(class|struct|enum|extends)\\s+([A-Za-z_]\\w*)",
+          "match": "\\b(fn)\\s+(\\\"[^\\\"\\n]*\\\")",
           "captures": {
             "1": {
               "name": "keyword.declaration.dksh"
             },
             "2": {
+              "name": "entity.name.function.command.dksh"
+            }
+          }
+        },
+        {
+          "match": "\\b(class)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.dksh"
+            },
+            "2": {
+              "name": "entity.name.type.class.dksh"
+            }
+          }
+        },
+        {
+          "match": "\\b(struct)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.dksh"
+            },
+            "2": {
+              "name": "entity.name.type.struct.dksh"
+            }
+          }
+        },
+        {
+          "match": "\\b(enum)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.dksh"
+            },
+            "2": {
+              "name": "entity.name.type.enum.dksh"
+            }
+          }
+        },
+        {
+          "match": "\\b(extends)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.dksh"
+            },
+            "2": {
+              "name": "entity.other.inherited-class.dksh"
+            }
+          }
+        },
+        {
+          "match": "\\b(catch)\\s*\\(\\s*([A-Za-z_]\\w*)(?:\\s*(:)\\s*([A-Za-z_][\\w.]*))?",
+          "captures": {
+            "1": {
+              "name": "keyword.control.dksh"
+            },
+            "2": {
+              "name": "variable.parameter.dksh"
+            },
+            "3": {
+              "name": "punctuation.separator.type.dksh"
+            },
+            "4": {
               "name": "entity.name.type.dksh"
             }
           }
+        },
+        {
+          "match": "(:)\\s*\\b(string|int|float|bool)\\b(?!\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.separator.type.dksh"
+            },
+            "2": {
+              "name": "storage.type.dksh"
+            }
+          }
+        }
+      ]
+    },
+    "redirect": {
+      "patterns": [
+        {
+          "name": "keyword.operator.redirect.dksh",
+          "match": "(?<=^|\\s)[12]>&[12](?=\\s|$)|(?<=^|\\s)[12]>>?(?![=>])|&>>?|<<<|(?<=\\s)>>(?=\\s)"
         }
       ]
     },
@@ -254,6 +406,14 @@
         {
           "name": "support.function.builtin.dksh",
           "match": "(?<![.\\w])(CommandError|isInstance|FileError|readStdin|printErr|capture|assert|exists|isFile|isLink|status|Error|error|float|input|isDir|print|regex|sleep|bool|exit|glob|kill|trap|type|cwd|int|len|map|str)(?=\\()"
+        },
+        {
+          "name": "entity.name.function.method.dksh",
+          "match": "(?<=\\.)[A-Za-z_]\\w*(?=\\()"
+        },
+        {
+          "name": "variable.other.property.dksh",
+          "match": "(?<=[(,]|[(,]\\s|=>\\s)\\.[A-Za-z_]\\w*"
         },
         {
           "name": "entity.name.function.call.dksh",
@@ -291,6 +451,12 @@
           },
           "patterns": [
             {
+              "include": "#braces"
+            },
+            {
+              "include": "#parens"
+            },
+            {
               "include": "$self"
             }
           ]
@@ -311,6 +477,12 @@
           },
           "patterns": [
             {
+              "include": "#braces"
+            },
+            {
+              "include": "#parens"
+            },
+            {
               "include": "$self"
             }
           ]
@@ -324,12 +496,8 @@
           "match": "\\|>"
         },
         {
-          "name": "keyword.operator.redirect.dksh",
-          "match": "\\b\\d>>?(?:&\\d\\b)?|&>>?"
-        },
-        {
           "name": "keyword.operator.dksh",
-          "match": "\\|\\||&&|==|!=|=~|!~|<=|>=|=>|\\.\\.\\.?|\\+\\+|--|<<<|<<=|>>=|[-+*/%&|^]=|(?<=\\s)[-+*/%&|^<>=~?:!](?=\\s)"
+          "match": "\\|\\||&&|==|!=|=~|!~|<=|>=|=>|\\.\\.\\.?|\\+\\+|--|<<=|>>=|[-+*/%&|^]=|(?<=\\s)[-+*/%&|^<>=~?:!](?=\\s)"
         },
         {
           "name": "variable.parameter.option.dksh",

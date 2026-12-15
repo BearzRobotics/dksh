@@ -108,7 +108,8 @@ class DkshAdapterFactory {
   }
 }
 
-// A launch with nothing filled in (F5 with no launch.json) runs the file in the editor.
+// A launch with nothing filled in (F5 with no launch.json) runs the file in the editor,
+// in the file's folder.
 class DkshConfigProvider {
   resolveDebugConfiguration(folder, config) {
     if (!config.type && !config.request && !config.name) {
@@ -121,6 +122,9 @@ class DkshConfigProvider {
       config.request = "launch";
       config.name = "Debug the current dksh file";
       config.program = "${file}";
+      // The file's folder, as "dksh: Run This File" and "dksh: Debug This File" use. An
+      // explicit "cwd" in launch.json never gets here and so wins.
+      config.cwd = require("path").dirname(editor.document.uri.fsPath);
     }
     // A session for a child process (`$( )`, a pipeline step, `&`): dksh asked for it with startDebugging.
     if (config.request === "attach" && config.childPipe && config.token) return config;

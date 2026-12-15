@@ -48,6 +48,23 @@ read Markdown; the `.md` files can stay out there.
 
 When both programs are installed, ship both forms.
 
+## The VS Code extension at a release
+
+`editors/vscode/` builds a `.vsix` (`npm install`, then `npx @vscode/vsce package`).
+At every release, in this order:
+
+1. Set `"version"` in `editors/vscode/package.json` to the `.version` of
+   `build.zig.zon` (`tests/toolsync.py` fails when they differ). Run `npm install --package-lock-only`
+   in `editors/vscode` so `package-lock.json` carries the same version, and commit both.
+2. **An alpha, beta or release candidate** (`0.16.0-alpha.1`): `vsce` and the Marketplace reject semver
+   pre-release strings, so `package.json` and `build.zig.zon` cannot both carry it. Give the extension the plain
+   `x.y.z` of the coming release (`0.16.0`) and build with `npx @vscode/vsce package --pre-release`
+   (publish with `vsce publish --pre-release`); the final release uses the same number without the flag.
+   `tests/toolsync.py` compares `package.json` with the `build.zig.zon` version up to the `-`, so it passes.
+3. `python3 editors/vscode/gen.py` (the grammar), then `tests/toolsync.py`, `tests/templates.py` and
+   `tests/vscode_grammar.py`.
+4. `npx @vscode/vsce package` and install the `.vsix` in an editor once to see that it activates.
+
 ## Structured output
 
 dksh gets records from a program that has a description file,

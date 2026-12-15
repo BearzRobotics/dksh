@@ -201,7 +201,8 @@ for n in COMMANDS + PLAIN_FUNCTIONS + STAGES:
     check(f"the VS Code grammar knows {n}", has(tm, n))
 pkg = read(vs + "package.json")
 check("the VS Code extension starts the server with --lsp", '"--lsp"' in read(vs + "extension.js"), None)
-check("the VS Code extension has the version of the release", re.search(r'"version": "([^"]+)"', pkg).group(1) == re.search(r'\.version = "([^"]+)"', read("build.zig.zon")).group(1), None)
+# vsce rejects a pre-release string (0.16.0-alpha.1), so the extension has the plain x.y.z (docs/PACKAGING.md)
+check("the VS Code extension has the version of the release (without a pre-release suffix)", re.search(r'"version": "([^"]+)"', pkg).group(1) == re.search(r'\.version = "([^"-]+)', read("build.zig.zon")).group(1), None)
 
 # ------------------------------------------------------------ tree-sitter
 ts = "editors/tree-sitter-dksh/"

@@ -1477,6 +1477,10 @@ Limits:
 - Displays and `until` are commands of the terminal debugger; the editor's watch list is
   evaluated at each stop instead.
 - It starts a script; it cannot attach to one that is running.
+- No hit-count breakpoints (conditions and log messages work). A breakpoint is
+  reported as set at once and a *breakpoint* event corrects it if the line moved
+  or has no code.
+- Standard input is empty, so a script that reads it gets end of file.
 - A breakpoint in a file the script has not read yet (an imported file) is
   accepted at once and confirmed when the file is read; if it has no code at or
   after the line, the editor is told then.

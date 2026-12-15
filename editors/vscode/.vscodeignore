@@ -1,3 +1,7 @@
-gen.py
 .vscode/**
+.gitignore
+.vscodeignore
+gen.py
+package-lock.json
 **/*.map
+**/*.vsix
