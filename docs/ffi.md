@@ -303,9 +303,13 @@ Run `dksh --version` and `ls $(dirname $(which dksh))` to see whether `dksh-ffi`
 `zig build` builds `dksh-ffi` beside `dksh` (`zig build -Dffi=false` leaves it
 out). It builds libffi from source, so the first build fetches that source. dksh
 looks for the helper beside itself, then in `/usr/libexec/dksh`,
-`/usr/lib/dksh`, `/usr/local/libexec/dksh`, `/usr/bin` and `/usr/local/bin`; the
-variable `DKSH_FFI` names it directly. Without it, `ffi` says so and nothing
-else is affected.
+`/usr/lib/dksh`, `/usr/local/libexec/dksh`, `/usr/bin` and `/usr/local/bin`. The
+variable `DKSH_FFI` is tried first: `DKSH_FFI=/opt/x/dksh-ffi dksh script.dksh`
+uses that file. If it names no file (a typo, a path that is gone), dksh says
+nothing and goes on to the places above, so a wrong `DKSH_FFI` does not
+stop `ffi` while a helper is installed in one of them. If no helper is found
+anywhere, `ffi` says so (`ffi needs the helper program dksh-ffi, and it is not
+installed`) and nothing else is affected.
 
 The helper is always a **dynamic** program, because a static one cannot
 `dlopen`, and it must be built for the C library of the system it runs on. A
