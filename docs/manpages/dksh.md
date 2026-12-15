@@ -28,6 +28,20 @@ prompt are in **dksh-config**(5). The full guides are `docs/language.md`,
 shell, `help NAME` explains one thing, `help categories` lists the groups of
 the topic list (`help CATEGORY` shows one) and `help search WORD` finds it.
 
+# FIRST STEPS
+
+If you know a little bash: type commands as usual (`ls -l`, `cd /tmp`, `grep x file | sort`). What differs is the language around them. A variable is made with `var` and read with `$`, a block uses braces, and the text of a string is put into place with `${ }`:
+
+    $ var name = "world"
+    $ print("hello ${name}\n")
+    hello world
+
+Put the same lines in a file and run it:
+
+    $ dksh hello.dksh a b
+
+Inside a script the arguments are in the list `args` (`["a", "b"]`). Check a script without running it with `dksh -n hello.dksh`: no output and status 0 mean it is well formed. When something is unclear, type `help` (a full-screen guide), `help NAME` for one thing, or `help search WORD`. Code you wrote for bash will not run unchanged; the BUGS section lists what dksh leaves out on purpose.
+
 # OPTIONS
 
 Short options may be combined (`-nx`). A leading `+` turns an option off.
@@ -446,10 +460,59 @@ $XDG_DATA_HOME/structured, $XDG_DATA_DIRS/structured
 
 # EXAMPLES
 
-    dksh script.dksh a b          # args is ["a", "b"]
-    dksh -c 'print("${1 + 2}\n")'        # 3
-    dksh -n deploy.dksh           # check only
-    dksh -x deploy.dksh 2> t.log  # record what ran
+Run a script and give it arguments (the script prints `arg: a`, `arg: b`; `args` is `["a", "b"]`):
+
+    dksh script.dksh a b
+
+Run one line of dksh and print the result:
+
+    $ dksh -c 'print("${1 + 2}\n")'
+    3
+
+Check a script without running it. Nothing is printed when it is fine (status 0). A mistake is shown with its place, and the status is 2:
+
+    $ dksh -n deploy.dksh
+    $ printf 'if (true {\n' > bad.dksh; dksh -n bad.dksh
+    error: expected ')'
+     --> bad.dksh:1:10
+      |
+    1 | if (true {
+      |          ^
+
+Record what a script ran. `-x` prints each command, with its file and line, to standard error before it runs; function calls are shown by `--trace=calls`:
+
+    $ dksh -x -c 'echo hi'
+    + -c:1: echo hi
+    hi
+
+Explain an error code from a message (`error[E0003]`):
+
+    dksh --explain E0003
+
+Format a script in place, or only list the files that would change:
+
+    dksh fmt deploy.dksh
+    dksh fmt --check src/*.dksh
+
+# TROUBLESHOOTING
+
+`error[E0003]: `x` is not declared; use `var x = 5``
+: You wrote `x=5` as in bash. Declare it: `var x = 5`. Other bash habits have codes E0101 to E0125; `dksh --explain CODE` shows the dksh way.
+
+`error: expected '('` after `for x in 1 2; do ...`
+: dksh has no `do ... done`. Write `for (x in [1, 2]) { ... }`.
+
+`error: command failed with status 1: cat nosuchfile`
+: A program failed and a script stops at a failed command (the default). The program's own message is printed just above. Put `set +e` before the command, or run it as `status(cat nosuchfile)` to get the status and go on.
+
+`error[E0004]: command not found: NAME`
+: The first word is not a function, a builtin or a program in `PATH`. Check the spelling; `which NAME` says where a name comes from; `echo $PATH` shows where programs are looked for. For a program in the current folder write `./NAME`.
+
+A script ends with status 2
+: A syntax error. Run `dksh -n script.dksh` to see the line and column.
+
+A script from bash does nothing useful
+: dksh does not read sh or bash syntax. A script whose first line is `#!/usr/bin/bash` is handed to bash; one without it is read as dksh and fails with a syntax error.
 
 # SEE ALSO
 
