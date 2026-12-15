@@ -52,7 +52,7 @@ pub const list = [_]Var{
     .{ .name = "TZ", .use = .reads, .summary = "the time zone of local times" },
     .{ .name = "USER", .use = .reads, .summary = "the user name shown by the prompt" },
     .{ .name = "XDG_CONFIG_HOME", .use = .reads, .summary = "where the user's startup files are (~/.config)" },
-    .{ .name = "XDG_DATA_DIRS", .use = .reads, .summary = "where description files, completion files and the libraries `import` loads are looked for (default /usr/local/share:/usr/share)" },
+    .{ .name = "XDG_DATA_DIRS", .use = .reads, .summary = "where descriptions, completions and modules are found" },
     .{ .name = "XDG_DATA_HOME", .use = .reads, .summary = "the same, for the user (~/.local/share)" },
     .{ .name = "XDG_STATE_HOME", .use = .reads, .summary = "where history is kept (~/.local/state)" },
 };
