@@ -2605,8 +2605,18 @@ hides the group. Writing `path.base(x)` where `path` is such a variable is
 warning E0123, given before anything runs (a variable that is a map may have a
 field of that name, so it is a warning, not an error); `dksh -n` also warns where
 the variable is declared. Names that are common for variables (`path`, `time`,
-`json`) are allowed as names. Everything else, such as listing,
-copying and deleting files, is a command.
+`json`) are allowed as names. Whatever is not a function here, such as copying a
+whole directory tree or listing it in long form, is a command (`cp -r`, `ls -l`).
+
+If you are new to the library, read it in this order: Output and input, Strings
+and Collections (the everyday tools), [Files and paths](#files-and-paths), then
+[Math](#math) and [Dates and times](#dates-and-times). The rest (terminal
+screens, file formats, checksums, logging) you look up when you need it. The
+tables are for looking things up; the examples show the result you will see.
+
+Most functions fail with an error that names the function and says what is
+wrong (`math.gcd: needs whole numbers, got float`). Where a group has errors
+you are likely to meet, they are listed under its example.
 
 ### Output and input
 
@@ -2752,6 +2762,89 @@ print("${text.replace("a.b.c", ".", "/")} ${text.upper("MiXed")} ${text.shellQuo
 # a/b/c MIXED 'it'\''s a file'
 ```
 
+#### Reading numbers out of bytes: `bytes.u8`, `u16`, `u32`, `u64`
+
+A binary file or network packet stores numbers as raw bytes. These four read
+one unsigned number of 1, 2, 4 or 8 bytes at a position you give (the first
+byte is position 0). Use them to read a header without learning `bytes.unpack`'s
+layout letters. Numbers are little endian (the low byte first, as on x86 and
+ARM); add `{big: true}` for big endian, the order of network protocols.
+
+```dksh
+var b = bytes.fromInts([1, 2, 0, 0, 0, 7, 255, 255])
+print("${bytes.u8(b, 0)} ${bytes.u8(b, 1)}\n")                  # 1 2
+print("${bytes.u16(b, 0)} ${bytes.u16(b, 0, {big: true})}\n")     # 513 258
+print("${bytes.u32(b, 2, {big: true})}\n")                       # 7
+print("${bytes.u64(b, 0)}\n")                                    # -273778395315711
+```
+
+`513` is `1 + 2 * 256`; read the same two bytes big endian and it is
+`1 * 256 + 2`. Because an `int` is signed, a `u64` whose top bit is set shows as
+the negative number with the same bits (the last line); `u8`, `u16` and `u32`
+never go negative.
+
+An offset that leaves too few bytes is an error, and so is a negative one:
+
+```
+error: bytes.u16: needs 2 bytes at offset 7; 1 are there
+```
+
+Check with `bytes.len(data)` first when the input is not yours.
+
+#### What the new `list` and `text` names do
+
+The `list` names below call the same code as the stage of the same meaning, so
+there is one behaviour, only a spelling that is easier to find:
+
+| Call | Result |
+|---|---|
+| `list.sort([3, 1, 2])` | `[1, 2, 3]` |
+| `list.sort(people, "name")` | the items by their `name` field |
+| `list.reverse([1, 2, 3])` | `[3, 2, 1]` |
+| `list.unique([1, 2, 1, 3, 2])` | `[1, 2, 3]` (the first of each) |
+| `list.flatten([[1, 2], [3]])` | `[1, 2, 3]` (one level) |
+| `list.zip([1, 2], ["a", "b"])` | `[[1, "a"], [2, "b"]]` (stops at the shorter list) |
+| `list.chunk([1, 2, 3, 4, 5], 2)` | `[[1, 2], [3, 4], [5]]` |
+| `list.sum([1, 2, 3])` | `6` |
+| `list.any([1, 5], fn(x) { return x > 4 })` | `true` |
+| `list.contains([1, 2], 2)` | `true` |
+
+A field is given as a string here (`"name"`); the `.name` form belongs to
+`sortBy` and to the stages after `|>`.
+
+```dksh
+var people = [{name: "Bo", age: 31}, {name: "Al", age: 31}, {name: "Cy", age: 25}]
+for (p in list.sort(people, "name")) { print("${p.name} ") }     # Al Bo Cy
+print("\n")
+print("${len(list.unique(people, "age"))}\n")                    # 2
+print("${list.chunk(list.range(1, 8), 3)}\n")                   # [[1, 2, 3], [4, 5, 6], [7]]
+```
+
+The four new `text` functions:
+
+| Call | Result | Use it for |
+|---|---|---|
+| `text.padLeft("7", 3, "0")` | `007` | numbers that line up; width counts terminal columns, so a wide character takes two |
+| `text.title("hello wORLD")` | `Hello World` | headings (the rest of each word becomes lower case) |
+| `text.reverse("abc")` | `cba` | reversing by characters, not bytes |
+| `text.count("banana", "an")` | `2` | how often a part occurs; matches do not overlap (`"aaaa"` holds `"aa"` twice) |
+
+```dksh
+print("[${text.padLeft("7", 3, "0")}] [${text.padLeft("é", 3)}] ${text.title("hello wORLD")}\n")   # [007] [  é] Hello World
+print("${text.reverse("abc")} ${text.count("banana", "an")} ${text.count("aaaa", "aa")}\n")        # cba 2 2
+```
+
+Mistakes and what you see:
+
+| You see | Fix |
+|---|---|
+| `list.chunk: chunks takes a size of 1 or more` | the size must be at least 1 |
+| `list.sort: cannot sort string and int together without a comparison function` | give a function: `list.sort(items, fn(a, b) { return a - b })`, or make the items one type |
+| `list.sort: sortBy takes a list or a sequence, got int` | the first argument is the list |
+| `text.count: the part to count must not be empty` | count a real piece of text |
+| `text.padLeft: the fill is one character that takes one column, got "ab"` | `fill` is a single character |
+| `text.title: the text must be a string, got int` | `text.title(str(n))` |
+
 ### Files and paths
 
 | Function | Description |
@@ -2777,6 +2870,53 @@ print("${text.replace("a.b.c", ".", "/")} ${text.upper("MiXed")} ${text.shellQuo
 | `path.abs(p)` | absolute and tidy, from the current directory; `.`, `..` and repeated slashes go, links are not followed, the path need not exist |
 | `path.expand(p)` | a leading `~` or `~user` replaced by a home directory; anything else unchanged |
 | `path.stat(p, {follow: true})` | map with `size`, `mode`, `perms` (`"0644"`), `uid`, `gid`, `owner`, `group`, `mtime`, `atime`, `ctime`, `type` and `links`; `null` when there is nothing there |
+
+#### Changing files: `file.mkdir`, `file.copy`, `file.move`, `file.remove`, `file.list`
+
+These five do the everyday jobs of `mkdir -p`, `cp`, `mv`, `rm` and `ls`, and
+they give you values: an error you can `catch`, and a list you can loop over,
+with no quoting to get wrong. They work on one file or one directory at a time.
+For a whole tree use the program (`cp -r`, `rm -r`).
+
+```dksh
+file.mkdir("demo/logs/2026")                  # makes demo, demo/logs and demo/logs/2026
+file.write("demo/a.txt", "hello\n")
+file.copy("demo/a.txt", "demo/b.txt")          # a second file with the same text
+file.copy("demo/a.txt", "demo/logs")           # into a directory: demo/logs/a.txt
+file.move("demo/b.txt", "demo/c.txt")          # a new name (a file at the new name is replaced)
+print("${file.list("demo")}\n")                 # ["a.txt", "c.txt", "logs"]
+print("${file.list("demo/logs")}\n")            # ["2026", "a.txt"]
+file.remove("demo/c.txt")
+print("${file.list("demo")}\n")                 # ["a.txt", "logs"]
+for (name in file.list("demo")) {
+	print("${name}: ${path.type(path.join("demo", name))}\n")
+}
+```
+
+The loop prints `a.txt: file` and then `logs: dir`.
+
+What to know:
+
+- `file.list` gives names, not paths, sorted, hidden ones included (`.git` is
+  there), without `.` and `..`. Join with `path.join(dir, name)`. `glob` is the
+  one that skips hidden names.
+- `file.mkdir` on a directory that is there does nothing, so it is safe to call
+  at the top of a script.
+- `file.copy` and `file.move` replace a file that is already at the new name,
+  without asking. Check with `exists` first when that would be a loss.
+- `file.remove` removes one file, one symbolic link (never what it points to)
+  or one empty directory.
+
+| You see | Because | Do |
+|---|---|---|
+| `file.copy: cannot copy a to b: No such file or directory` | `a` is missing, or the directory above `b` is | `file.mkdir(path.dir(b))` first, and check `exists(a)` |
+| `file.copy: demo is a directory; copy its files one by one` | it copies files, not trees | loop over `file.list`, or run `cp -r` |
+| `file.remove: cannot remove demo: Directory not empty` | only empty directories can go | remove what is inside first (or `rm -r`, on purpose) |
+| `file.mkdir: cannot make a.txt: File exists` | a file, not a directory, has that name | choose another name |
+| `file.list: cannot read x: Not a directory` | `x` is a file | `isDir(x)` first |
+
+All of these are error E0020 (an operating-system failure) and stop the script
+unless you `try` them; see [Errors](#errors).
 
 In an `if`, ask about the link first when it matters:
 
@@ -3012,6 +3152,36 @@ names and other people's text are safe to draw. `print` does not filter them.
 print("${math.hex(175)} ${math.oct(175)} ${math.bin(175)}\n")   # 0xaf 0o257 0b10101111
 print("${math.bin(-1, 8)} ${math.hex(-175)}\n")               # 0b11111111 -0xaf
 ```
+
+#### Whole-number helpers: `math.gcd`, `math.divmod`, `math.trunc`, `math.isNaN`
+
+- `math.gcd(a, b)` is the largest whole number that divides both: use it to
+  reduce a fraction or find a common step. It is never negative, and
+  `math.gcd(0, 5)` is `5`.
+- `math.divmod(a, b)` gives `[quotient, remainder]` in one call. Both round
+  toward zero, exactly like `/` and `%`, so `math.divmod(-7, 2)` is `[-3, -1]`,
+  not the `[-4, 1]` that Python gives. Both arguments are whole numbers.
+- `math.trunc(x)` drops the fraction and gives an `int`: `-2.7` becomes `-2`
+  (`math.floor` would give `-3`).
+- `math.isNaN(x)` says whether a float is "not a number". Ask it this way:
+  `x == x` cannot tell you, because NaN is equal to nothing, itself included.
+  Most arithmetic here is an error before it makes a NaN (`math.sqrt(-1)`), so
+  you meet one mostly from `float("nan")` or from data you read.
+
+```dksh
+print("${math.gcd(12, 18)} ${math.gcd(-4, 6)}\n")                # 6 2
+var qr = math.divmod(125, 60)
+print("${qr[0]} minutes, ${qr[1]} seconds left\n")               # 2 minutes, 5 seconds left
+print("${math.divmod(-7, 2)} ${math.trunc(-2.7)} ${math.floor(-2.7)}\n")   # [-3, -1] -2 -3
+print("${math.isNaN(float("nan"))} ${math.isNaN(1.5)}\n")        # true false
+```
+
+| You see | Because |
+|---|---|
+| `math.gcd: needs whole numbers, got float` | `gcd` and `divmod` take ints; use `math.trunc` or `int` first |
+| `division by zero` (E0016) | `math.divmod(n, 0)`, as for `/` |
+| `math.trunc() needs a number, got string` | the same for `math.isNaN`; use `float(text)` first |
+| `math.trunc: cannot make an int of 1000000000000000000000000000000` | too large for 64 bits |
 
 ### Dates and times
 
