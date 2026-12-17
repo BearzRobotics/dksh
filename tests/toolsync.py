@@ -172,6 +172,17 @@ for op in ("|>", "=>", "..", "orelse"):
 check("the Vim word lists are generated from the compiler's (python3 editors/vim/gen.py)",
       subprocess.run([sys.executable, os.path.join(ROOT, "editors/vim/gen.py"), "--check"]).returncode == 0)
 
+# ------------------------------------------------------------ the prompt's own colors, and the Pygments lexer
+repl = read("src/repl.zig")
+prompt_kw = re.findall(r'"(\w+)"', re.search(r"const keyword_list = \[_\]\[\]const u8\{(.*?)\};", repl, re.S).group(1))
+for w in KEYWORDS:
+    check(f"the prompt (src/repl.zig keyword_list) colors the keyword {w}", w in prompt_kw)
+check("the Pygments word lists are generated from the compiler's (python3 editors/pygments/gen.py)",
+      subprocess.run([sys.executable, os.path.join(ROOT, "editors/pygments/gen.py"), "--check"]).returncode == 0)
+lexer_src = read("editors/pygments/dksh_lexer.py")
+for w in SPECIAL + LITERALS:
+    check(f"the Pygments lexer knows the word {w}", has(lexer_src, w))
+
 # ------------------------------------------------------------ Microsoft Edit
 lsh = read("editors/msedit/dksh.lsh")
 for w in KEYWORDS + SPECIAL + LITERALS:

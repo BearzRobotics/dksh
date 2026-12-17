@@ -189,12 +189,16 @@ A change that gives dksh a second way to do something has to pass these:
    `docs/man/dksh.1` and `docs/manpages/`, the help text), the **highlighting**
    (Vim in `editors/vim`, Microsoft Edit in `editors/msedit` followed by
    `make-patch.sh`, tree-sitter in `editors/tree-sitter-dksh` followed by
-   `python3 gen.py`) and the **language server** (`src/lsp.zig`; most of it is
+   `python3 gen.py`, Pygments in `editors/pygments` followed by
+   `python3 gen.py`; the prompt's own colors in `src/repl.zig` keep their
+   keyword list by hand) and the **language server** (`src/lsp.zig`; most of it is
    read from `src/helpdata.zig` and `src/parser.zig`, so listing the thing there
    covers it). `tests/toolsync.py` reads the compiler's own lists and fails
    `zig build test spec` when one of them lags, so this step cannot be
    forgotten; `tests/treesitter.py` checks the grammar when `tree-sitter` and
-   `nvim` are installed.
+   `nvim` are installed, and `tests/pygments_lexer.py` checks the Pygments lexer
+   (every word gets its token, every script and document block lexes without an
+   Error token) when Pygments 2.19 or later is installed.
 7. **Do the manual pages and the help read well?** A new builtin goes into
    `dksh(1)` (roff and Markdown, with its options), a new environment variable
    into `src/envvars.zig` (the one list: `help environment` and the pages are

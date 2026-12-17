@@ -5,7 +5,8 @@ and output), built into the shell. For Vim and Neovim there are
 [syntax, indent and filetype files](vim/README.md); for VS Code and its open source
 clones (VSCodium, Cursor, Theia) [an extension](vscode/README.md); for Neovim's tree-sitter
 (and Helix and others) a [tree-sitter grammar with queries](tree-sitter-dksh/README.md);
-for Microsoft Edit, which has no such client, [syntax highlighting](msedit/README.md).
+for Microsoft Edit, which has no such client, [syntax highlighting](msedit/README.md); for
+documentation tools and static sites that colour code with Pygments, [a lexer](pygments/README.md).
 
 ## Debugging from an editor
 

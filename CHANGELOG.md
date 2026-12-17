@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A Pygments lexer for dksh, `editors/pygments/dksh_lexer.py` (installed to `share/dksh/syntax/`), for documentation tools and static sites that colour code with Pygments 2.19 or later: `pygmentize -l dksh_lexer.py:DkshLexer -x`. Its word lists are written by `editors/pygments/gen.py` from `src/helpdata.zig` and `src/parser.zig`. `tests/pygments_lexer.py` (in `zig build spec`) fails when a list is stale, when a keyword, command, function, library function, stage, field or method does not get its token type, or when any `.dksh` script of the repository or dksh block of the documents gives an Error token; `tests/toolsync.py` also checks the lists and that the prompt's keyword list (`src/repl.zig`) has every keyword of the compiler.
+
 ## 0.16.0-alpha.1 (2026-12-15)
 
 - VS Code extension, from an audit: the setting is now `dksh.trace.server` (the one the language client reads; `dksh.server.trace` did nothing and is gone); `${ }` and `$( )` nest braces and parentheses in the grammar; the names in `fn`, `class`, `struct`, `enum` and `extends` declarations, method calls after a dot, `self` and `super`, `int`/`float`/`string`/`bool` types and `2>&1`, `2>`, `&>` and `<<<` are scoped; F5 with no `launch.json` runs in the file's folder (an explicit `cwd` wins); categories, keywords, `.vscodeignore`, a committed `package-lock.json` and the unused dynamic-configuration activation event removed; the README lists every setting, command, snippet, debugger option, limit and troubleshooting step; `docs/PACKAGING.md` says how to set the extension version at a release (alphas need a plain `x.y.z` and `--pre-release`). `tests/vscode_grammar.py` checks the scopes.

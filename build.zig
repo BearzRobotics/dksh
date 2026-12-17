@@ -128,6 +128,8 @@ pub fn build(b: *std.Build) void {
     for ([_][]const u8{ "syntax", "ftdetect", "ftplugin", "indent" }) |dir| {
         b.installFile(b.fmt("editors/vim/{s}/dksh.vim", .{dir}), b.fmt("share/vim/vimfiles/{s}/dksh.vim", .{dir}));
     }
+    // The Pygments lexer, for documentation tools that colour code (pygmentize -l dksh_lexer.py:DkshLexer -x).
+    b.installFile("editors/pygments/dksh_lexer.py", "share/dksh/syntax/dksh_lexer.py");
     b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
     b.installDirectory(.{ .source_dir = b.path("examples/doom"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/doom" });
     b.installDirectory(.{ .source_dir = b.path("examples/pacman"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/pacman" });
@@ -318,6 +320,9 @@ pub fn build(b: *std.Build) void {
     // The tree-sitter grammar, generated, tested and run in Neovim (skipped where those are missing).
     const treesitter_tests = b.addSystemCommand(&.{"tests/treesitter.py"});
     treesitter_tests.has_side_effects = true;
+    // The Pygments lexer, against the compiler's lists and every script and document block (skipped without Pygments 2.19).
+    const pygments_tests = b.addSystemCommand(&.{"tests/pygments_lexer.py"});
+    pygments_tests.has_side_effects = true;
     // Nothing dksh ships may need what Ghostty lacks.
     const ghostty_tests = b.addSystemCommand(&.{"tests/ghostty.py"});
     ghostty_tests.has_side_effects = true;
@@ -363,6 +368,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&doc_tests.step);
     spec_step.dependOn(&toolsync_tests.step);
     spec_step.dependOn(&treesitter_tests.step);
+    spec_step.dependOn(&pygments_tests.step);
     const cli = b.addSystemCommand(&.{"tests/cli_options.sh"});
     cli.addArtifactArg(exe);
     cli.step.dependOn(b.getInstallStep());
