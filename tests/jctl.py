@@ -3,6 +3,8 @@
 status 0 in both spellings, 78 columns at most, says every option; a bad use says why on standard error with status 2
 and prints nothing on standard output. Usage: jctl.py [path of dksh]"""
 import os, re, subprocess, sys
+if sys.platform != "linux":
+    print("skip: the journal module is Linux's (systemd) and is not installed elsewhere"); sys.exit(0)
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
 MOD = os.path.join(root, "modules/journal/jctl")

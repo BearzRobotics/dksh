@@ -22,18 +22,21 @@ f()' 2>&1 >/dev/null)"
 check "-x shows control characters as escapes" "+ -c:2: echo 'a\x1bb\nc'" "$("$d" -x -c 'var f = "a\u{1b}b\nc"
 echo $f' 2>&1 >/dev/null)"
 check "no color when stderr is not a terminal" "0" "$("$d" -c 'error("x")' 2>&1 | grep -c $'\e')"
-"$d" -c 'bash -c "exit 42"' >/dev/null 2>&1; check "uncaught failure keeps the command's status" "42" "$?"
-"$d" -c 'var x = $(bash -c "exit 5")' >/dev/null 2>&1; check "failed \$() keeps the command's status" "5" "$?"
-check "failed \$() names the expanded command" "error: command failed with status 2: ls /nonexistent-x" "$("$d" -c 'var d = "/nonexistent-x"
+"$d" -c 'sh -c "exit 42"' >/dev/null 2>&1; check "uncaught failure keeps the command's status" "42" "$?"
+"$d" -c 'var x = $(sh -c "exit 5")' >/dev/null 2>&1; check "failed \$() keeps the command's status" "5" "$?"
+ls /nonexistent-x >/dev/null 2>&1; lsst=$?  # 2 from GNU ls, 1 from BSD ls
+check "failed \$() names the expanded command" "error: command failed with status $lsst: ls /nonexistent-x" "$("$d" -c 'var d = "/nonexistent-x"
 var o = $(ls $d)' 2>&1 | grep '^error')"
 check "+e continues after failure" "survived" "$("$d" +e -c 'false
 echo survived')"
 "$d" -e -c 'false' >/dev/null 2>&1; check "-e stops on failure (status)" "1" "$?"
 # The debugger needs a terminal; setsid takes it away. (tests/interactive has the rest.)
 "$d" --debug >/dev/null 2>&1; check "--debug needs a script (status)" "2" "$?"
+if command -v setsid >/dev/null; then
 check "--debug without a terminal" "dksh: --debug needs a terminal, or --ex COMMAND to give it commands (--ex 'b main' --ex c)" "$(setsid -w "$d" --debug -c 'print(1)' 2>&1 </dev/null)"
 check "debug.breakpoint() without a terminal does nothing" "went on" "$(setsid -w "$d" -c 'debug.breakpoint()
 print("went on")' 2>&1 </dev/null)"
+else echo "skip the two checks without a terminal: no setsid"; fi
 check "a script's own --debug reaches it" "true" "$("$d" -c 'print(cli.parse({}).debug)' --debug)"
 "$d" -n -c 'x = 1' >/dev/null 2>&1; check "-n reports errors (status)" "2" "$?"
 check "-n runs nothing" "" "$("$d" -n -c 'echo ran')"
@@ -63,18 +66,22 @@ check "-i reads commands from a pipe" "piped" "$(printf 'echo piped\nexit\n' | "
 "$d" /nonexistent.dksh >/dev/null 2>&1; check "missing script (status)" "127" "$?"
 # Shebang handling: a script naming another interpreter belongs to that interpreter.
 tmp="$(mktemp -d)"
+if [ -x /usr/bin/bash ]; then
 printf '#!/usr/bin/bash\narr=(1 2 3)\necho "bash ${#arr[@]} $1"\n' > "$tmp/b.sh"
 check "bash shebang runs under bash" "bash 3 x" "$("$d" "$tmp/b.sh" x)"
+else echo "skip bash shebang: no /usr/bin/bash"; fi
+if command -v bash >/dev/null; then
 printf '#!/usr/bin/env bash\nexit 7\n' > "$tmp/e.sh"
 "$d" "$tmp/e.sh"; check "env bash shebang passes the exit status" "7" "$?"
+else echo "skip env bash shebang: no bash"; fi
 chmod +x "$tmp/b.sh"
-check "executable bash script runs as a command" "bash 3 y" "$("$d" -c "$tmp/b.sh y")"
+[ -x /usr/bin/bash ] && check "executable bash script runs as a command" "bash 3 y" "$("$d" -c "$tmp/b.sh y")"
 # A text file with no usable #! line is run by dksh itself, as sh and bash do; a binary one is not.
 printf 'print("plain", args)\n' > "$tmp/n.dksh"; chmod +x "$tmp/n.dksh"
 check "an executable text file with no #! runs as a dksh script" 'plain ["x y"]' "$("$d" -c "$tmp/n.dksh 'x y'")"
 printf '\n#!/usr/bin/env dksh\nprint("late")\n' > "$tmp/l.dksh"; chmod +x "$tmp/l.dksh"
 check "a blank line before the #! line still runs under dksh" "late" "$("$d" -c "$tmp/l.dksh")"
-head -c 64 "$d" > "$tmp/bin.dksh"; chmod +x "$tmp/bin.dksh"; "$d" -c "$tmp/bin.dksh" >/dev/null 2>&1; check "an executable binary file is not run as a script (status)" "126" "$?"
+dd if="$d" of="$tmp/bin.dksh" bs=64 count=1 2>/dev/null; chmod +x "$tmp/bin.dksh"; "$d" -c "$tmp/bin.dksh" >/dev/null 2>&1; check "an executable binary file is not run as a script (status)" "126" "$?"
 printf '#!/usr/bin/env dksh\nprint("dksh", args)\n' > "$tmp/d.dksh"
 check "env dksh shebang stays dksh" 'dksh ["z"]' "$(PATH="$(dirname "$d"):$PATH" "$d" "$tmp/d.dksh" z)"
 "$d" -n "$tmp/b.sh" >/dev/null 2>&1; check "-n refuses to check a bash script (status)" "2" "$?"
@@ -84,7 +91,9 @@ lh="$tmp/home"; mkdir -p "$lh/.config/dksh"
 printf 'env.FROM_PROFILE = "yes"\n' > "$lh/.config/dksh/profile.dksh"
 lenv() { HOME="$lh" XDG_CONFIG_HOME="$lh/.config" "$@"; }
 check "-l -c reads profile.dksh" "yes" "$(lenv "$d" -l -c 'print(env.FROM_PROFILE)')"
+if command -v bash >/dev/null; then
 check "argv[0] starting with - is a login shell" "yes" "$(lenv bash -c "exec -a -dksh '$d' -c 'print(env.FROM_PROFILE)'")"
+else echo "skip argv[0] login shell: needs bash exec -a"; fi
 check "-l runs a script after the profile" "yes" "$(printf 'print(env.FROM_PROFILE)\n' > "$tmp/ls.dksh"; lenv "$d" -l "$tmp/ls.dksh")"
 check "plain -c does not read the profile" "null" "$(lenv "$d" -c 'print(env.FROM_PROFILE)')"
 check "-l -n does not execute the profile" "" "$(printf 'echo PROFILE-RAN\n' > "$lh/.config/dksh/profile.dksh"; lenv "$d" -l -n -c 'print(1)')"

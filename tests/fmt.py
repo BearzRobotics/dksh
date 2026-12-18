@@ -128,7 +128,7 @@ try:
     # error line numbers move when lines are joined or split: only compare what formatting cannot change
     changed = sum(1 for f in todo if open(f).read() != open(os.path.join(ROOT, "tests/spec", os.path.basename(f))).read())
     env = dict(os.environ, SPEC_DIR=spec)
-    r = subprocess.run(["bash", os.path.join(ROOT, "tests/run_spec.sh"), DKSH], capture_output=True, text=True, env=env, timeout=1200)
+    r = subprocess.run([shutil.which("bash") or "sh", os.path.join(ROOT, "tests/run_spec.sh"), DKSH], capture_output=True, text=True, env=env, timeout=1200)
     tail = r.stdout.strip().split("\n")[-1] if r.stdout.strip() else ""
     # Layout changes line numbers in a few expected messages; those, and only those, may differ.
     fails = [l for l in r.stdout.split("\n") if l.startswith("FAIL")]

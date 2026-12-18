@@ -37,7 +37,8 @@ fn systemd() {
 	return out
 }
 
-fn rcctl() {
+# Not named `rcctl`: a function hides the program of its name.
+fn openbsd() {
 	var all = lines(capture(rcctl ls all).out)
 	var on = lines(capture(rcctl ls on).out)
 	var started = lines(capture(rcctl ls started).out)
@@ -78,7 +79,7 @@ fn serviceList() {
 		if (sys.which("systemctl") == null) { return error("no service manager known: systemctl is not installed") }
 		return systemd()
 	}
-	if (os == "openbsd") { return rcctl() }
+	if (os == "openbsd") { return openbsd() }
 	if (os == "freebsd" || os == "dragonfly") { return freebsd() }
 	if (os == "netbsd") { return netbsd() }
 	if (os == "macos") { return macos() }

@@ -24,13 +24,16 @@ DKSH = os.path.abspath(args[0]) if args else os.path.join(ROOT, "zig-out/bin/dks
 
 # scripts whose output depends on timing, the process, or a stopped program
 SKIP = {
-    "jobs_unknown", "init_reap", "signals", "trap", "timeout", "retry", "sleep", "wait", "bg", "jobs",
+    "jobs_unknown", "kill_jobs", "init_reap", "signals", "trap", "timeout", "retry", "sleep", "wait", "bg", "jobs",
 }
 SKIP_PREFIX = ("err_",)  # they end in an error on purpose: the status is compared, but not the text of stderr
 
 
 def limits():
-    resource.setrlimit(getattr(resource, "RLIMIT_AS", None) or resource.RLIMIT_DATA, (2 << 30, 2 << 30))
+    which = getattr(resource, "RLIMIT_AS", None) or resource.RLIMIT_DATA
+    hard = resource.getrlimit(which)[1]  # OpenBSD's hard limit can be below 2 GB
+    most = 2 << 30 if hard == resource.RLIM_INFINITY else min(2 << 30, hard)
+    resource.setrlimit(which, (most, hard))
 
 
 def run(cmd, cwd):

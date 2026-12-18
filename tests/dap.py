@@ -403,7 +403,7 @@ r = c.call("launch", {"program": "/no/such/script.dksh"})
 check("launch of a missing file says which", r["success"] is False and "/no/such/script.dksh" in r["message"], r)
 r = c.call("launch", {"program": "/tmp", "cwd": "/no/such/dir"})
 check("launch with a bad cwd says which", r["success"] is False and "/no/such/dir" in r["message"], r)
-r = c.call("launch", {"program": "/etc/hostname", "args": [1]})
+r = c.call("launch", {"program": "/etc/hosts", "args": [1]})
 check("launch args must be strings", r["success"] is False and "args" in r["message"], r)
 r = c.call("frobnicate", {})
 check("an unknown request is refused by name", r["success"] is False and "frobnicate" in r["message"], r)
@@ -672,6 +672,12 @@ c2.close()
 # ---- the end: a script blocked in a program or a sleep must still be answered, and nothing is left behind
 def proc_table():
     table = {}
+    if not os.path.exists("/proc/self/stat"):  # the BSDs: no Linux /proc
+        out = subprocess.run(["ps", "-axo", "pid=", "-o", "ppid=", "-o", "stat="], capture_output=True, text=True, check=True).stdout
+        for line in out.splitlines():
+            pid, ppid, state = line.split()[:3]
+            table[int(pid)] = (state[0], int(ppid))
+        return table
     for name in os.listdir("/proc"):
         if not name.isdigit():
             continue
