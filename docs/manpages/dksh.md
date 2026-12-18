@@ -200,6 +200,10 @@ the `args` list.
   terminal; `--no-color`, a non-empty `NO_COLOR`, `TERM=dumb` and a pipe turn
   that off.
 
+--welcome
+: Print the welcome a new user gets: how `|>` and `|` work together, and how
+  to turn a program's records off and on.
+
 -v, --version
 : Print the version.
 

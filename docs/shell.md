@@ -137,6 +137,7 @@ If something does not work, see [Troubleshooting](#troubleshooting).
 | `--dump-on-error=FILE` | when an error ends the script, write the error, the calls and their variables to `FILE` (see [Crash dumps](#crash-dumps)) |
 | `--postmortem FILE` | look at a crash dump with the debugger's commands; nothing runs |
 | `--explain CODE` | explain an error code such as `E0001` |
+| `--welcome` | print the welcome a new user gets: `\|>` and `\|`, and records on or off |
 | `--lsp` | serve editors (see [Editors](#editors)) |
 | `fmt [--indent=N] [--check \| --diff] FILE...` | not an option but a command of `dksh`: format scripts (see [Formatting](#formatting-scripts)) |
 | `--flowchart[=svg]` | draw the control flow instead of running (see [Flowcharts](#flowcharts)); `--function=NAME` for one function; with `svg`, `--ratio=W:H`, `--columns=N` and `--calls=on\|off\|numbers` |

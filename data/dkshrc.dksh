@@ -83,6 +83,7 @@ fn welcome() {
 	if (exists("${state}/welcomed") || exists("${state}/history") || exists("${config}/dksh/config.toml")) { return null }
 	# Only when it can be remembered, so that it is not said every time.
 	if (status(mkdir -p $state 2> /dev/null) != 0 || status(touch "${state}/welcomed" 2> /dev/null) != 0) { return null }
-	print("Welcome to dksh. `help` explains the shell; `dksh config tui` changes its settings.\n")
+	const dksh = sys.exe()
+	command $dksh --welcome
 }
 welcome()

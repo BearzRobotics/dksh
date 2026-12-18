@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0-alpha.3 (2026-12-18)
+
+- The welcome a new user gets now shows `|>` with `|`, which programs give records, and how to turn that off and on; `dksh --welcome` prints it again.
+
 ## 0.16.0-alpha.2 (2026-12-18)
 
 - `tools/mcp/server.dksh`: an MCP server, written in dksh, that gives a language model a `dksh` tool which runs a script and returns its output, errors and exit status. The tool's description teaches the differences from bash. See `tools/mcp/README.md`; `tools/mcp/test.py` runs in `zig build spec`.

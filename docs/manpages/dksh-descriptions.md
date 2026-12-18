@@ -243,4 +243,4 @@ Source code: https://github.com/BearzRobotics/dksh
 
 # VERSION
 
-This manual describes dksh 0.16.0-alpha.2 and description format version 1.
+This manual describes dksh 0.16.0-alpha.3 and description format version 1.

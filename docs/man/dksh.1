@@ -1,4 +1,4 @@
-.TH DKSH 1 "2026-12-18" "dksh 0.16.0-alpha.2" "User Commands"
+.TH DKSH 1 "2026-12-18" "dksh 0.16.0-alpha.3" "User Commands"
 .SH NAME
 dksh \- a Unix shell with a C\-style scripting language
 .SH SYNOPSIS
@@ -106,6 +106,9 @@ Look at a crash dump with the debugger's commands. Nothing runs. See DEBUGGER.
 .TP
 \fB\-\-explain\fR \fIcode\fR [\fB\-\-no\-color\fR]
 Explain an error code such as E0001: the cause, a failing example and the fixed one. The code in it is colored like the prompt when the output is a terminal; \-\-no\-color, a non-empty NO_COLOR, TERM=dumb and a pipe turn that off. See ERRORS.
+.TP
+\fB\-\-welcome\fR
+Print the welcome a new user gets: how |> and | work together, and how to turn a program's records off and on.
 .TP
 \fB\-v, \-\-version\fR
 Print the version.

@@ -51,8 +51,42 @@ const usage =
     \\  --ratio=W:H   with --flowchart=svg, fit the picture to a shape: 16:9, 4:3, 1:1, slide, paper
     \\  --columns=N   with --flowchart=svg, put the functions in N columns
     \\  --calls=on|off|numbers  with --flowchart=svg or edges, draw the calls between functions (on)
+    \\  --welcome     print the welcome a new user gets, and exit
     \\  -v, --version print the version and exit
     \\  -h, --help    print this help and exit
+    \\
+;
+
+/// What a new user is told (`dkshrc.dksh` calls `--welcome`).
+const welcome =
+    \\Welcome to dksh. `help` explains the shell; `dksh config tui` changes its settings.
+    \\
+    \\`|` passes bytes between programs, as in any Unix shell. `|>` passes records:
+    \\
+    \\    lsblk |> where(.type == "disk") |> get(.name)
+    \\    ip link |> get(.ifname) |> command sort | head -n 2
+    \\
+    \\A program after `|>` is given the values, one a line; after it `|` is an
+    \\ordinary pipe again. (`command` picks the program sort, not the stage sort.)
+    \\
+    \\A program gives records only when it has a description file and can write JSON
+    \\(`--json` or the like); `--json-in` lets it take records. Any other program
+    \\gives `|>` its lines of text:
+    \\
+    \\    ls /etc | grep conf |> lines |> first(3)
+    \\
+    \\A program with records may show a table at the prompt:
+    \\
+    \\    command lsblk                 its own text, this once
+    \\    dksh config set tables off    its own text, always (`on`: tables again)
+    \\
+    \\To turn records off or on for one program NAME, write
+    \\~/.local/share/structured/NAME.json:
+    \\
+    \\    off:  {"version": 1, "command": "NAME"}
+    \\    on:   {"version": 1, "command": "NAME", "json_args": ["--json"]}
+    \\
+    \\`help descriptions` explains the file. `dksh --welcome` shows this again.
     \\
 ;
 
@@ -156,6 +190,9 @@ pub fn main(init: std.process.Init.Minimal) u8 {
             options_done = true;
         } else if (!options_done and std.mem.eql(u8, a, "--help")) {
             sys.write(1, usage);
+            return 0;
+        } else if (!options_done and std.mem.eql(u8, a, "--welcome")) {
+            sys.write(1, welcome);
             return 0;
         } else if (!options_done and std.mem.eql(u8, a, "--explain")) {
             var code: []const u8 = "";
