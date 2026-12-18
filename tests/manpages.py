@@ -19,6 +19,7 @@ warnings from groff or mandoc where one of them is installed.
 """
 import glob
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -171,11 +172,18 @@ check("dksh(1) points at dksh-modules(7)", "dksh-modules" in pages["dksh(1) mark
 # The roff pages in docs/man are made from the Markdown ones (tools/mkroff.dksh).
 check("the roff manual pages are made from the Markdown ones (dksh tools/mkroff.dksh)",
       subprocess.run([dksh, os.path.join(ROOT, "tools/mkroff.dksh"), "--check"]).returncode == 0, None)
-if shutil.which("groff"):
+GROFF = shutil.which("groff")
+if GROFF and platform.system() == "NetBSD":
+    # NetBSD's man renders with mandoc (checked below); its old tbl rejects the tables' format line.
+    print("skip the groff checks: NetBSD's groff is too old for the tables")
+    GROFF = None
+if GROFF:
+    # -k reads UTF-8 input; NetBSD's old groff has no such option (the pages are ASCII: esc() in mkroff.dksh).
+    utf8 = ["-k"] if subprocess.run(["groff", "-k", "-z"], input="", capture_output=True, text=True).returncode == 0 else []
     for name in sorted(os.listdir(os.path.join(ROOT, "docs/man"))):
-        r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", "-t", "-k", os.path.join(ROOT, "docs/man", name)], capture_output=True, text=True)
+        r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", "-t", *utf8, os.path.join(ROOT, "docs/man", name)], capture_output=True, text=True)
         check("groff has no warnings for docs/man/" + name, r.stderr.strip() == "", r.stderr)
-if shutil.which("groff"):
+if GROFF:
     r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/man/dksh.1")], capture_output=True, text=True)
     check("groff has no warnings for docs/man/dksh.1", r.stderr.strip() == "", r.stderr)
 if shutil.which("mandoc"):

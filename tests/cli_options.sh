@@ -84,7 +84,7 @@ check "a blank line before the #! line still runs under dksh" "late" "$("$d" -c 
 dd if="$d" of="$tmp/bin.dksh" bs=64 count=1 2>/dev/null; chmod +x "$tmp/bin.dksh"; "$d" -c "$tmp/bin.dksh" >/dev/null 2>&1; check "an executable binary file is not run as a script (status)" "126" "$?"
 printf '#!/usr/bin/env dksh\nprint("dksh", args)\n' > "$tmp/d.dksh"
 check "env dksh shebang stays dksh" 'dksh ["z"]' "$(PATH="$(dirname "$d"):$PATH" "$d" "$tmp/d.dksh" z)"
-"$d" -n "$tmp/b.sh" >/dev/null 2>&1; check "-n refuses to check a bash script (status)" "2" "$?"
+[ -f "$tmp/b.sh" ] && { "$d" -n "$tmp/b.sh" >/dev/null 2>&1; check "-n refuses to check a bash script (status)" "2" "$?"; }
 printf '#!/no/such/interp\n' > "$tmp/m.sh"; "$d" "$tmp/m.sh" >/dev/null 2>&1; check "missing interpreter (status)" "127" "$?"
 # Login shell: the profile is read in every mode, but not for plain -c or checks.
 lh="$tmp/home"; mkdir -p "$lh/.config/dksh"
@@ -99,9 +99,10 @@ check "plain -c does not read the profile" "null" "$(lenv "$d" -c 'print(env.FRO
 check "-l -n does not execute the profile" "" "$(printf 'echo PROFILE-RAN\n' > "$lh/.config/dksh/profile.dksh"; lenv "$d" -l -n -c 'print(1)')"
 # The shipped profile completes PATH: what the login gave stays first; the standard directories are added.
 prof="$(dirname "$0")/../data/profile.dksh"
-check "profile.dksh sets the standard PATH when there is none" "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$(env -i "$d" -c "source $prof
+pkg=""; [ "$(uname -s)" = NetBSD ] && pkg=":/usr/pkg/sbin:/usr/pkg/bin"
+check "profile.dksh sets the standard PATH when there is none" "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin$pkg" "$(env -i "$d" -c "source $prof
 print(env.PATH)")"
-check "profile.dksh adds the missing directories after the login's own" "/opt/x:/usr/bin:/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin" "$(env -i PATH=/opt/x:/usr/bin::/bin "$d" -c "source $prof
+check "profile.dksh adds the missing directories after the login's own" "/opt/x:/usr/bin:/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin$pkg" "$(env -i PATH=/opt/x:/usr/bin::/bin "$d" -c "source $prof
 print(env.PATH)")"
 check "ulimit sets and shows a soft limit" "256" "$("$d" -c 'ulimit -Sn 256
 ulimit -Sn')"

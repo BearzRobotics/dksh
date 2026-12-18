@@ -32,9 +32,9 @@ if platform.system() in ("FreeBSD", "Darwin"):
     ELSEWHERE["E0119"] = "the system has a `read` program, so `read` runs it"
 
 
-def same(got, want):
-    # BSD wc pads its numbers with blanks.
-    if not LINUX:
+def same(name, got, want):
+    # The example of `echo` counts with wc, and BSD wc pads its numbers with blanks.
+    if name == "echo" and not LINUX:
         got = re.sub(r"(?m)^ +", "", got)
     return got == want
 
@@ -79,7 +79,7 @@ for e in entries:
             print(f"FAIL {e['kind']} {e['name']}: timed out")
             failed += 1
             continue
-        wrong = r.returncode != 0 or (e["output"] is not None and not same(r.stdout, e["output"]))
+        wrong = r.returncode != 0 or (e["output"] is not None and not same(e["name"], r.stdout, e["output"]))
         if wrong:
             failed += 1
             print(f"FAIL {e['kind']} {e['name']}: status {r.returncode}")
