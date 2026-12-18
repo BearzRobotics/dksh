@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")"
 add() { # source, path in the editor tree
-    lines=$(wc -l < "$1")
+    lines=$(($(wc -l < "$1")))  # BSD wc pads the number with blanks
     printf 'diff --git a/%s b/%s\nnew file mode 100644\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1,%d @@\n' "$2" "$2" "$2" "$lines"
     sed 's/^/+/' "$1"
 }

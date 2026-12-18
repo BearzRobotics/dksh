@@ -9,6 +9,7 @@ class Session:
             # nothing in the program under test, however the suite was started.
             signal.signal(signal.SIGINT, signal.SIG_DFL)
             signal.signal(signal.SIGQUIT, signal.SIG_DFL)
+            signal.signal(signal.SIGHUP, signal.SIG_DFL)  # the same when the tests run under nohup
             if cwd:
                 os.chdir(cwd)
             e = dict(os.environ)
