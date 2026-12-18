@@ -37,6 +37,7 @@ documents, in the order most people need them.
 | [../SPEC.md](../SPEC.md) | the design and the reasons for it |
 | [../examples/](../examples/README.md) | small runnable scripts |
 | [../editors/](../editors/README.md) | the language server and editor setup |
+| [../tools/mcp/](../tools/mcp/README.md) | the MCP server: a `dksh` tool for language models |
 
 ## Design notes
 

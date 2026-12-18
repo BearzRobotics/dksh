@@ -232,9 +232,10 @@ no-op. `migrate` (see `help migrate`) prints such lines from your bash files.
 
 `zig build` also writes starter versions of the two user files to
 `etc/skel/.config/dksh/`. Installed in `/etc/skel`, they are copied into the home
-of every account made afterwards (`useradd -m`, `adduser`). Everything in them
-is commented out, so the system's settings apply until the user changes one. An
-existing account can copy them from `/etc/skel/.config/dksh/`.
+of every account made afterwards (`useradd -m`, `adduser`). One line is in use:
+`profile.dksh` puts `~/.local/bin` first on `PATH`, once. The rest is commented
+out, so the system's settings apply until the user changes one. An existing
+account can copy the files from `/etc/skel/.config/dksh/`.
 
 ### Settings: dksh config
 

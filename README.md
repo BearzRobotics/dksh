@@ -144,6 +144,7 @@ b.installArtifact(dksh.artifact("dksh"));
   filetype files, a tree-sitter grammar for Neovim, an extension for VS Code and its
   open source clones, a Debug Adapter Protocol server, and highlighting for
   Microsoft Edit; see [editors](editors/README.md).
+- An MCP server, written in dksh, that gives a language model a `dksh` tool; see [tools/mcp](tools/mcp/README.md).
 
 ## Test
 
