@@ -373,6 +373,11 @@ pub fn build(b: *std.Build) void {
     cli.addArtifactArg(exe);
     cli.step.dependOn(b.getInstallStep());
     b.step("cli", "Run the command-line option tests").dependOn(&cli.step);
+    // The MCP server that lets a language model run dksh (tools/mcp).
+    const mcp_tests = b.addSystemCommand(&.{"tools/mcp/test.py"});
+    mcp_tests.addArtifactArg(exe);
+    mcp_tests.has_side_effects = true;
+    spec_step.dependOn(&mcp_tests.step);
     // dksh as process 1, in a PID namespace: orphans are collected, statuses are not stolen.
     const init_tests = b.addSystemCommand(&.{"tests/init_reap.sh"});
     init_tests.addArtifactArg(exe);

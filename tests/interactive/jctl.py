@@ -52,8 +52,9 @@ try:
             s.read(0.1)
         return None
 
-    # color: an error is red on a terminal, plain with NO_COLOR
-    s = Session([DKSH, driver, "--since", "-5m", "-g", "^%s$" % mark], env=env, cols=120)
+    # color: an error is red on a terminal, plain with NO_COLOR. Session adds to the inherited environment, and
+    # `zig build` sets NO_COLOR for its steps when its output is not a terminal, so it is emptied here.
+    s = Session([DKSH, driver, "--since", "-5m", "-g", "^%s$" % mark], env=dict(env, NO_COLOR=""), cols=120)
     got = s.expect(mark, 20)
     raw = s.buf.decode(errors="replace")
     code = finish(s)

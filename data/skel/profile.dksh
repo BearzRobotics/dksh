@@ -1,10 +1,16 @@
 # Your login startup file. dksh reads /etc/dksh/profile.dksh first, then this
-# one, so a setting here wins. Remove the "# " before a line to use it.
+# one, so a setting here wins. Remove the "# " before a line to use it; the
+# PATH line for ~/.local/bin is already in use.
 # See `help environment` and man dksh-config.
 
 # --- Where programs are found ----------------------------------------------
-# Your own directories first:
-# env.PATH = "${env.HOME}/.local/bin:${env.HOME}/bin:${env.PATH}"
+# Your own programs first: ~/.local/bin, where pip, pipx and many installers
+# put them. It is added once, also when the folder is made later.
+if (!("${env.HOME}/.local/bin" in text.split(env.PATH orelse "", ":"))) {
+	env.PATH = "${env.HOME}/.local/bin:${env.PATH orelse "/usr/local/bin:/usr/bin:/bin"}"
+}
+# Another directory of yours:
+# env.PATH = "${env.HOME}/bin:${env.PATH}"
 
 # --- Defaults for every program you start ----------------------------------
 # env.EDITOR = "vi"

@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# An MCP server that gives a language model one tool, `dksh`, which runs a
+# script. One JSON-RPC message per line on stdin, one reply per line on stdout.
+# See README.md in this directory.
+
+const exe = sys.exe()
+# The most characters of each of stdout and stderr that go back to the model.
+const outputLimit = 30000
+const defaultTimeout = 120
+const maxTimeout = 600
+const protocols = ["2024-11-05", "2025-03-26", "2025-06-18"]
+
+# The model has probably never seen dksh, so the description teaches it. Some
+# clients cut a description off at 2048 bytes: stay below that.
+const description = text.join([
+	'Run a script in dksh, a Unix shell with a C-like language. It is NOT bash or POSIX sh.',
+	'Each call is a new shell: variables, env and cd do not carry over.',
+	'',
+	'Like a shell: cmd args, pipes |, redirects > >> 2> <<<, && || ;, globs, $(cmd), comments #.',
+	'',
+	'Different from bash:',
+	'- A failing command raises an error and stops the script. To test one: if (status(cmd) == 0) { } or cmd || other.',
+	'- Variables: var x = "a b". Pass as one argument: $x. In a string: "${x}". Single quotes are literal.',
+	'- Environment: env.NAME = "v" (no export). Read: ${env.NAME}.',
+	'- Blocks need braces and parentheses: if (x > 1) { } else { }; for (f in glob("*.c")) { }; for (i in 0..3) { }; while (x) { }',
+	'- Functions: fn add(a, b) { return a + b }',
+	'- No here-documents: use <<< "text" or """multi-line""". No $?: use status().',
+	'',
+	'Values: lists [1, 2], maps {"a": 1}. @(cmd) is the output as a list of lines. capture(cmd) gives {out, err, status} and never raises.',
+	'|> passes a value on: @(ls) |> map(x => x + "!"); rows |> sortBy(.size) |> map(.name).',
+	'Library: text.split text.join text.replace text.contains list.push len json.parse json.stringify file.read file.write isFile isDir path.base path.dir.',
+	'',
+	'When unsure, do not guess: run `help NAME`, `help search WORD` or `dksh --explain E0001` (codes are shown with errors). `dksh -n file` checks a script without running it.',
+], "\n")
+
+const tool = {
+	name: "dksh",
+	description: description,
+	inputSchema: {
+		type: "object",
+		properties: {
+			script: {type: "string", description: "dksh code. stdin is empty."},
+			cwd: {type: "string", description: "Directory to run in. Default: where the server started."},
+			timeout: {type: "number", description: "Seconds, default ${defaultTimeout}, at most ${maxTimeout}. Output of a script that times out is lost."},
+		},
+		required: ["script"],
+	},
+}
+
+fn send(message) {
+	print(json.stringify(message) + "\n")
+}
+
+fn reply(id, result) {
+	send({jsonrpc: "2.0", id: id, result: result})
+}
+
+fn replyError(id, code, message) {
+	send({jsonrpc: "2.0", id: id, error: {code: code, message: message}})
+}
+
+# The start and the end of a long text: errors are usually at the end.
+fn shorten(s) {
+	if (len(s) <= outputLimit) { return s }
+	const half = outputLimit / 2
+	return "${text.slice(s, 0, half)}\n[... ${len(s) - half * 2} characters left out ...]\n${text.slice(s, len(s) - half, len(s))}"
+}
+
+fn toolResult(body, failed) {
+	return {content: [{type: "text", text: body}], isError: failed}
+}
+
+fn runScript(script, dir, seconds) {
+	const start = cwd()
+	var result = null
+	try {
+		if (dir != null) { cd -- $dir }
+		result = flow.timeout(seconds, fn() { return capture($exe -c $script < /dev/null) })
+	} catch (e) {
+		cd -- $start
+		return toolResult(e.message, true)
+	}
+	cd -- $start
+	var parts = []
+	if (result.out != "") { list.push(parts, shorten(result.out)) }
+	if (result.err != "") { list.push(parts, "[stderr]\n" + shorten(result.err)) }
+	if (result.status != 0) { list.push(parts, "[exit status ${result.status}]") }
+	if (len(parts) == 0) { list.push(parts, "[no output]") }
+	return toolResult(text.join(parts, "\n"), result.status != 0)
+}
+
+fn callTool(id, params) {
+	if (type(params) != "map" || params["name"] != "dksh") {
+		replyError(id, -32602, "unknown tool")
+		return null
+	}
+	const given = params["arguments"]
+	if (type(given) != "map" || type(given["script"]) != "string") {
+		replyError(id, -32602, "`script` must be a string")
+		return null
+	}
+	const dir = given["cwd"]
+	if (dir != null && type(dir) != "string") {
+		replyError(id, -32602, "`cwd` must be a string")
+		return null
+	}
+	const seconds = given["timeout"] orelse defaultTimeout
+	if (!(type(seconds) in ["int", "float"]) || seconds <= 0 || seconds > maxTimeout) {
+		replyError(id, -32602, "`timeout` must be a number of seconds, more than 0 and at most ${maxTimeout}")
+		return null
+	}
+	reply(id, runScript(given["script"], dir, seconds))
+}
+
+fn handle(line) {
+	var message = null
+	try {
+		message = json.parse(line)
+	} catch (e) {
+		replyError(null, -32700, "parse error")
+		return null
+	}
+	if (type(message) != "map") {
+		replyError(null, -32600, "invalid request")
+		return null
+	}
+	const method = message["method"]
+	# A notification, or an answer to a request (this server makes none): nothing to say.
+	if (!("id" in message) || method == null) { return null }
+	const id = message["id"]
+	const params = message["params"]
+	if (method == "initialize") {
+		var version = type(params) == "map" ? params["protocolVersion"] : null
+		if (!(version in protocols)) { version = protocols[len(protocols) - 1] }
+		reply(id, {protocolVersion: version, capabilities: {tools: {}}, serverInfo: {name: "dksh", version: capture($exe --version).out}})
+	} else if (method == "ping") {
+		reply(id, {})
+	} else if (method == "tools/list") {
+		reply(id, {tools: [tool]})
+	} else if (method == "tools/call") {
+		callTool(id, params)
+	} else {
+		replyError(id, -32601, "method not found: ${method}")
+	}
+}
+
+var line = input()
+while (line != null) {
+	if (line != "") { handle(line) }
+	line = input()
+}

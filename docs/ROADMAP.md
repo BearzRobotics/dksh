@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-15 (0.16.0-alpha.1 released; 0.15.0 is the last full release). The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
+Updated 2026-12-18 (0.16.0-alpha.2 released; 0.15.0 is the last full release). The history of each release is in CHANGELOG.md; the decisions are in the `docs/PLAN-*.md`
 files and `docs/decisions/`. This file says what is next and in what order.
 
 ## Owner's rules

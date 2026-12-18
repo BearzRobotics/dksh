@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.16.0-alpha.2 (2026-12-18)
+
+- `tools/mcp/server.dksh`: an MCP server, written in dksh, that gives a language model a `dksh` tool which runs a script and returns its output, errors and exit status. The tool's description teaches the differences from bash. See `tools/mcp/README.md`; `tools/mcp/test.py` runs in `zig build spec`.
+- The starter `~/.config/dksh/profile.dksh` (in `etc/skel`) now puts `~/.local/bin` first on `PATH`; it was a commented line. An account that already exists is not changed.
+- Fixed: the cheat sheet `docs/llm.md` named `repeat` and `push`; they are `text.repeat` and `list.push`.
 - A Pygments lexer for dksh, `editors/pygments/dksh_lexer.py` (installed to `share/dksh/syntax/`), for documentation tools and static sites that colour code with Pygments 2.19 or later: `pygmentize -l dksh_lexer.py:DkshLexer -x`. Its word lists are written by `editors/pygments/gen.py` from `src/helpdata.zig` and `src/parser.zig`. `tests/pygments_lexer.py` (in `zig build spec`) fails when a list is stale, when a keyword, command, function, library function, stage, field or method does not get its token type, or when any `.dksh` script of the repository or dksh block of the documents gives an Error token; `tests/toolsync.py` also checks the lists and that the prompt's keyword list (`src/repl.zig`) has every keyword of the compiler.
 
 ## 0.16.0-alpha.1 (2026-12-15)

@@ -122,9 +122,9 @@ keeps a struct's fields in C memory. After a crash, call `ffi.close()`.
 ## Things that are different from what you expect
 
 - `/` on integers truncates. There is no `??`: use `orelse`.
-- Strings do not multiply (`"-" * 3` is an error): use `repeat`.
+- Strings do not multiply (`"-" * 3` is an error): use `text.repeat`.
 - `len(s)` counts characters; `bytes.len(s)` counts bytes.
-- Map keys are strings. `push(list, v)` appends; there is no list comprehension
+- Map keys are strings. `list.push(items, v)` appends; there is no list comprehension
   and no `range()` function (`for (i in 0..n)` is the loop).
 - `$?` does not exist; use `status()` (the last status) or `status(COMMAND)`, which runs a
   command and never raises. Signals: `kill -TERM PID`.
