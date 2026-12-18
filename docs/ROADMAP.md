@@ -139,7 +139,7 @@ tests, file system and resource-exhaustion tests, FenrirOS recovery tests (inclu
 mechanism, performance baselines against other shells, real administrative workloads, the platform matrix, and
 the soaks. The rule: every defect found is traced to its cause and its class, and gets a regression test. The
 regression corpus is collected from now on. Language deficiencies found are listed for 0.17.0.
-Wider command completion (completion files, argument sources, descriptions in the list) is part of it, at the owner's request. The release was planned as one alpha, 0.16.0-alpha.1; 0.16.0-alpha.2 (2026-12-18) followed with the MCP server, and 0.16.0-alpha.3 with the longer welcome and `--welcome`. The project now rests until it has had real use.
+Wider command completion (completion files, argument sources, descriptions in the list) is part of it, at the owner's request. The release was planned as one alpha, 0.16.0-alpha.1; 0.16.0-alpha.2 (2026-12-18) followed with the MCP server, and alpha.3 and alpha.4 with the longer welcome and `--welcome`. The project now rests until it has had real use.
 
 ## Unscheduled
 

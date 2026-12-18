@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0-alpha.4 (2026-12-18)
+
+- The welcome also names `env.DKSH_TABLES`, which turns the tables at the prompt off and on in one shell.
+
 ## 0.16.0-alpha.3 (2026-12-18)
 
 - The welcome a new user gets now shows `|>` with `|`, which programs give records, and how to turn that off and on; `dksh --welcome` prints it again.

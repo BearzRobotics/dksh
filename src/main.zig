@@ -78,6 +78,7 @@ const welcome =
     \\A program with records may show a table at the prompt:
     \\
     \\    command lsblk                 its own text, this once
+    \\    env.DKSH_TABLES = "off"       its own text, this shell (`on`: tables again)
     \\    dksh config set tables off    its own text, always (`on`: tables again)
     \\
     \\To turn records off or on for one program NAME, write
