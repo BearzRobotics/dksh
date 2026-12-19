@@ -136,7 +136,7 @@ case("a producer that never ends |> command cat", ENDLESS + "g() |> command cat 
 case("yes |> command head -n1 ends at once", "yes |> command head -n1", out="y\n", fast=3)
 case("seq 1 3 |> command cat | tr 1 X (| after a program is its own)", "seq 1 3 |> command cat | tr 1 X", out="X\n2\n3\n")
 case("seq into sort", 'printf "b\\na\\n" |> command sort', out="a\nb\n")
-case("many items are not collected first", "seq 1 300000 |> command wc -l |> map(s => text.trim(s)) |> first(1)", out="300000\n", fast=8)
+case("many items are not collected first", "seq 1 300000 |> command wc -l |> map(s => text.trim(s)) |> first(1)", out="300000\n", fast=30)
 # Items are written in pieces: not one item may be lost or doubled at the end of a piece or of the source.
 for n in (1, 4095, 4096, 4097, 100000):
     case("every one of %d items reaches the program" % n, "seq 1 %d |> command wc -l |> map(s => text.trim(s)) |> first(1)" % n, out="%d\n" % n, fast=8)

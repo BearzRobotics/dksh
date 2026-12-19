@@ -130,6 +130,9 @@ pub fn build(b: *std.Build) void {
     }
     // The Pygments lexer, for documentation tools that colour code (pygmentize -l dksh_lexer.py:DkshLexer -x).
     b.installFile("editors/pygments/dksh_lexer.py", "share/dksh/syntax/dksh_lexer.py");
+    // The MCP server, so that a release has the one that goes with its dksh (its test stays in the tree).
+    b.installFile("tools/mcp/server.dksh", "share/dksh/tools/mcp/server.dksh");
+    b.installFile("tools/mcp/README.md", "share/dksh/tools/mcp/README.md");
     b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
     b.installDirectory(.{ .source_dir = b.path("examples/doom"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/doom" });
     b.installDirectory(.{ .source_dir = b.path("examples/pacman"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/pacman" });

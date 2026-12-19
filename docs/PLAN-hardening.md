@@ -2,7 +2,7 @@
 
 The plan for 0.16.0, from the owner (2026-12-14). The release is about finding the failures that ordinary use does not,
 and about leaving a permanent test infrastructure that keeps finding them. (Status, 2026-12-18: released as
-0.16.0-alpha.1 to alpha.4; this page is the plan as written, and `CHANGELOG.md` says what was built.)
+0.16.0-alpha.1 to alpha.5; this page is the plan as written, and `CHANGELOG.md` says what was built.)
 `docs/ROADMAP.md` has the place of this release in the order.
 
 **The rule of the release.** Every defect found while hardening is investigated for its underlying cause and for the

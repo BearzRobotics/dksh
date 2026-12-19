@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.16.0-alpha.5 (2026-12-19)
+
+- Releases carry the VS Code extension, `dksh-VERSION.vsix`, listed in `SHA256SUMS`.
+- The MCP server is installed, as `share/dksh/tools/mcp/server.dksh` with its README, so that each release carries the one that goes with its dksh.
+
 ## 0.16.0-alpha.4 (2026-12-18)
 
 - The welcome also names `env.DKSH_TABLES`, which turns the tables at the prompt off and on in one shell.

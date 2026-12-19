@@ -7,12 +7,13 @@ description teaches the differences from bash and tells it to use `help NAME`.
 
 ## Add it to Claude Code
 
-Use full paths: the client starts the server from another folder.
+Use full paths: the client starts the server from another folder. The server is
+installed with dksh, so it is always the one of the installed version:
 
-    claude mcp add dksh -- /usr/bin/dksh /path/to/dksh/tools/mcp/server.dksh
+    claude mcp add dksh -- /usr/bin/dksh /usr/share/dksh/tools/mcp/server.dksh
 
 Then `/mcp` in Claude Code lists it. With a build that is not installed, give
-`zig-out/bin/dksh` in place of `/usr/bin/dksh`. The server runs scripts with the
+the full paths of `zig-out/bin/dksh` and `tools/mcp/server.dksh`. The server runs scripts with the
 same dksh that runs it.
 
 ## The tool

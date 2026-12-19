@@ -1,8 +1,8 @@
 # Plan: objects through `|>` with the real commands
 
 Written 2026-12-07 by the Claude working on util-core and util-unix. A note for
-later. It replaces step B.3 ("named
-wrappers") of `HANDOFF-structured-output.md`; the rest of that file stands.
+later. It replaced step B.3 ("named
+wrappers") of an earlier handoff, since removed.
 
 Status, 2026-12-08: built in phases 4 and 5. What differs: later decisions in
 `REVIEW-language.md` and `PLAN-stages.md` (tables by default at the prompt,

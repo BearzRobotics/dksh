@@ -13,6 +13,7 @@ tree) installs everything a package needs. A package of dksh holds:
 | `share/man/` | `/usr/share/man/` | the manual pages, see below |
 | `share/doc/dksh/` | `/usr/share/doc/dksh/` | the guides, the grammar, the README and the changelog |
 | `share/dksh/`, `share/vim/` | `/usr/share/` | the examples, the modules (`share/dksh/lib`), the editor files |
+| `share/dksh/tools/mcp/` | `/usr/share/dksh/tools/mcp/` | the MCP server, which gives a language model a `dksh` tool (see its README) |
 | `share/dksh/lib/winfiles.dksh` | `/usr/share/dksh/lib/` | plain Windows files (hosts, services, tasks, answer files), imported by the drop-in `etc/dksh/dkshrc.d/55-winfiles.dksh` (all systems) |
 | `share/dksh/lib/evtx.dksh` | `/usr/share/dksh/lib/` | the event log module, imported by the drop-in `etc/dksh/dkshrc.d/50-evtx.dksh` (all systems) |
 | `share/dksh/lib/registry.dksh` | `/usr/share/dksh/lib/` | the registry module, imported by the drop-in `etc/dksh/dkshrc.d/45-registry.dksh` (all systems) |

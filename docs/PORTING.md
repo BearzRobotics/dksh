@@ -223,3 +223,12 @@ Start with `sys.zig` and `term.zig`: with those two a non-interactive
 job control. Run the tests with `zig build test spec cli`; the interactive
 suites under `tests/interactive/` need a pseudo-terminal and show what still
 fails. Send the changes back as a branch that keeps the Linux build unchanged.
+
+## PureDarwin
+
+[PureDarwin](https://puredarwin.org/) is an effort to boot the open source parts of macOS as a system of its own.
+The maintainer would like dksh to run there. It is very rough today and dksh has **not been built or run on it**.
+
+The macOS build is the place to start, since both are Darwin, with these things to check: whether `libSystem` there
+has what the macOS build links, how the system's own tool chain and Zig's macOS target fit together, and which of
+the paths in [macOS: where it keeps its configuration](#macos-where-it-keeps-its-configuration) exist there.

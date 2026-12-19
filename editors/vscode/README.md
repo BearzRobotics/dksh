@@ -13,8 +13,11 @@ and the same `dksh --lsp`.)
 
 ## Install
 
-You need `dksh` on your `PATH` (or set `dksh.path`). Build the extension and
-install the file it makes:
+You need `dksh` on your `PATH` (or set `dksh.path`). Each release has the
+extension as `dksh-VERSION.vsix`
+([releases](https://github.com/BearzRobotics/dksh/releases)): download it and
+give it to the `--install-extension` command below. Or build it from the
+checkout and install the file it makes:
 
 ```sh
 cd editors/vscode
