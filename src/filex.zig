@@ -161,8 +161,13 @@ pub fn lock(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const fd = sys.open(mem.gpa, p, .{ .ACCMODE = .RDWR, .CREAT = true, .CLOEXEC = true }, 0o600) catch blk: {
         const denied = sys.last_errno == .ACCES or sys.last_errno == .ROFS or sys.last_errno == .ISDIR or sys.last_errno == .PERM;
         if (!denied) return ip.raiseFile(span, p, "file.lock: cannot open {s}: {s}", .{ p, sys.errnoText() });
-        break :blk sys.open(mem.gpa, p, .{ .ACCMODE = .RDONLY, .CLOEXEC = true }, 0) catch
-            return ip.raiseFile(span, p, "file.lock: cannot open {s}: {s}", .{ p, sys.errnoText() });
+        break :blk sys.open(mem.gpa, p, .{ .ACCMODE = .RDONLY, .CLOEXEC = true }, 0) catch {
+            // A folder: NetBSD's `sys.open` refuses a plain read-only open of one (its read would give raw
+            // blocks), so it is opened as the folder it is.
+            if (sys.last_errno != .ISDIR) return ip.raiseFile(span, p, "file.lock: cannot open {s}: {s}", .{ p, sys.errnoText() });
+            break :blk sys.open(mem.gpa, p, .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true }, 0) catch
+                return ip.raiseFile(span, p, "file.lock: cannot open {s}: {s}", .{ p, sys.errnoText() });
+        };
     };
     defer sys.close(fd);
 
