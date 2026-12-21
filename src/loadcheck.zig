@@ -95,7 +95,7 @@ fn tryFix(c: *Counts, path: []const u8, text: *[]const u8) void {
         c.fixable += 1;
         return;
     }
-    if (linux.errno(linux.chmod(z.ptr, sx.mode & 0o7775)) == .SUCCESS) {
+    if (linux.errno(linux.chmod(z.ptr, @intCast(sx.mode & 0o7775))) == .SUCCESS) {
         c.fixed += 1;
         say(c, .ok, path, "fixed: everybody could write to it; that is taken away (mode {o:0>4})", .{sx.mode & 0o7775});
     }
