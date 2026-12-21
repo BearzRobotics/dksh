@@ -92,6 +92,12 @@ try {
 } catch (e) { print("quota: ${len(held)} ${e.message}\n") }
 for (h in held) { pty.close(h) }
 
-# A pty still open when the script ends is closed with it (no sleep is left behind).
-var left = pty.spawn(["sleep", "30"])
-print("left open: ${left.pid > 0}\n")
+# A pty still open when the script ends is closed with it: another dksh leaves one open, and the program is gone.
+const gone = capture(command $self -c 'var left = pty.spawn(["sleep", "31.7"], {controlling: false}); print("left open: ${left.pid > 0}\n")')
+print("${gone.out}\n")
+var found = true
+for (var i = 0; i < 20 && found; i++) {
+	found = status(command pgrep -f "sleep 31.7") == 0
+	if (found) { sleep(0.1) }
+}
+print("program left behind: ${found}\n")

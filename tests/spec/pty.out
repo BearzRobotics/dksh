@@ -28,3 +28,4 @@ pty.wait: the setting timeout is not negative
 close again: null
 quota: 16 pty.spawn: 16 ptys are open already, the most a script may have; pty.close one first
 left open: true
+program left behind: false
