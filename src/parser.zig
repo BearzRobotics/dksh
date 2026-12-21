@@ -6,6 +6,7 @@
 const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
+const coro = @import("coro.zig");
 const source = @import("source.zig");
 const analysis = @import("analysis.zig");
 const structured = @import("structured.zig");
@@ -92,7 +93,9 @@ pub const Parser = struct {
     const max_links = 2000;
 
     fn enter(p: *Parser) ParseError!void {
-        if (p.deep >= max_deep) return p.fail(p.pos, "nested too deeply", .{});
+        // The count alone is not enough: how much stack a level takes depends on the build and the system, and a
+        // small stack limit (4 MB on NetBSD and OpenBSD, `ulimit -s`, a thread) is reached before 500 levels.
+        if (p.deep >= max_deep or @frameAddress() < coro.currentFloor()) return p.fail(p.pos, "nested too deeply", .{});
         p.deep += 1;
     }
 

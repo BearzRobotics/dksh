@@ -1,0 +1,21 @@
+# The parser stops at a nesting that would use up the stack, whatever the stack limit is: an error, not a crash.
+# (A level of nesting takes a different amount of stack on each system and build; the limit of 512 KB is small
+# enough for any of them to run out before the 500 levels the parser allows.)
+const me = sys.exe()
+const dir = file.tempDir()
+const shapes = {
+	fn: ["fn f() {", "}"],
+	block: ["if (true) {", "}"],
+	subst: ["echo \$(", ")"],
+	try: ["try {", "} catch (e) {}"],
+	list: ["var x = [", "]"],
+	call: ["var x = f(", ")"],
+}
+for (name in list.sort(list.keys(shapes))) {
+	const parts = shapes[name]
+	const path = "${dir}/${name}.dksh"
+	file.write(path, "${text.repeat(parts[0], 499)}${text.repeat(parts[1], 499)}\n")
+	const r = capture(command sh -c "ulimit -s 512; exec ${me} -n ${path}")
+	# 2 is a syntax error (nested too deeply, or fine and then not valid); anything above 128 is a signal.
+	print("${name}: status ${r.status}\n")
+}

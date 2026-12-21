@@ -117,6 +117,7 @@ fn fillStandardStreams() void {
 
 pub fn main(init: std.process.Init.Minimal) u8 {
     @import("gc.zig").init(@frameAddress());
+    @import("coro.zig").setMainFloor(@frameAddress());
     fillStandardStreams();
     sys.initReaper();
     const argv = init.args.vector;

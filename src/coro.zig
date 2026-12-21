@@ -16,6 +16,24 @@ const map_size = guard_size + stack_size;
 /// Room kept below the last function call, for what runs inside it.
 pub const stack_margin: usize = 512 << 10;
 
+/// Lowest address calls on the main stack should reach: set once by `setMainFloor` at the start of the program, so
+/// that code that recurses on its input (the parser) can stop before the system's limit does it with a crash.
+pub var main_floor: usize = 0;
+
+/// Work out `main_floor` from the stack limit of the process; call it from the outermost function.
+pub fn setMainFloor(frame: usize) void {
+    var limit: usize = 8 << 20;
+    var r: linux.rlimit = undefined;
+    if (linux.errno(linux.getrlimit(.STACK, &r)) == .SUCCESS) limit = @intCast(@min(r.cur, 256 << 20));
+    main_floor = frame -| (limit -| @min(stack_margin, limit / 4));
+}
+
+/// The lowest address the running stack's calls should reach, or 0 when unknown.
+pub fn currentFloor() usize {
+    if (current.base != 0) return current.floor();
+    return main_floor;
+}
+
 pub const Coro = struct {
     /// Saved stack pointer while this one is not running.
     sp: usize = 0,
