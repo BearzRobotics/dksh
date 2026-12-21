@@ -23,6 +23,9 @@ os="$(uname -s | tr 'A-Z' 'a-z')"
 #                  and said so by name. The systems are the lower case `uname -s` (linux freebsd netbsd openbsd
 #                  darwin). A reason is required. Prefer a portable test: this is for what cannot be.
 #   NAME.OS.out    (also .err, .status) the result on system OS, when it legitimately differs.
+# A test that hangs is a failure, not a stuck suite (where there is a `timeout` command); none reads the caller's
+# terminal: stdin is /dev/null.
+if command -v timeout >/dev/null 2>&1; then limit() { timeout 120 "$@"; }; else limit() { "$@"; }; fi
 golden() { if [ -f "$n.$os.$1" ]; then echo "$n.$os.$1"; else echo "$n.$1"; fi; }
 for t in *.dksh; do
     n="${t%.dksh}"
@@ -35,7 +38,7 @@ for t in *.dksh; do
             echo "skip $n: only $(echo $systems) (${reason# })"; skipped=$((skipped+1)); continue
         fi
     fi
-    "$dksh" "$t" >"$tmp/out" 2>"$tmp/err"
+    limit "$dksh" "$t" >"$tmp/out" 2>"$tmp/err" </dev/null
     echo $? >"$tmp/status"
     if [ $bless = 1 ]; then
         cp "$tmp/out" "$(golden out)"; cp "$tmp/err" "$(golden err)"; cp "$tmp/status" "$(golden status)"
@@ -50,7 +53,7 @@ for t in *.dksh; do
         fi
     done
     # Parse-only mode must agree with the real run on syntax and name errors.
-    "$dksh" -n "$t" >/dev/null 2>&1; nstat=$?
+    limit "$dksh" -n "$t" >/dev/null 2>&1 </dev/null; nstat=$?
     status="$(cat "$tmp/status")"
     # (A failed command can also exit 2: its status is passed on.)
     if [ "$status" = "2" ] && [ "$nstat" = "0" ] && ! grep -q 'command failed with status' "$tmp/err"; then
