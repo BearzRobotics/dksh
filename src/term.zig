@@ -31,6 +31,10 @@ var tty_out: i32 = 1;
 var paused: bool = false;
 /// Ctrl-C arrived during a session and has not been acted on.
 var interrupted: bool = false;
+/// The script reads Ctrl-C as a key (`term.readKey(null, {ctrlC: true})`): one that arrives while the script is not
+/// waiting for a key (it is drawing) is held for the next read and does not stop the statement it lands in.
+/// Set by each such read, cleared by a read without it and when the session ends.
+pub var ctrl_c_is_key: bool = false;
 var redraw: bool = false;
 var seen_size: Size = .{};
 /// Mouse reporting asked for: 0 off, 1 presses, releases and drags, 2 every
@@ -276,6 +280,7 @@ pub fn end(screen: bool) void {
     }
     depth -= 1;
     if (depth == 0) {
+        ctrl_c_is_key = false;
         keepPendingTyping();
         setModes(original);
         removeHandlers();

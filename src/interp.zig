@@ -826,12 +826,13 @@ pub const Interp = struct {
     /// Ctrl-C while the interactive shell was running something, and no trap
     /// of the user's wants it.
     pub fn promptInterrupt(ip: *Interp) bool {
-        return ip.interactive and !ip.in_child and signals.interruptPending() and
+        return ip.interactive and !ip.in_child and signals.interruptPending() and !term.ctrl_c_is_key and
             !ip.traps.contains(@backingInt(@import("os.zig").linux.SIG.INT));
     }
 
     /// For loops that run no statement which would notice Ctrl-C.
     pub fn checkInterrupt(ip: *Interp) Error!void {
+        if (term.ctrl_c_is_key) return;
         if (term.takeInterrupt() or ip.promptInterrupt()) return ip.interrupted();
     }
 

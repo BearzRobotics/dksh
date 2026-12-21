@@ -8,6 +8,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const value = @import("value.zig");
 const term = @import("term.zig");
+const signals = @import("signals.zig");
 const terminfo = @import("terminfo.zig");
 const width = @import("width.zig");
 const regex = @import("regex.zig");
@@ -296,6 +297,7 @@ pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
     // Without a terminal there are no keys to name.
     if (!term.begin(false, ip.interactive)) return .null_;
     defer term.end(false);
+    term.ctrl_c_is_key = ctrl_c_is_a_key;
     const deadline = term.milliseconds() + @max(timeout, 0);
     var left = timeout;
     while (true) {
@@ -306,16 +308,29 @@ pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
             .eof => return str("eof"),
             .interrupt => {
                 _ = term.takeInterrupt();
-                if (ctrl_c_is_a_key) return str("ctrl-c");
+                if (ctrl_c_is_a_key) {
+                    signals.clearInterrupt();
+                    return str("ctrl-c");
+                }
                 return ip.interrupted();
             },
             // Run the script's trap, then carry on waiting.
             .signal => {
+                // A Ctrl-C that came between the two looks in `term.readKey` is still a Ctrl-C.
+                if (ctrl_c_is_a_key and takeKeyInterrupt(ip)) return str("ctrl-c");
                 try ip.runTraps();
                 if (timeout >= 0) left = @max(deadline - term.milliseconds(), 0);
             },
         }
     }
+}
+
+/// A Ctrl-C taken as a key: true once, when one arrived and the script has no trap for it (which would run instead).
+fn takeKeyInterrupt(ip: *Interp) bool {
+    if (!signals.interruptPending() or ip.traps.contains(@backingInt(@import("os.zig").linux.SIG.INT))) return false;
+    signals.clearInterrupt();
+    _ = term.takeInterrupt();
+    return true;
 }
 
 /// term.readBytes(seconds = null, settings = {}): the bytes of the keys typed, undecoded.
@@ -335,6 +350,7 @@ pub fn readBytes(ip: *Interp, args: []const Value, span: Span) Error!Value {
     // Without a terminal there is no typing to give.
     if (!term.begin(false, ip.interactive)) return .null_;
     defer term.end(false);
+    term.ctrl_c_is_key = ctrl_c_is_a_byte;
     const deadline = term.milliseconds() + @max(timeout, 0);
     var left = timeout;
     while (true) {
@@ -344,10 +360,14 @@ pub fn readBytes(ip: *Interp, args: []const Value, span: Span) Error!Value {
             .eof => return .null_,
             .interrupt => {
                 _ = term.takeInterrupt();
-                if (ctrl_c_is_a_byte) return Value.newStr("\x03");
+                if (ctrl_c_is_a_byte) {
+                    signals.clearInterrupt();
+                    return Value.newStr("\x03");
+                }
                 return ip.interrupted();
             },
             .signal => {
+                if (ctrl_c_is_a_byte and takeKeyInterrupt(ip)) return Value.newStr("\x03");
                 try ip.runTraps();
                 if (timeout >= 0) left = @max(deadline - term.milliseconds(), 0);
             },
