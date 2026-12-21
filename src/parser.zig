@@ -3170,7 +3170,7 @@ pub const Parser = struct {
 
 /// Parse `text` as a whole program registered under `name`.
 /// The classes every script starts with.
-pub const error_classes = [_][]const u8{ "Error", "CommandError", "FileError" };
+pub const error_classes = [_][]const u8{ "Error", "CommandError", "FileError", "LockError", "Pty" };
 
 /// Parse the code built into the shell. It cannot fail.
 pub fn parseBuiltin(text: []const u8) []const Stmt {

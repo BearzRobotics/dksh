@@ -2028,8 +2028,9 @@ T}
 .SH "ERROR CLASSES AND CLEANUP"
 .PP
 \fBtry\fR and \fBcatch\fR catch errors of a class and its subclasses. dksh has
-\fBError\fR; \fBCommandError\fR (with \fBstatus\fR and \fBargv\fR); and \fBFileError\fR (with
-\fBpath\fR). Your own errors extend \fBError\fR:
+\fBError\fR; \fBCommandError\fR (with \fBstatus\fR and \fBargv\fR); \fBFileError\fR (with
+\fBpath\fR); and \fBLockError\fR, a \fBFileError\fR that \fBfile.lock\fR raises. Your own errors
+extend \fBError\fR:
 .PP
 .RS 4
 .nf

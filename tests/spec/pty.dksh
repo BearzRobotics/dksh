@@ -1,0 +1,97 @@
+# pty: a program on a pseudo-terminal (docs/decisions/0008-pty.md).
+const self = sys.exe()
+
+fn collect(p) {
+	var all = ""
+	for (var i = 0; i < 50; i++) {
+		var c = pty.read(p, {timeout: 0.2})
+		if (c == null) { return all }
+		all = "${all}${c}"
+	}
+	return all
+}
+
+# What is written comes back, echoed by the terminal and then by the program.
+var p = pty.spawn(["cat"])
+pty.write(p, "hello\n")
+var got = ""
+for (var i = 0; i < 25 && got != "hello\r\nhello\r\n"; i++) { got = "${got}${pty.read(p, {timeout: 0.2})}" }
+print("round trip: ${got == "hello\r\nhello\r\n"}\n")
+pty.close(p)
+print("after close: ${pty.wait(p)}\n")
+
+# The program ends: its output is read, then read gives null, and wait the status.
+var q = pty.spawn(["sh", "-c", "echo bye; exit 7"])
+print("output: [${text.trim(collect(q))}] hung up: ${pty.read(q)} status: ${pty.wait(q, {timeout: 3})}\n")
+pty.close(q)
+
+# The size, and a new size.
+var s = pty.spawn(["sh", "-c", "stty size; sleep 0.5; stty size"], {rows: 31, cols: 91})
+var first = ""
+for (var i = 0; i < 10 && !("31 91" in first); i++) { first = "${first}${pty.read(s, {timeout: 0.2})}" }
+pty.resize(s, 40, 100)
+print("sizes: ${text.trim(first)} then ${text.trim(collect(s))}\n")
+pty.close(s)
+
+# A signal, and a program that has not ended.
+var r = pty.spawn(["sleep", "30"])
+print("running: ${pty.wait(r, {timeout: 0.1})}\n")
+pty.kill(r, "TERM")
+print("killed: ${pty.wait(r, {timeout: 3})}\n")
+try { pty.kill(r) } catch (e) { print("${e.message}\n") }
+pty.close(r)
+
+# ready: nothing yet, then output, then the hang up.
+var w = pty.spawn(["sh", "-c", "sleep 0.3; echo late"])
+print("ready at once: ${len(pty.ready([w], {timeout: 0}))}\n")
+print("ready later: ${len(pty.ready([w], {timeout: 3}))}\n")
+pty.close(w)
+print("closed counts as ready: ${len(pty.ready([w], {timeout: 0}))}\n")
+
+# The environment: additions, removal, and starting from nothing.
+var e1 = pty.spawn(["sh", "-c", 'echo A=$A B=$B H=${HOME:-none}'], {env: {A: "1", B: 2, HOME: null}})
+print("env: ${text.trim(collect(e1))}\n")
+pty.close(e1)
+var e2 = pty.spawn(["/usr/bin/env"], {env: {ONLY: "me"}, clearEnv: true})
+print("clean env: ${text.trim(collect(e2))}\n")
+pty.close(e2)
+
+# A folder to start in.
+var d = pty.spawn(["pwd"], {cwd: "/"})
+print("cwd: ${text.trim(collect(d))}\n")
+pty.close(d)
+
+# The pty is the controlling terminal, unless asked not to.
+const probe = '(: < /dev/tty) 2>/dev/null && echo has || echo none'
+var c1 = pty.spawn(["sh", "-c", probe])
+var c2 = pty.spawn(["sh", "-c", probe], {controlling: false})
+print("controlling: ${text.trim(collect(c1))}, not: ${text.trim(collect(c2))}\n")
+pty.close(c1)
+pty.close(c2)
+
+# What is wrong is an error that says so.
+try { pty.spawn(["/no/such/program"]) } catch (e) { print("${e.message}\n") }
+try { pty.spawn(["ls"], {cwd: "/no/such/folder"}) } catch (e) { print("${e.message}\n") }
+try { pty.spawn("ls") } catch (e) { print("${e.message}\n") }
+try { pty.spawn([]) } catch (e) { print("${e.message}\n") }
+try { pty.spawn(["ls", 5]) } catch (e) { print("${e.message}\n") }
+try { pty.spawn(["ls"], {rows: 0}) } catch (e) { print("${e.message}\n") }
+try { pty.spawn(["ls"], {speed: 1}) } catch (e) { print("${e.message}\n") }
+try { pty.spawn(["ls"], {env: {"A=B": "x"}}) } catch (e) { print("${e.message}\n") }
+try { pty.read(p) } catch (e) { print("${e.message}\n") }
+try { pty.write(p, "x") } catch (e) { print("${e.message}\n") }
+try { pty.write(5, "x") } catch (e) { print("${e.message}\n") }
+try { pty.resize(p, 0, 80) } catch (e) { print("${e.message}\n") }
+try { pty.wait(p, {timeout: -1}) } catch (e) { print("${e.message}\n") }
+print("close again: ${pty.close(p)}\n")
+
+# At most 16 at a time.
+var held = []
+try {
+	for (var i = 0; i < 20; i++) { list.push(held, pty.spawn(["sleep", "30"])) }
+} catch (e) { print("quota: ${len(held)} ${e.message}\n") }
+for (h in held) { pty.close(h) }
+
+# A pty still open when the script ends is closed with it (no sleep is left behind).
+var left = pty.spawn(["sleep", "30"])
+print("left open: ${left.pid > 0}\n")

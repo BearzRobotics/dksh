@@ -125,7 +125,8 @@ fn clip(text: []const u8, max: usize) []const u8 {
     return mem.print("{s}…", .{text[0..end]});
 }
 
-const Cell = struct { text: []const u8, right: bool, paint: ?colors.Item = null };
+/// `plain_from`: the bytes from there on are not painted (the ` -> target` of a link).
+const Cell = struct { text: []const u8, right: bool, paint: ?colors.Item = null, plain_from: usize = std.math.maxInt(usize) };
 
 pub const Table = struct {
     opts: Options,
@@ -298,7 +299,18 @@ pub const Table = struct {
                 append(&out, "-");
                 return .{ .text = out.items, .right = false, .paint = .comment };
             },
-            .str => |s| source.printable(&out, s, false),
+            .str => |s| {
+                source.printable(&out, s, false);
+                // A link shows where it points, as `ls -l` does: `name -> target`. The first column only.
+                if (t.names.len > 0 and std.mem.eql(u8, name, t.names[0])) {
+                    if (field(record, "link_target")) |target| if (target == .str and target.str.len > 0) {
+                        const plain = out.items.len;
+                        append(&out, " -> ");
+                        source.printable(&out, target.str, false);
+                        return .{ .text = out.items, .right = false, .plain_from = plain };
+                    };
+                }
+            },
             .map, .array, .object => {
                 var text: std.ArrayList(u8) = .empty;
                 if (json.stringify(&text, v, 0, 0) != null) {
@@ -375,15 +387,22 @@ pub const Table = struct {
     }
 
     /// One cell of a boxed row, with the line after it.
-    fn boxCell(t: *const Table, out: *std.ArrayList(u8), text: []const u8, w: usize, before: usize, paint: []const u8) void {
+    fn boxCell(t: *const Table, out: *std.ArrayList(u8), text: []const u8, w: usize, before: usize, paint: []const u8, plain_from: usize) void {
         const spare = w -| width.of(text);
         const left = @min(before, spare);
         pad(out, left + 1);
-        append(out, paint);
-        append(out, text);
-        if (paint.len > 0) append(out, "\x1b[0m");
+        painted(out, text, paint, plain_from);
         pad(out, spare - left + 1);
         t.down(out);
+    }
+
+    /// `text` in `paint`, except the bytes from `plain_from` on.
+    fn painted(out: *std.ArrayList(u8), text: []const u8, paint: []const u8, plain_from: usize) void {
+        const k = @min(plain_from, text.len);
+        append(out, paint);
+        append(out, text[0..k]);
+        if (paint.len > 0) append(out, "\x1b[0m");
+        append(out, text[k..]);
     }
 
     fn header(t: *Table) void {
@@ -392,10 +411,10 @@ pub const Table = struct {
             var line: std.ArrayList(u8) = .empty;
             t.down(&line);
             const paint = if (t.opts.color) on(.heading) else "";
-            t.boxCell(&line, "#", t.number, t.number -| 1, paint);
+            t.boxCell(&line, "#", t.number, t.number -| 1, paint, std.math.maxInt(usize));
             for (t.names, t.widths) |name, w| {
                 const text = clip(heading(name), @max(w, 1));
-                t.boxCell(&line, text, w, (w -| width.of(text)) / 2, paint);
+                t.boxCell(&line, text, w, (w -| width.of(text)) / 2, paint, std.math.maxInt(usize));
             }
             t.emit(&line);
             t.rule(.middle);
@@ -424,8 +443,10 @@ pub const Table = struct {
     fn color(record: Value) []const u8 {
         const kind = field(record, "type") orelse return "";
         if (kind != .str) return "";
-        // The user's LS_COLORS first: an executable is green, a folder as ls shows it.
-        const ls_colors = source.envText("LS_COLORS");
+        // The user's LS_COLORS first: an executable is green, a folder as ls shows it. Unset, ls's
+        // built-in colors apply, as they do to ls itself (a shell that never ran dircolors has none set).
+        const set = source.envText("LS_COLORS");
+        const ls_colors = if (set.len > 0) set else colors.ls_defaults;
         if (ls_colors.len > 0) {
             const mode = if (field(record, "mode_string")) |m| (if (m == .str) m.str else "") else "";
             const name = if (field(record, "name")) |n| (if (n == .str) n.str else "") else "";
@@ -468,7 +489,7 @@ pub const Table = struct {
                 digits = mem.print("{d}", .{t.index});
                 t.index += 1;
             }
-            t.boxCell(&out, digits, t.number, t.number -| digits.len, if (t.opts.color) on(.heading) else "");
+            t.boxCell(&out, digits, t.number, t.number -| digits.len, if (t.opts.color) on(.heading) else "", std.math.maxInt(usize));
             for (t.names, t.widths, 0..) |name, w, i| {
                 var c = t.cell(record, name, true);
                 if (i == 0 and t.opts.width != null) c.text = clip(c.text, @max(w, 30));
@@ -479,7 +500,7 @@ pub const Table = struct {
                         if (c.paint) |item| paint = on(item);
                     }
                 }
-                t.boxCell(&out, c.text, w, if (c.right) w -| width.of(c.text) else 0, paint);
+                t.boxCell(&out, c.text, w, if (c.right) w -| width.of(c.text) else 0, paint, c.plain_from);
             }
             t.emit(&out);
             return;
@@ -490,9 +511,7 @@ pub const Table = struct {
             if (i == 0 and t.opts.width != null) c.text = clip(c.text, @max(w, 30));
             if (c.right) pad(&out, w -| width.of(c.text));
             const paint = if (i == 0 and t.opts.color) color(record) else "";
-            append(&out, paint);
-            append(&out, c.text);
-            if (paint.len > 0) append(&out, "\x1b[0m");
+            painted(&out, c.text, paint, c.plain_from);
             if (!c.right and i + 1 < t.names.len) pad(&out, w -| width.of(c.text));
         }
         t.emit(&out);

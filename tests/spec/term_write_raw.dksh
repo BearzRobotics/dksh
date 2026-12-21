@@ -1,0 +1,7 @@
+# term.writeRaw writes its bytes unchanged, in the order of the calls (here with print and term.write).
+const self = sys.exe()
+const r = capture(command $self -c 'print("a"); term.writeRaw("\e[1mb\x00\x07\u{ff}c\e[0m"); term.write("d"); print("e"); term.writeRaw("\n")')
+# capture drops the last newline, and len counts characters: 16 of the 18 bytes.
+print("${len(r.out)} characters, status ${r.status}\n")
+print("${r.out == "a\e[1mb\x00\x07\u{ff}c\e[0mde"}\n")
+try { term.writeRaw(5) } catch (e) { print("${e.message}\n") }

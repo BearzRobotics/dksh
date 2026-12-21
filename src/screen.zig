@@ -174,6 +174,17 @@ pub fn write(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .null_;
 }
 
+/// term.writeRaw(bytes): the bytes to standard output exactly as given, nothing removed or added. Like `print`
+/// and the other `term` calls it is one `write` on descriptor 1 with no buffer of dksh's, so what it wrote is
+/// with the terminal when it returns and comes in the order of the calls.
+pub fn writeRaw(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .str) return ip.raise(span, "term.writeRaw needs a string of bytes, got {s}", .{args[0].typeName()});
+    const bytes = args[0].str;
+    if (bytes.len > 0) sys.partial_line = bytes[bytes.len - 1] != '\n';
+    sys.writeAll(1, bytes) catch return ip.raise(span, "term.writeRaw: cannot write to standard output: {s}", .{sys.errnoText()});
+    return .null_;
+}
+
 pub fn style(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const o = try Options.of(ip, "term.style", args[1], &style_keys, span);
     return str(try styled(o, term.cleanStyled(value.toDisplayString(args[0]), true, .keep)));
@@ -299,6 +310,43 @@ pub fn readKey(ip: *Interp, args: []const Value, span: Span) Error!Value {
                 return ip.interrupted();
             },
             // Run the script's trap, then carry on waiting.
+            .signal => {
+                try ip.runTraps();
+                if (timeout >= 0) left = @max(deadline - term.milliseconds(), 0);
+            },
+        }
+    }
+}
+
+/// term.readBytes(seconds = null, settings = {}): the bytes of the keys typed, undecoded.
+pub fn readBytes(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    var timeout: i64 = -1;
+    if (args.len > 0 and args[0] != .null_) {
+        const secs: f64 = switch (args[0]) {
+            .int => |i| @floatFromInt(i),
+            .float => |f| f,
+            else => return ip.raise(span, "term.readBytes needs a number of seconds, got {s}", .{args[0].typeName()}),
+        };
+        if (!(secs >= 0)) return ip.raise(span, "term.readBytes needs a time of 0 or more", .{});
+        timeout = @intFromFloat(@min(secs * 1000, 1e12));
+    }
+    const o = try Options.of(ip, "term.readBytes", if (args.len > 1) args[1] else null, &.{"ctrlC"}, span);
+    const ctrl_c_is_a_byte = try o.flag("ctrlC", false);
+    // Without a terminal there is no typing to give.
+    if (!term.begin(false, ip.interactive)) return .null_;
+    defer term.end(false);
+    const deadline = term.milliseconds() + @max(timeout, 0);
+    var left = timeout;
+    while (true) {
+        switch (term.readBytes(left, !ip.in_trap)) {
+            .bytes => |b| return Value.newStr(b),
+            .timeout => return .null_,
+            .eof => return .null_,
+            .interrupt => {
+                _ = term.takeInterrupt();
+                if (ctrl_c_is_a_byte) return Value.newStr("\x03");
+                return ip.interrupted();
+            },
             .signal => {
                 try ip.runTraps();
                 if (timeout >= 0) left = @max(deadline - term.milliseconds(), 0);

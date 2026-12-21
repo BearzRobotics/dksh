@@ -46,6 +46,7 @@ three results, three forms.
 | ask about a path | `isFile(p)`, `isDir(p)`, `exists(p)` | `path.type(p)` for a `switch` on every kind. `test -f p` and `[ -f p ]` are for bash users |
 | read a file | `file.read(p)`, or `file.lines(p)` for its lines | `cat p` is a program; `p` read in a pipeline is `cat p \|> lines` |
 | write a file | `file.write(p, text)` | `cmd > p` for what a command prints |
+| take turns on a file with other scripts | `file.lock(p, fn)` | the program `flock` for a whole command line; `file.lock` guards several statements |
 | make, copy, move or remove one file or directory | `file.mkdir(p)`, `file.copy(a, b)`, `file.move(a, b)`, `file.remove(p)` | the programs `mkdir`, `cp`, `mv` and `rm` for whole trees (`cp -r`) and for their options |
 | list a directory | `file.list(dir)` for the names, `glob("dir/*")` for matching paths | `ls` shows them to a person; `ls \|> where(...)` gives records |
 | sort a list | `sortBy(items)` | `list.sort(items)` runs the same code (likewise `list.reverse`, `list.unique`, `list.flatten`, `list.zip`, `list.chunk` and the stages of those names) |

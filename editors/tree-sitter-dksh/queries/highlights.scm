@@ -71,9 +71,9 @@
 ; BEGIN functions
 (call_expression function: (identifier) @function.builtin
   (#any-of? @function.builtin
-    "CommandError" "Error" "FileError" "assert" "bool" "capture" "cwd" "error" "exists" "exit"
-    "float" "glob" "input" "int" "isDir" "isFile" "isInstance" "isLink" "kill" "len" "map"
-    "print" "printErr" "readStdin" "regex" "sleep" "str" "trap" "type"))
+    "CommandError" "Error" "FileError" "LockError" "Pty" "assert" "bool" "capture" "cwd" "error"
+    "exists" "exit" "float" "glob" "input" "int" "isDir" "isFile" "isInstance" "isLink" "kill"
+    "len" "map" "print" "printErr" "readStdin" "regex" "sleep" "str" "trap" "type"))
 ; END functions
 
 ; BEGIN commands
@@ -87,7 +87,7 @@
 (member_expression object: (identifier) @module.builtin
   (#any-of? @module.builtin
     "base64" "bytes" "cli" "complete" "csv" "debug" "envfile" "ffi" "file" "flow" "gfx" "hash"
-    "ini" "json" "list" "log" "math" "module" "path" "plist" "std" "sys" "table" "term"
+    "ini" "json" "list" "log" "math" "module" "path" "plist" "pty" "std" "sys" "table" "term"
     "testing" "text" "time" "toml" "tsv" "ui" "url" "xml" "yaml" "ziggy" "zsv"))
 ; END groups
 

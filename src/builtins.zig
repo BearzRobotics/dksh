@@ -12,6 +12,7 @@ const sys = @import("sys.zig");
 const source = @import("source.zig");
 const testing = @import("testing.zig");
 const log = @import("log.zig");
+const pty = @import("pty.zig");
 const glue = @import("glue.zig");
 const gfx = @import("gfx.zig");
 const bytesx = @import("bytesx.zig");
@@ -1033,6 +1034,7 @@ const group_defs = [_]GroupDef{
     native("file.append", 2, 2, nAppendFile),
     native("file.lines", 0, 1, nReadLines),
     native("file.mkdir", 1, 1, filex.mkdir),
+    native("file.lock", 2, 3, filex.lock),
     native("file.copy", 2, 2, filex.copy),
     native("file.move", 2, 2, filex.move),
     native("file.remove", 1, 1, filex.remove),
@@ -1251,12 +1253,14 @@ const group_defs = [_]GroupDef{
         native("term.isTerminal", 0, 0, screen.isTerminal),
         native("term.size", 0, 0, screen.size),
         native("term.write", 1, 2, screen.write),
+        native("term.writeRaw", 1, 1, screen.writeRaw),
         native("term.style", 2, 2, screen.style),
         native("term.moveTo", 2, 2, screen.moveTo),
         native("term.clear", 0, 0, screen.clear),
         native("term.cursor", 1, 1, screen.cursor),
         native("term.screen", 1, 1, screen.screenOf),
         native("term.readKey", 0, 2, screen.readKey),
+        native("term.readBytes", 0, 2, screen.readBytes),
         native("term.mouse", 1, 1, screen.mouse),
         native("term.hasGraphics", 0, 0, graphics.hasGraphics),
         native("term.level", 0, 0, graphics.termLevel),
@@ -1313,6 +1317,7 @@ const group_defs = [_]GroupDef{
     } },
     .{ .name = "testing", .members = &testing.natives },
     .{ .name = "log", .members = &log.natives },
+    .{ .name = "pty", .members = &pty.natives },
     .{ .name = "gfx", .members = &gfx.natives },
     .{ .name = "hash", .members = &hash_members },
     .{ .name = "base64", .members = &encode.base64_natives },
@@ -1949,7 +1954,7 @@ fn nError(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 // ------------------------------------------------- processes, time, signals
 
-fn sigArg(ip: *Interp, v: Value, span: Span) Error!@import("os.zig").linux.SIG {
+pub fn sigArg(ip: *Interp, v: Value, span: Span) Error!@import("os.zig").linux.SIG {
     return switch (v) {
         .int => |i| blk: {
             if (i <= 0 or i >= 32) return ip.raise(span, "signal number out of range: {d}", .{i});

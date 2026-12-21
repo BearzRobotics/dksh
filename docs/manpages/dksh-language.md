@@ -1960,6 +1960,7 @@ example. Codes below E0100 are errors; E01xx are mostly hints and warnings.
 | `Error` | `error("text")` and the language itself | `message` `file` `line` `column` `stack` |
 | `CommandError` | a failed or missing command, `$( )`, `subshell` | also `status` `argv` |
 | `FileError` | `file.read` `file.lines` `file.write` `file.append`, redirections | also `path` |
+| `LockError` | `file.lock` that could not get its lock | a `FileError`: also `path` |
 
 `stack` lists the active calls, innermost first. Each entry has `function`
 (`"Class.method"` for a method, `"fn"` for an unnamed function, `null` for an
@@ -2733,6 +2734,7 @@ Mistakes and what you see:
 | `file.copy(src, dst)`, `file.move(src, dst)` | copy a file, or rename (a file at `dst` is replaced); `dst` may be a directory; a file crossing file systems is copied and removed, a directory cannot cross; never a directory tree (`cp -r` is the program) |
 | `file.remove(p)` | a file, a link (not its target) or an empty directory; never what a directory holds (`rm -r` is the program) |
 | `file.list(dir)` | sorted names in a directory, without `.` and `..`, hidden ones included |
+| `file.lock(p, fn, {timeout, shared})` | run `fn` while holding a lock on `p`, so scripts take turns; see "Taking turns" |
 | `glob(pattern)` | sorted array of matching paths (empty if none; no error) |
 | `cwd()` | current directory |
 | `path.base(p)`, `path.dir(p)` | `path.base("/usr/lib/libc.so")` is `libc.so`, `path.dir` is `/usr/lib` |
@@ -2811,8 +2813,53 @@ In an `if`, ask about the link first when it matters:
     	else => { print("missing\n") }
     }
 
-The programs `test` and `` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
+The programs `test` and `[` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
 `-L`, `-x`, `-s`) and are written without parentheses: `if test -x $p { }`.
+
+### Taking turns: `file.lock`
+
+Two scripts that write the same file at the same moment spoil it. `file.lock`
+makes them take turns: it runs a function while this script holds a lock on a
+file, and gives back what the function returns.
+
+    var count = file.lock("counter.lock", fn() {
+    	var n = exists("counter") ? int(file.read("counter")) : 0
+    	file.write("counter", str(n + 1))
+    	return n + 1
+    })
+    print("${count}\n")                                 # 1
+
+The file named is only the lock, never what it guards: any file will do, and
+it is made when it is missing and never removed. What to know:
+
+- **The lock is let go for you.** When the function returns, when it raises an
+  error (which then goes on), on `exit`, and when the process is killed: the
+  system drops the lock with the process, so there is no stale lock to clean up
+  after a crash (which a lock file made with `file.write` and `trap` cannot
+  promise).
+- **Waiting.** By default `file.lock` waits for its turn for ever. The option
+  `timeout` is the seconds to wait; `{timeout: 0}` tries once. A lock that is
+  not got raises a `LockError` (it is a `FileError`, with `path`). Ctrl-C, a
+  trapped signal and a time limit end a wait at once.
+- **Readers and writers.** `{shared: true}` takes a lock that other shared locks
+  may sit beside; an exclusive one (the default) waits for all of them.
+- **The same file twice.** A `file.lock` of a file inside a `file.lock` of the
+  same file, in the same script, would wait for itself; it raises a `LockError`
+  instead (two shared locks are fine).
+- **Programs started inside.** They do not keep the lock: it ends with the
+  function even when a background program is still running.
+- **It is advisory.** It stops only those who ask for the same lock: other dksh
+  scripts, the `flock` program, and anything that calls `flock(2)` on the file.
+  Use a file on a local disk: `flock` is not reliable on every network file
+  system.
+
+    try {
+    	file.lock("job.lock", fn() {
+    		file.lock("job.lock", fn() { }, {timeout: 0})
+    	})
+    } catch (e: LockError) {
+    	print("${e.path}: busy\n")                      # job.lock: busy
+    }
 
 ## System and control
 
@@ -2822,7 +2869,7 @@ The programs `test` and `` ask the same things (`test -b p`, `-c`, `-p`, `-S`,
 | `error(message)`, `error(obj)` | raise an error (see Errors) |
 | `debug.pipeStatus()` | status of each step of the last pipeline |
 | `assert(cond, message = null)` | raise an error unless `cond` is `true` |
-| `debug.breakpoint()` | stop in the debugger here (see [Testing and debugging (**dksh**(1))) |
+| `debug.breakpoint()` | stop in the debugger here (see Testing and debugging (**dksh**(1))) |
 | `kill(pid, sig = "TERM")`, `sleep(seconds)`, `trap(sig, fn)` | see Signals above |
 | `term.expandPrompt(template)` | what `PS1` would show for a template (see The prompt) |
 | `status(cmd)`, `capture(cmd)` | (special forms) run a command; see Capturing output and status |
@@ -2877,6 +2924,77 @@ The facts come from the files the system keeps (`/proc`, `/sys`,
 `/etc/os-release`), so they are Linux facts, and each call reads them again.
 `sys.memory().available` is what a program can use without swapping; `free` is
 only the memory nobody has touched.
+
+## Programs on a pseudo-terminal
+
+A program that wants a terminal (a shell, an editor, anything that draws a
+screen or reads keys) must be given one; a pipe is not enough. `pty.spawn`
+starts a program on a new pseudo-terminal and gives a `Pty` handle, and the
+other `pty` functions act on it. A pty carries bytes and nothing more: dksh does
+not draw the program's screen, so what you do with the bytes is yours (read and
+check them, as here, or pass them to a screen model of your own).
+
+    var p = pty.spawn(["sh", "-c", "echo hi; exit 3"])
+    var out = ""
+    while (true) {
+    	var chunk = pty.read(p, {timeout: 2})       # "" after 2 s of silence, null once the program has hung up
+    	if (chunk == null || chunk == "") { break }
+    	out = "${out}${chunk}"
+    }
+    print("${text.trim(out)} ${pty.wait(p)}\n")     # hi 3
+    pty.close(p)
+
+`pty.spawn(argv, {cwd, env, clearEnv, rows, cols, controlling})` takes the
+command as a list of strings. They are run as given: there is no shell, no
+splitting and no globbing, and the first is found on dksh's own `PATH`. `env`
+adds variables to the program's environment (a `null` value removes one) and
+`clearEnv: true` starts from an empty one. A program that cannot start raises an
+error that says why.
+
+| Function | What it does |
+|---|---|
+| `pty.read(p, {timeout, max})` | what the program wrote, as bytes; `""` when the time ran out; `null` when the program has hung up and all was read |
+| `pty.write(p, bytes)` | send bytes to the program, as if typed |
+| `pty.resize(p, rows, cols)` | change the size the program sees; a full-screen program is told and draws again |
+| `pty.wait(p, {timeout})` | the exit status (128 and the signal's number after a signal); `null` when the time ran out |
+| `pty.kill(p, signal)` | a signal to the program's process group (`"HUP"` by default) |
+| `pty.close(p)` | hang up, wait half a second, kill the process group if it stays, release the pty |
+| `pty.ready(list, {keyboard, timeout})` | wait until one of the ptys has output (or hung up) or, with `keyboard: true`, a key was typed |
+
+To show a program inside your own full-screen program, wait for both at once,
+and forward what was typed with `term.readBytes`, which gives the bytes the
+terminal sent (an arrow key is its escape sequence) where `term.readKey` gives a
+name. `term.writeRaw` writes bytes to the terminal exactly as given, so what you
+read from the program can be shown (filtered, if you wish) in the same order as
+your own drawing; it is unsafe for text you do not trust, which `term.write`
+makes harmless.
+
+    var p = pty.spawn(["cat"])
+    pty.write(p, "ok\n")                            # the terminal echoes it, then cat writes it back
+    var got = ""
+    while (len(got) < 8 && len(pty.ready([p], {timeout: 2})) > 0) {
+    	got = "${got}${pty.read(p, {timeout: 0})}"
+    }
+    print("${len(got)} bytes\n")                     # 8 bytes
+    pty.close(p)
+
+What to know:
+
+- **Close what you open.** At most 16 ptys may be open at once, and each is a
+  process. A pty left open when the script ends is closed with it.
+- **The pty is the program's terminal.** With `controlling: false` it is only
+  its input and output, not its controlling terminal. That is what a launcher
+  such as `bwrap --new-session` needs, which starts a session of its own: the
+  shell inside is then started with `setsid -c`, and has job control and a
+  working Ctrl-C.
+- **`pty.close` ends the program's process group**, as far as a process can: a
+  job that a shell put in a group of its own, or a program that called `setsid`,
+  is not reached. Run the program in a sandbox that ends with its parent
+  (`bwrap --unshare-all --die-with-parent`) when nothing may stay behind.
+- **Bytes are not characters.** A character can arrive in two reads, and a
+  program may write escape sequences; both are passed on untouched.
+- Waiting is interruptible: Ctrl-C, a trapped signal and a time limit end a
+  wait, as they end `sleep`.
 
 ## Terminal screens
 

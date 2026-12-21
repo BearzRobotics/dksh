@@ -98,6 +98,10 @@ test "only SGR parameters get through" {
     try t.expectEqualStrings("32", of("commands=1:command:=:command=1111111111111111111111111111111111111111111111111", .command));
 }
 
+/// What GNU `ls` colors when `LS_COLORS` is not set (its built-in table), without `di` and `ln`: a folder and a
+/// link keep dksh's own `directory` and `link` colors, which `DKSH_COLORS` changes.
+pub const ls_defaults = "ex=01;32:pi=33:so=01;35:bd=01;33:cd=01;33:su=37;41:sg=30;43:tw=30;42:ow=34;42:st=37;44";
+
 /// The SGR parameters `LS_COLORS` gives a file in a listing, or null when it says nothing about it (the
 /// caller then uses dksh's own colors). `kind` is the file type as the table has it ("directory",
 /// "symlink", "fifo", "socket", "char_device", "block_device", anything else is a plain file), `mode` the
@@ -161,6 +165,10 @@ test "LS_COLORS colors a listing the way ls does" {
     try t.expectEqualStrings("01;35", ofListing(lsc, "file", "-rw-r--r--", "pic.png").?);
     try t.expectEqualStrings("0", ofListing(lsc, "file", "-rw-r--r--", "notes").?);
     try t.expectEqualStrings("33", ofListing(lsc, "fifo", "prw-r--r--", "p").?);
+    // Without LS_COLORS, ls's own defaults: an executable is green, a pipe yellow.
+    try t.expectEqualStrings("01;32", ofListing(ls_defaults, "file", "-rwxr-xr-x", "run").?);
+    try t.expect(ofListing(ls_defaults, "file", "-rw-r--r--", "notes.md") == null);
+    try t.expect(ofListing(ls_defaults, "directory", "drwxr-xr-x", "d") == null);
     // Nothing set: dksh's own colors apply. Anything but SGR parameters is ignored.
     try t.expect(ofListing("", "directory", "drwxr-xr-x", "d") == null);
     try t.expect(ofListing("di=\x1b]0;x\x07", "directory", "drwxr-xr-x", "d") == null);

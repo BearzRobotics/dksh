@@ -241,7 +241,7 @@ first one. `ui.run` leaves the choice to `key`; the shipped programs do this.
 A program asks for the mouse, and the terminal then reports presses,
 releases, drags and the wheel. `ui.run` does the asking when the app has a
 `mouse` function; a program with its own loop calls `term.mouse(true)` inside
-`term.screen`. Keys stay strings; each mouse report arrives from `term.readKey`
+`term.screen`. Keys stay strings (`term.readBytes` gives the bytes typed, undecoded, for a program that forwards them to a program on a `pty`); each mouse report arrives from `term.readKey`
 (or as the argument of `mouse`) as a map:
 
 ```

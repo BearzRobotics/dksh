@@ -68,7 +68,7 @@ pub const ErrInfo = struct {
     /// Calls active when it was raised, outermost first.
     stack: []const source.Frame = &.{},
     /// Which built-in class a `catch` gets.
-    kind: enum { plain, command, file } = .plain,
+    kind: enum { plain, command, file, lock } = .plain,
     argv: []const []const u8 = &.{},
     path: []const u8 = "",
     /// The error object, when there already is one.
@@ -111,6 +111,15 @@ const prelude =
     \\        self.path = path
     \\    }
     \\}
+    \\class LockError extends FileError {}
+;
+
+/// The handle `pty.spawn` gives. Not an error class: declared apart.
+const pty_prelude =
+    \\class Pty {
+    \\    var id = 0
+    \\    var pid = 0
+    \\}
 ;
 
 pub const max_depth = 600;
@@ -129,6 +138,8 @@ pub const Interp = struct {
     error_class: *value.Class = undefined,
     command_error_class: *value.Class = undefined,
     file_error_class: *value.Class = undefined,
+    lock_error_class: *value.Class = undefined,
+    pty_class: *value.Class = undefined,
     exit_code: u8 = 0,
     /// `exit` ran; the interactive loop should stop.
     exit_requested: bool = false,
@@ -222,6 +233,11 @@ pub const Interp = struct {
         ip.error_class = ip.base.lookup("Error").?.value.class;
         ip.command_error_class = ip.base.lookup("CommandError").?.value.class;
         ip.file_error_class = ip.base.lookup("FileError").?.value.class;
+        ip.lock_error_class = ip.base.lookup("LockError").?.value.class;
+        for (parser.parseBuiltin(pty_prelude)) |s| {
+            ip.declareClass(s.kind.class_decl, ip.base) catch unreachable;
+        }
+        ip.pty_class = ip.base.lookup("Pty").?.value.class;
     }
 
     /// `ffi.Pointer` and `ffi.Library`: structs written in dksh (ffix.prelude), kept out of the scripts'
@@ -341,6 +357,25 @@ pub const Interp = struct {
             ip.err.code = .file_access;
             ip.err.hint = hints.fileHint(path, sys.last_errno, writing);
         }
+        return error.Raise;
+    }
+
+    /// What every function that waits does between its short waits, as `execStmt` does between statements: a
+    /// time limit that ran out, Ctrl-C, a trapped signal. Raises, or returns when all is well.
+    pub fn attend(ip: *Interp, span: Span) Error!void {
+        if (deadline.fired()) {
+            deadline.service();
+            if (deadline.takeExpired()) |secs| return ip.raise(span, "timed out after {d} seconds", .{secs});
+        }
+        if (signals.anyPending()) {
+            try ip.checkInterrupt();
+            try ip.runTraps();
+        }
+    }
+
+    /// A lock that could not be taken (`file.lock`): a `LockError`, which is a `FileError`.
+    pub fn raiseLock(ip: *Interp, span: Span, path: []const u8, comptime fmt: []const u8, args: anytype) Error {
+        ip.err = .{ .message = printable(mem.print(fmt, args)), .span = span, .stack = ip.stackNow(), .kind = .lock, .path = path };
         return error.Raise;
     }
 
@@ -796,7 +831,7 @@ pub const Interp = struct {
     }
 
     /// For loops that run no statement which would notice Ctrl-C.
-    fn checkInterrupt(ip: *Interp) Error!void {
+    pub fn checkInterrupt(ip: *Interp) Error!void {
         if (term.takeInterrupt() or ip.promptInterrupt()) return ip.interrupted();
     }
 
@@ -827,6 +862,7 @@ pub const Interp = struct {
     /// `exit(n)`, that is the status the shell leaves with, and it is returned.
     pub fn runExitTrap(ip: *Interp) ?u8 {
         defer testing.cleanup();
+        defer @import("pty.zig").closeAll();
         const handler = ip.exit_trap orelse return null;
         ip.exit_trap = null;
         _ = ip.callValue(handler, &.{.{ .str = "EXIT" }}, ip.exit_trap_span) catch |e| {
@@ -975,6 +1011,7 @@ pub const Interp = struct {
             .plain => ip.error_class,
             .command => ip.command_error_class,
             .file => ip.file_error_class,
+            .lock => ip.lock_error_class,
         } };
         setField(obj, "message", Value.newStr(ip.err.message));
         ip.locateError(obj);
@@ -986,7 +1023,7 @@ pub const Interp = struct {
                 for (ip.err.argv) |a| argv.items.append(mem.gpa, Value.newStr(a)) catch @panic("out of memory");
                 setField(obj, "argv", .{ .array = argv });
             },
-            .file => setField(obj, "path", Value.newStr(ip.err.path)),
+            .file, .lock => setField(obj, "path", Value.newStr(ip.err.path)),
         }
         ip.err.object = obj;
         return obj;

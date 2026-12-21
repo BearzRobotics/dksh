@@ -117,6 +117,11 @@ Found by running dksh on each one; none of it is a dksh limit you can set.
 - **Pasting.** NetBSD's pseudo-terminal drops input that is written faster than about a kilobyte at a time,
   whatever the reader does (a program that reads every byte at once loses them too). A paste of several
   kilobytes into any program on NetBSD can lose its end; the tests paste in pieces.
+- **Pseudo-terminals (`pty.spawn`).** Linux opens `/dev/ptmx`, unlocks it and reads the number of the slave
+  with ioctls; the BSDs and macOS use libc's `posix_openpt`, `grantpt`, `unlockpt` and `ptsname`. The ioctl numbers
+  `TIOCSWINSZ` and `TIOCSCTTY` are written out in `src/sys.zig` (the standard library lacks them on macOS), and
+  the BSDs take the ioctl request as a signed int, so `bsd.zig` passes the 32 bits unchanged. These systems hold
+  little output in a pty, so a program must keep reading while it writes. macOS is built and run by CI only.
 - **Job control.** The wait status of a continued process is written differently on each system; dksh asks
   `sys.wasContinued`.
 - **System facts.** `sys.memory`, `uptime`, `loadavg`, `mounts` and `cpuCount` come from sysctl and the C

@@ -147,6 +147,27 @@ pub fn syscall1(n: SYS, a: usize) usize {
     }
 }
 
+const libc_pty = struct {
+    extern "c" fn posix_openpt(flags: c_int) c_int;
+    extern "c" fn grantpt(fd: c_int) c_int;
+    extern "c" fn unlockpt(fd: c_int) c_int;
+    extern "c" fn ptsname(fd: c_int) ?[*:0]const u8;
+};
+/// A new pseudo-terminal master (`posix_openpt`, read and write, never the controlling terminal).
+pub fn ptyMaster() usize {
+    const flags: O = .{ .ACCMODE = .RDWR, .NOCTTY = true };
+    return ret(libc_pty.posix_openpt(@bitCast(flags)));
+}
+pub fn grantpt(fd: fd_t) usize {
+    return ret(libc_pty.grantpt(fd));
+}
+pub fn unlockpt(fd: fd_t) usize {
+    return ret(libc_pty.unlockpt(fd));
+}
+pub fn ptsname(fd: fd_t) ?[*:0]const u8 {
+    return libc_pty.ptsname(fd);
+}
+
 pub fn open(path: [*:0]const u8, flags: O, mode: mode_t) usize {
     return ret(c.open(path, flags, mode));
 }
@@ -206,7 +227,10 @@ pub fn fcntl(fd: fd_t, cmd: i32, arg: usize) usize {
     return ret(c.fcntl(fd, cmd, arg));
 }
 pub fn ioctl(fd: fd_t, req: u32, arg: usize) usize {
-    return ret(c.ioctl(fd, @intCast(req), arg));
+    // The BSDs take the request as a signed int, and requests such as TIOCSWINSZ set the top bit: the same 32
+    // bits. macOS takes an unsigned long.
+    if (comptime builtin.os.tag.isDarwin()) return ret(c.ioctl(fd, @intCast(req), arg));
+    return ret(c.ioctl(fd, @bitCast(req), arg));
 }
 pub fn poll(fds: [*]pollfd, n: usize, timeout: i32) usize {
     return ret(c.poll(fds, @intCast(n), timeout));

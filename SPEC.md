@@ -395,7 +395,7 @@ shout Dakota | tr a-z A-Z                 # called as a command
   however the body ends, and either clause may be left out (not both).
 - `e` is an object of class `Error` (`message`, `file`, `line`, `column`,
   `stack`: the active calls, innermost first), `CommandError` (also `status`,
-  `argv`), `FileError` (also `path`) or a script's subclass of `Error`.
+  `argv`), `FileError` (also `path`), `LockError` (a `FileError`) or a script's subclass of `Error`.
 - `catch (e: Type)` takes that class and its subclasses; several may follow one
   another and the first match wins. `catch (e)` takes all and comes last.
 - An uncaught failed command ends the script with that command's status; other
@@ -752,11 +752,25 @@ Global:
 | Types | `type(v)`, `int(v, base = none)`, `float(v)`, `str(v)`, `bool(v)`, `isInstance(v, Class)` |
 | Collections | `len(v)`, `list.push(arr, v)`, `list.pop(arr)`, `list.insert(arr, i, v)`, `list.remove(arr or map, i or key)`, `list.repeat(v, n)`, `list.range(start, end, step = 1)`, `list.indexOf(v, x)`, `list.contains(v, x)`, `list.sum(arr)`, `list.any(arr, f)`, `list.sort(arr, ...)`, `list.reverse(arr)`, `list.unique(arr, ...)`, `list.flatten(arr, ...)`, `list.zip(arr, other)`, `list.chunk(arr, n)`, `list.keys(map)`, `list.values(map)`, `map(arr, fn)`, `list.collect(seq)`; `where(arr, f)`, `sortBy(arr, ...)`, `groupBy`, `uniq` and the other item stages also work as functions with the list first (the stage `|>` form is the same call) |
 | Strings | `text.slice(s, start, length)`, `text.repeat(s, n)`, `text.dos2unix(s)`, `text.unix2dos(s)`, `text.cut(s, sep)`, `text.contains(s, part)`, `text.indexOf(s, part)`, `text.count(s, part)`, `text.padLeft(s, width, fill)`, `text.title(s)`, `text.reverse(s)`, `text.lines(s)`, `text.trimStart(s, chars)`, `text.trimEnd(s, chars)`, `text.trimPrefix(s, p)`, `text.trimSuffix(s, p)`, `text.fit(s, columns, options)`, `text.encode(s, encoding)`, `text.decode(bytes, encoding)`, `text.regexEscape(s)`, `text.ord(s)`, `text.chr(n)`, `text.chars(s)`, `text.split(s, sep)`, `text.join(arr, sep)`, `text.trim(s)`, `text.startsWith(s, p)`, `text.endsWith(s, p)`, `text.replace(s, old, new)`, `text.upper(s)`, `text.lower(s)`, `text.shellQuote(s)`, `regex(pattern, flags)` (5.12), `text.width(s)`, `text.toAscii(s, options)`, `text.fromAscii(s, options)`, `text.isAscii(s)`, `text.isUtf8(s)`, `text.nonAscii(s)` |
-| Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `isLink(p)`, `path.type(p)`, `file.read(p)`, `file.readAt(p, offset, length)`, `file.write(p, s)`, `file.append(p, s)`, `file.mkdir(p)`, `file.copy(src, dst)`, `file.move(src, dst)`, `file.remove(p)`, `file.list(dir)`, `glob(pattern)`, `cwd()` |
+| Files | `exists(p)`, `isFile(p)`, `isDir(p)`, `isLink(p)`, `path.type(p)`, `file.read(p)`, `file.readAt(p, offset, length)`, `file.lock(p, fn, {timeout, shared})`, `file.write(p, s)`, `file.append(p, s)`, `file.mkdir(p)`, `file.copy(src, dst)`, `file.move(src, dst)`, `file.remove(p)`, `file.list(dir)`, `glob(pattern)`, `cwd()` |
 | Numbers and bytes | `math.gcd(a, b)`, `math.divmod(a, b)` (as `/` and `%`), `math.trunc(x)`, `math.isNaN(x)`, `bytes.u8(s, at)`, `bytes.u16(s, at, {big})`, `bytes.u32(s, at, {big})`, `bytes.u64(s, at, {big})` |
 | Control | `assert(cond, message = null)`, `debug.breakpoint()`, `exit(status = 0)`, `error(message or Error)`, `trap(sig, fn)`, `kill(pid, sig = "TERM")`, `sleep(seconds)`, `flow.retry(times, fn, options = {})`, `flow.waitFor(fn, seconds, interval = 0.5)`, `flow.timeout(seconds, fn)`, `debug.pipeStatus()`, `status(cmd)`, `capture(cmd)` |
 
-The classes `Error`, `CommandError` and `FileError` are global too (5.8).
+The classes `Error`, `CommandError`, `FileError` and `LockError` (a `FileError` that `file.lock` raises) are global too (5.8).
+
+#### 7.2.1 Programs on a pseudo-terminal
+
+`pty.spawn(argv, {cwd, env, clearEnv, rows, cols, controlling})` starts the program `argv` (a list of
+strings, run as given, no shell) on a new pseudo-terminal, in a session of its own, and gives a `Pty`
+handle (`id`, `pid`). `env` adds variables (a `null` value removes one) and `clearEnv` starts empty.
+With `controlling: false` the pty is not made the program's controlling terminal. At most 16 ptys are
+open; a 17th `pty.spawn` raises an `Error`. `pty.read` gives `""` when its time ran out and `null`
+once the program has hung up and all was read; its bytes are not decoded. `pty.wait` gives the exit
+status (128 plus the signal after a signal) and keeps it after the child was collected, also by a
+prompt's reaping. `pty.close` sends `HUP` to the process group, closes the master, waits 0.5 s, then
+kills the group; closing twice does nothing, and every open pty is closed when the script ends. The
+master is never inherited by another program. Waits are ended by Ctrl-C, a trapped signal and a time
+limit, as `sleep` is.
 
 Groups. A group is looked up like a built-in name, so a variable of the same
 name hides it (`-n` warns).
@@ -771,6 +785,7 @@ name hides it (`-n` warns).
 | `zsv` | `parse`, `stringify`, `load`, `save`, `schema`: format version 0 |
 | `time` | `now`, `at`, `parse`, `format`, `measure`, `duration`, `since`, `formatDuration`, `when`, `fromFiletime`, `toFiletime`, `fromDos`, `toDos`, `monotonic`, `add`, `truncate` |
 | `log` | `debug`, `info`, `warn`, `error`, `fatal`, `setup`, `level` |
+| `pty` | `spawn`, `read`, `write`, `resize`, `wait`, `kill`, `close`, `ready`: a program on a pseudo-terminal, as bytes; `spawn` gives a `Pty` handle (7.2.1) |
 | `hash` | `sha256`, `sha256File`, `sha1`, `sha1File`, `sha512`, `sha512File`, `md5`, `md5File`, `crc32`, `crc32File`, `hmac` |
 | `ffi` | `open`, `fn`, `alloc`, `free`, `read`, `write`, `errno`, `close` (C libraries, through the helper `dksh-ffi`) |
 | `std` | every other group by name (`std.path.join`): the way back to a group a script hid |
@@ -807,6 +822,9 @@ keep these promises:
   while a line is read, and for `TERM=dumb` and the Linux console it is not
   asked for at all). A report cut short or garbled is dropped: it is never
   typed. Without the request `term.readKey` gives strings only.
+- `term.readBytes` gives the bytes typed, undecoded; `term.writeRaw` writes bytes unchanged and
+  is unsafe for untrusted text. Both are one `read` or `write` with no buffer of dksh's, so
+  `print`, `term.write`, the `term` drawing calls and `term.writeRaw` arrive in the order called.
 - `term.hasGraphics` waits at most a second and keeps keys typed meanwhile.
 - A graphics command the terminal refuses is an error (unless `check: false`).
 - dksh never has the terminal delete a file a script named: the temporary

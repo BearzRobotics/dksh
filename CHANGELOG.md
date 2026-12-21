@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fixed: tables of `ls` had no colors but folders and links when `LS_COLORS` was not set, which is usual when dksh is the login shell (`dircolors` runs in `.bashrc`, not here). They now use GNU `ls`'s built-in colors then: an executable green, a pipe yellow, a socket magenta, a device bold yellow, setuid and setgid files, and the sticky and other-writable folders; folders and links keep dksh's own colors (`DKSH_COLORS`).
+- Fixed: a link in a table of `ls` (`ls -l`) shows where it points, `name -> target`, as `ls -l` does (`/lib -> usr/lib`). Only the name is colored; the arrow and the target are not. The target comes from the `link_target` field of `ls --json`.
+- `file.lock(path, fn, {timeout, shared})` runs `fn` while the script holds a lock on a file, so scripts take turns, and gives back what `fn` returns. The lock is `flock(2)` (the program `flock` and other tools see it), is let go when `fn` ends in any way and by the system if the process dies, is not inherited by the programs `fn` starts, and a second lock of the same file inside `fn` is an error, not a hang. `timeout` waits that many seconds (0 tries once; Ctrl-C, traps and time limits end a wait); `shared: true` takes a lock that other shared locks may share. A lock not got raises the new `LockError`, a `FileError` with `path`. Design: `docs/decisions/0007-file-lock.md`.
+
+- The `pty` group runs a program on a pseudo-terminal: `pty.spawn(argv, {cwd, env, clearEnv, rows, cols, controlling})` gives a `Pty` handle; `pty.read`, `pty.write`, `pty.resize`, `pty.wait`, `pty.kill`, `pty.close` and `pty.ready` act on it. The program's output is bytes as it wrote them; at most 16 are open and each is closed when the script ends. `controlling: false` keeps the pty from being the program's controlling terminal, for a sandbox launcher such as `bwrap --new-session`. See `docs/decisions/0008-pty.md`.
+- `term.readBytes(seconds, {ctrlC})` gives the bytes typed, undecoded, to forward them to a program on a pty.
+- `term.writeRaw(bytes)` writes bytes to the terminal unchanged (unsafe for untrusted text) and is in order with `print` and the other `term` calls.
+
 ## 0.16.0-alpha.5 (2026-12-19)
 
 - Releases carry the VS Code extension, `dksh-VERSION.vsix`, listed in `SHA256SUMS`.

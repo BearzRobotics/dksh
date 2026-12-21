@@ -1,0 +1,21 @@
+42 true
+caught: boom
+again: free
+twice: true
+shared twice: ok
+holder ready: true
+not waiting: true
+shared against exclusive: LockError
+gave up: true
+waited: got it
+holder killed: 137
+after kill -9: free
+background child: free
+folder: ok
+missing folder: true
+file.lock: the second argument is the function to run while the lock is held, got int
+file.lock: the option timeout is not negative
+file.lock has two options, timeout and shared; "wait" is not one
+file.lock: the option shared is true or false, got int
+file.lock: the path must not be empty
+file.lock: the function is called with no arguments, but this one needs 1

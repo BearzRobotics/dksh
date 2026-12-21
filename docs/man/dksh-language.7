@@ -4338,6 +4338,16 @@ T}	T{
 .ad l
 also \fBpath\fR
 T}
+T{
+.ad l
+\fBLockError\fR
+T}	T{
+.ad l
+\fBfile.lock\fR that could not get its lock
+T}	T{
+.ad l
+a \fBFileError\fR: also \fBpath\fR
+T}
 .TE
 .PP
 \fBstack\fR lists the active calls, innermost first. Each entry has \fBfunction\fR
@@ -6221,6 +6231,13 @@ sorted names in a directory, without \fB.\fR and \fB..\fR, hidden ones included
 T}
 T{
 .ad l
+\fBfile.lock(p, fn, {timeout, shared})\fR
+T}	T{
+.ad l
+run \fBfn\fR while holding a lock on \fBp\fR, so scripts take turns; see "Taking turns"
+T}
+T{
+.ad l
 \fBglob(pattern)\fR
 T}	T{
 .ad l
@@ -6435,8 +6452,65 @@ switch (path.type(p)) {
 .fi
 .RE
 .PP
-The programs \fBtest\fR and `\fB ask the same things (\fRtest \-b p\fB, \fR\-c\fB, \fR\-p\fB, \fR\-S\fB,
-\fR\-L\fB, \fR\-x\fB, \fR\-s\fB) and are written without parentheses: \fRif test \-x $p { }`.
+The programs \fBtest\fR and \fB[\fR ask the same things (\fBtest \-b p\fR, \fB\-c\fR, \fB\-p\fR, \fB\-S\fR,
+\fB\-L\fR, \fB\-x\fR, \fB\-s\fR) and are written without parentheses: \fBif test \-x $p { }\fR.
+.SS "Taking turns: file.lock"
+.PP
+Two scripts that write the same file at the same moment spoil it. \fBfile.lock\fR
+makes them take turns: it runs a function while this script holds a lock on a
+file, and gives back what the function returns.
+.PP
+.RS 4
+.nf
+var count = file.lock("counter.lock", fn() {
+	var n = exists("counter") ? int(file.read("counter")) : 0
+	file.write("counter", str(n + 1))
+	return n + 1
+})
+print("${count}\en")                                 # 1
+.fi
+.RE
+.PP
+The file named is only the lock, never what it guards: any file will do, and
+it is made when it is missing and never removed. What to know:
+.IP \(bu 2
+\fBThe lock is let go for you.\fR When the function returns, when it raises an
+error (which then goes on), on \fBexit\fR, and when the process is killed: the
+system drops the lock with the process, so there is no stale lock to clean up
+after a crash (which a lock file made with \fBfile.write\fR and \fBtrap\fR cannot
+promise).
+.IP \(bu 2
+\fBWaiting.\fR By default \fBfile.lock\fR waits for its turn for ever. The option
+\fBtimeout\fR is the seconds to wait; \fB{timeout: 0}\fR tries once. A lock that is
+not got raises a \fBLockError\fR (it is a \fBFileError\fR, with \fBpath\fR). Ctrl\-C, a
+trapped signal and a time limit end a wait at once.
+.IP \(bu 2
+\fBReaders and writers.\fR \fB{shared: true}\fR takes a lock that other shared locks
+may sit beside; an exclusive one (the default) waits for all of them.
+.IP \(bu 2
+\fBThe same file twice.\fR A \fBfile.lock\fR of a file inside a \fBfile.lock\fR of the
+same file, in the same script, would wait for itself; it raises a \fBLockError\fR
+instead (two shared locks are fine).
+.IP \(bu 2
+\fBPrograms started inside.\fR They do not keep the lock: it ends with the
+function even when a background program is still running.
+.IP \(bu 2
+\fBIt is advisory.\fR It stops only those who ask for the same lock: other dksh
+scripts, the \fBflock\fR program, and anything that calls \fBflock(2)\fR on the file.
+Use a file on a local disk: \fBflock\fR is not reliable on every network file
+system.
+.PP
+.RS 4
+.nf
+try {
+	file.lock("job.lock", fn() {
+		file.lock("job.lock", fn() { }, {timeout: 0})
+	})
+} catch (e: LockError) {
+	print("${e.path}: busy\en")                      # job.lock: busy
+}
+.fi
+.RE
 .SS "System and control"
 .PP
 .TS
@@ -6482,7 +6556,7 @@ T{
 \fBdebug.breakpoint()\fR
 T}	T{
 .ad l
-stop in the debugger here (see [Testing and debugging (\fBdksh\fR(1)))
+stop in the debugger here (see Testing and debugging (\fBdksh\fR(1)))
 T}
 T{
 .ad l
@@ -6667,6 +6741,139 @@ The facts come from the files the system keeps (\fB/proc\fR, \fB/sys\fR,
 \fB/etc/os\-release\fR), so they are Linux facts, and each call reads them again.
 \fBsys.memory().available\fR is what a program can use without swapping; \fBfree\fR is
 only the memory nobody has touched.
+.SS "Programs on a pseudo\-terminal"
+.PP
+A program that wants a terminal (a shell, an editor, anything that draws a
+screen or reads keys) must be given one; a pipe is not enough. \fBpty.spawn\fR
+starts a program on a new pseudo\-terminal and gives a \fBPty\fR handle, and the
+other \fBpty\fR functions act on it. A pty carries bytes and nothing more: dksh does
+not draw the program's screen, so what you do with the bytes is yours (read and
+check them, as here, or pass them to a screen model of your own).
+.PP
+.RS 4
+.nf
+var p = pty.spawn(["sh", "\-c", "echo hi; exit 3"])
+var out = ""
+while (true) {
+	var chunk = pty.read(p, {timeout: 2})       # "" after 2 s of silence, null once the program has hung up
+	if (chunk == null || chunk == "") { break }
+	out = "${out}${chunk}"
+}
+print("${text.trim(out)} ${pty.wait(p)}\en")     # hi 3
+pty.close(p)
+.fi
+.RE
+.PP
+\fBpty.spawn(argv, {cwd, env, clearEnv, rows, cols, controlling})\fR takes the
+command as a list of strings. They are run as given: there is no shell, no
+splitting and no globbing, and the first is found on dksh's own \fBPATH\fR. \fBenv\fR
+adds variables to the program's environment (a \fBnull\fR value removes one) and
+\fBclearEnv: true\fR starts from an empty one. A program that cannot start raises an
+error that says why.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBFunction\fR
+T}	T{
+.ad l
+\fBWhat it does\fR
+T}
+T{
+.ad l
+\fBpty.read(p, {timeout, max})\fR
+T}	T{
+.ad l
+what the program wrote, as bytes; \fB""\fR when the time ran out; \fBnull\fR when the program has hung up and all was read
+T}
+T{
+.ad l
+\fBpty.write(p, bytes)\fR
+T}	T{
+.ad l
+send bytes to the program, as if typed
+T}
+T{
+.ad l
+\fBpty.resize(p, rows, cols)\fR
+T}	T{
+.ad l
+change the size the program sees; a full\-screen program is told and draws again
+T}
+T{
+.ad l
+\fBpty.wait(p, {timeout})\fR
+T}	T{
+.ad l
+the exit status (128 and the signal's number after a signal); \fBnull\fR when the time ran out
+T}
+T{
+.ad l
+\fBpty.kill(p, signal)\fR
+T}	T{
+.ad l
+a signal to the program's process group (\fB"HUP"\fR by default)
+T}
+T{
+.ad l
+\fBpty.close(p)\fR
+T}	T{
+.ad l
+hang up, wait half a second, kill the process group if it stays, release the pty
+T}
+T{
+.ad l
+\fBpty.ready(list, {keyboard, timeout})\fR
+T}	T{
+.ad l
+wait until one of the ptys has output (or hung up) or, with \fBkeyboard: true\fR, a key was typed
+T}
+.TE
+.PP
+To show a program inside your own full\-screen program, wait for both at once,
+and forward what was typed with \fBterm.readBytes\fR, which gives the bytes the
+terminal sent (an arrow key is its escape sequence) where \fBterm.readKey\fR gives a
+name. \fBterm.writeRaw\fR writes bytes to the terminal exactly as given, so what you
+read from the program can be shown (filtered, if you wish) in the same order as
+your own drawing; it is unsafe for text you do not trust, which \fBterm.write\fR
+makes harmless.
+.PP
+.RS 4
+.nf
+var p = pty.spawn(["cat"])
+pty.write(p, "ok\en")                            # the terminal echoes it, then cat writes it back
+var got = ""
+while (len(got) < 8 && len(pty.ready([p], {timeout: 2})) > 0) {
+	got = "${got}${pty.read(p, {timeout: 0})}"
+}
+print("${len(got)} bytes\en")                     # 8 bytes
+pty.close(p)
+.fi
+.RE
+.PP
+What to know:
+.IP \(bu 2
+\fBClose what you open.\fR At most 16 ptys may be open at once, and each is a
+process. A pty left open when the script ends is closed with it.
+.IP \(bu 2
+\fBThe pty is the program's terminal.\fR With \fBcontrolling: false\fR it is only
+its input and output, not its controlling terminal. That is what a launcher
+such as \fBbwrap \-\-new\-session\fR needs, which starts a session of its own: the
+shell inside is then started with \fBsetsid \-c\fR, and has job control and a
+working Ctrl\-C.
+.IP \(bu 2
+\fB\fBpty.close\fR ends the program's process group\fR, as far as a process can: a
+job that a shell put in a group of its own, or a program that called \fBsetsid\fR,
+is not reached. Run the program in a sandbox that ends with its parent
+(\fBbwrap \-\-unshare\-all \-\-die\-with\-parent\fR) when nothing may stay behind.
+.IP \(bu 2
+\fBBytes are not characters.\fR A character can arrive in two reads, and a
+program may write escape sequences; both are passed on untouched.
+.IP \(bu 2
+Waiting is interruptible: Ctrl\-C, a trapped signal and a time limit end a
+wait, as they end \fBsleep\fR.
 .SS "Terminal screens"
 .PP
 \fBterm\fR writes to the terminal and reads keys; \fBui\fR is a toolkit whose widgets,

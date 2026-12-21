@@ -293,8 +293,8 @@ table when you type it bare, and a function in its place gives the program's own
 text. The `dkshrc.dksh` that dksh installs therefore leaves `ls` alone when it
 can be a table (an `ls` with `--json`, and `structured/ls.json` in
 `~/.local/share`, `/usr/local/share` or `/usr/share`); the table colors the names itself: with `LS_COLORS` set it follows it, as `ls` does (an
-executable green, a folder, a link, a file by its `*.ext`); without it only folders and
-links are colored. Otherwise, and unless `NO_COLOR` is set, `ls` is a function
+executable green, a folder, a link, a file by its `*.ext`); without it GNU `ls`'s built-in colors
+apply (an executable green, a pipe yellow; folders and links use dksh's own). Otherwise, and unless `NO_COLOR` is set, `ls` is a function
 that adds `--color=auto`. `ll`, `la` and `l` are always defined.
 
 A variable that holds a function is called like one. `command ls` runs the

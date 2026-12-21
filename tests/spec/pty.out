@@ -1,0 +1,30 @@
+round trip: true
+after close: 129
+output: [bye] hung up: null status: 7
+sizes: 31 91 then 40 100
+running: null
+killed: 143
+pty.kill: the program has ended already
+ready at once: 0
+ready later: 1
+closed counts as ready: 1
+env: A=1 B=2 H=none
+clean env: ONLY=me
+cwd: /
+controlling: has, not: none
+pty.spawn: /no/such/program: command not found (or not executable)
+pty.spawn: cannot go to the folder /no/such/folder: No such file or directory
+pty.spawn: the first argument is the command as a list of strings, such as ["bash", "-i"]
+pty.spawn: the first argument is the command as a list of strings, such as ["bash", "-i"]
+pty.spawn: every word of the command is a string without a zero byte, got int
+pty.spawn: rows and cols are from 1 to 65535
+pty.spawn: unknown setting `speed`
+pty.spawn: "A=B" cannot be the name of an environment variable
+pty.read: the pty is closed
+pty.write: the pty is closed
+pty.write: the first argument is the handle pty.spawn gives, got int
+pty.resize: rows and cols are whole numbers from 1 to 65535
+pty.wait: the setting timeout is not negative
+close again: null
+quota: 16 pty.spawn: 16 ptys are open already, the most a script may have; pty.close one first
+left open: true

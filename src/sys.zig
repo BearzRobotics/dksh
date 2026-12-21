@@ -147,6 +147,51 @@ pub fn pipe() Error![2]fd_t {
     return fds;
 }
 
+/// ioctl TIOCSWINSZ: set a terminal's size. The BSDs and macOS share the number (`_IOW('t', 103, struct winsize)`).
+pub const set_winsize: u32 = if (@import("builtin").os.tag == .linux) linux.T.IOCSWINSZ else 0x80087467;
+
+/// ioctl TIOCSCTTY: make a terminal the controlling terminal (`_IO('t', 97)` on the BSDs and macOS).
+pub const set_ctty: u32 = if (@import("builtin").os.tag == .linux) linux.T.IOCSCTTY else 0x20007461;
+
+pub const PtyPair = struct { master: fd_t, slave: fd_t };
+
+/// A new pseudo-terminal of `rows` by `cols`. The master is close-on-exec and does not block; the slave is
+/// close-on-exec too (a child's `dup2` onto 0, 1 and 2 clears that). Both are opened with `O_NOCTTY`, so neither
+/// becomes the controlling terminal of this process.
+pub fn openPty(gpa: std.mem.Allocator, rows: u16, cols: u16) !PtyPair {
+    const ws: std.posix.winsize = .{ .row = rows, .col = cols, .xpixel = 0, .ypixel = 0 };
+    if (comptime builtin.os.tag == .linux) {
+        // No libc: the multiplexer, unlocked, whose number names the slave under /dev/pts.
+        const master = try open(gpa, "/dev/ptmx", .{ .ACCMODE = .RDWR, .NOCTTY = true, .CLOEXEC = true, .NONBLOCK = true }, 0);
+        errdefer close(master);
+        var unlock: c_int = 0;
+        _ = try check(linux.ioctl(master, linux.T.IOCSPTLCK, @intFromPtr(&unlock)));
+        var number: c_uint = 0;
+        _ = try check(linux.ioctl(master, linux.T.IOCGPTN, @intFromPtr(&number)));
+        var name: [32]u8 = undefined;
+        const path = std.fmt.bufPrint(&name, "/dev/pts/{d}", .{number}) catch unreachable;
+        const slave = try open(gpa, path, .{ .ACCMODE = .RDWR, .NOCTTY = true, .CLOEXEC = true }, 0);
+        errdefer close(slave);
+        _ = try check(linux.ioctl(master, set_winsize, @intFromPtr(&ws)));
+        return .{ .master = master, .slave = slave };
+    }
+    // The BSDs and macOS: the system's calls, then the slave by the name it gives.
+    const master: fd_t = @intCast(try check(linux.ptyMaster()));
+    errdefer close(master);
+    _ = linux.fcntl(master, linux.F.SETFD, 1); // FD_CLOEXEC
+    _ = linux.fcntl(master, linux.F.SETFL, 0x4); // O_NONBLOCK is 4 on every one of these systems
+    _ = try check(linux.grantpt(master));
+    _ = try check(linux.unlockpt(master));
+    const name = linux.ptsname(master) orelse {
+        last_errno = .NOTTY;
+        return error.SysError;
+    };
+    const slave = try open(gpa, std.mem.span(name), .{ .ACCMODE = .RDWR, .NOCTTY = true, .CLOEXEC = true }, 0);
+    errdefer close(slave);
+    _ = try check(linux.ioctl(master, set_winsize, @intFromPtr(&ws)));
+    return .{ .master = master, .slave = slave };
+}
+
 /// A file that lives only in memory, closed on exec.
 pub fn memoryFile() Error!fd_t {
     return @intCast(try check(linux.memfd_create("dksh", linux.MFD.CLOEXEC)));
@@ -229,6 +274,10 @@ fn remember(pid: pid_t) void {
     known_full = true; // more than we can track: the reaper stops, rather than steal
 }
 
+/// Told of every child collected, with its wait status: `pty.zig` keeps the status of the children it started,
+/// which the prompt's `waitpid(-1)` may collect first.
+pub var on_reaped: ?*const fn (pid_t, u32) void = null;
+
 fn forget(pid: pid_t) void {
     deadline.untrack(pid);
     if (!init_mode or pid <= 0) return;
@@ -299,7 +348,10 @@ pub fn waitpidOrInterrupt(pid: pid_t, flags: u32) Error!?WaitResult {
             continue;
         }
         const r = try check(rc);
-        if (r > 0 and (@as(u32, @bitCast(st)) & 0x7f) != 0x7f) forget(@intCast(r));
+        if (r > 0 and (@as(u32, @bitCast(st)) & 0x7f) != 0x7f) {
+            forget(@intCast(r));
+            if (on_reaped) |f| f(@intCast(r), @bitCast(st));
+        }
         return .{ .pid = @intCast(r), .status = @bitCast(st) };
     }
 }
@@ -314,7 +366,10 @@ pub fn waitpid(pid: pid_t, flags: u32) Error!WaitResult {
             continue;
         }
         const r = try check(rc);
-        if (r > 0 and (@as(u32, @bitCast(st)) & 0x7f) != 0x7f) forget(@intCast(r));
+        if (r > 0 and (@as(u32, @bitCast(st)) & 0x7f) != 0x7f) {
+            forget(@intCast(r));
+            if (on_reaped) |f| f(@intCast(r), @bitCast(st));
+        }
         return .{ .pid = @intCast(r), .status = @bitCast(st) };
     }
 }

@@ -1574,8 +1574,9 @@ data
 ## Error classes and cleanup
 
 `try` and `catch` catch errors of a class and its subclasses. dksh has
-`Error`; `CommandError` (with `status` and `argv`); and `FileError` (with
-`path`). Your own errors extend `Error`:
+`Error`; `CommandError` (with `status` and `argv`); `FileError` (with
+`path`); and `LockError`, a `FileError` that `file.lock` raises. Your own errors
+extend `Error`:
 
 ```dksh run
 class ConfigError extends Error {

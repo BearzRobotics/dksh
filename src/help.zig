@@ -1106,7 +1106,7 @@ test "everything callable has an entry" {
     }
     for (builtins.regexMethodNames()) |m| try expectEntry(mem.print("regex.{s}", .{m.name}), .method);
     inline for (@typeInfo(interp.DateField).@"enum".field_names) |f| try expectEntry("datetime." ++ f, .field);
-    for ([_][]const u8{ "Error", "CommandError", "FileError" }) |n| try expectEntry(n, .function);
+    for ([_][]const u8{ "Error", "CommandError", "FileError", "LockError", "Pty" }) |n| try expectEntry(n, .function);
     for ([_][]const u8{"capture"}) |n| try expectEntry(n, .form);
     for (structured.stage_names) |n| try expectEntry(n, .stage);
     for (parser.keywords) |k| {
@@ -1130,7 +1130,7 @@ test "every entry names something real and has an example" {
         }
         const real = switch (e.kind) {
             .command => builtins.isCommandName(e.name),
-            .function => builtins.find(e.name) != null or std.mem.endsWith(u8, e.name, "Error") or blk: {
+            .function => builtins.find(e.name) != null or std.mem.endsWith(u8, e.name, "Error") or std.mem.eql(u8, e.name, "Pty") or blk: {
                 for (builtins.groupNames()) |g| for (g.members) |m| if (std.mem.eql(u8, m.name, e.name)) break :blk true;
                 break :blk false;
             },

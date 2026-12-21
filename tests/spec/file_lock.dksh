@@ -1,0 +1,50 @@
+# file.lock: a lock held while a function runs (docs/decisions/0007-file-lock.md).
+# Other processes are dksh itself, started with -c; the one that holds the lock says when it has it.
+const self = sys.exe()
+const dir = file.tempDir()
+const lockPath = "${dir}/job.lock"
+const ready = "${dir}/ready"
+
+# What the function returns comes back, and the lock file stays.
+print("${file.lock(lockPath, fn() { return 42 })} ${exists(lockPath)}\n")
+
+# An error in the function releases the lock and travels on.
+try { file.lock(lockPath, fn() { error("boom") }) } catch (e) { print("caught: ${e.message}\n") }
+print("again: ${file.lock(lockPath, fn() { return "free" }, {timeout: 0})}\n")
+
+# The same file twice in one script would wait for ever: it is an error. Two shared locks are fine.
+try {
+	file.lock(lockPath, fn() { file.lock(lockPath, fn() { }, {timeout: 0}) })
+} catch (e: FileError) { print("twice: ${e.message == "file.lock: ${lockPath} is already locked by this script; taking it again inside its own function would wait for ever"}\n") }
+print("shared twice: ${file.lock(lockPath, fn() { return file.lock(lockPath, fn() { return "ok" }, {shared: true}) }, {shared: true})}\n")
+
+# Another process holds it for a moment.
+command $self -c 'file.lock(args[0], fn() { file.write(args[1], "x"); sleep(1.5) })' $lockPath $ready &
+for (var i = 0; i < 250 && !exists(ready); i++) { sleep(0.02) }
+print("holder ready: ${exists(ready)}\n")
+try { file.lock(lockPath, fn() { }, {timeout: 0}) } catch (e: LockError) { print("not waiting: ${e.path == lockPath}\n") }
+try { file.lock(lockPath, fn() { }, {timeout: 0, shared: true}) } catch (e: LockError) { print("shared against exclusive: LockError\n") }
+try { file.lock(lockPath, fn() { }, {timeout: 0.2}) } catch (e: LockError) { print("gave up: ${("after 0.2 seconds" in e.message)}\n") }
+# No timeout: it waits until the holder is done.
+print("waited: ${file.lock(lockPath, fn() { return "got it" })}\n")
+
+# A process that dies holding the lock does not leave it held.
+print("holder killed: ${status(command $self -c 'file.lock(args[0], fn() { kill(sys.pid(), "KILL") })' $lockPath)}\n")
+print("after kill -9: ${file.lock(lockPath, fn() { return "free" }, {timeout: 0})}\n")
+
+# A command started inside the function does not keep the lock: it does not inherit the descriptor.
+file.lock(lockPath, fn() { sh -c 'sleep 2 &' })
+const check = capture(command $self -c 'print(file.lock(args[0], fn() { return "free" }, {timeout: 0}))' $lockPath)
+print("background child: ${check.out}\n")
+
+# A folder can be locked, and a path that cannot be made is a FileError with the path.
+print("folder: ${file.lock(dir, fn() { return "ok" })}\n")
+try { file.lock("${dir}/missing/x.lock", fn() { }) } catch (e: FileError) { print("missing folder: ${e.path == "${dir}/missing/x.lock"}\n") }
+
+# Mistakes in the call.
+try { file.lock(lockPath, 5) } catch (e) { print("${e.message}\n") }
+try { file.lock(lockPath, fn() { }, {timeout: -1}) } catch (e) { print("${e.message}\n") }
+try { file.lock(lockPath, fn() { }, {wait: 1}) } catch (e) { print("${e.message}\n") }
+try { file.lock(lockPath, fn() { }, {shared: 1}) } catch (e) { print("${e.message}\n") }
+try { file.lock("", fn() { }) } catch (e) { print("${e.message}\n") }
+try { file.lock(lockPath, fn(x) { }) } catch (e) { print("${e.message}\n") }

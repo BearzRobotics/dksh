@@ -599,6 +599,55 @@ pub fn readKey(timeout_ms: i64, traps: bool) Read {
     }
 }
 
+/// What `readBytes` gives.
+pub const Bytes = union(enum) {
+    /// The bytes of the keys typed, as the terminal sent them.
+    bytes: []const u8,
+    timeout,
+    /// Ctrl-C.
+    interrupt,
+    /// Another signal that the script traps arrived.
+    signal,
+    eof,
+};
+
+/// Some bytes were typed ahead and are waiting to be read.
+pub fn typedPending() bool {
+    return typed_at < typed.items.len;
+}
+
+/// Wait for typing and give the bytes as they came, undecoded: for a program that wants what the terminal sent
+/// (an embedded terminal forwards it to the program it runs). Waits for one byte, then takes what has arrived
+/// with it, up to 4096. `timeout_ms` < 0 waits for ever.
+pub fn readBytes(timeout_ms: i64, traps: bool) Bytes {
+    if (open() and !paused) setModes(sessionModes());
+    const deadline = if (timeout_ms >= 0) milliseconds() + timeout_ms else 0;
+    while (true) {
+        if (wasInterrupted()) return .interrupt;
+        if (traps and signals.anyPending()) return .signal;
+        var wait: i32 = 200;
+        if (timeout_ms >= 0) wait = @intCast(std.math.clamp(deadline - milliseconds(), 0, 200));
+        const first = switch (nextByte(wait)) {
+            .byte => |b| b,
+            .none => {
+                if (timeout_ms >= 0 and milliseconds() >= deadline) return .timeout;
+                continue;
+            },
+            .signal => continue,
+            .eof => return .eof,
+        };
+        var buf: std.ArrayList(u8) = .empty;
+        buf.append(mem.gpa, first) catch @panic("out of memory");
+        while (buf.items.len < 4096) {
+            switch (nextByte(0)) {
+                .byte => |b| buf.append(mem.gpa, b) catch @panic("out of memory"),
+                else => break,
+            }
+        }
+        return .{ .bytes = buf.items };
+    }
+}
+
 /// The name of the key starting with `b`; null for something that is no key,
 /// such as a late reply from the terminal.
 fn decode(b: u8) ?[]const u8 {

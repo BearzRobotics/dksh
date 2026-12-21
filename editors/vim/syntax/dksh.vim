@@ -63,10 +63,11 @@ let s:commands = ['cd', 'exit', 'source', 'set', 'jobs', 'fg', 'bg', 'wait',
 
 " Built-in functions: only when called, `name(`.
 " BEGIN functions
-let s:functions = ['CommandError', 'Error', 'FileError', 'assert', 'bool', 'capture', 'cwd',
-      \ 'error', 'exists', 'exit', 'float', 'glob', 'input', 'int', 'isDir',
-      \ 'isFile', 'isInstance', 'isLink', 'kill', 'len', 'map', 'print',
-      \ 'printErr', 'readStdin', 'regex', 'sleep', 'str', 'trap', 'type']
+let s:functions = ['CommandError', 'Error', 'FileError', 'LockError', 'Pty', 'assert', 'bool',
+      \ 'capture', 'cwd', 'error', 'exists', 'exit', 'float', 'glob',
+      \ 'input', 'int', 'isDir', 'isFile', 'isInstance', 'isLink', 'kill',
+      \ 'len', 'map', 'print', 'printErr', 'readStdin', 'regex', 'sleep',
+      \ 'str', 'trap', 'type']
 " END functions
 
 " Library groups and their members: `path.base`, `json.parse`, ...
@@ -75,7 +76,7 @@ let s:modules = {
       \ 'complete': ['kind'],
       \ 'text': ['split', 'join', 'trim', 'trimStart', 'trimEnd', 'trimPrefix', 'trimSuffix', 'cut', 'contains', 'indexOf', 'count', 'padLeft', 'title', 'reverse', 'lines', 'fit', 'encode', 'decode', 'regexEscape', 'slice', 'repeat', 'dos2unix', 'unix2dos', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
       \ 'list': ['push', 'pop', 'keys', 'values', 'collect', 'repeat', 'range', 'sum', 'any', 'contains', 'sort', 'reverse', 'unique', 'flatten', 'zip', 'chunk', 'insert', 'remove', 'indexOf'],
-      \ 'file': ['read', 'readAt', 'write', 'append', 'lines', 'mkdir', 'copy', 'move', 'remove', 'list', 'tempDir', 'tempFile'],
+      \ 'file': ['read', 'readAt', 'write', 'append', 'lines', 'mkdir', 'lock', 'copy', 'move', 'remove', 'list', 'tempDir', 'tempFile'],
       \ 'debug': ['breakpoint', 'pipeStatus', 'gc', 'noLeak', 'gcStress'],
       \ 'flow': ['retry', 'waitFor', 'timeout'],
       \ 'path': ['base', 'dir', 'short', 'join', 'type', 'ext', 'stem', 'abs', 'clean', 'relative', 'expand', 'stat'],
@@ -95,7 +96,7 @@ let s:modules = {
       \ 'ini': ['parse', 'stringify', 'load', 'save'],
       \ 'table': ['parse'],
       \ 'bytes': ['len', 'slice', 'formatSize', 'get', 'toInts', 'fromInts', 'hex', 'fromHex', 'unpack', 'u8', 'u16', 'u32', 'u64', 'pack'],
-      \ 'term': ['readPassword', 'expandPrompt', 'isTerminal', 'size', 'write', 'style', 'moveTo', 'clear', 'cursor', 'screen', 'readKey', 'level', 'info', 'hasGraphics', 'image', 'placeImage', 'deleteImage', 'deleteImages', 'placeholder', 'addFrame', 'animate', 'composeFrames', 'mouse'],
+      \ 'term': ['readPassword', 'expandPrompt', 'isTerminal', 'size', 'write', 'style', 'moveTo', 'clear', 'cursor', 'screen', 'readKey', 'readBytes', 'writeRaw', 'level', 'info', 'hasGraphics', 'image', 'placeImage', 'deleteImage', 'deleteImages', 'placeholder', 'addFrame', 'animate', 'composeFrames', 'mouse'],
       \ 'ui': ['box', 'label', 'text', 'list', 'status', 'progress', 'hit', 'rowAt', 'clicks', 'drag', 'animation', 'advance', 'frameOf', 'spinner', 'menu', 'confirm', 'input', 'view', 'drawBox', 'drawLabel', 'drawText', 'drawList', 'drawStatus', 'drawProgress', 'plain', 'wrap', 'textLevel', 'active', 'caps', 'level', 'canvas', 'layer', 'dropLayer', 'clearLayer', 'put', 'fill', 'sprite', 'putSprite', 'flush', 'redraw', 'fit', 'lines', 'stats', 'frame', 'split', 'center', 'margin', 'run'],
       \ 'std': [],
       \ 'ffi': ['open', 'fn', 'alloc', 'free', 'read', 'write', 'errno', 'close'],
@@ -107,6 +108,7 @@ let s:modules = {
       \ 'base64': ['encode', 'decode'],
       \ 'url': ['encode', 'decode'],
       \ 'gfx': ['buffer', 'free', 'size', 'clear', 'pixel', 'get', 'line', 'rect', 'mesh', 'loadObj', 'freeMesh', 'render', 'checksum', 'bytes', 'text', 'blocks', 'show'],
+      \ 'pty': ['spawn', 'read', 'write', 'resize', 'wait', 'kill', 'close', 'ready'],
       \ }
 " END modules
 
