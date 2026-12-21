@@ -49,4 +49,25 @@ s.send(b"\x1b[200~echo \x1b]0;title\x07hi\x1b[201~\r")   # an escape sequence in
 s.read(0.8)
 check("an escape sequence in a paste is dropped", b"\x1b]0;title" not in s.buf, s.buf)
 s.close()
+s = start()
+s.clear()
+s.send(b"\x1b[200~echo never ends\n")      # no end mark ever comes
+s.read(0.5)
+s.send(b"\x03")                              # Ctrl-C throws the paste away
+s.read(0.5)
+s.clear()
+s.send(b"echo alive\r")
+s.read(1.0)
+out = s.text()
+check("Ctrl-C ends a paste that never ends, and its text is dropped", "alive" in out and "never ends" not in out.replace("echo alive", ""), out)
+s.close()
+
+s = start()
+s.clear()
+s.send(b"\x1b[200~echo idle")                # the end mark is lost: after a second of silence it is over
+s.read(2.0)
+s.send(b"\r")
+s.read(0.8)
+check("a paste that goes silent ends by itself, its text kept", "idle" in s.text().replace("echo idle", ""), s.text())
+s.close()
 sys.exit(1 if failures else 0)

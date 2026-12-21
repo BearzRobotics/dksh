@@ -547,12 +547,20 @@ fn readEscape() Key {
 /// The most a paste may be: more is cut off, and the rest of it is read and dropped.
 const paste_limit = 16 * 1024 * 1024;
 
-/// Read what follows `ESC [ 200 ~` up to `ESC [ 201 ~`. A terminal that never ends it is given five seconds per byte.
+/// How long a paste may be silent before it is taken as over (a terminal or a connection that lost its end mark).
+const paste_idle_ms = 1000;
+
+/// Read what follows `ESC [ 200 ~` up to `ESC [ 201 ~`. Ctrl-C inside it throws the paste away, and so does a pause
+/// of a second without its end: a paste that never ends must not leave the shell deaf.
 fn readPaste() Key {
     var text: std.ArrayList(u8) = .empty;
     const end = "\x1b[201~";
     while (true) {
-        const b = readByte(5000) orelse break;
+        const b = readByte(paste_idle_ms) orelse break;
+        if (b == 3) {
+            text.clearRetainingCapacity();
+            break;
+        }
         if (text.items.len < paste_limit) text.append(mem.gpa, b) catch break;
         if (std.mem.endsWith(u8, text.items, end)) {
             text.items.len -= end.len;

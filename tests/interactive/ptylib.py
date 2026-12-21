@@ -82,7 +82,7 @@ class Session:
         self.buf = b""
 
     def text(self):
-        return re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", self.buf.decode(errors="replace")).replace("\r", "")
+        return re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", self.buf.decode(errors="replace")).replace("\r", "")
 
     def close(self):
         try:

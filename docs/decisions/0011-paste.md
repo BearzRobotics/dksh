@@ -17,7 +17,7 @@ already multi-line), a tab stays a tab, valid UTF-8 stays, every other control c
 escape sequence in a paste cannot reach the screen or the program. Nothing runs until Enter. The mode is turned off
 whenever the editor leaves raw mode (so while a command runs, since a program that did not ask for it must not get
 the marks), when dksh ends, and in the crash path (`term.restoreNow`). A paste is limited to 16 MiB, and a terminal
-that never ends one is given five seconds per byte.
+that never ends one is waited for one second at a time, and Ctrl-C ends it.
 
 A terminal that ignores the request sends a paste as typing, as before; nothing is guessed from timing.
 
