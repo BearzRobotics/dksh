@@ -1,10 +1,9 @@
-const probe = 'ps -o pid,pgid,sess,tty,stat,command -p $$; (: < /dev/tty) 2>&1 && echo has || echo none; ls -l /dev/fd/0 2>&1 | head -n 1'
-var c2 = pty.spawn(["sh", "-c", probe], {controlling: false})
-var out = ""
-while (true) {
-	var b = pty.read(c2, {timeout: 0.5})
-	if (b == null) { break }
-	out += b
-}
-print("[${out}]\n")
-print("parent: ${capture(command sh -c 'ps -o pid,pgid,sess,tty,stat -p $$').out}\n")
+var c = pty.spawn(["sleep", "5"], {controlling: false})
+print("sleep, no ctty: ${capture(command sh -c "ps -o pid,pgid,tty,stat,command -p ${c.pid}").out}\n")
+var d = pty.spawn(["sleep", "5"])
+print("sleep, ctty: ${capture(command sh -c "ps -o pid,pgid,tty,stat,command -p ${d.pid}").out}\n")
+var e = pty.spawn(["sh", "-c", "sleep 5"], {controlling: false})
+print("sh -c sleep, no ctty: ${capture(command sh -c "ps -o pid,pgid,tty,stat,command -p ${e.pid}").out}\n")
+pty.close(c)
+pty.close(d)
+pty.close(e)
