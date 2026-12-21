@@ -77,6 +77,11 @@ ask = "python3 -c \"import getpass; print('G' + 'OT:' + getpass.getpass('Passwor
 for label, chunks in (("in one piece", [ask + "\necho AFTER1\necho AFTER2\n"]),
                       ("in pieces 5 ms apart", [ask + "\necho AFT", "ER1\necho AF", "TER2\n"]),
                       ("in pieces 60 ms apart", [ask + "\necho AFT", "ER1\necho AF", "TER2\n"])):
+    if "60 ms" in label and sys.platform == "darwin":
+        # macOS hands the pieces over with delays of its own (the 5 ms pieces arrived over 30 ms apart there), so a
+        # fixed 60 ms gap says nothing about the window; the 5 ms pieces above are the check there.
+        print("skip typing %s: macOS delivers pty input with delays of its own" % label)
+        continue
     s = start()
     s.clear()
     for i, c in enumerate(chunks):
