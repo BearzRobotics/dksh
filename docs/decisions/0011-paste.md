@@ -23,5 +23,5 @@ A terminal that ignores the request sends a paste as typing, as before; nothing 
 
 ## Tests
 
-`tests/interactive/paste.py`: the request, two pasted lines with a tab and a Ctrl-C held until Enter, the mode off
+`tests/interactive/paste.py`: the request, two pasted lines with a tab and a bell character held until Enter, the mode off
 while a command runs and at exit, and an escape sequence in a paste.

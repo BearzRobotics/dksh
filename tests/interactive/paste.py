@@ -26,7 +26,7 @@ ON, OFF, BEGIN, END = b"\x1b[?2004h", b"\x1b[?2004l", b"\x1b[200~", b"\x1b[201~"
 s = start()
 check("the prompt asks for bracketed paste", ON in s.buf, s.buf[-80:])
 s.clear()
-s.send(BEGIN + b'print("ONE\\n")\nprint("a\tb\\n")\x03\x1b[?25h' + END)
+s.send(BEGIN + b'print("ONE\\n")\nprint("a\tb\\n")\x07\x1b[?25h' + END)
 s.read(0.8)
 before = s.text()
 check("a pasted newline does not run the line", "ONE" not in before.replace('print("ONE', ""), before)
