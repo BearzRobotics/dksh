@@ -560,6 +560,11 @@ column, which all current ones do.
 | Tab | complete; again to choose from a list |
 | Enter | run the line; if a brace, quote or parenthesis is unclosed, continue on the next line |
 
+A paste is text, not typing: dksh asks the terminal to mark it, so pasting several
+lines puts them all in the line to read and edit, and runs nothing until you press
+Enter; a Tab in it stays a Tab. A terminal that does not mark pastes sends them as
+typing, and each newline then runs the line before it.
+
 Multi-line input just works:
 
 ```

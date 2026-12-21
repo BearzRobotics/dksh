@@ -380,10 +380,20 @@ fn enterRaw() bool {
     t.cc[@backingInt(linux.V.MIN)] = 1;
     t.cc[@backingInt(linux.V.TIME)] = 0;
     _ = linux.tcsetattr(0, .DRAIN, &t);
+    // The terminal wraps a paste in ESC [ 200 ~ ... ESC [ 201 ~, so that it is not taken for typing: a newline in
+    // it must not run the line, nor a Tab complete one.
+    if (sys.isatty(1) and terminfo.editable()) {
+        sys.write(1, "\x1b[?2004h");
+        term.bracketed_paste = true;
+    }
     return true;
 }
 
 fn leaveRaw() void {
+    if (term.bracketed_paste) {
+        term.bracketed_paste = false;
+        sys.write(1, "\x1b[?2004l");
+    }
     if (saved_termios) |t| _ = linux.tcsetattr(0, .DRAIN, &t);
     saved_termios = null;
 }
@@ -430,8 +440,13 @@ const Key = union(enum) {
     back_tab,
     ctrl_left,
     ctrl_right,
+    /// A paste: its text is in `pasted`.
+    paste,
     eof,
 };
+
+/// The text of the last `.paste`, as the terminal sent it.
+var pasted: []const u8 = "";
 
 fn inputWaiting() bool {
     var fds = [_]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
@@ -529,6 +544,51 @@ fn readEscape() Key {
     return .{ .alt = 0 };
 }
 
+/// The most a paste may be: more is cut off, and the rest of it is read and dropped.
+const paste_limit = 16 * 1024 * 1024;
+
+/// Read what follows `ESC [ 200 ~` up to `ESC [ 201 ~`. A terminal that never ends it is given five seconds per byte.
+fn readPaste() Key {
+    var text: std.ArrayList(u8) = .empty;
+    const end = "\x1b[201~";
+    while (true) {
+        const b = readByte(5000) orelse break;
+        if (text.items.len < paste_limit) text.append(mem.gpa, b) catch break;
+        if (std.mem.endsWith(u8, text.items, end)) {
+            text.items.len -= end.len;
+            break;
+        }
+    }
+    pasted = cleanPaste(text.items);
+    return .paste;
+}
+
+/// What a paste puts into the line: its text with every line end as a newline, a tab as a tab, and no other control
+/// character (an escape sequence in a paste must not reach the screen or the program), and only valid UTF-8.
+fn cleanPaste(raw: []const u8) []const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (i < raw.len) : (i += 1) {
+        const c = raw[i];
+        if (c == '\r') {
+            if (i + 1 < raw.len and raw[i + 1] == '\n') i += 1;
+            out.append(mem.gpa, '\n') catch break;
+        } else if (c == '\n' or c == '\t') {
+            out.append(mem.gpa, c) catch break;
+        } else if (c < 0x20 or c == 0x7f) {
+            continue;
+        } else if (c < 0x80) {
+            out.append(mem.gpa, c) catch break;
+        } else {
+            const n = std.unicode.utf8ByteSequenceLength(c) catch continue;
+            if (i + n > raw.len or !std.unicode.utf8ValidateSlice(raw[i .. i + n])) continue;
+            out.appendSlice(mem.gpa, raw[i .. i + n]) catch break;
+            i += n - 1;
+        }
+    }
+    return out.items;
+}
+
 var sequence: [16]u8 = undefined;
 var sequence_len: usize = 0;
 
@@ -572,6 +632,7 @@ fn usualEscape() Key {
                 'F' => return .end,
                 'Z' => return .back_tab,
                 '~' => {
+                    if (std.mem.eql(u8, p, "200")) return readPaste();
                     if (std.mem.eql(u8, p, "3")) return .delete;
                     if (std.mem.eql(u8, p, "1") or std.mem.eql(u8, p, "7")) return .home;
                     if (std.mem.eql(u8, p, "4") or std.mem.eql(u8, p, "8")) return .end;
@@ -1403,6 +1464,10 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
                     insertText(&st, b[0..n]);
                     resetHistoryNav(&st);
                 }
+            },
+            .paste => {
+                insertText(&st, pasted);
+                resetHistoryNav(&st);
             },
             .backspace => {
                 deleteRange(&st, prevBoundary(st.buf.items, st.cursor), st.cursor);

@@ -291,7 +291,14 @@ fn open() bool {
 }
 
 /// For a panic or `exec`: leave every session at once.
+/// The line editor turned bracketed paste on (docs/bugs: a paste is not typing); `restoreNow` turns it off again.
+pub var bracketed_paste = false;
+
 pub fn restoreNow() void {
+    if (bracketed_paste) {
+        bracketed_paste = false;
+        sys.write(1, "\x1b[?2004l");
+    }
     if (!open()) return;
     putBack();
     removeHandlers();

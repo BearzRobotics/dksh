@@ -621,6 +621,10 @@ if (env.HOME =~ '^/root') { print("running as root") }
   runs the line, Tab puts it there to edit, Escape or Ctrl-G cancels. Ctrl-D,
   Ctrl-S and Ctrl-O keep only this folder, this session, or what succeeded.
 - Up/Down with a partly typed line search history by prefix.
+- A paste is text, not typing. The editor asks the terminal to mark a paste (bracketed paste, `ESC [ ? 2004 h`)
+  while it reads a line, and turns that off while a command runs and when dksh ends. What was pasted goes into the
+  line as it is: a newline is a newline of the line (it does not run it, Enter does), a Tab is a Tab, and other
+  control characters are dropped. Without the marks (a terminal that does not send them) a paste is typing.
 
 ### 6.2 Completion
 
