@@ -685,7 +685,6 @@ const State = struct {
     buf: std.ArrayList(u8) = .empty,
     cursor: usize = 0,
     rows_above_cursor: usize = 0,
-    kill: []const u8 = "",
     hist_idx: usize = 0,
     hist_saved: []const u8 = "",
     hist_repeats: []const bool = &.{},
@@ -934,9 +933,25 @@ fn deleteRange(st: *State, from: usize, to: usize) void {
     if (st.cursor > from) st.cursor = if (st.cursor >= to) st.cursor - (to - from) else from;
 }
 
+/// The text last killed or copied: kept for the whole session, so Ctrl-Y brings back what an earlier line killed.
+var kill_ring: []const u8 = "";
+
+/// Offer `text` to the terminal's clipboard (OSC 52): most terminals take it, and tmux does with `set-clipboard on`;
+/// one that does not just ignores it. Only to a terminal, and at most 100 KB (some refuse more).
+fn copyToClipboard(text: []const u8) void {
+    if (text.len == 0 or text.len > 100_000 or !sys.isatty(1) or !terminfo.editable()) return;
+    const enc = std.base64.standard.Encoder;
+    const out = mem.gpa.alloc(u8, "\x1b]52;c;".len + enc.calcSize(text.len) + 1) catch return;
+    defer mem.gpa.free(out);
+    @memcpy(out[0.."\x1b]52;c;".len], "\x1b]52;c;");
+    const n = enc.encode(out["\x1b]52;c;".len..][0..enc.calcSize(text.len)], text).len;
+    out[out.len - 1] = 7; // BEL ends it
+    sys.write(1, out[0 .. "\x1b]52;c;".len + n + 1]);
+}
+
 fn killRange(st: *State, from: usize, to: usize) void {
     if (from >= to) return;
-    st.kill = mem.dupe(st.buf.items[from..to]);
+    kill_ring = mem.dupe(st.buf.items[from..to]);
     deleteRange(st, from, to);
 }
 
@@ -1463,6 +1478,7 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
                 st.show_ghost = false;
                 refresh(&st);
                 sys.write(1, "\r\n");
+                term.keepTypeAhead();
                 return st.buf.items;
             },
             .char => |c| {
@@ -1508,6 +1524,11 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
                 'f' => st.cursor = wordRight(st.buf.items, st.cursor),
                 'd' => killRange(&st, st.cursor, wordRight(st.buf.items, st.cursor)),
                 127 => killRange(&st, wordLeft(st.buf.items, st.cursor), st.cursor),
+                // Copy the whole line, as it is, to Ctrl-Y and to the terminal's clipboard.
+                'w' => {
+                    kill_ring = mem.dupe(st.buf.items);
+                    copyToClipboard(st.buf.items);
+                },
                 // The history picker: the shell opens it, and the next
                 // prompt holds what is chosen.
                 'r' => {
@@ -1541,7 +1562,7 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
                 'k' => killRange(&st, st.cursor, if (st.cursor < st.buf.items.len and st.buf.items[st.cursor] == '\n') st.cursor + 1 else lineEnd(&st)),
                 'u' => killRange(&st, lineStart(&st), st.cursor),
                 'w' => killRange(&st, wordLeft(st.buf.items, st.cursor), st.cursor),
-                'y' => insertText(&st, st.kill),
+                'y' => insertText(&st, kill_ring),
                 't' => transpose(&st),
                 'l' => {
                     sys.write(1, terminfo.clear());

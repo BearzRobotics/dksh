@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Bracketed paste (docs/decisions/0011-paste.md): the editor asks the terminal to mark a paste, takes it as text
 (a newline does not run the line, a Tab does not complete, a control character does nothing), and turns the
-mode off again while a command runs and when it ends."""
-import os, sys, tempfile
+mode off again while a command runs and when it ends; and copying (Alt-W, Ctrl-Y)."""
+import os, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -70,4 +70,49 @@ s.send(b"\r")
 s.read(0.8)
 check("a paste that goes silent ends by itself, its text kept", "idle" in s.text().replace("echo idle", ""), s.text())
 s.close()
+# A terminal that does not mark pastes sends them as typing. A program that asks for a password flushes the terminal
+# input when it turns the echo off (sudo, ssh and getpass all do), so the lines after it would be lost, or taken as
+# the password: dksh keeps them and runs them, in order, after the command. getpass stands in for sudo.
+ask = "python3 -c \"import getpass; print('G' + 'OT:' + getpass.getpass('Password: '))\""
+for label, chunks in (("in one piece", [ask + "\necho AFTER1\necho AFTER2\n"]),
+                      ("in pieces 5 ms apart", [ask + "\necho AFT", "ER1\necho AF", "TER2\n"])):
+    s = start()
+    s.clear()
+    for i, c in enumerate(chunks):
+        s.send(c.encode())
+        if i + 1 < len(chunks):
+            time.sleep(0.005)
+    s.read(2.0)
+    asked = s.text()
+    check("typing %s: the command asks and nothing was taken as its password" % label,
+          "Password:" in asked and "GOT:" not in asked and "AFTER" not in asked.replace("echo AFTER", "").replace("echo AFT", ""), asked)
+    s.send(b"hunter2\r")
+    s.read(2.0)
+    done = s.text()
+    check("typing %s: the password is what was typed for it" % label, "GOT:hunter2" in done, done)
+    check("typing %s: the lines after the command then run, in order" % label,
+          done.find("AFTER1") != -1 and done.find("AFTER2") > done.find("AFTER1") and "Sorry" not in done, done)
+    s.close()
+
+# Copying: Alt-W copies the line to Ctrl-Y and to the terminal's clipboard (OSC 52); what was killed on one line comes
+# back with Ctrl-Y on a later one.
+s = start()
+s.clear()
+s.send(b"echo copy me")
+s.send(b"\x1bw")
+s.read(0.6)
+check("Alt-W sends the line to the terminal's clipboard", b"\x1b]52;c;ZWNobyBjb3B5IG1l\x07" in s.buf, s.buf[-200:])
+s.send(b"\x15")                      # Ctrl-U: the line is gone
+s.send(b"\x19")                      # Ctrl-Y: and comes back from what Alt-W kept
+s.read(0.5)
+check("Ctrl-Y brings back the copied line", s.text().rstrip().endswith("echo copy me"), s.text()[-120:])
+s.send(b"\x15")
+s.send(b"echo xyz-killed\x15\r")    # kill a whole line, then run the empty one
+s.read(0.5)
+s.clear()
+s.send(b"\x19")
+s.read(0.5)
+check("Ctrl-Y on a later line brings back what an earlier line killed", "echo xyz-killed" in s.text(), s.text()[-160:])
+s.close()
+
 sys.exit(1 if failures else 0)

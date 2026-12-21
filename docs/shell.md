@@ -551,7 +551,8 @@ column, which all current ones do.
 | Ctrl-U | kill to start of line |
 | Ctrl-W, Alt-Backspace | kill the previous word |
 | Alt-D | kill the next word |
-| Ctrl-Y | paste the last killed text |
+| Ctrl-Y | bring back the last killed or copied text (it lasts for the whole session, across lines) |
+| Alt-W | copy the whole line: to Ctrl-Y, and to the terminal's clipboard |
 | Ctrl-T | swap the characters around the cursor |
 | Ctrl-L | clear the screen |
 | Ctrl-C | cancel the current line |
@@ -560,10 +561,34 @@ column, which all current ones do.
 | Tab | complete; again to choose from a list |
 | Enter | run the line; if a brace, quote or parenthesis is unclosed, continue on the next line |
 
-A paste is text, not typing: dksh asks the terminal to mark it, so pasting several
-lines puts them all in the line to read and edit, and runs nothing until you press
-Enter; a Tab in it stays a Tab. A terminal that does not mark pastes sends them as
-typing, and each newline then runs the line before it.
+### Copy and paste
+
+**Pasting.** A paste is text, not typing: dksh asks the terminal to mark it, so pasting
+several lines puts them all in the line to read and edit, and runs nothing until you
+press Enter. Then they run one after another, in order. A Tab in a paste stays a Tab;
+other control characters and escape sequences are dropped, so a copied page cannot
+send keys to your shell. If the end of a paste never comes, Ctrl-C or one second of
+silence ends it. (Every current terminal marks pastes; the request is `ESC [ ? 2004 h`.)
+
+**Pasting commands that ask for something** (`sudo`, `ssh`, `passwd`): a paste such as
+
+```
+sudo apt update
+echo done
+```
+
+does not feed `echo done` to sudo's password prompt. With a marked paste the whole
+text waits in the line until you press Enter. When the terminal does not mark pastes
+(or the text is fed as typing, as `tmux send-keys` does), dksh takes what has already
+arrived after the Enter, up to a short pause in the input, keeps it, and runs it as
+the next lines when the command ends, in order. What arrives later than that, while
+the command already runs, belongs to the command, as in any shell.
+
+**Copying.** Select with the mouse and copy with the terminal's own keys for text on
+the screen. In the line editor, Alt-W copies the whole line to the terminal's
+clipboard (the escape sequence OSC 52, which most terminals take; tmux needs
+`set -g set-clipboard on`) and to Ctrl-Y. Ctrl-K, Ctrl-U, Ctrl-W and Alt-D kill text
+to Ctrl-Y; it stays available on the lines after, until dksh ends.
 
 Multi-line input just works:
 

@@ -398,16 +398,35 @@ pub fn takeTyped() ?u8 {
 /// editor take before they read. Not called from a signal handler: it allocates.
 fn keepPendingTyping() void {
     if (comptime @import("builtin").os.tag != .openbsd) return;
+    drainInput(0, 0, 65536);
+}
+
+/// Move what is waiting on the terminal into `typed`, up to `limit` bytes: wait `first_ms` for the first of it, then
+/// keep going until the terminal has been silent for `quiet_ms` (the rest of a paste is still arriving).
+fn drainInput(first_ms: i32, quiet_ms: i32, limit: usize) void {
     var total: usize = 0;
-    while (total < 65536) {
+    var wait: i32 = first_ms;
+    while (total < limit) {
         var fds = [_]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
-        if (linux.errno(linux.poll(&fds, 1, 0)) != .SUCCESS or fds[0].revents & linux.POLL.IN == 0) return;
-        var b: [256]u8 = undefined;
+        if (linux.errno(linux.poll(&fds, 1, wait)) != .SUCCESS or fds[0].revents & linux.POLL.IN == 0) return;
+        var b: [4096]u8 = undefined;
         const n = linux.read(0, &b, b.len);
         if (linux.errno(n) != .SUCCESS or n == 0) return;
         typed.appendSlice(mem.gpa, b[0..n]) catch return;
         total += n;
+        wait = quiet_ms;
     }
+}
+
+/// A line was accepted and its command is about to run: what was pasted or typed after it is not for the command.
+/// A program that asks for a password (sudo, ssh) would take the next pasted line as the answer, or throw it away
+/// when it changes the terminal's mode. Keep it here instead: the line editor reads it before the terminal, so the
+/// lines run one after another, in order, when the command is done. A terminal that wraps a paste in the
+/// bracketed-paste marks never needs this (the paste is one unit); one that does not, or text fed as typing, does.
+pub fn keepTypeAhead() void {
+    // 10 ms for the first look (a paste over a slow link arrives in pieces; no one notices 10 ms after Enter),
+    // then until the terminal has been silent for 30 ms.
+    drainInput(10, 30, 1 << 20);
 }
 
 const Byte = union(enum) { byte: u8, none, signal, eof };
