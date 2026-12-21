@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.16.0-alpha.6 (2026-12-21)
 
 - Fixed: tables of `ls` had no colors but folders and links when `LS_COLORS` was not set, which is usual when dksh is the login shell (`dircolors` runs in `.bashrc`, not here). They now use GNU `ls`'s built-in colors then: an executable green, a pipe yellow, a socket magenta, a device bold yellow, setuid and setgid files, and the sticky and other-writable folders; folders and links keep dksh's own colors (`DKSH_COLORS`).
