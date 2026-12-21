@@ -61,11 +61,15 @@ var d = pty.spawn(["pwd"], {cwd: "/"})
 print("cwd: ${text.trim(collect(d))}\n")
 pty.close(d)
 
-# The pty is the controlling terminal, unless asked not to.
-const probe = '(: < /dev/tty) 2>/dev/null && echo has || echo none'
-var c1 = pty.spawn(["sh", "-c", probe])
-var c2 = pty.spawn(["sh", "-c", probe], {controlling: false})
-print("controlling: ${text.trim(collect(c1))}, not: ${text.trim(collect(c2))}\n")
+# The pty is the controlling terminal, unless asked not to. Asked from outside, with ps, of a program that does
+# nothing: a shell may take a terminal for itself when it starts (macOS's sh does), which says nothing about us.
+fn ttyOf(p) {
+	var name = text.trim(capture(command ps -o tty= -p ${p.pid}).out)
+	return name == "" || text.trim(name, "?-") == "" ? "none" : "has"
+}
+var c1 = pty.spawn(["sleep", "5"])
+var c2 = pty.spawn(["sleep", "5"], {controlling: false})
+print("controlling: ${ttyOf(c1)}, not: ${ttyOf(c2)}\n")
 pty.close(c1)
 pty.close(c2)
 
