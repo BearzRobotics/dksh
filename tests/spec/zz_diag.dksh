@@ -1,0 +1,11 @@
+const probe = 'ps -o pid,pgid,sess,tty,stat,command -p $$; (: < /dev/tty) 2>&1 && echo has || echo none; ls -l /dev/fd/0 2>&1 | head -n 1'
+var c2 = pty.spawn(["sh", "-c", probe], {controlling: false})
+var out = ""
+while (true) {
+	var b = pty.read(c2, 2)
+	if (b == null) { break }
+	if (b == "") { break }
+	out += b
+}
+print("[${out}]\n")
+print("parent: ${capture(command sh -c 'ps -o pid,pgid,sess,tty,stat -p $$').out}\n")
