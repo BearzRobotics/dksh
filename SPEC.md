@@ -758,6 +758,18 @@ Global:
 
 The classes `Error`, `CommandError`, `FileError` and `LockError` (a `FileError` that `file.lock` raises) are global too (5.8).
 
+#### 7.2.00 Checking the startup files
+
+`dksh config check [--fix]` looks at the files a new interactive shell loads, in its order (the system's and
+the user's `profile.dksh`, `config.toml`, the system's and the user's `dkshrc.dksh`, then the `*.dksh` files of
+`profile.d` and `dkshrc.d` beside them, reported as not read by dksh itself), and runs none of them. A file that
+is not there is not a problem. For each file it reports a parse error, the errors and warnings of `dksh -n`, a
+`config.toml` that `dksh config` would refuse, and a file that is writable by everybody or owned by a user other
+than the caller or root. The status is 1 when a file has an error, else 0. `--fix` applies only what is
+mechanical: it renames moved functions as `dksh fmt --migrate` does, after saving the old content to `NAME.bak`
+(and it does not overwrite a `.bak` that exists), and removes the world-write permission of a file the caller owns.
+See docs/decisions/0010-config-check.md.
+
 #### 7.2.0 Versions
 
 `sys.version()` gives `{major, minor, patch, pre, text}` for the running dksh (`pre` is `null` for a release).

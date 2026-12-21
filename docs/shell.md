@@ -248,6 +248,7 @@ dksh config tui                  # a menu over all of them
 dksh config list                 # each value, and where it is from
 dksh config set tables off
 dksh config reset tables         # back to the default
+dksh config check                # look at every file dksh loads at start
 ```
 
 | Name | Values | Meaning |
@@ -258,6 +259,21 @@ dksh config reset tables         # back to the default
 | `editor` | a command | sets `EDITOR` |
 | `error-style` | `short`, `full` | how a failed command is reported at the prompt |
 | `complete-help` | `on`, `off` | whether Tab may run `--help` to learn a program's options |
+
+`dksh config check` reads the files a new shell loads, in the order it loads
+them (the system's and your `profile.dksh`, `config.toml`, the system's and your
+`dkshrc.dksh`, and the files in the `profile.d` and `dkshrc.d` folders beside
+them, which dksh does not read itself but a startup file may `source`), and runs
+none of them. It says which are not there (that is fine), which do not parse,
+which have the errors and warnings `dksh -n` would give, which setting in
+`config.toml` is not allowed, and which file somebody else could change: one
+that everybody can write to, or that belongs to another user, runs with your
+rights. It exits 1 when a file has an error. A file that was written for an
+older dksh is the usual cause; `dksh config check --fix` renames the functions
+that moved into groups (what `dksh fmt --migrate` does), keeps the old file as
+`NAME.bak` beside it, and takes the write permission away from everybody. It
+changes nothing else: a file that does not parse or a setting that is not
+allowed is for you to correct.
 
 They are kept in `$XDG_CONFIG_HOME/dksh/config.toml` (default
 `~/.config/dksh/`). A new interactive shell applies them before your

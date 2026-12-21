@@ -1,0 +1,59 @@
+status 0
+note    ROOT/etc/profile.dksh: system profile: not there (that is fine)
+note    ROOT/home/.config/dksh/profile.dksh: your profile: not there (that is fine)
+note    ROOT/home/.config/dksh/config.toml: settings: not there (that is fine)
+note    ROOT/etc/dkshrc.dksh: system startup file: not there (that is fine)
+note    ROOT/home/.config/dksh/dkshrc.dksh: your startup file: not there (that is fine)
+note    ROOT/etc/dkshrc.d: dksh does not read this folder by itself; the files below matter only when a startup file sources them
+0 files checked: 0 errors, 0 warnings
+status 1
+note    ROOT/etc/profile.dksh: system profile: not there (that is fine)
+note    ROOT/home/.config/dksh/profile.dksh: your profile: not there (that is fine)
+error   ROOT/home/.config/dksh/config.toml: tables has a value that is not allowed; dksh does not use the file until that is corrected
+ok      ROOT/etc/dkshrc.dksh: parses, no warnings
+note    ROOT/home/.config/dksh/dkshrc.dksh: it uses names that moved (`split` is now `text.split`); `dksh config check --fix` renames them
+error   ROOT/home/.config/dksh/dkshrc.dksh: it has errors (above); dksh would report them when it runs the file
+note    ROOT/etc/dkshrc.d: dksh does not read this folder by itself; the files below matter only when a startup file sources them
+error   ROOT/etc/dkshrc.d/10-bad.dksh: it does not parse; dksh would stop reading it there
+4 files checked: 3 errors, 0 warnings
+1 can be fixed by `dksh config check --fix`
+ran: false
+status 0
+note    ROOT/etc/profile.dksh: system profile: not there (that is fine)
+ok      ROOT/home/.config/dksh/profile.dksh: parses, no warnings
+ok      ROOT/home/.config/dksh/config.toml: the settings are valid
+ok      ROOT/etc/dkshrc.dksh: parses, no warnings
+ok      ROOT/home/.config/dksh/dkshrc.dksh: fixed: renamed the names that moved; the old file is ROOT/home/.config/dksh/dkshrc.dksh.bak
+ok      ROOT/home/.config/dksh/dkshrc.dksh: parses, no warnings
+note    ROOT/etc/dkshrc.d: dksh does not read this folder by itself; the files below matter only when a startup file sources them
+4 files checked: 0 errors, 0 warnings
+1 fixed; each file changed has a .bak beside it
+startup file now: var x = text.split("a b")
+backup: var x = split("a b")
+status 0
+note    ROOT/etc/profile.dksh: system profile: not there (that is fine)
+ok      ROOT/home/.config/dksh/profile.dksh: parses, no warnings
+ok      ROOT/home/.config/dksh/config.toml: the settings are valid
+ok      ROOT/etc/dkshrc.dksh: parses, no warnings
+ok      ROOT/home/.config/dksh/dkshrc.dksh: parses, no warnings
+note    ROOT/etc/dkshrc.d: dksh does not read this folder by itself; the files below matter only when a startup file sources them
+4 files checked: 0 errors, 0 warnings
+status 0
+note    ROOT/etc/profile.dksh: system profile: not there (that is fine)
+ok      ROOT/home/.config/dksh/profile.dksh: parses, no warnings
+ok      ROOT/home/.config/dksh/config.toml: the settings are valid
+ok      ROOT/etc/dkshrc.dksh: parses, no warnings
+ok      ROOT/home/.config/dksh/dkshrc.dksh: parses, no warnings
+note    ROOT/etc/dkshrc.d: dksh does not read this folder by itself; the files below matter only when a startup file sources them
+4 files checked: 0 errors, 0 warnings
+status 0
+note    ROOT/etc/profile.dksh: system profile: not there (that is fine)
+ok      ROOT/home/.config/dksh/profile.dksh: parses, no warnings
+ok      ROOT/home/.config/dksh/config.toml: the settings are valid
+warning ROOT/etc/dkshrc.dksh: everybody can write to it (mode 0666); chmod o-w
+ok      ROOT/home/.config/dksh/dkshrc.dksh: parses, no warnings
+note    ROOT/etc/dkshrc.d: dksh does not read this folder by itself; the files below matter only when a startup file sources them
+4 files checked: 0 errors, 1 warnings
+1 can be fixed by `dksh config check --fix`
+mode now: 0664
+bad flag: 2 usage: dksh config check [--fix]

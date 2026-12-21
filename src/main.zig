@@ -146,6 +146,14 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     if (argv.len > 1 and std.mem.eql(u8, std.mem.span(argv[1]), "config")) {
         var config_args: std.ArrayList([]const u8) = .empty;
         for (argv[2..]) |a| config_args.append(mem.gpa, std.mem.span(a)) catch return 2;
+        if (config_args.items.len >= 1 and std.mem.eql(u8, config_args.items[0], "check")) {
+            const fix = config_args.items.len == 2 and std.mem.eql(u8, config_args.items[1], "--fix");
+            if (config_args.items.len > 2 or (config_args.items.len == 2 and !fix)) {
+                sys.write(2, "usage: dksh config check [--fix]\n");
+                return 2;
+            }
+            return @import("loadcheck.zig").run(environ, fix);
+        }
         config_menu = config_args.items.len == 1 and std.mem.eql(u8, config_args.items[0], "tui");
         if (!config_menu) return @import("config.zig").run(config_args.items, environ);
         if (!sys.isatty(0) or !sys.isatty(1)) {
@@ -600,6 +608,7 @@ fn runText(ip: *Interp, name: []const u8, text: []const u8, look: Look) u8 {
 test {
     _ = @import("argcomplete.zig");
     _ = @import("version.zig");
+    _ = @import("loadcheck.zig");
     _ = @import("cdpath.zig");
     _ = @import("fmt.zig");
     _ = @import("config.zig");

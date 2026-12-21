@@ -136,6 +136,8 @@ NAME |
 NAME VALUE |
 .B reset
 NAME |
+.B check
+[\fB\-\-fix\fR] |
 .B tui
 .PP
 The settings of the interactive shell: \fBprompt\fR (full, dir), \fBcolor\fR, \fBtables\fR, \fBeditor\fR, \fBerror\-style\fR (short, full) and \fBcomplete\-help\fR.
@@ -143,6 +145,9 @@ The settings of the interactive shell: \fBprompt\fR (full, dir), \fBcolor\fR, \f
 is a menu over them and needs a terminal. They are kept in
 .IR $XDG_CONFIG_HOME/dksh/config.toml ,
 read by a new interactive shell before the user's dkshrc.dksh, so what is set there wins. Setting a value that is already in effect writes nothing, and a file that is not valid TOML is left as it is.
+.PP
+.B check
+reads the files a new shell loads (the system's and the user's profile.dksh, config.toml, the system's and the user's dkshrc.dksh, and the files in the profile.d and dkshrc.d folders beside them) and runs none of them. It reports files that do not parse, errors and warnings as \fBdksh \-n\fR gives them, a setting that is not allowed, and a file that others can change. It exits 1 when a file has an error. \fB\-\-fix\fR renames functions that moved into groups, keeps the old file as NAME.bak, and takes the write permission from everybody; nothing else is changed.
 .SH FORMATTING SCRIPTS
 \fBdksh fmt\fR rewrites scripts in the dksh style: one tab per level (\fB\-\-indent=\fIN\fR writes N spaces instead, 1 to 8; without it the file's .editorconfig is read), the opening brace on the line of what opens it, one space around binary operators, no trailing space, at most one blank line in a row. It changes layout only. Commands (their words, pipes, redirections, quoting and spacing), strings and comments are left as written, and so are your line breaks.
 .TP

@@ -36,6 +36,8 @@ pub const usage =
     \\       dksh config get NAME
     \\       dksh config set NAME VALUE
     \\       dksh config reset NAME       back to the default
+    \\       dksh config check [--fix]    look at every file dksh loads at start, run none of them;
+    \\                                    --fix renames what moved (a .bak is kept) and takes away world-write
     \\       dksh config tui              a menu over all of these (needs a terminal)
     \\The file is $XDG_CONFIG_HOME/dksh/config.toml (~/.config/dksh/config.toml).
     \\What dkshrc.dksh sets wins over it. A new shell reads it.
@@ -94,6 +96,13 @@ fn load(path: []const u8, why: *[]const u8) error{Unusable}!File {
         }
     }
     return file;
+}
+
+/// What is wrong with the settings file at `path`, or null (also when it is not there). For `dksh config check`.
+pub fn problem(path: []const u8) ?[]const u8 {
+    var why: []const u8 = "";
+    _ = load(path, &why) catch return why;
+    return null;
 }
 
 fn quoted(v: []const u8) []const u8 {

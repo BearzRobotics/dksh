@@ -10,6 +10,7 @@
 - `term.readBytes(seconds, {ctrlC})` gives the bytes typed, undecoded, to forward them to a program on a pty.
 - `term.writeRaw(bytes)` writes bytes to the terminal unchanged (unsafe for untrusted text) and is in order with `print` and the other `term` calls.
 
+- `dksh config check` looks at every file dksh loads at start (the system and user `profile.dksh`, `config.toml`, `dkshrc.dksh`, and the files of `profile.d` and `dkshrc.d`), runs none of them, and reports files that do not parse, errors and warnings, a setting that is not allowed, and a file others can change. `--fix` renames functions that moved into groups (keeping `NAME.bak`) and takes world-write away.
 - `sys.version()` gives the running dksh's version as a record, and `sys.requires("0.16.0-alpha.6")` ends a script with a clear error when dksh is older, ordered as semantic versions are (`alpha.5` < `alpha.10` < `rc.1` < the release). The version in `build.zig.zon` now moves to the next one when work begins after a release: see `docs/decisions/0009-version.md`.
 
 ## 0.16.0-alpha.5 (2026-12-19)

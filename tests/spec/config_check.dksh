@@ -1,0 +1,52 @@
+# dksh config check: every file dksh loads is looked at, none is run (docs/decisions/0010-config-check.md).
+const self = sys.exe()
+const root = file.tempDir()
+const sysdir = "${root}/etc"
+const home = "${root}/home"
+const conf = "${home}/.config/dksh"
+file.mkdir(sysdir)
+file.mkdir("${sysdir}/dkshrc.d")
+file.mkdir(conf)
+
+fn check(...flags) {
+	const r = capture(command env HOME=$home DKSH_SYSCONFDIR=$sysdir XDG_CONFIG_HOME= $self config check @flags)
+	# The folder is a temporary name: show the files by their place under it.
+	return "status ${r.status}\n${text.replace(r.out, root, "ROOT")}\n"
+}
+
+# Nothing there is fine.
+print(check())
+
+# A clean startup file, one that is wrong, a setting that is not allowed, a file in dkshrc.d that does not parse.
+file.write("${sysdir}/dkshrc.dksh", "fn hello() { return 1 }\n")
+file.write("${conf}/dkshrc.dksh", "var x = split(\"a b\")\n")
+file.write("${conf}/config.toml", "tables = \"maybe\"\n")
+file.write("${sysdir}/dkshrc.d/10-bad.dksh", "print(\"x\"\n")
+print(check())
+
+# The check runs nothing: a file that would write a marker does not.
+file.write("${conf}/profile.dksh", "file.write(\"${root}/ran\", \"x\")\n")
+check()
+print("ran: ${exists("${root}/ran")}\n")
+
+# --fix renames what moved, keeps the old file, and leaves what it cannot mend.
+file.write("${conf}/config.toml", "tables = \"off\"\n")
+file.remove("${sysdir}/dkshrc.d/10-bad.dksh")
+print(check("--fix"))
+print("startup file now: ${text.trim(file.read("${conf}/dkshrc.dksh"))}\n")
+print("backup: ${text.trim(file.read("${conf}/dkshrc.dksh.bak"))}\n")
+print(check())
+
+# A second --fix has nothing to do, and does not touch the backup.
+print(check("--fix"))
+
+# World-writable: said, and --fix takes the write away.
+const loose = "${sysdir}/dkshrc.dksh"
+command chmod 666 $loose
+print(check())
+check("--fix")
+print("mode now: ${path.stat(loose).perms}\n")
+
+# What is not a flag of check is an error.
+const bad = capture(command $self config check --nope)
+print("bad flag: ${bad.status} ${text.trim(bad.err)}\n")
