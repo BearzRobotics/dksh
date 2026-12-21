@@ -1,6 +1,6 @@
 block: status 2
 call: status 2
-fn: status 2
+function: status 2
 list: status 2
 subst: status 2
-try: status 2
+trying: status 2

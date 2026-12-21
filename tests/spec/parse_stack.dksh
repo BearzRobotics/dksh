@@ -4,10 +4,10 @@
 const me = sys.exe()
 const dir = file.tempDir()
 const shapes = {
-	fn: ["fn f() {", "}"],
+	function: ["fn f() {", "}"],
 	block: ["if (true) {", "}"],
 	subst: ["echo \$(", ")"],
-	try: ["try {", "} catch (e) {}"],
+	trying: ["try {", "} catch (e) {}"],
 	list: ["var x = [", "]"],
 	call: ["var x = f(", ")"],
 }
