@@ -151,9 +151,18 @@ fn checkFolder(c: *Counts, dir: []const u8) void {
 }
 
 fn checkOne(c: *Counts, path: []const u8, name: []const u8) void {
-    if (sys.kindOf(mem.gpa, path) != .file) {
-        say(c, .note, path, "{s}: not there (that is fine)", .{name});
-        return;
+    switch (sys.kindOf(mem.gpa, path)) {
+        .file => {},
+        .none => {
+            say(c, .note, path, "{s}: not there (that is fine)", .{name});
+            return;
+        },
+        // Something is there that dksh cannot read as a script: it would be skipped without a word.
+        else => {
+            c.files += 1;
+            say(c, .@"error", path, "{s}: it is not a file, so dksh does not read it", .{name});
+            return;
+        },
     }
     checkScript(c, path);
 }

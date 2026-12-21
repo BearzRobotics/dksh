@@ -47,6 +47,11 @@ print(check())
 check("--fix")
 print("mode now: ${path.stat(loose).perms}\n")
 
+# A startup file that is a folder is not read by dksh, and is said to be an error, not "not there".
+file.mkdir("${sysdir}/profile.dksh")
+print(check())
+file.remove("${sysdir}/profile.dksh")
+
 # What is not a flag of check is an error.
 const bad = capture(command $self config check --nope)
 print("bad flag: ${bad.status} ${text.trim(bad.err)}\n")

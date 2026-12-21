@@ -56,4 +56,12 @@ note    ROOT/etc/dkshrc.d: dksh does not read this folder by itself; the files b
 4 files checked: 0 errors, 1 warnings
 1 can be fixed by `dksh config check --fix`
 mode now: 0664
+status 1
+error   ROOT/etc/profile.dksh: system profile: it is not a file, so dksh does not read it
+ok      ROOT/home/.config/dksh/profile.dksh: parses, no warnings
+ok      ROOT/home/.config/dksh/config.toml: the settings are valid
+warning ROOT/etc/dkshrc.dksh: its group can write to it (mode 0664); chmod g-w if that is not wanted
+ok      ROOT/home/.config/dksh/dkshrc.dksh: parses, no warnings
+note    ROOT/etc/dkshrc.d: dksh does not read this folder by itself; the files below matter only when a startup file sources them
+5 files checked: 1 errors, 1 warnings
 bad flag: 2 usage: dksh config check [--fix]
