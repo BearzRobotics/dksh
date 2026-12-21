@@ -171,6 +171,11 @@ pub const Interp = struct {
     depth: u32 = 0,
     /// Calls stop when the native stack reaches down to this address.
     stack_floor: usize = 0,
+    /// `dksh -c 'cmd'` where the whole program is one plain command: the span of that command list. When it runs as
+    /// an external program and nothing needs the shell afterwards, the shell becomes the program (see exec.zig).
+    exec_final: ?Span = null,
+    /// Set by `main` for `dksh -c`: `runSource` may then fill in `exec_final`.
+    exec_wanted: bool = false,
     /// The producer now running, if any.
     gen: ?*seq.Gen = null,
     /// Active calls and imports, outermost first.
@@ -465,6 +470,14 @@ pub const Interp = struct {
             for (diags) |d| if (!d.warning) resolver.report(d);
             for (diags) |d| if (d.warning) resolver.report(d);
             for (diags) |d| if (!d.warning) return 2;
+        }
+        if (ip.exec_wanted) {
+            // Only the single plain command is eligible: a pipeline, `&&`, `&`, or anything else is not.
+            ip.exec_wanted = false;
+            if (prog.stmts.len == 1 and prog.stmts[0].kind == .command) {
+                const cl = prog.stmts[0].kind.command;
+                if (cl.rest.len == 0 and !cl.background and cl.first.cmds.len == 1 and !cl.first.negate) ip.exec_final = cl.span;
+            }
         }
         debug.loaded(ip, prog.stmts, prog.file);
         if (ip.interactive and std.mem.eql(u8, name, "<stdin>")) {

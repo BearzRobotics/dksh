@@ -466,6 +466,7 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     }
 
     if (command) |src| {
+        if (!checking and !run_tests and !debugging) ip.exec_wanted = true;
         const st = if (run_tests and !checking) ip.runTests("-c", src, test_options) else runText(ip, "-c", src, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = flow, .only = only, .flow_options = .{ .ratio = flow_ratio, .columns = flow_columns, .calls = flow_calls orelse .on } });
         const final = ip.runExitTrap() orelse st;
         analysis.finish();

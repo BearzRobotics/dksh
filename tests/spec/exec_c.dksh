@@ -1,0 +1,26 @@
+# `dksh -c 'program args'` becomes the program (as bash's -c does), so the process the caller started is the program:
+# no wrapper shell is left between them. Seen from inside: `capture` starts one process (the one that runs the
+# command); with no wrapper the program's parent is that process, so the parent's parent is us.
+const me = sys.exe()
+const mine = sys.pid()
+fn parentOf(src) { return text.trim(capture(command ${me} -c ${src}).out) }
+fn report(name, src) {
+	var lines = text.lines(parentOf(src))
+	print("${name}: ${len(lines) == 2 && text.trim(lines[1]) == "${mine}" ? "the program" : "wrapped"}\n")
+}
+
+report("one program", "sh -c 'echo \$PPID; ps -o ppid= -p \$PPID'")
+report("with redirection", "sh -c 'echo \$PPID; ps -o ppid= -p \$PPID' 2>/dev/null")
+report("with an assignment", "X=1 sh -c 'echo \$PPID; ps -o ppid= -p \$PPID'")
+report("two commands", "true; sh -c 'echo \$PPID; ps -o ppid= -p \$PPID'")
+report("and-list", "true && sh -c 'echo \$PPID; ps -o ppid= -p \$PPID'")
+report("pipeline", "sh -c 'echo \$PPID; ps -o ppid= -p \$PPID' | cat")
+
+# The status and the output of the program are the shell's.
+const r = capture(command ${me} -c "sh -c 'echo out; exit 7'")
+print("status ${r.status}, out ${text.trim(r.out)}\n")
+# A program that is not there is still reported by dksh, with its status.
+const m = capture(command ${me} -c "no-such-program-here")
+print("missing: status ${m.status}, ${text.contains(m.err, "command not found")}\n")
+# What needs the shell afterwards keeps it: a background job, or a command after it.
+report("background job", "sleep 0.1 & sh -c 'echo \$PPID; ps -o ppid= -p \$PPID'")

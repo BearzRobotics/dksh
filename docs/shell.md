@@ -155,6 +155,35 @@ dksh -n deploy.dksh && echo "syntax ok"   # check without running
 dksh -x deploy.dksh 2> trace.log          # record exactly what ran
 ```
 
+### Running a string
+
+`dksh -c 'string' [args...]` runs the string as a program, once, without a terminal session. It is what other
+programs run when they need "a shell to run this command": `ssh host cmd`, `script -c`, `su -c`, `xterm -e`,
+cron, an editor's shell escape. What to expect:
+
+| | `dksh -c` |
+|---|---|
+| Checked first | The whole string is parsed and its names are resolved before anything runs. A syntax or name error runs nothing: status `2`. |
+| Startup files | None. `dkshrc.dksh` is for interactive shells, and `profile.dksh` (with `profile.d`) is read only with `-l` (`dksh -l -c 'cmd'`; a login shell started by `ssh host cmd` is one). |
+| Interactive | No. No prompt, no history, no job control, no tables chosen for the terminal, no `PS1`. A background job is not waited for when the string ends. |
+| Arguments | Those after the string are `args`: `dksh -c 'print("${args}\n")' a b` prints `["a", "b"]`. |
+| Input and output | Standard input, output and error are the caller's: the string reads what the caller sends and writes where the caller points. |
+| Failures | As in a script: a failed command stops the string with a report (`error: command failed with status N`, with its place) unless `+e`; `exit(n)` ends it with `n`. |
+| Status | The status of the last command, or of the one that stopped it (a program killed by a signal is 128 plus the signal, 143 for TERM); `2` for a syntax error or a missing argument to `-c`; `127` for a program that is not found, `126` for one that cannot be run. An empty string is `0`. |
+| Traps | `EXIT` and signal traps set in the string run as in a script. |
+
+**One program becomes the program.** When the string is only one external program with its arguments
+(redirections and `VAR=value` before it are fine), dksh does not wait for it: it *becomes* the program, as
+`bash -c` does. The process the caller started is then the program itself, so a Ctrl-C or a `kill` reaches it,
+its exit status is the caller's, and no wrapper shell is left in the process tree. The status table above
+holds either way; what differs is that a failing lone program has no dksh report, since dksh is gone: its own
+message is all there is (`dksh -c 'ls /nosuch'` shows only `ls`'s message). A program that cannot be found or
+run is still reported by dksh, with status 127 or 126.
+
+dksh stays the parent, and reports as in [Statuses](#statuses), when it has more to do: a second statement,
+`&&`, `||`, a pipeline, a background `&`, a builtin or a function, a `trap`, or an open `pty`; with `--check`,
+`--test`, `--debug` or a trace run it never replaces itself.
+
 **Exit status of dksh itself:** `0` success, the status of a command whose
 failure ended the script, `1` any other runtime error, `2` a syntax or name
 error or a bad option, `127` script or command not found. `exit(n)` or `exit n`
@@ -1202,16 +1231,20 @@ off.
 A failed command is an error with its status:
 
 ```sh run status=3
-dksh -c 'sh -c "exit 3"'
+dksh -c 'sh -c "exit 3"; print("not reached\n")'
 ```
 
 ```output
 error: command failed with status 3: sh -c 'exit 3'
  --> -c:1:1
   |
-1 | sh -c "exit 3"
+1 | sh -c "exit 3"; print("not reached\n")
   | ^^^^^^^^^^^^^^
 ```
+
+(`dksh -c 'sh -c "exit 3"'`, a string that is only one program, runs no further
+statement, so dksh *becomes* that program, as `bash -c` does: its status is the exit
+status, and there is no report. See [Running a string](#running-a-string).)
 
 At the prompt a failed command does not stop the shell, and the program's own
 message is all you see. With `set -e` at the prompt (failures stop) the failure is

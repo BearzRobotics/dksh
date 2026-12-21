@@ -16,6 +16,8 @@ const builtins = @import("builtins.zig");
 const cmdhash = @import("cmdhash.zig");
 const hints = @import("hints.zig");
 const jobs = @import("jobs.zig");
+const term = @import("term.zig");
+const pty = @import("pty.zig");
 const structured = @import("structured.zig");
 const feed = @import("feed.zig");
 const interp = @import("interp.zig");
@@ -756,7 +758,14 @@ fn runStages(ip: *Interp, pl: ast.Pipeline, stages: []Stage, strict: bool, at_pr
                 return .{ .status = st.missing.?.status, .span = st.span, .stage = st };
             },
             .func, .builtin => return .{ .status = try runInProcess(ip, st, handled), .span = st.span, .stage = st },
-            .external => |path| if (at_prompt and ip.interactive and !ip.in_child and ip.status_depth == 0 and
+            .external => |path| if (becomesProgram(ip, pl)) {
+                _ = applyRedirs(st.redirs) or sys.exit(1);
+                _ = applySets(ip, st.sets);
+                ip.in_child = true;
+                term.restoreNow();
+                jobs.resetSignals();
+                execExternal(ip, st);
+            } else if (at_prompt and ip.interactive and !ip.in_child and ip.status_depth == 0 and
                 sys.isatty(0) and sys.isatty(1) and plainName(pl.cmds[0], st))
             {
                 if (structured.promptDescription(ip, st.argv, path)) |d| return runShown(ip, stages, d, pl.span);
@@ -764,6 +773,20 @@ fn runStages(ip: *Interp, pl: ast.Pipeline, stages: []Stage, strict: bool, at_pr
         }
     }
     return runForked(ip, stages, pl.span, handled);
+}
+
+/// `dksh -c 'prog args'`, and nothing else: the shell has nothing left to do once the program ends, so it becomes
+/// the program, as bash does. The program is then the process the caller started: signals reach it alone, `kill` of
+/// the pid hits it, and there is no wrapper left over (`script -c`, `ssh host cmd`, `su -c` run `$SHELL -c`).
+/// Not when something needs the shell afterwards: a trap or `EXIT` handler, a background job or an open pty, a
+/// debugger or a profile run, a terminal at the prompt.
+fn becomesProgram(ip: *Interp, pl: ast.Pipeline) bool {
+    const only = ip.exec_final orelse return false;
+    if (pl.span.file != only.file or pl.span.start < only.start or pl.span.end > only.end) return false;
+    if (ip.interactive or ip.in_child or ip.depth != 0 or ip.status_depth != 0 or ip.debug != null) return false;
+    if (ip.traps.count() != 0 or ip.exit_trap != null or jobs.count() != 0 or pty.anyOpen()) return false;
+    if (analysis.active != null or analysis.trace_path != null) return false;
+    return true;
 }
 
 fn runForked(ip: *Interp, stages: []const Stage, span: Span, handled: bool) Error!PipeResult {

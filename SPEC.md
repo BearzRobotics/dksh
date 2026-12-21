@@ -123,7 +123,7 @@ dksh is one binary built from these modules:
 | `dksh` on a terminal | Interactive. |
 | `dksh -l` or `argv[0]` starting with `-` | Interactive login shell (see 6.4). |
 | `dksh script.dksh args...` | Runs the script. `args` is available as the `args` array. |
-| `dksh -c 'source'` | Runs the string. |
+| `dksh -c 'source'` | Runs the string. When the string is one external program (redirections and `VAR=value` before it allowed; no second statement, `&&`, pipeline or `&`) and the shell has nothing left to do (no trap, background job, open pty, debugger or profile run), dksh replaces itself with the program, as `bash -c` does: the caller's process is the program, no wrapper stays. A program that cannot be found or run is still reported by dksh (127, 126). |
 | `dksh -n script.dksh` | Parses and resolves only; reports errors without running anything. |
 | `dksh -x ...` | Traces each command to standard error before it runs, with its file, line and function. |
 | `dksh -i` | Interactive even when standard input is not a terminal. |

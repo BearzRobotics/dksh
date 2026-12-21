@@ -1,0 +1,9 @@
+one program: the program
+with redirection: the program
+with an assignment: the program
+two commands: wrapped
+and-list: wrapped
+pipeline: wrapped
+status 7, out out
+missing: status 127, true
+background job: wrapped

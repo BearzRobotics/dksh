@@ -21,7 +21,7 @@ This page is a reference. The full guide, with more examples, is docs/language.m
 Short options may be combined (\-nx, \-xc 'echo hi'). A leading + turns an option off. Options must come before the script name; everything after it is passed to the script in the args array.
 .TP
 \fB\-c source\fR
-Run the string as a program. Remaining arguments become args.
+Run the string as a program. Remaining arguments become args. When the string is one external program, dksh becomes that program (as bash \-c does) instead of waiting for it.
 .TP
 \fB\-l\fR
 Login shell: read the login profile first. Implied when argv[0] starts with a dash.

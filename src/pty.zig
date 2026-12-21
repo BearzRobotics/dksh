@@ -436,6 +436,11 @@ pub fn close(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .null_;
 }
 
+/// Some pty is still open.
+pub fn anyOpen() bool {
+    return entries.items.len != 0;
+}
+
 /// At the end of the script: every pty still open is closed the same way.
 pub fn closeAll() void {
     finish(entries.items);
