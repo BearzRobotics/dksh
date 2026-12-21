@@ -13,6 +13,7 @@ const source = @import("source.zig");
 const testing = @import("testing.zig");
 const log = @import("log.zig");
 const pty = @import("pty.zig");
+const version = @import("version.zig");
 const glue = @import("glue.zig");
 const gfx = @import("gfx.zig");
 const bytesx = @import("bytesx.zig");
@@ -1206,6 +1207,8 @@ const group_defs = [_]GroupDef{
         native("sys.platform", 0, 0, sysinfo.platform),
         native("sys.which", 1, 1, sysinfo.which),
         native("sys.arch", 0, 0, sysinfo.arch),
+        native("sys.version", 0, 0, version.get),
+        native("sys.requires", 1, 1, version.requires),
         native("sys.kernel", 0, 0, sysinfo.kernel),
         native("sys.cpuCount", 0, 0, sysinfo.cpuCount),
         native("sys.memory", 0, 0, sysinfo.memory),

@@ -1,0 +1,12 @@
+keys: ["major", "minor", "patch", "pre", "text"]
+text matches: true
+own version and older pass
+newer major refused: true
+next patch refused: true
+sys.requires: "" is not a version; write MAJOR.MINOR.PATCH, with -pre.release after it if needed, such as "1.2.3-rc.1"
+sys.requires: "1" is not a version; write MAJOR.MINOR.PATCH, with -pre.release after it if needed, such as "1.2.3-rc.1"
+sys.requires: "1.2" is not a version; write MAJOR.MINOR.PATCH, with -pre.release after it if needed, such as "1.2.3-rc.1"
+sys.requires: "v1.2.3" is not a version; write MAJOR.MINOR.PATCH, with -pre.release after it if needed, such as "1.2.3-rc.1"
+sys.requires: "1.2.3-" is not a version; write MAJOR.MINOR.PATCH, with -pre.release after it if needed, such as "1.2.3-rc.1"
+sys.requires: "01.2.3" is not a version; write MAJOR.MINOR.PATCH, with -pre.release after it if needed, such as "1.2.3-rc.1"
+sys.requires needs a version as a string, such as "0.16.0", got int

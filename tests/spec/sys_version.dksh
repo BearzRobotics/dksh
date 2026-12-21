@@ -1,0 +1,17 @@
+# sys.version and sys.requires (docs/decisions/0009-version.md).
+const v = sys.version()
+print("keys: ${list.sort(list.keys(v))}\n")
+print("text matches: ${v.text == "${v.major}.${v.minor}.${v.patch}${v.pre == null ? "" : "-${v.pre}"}"}\n")
+
+sys.requires("0.0.1")
+sys.requires(v.text)
+print("own version and older pass\n")
+
+fn refused(want) {
+	try { sys.requires(want); return "passes" } catch (e) { return e.message }
+}
+print("newer major refused: ${refused("${v.major + 1}.0.0") == "this script needs dksh ${v.major + 1}.0.0 or newer, this is dksh ${v.text}"}\n")
+print("next patch refused: ${refused("${v.major}.${v.minor}.${v.patch + 1}") != "passes"}\n")
+for (bad in ["", "1", "1.2", "v1.2.3", "1.2.3-", "01.2.3", 5]) {
+	print("${refused(bad)}\n")
+}

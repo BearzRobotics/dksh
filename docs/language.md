@@ -3158,6 +3158,8 @@ try {
 | `sys.platform()` | map with `os` (`"linux"`, `"freebsd"`, `"netbsd"`, `"openbsd"`), `arch`, `abi` and `libc` (`true` when this dksh uses the system C library): what this dksh was built for, fixed at build time |
 | `sys.exe()` | the absolute path of the running dksh, to run the shell that runs the script (`$me script.dksh` after `var me = sys.exe()`) |
 | `sys.which(name)` | the full path of a program on `PATH`, or `null` |
+| `sys.version()` | the version of dksh as `{major, minor, patch, pre, text}`; `pre` is `null` for a release |
+| `sys.requires(v)` | ends the script with `this script needs dksh v or newer` when dksh is older (`sys.requires("0.16.0-alpha.6")`) |
 | `sys.arch()`, `sys.kernel()` | the machine type (`x86_64`) and the kernel release |
 | `sys.cpuCount()`, `sys.memory()` | processors online; map of `total`, `free`, `available`, `swapTotal`, `swapFree` in bytes |
 | `sys.uptime()`, `sys.loadavg()` | seconds since boot; map of `one`, `five`, `fifteen` |
@@ -3204,6 +3206,26 @@ The facts come from the files the system keeps (`/proc`, `/sys`,
 `/etc/os-release`), so they are Linux facts, and each call reads them again.
 `sys.memory().available` is what a program can use without swapping; `free` is
 only the memory nobody has touched.
+
+### Which dksh runs the script
+
+A script that uses something new says so on its first line, and fails there
+instead of halfway through:
+
+```dksh
+sys.requires("0.16.0-alpha.6")      # the first version with the pty group
+print("dksh ${sys.version().major}.${sys.version().minor}\n")
+```
+
+Versions are `MAJOR.MINOR.PATCH`, with `-alpha.N`, `-beta.N` or `-rc.N` after
+them for a version not yet released, and are ordered as semantic versioning
+orders them: `0.16.0-alpha.5` is older than `0.16.0-alpha.10`, which is older
+than `0.16.0-rc.1`, which is older than `0.16.0`. A dksh built between two
+releases carries the number of the next one, so a script written against a new
+function asks for the release that has it. Before `sys.requires` existed a
+script could only test for a function (`help`, or `try`); a dksh without
+`sys.requires` raises its ordinary unknown-function error, which is the right
+message for such a version.
 
 ### Programs on a pseudo-terminal
 

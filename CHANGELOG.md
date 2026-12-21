@@ -10,6 +10,8 @@
 - `term.readBytes(seconds, {ctrlC})` gives the bytes typed, undecoded, to forward them to a program on a pty.
 - `term.writeRaw(bytes)` writes bytes to the terminal unchanged (unsafe for untrusted text) and is in order with `print` and the other `term` calls.
 
+- `sys.version()` gives the running dksh's version as a record, and `sys.requires("0.16.0-alpha.6")` ends a script with a clear error when dksh is older, ordered as semantic versions are (`alpha.5` < `alpha.10` < `rc.1` < the release). The version in `build.zig.zon` now moves to the next one when work begins after a release: see `docs/decisions/0009-version.md`.
+
 ## 0.16.0-alpha.5 (2026-12-19)
 
 - Releases carry the VS Code extension, `dksh-VERSION.vsix`, listed in `SHA256SUMS`.

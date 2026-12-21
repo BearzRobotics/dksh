@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-language.md. Do not edit.
-.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.5" "dksh language"
+.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.6" "dksh language"
 .ad l
 .SH "NAME"
 .PP
@@ -6644,6 +6644,20 @@ the full path of a program on \fBPATH\fR, or \fBnull\fR
 T}
 T{
 .ad l
+\fBsys.version()\fR
+T}	T{
+.ad l
+the version of dksh as \fB{major, minor, patch, pre, text}\fR; \fBpre\fR is \fBnull\fR for a release
+T}
+T{
+.ad l
+\fBsys.requires(v)\fR
+T}	T{
+.ad l
+ends the script with \fBthis script needs dksh v or newer\fR when dksh is older (\fBsys.requires("0.16.0\-alpha.6")\fR)
+T}
+T{
+.ad l
 \fBsys.arch()\fR, \fBsys.kernel()\fR
 T}	T{
 .ad l
@@ -6741,6 +6755,27 @@ The facts come from the files the system keeps (\fB/proc\fR, \fB/sys\fR,
 \fB/etc/os\-release\fR), so they are Linux facts, and each call reads them again.
 \fBsys.memory().available\fR is what a program can use without swapping; \fBfree\fR is
 only the memory nobody has touched.
+.SS "Which dksh runs the script"
+.PP
+A script that uses something new says so on its first line, and fails there
+instead of halfway through:
+.PP
+.RS 4
+.nf
+sys.requires("0.16.0\-alpha.6")      # the first version with the pty group
+print("dksh ${sys.version().major}.${sys.version().minor}\en")
+.fi
+.RE
+.PP
+Versions are \fBMAJOR.MINOR.PATCH\fR, with \fB\-alpha.N\fR, \fB\-beta.N\fR or \fB\-rc.N\fR after
+them for a version not yet released, and are ordered as semantic versioning
+orders them: \fB0.16.0\-alpha.5\fR is older than \fB0.16.0\-alpha.10\fR, which is older
+than \fB0.16.0\-rc.1\fR, which is older than \fB0.16.0\fR. A dksh built between two
+releases carries the number of the next one, so a script written against a new
+function asks for the release that has it. Before \fBsys.requires\fR existed a
+script could only test for a function (\fBhelp\fR, or \fBtry\fR); a dksh without
+\fBsys.requires\fR raises its ordinary unknown\-function error, which is the right
+message for such a version.
 .SS "Programs on a pseudo\-terminal"
 .PP
 A program that wants a terminal (a shell, an editor, anything that draws a

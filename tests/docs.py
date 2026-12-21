@@ -500,8 +500,11 @@ def facts():
     out = subprocess.run([DKSH, "--version"], capture_output=True, text=True).stdout.strip()
     if out != f"dksh {version}":
         fail(f"--version says {out!r}, build.zig.zon {version}")
-    if f"/v{version}/dksh-{version}.tar.gz" not in read("README.md"):
-        fail(f"README.md: the fetch address is not for {version}")
+    # The fetch address names the newest release, which is the newest dated heading of the changelog: the build
+    # in progress (docs/decisions/0009-version.md) has no release to fetch yet.
+    released = re.search(r"^## (\S+) \(\d{4}-\d\d-\d\d\)", read("CHANGELOG.md"), re.M).group(1)
+    if f"/v{released}/dksh-{released}.tar.gz" not in read("README.md"):
+        fail(f"README.md: the fetch address is not for {released}, the newest release")
     if f"\"dksh {version}\"" not in read("docs/man/dksh.1"):
         fail(f"docs/man/dksh.1: the .TH line is not for {version}")
 

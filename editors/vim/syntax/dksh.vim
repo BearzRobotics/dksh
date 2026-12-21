@@ -91,7 +91,7 @@ let s:modules = {
       \ 'zsv': ['parse', 'stringify', 'load', 'save', 'schema'],
       \ 'toml': ['parse', 'stringify', 'load', 'save'],
       \ 'time': ['now', 'at', 'parse', 'format', 'measure', 'duration', 'since', 'monotonic', 'add', 'truncate', 'when', 'fromFiletime', 'toFiletime', 'fromDos', 'toDos', 'formatDuration'],
-      \ 'sys': ['hostName', 'pid', 'user', 'uid', 'isRoot', 'scriptDir', 'ppid', 'os', 'which', 'platform', 'exe', 'arch', 'kernel', 'cpuCount', 'memory', 'uptime', 'loadavg', 'mounts', 'users', 'groups', 'services'],
+      \ 'sys': ['hostName', 'pid', 'user', 'uid', 'isRoot', 'scriptDir', 'ppid', 'os', 'which', 'platform', 'exe', 'version', 'requires', 'arch', 'kernel', 'cpuCount', 'memory', 'uptime', 'loadavg', 'mounts', 'users', 'groups', 'services'],
       \ 'envfile': ['parse', 'stringify', 'load', 'save'],
       \ 'ini': ['parse', 'stringify', 'load', 'save'],
       \ 'table': ['parse'],

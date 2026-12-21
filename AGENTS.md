@@ -6,3 +6,4 @@ dksh is built by one maintainer with AI help; see `CONTRIBUTING.md`. Any agent w
 2. Then read what describes this project: `SPEC.md`, `ai/DOCUMENTATION.md` and the README. The specification says what is intended; the tests and the source say what is true now. If they disagree, say so; do not quietly change a requirement.
 3. Use the project's own build and test steps (`zig build`, `zig build test`, or what its README names). Do not claim a build or test passed unless you ran it.
 4. Do not push, tag or publish unless asked.
+5. The version in `build.zig.zon` is that of the build in progress. The first change after a release moves it to the next one (the next `alpha.N`, `rc.1`, or the next release number); see `docs/decisions/0009-version.md`.

@@ -758,6 +758,15 @@ Global:
 
 The classes `Error`, `CommandError`, `FileError` and `LockError` (a `FileError` that `file.lock` raises) are global too (5.8).
 
+#### 7.2.0 Versions
+
+`sys.version()` gives `{major, minor, patch, pre, text}` for the running dksh (`pre` is `null` for a release).
+`sys.requires(v)` raises an `Error` when the running dksh is older than `v` and does nothing otherwise. A
+version is `MAJOR.MINOR.PATCH` with an optional `-pre.release`; anything else is an error. Order is that of
+semantic versioning (2.0.0): compare the three numbers, a pre-release is older than its release, and
+pre-release parts are compared one by one, numbers as numbers and before words. A build made after a release and
+before the next carries the next version's number (docs/decisions/0009-version.md).
+
 #### 7.2.1 Programs on a pseudo-terminal
 
 `pty.spawn(argv, {cwd, env, clearEnv, rows, cols, controlling})` starts the program `argv` (a list of
@@ -794,7 +803,7 @@ name hides it (`-n` warns).
 | `gfx` | `buffer`, `free`, `size`, `clear`, `pixel`, `get`, `line`, `rect`, `mesh`, `loadObj`, `freeMesh`, `render`, `checksum`, `bytes`, `text`, `blocks`, `show` |
 | `math` | `min`, `max`, `abs`, `floor`, `ceil`, `round`, `random`, `hex`, `oct`, `bin`, `seed`, `sum`, `sqrt`, `pow`, `hypot`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log`, `log2`, `log10`, `sign`, `clamp`, `avg`, `median`, `stddev`; constants `pi`, `e`, `tau` |
 | `complete` | `kind(kind, word = "")`: what a kind of argument stands for (`file`, `dir`, `user`, `group`, `host`, `signal`, `job`, `pid`, `env`, `device`, `mountpoint`, `filesystem`, `unit`, `branch`, `iface`, `none`) that starts with `word`, for a `complete_NAME` function |
-| `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir`, `ppid`, `os`, `platform`, `exe`, `which`, `arch`, `kernel`, `cpuCount`, `memory`, `uptime`, `loadavg`, `mounts`, `users`, `groups`, `services` |
+| `sys` | `hostName`, `pid`, `user`, `uid`, `isRoot`, `scriptDir`, `ppid`, `os`, `platform`, `exe`, `which`, `arch`, `kernel`, `version`, `requires`, `cpuCount`, `memory`, `uptime`, `loadavg`, `mounts`, `users`, `groups`, `services` |
 | `cli` | `parse` |
 | `testing` | `passed`, `failed`, `section`, `eq`, `ne`, `throws`, `approx`, `matches`, `skip`, `tempDir`, `tempFile`, `env`, `snapshot`, `bench`, `gc`, `noLeak`, `gcStress` |
 | `bytes` | `len`, `slice`, `get`, `toInts`, `fromInts`, `hex`, `fromHex`, `pack`, `unpack`, `formatSize` |
