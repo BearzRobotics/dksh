@@ -227,9 +227,8 @@ pub fn fcntl(fd: fd_t, cmd: i32, arg: usize) usize {
     return ret(c.fcntl(fd, cmd, arg));
 }
 pub fn ioctl(fd: fd_t, req: u32, arg: usize) usize {
-    // The BSDs take the request as a signed int, and requests such as TIOCSWINSZ set the top bit: the same 32
-    // bits. macOS takes an unsigned long.
-    if (comptime builtin.os.tag.isDarwin()) return ret(c.ioctl(fd, @intCast(req), arg));
+    // Every one of these systems (macOS too, as Zig declares it) takes the request as a signed int, and requests
+    // such as TIOCSWINSZ set the top bit: the same 32 bits.
     return ret(c.ioctl(fd, @bitCast(req), arg));
 }
 pub fn poll(fds: [*]pollfd, n: usize, timeout: i32) usize {
