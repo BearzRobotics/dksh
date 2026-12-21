@@ -937,6 +937,7 @@ check("/ then Esc keeps the page, and its keys were text",
 for label, key in (("Ctrl-G", "\x07"), ("Ctrl-C", "\x03")):
     t.send("/")
     t.expect("Search page")
+    t.settle()          # a Ctrl-C while the script is still drawing the box ends the script, as it should
     t.send("xyz" + key)
     t.settle()
     check("%s cancels the search line and stays in help" % label,

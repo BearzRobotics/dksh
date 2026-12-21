@@ -75,13 +75,14 @@ s.close()
 # the password: dksh keeps them and runs them, in order, after the command. getpass stands in for sudo.
 ask = "python3 -c \"import getpass; print('G' + 'OT:' + getpass.getpass('Password: '))\""
 for label, chunks in (("in one piece", [ask + "\necho AFTER1\necho AFTER2\n"]),
-                      ("in pieces 5 ms apart", [ask + "\necho AFT", "ER1\necho AF", "TER2\n"])):
+                      ("in pieces 5 ms apart", [ask + "\necho AFT", "ER1\necho AF", "TER2\n"]),
+                      ("in pieces 60 ms apart", [ask + "\necho AFT", "ER1\necho AF", "TER2\n"])):
     s = start()
     s.clear()
     for i, c in enumerate(chunks):
         s.send(c.encode())
         if i + 1 < len(chunks):
-            time.sleep(0.005)
+            time.sleep(0.06 if "60 ms" in label else 0.005)
     s.read(2.0)
     asked = s.text()
     check("typing %s: the command asks and nothing was taken as its password" % label,

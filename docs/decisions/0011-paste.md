@@ -23,7 +23,7 @@ A terminal that ignores the request sends a paste as typing. That used to be run
 asks for a password (sudo, ssh, passwd) lost the later lines: it flushes the terminal input when it turns the echo
 off, or reads the next line as the password. Found by the maintainer, reproduced with real sudo on the test machine
 (2026-12-21). So when a line is accepted, input that has already arrived is moved into the editor's own typed-ahead
-queue (`term.keepTypeAhead`: 10 ms for the first of it, then until 30 ms of silence, at most 1 MiB) and read first at
+queue (`term.keepTypeAhead`: 10 ms for the first of it, then until 100 ms of silence, at most 1 MiB) and read first at
 the next prompt. This is a timing heuristic, kept to the one case that needs it: with a marked paste there is nothing
 to take, and ordinary typing has nothing waiting. What arrives after the window, while the command runs, is the
 command's. The cost: text pasted on purpose for a program (`cat`, then a block) is held until that program ends.

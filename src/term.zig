@@ -425,8 +425,8 @@ fn drainInput(first_ms: i32, quiet_ms: i32, limit: usize) void {
 /// bracketed-paste marks never needs this (the paste is one unit); one that does not, or text fed as typing, does.
 pub fn keepTypeAhead() void {
     // 10 ms for the first look (a paste over a slow link arrives in pieces; no one notices 10 ms after Enter),
-    // then until the terminal has been silent for 30 ms.
-    drainInput(10, 30, 1 << 20);
+    // then until the terminal has been silent for 100 ms (a paste over ssh arrives in packets).
+    drainInput(10, 100, 1 << 20);
 }
 
 const Byte = union(enum) { byte: u8, none, signal, eof };

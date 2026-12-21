@@ -627,7 +627,7 @@ if (env.HOME =~ '^/root') { print("running as root") }
   control characters are dropped. Ctrl-C, or one second without input, ends a paste that has no end mark.
 - Without the marks (a terminal that does not send them, or text fed as typing) a paste is typing. When a line is
   accepted, input that has already arrived is taken from the terminal (waiting 10 ms for the first of it, then until
-  30 ms of silence, at most 1 MiB), kept, and read by the editor as the next lines when the command ends: a program
+  100 ms of silence, at most 1 MiB), kept, and read by the editor as the next lines when the command ends: a program
   that reads the terminal (sudo, ssh) never gets the lines pasted after its command.
 - Alt-W copies the line to the kill ring and to the terminal's clipboard (OSC 52, at most 100 KB). The kill ring
   (Ctrl-K, Ctrl-U, Ctrl-W, Alt-D, Alt-Backspace, Alt-W; Ctrl-Y inserts it) lasts for the session.
