@@ -456,6 +456,23 @@ pub fn statusMeaning(status: i64) []const u8 {
     };
 }
 
+/// A `help:` line for a command that exited 1 where 1 is usually an answer, not
+/// a failure: `grep` found nothing, `diff` found a difference, `test` was false.
+/// Empty for every other command, and for `grep` with any other status (2 is a
+/// real error).
+pub fn noAnswerHint(argv: []const []const u8, status: i64) []const u8 {
+    if (status != 1 or argv.len == 0) return "";
+    const name = std.fs.path.basename(argv[0]);
+    const answers = [_][]const u8{ "grep", "egrep", "fgrep", "rg", "diff", "cmp", "test", "[" };
+    for (answers) |a| {
+        if (std.mem.eql(u8, name, a)) return mem.print(
+            "`{s}` exits 1 to say \"no match\", \"differs\" or \"false\", which is not a failure; if that is expected, use `capture(cmd)` (output and status, never raises), `status(cmd)`, `if cmd {{ }}` or `cmd || true`",
+            .{name},
+        );
+    }
+    return "";
+}
+
 /// A `help:` line for a file that could not be opened. `writing` is true for
 /// a file the program tried to create or change.
 pub fn fileHint(path: []const u8, e: @import("os.zig").linux.E, writing: bool) []const u8 {

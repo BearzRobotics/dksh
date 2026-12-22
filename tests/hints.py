@@ -281,6 +281,16 @@ for status, words in ((126, "not executable"), (127, "command not found"), (130,
 r = run("sh -c 'exit 1'")
 if "command failed with status 1:" not in r.stderr:
     fail("an ordinary status has no explanation", "1", r)
+for cmd in ("grep -c NEEDED /dev/null", "diff /dev/null /etc/hostname", "test -d /nonexistent-x"):
+    r = run(cmd)
+    if "command failed with status 1:" not in r.stderr or "capture(cmd)" not in r.stderr:
+        fail("a status 1 that is an answer points to capture", cmd, r)
+r = run("grep -q root /etc/shadow-does-not-exist")
+if "capture(cmd)" in r.stderr:
+    fail("grep status 2 is a real error, no capture hint", "grep", r)
+r = run("sh -c 'exit 1'")
+if "capture(cmd)" in r.stderr:
+    fail("an ordinary status 1 has no capture hint", "sh", r)
 r = run("cd ~nosuchuser")
 if "there is no user named `nosuchuser`" not in r.stderr:
     fail("cd ~nosuchuser names the missing user", "cd", r)

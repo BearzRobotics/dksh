@@ -348,7 +348,7 @@ pub const Interp = struct {
     pub fn raiseCommand(ip: *Interp, span: Span, status: i64, argv: []const []const u8, comptime fmt: []const u8, args: anytype) Error {
         // `argv` is often a temporary of the caller (`&.{name}`), gone when the caller returns; the error outlives it.
         const kept = mem.gpa.dupe([]const u8, argv) catch @panic("out of memory");
-        ip.err = .{ .message = printable(mem.print(fmt, args)), .status = status, .span = span, .stack = ip.stackNow(), .kind = .command, .argv = kept };
+        ip.err = .{ .message = printable(mem.print(fmt, args)), .status = status, .span = span, .stack = ip.stackNow(), .kind = .command, .argv = kept, .hint = hints.noAnswerHint(kept, status) };
         return error.Raise;
     }
 

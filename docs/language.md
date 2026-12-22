@@ -1973,10 +1973,25 @@ In a script:
 - a command that **exits non-zero raises an error**, which stops the script
   unless it is caught;
 - except when the command is the condition of `if` or `while`, the left side
-  of `&&` or `||`, negated with `!`, or wrapped in `status(...)`;
+  of `&&` or `||`, negated with `!`, or wrapped in `status(...)` or
+  `capture(...)`;
 - a pipeline fails if any command in it fails;
 - at the interactive prompt, errors are reported and the prompt returns; the
   shell never exits because a command failed.
+
+Some programs use status 1 for an answer, not a failure: `grep` found no match
+(`grep -c` prints `0` and still exits 1), `diff` found a difference, `test` was
+false. They stop a script like any other command, and the error says so in its
+`help:` line. When the answer is what you want, take it with `capture`, which
+keeps the output and the status and never raises:
+
+```dksh
+var r = capture(readelf -d hello | grep -c NEEDED)
+print("${r.out} libraries (status ${r.status})\n")      # 0 libraries (status 1)
+```
+
+or ask for the status alone with `status(cmd)`, test it with `if cmd { }`, or
+say you do not care with `cmd || true`.
 
 #### A function whose failure is looked at
 
