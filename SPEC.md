@@ -385,7 +385,7 @@ shout Dakota | tr a-z A-Z                 # called as a command
 - Except, as in any sane shell:
   - the command is the condition of `if` or `while`
   - it's on the left of `&&` or `||`
-  - it's wrapped in `status(...)`
+  - it's wrapped in `status(...)` or `capture(...)`
 - In those places a function or sourced file run as a command ends at its first
   failing command, with that status. `defer` and `finally` run. Only command
   failures, which include a command not found: `error()` and mistakes still stop
