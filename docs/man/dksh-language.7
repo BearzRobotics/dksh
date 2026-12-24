@@ -51,7 +51,7 @@ Words this page uses without stopping to explain them:
 .PP
 .TS
 allbox;
-lw(15n) lx.
+lw(32n) lx.
 T{
 .ad l
 \fBWord\fR
@@ -122,6 +122,48 @@ T}	T{
 .ad l
 a stop that a script can catch with \fBtry\fR and \fBcatch\fR
 T}
+T{
+.ad l
+script
+T}	T{
+.ad l
+a text file of dksh lines that run one after another
+T}
+T{
+.ad l
+statement
+T}	T{
+.ad l
+one complete instruction, usually one line
+T}
+T{
+.ad l
+argument
+T}	T{
+.ad l
+one of the things given to a command or function
+T}
+T{
+.ad l
+option, flag
+T}	T{
+.ad l
+an argument starting with \fB\-\fR that changes what happens: \fB\-l\fR
+T}
+T{
+.ad l
+exit status
+T}	T{
+.ad l
+the number a program ends with: 0 means success
+T}
+T{
+.ad l
+standard input, output, error
+T}	T{
+.ad l
+what a program reads, what it writes, and where it writes its complaints; all are the screen and keyboard unless you redirect them
+T}
 .TE
 .IP \(bu 2
 A quick tour
@@ -179,7 +221,9 @@ hello.dksh\fR:
 var name = "dksh"
 const times = 3
 print("hello ${name}\en")
-for (i in 0..times) { print("${i} ") }
+for (i in 0..times) {
+	print("${i} ")
+}
 print("\en")
 echo "a command: ${times * 2}"
 var words = text.split("a,b,c", ",")
@@ -204,6 +248,17 @@ a command: 6
 you give it and adds no newline, so end a line with \fB\en\fR. \fB${...}\fR inside a
 string puts a value in the text. \fBecho\fR is a command, as in bash. The last line
 passes a list through two steps with \fB|>\fR, each step feeding the next.
+.PP
+Line by line, the less obvious parts:
+.IP \(bu 2
+\fBfor (i in 0..times) { ... }\fR runs the lines in the braces once for each
+number from 0 up to, but not including, \fBtimes\fR.
+.IP \(bu 2
+\fBtext.split("a,b,c", ",")\fR cuts the first argument at every \fB,\fR and gives a
+list. \fBlen\fR says how many items a list has.
+.IP \(bu 2
+\fBsortBy\fR puts the list in order. \fBmap(x => x * 10)\fR makes a new list: \fBx =>
+x * 10\fR is a small function that takes one item, \fBx\fR, and gives ten times it.
 .PP
 A longer script, mixing commands and functions:
 .PP
@@ -238,6 +293,15 @@ if (len(dirs) > 3) {                    # an expression as the condition
 .PP
 Things to notice:
 .IP \(bu 2
+\fBfn backup(src, dest = backupRoot)\fR defines a function with two inputs.
+\fBsrc\fR must be given; \fBdest\fR is optional and is \fBbackupRoot\fR when left out.
+.IP \(bu 2
+\fBisDir(src)\fR asks whether \fBsrc\fR is a directory, \fB!\fR means "not", and
+\fBerror(...)\fR stops with your message.
+.IP \(bu 2
+\fB@(ls ...)\fR runs a command and gives a list with one item for each line it
+printed.
+.IP \(bu 2
 \fBmkdir \-p $dest\fR is a \fBcommand\fR: words separated by spaces, no commas,
 no parentheses. \fBprint("...")\fR and \fBbackup(d)\fR are \fBfunction calls\fR.
 .IP \(bu 2
@@ -248,8 +312,17 @@ If \fBtar\fR fails, the script \fBstops\fR with an error pointing at that line.
 \fBif (...)\fR takes an expression, \fBif grep ... {\fR takes a command.
 .SH "RUNNING DKSH"
 .PP
-\fBdksh\fR starts the shell, \fBdksh script.dksh a b\fR runs a script (\fBargs\fR is
-\fB["a", "b"]\fR), and \fBdksh \-c 'source' a b\fR runs a string. The options, the
+There are three ways to start dksh:
+.PP
+.RS 4
+.nf
+dksh                       # the interactive shell: type a line, see the result
+dksh script.dksh a b       # run a script; inside it, args is ["a", "b"]
+dksh \-c 'echo hello'       # run the text given in quotes
+.fi
+.RE
+.PP
+The options, the
 shebang line, startup files and exit statuses are in
 the shell guide (\fBdksh\fR(1)).
 .SH "SOURCE TEXT"
@@ -266,7 +339,9 @@ var total = (                # newlines are ignored inside (), [] and {}
 	b
 )
 
-if (a < b) { print("block\en") } print("no separator needed after }\en")
+if (a < b) {
+	print("block\en")
+} print("no separator needed after }\en")
 .fi
 .RE
 .IP \(bu 2
@@ -284,7 +359,11 @@ error or import name is error E0121, found before anything runs. The words \fBel
 pub test orelse\fR are special only where the grammar expects them, so they
 are allowed as names.
 .IP \(bu 2
-Source is UTF\-8. A NUL byte in a script is an error.
+A *keyword* is a word the language has taken for itself. A *literal* is a
+value written out, such as \fB42\fR, \fB"text"\fR or \fBtrue\fR.
+.IP \(bu 2
+Source is UTF\-8 (the usual text encoding). A NUL byte (a byte of value 0) in
+a script is an error.
 .SH "COMMANDS AND EXPRESSIONS"
 .PP
 \fBIn short:\fR a line is either a *command* (\fBecho $n\fR) or *code* (\fBprint(n + 1)\fR).
@@ -333,7 +412,10 @@ inside \fB[...]\fR array literals and \fB{...}\fR map literals
 .PP
 \fBCommand mode\fR is used everywhere else.
 .PP
-A statement is classified by how it starts:
+dksh looks at the first words of a statement to decide what kind it is. In the
+table, a *declaration* creates a new name (\fBvar\fR, \fBfn\fR and the like), an
+*assignment* changes the value of one that exists, and a *label* is a name
+followed by \fB:\fR in front of a loop (see for).
 .PP
 .TS
 allbox;
@@ -390,7 +472,9 @@ x += 1
 print("${x}\en")                # function call: print(7)  \-> 7
 echo $x                 # command; the word $x is replaced by 7
 ls \-l > /dev/null       # '>' here is a redirection, not "greater than"
-if (x > 3) { echo big } # '>' here is "greater than"
+if (x > 3) {   # '>' here is "greater than"
+	echo big
+}
 .fi
 .RE
 .PP
@@ -492,8 +576,12 @@ T}
 .RS 4
 .nf
 var n = 5
-if (n > 3) { print("big\en") }               # big
-if test \-d / { print("a directory\en") }     # a directory
+if (n > 3) {   # big
+	print("big\en")
+}
+if test \-d / {   # a directory
+	print("a directory\en")
+}
 var upper_case = $(echo hi | tr a\-z A\-Z)
 print("${upper_case}\en")                         # HI
 print("${status(test \-d /nowhere)}\en")           # 1
@@ -504,6 +592,12 @@ echo $n ${n + 1}                          # 5 6
 .PP
 The same symbol means different things in the two modes. The mode is always
 decided by the rules above, never by what the values turn out to be.
+.PP
+In the table, an *int* is a whole number and a *bool* is \fBtrue\fR or \fBfalse\fR.
+To *redirect* is to send a program's output to a file, or to read its input
+from one. A program in the *background* runs while you go on typing. *Bit or*
+and *bit and* combine the binary digits of two numbers; most scripts never
+need them.
 .PP
 .TS
 allbox;
@@ -871,6 +965,13 @@ instance of a class
 T}
 .TE
 .PP
+In plain words: \fBnull\fR means "no value"; \fBbool\fR is yes or no; an \fBint\fR is a
+whole number and a \fBfloat\fR a number with a decimal point; a \fBstring\fR is text; an
+\fBarray\fR is a numbered list; a \fBmap\fR is a list of values that each have a name; a
+\fBfn\fR is a function kept as a value; a \fBregex\fR is a pattern to search text with.
+\fBtype(v)\fR tells you which one you have. "Immutable" means a string cannot be
+changed in place, only replaced by a new one.
+.PP
 .RS 4
 .nf
 print("${type(42)} ${type(3.0)} ${type("s")} ${type([1])} ${type({})} ${type(null)}\en")
@@ -935,8 +1036,9 @@ print("${a}\en")             # [1, 2, 3]
 .RE
 .SH "VARIABLES AND SCOPE"
 .PP
-\fBvar\fR declares a mutable variable, \fBconst\fR an immutable one. Both need an
-initial value.
+A *variable* is a name for a value. \fBvar\fR declares one you may change later
+(*mutable*), \fBconst\fR one that stays as it is (*immutable*). Both need a value
+at the start. *Scope* is the part of the script where a name can be used.
 .PP
 .RS 4
 .nf
@@ -986,8 +1088,9 @@ print("${x}\en")                 # outer
 .RE
 .SS "Shell variables are not environment variables"
 .PP
-The environment is the \fBenv\fR map. Assigning to \fBenv.NAME\fR exports it to
-commands started afterwards:
+The *environment* is a set of named texts that every program receives from the
+one that started it, such as \fBHOME\fR and \fBPATH\fR. In dksh it is the \fBenv\fR map.
+Assigning to \fBenv.NAME\fR *exports* the value: commands started afterwards see it.
 .PP
 .RS 4
 .nf
@@ -1164,6 +1267,10 @@ yes; multi\-line, common indentation removed
 T}
 .TE
 .PP
+*Interpolating* means putting values into the text: in double quotes, \fB$name\fR
+and \fB${...}\fR are replaced. An *escape* is a backslash and a letter that stands
+for a character you cannot type easily: \fB\en\fR is a new line, \fB\et\fR a tab.
+.PP
 Escapes in double quotes: \fB\en \et \er \e0 \ee \e\e \e" \e$ \ex41 \eu{263A}\fR. \fB\exHH\fR takes exactly two hex digits and gives an ASCII character (00 to 7F); a byte above 7F is not text by itself, so \fB\exE9\fR is an error (E0127) and \fB\eu{e9}\fR is the way to write é.
 .PP
 \fBEscapes in \fBprint\fR, \fBecho\fR and strings.\fR The parser turns the escapes of a
@@ -1274,7 +1381,10 @@ in either direction, while jumping about a very long one costs time in
 proportion to the distance.
 .SS "Slices"
 .PP
-A slice copies part of a string or an array. The end is not included.
+A slice copies part of a string or an array. Positions are counted from 0, so
+the first character is at 0. In \fBs[1..3]\fR, 1 is where to start and 3 is where to
+stop; the end is not included. Leave one side out to mean "from the start" or
+"to the end".
 .PP
 .RS 4
 .nf
@@ -1293,6 +1403,11 @@ A bound outside the value, or a start after the end, is an error. A slice is a
 new value, so assigning into one (\fBa[0..2][0] = 1\fR) is rejected. String slices
 count characters, as indexing does.
 .SH "OPERATORS"
+.PP
+An *operator* is a sign such as \fB+\fR or \fB==\fR that works on values.
+*Precedence* says which operator goes first: \fB1 + 2 * 3\fR is 7, because \fB*\fR is
+higher in the table than \fB+\fR. *Associativity* says which goes first between two
+of the same level: "left" means \fB10 \- 4 \- 3\fR is \fB(10 \- 4) \- 3\fR.
 .PP
 From highest to lowest precedence:
 .PP
@@ -1395,6 +1510,10 @@ print("${7 / 2} ${\-7 / 2} ${\-7 % 3} ${7.5 / 2}\en")                      # 3 \
 print("${"x" in ["x", "y"]} ${"k" in {k: 1}} ${"ell" in "hello"}\en")  # true true true
 .fi
 .RE
+.PP
+The less familiar signs: \fB!\fR is "not", \fB&&\fR is "and", \fB||\fR is "or", \fB==\fR is
+"equals", \fB!=\fR is "differs from", \fB%\fR is the remainder of a division, and
+\fBa ? b : c\fR means "\fBb\fR if \fBa\fR is true, else \fBc\fR".
 .IP \(bu 2
 \fB+\fR joins strings and arrays, and adds numbers.
 .IP \(bu 2
@@ -1402,7 +1521,8 @@ print("${"x" in ["x", "y"]} ${"k" in {k: 1}} ${"ell" in "hello"}\en")  # true tr
 zero are errors. With a float, dividing by zero gives \fBinf\fR, \fB\-inf\fR or \fBnan\fR.
 \fB%\fR is the remainder with the sign of the left side.
 .IP \(bu 2
-\fB&&\fR and \fB||\fR short\-circuit and need bools.
+\fB&&\fR and \fB||\fR need bools. They *short\-circuit*: the right side is not worked
+out when the left side already gives the answer.
 .IP \(bu 2
 \fBin\fR tests membership in an array, a key in a map, a substring in a string.
 .IP \(bu 2
@@ -1435,7 +1555,9 @@ print("${0b1100 & 0b1010} ${1 << 4} ${~0}\en")      # 8 16 \-1
 print("${env.EDITOR orelse "vi"}\en")
 
 var line = "  # a comment"
-if (line =~ '^\es*#') { print("comment line\en") }
+if (line =~ '^\es*#') {
+	print("comment line\en")
+}
 var i = 0
 i++
 i += 10
@@ -1459,7 +1581,13 @@ print("${[1, 2] + [3]} ${2 in [1, 2]}\en")                             # [1, 2, 
 .fi
 .RE
 .PP
-Maps keep insertion order. Bare keys are strings; any string expression works
+\fBlist.push(a, 4)\fR takes the list first and then the value to add. The number in
+\fBa[0]\fR is the *index*, the position counted from 0. A *comparator*, the function
+given to \fBsortBy\fR, takes two items and says which comes first: a negative number
+for the first, a positive one for the second, zero for either.
+.PP
+In a map each value is stored under a *key*, its name. Maps keep insertion
+order. Bare keys are strings; any string expression works
 in \fB[ ]\fR:
 .PP
 .RS 4
@@ -1471,7 +1599,9 @@ print("${m}\en")                           # {name: "dksh", two words: 2, extra:
 print("${m.name} ${m["two words"]} ${m.missing}\en")    # dksh 2 null  (a missing key is null)
 print("${list.keys(m)} ${list.values(m)} ${len(m)}\en")
 print("${"name" in m} ${"zzz" in m}\en")     # true false
-for (k in m) { print("${k}=${m[k]};") }
+for (k in m) {
+	print("${k}=${m[k]};")
+}
 print("\en")
 .fi
 .RE
@@ -1513,9 +1643,15 @@ script:
 .PP
 .RS 4
 .nf
-if grep \-q root /etc/passwd { print("root exists\en") }
-if test \-f /etc/hostname && test \-s /etc/hostname { print("non\-empty\en") }
-if ! ping \-c1 \-W1 example.invalid >/dev/null 2>&1 { print("offline\en") }
+if grep \-q root /etc/passwd {
+	print("root exists\en")
+}
+if test \-f /etc/hostname && test \-s /etc/hostname {
+	print("non\-empty\en")
+}
+if ! ping \-c1 \-W1 example.invalid >/dev/null 2>&1 {
+	print("offline\en")
+}
 .fi
 .RE
 .PP
@@ -1549,8 +1685,12 @@ use \fBif command \-v git >/dev/null { }\fR.
 var i = 0
 while (i < 10) {
 	i += 1
-	if (i == 3) { continue }       # skip to the next iteration
-	if (i == 6) { break }          # leave the loop
+	if (i == 3) {   # skip to the next iteration
+		continue
+	}
+	if (i == 6) {   # leave the loop
+		break
+	}
 	print("${i} ")
 }
 print("\en")                            # 1 2 4 5
@@ -1564,18 +1704,36 @@ while read_next_job {              # a command as the condition
 .PP
 .RS 4
 .nf
-for (item in ["a", "b", "c"]) { print("${item} ") }          # a b c
+for (item in ["a", "b", "c"]) {   # prints a b c
+	print("${item} ")
+}
 print("\en")
-for (var i = 0; i < 3; i++) { print("${i} ") }               # 0 1 2
+for (var i = 0; i < 3; i++) {   # prints 0 1 2
+	print("${i} ")
+}
 print("\en")
-for (i in 0..3) { print("${i} ") }                           # 0 1 2
+for (i in 0..3) {   # prints 0 1 2
+	print("${i} ")
+}
 print("\en")
-for (var k = 10; k > 0; k \-= 4) { print("${k} ") }           # 10 6 2
+for (var k = 10; k > 0; k \-= 4) {   # prints 10 6 2
+	print("${k} ")
+}
 print("\en")
-for (f in glob("/etc/*.conf")) { print("${path.base(f)}\en") }
-for (line in @(ls /etc)) { echo "entry: $line" }
+for (f in glob("/etc/*.conf")) {
+	print("${path.base(f)}\en")
+}
+for (line in @(ls /etc)) {
+	echo "entry: $line"
+}
 .fi
 .RE
+.PP
+There are two forms of \fBfor\fR. \fBfor (x in things)\fR runs the block once for each
+item, with \fBx\fR set to that item. The other form has three parts separated by
+\fB;\fR, as in \fBfor (var i = 0; i < 3; i++)\fR: the first runs once at the start
+(make a counter \fBi\fR), the second is tested before every round (go on while \fBi\fR
+is below 3), and the third runs after every round (\fBi++\fR adds 1 to \fBi\fR).
 .PP
 \fBfor (i in a..b)\fR counts from \fBa\fR up to, not including, \fBb\fR. Both must be ints;
 if \fBb\fR is not above \fBa\fR the loop does not run. A range exists only here and in
@@ -1588,8 +1746,12 @@ label it:
 .nf
 rows: for (i in 0..3) {
 	for (j in 0..3) {
-		if (j > i) { continue :rows }
-		if (i == 2) { break :rows }
+		if (j > i) {
+			continue :rows
+		}
+		if (i == 2) {
+			break :rows
+		}
 	}
 }
 .fi
@@ -1603,7 +1765,9 @@ enum State { running, stopped, failed }
 var s = State.stopped
 switch (s) {
 	.running => print("up\en"),
-	.stopped, .failed => { print("down\en") },
+	.stopped, .failed => {
+		print("down\en")
+	},
 }
 
 var size = switch (4096) {
@@ -1613,6 +1777,9 @@ var size = switch (4096) {
 }
 .fi
 .RE
+.PP
+\fBswitch\fR compares one value with several cases and runs the one that fits. Each
+line inside it is an *arm*: what to look for, then \fB=>\fR, then what to do.
 .IP \(bu 2
 Arms are \fBpatterns => expression\fR or \fBpatterns => { block }\fR, separated by a
 comma or a new line. There is no fall\-through.
@@ -1631,12 +1798,14 @@ A \fB{\fR after \fB=>\fR starts a block; wrap a map in parentheses: \fB1 => ({a:
 (a bare \fB{a: 1}\fR there is E0124). An empty \fB{ }\fR is a block that does nothing.
 .SS "Enums"
 .PP
-\fBenum Name { a, b }\fR lists names. A member is written \fBName.a\fR, compares equal
+An *enum* is a type with a fixed set of values that you name yourself, so a
+misspelt one is an error. \fBenum Name { a, b }\fR lists names. A member is written \fBName.a\fR, compares equal
 only to itself, prints as \fBName.a\fR, and has \fB.name\fR (\fB"a"\fR). \fBfor (m in Name)\fR
 visits the members in order. \fBjson.stringify\fR writes the name.
 .SS "defer"
 .PP
-\fBdefer\fR runs a statement or a block when the surrounding block is left, however
+\fBdefer\fR is for cleanup: write it right after making the thing that must be
+removed, and you cannot forget. It runs a statement or a block when the surrounding block is left, however
 it is left: at its end, by \fBreturn\fR, \fBbreak\fR, an error or \fBexit\fR. Several run in
 reverse order.
 .PP
@@ -1665,6 +1834,11 @@ const [first, _, third] = [1, 2, 3]        # _ skips an item
 The array must have exactly as many items as there are names.
 .SH "FUNCTIONS"
 .PP
+A *function* is a piece of script with a name. You write it once with \fBfn\fR and
+*call* it by writing its name and parentheses. The names in the parentheses of
+the \fBfn\fR line are its *parameters*; the values you pass in a call are the
+*arguments*. \fBreturn\fR ends the function and hands a value back to the caller.
+.PP
 .RS 4
 .nf
 fn greet(name, greeting = "Hello") {
@@ -1689,8 +1863,12 @@ Functions are \fBhoisted\fR within their block, so order does not matter:
 .PP
 .RS 4
 .nf
-fn later() { return hoisted() }
-fn hoisted() { return "ok" }
+fn later() {
+	return hoisted()
+}
+fn hoisted() {
+	return "ok"
+}
 print("${later()}\en")                      # ok
 .fi
 .RE
@@ -1701,7 +1879,9 @@ array, which may be empty.
 .PP
 .RS 4
 .nf
-fn tag(name, ...rest) { return "${name}: ${text.join(rest, " ")}" }
+fn tag(name, ...rest) {
+	return "${name}: ${text.join(rest, " ")}"
+}
 print("${tag("a", "b", "c")}\en")           # a: b c
 .fi
 .RE
@@ -1715,9 +1895,14 @@ it returns, or a \fB{ }\fR block of statements.
 print("${map([1, 2, 3], x => x * x)}\en")                   # [1, 4, 9]
 print("${where([1, 2, 3, 4], x => x % 2 == 0)}\en")         # [2, 4]
 print("${sortBy([2, 3, 1], (a, b) => b \- a)}\en")           # [3, 2, 1]
-trap("USR1", sig => { print("got ${sig}\en"); print("cleaning up\en") })
+trap("USR1", sig => {
+	print("got ${sig}\en")
+	print("cleaning up\en")
+})
 var label = n => {
-	if (n < 0) { return "negative" }
+	if (n < 0) {
+		return "negative"
+	}
 	return "ok"
 }
 .fi
@@ -1734,31 +1919,45 @@ Inside a block, \fBbreak\fR and \fBcontinue\fR belong to loops inside it, and \f
 leaves the arrow.
 .SS "Closures"
 .PP
-Closures capture variables \fBby reference\fR:
+A function made inside another one may use the outer function's variables, and
+keeps them alive after the outer one has returned. Such a function is a
+*closure*. Closures capture variables \fBby reference\fR: they see the variable
+itself, not a copy of its value.
 .PP
 .RS 4
 .nf
 fn counter() {
 	var c = 0
-	return fn() { c += 1; return c }
+	return fn() {
+		c += 1
+		return c
+	}
 }
 var next = counter()
 next(); next()
 print("${next()}\en")                       # 3
 
 var ops = {
-	add: fn(a, b) { return a + b },
-	mul: fn(a, b) { return a * b },
+	add: fn(a, b) {
+		return a + b
+	},
+	mul: fn(a, b) {
+		return a * b
+	},
 }
 print("${ops.add(2, 3)} ${ops.mul(2, 3)}\en")   # 5 6
 .fi
 .RE
 .SS "Recursion"
 .PP
+A function may call itself. It needs a case that stops; here that is \fBn <= 1\fR.
+.PP
 .RS 4
 .nf
 fn fact(n) {
-	if (n <= 1) { return 1 }
+	if (n <= 1) {
+		return 1
+	}
 	return n * fact(n \- 1)
 }
 print("${fact(10)}\en")                     # 3628800
@@ -1773,7 +1972,9 @@ A function can be called \fBas an expression\fR or \fBas a command\fR.
 .PP
 .RS 4
 .nf
-fn show(a, b = "dflt") { print("show: ${a} ${b}\en") }
+fn show(a, b = "dflt") {
+	print("show: ${a} ${b}\en")
+}
 
 show("x")                  # expression call
 show one two               # command call: every argument is a string
@@ -1864,10 +2065,14 @@ for itself.
 .PP
 .RS 4
 .nf
-fn scale(items, \-\-by: int = 2) { return items |> map(x => x * by) }
+fn scale(items, \-\-by: int = 2) {
+	return items |> map(x => x * by)
+}
 print("${[1, 2, 3] |> scale(by: 10)}\en")
 
-fn ll(...rest) { print("${rest}\en") }
+fn ll(...rest) {
+	print("${rest}\en")
+}
 ll \-l \-\-color /tmp               # a rest parameter takes every word, flags too
 .fi
 .RE
@@ -1924,11 +2129,17 @@ fn numbers() {
 }
 
 for (n in numbers()) {
-	if (n == 3) { break }        # stops the producer too
+	if (n == 3) {   # stops the producer too
+		break
+	}
 	print("${n}\en")                     # 0 1 2
 }
 
-fn upTo(n) { for (i in 0..n) { yield i } }
+fn upTo(n) {
+	for (i in 0..n) {
+		yield i
+	}
+}
 
 print("${list.collect(upTo(4))}\en")                                          # [0, 1, 2, 3]
 print("${upTo(10) |> where(x => x % 2 == 0) |> map(x => x * x) |> list.collect()}\en")   # [0, 4, 16, 36, 64]
@@ -1961,20 +2172,27 @@ in a \fB|\fR pipeline.
 .nf
 fn lines(name) {
 	try {
-		for (line in file.lines(name)) { yield text.trim(line) }
+		for (line in file.lines(name)) {
+			yield text.trim(line)
+		}
 	} finally {
 		print("done with ${name}\en")
 	}
 }
 
-for (line in lines("/etc/hostname")) { print("${line}\en"); break }
+for (line in lines("/etc/hostname")) {
+	print("${line}\en")
+	break
+}
 .fi
 .RE
 .SH "RUNNING COMMANDS"
 .SS "Words, quoting and expansion"
 .PP
 A command is words separated by spaces. Each word may contain pieces that
-dksh expands. There are three rules that fix bash:
+dksh *expands*, that is, replaces with something else before the program sees
+it. A *glob* is a pattern such as \fB*.txt\fR that stands for the matching file
+names. There are three rules that fix bash:
 .IP 1. 3
 \fBNo word splitting.\fR \fB$file\fR is always exactly one argument.
 .IP 2. 3
@@ -2121,6 +2339,9 @@ cmd1; cmd2                       # sequence ( ; or newline )
 sleep 10 &                       # run in the background
 .fi
 .RE
+.PP
+A *pipeline* is several programs in a row, joined by \fB|\fR, where each one reads
+what the one before it writes.
 .IP \(bu 2
 \fBa | b | c\fR connects standard output to standard input. The pipeline
 \fBfails if any command in it fails\fR, not just the last one. (An upstream
@@ -2178,8 +2399,12 @@ A real program works the same way when it can give JSON, as here:
 .nf
 var ifs = json.parse($(ip \-j addr))             # external JSON tool into values
 var names = ifs
-  |> where(fn(i) { return i.operstate == "UP" })
-  |> map(fn(i) { return i.ifname })
+	|> where(fn(i) {
+		return i.operstate == "UP"
+	})
+	|> map(fn(i) {
+		return i.ifname
+	})
 print("${names}\en")
 .fi
 .RE
@@ -2248,6 +2473,38 @@ print("${sortBy([3, 1, 2])} ${sortBy(people, .name)[0].name}\en")   # [1, 2, 3] 
 print("${sortBy([3, 1, 2], (a, b) => b \- a)}\en")        # [3, 2, 1]
 .fi
 .RE
+.PP
+In the table, \fBcond\fR is a test on one item (such as \fB.age > 25\fR), \fBf\fR is a
+function, \fBn\fR is a number, and \fB.a\fR names a field of a record. The most used
+ones, on a small list:
+.PP
+.RS 4
+.nf
+var people = [{name: "Ann", age: 31}, {name: "Bo", age: 20}, {name: "Cy", age: 44}]
+print("${people |> map(.name) |> first(2)}\en")     # the first two names
+print("${people |> skip(1) |> map(.name)}\en")      # all but the first
+print("${people |> select(.name) |> last(1)}\en")   # keep only the name field
+print("${[1, [2, 3]] |> flatten}\en")               # inner lists spread out
+print("${[1, 2, 2] |> uniq}\en")                    # each item once
+print("${[1, 2, 3] |> reduce((total, x) => total + x, 0)}\en")   # add them up
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+["Ann", "Bo"]
+["Bo", "Cy"]
+[{name: "Cy"}]
+[1, 2, 3]
+[1, 2]
+6
+.fi
+.RE
+.PP
+\fBreduce\fR takes two things: a function that gets the result so far and the next
+item, and the value to start with (here 0).
 .PP
 .TS
 allbox;
@@ -2914,6 +3171,11 @@ gives lines of text, and the examples above that use \fB.size\fR need it.
 .fi
 .RE
 .PP
+*JSON* is a common text format for data: \fB{"name": "a", "size": 3}\fR. The file
+above says: the program is \fBip\fR, add \fB\-json\fR to its arguments to get JSON, and
+show these three columns. Each *key* in the table below is a name you may write
+in such a file; "the arguments" are written as a list, as \fB["\-json"]\fR.
+.PP
 .TS
 allbox;
 lw(24n) lx.
@@ -3312,6 +3574,12 @@ A file of yours or from the program's own package comes first. They apply to
 gets records; \fB|\fR, \fB$( )\fR and \fB@( )\fR see the program's text as before.
 .SS "Redirection"
 .PP
+Redirection connects a command to a file. A program has three streams: standard
+input (\fBstdin\fR, number 0), standard output (\fBstdout\fR, 1) and standard error
+(\fBstderr\fR, 2). *Truncate* means the file is emptied first; *append* means new
+text goes after what is there. The \fB2\fR in \fB2> file\fR is the number of the error
+stream.
+.PP
 .TS
 allbox;
 lw(25n) lx.
@@ -3411,6 +3679,10 @@ error: cannot open /nonexistent/file for writing: No such file or directory
 .RE
 .SS "Capturing output and status"
 .PP
+To *capture* is to keep what a command says in a variable instead of letting it
+reach the screen. \fB$(...)\fR gives its output as one string, \fB@(...)\fR as a list of
+lines, and \fBstatus(...)\fR gives only the exit status.
+.PP
 .RS 4
 .nf
 var host = $(hostname)                       # string, trailing newline removed
@@ -3419,7 +3691,9 @@ print("${len(lines)}\en")                            # 4
 
 print("${status(true)} ${status(false)} ${status(sh \-c 'exit 7')}\en")   # 0 1 7
 var rc = status(grep \-q nomatch /etc/passwd)
-if (status(test \-d /tmp) == 0) { print("tmp exists\en") }
+if (status(test \-d /tmp) == 0) {
+	print("tmp exists\en")
+}
 print("${status(no\-such\-command\-xyz)}\en")           # 127   (status() never raises)
 .fi
 .RE
@@ -3453,7 +3727,9 @@ trailing newline is removed from each stream.
 .RS 4
 .nf
 var r = capture(ls /nonexistent)
-if (r.status != 0) { print("ls said: ${r.err}\en") }
+if (r.status != 0) {
+	print("ls said: ${r.err}\en")
+}
 .fi
 .RE
 .PP
@@ -3470,6 +3746,11 @@ the same way (\fBNAME: too many arguments\fR). \fB\-\-\fR ends the options of a 
 that takes operands. \fBecho\fR and \fBkill\fR read what follows them as words and
 signals, so only \fB\-\-help\fR is special there. In the shell, \fBcd \-<Tab>\fR offers
 the options of \fBcd\fR, taken from the same text.
+.PP
+In the first column, square brackets mean "optional" (do not type them), \fB|\fR
+means "one of these", and \fB...\fR means "any number of". A *job* is a command line
+you started that is still running or stopped; \fB%1\fR is job number 1. A *signal*
+is a short message sent to a running program, such as \fBTERM\fR for "please stop".
 .PP
 .TS
 allbox;
@@ -3599,7 +3880,8 @@ T}
 .nf
 cd /tmp
 cd \-                       # prints and returns to the previous directory
-fn greet() { }
+fn greet() {
+}
 which ls cd greet          # ls is /usr/bin/ls ; cd is a builtin ; greet is a function
 umask 027
 .fi
@@ -3613,7 +3895,9 @@ A few details about single builtins:
 \fBkill\fR is built into dksh. To run the program instead, write its path,
 \fB/bin/kill\fR. \fBkill \-l 9\fR names a signal number.
 .PP
-The letters \fBulimit\fR takes, and the unit of each:
+\fBulimit\fR limits what a program started from here may use, and \fBumask\fR sets
+which permissions new files do \fBnot\fR get. The letters \fBulimit\fR takes, and the
+unit of each:
 .PP
 .TS
 allbox;
@@ -3775,7 +4059,9 @@ name:
 .PP
 .RS 4
 .nf
-fn ls(...rest) { command ls \-\-color=auto @rest }
+fn ls(...rest) {
+	command ls \-\-color=auto @rest
+}
 .fi
 .RE
 .SH "ERRORS"
@@ -3901,7 +4187,9 @@ fn install() {
 install || echo "install failed"
 # cleaning up
 # install failed
-if ! install { print("still going\en") }
+if ! install {
+	print("still going\en")
+}
 # cleaning up
 # still going
 print("${status(install)}\en")
@@ -4456,7 +4744,12 @@ try {
 .fi
 .RE
 .PP
-\fBe\fR is an object of one of these classes:
+\fBtry\fR runs a block; if something in it fails, the script does not stop but runs
+the \fBcatch\fR block, where \fBe\fR describes what happened. You read its parts with a
+dot: \fBe.message\fR is the text, \fBe.line\fR the line number.
+.PP
+\fBe\fR is an object of one of these classes (a *class* is a kind of object; see
+Classes):
 .PP
 .TS
 allbox;
@@ -4520,10 +4813,26 @@ prints as its message.
 .PP
 .RS 4
 .nf
-try { error("boom") } catch (e) { print("${e.message}\en") }               # boom
-try { false } catch (e) { print("${e.status} ${e.argv}\en") }                # 1 ["false"]
-try { print("${1 / 0}\en") } catch (e) { print("${e.message}\en") }                # division by zero
-try { file.read("/nope") } catch (e) { print("${e.path}\en") }              # /nope
+try {
+	error("boom")
+} catch (e) {
+	print("${e.message}\en")   # boom
+}
+try {
+	false
+} catch (e) {
+	print("${e.status} ${e.argv}\en")   # 1 ["false"]
+}
+try {
+	print("${1 / 0}\en")
+} catch (e) {
+	print("${e.message}\en")   # division by zero
+}
+try {
+	file.read("/nope")
+} catch (e) {
+	print("${e.path}\en")   # /nope
+}
 .fi
 .RE
 .PP
@@ -4544,7 +4853,9 @@ class BadPort extends Error {
 }
 
 fn check(port) {
-	if (port > 65535) { error(BadPort(port)) }
+	if (port > 65535) {
+		error(BadPort(port))
+	}
 	return port
 }
 
@@ -4571,10 +4882,16 @@ one given; a script ends with it, and at the prompt the message is shown and
 .RS 4
 .nf
 fn needs(n) {
-	if (n < 1) { error(CommandError("needs: n must be 1 or more", 2)) }
+	if (n < 1) {
+		error(CommandError("needs: n must be 1 or more", 2))
+	}
 	return n
 }
-try { needs(0) } catch (e: CommandError) { print("${e.status} ${e.message}\en") }   # 2 needs: n must be 1 or more
+try {
+	needs(0)
+} catch (e: CommandError) {
+	print("${e.status} ${e.message}\en")   # 2 needs: n must be 1 or more
+}
 .fi
 .RE
 .PP
@@ -4598,7 +4915,11 @@ fn deploy(target) {
 }
 
 fn early() {
-	try { return "value" } finally { print("cleanup runs on return too\en") }
+	try {
+		return "value"
+	} finally {
+		print("cleanup runs on return too\en")
+	}
 }
 .fi
 .RE
@@ -4629,6 +4950,11 @@ exit(0)                       # explicit success
 .SH "SIGNALS, CLEANUP AND SUBSHELLS"
 .SS "trap"
 .PP
+A *signal* is a message the system sends to a running program: \fBINT\fR when you
+press Ctrl\-C, \fBTERM\fR when something asks it to stop. To *trap* a signal is to
+say which function runs when it arrives. The first argument is the signal's
+name, the second the function.
+.PP
 \fBtrap(signal, fn)\fR registers a function that runs \fBbetween statements\fR when
 the signal arrives (a long\-running foreground command finishes first).
 \fBtrap("EXIT", fn)\fR runs when the shell exits, including after an error.
@@ -4638,9 +4964,16 @@ Setting a new function for a signal replaces the old one.
 .nf
 const lock = "/tmp/myscript.lock"
 file.write(lock, str(sys.pid()))
-trap("EXIT", fn(sig) { rm \-f $lock })              # always remove the lock file
-trap("INT", fn(sig) { print("interrupted\en"); exit(130) })
-trap("USR1", fn(sig) { print("got ${sig}\en") })
+trap("EXIT", fn(sig) {   # always remove the lock file
+	rm \-f $lock
+})
+trap("INT", fn(sig) {
+	print("interrupted\en")
+	exit(130)
+})
+trap("USR1", fn(sig) {
+	print("got ${sig}\en")
+})
 
 kill(sys.pid(), "USR1")                                # got USR1
 trap("USR1")                                       # reset to the default
@@ -4671,7 +5004,9 @@ group. The command \fBkill\fR also takes job numbers:
 .nf
 sleep 10 &
 kill %1
-if ! wait %1 { print("stopped it\en") }   # stopped it; plain `wait` is always 0
+if ! wait %1 {   # stopped it; plain `wait` is always 0
+	print("stopped it\en")
+}
 kill \-l 143                            # TERM
 .fi
 .RE
@@ -4680,14 +5015,17 @@ kill \-l 143                            # TERM
 .PP
 .RS 4
 .nf
-var secs = time.measure(fn() { sleep(0.25) })
+var secs = time.measure(fn() {
+	sleep(0.25)
+})
 print("${secs >= 0.25}\en")              # true
 print("${time.now().unix > 1700000000}\en")        # true
 .fi
 .RE
 .SS "subshell"
 .PP
-\fBsubshell { ... }\fR runs the block in a forked child. \fBcd\fR, variable changes,
+\fBsubshell\fR runs a block in a *child*: a copy of the shell that runs on its own
+and then ends (*forked* is the system's word for making that copy). \fBcd\fR, variable changes,
 \fBenv\fR changes and \fBexit\fR stay inside; the parent continues unchanged.
 .PP
 .RS 4
@@ -4733,6 +5071,9 @@ there something else, or run one with an empty environment using
 .SH "CLASSES"
 .PP
 Classes are optional: a script that never uses \fBclass\fR pays nothing for them.
+A *class* describes a kind of thing: the data each one holds (its *fields*) and
+the functions that act on that data (its *methods*). One thing made from a class
+is an *object*, or *instance*.
 .PP
 .RS 4
 .nf
@@ -4755,7 +5096,9 @@ class Mount {
 		}
 	}
 
-	fn toString() { return "Mount(${self.device})" }
+	fn toString() {
+		return "Mount(${self.device})"
+	}
 }
 
 var usb = Mount("/dev/sdb1", "/mnt/usb")
@@ -4775,21 +5118,27 @@ reading an unknown field is an error.
 .IP \(bu 2
 Objects are reference values compared by identity.
 .IP \(bu 2
-\fBstr(obj)\fR, \fBprint(obj)\fR, \fBprintErr(obj)\fR, \fBwrite(obj)\fR, \fB"${obj}"\fR and
+\fBstr(obj)\fR, \fBprint(obj)\fR, \fBprintErr(obj)\fR, \fB"${obj}"\fR and
 \fB"${obj:10s}"\fR call \fBobj.toString()\fR if the class defines it, and show
 \fB<Mount object>\fR if not. \fBtoString\fR must return a string. An object that is
 inside a list or a map is shown as \fB<Mount object>\fR: use
 \fBitems |> map(str)\fR to turn them into text first.
 .SS "Inheritance"
 .PP
-Single inheritance with \fBextends\fR and \fBsuper\fR:
+A class can build on another: the new *child* class has everything the *parent*
+has, and may add or replace things. That is *inheritance*. A class has at most
+one parent. \fBextends\fR names the parent and \fBsuper\fR means "the parent's version":
 .PP
 .RS 4
 .nf
 class Base {
 	var name = "base"
-	fn init(name) { self.name = name }
-	fn describe() { return "I am ${self.name}" }
+	fn init(name) {
+		self.name = name
+	}
+	fn describe() {
+		return "I am ${self.name}"
+	}
 }
 
 class Child extends Base {
@@ -4972,15 +5321,24 @@ something with identity or behaviour that others share: a connection, a window,
 an error.
 .SH "MODULES"
 .PP
+A *module* is a script file that other scripts use for its functions. The file
+marks what it offers with \fBpub\fR (public). Another script brings it in with
+\fBimport "file" as name\fR and then writes \fBname.thing\fR. Below, the first block is
+the module and the second a script that uses it.
+.PP
 .RS 4
 .nf
 # lib/disks.dksh
 pub const version = "1.0"
 const limit = 8                       # private
-pub fn listDevices() { return ["sda", "sdb"] }
+pub fn listDevices() {
+	return ["sda", "sdb"]
+}
 pub class Device {
 	var name = ""
-	fn init(n) { self.name = n }
+	fn init(n) {
+		self.name = n
+	}
 }
 
 import "lib/disks" as disks
@@ -5050,7 +5408,9 @@ module.help({name: "journal.read", usage: "journal.read({n, unit})", summary: "E
 .RE
 .SH "REGULAR EXPRESSIONS"
 .PP
-dksh uses regex\-zig <https://github.com/BearzRobotics/regex\-zig>. Each search
+A *regular expression* (*regex*) is a pattern that describes text, such as "some
+digits, a dash, some digits". In it most characters stand for themselves and a
+few have a special meaning (see Syntax). dksh uses regex\-zig <https://github.com/BearzRobotics/regex\-zig>. Each search
 is \fBguaranteed linear time\fR in the length of the input, so a bad pattern can never hang the shell on a big file. The
 price: no backreferences and no lookaround (they are rejected when the
 pattern is compiled).
@@ -5067,7 +5427,9 @@ for (line in file.lines("/etc/os\-release")) {
 	}
 }
 
-if (env.HOME =~ '^/root') { print("running as root\en") }
+if (env.HOME =~ '^/root') {
+	print("running as root\en")
+}
 .fi
 .RE
 .PP
@@ -5142,6 +5504,26 @@ print("${regex(',').split("a,b,c", 2)}\en")                       # ["a", "b,c"]
 .PP
 An unmatched optional group is \fBnull\fR in the match map.
 .SS "Syntax"
+.PP
+The pieces you will use most:
+.IP \(bu 2
+\fBa\fR matches the letter a. \fB\e.\fR matches a real dot, because a bare \fB.\fR means
+"any one character".
+.IP \(bu 2
+\fB[abc]\fR matches one of a, b or c; \fB[^a\-z]\fR one character that is *not* a
+small letter. \fB\ed\fR is a digit, \fB\ew\fR a letter, digit or \fB_\fR, \fB\es\fR a space or
+tab; the capital (\fB\eD\fR) means the opposite.
+.IP \(bu 2
+\fB^\fR and \fB$\fR mean the start and the end of the text (they *anchor* the match).
+.IP \(bu 2
+\fB*\fR means "the thing before, any number of times", \fB+\fR "at least once", \fB?\fR
+"once or not at all", \fB{2,4}\fR "two to four times". They take as much as they
+can; with a \fB?\fR after them (*lazy*) as little as they can.
+.IP \(bu 2
+\fB( )\fR makes a *group* whose text you can read afterwards; \fB(?<name> )\fR gives
+it a name; \fBa|b\fR means a or b.
+.PP
+The same in a table:
 .PP
 .TS
 allbox;
@@ -5302,6 +5684,9 @@ prompt.
 .PP
 Values are formatted where they stand, inside the string: \fB${value:spec}\fR,
 with printf's codes after the \fB:\fR. It works in strings and in a command's words.
+The *spec* says how the value should look. In \fB${price:8.2f}\fR, \fB8\fR is the least
+width (spaces fill it up), \fB.2\fR asks for two digits after the point, and \fBf\fR
+says it is a number with a fraction.
 .PP
 .RS 4
 .nf
@@ -5531,7 +5916,11 @@ An empty line in \fBfile.lines\fR is the empty string \fB""\fR.
 .PP
 .RS 4
 .nf
-for (line in file.lines("/etc/hosts")) { if (line =~ '^127') { print("${line}\en") } }
+for (line in file.lines("/etc/hosts")) {
+	if (line =~ '^127') {
+		print("${line}\en")
+	}
+}
 .fi
 .RE
 .SS "Reading input"
@@ -5581,7 +5970,9 @@ T}
 .RS 4
 .nf
 var name = input("Name? ")             # null if the input has ended
-if (name != null) { print("hello ${name}\en") }
+if (name != null) {
+	print("hello ${name}\en")
+}
 
 for (line in file.lines()) {            # e.g. ls | dksh script.dksh
 	print("got ${line}\en")
@@ -5595,7 +5986,9 @@ To handle lines as they arrive, before the input ends, loop on \fBinput\fR:
 .nf
 while (true) {
 	var line = input()
-	if (line == null) { break }
+	if (line == null) {
+		break
+	}
 	print("${line}\en")
 }
 .fi
@@ -5663,6 +6056,10 @@ true if \fBobj\fR is an instance of \fBClass\fR or a subclass
 T}
 .TE
 .SS "Collections"
+.PP
+A *collection* holds several items: an array or a map. A *sequence* is read one
+item at a time; a *lazy* one does no work until it is read. In the calls below
+\fBarr\fR is an array, \fBv\fR a value, \fBi\fR a position and \fBfn\fR a function of yours.
 .PP
 .TS
 allbox;
@@ -5796,7 +6193,8 @@ T}
 .TE
 .SS "C libraries: ffi"
 .PP
-\fBffi\fR calls functions of C shared libraries. dksh has no C library of its own, so a
+A *shared library* is a file of ready\-made functions that programs load, mostly
+written in the C language. \fBffi\fR calls such functions. dksh has no C library of its own, so a
 helper program, \fBdksh\-ffi\fR, does the calls; a crash in a C library kills only the
 helper. The whole story, with the reason for the separate program, is in
 ffi.md.
@@ -5870,6 +6268,10 @@ Output:
 1024.0
 .fi
 .RE
+.PP
+\fBffi.open\fR takes the file name of the library. \fBffi.fn\fR then takes four things:
+that library, the function's name in it, the type it returns (\fB"f64"\fR, a
+64\-bit float) and a list of the types of its arguments (here two of them).
 .SS "Strings"
 .PP
 .TS
@@ -6224,7 +6626,9 @@ keys, sort \fBlist.keys(m)\fR.
 .RS 4
 .nf
 var people = [{name: "Bo", age: 31}, {name: "Al", age: 31}, {name: "Cy", age: 25}]
-for (p in list.sort(people, "name")) { print("${p.name} ") }     # Al Bo Cy
+for (p in list.sort(people, "name")) {   # prints Al Bo Cy
+	print("${p.name} ")
+}
 print("\en")
 print("${len(list.unique(people, "age"))}\en")                    # 2
 print("${list.chunk(list.range(1, 8), 3)}\en")                   # [[1, 2, 3], [4, 5, 6], [7]]
@@ -6352,6 +6756,9 @@ T}
 .TE
 .SS "Files and paths"
 .PP
+A *path* names a file or directory, such as \fB/etc/hosts\fR; \fBp\fR in the table is
+one. A *symbolic link* is a file that only points to another path.
+.PP
 .TS
 allbox;
 lw(32n) lx.
@@ -6381,7 +6788,7 @@ T{
 \fBpath.type(p)\fR
 T}	T{
 .ad l
-what \fBp\fR itself is, see below; \fBnull\fR when there is nothing
+what \fBp\fR itself is: \fB"file"\fR, \fB"dir"\fR, \fB"link"\fR and so on (the \fBswitch\fR below has them all); \fBnull\fR when there is nothing
 T}
 T{
 .ad l
@@ -6645,12 +7052,18 @@ In an \fBif\fR, ask about the link first when it matters:
 .PP
 .RS 4
 .nf
-var p = "/dev/null"
-if (isLink(p)) { print("symlink\en") }
-else if (isDir(p)) { print("directory\en") }
-else if (isFile(p)) { print("file\en") }
-else if (exists(p)) { print("something else\en") }
-else { print("missing\en") }                         # something else
+var p = "/dev/null"                       # prints "something else"
+if (isLink(p)) {
+	print("symlink\en")
+} else if (isDir(p)) {
+	print("directory\en")
+} else if (isFile(p)) {
+	print("file\en")
+} else if (exists(p)) {
+	print("something else\en")
+} else {
+	print("missing\en")
+}
 .fi
 .RE
 .PP
@@ -6660,12 +7073,24 @@ else { print("missing\en") }                         # something else
 .nf
 var p = "/dev/null"
 switch (path.type(p)) {
-	"file" => { print("file\en") }
-	"dir" => { print("directory\en") }
-	"link" => { print("symlink\en") }
-	"blockDevice", "charDevice" => { print("device node\en") }    # this one
-	"pipe", "socket" => { print("pipe or socket\en") }
-	else => { print("missing\en") }
+	"file" => {
+		print("file\en")
+	}
+	"dir" => {
+		print("directory\en")
+	}
+	"link" => {
+		print("symlink\en")
+	}
+	"blockDevice", "charDevice" => {   # this one
+		print("device node\en")
+	}
+	"pipe", "socket" => {
+		print("pipe or socket\en")
+	}
+	else => {
+		print("missing\en")
+	}
 }
 .fi
 .RE
@@ -6722,7 +7147,8 @@ system.
 .nf
 try {
 	file.lock("job.lock", fn() {
-		file.lock("job.lock", fn() { }, {timeout: 0})
+		file.lock("job.lock", fn() {
+		}, {timeout: 0})
 	})
 } catch (e: LockError) {
 	print("${e.path}: busy\en")                      # job.lock: busy
@@ -6730,6 +7156,9 @@ try {
 .fi
 .RE
 .SS "System and control"
+.PP
+These ask about the computer and the running script. A *process id* is the
+number the system gives each running program.
 .PP
 .TS
 allbox;
@@ -6939,8 +7368,12 @@ kind that does not exist is an error that lists the kinds.
 .PP
 .RS 4
 .nf
-if ("sudo" in sys.user().groups) { print("may use sudo\en") }
-if (!sys.isRoot()) { printErr("run this with sudo\en") }
+if ("sudo" in sys.user().groups) {
+	print("may use sudo\en")
+}
+if (!sys.isRoot()) {
+	printErr("run this with sudo\en")
+}
 var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the script
 .fi
 .RE
@@ -6965,10 +7398,17 @@ another (\fBid\fR is \fB"linuxmint"\fR, \fBlike\fR is \fB["ubuntu", "debian"]\fR
 fn packageTool(os) {
 	for (id in [os.id] + os.like) {
 		switch (id) {
-			"debian", "ubuntu" => { return "apt" }
-			"fedora", "rhel" => { return "dnf" }
-			"arch" => { return "pacman" }
-			else => {}
+			"debian", "ubuntu" => {
+				return "apt"
+			}
+			"fedora", "rhel" => {
+				return "dnf"
+			}
+			"arch" => {
+				return "pacman"
+			}
+			else => {
+			}
 		}
 	}
 	return null
@@ -6976,8 +7416,12 @@ fn packageTool(os) {
 
 var os = sys.os()
 var tool = packageTool(os)
-if (tool == null) { error("do not know how to install on ${os.pretty}") }
-if (sys.which("curl") == null) { print("curl is missing; install it with ${tool}\en") }
+if (tool == null) {
+	error("do not know how to install on ${os.pretty}")
+}
+if (sys.which("curl") == null) {
+	print("curl is missing; install it with ${tool}\en")
+}
 .fi
 .RE
 .PP
@@ -7021,7 +7465,9 @@ var p = pty.spawn(["sh", "\-c", "echo hi; exit 3"])
 var out = ""
 while (true) {
 	var chunk = pty.read(p, {timeout: 2})       # "" after 2 s of silence, null once the program has hung up
-	if (chunk == null || chunk == "") { break }
+	if (chunk == null || chunk == "") {
+		break
+	}
 	out = "${out}${chunk}"
 }
 print("${text.trim(out)} ${pty.wait(p)}\en")     # hi 3
@@ -7180,12 +7626,21 @@ var c = ui.canvas({level: ui.level("")})
 ui.layer(c, "main", {x: 2, y: 1, width: 30, height: 2})
 var count = 0
 ui.run({canvas: c,
-	draw: fn(full) { ui.put(c, "main", 0, 0, "count ${count}", {bold: true}) },
-	key: fn(k) {
-		if (k == "+") { count += 1 }
-		if (k == "q" || k == "escape") { return "quit" }
+	draw: fn(full) {
+		ui.put(c, "main", 0, 0, "count ${count}", {bold: true})
 	},
-	text: fn() { print("count ${count}: use a terminal to change it\en") }})
+	key: fn(k) {
+		if (k == "+") {
+			count += 1
+		}
+		if (k == "q" || k == "escape") {
+			return "quit"
+		}
+	},
+	text: fn() {
+		print("count ${count}: use a terminal to change it\en")
+	}
+})
 .fi
 .RE
 .PP
@@ -7614,12 +8069,74 @@ print("${time.format("%A, %B %\-d %Y")}\en")        # today, such as Monday, Dec
 .fi
 .RE
 .PP
+In a format, \fB%\fR and a letter stands for a part of the date; other characters
+are written as they are. \fBtime.format\fR turns a date into text and \fBtime.parse\fR
+reads text back. The codes used most:
+.PP
+.TS
+allbox;
+lw(20n) lx lx.
+T{
+.ad l
+\fBCode\fR
+T}	T{
+.ad l
+\fBPart\fR
+T}	T{
+.ad l
+\fBExample\fR
+T}
+T{
+.ad l
+\fB%Y\fR, \fB%m\fR, \fB%d\fR
+T}	T{
+.ad l
+year, month, day
+T}	T{
+.ad l
+\fB2026\fR, \fB12\fR, \fB31\fR
+T}
+T{
+.ad l
+\fB%H\fR, \fB%M\fR, \fB%S\fR
+T}	T{
+.ad l
+hour (0 to 23), minute, second
+T}	T{
+.ad l
+\fB09\fR, \fB05\fR, \fB07\fR
+T}
+T{
+.ad l
+\fB%A\fR, \fB%B\fR
+T}	T{
+.ad l
+name of the day, of the month
+T}	T{
+.ad l
+\fBThursday\fR, \fBDecember\fR
+T}
+T{
+.ad l
+\fB%F\fR, \fB%T\fR
+T}	T{
+.ad l
+short for \fB%Y\-%m\-%d\fR and \fB%H:%M:%S\fR
+T}	T{
+.ad l
+\fB2026\-12\-31\fR, \fB09:05:07\fR
+T}
+.TE
+.PP
 \fBtime.format\fR accepts \fB%Y %y %C %m %d %e %H %I %k %l %M %S %p %P %A %a %B %b %h
 %j %u %w %U %W %V %G %Z %z %s %F %T %R %D %c %x %X %n %t %%\fR, plus \fB%\-d\fR style
 flags to drop padding.
 .SS "JSON, TOML, YAML, XML and Ziggy"
 .PP
-The five groups work the same way.
+These are text formats for storing data, mostly in configuration files. To
+*parse* is to read text into values (maps, lists, numbers); to *stringify* is
+the opposite; \fBload\fR and \fBsave\fR do the same with a file. The five groups work the
+same way.
 .PP
 .TS
 allbox;
@@ -7703,7 +8220,11 @@ print("${cfg.name} ${cfg.tags[1]} ${cfg.port + 1}\en")         # dksh zig 8081
 cfg.debug = true
 print("${json.stringify(cfg)}\en")
 # {"name":"dksh","tags":["shell","zig"],"port":8080,"debug":true}
-try { json.parse('{"a": }') } catch (e) { print("${e.message}\en") }
+try {
+	json.parse('{"a": }')
+} catch (e) {
+	print("${e.message}\en")
+}
 # invalid JSON at line 1, column 7: unexpected character
 
 var app = toml.load("app.toml")
@@ -7928,7 +8449,11 @@ An option that does not exist is an error, and \fBfixed\fR cannot be combined wi
 .RS 4
 .nf
 var df = table.parse(capture(df \-P).out, {columns: ["filesystem", "blocks", "used", "available", "capacity", "mount"], header: true, types: true})
-for (d in df) { if (d.available < 1000000) { print("${d.mount} is nearly full\en") } }
+for (d in df) {
+	if (d.available < 1000000) {
+		print("${d.mount} is nearly full\en")
+	}
+}
 .fi
 .RE
 .SS "csv and tsv"
@@ -8174,7 +8699,8 @@ An edit by hand can leave a partition map or checksum wrong: load with \fBcheck\
 to find out, and \fBzsv.save\fR the records again to rebuild them.
 .SS "Waiting, trying again and time limits"
 .PP
-Three global functions for scripts that run unattended. Each takes a function.
+Three global functions for scripts that run unattended. Each takes a function:
+the work to do, written as \fBfn() { ... }\fR.
 .PP
 .TS
 allbox;
@@ -8220,12 +8746,16 @@ eight deep.
 var tries = 0
 var port = flow.retry(4, fn() {
 	tries += 1
-	if (tries < 3) { error("not ready") }
+	if (tries < 3) {
+		error("not ready")
+	}
 	return 8080
 })
 print("${port} after ${tries} tries\en")
 try {
-	flow.timeout(0.1, fn() { sleep(5) })
+	flow.timeout(0.1, fn() {
+		sleep(5)
+	})
 } catch (e) {
 	print("${e.message}\en")
 }
@@ -8242,7 +8772,8 @@ timed out after 0.1 seconds
 .RE
 .SS "Encodings and more checksums"
 .PP
-\fBbase64.encode(s, {url, pad})\fR and \fBbase64.decode(text)\fR convert between bytes
+An *encoding* rewrites data using only characters that are safe in a certain
+place, such as a web address. \fBbase64.encode(s, {url, pad})\fR and \fBbase64.decode(text)\fR convert between bytes
 and base64 text; \fBurl: true\fR uses the URL\-safe alphabet and \fBpad: false\fR leaves
 off the \fB=\fR. Decoding reads either alphabet, with or without padding.
 \fBurl.encode(s)\fR and \fBurl.decode(s)\fR do percent\-encoding (everything except
@@ -8268,9 +8799,11 @@ aGVsbG8sIHdvcmxk a%20b%26c
 .RE
 .SS "Checksums: hash"
 .PP
+A *checksum* (or *hash*) is a short fingerprint of some data: the same data
+always gives the same one, and a changed byte gives a different one.
 \fBhash.sha256(text)\fR and \fBhash.sha256File(path)\fR give the SHA\-256 as 64
-lowercase hexadecimal digits; the file is read in pieces. Only sha256 is
-there: \fBsha256sum\fR is one command away for the rest.
+lowercase hexadecimal digits; the file is read in pieces. The other kinds are
+listed under Encodings and more checksums.
 .PP
 .RS 4
 .nf
@@ -8637,10 +9170,16 @@ T}
 .PP
 .RS 4
 .nf
-try { testing.eq([1, [2, 3]], [1, [2, 4]]) } catch (e) { print("${e.message}\en") }
+try {
+	testing.eq([1, [2, 3]], [1, [2, 4]])
+} catch (e) {
+	print("${e.message}\en")
+}
 print("${testing.throws(fn() { error("disk full") }, "full")}\en")
 testing.approx(0.1 + 0.2, 0.3)
-testing.env({GREETING: "hi"}, fn() { print("${env.GREETING}\en") })
+testing.env({GREETING: "hi"}, fn() {
+	print("${env.GREETING}\en")
+})
 print("${env.GREETING}\en")
 .fi
 .RE
@@ -8699,10 +9238,16 @@ with a small \fBn\fR. \fBdksh \-\-test \-\-gc\-stress=N\fR does it for all the t
 var cache = []
 fn grow() {
 	var row = []
-	for (i in 0..200) { list.push(row, i) }
+	for (i in 0..200) {
+		list.push(row, i)
+	}
 	list.push(cache, row)
 }
-try { debug.noLeak(grow, {runs: 20, slack: 1000}) } catch (e) { print("leak found\en") }
+try {
+	debug.noLeak(grow, {runs: 20, slack: 1000})
+} catch (e) {
+	print("leak found\en")
+}
 .fi
 .RE
 .PP
@@ -9012,9 +9557,13 @@ const logDir = args[0]
 const days = len(args) > 1 ? int(args[1]) : 7
 const lock = "/tmp/rotate.lock"
 
-if (exists(lock)) { error("another rotation is running (${lock})") }
+if (exists(lock)) {
+	error("another rotation is running (${lock})")
+}
 file.write(lock, str(sys.pid()))
-trap("EXIT", fn(sig) { rm \-f $lock })
+trap("EXIT", fn(sig) {
+	rm \-f $lock
+})
 
 class Report {
 	var done = []
@@ -9025,7 +9574,9 @@ class Report {
 		list.push(self.done, name)
 		self.bytes += size
 	}
-	fn fail(name, why) { list.push(self.failed, {file: name, reason: why}) }
+	fn fail(name, why) {
+		list.push(self.failed, {file: name, reason: why})
+	}
 	fn toJson() {
 		return json.stringify({compressed: self.done, failed: self.failed,
 							  bytes: self.bytes, finished: time.format("%F %T")}, 2)
@@ -9047,7 +9598,9 @@ for (log in old) {
 
 file.write("${logDir}/rotation\-report.json", report.toJson())
 print("${len(report.done)} compressed, ${len(report.failed)} failed, ${report.bytes} bytes\en")
-if (len(report.failed) > 0) { exit(1) }
+if (len(report.failed) > 0) {
+	exit(1)
+}
 .fi
 .RE
 .PP
@@ -9059,6 +9612,9 @@ dksh \-x rotate.dksh /var/log/myapp 14
 .fi
 .RE
 .SH "KNOWN LIMITS"
+.PP
+Things dksh does not do, or does differently than you might expect. You can skip
+this until one of them surprises you.
 .IP \(bu 2
 Source nested more than 500 levels deep is refused (a block counts one level,
 each \fB(\fR or \fB[\fR two), and so is a statement chaining more than 2000
@@ -9070,8 +9626,9 @@ Functions used as commands run in\-process; inside a pipeline or as a
 background job they run in a forked child, so their variable changes do not
 persist.
 .IP \(bu 2
-Memory is reclaimed by a conservative tracing collector, not reference
-counting; reference cycles are collected.
+You never free memory yourself. A *collector* finds what nothing refers to
+any more (it is a conservative tracing collector, not reference counting, so
+values that refer to each other in a circle are collected too).
 .IP \(bu 2
 \fB$( )\fR and \fB@( )\fR hold one command, or commands joined with \fB|\fR, \fB&&\fR or \fB||\fR,
 not several statements.
