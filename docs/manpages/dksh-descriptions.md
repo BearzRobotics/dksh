@@ -9,13 +9,23 @@ dksh-descriptions - the files that tell dksh how to get records from a program
 
 # DESCRIPTION
 
+Many programs print text meant for people to read. Some can also print **JSON**,
+a plain-text format that names each value, which programs can read. A
+**record** is one such set of named values, like one row of a table. The
+`|>` sign (a **pipe**) hands what a program printed to the next step of the line.
+
 In one sentence: a description tells dksh "this program can print JSON if you pass it `--json`", so that `program |> ...` gives you records you can sort and filter instead of text you have to cut apart.
 
 The smallest case. A program `fruit` prints `apple 1.5`, or `{"name":"apple","kg":1.5}` with `--json`. With this file saved as `~/.local/share/structured/fruit.json`:
 
     {"version": 1, "command": "fruit", "json_args": ["--json"]}
 
-dksh runs `fruit --json` for you and the pipe sees a record:
+The three keys are: `version`, the number of this file format; `command`, the
+program's name; and `json_args`, the words to add so that the program prints
+JSON.
+
+dksh runs `fruit --json` for you and the pipe sees a record. In the line below,
+`map(r => r.name)` takes each record, calls it `r`, and keeps only its `name`:
 
     $ fruit |> map(r => r.name)
     apple
@@ -164,7 +174,11 @@ Its description, saved as `~/.local/share/structured/fruit.json`:
 
 `columns` makes a table when you type `fruit` alone at the prompt. To show a number as a size, a date or a percentage, add for example `"types": {"size": "bytes"}`.
 
-A program with subcommands, where only some give a list:
+A **subcommand** is a word after the program's name that picks what it does, as
+in `tool list`. A program with subcommands, where only some give a list. Here
+`value_options` says that the word after `--host` belongs to it and is not a
+subcommand, and `shape` `"map"` says that `tool show` prints one record, not a
+list:
 
 ```json
 {
@@ -243,4 +257,4 @@ Source code: https://github.com/BearzRobotics/dksh
 
 # VERSION
 
-This manual describes dksh 0.16.0-alpha.5 and description format version 1.
+This manual describes dksh 0.16.0-alpha.7 and description format version 1.

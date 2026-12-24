@@ -5,9 +5,14 @@ of dksh
 
 # DESCRIPTION
 
-dksh reads startup files written in dksh. The system's files set a baseline and
+A **startup file** is a script that dksh runs by itself when it starts, so that
+your settings are there every time. The **prompt** is the text the shell shows
+when it waits for you to type. dksh reads startup files written in dksh. The system's files set a baseline and
 the user's files come after them, so the user's choices win. Full guide:
 `docs/shell.md`, chapter "System baseline, your tuning".
+
+An **interactive** shell is one you type into. A **login** shell is the one
+started when you log in (at a console, over ssh, with `su -`, or `dksh -l`).
 
 In short: you can change the common things (prompt, colors, tables) with one command, `dksh config set NAME VALUE`, and no file needs editing. For anything more, write dksh lines in `~/.config/dksh/dkshrc.dksh`. Your file is read after the system's, so what you write wins.
 
@@ -25,9 +30,23 @@ Turn the tables of `ls` and similar commands off, look at all settings, then go 
     complete-help  on         default
     $ dksh config reset tables
 
-The three columns are the name, the value and where it comes from (`default` or `config.toml`). `dksh config get NAME` prints one value, `dksh config list --json` gives the list for a program, and `dksh config tui` opens a menu (it needs a terminal). The settings are kept in `$XDG_CONFIG_HOME/dksh/config.toml` (default `~/.config/dksh/config.toml`) and apply to every new interactive shell, before your `dkshrc.dksh`.
+The three columns are the name, the value and where it comes from: `default`,
+`config.toml`, or `environment` (a variable that is already set, such as
+`EDITOR` or `NO_COLOR`). `dksh config get NAME` prints one value, `dksh config list --json` gives the list for a program, and `dksh config tui` opens a menu (it needs a terminal). The settings are kept in `$XDG_CONFIG_HOME/dksh/config.toml` (default `~/.config/dksh/config.toml`) and apply to every new interactive shell, before your `dkshrc.dksh`.
 
-NAME and the values accepted: `prompt` (`full` or `dir`), `color` (`on` or `off`; `off` sets `NO_COLOR`), `tables` (`on` or `off`), `editor` (a command; sets `EDITOR`), `error-style` (`short` or `full`), `complete-help` (`on` or `off`). Anything else is refused with status 2 and nothing is written:
+The words after `dksh config set` are the setting's name and its new value.
+`dksh config reset NAME` goes back to the default. The names and values:
+
+| Name | Values | What it does |
+|---|---|---|
+| `prompt` | `full` or `dir` | which prompt is shown |
+| `color` | `on` or `off` | `off` sets `NO_COLOR` |
+| `tables` | `on` or `off` | whether commands such as `ls` print tables at the prompt |
+| `editor` | a command | the text editor; sets `EDITOR` |
+| `error-style` | `short` or `full` | how much a failed command reports |
+| `complete-help` | `on` or `off` | whether Tab runs a program's `--help` to complete its options |
+
+Anything else is refused with status 2 and nothing is written:
 
     $ dksh config set prompt short
     dksh config: prompt is full or dir, not 'short'
@@ -87,10 +106,16 @@ set, so that `less` shows colors; and the loader for `dkshrc.d`. Copy the file t
 
 # THE PROMPT
 
-Set `PS1` to a template, or define `fn prompt()` that returns the text.
+There are two ways to choose your prompt. Set `PS1`, a variable holding a
+**template** (text in which codes such as `\u` are replaced), or define a
+function `fn prompt()` that returns the text.
 Whichever you set last wins, so your file always beats the system's.
 
     env.PS1 = '\[\e[1;36m\]\u@\h\[\e[0m\] \w \$ '
+
+Read it from the left: `\e[1;36m` switches to bold cyan, `\u@\h` is user@host,
+`\e[0m` switches color off, `\w` is the directory, and `\$` is the final sign.
+The `\[` and `\]` mark the color codes, which take no room on the line.
 
 That puts the user name and host in cyan and then the directory, for example `ann@box ~/src $ ` (the colors show only on a terminal). To try a prompt without keeping it, type the line at the prompt; it is gone when the shell ends. To keep it, put the line in `~/.config/dksh/dkshrc.dksh`.
 
@@ -105,9 +130,17 @@ so files can add hooks without overwriting each other.
 
 # COLORS
 
-`DKSH_COLORS` is like `LS_COLORS`: `name=numbers` items separated by colons.
+`DKSH_COLORS` chooses the colors dksh uses while you type and in its messages.
+It is like `LS_COLORS`: `name=numbers` items separated by colons. The numbers are
+the terminal's color codes (31 red, 32 green, 33 yellow; `1;` adds bold).
+
+This makes commands green and errors bold red:
 
     env.DKSH_COLORS = "command=32:error=1;31"
+
+This one, with a `+`, makes commands yellow and leaves the other colors as they
+are:
+
     env.DKSH_COLORS = "+command=33"
 
 Names: command, stage, missing, keyword, string, variable, comment,
@@ -117,7 +150,12 @@ starts with `+` changes or adds the named entries and keeps the others.
 
 To color the output of `ls`, define a function (dksh has no aliases):
 
-    fn ls(...rest) { command ls --color=auto @rest }
+    fn ls(...rest) {
+        command ls --color=auto @rest
+    }
+
+`...rest` collects the words typed after `ls`, `@rest` passes them on, and
+`command ls` runs the program `ls` and not this function again.
 
 # FAILURES AT THE PROMPT
 

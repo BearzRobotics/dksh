@@ -7,9 +7,14 @@ dksh\-config \- startup files, the prompt, colors, history and the environment
 of dksh
 .SH "DESCRIPTION"
 .PP
-dksh reads startup files written in dksh. The system's files set a baseline and
+A \fBstartup file\fR is a script that dksh runs by itself when it starts, so that
+your settings are there every time. The \fBprompt\fR is the text the shell shows
+when it waits for you to type. dksh reads startup files written in dksh. The system's files set a baseline and
 the user's files come after them, so the user's choices win. Full guide:
 \fBdocs/shell.md\fR, chapter "System baseline, your tuning".
+.PP
+An \fBinteractive\fR shell is one you type into. A \fBlogin\fR shell is the one
+started when you log in (at a console, over ssh, with \fBsu \-\fR, or \fBdksh \-l\fR).
 .PP
 In short: you can change the common things (prompt, colors, tables) with one command, \fBdksh config set NAME VALUE\fR, and no file needs editing. For anything more, write dksh lines in \fB~/.config/dksh/dkshrc.dksh\fR. Your file is read after the system's, so what you write wins.
 .SH "QUICK START"
@@ -30,9 +35,89 @@ $ dksh config reset tables
 .fi
 .RE
 .PP
-The three columns are the name, the value and where it comes from (\fBdefault\fR or \fBconfig.toml\fR). \fBdksh config get NAME\fR prints one value, \fBdksh config list \-\-json\fR gives the list for a program, and \fBdksh config tui\fR opens a menu (it needs a terminal). The settings are kept in \fB$XDG_CONFIG_HOME/dksh/config.toml\fR (default \fB~/.config/dksh/config.toml\fR) and apply to every new interactive shell, before your \fBdkshrc.dksh\fR.
+The three columns are the name, the value and where it comes from: \fBdefault\fR,
+\fBconfig.toml\fR, or \fBenvironment\fR (a variable that is already set, such as
+\fBEDITOR\fR or \fBNO_COLOR\fR). \fBdksh config get NAME\fR prints one value, \fBdksh config list \-\-json\fR gives the list for a program, and \fBdksh config tui\fR opens a menu (it needs a terminal). The settings are kept in \fB$XDG_CONFIG_HOME/dksh/config.toml\fR (default \fB~/.config/dksh/config.toml\fR) and apply to every new interactive shell, before your \fBdkshrc.dksh\fR.
 .PP
-NAME and the values accepted: \fBprompt\fR (\fBfull\fR or \fBdir\fR), \fBcolor\fR (\fBon\fR or \fBoff\fR; \fBoff\fR sets \fBNO_COLOR\fR), \fBtables\fR (\fBon\fR or \fBoff\fR), \fBeditor\fR (a command; sets \fBEDITOR\fR), \fBerror\-style\fR (\fBshort\fR or \fBfull\fR), \fBcomplete\-help\fR (\fBon\fR or \fBoff\fR). Anything else is refused with status 2 and nothing is written:
+The words after \fBdksh config set\fR are the setting's name and its new value.
+\fBdksh config reset NAME\fR goes back to the default. The names and values:
+.PP
+.TS
+allbox;
+lw(19n) lx lx.
+T{
+.ad l
+\fBName\fR
+T}	T{
+.ad l
+\fBValues\fR
+T}	T{
+.ad l
+\fBWhat it does\fR
+T}
+T{
+.ad l
+\fBprompt\fR
+T}	T{
+.ad l
+\fBfull\fR or \fBdir\fR
+T}	T{
+.ad l
+which prompt is shown
+T}
+T{
+.ad l
+\fBcolor\fR
+T}	T{
+.ad l
+\fBon\fR or \fBoff\fR
+T}	T{
+.ad l
+\fBoff\fR sets \fBNO_COLOR\fR
+T}
+T{
+.ad l
+\fBtables\fR
+T}	T{
+.ad l
+\fBon\fR or \fBoff\fR
+T}	T{
+.ad l
+whether commands such as \fBls\fR print tables at the prompt
+T}
+T{
+.ad l
+\fBeditor\fR
+T}	T{
+.ad l
+a command
+T}	T{
+.ad l
+the text editor; sets \fBEDITOR\fR
+T}
+T{
+.ad l
+\fBerror\-style\fR
+T}	T{
+.ad l
+\fBshort\fR or \fBfull\fR
+T}	T{
+.ad l
+how much a failed command reports
+T}
+T{
+.ad l
+\fBcomplete\-help\fR
+T}	T{
+.ad l
+\fBon\fR or \fBoff\fR
+T}	T{
+.ad l
+whether Tab runs a program's \fB\-\-help\fR to complete its options
+T}
+.TE
+.PP
+Anything else is refused with status 2 and nothing is written:
 .PP
 .RS 4
 .nf
@@ -93,7 +178,9 @@ set, so that \fBless\fR shows colors; and the loader for \fBdkshrc.d\fR. Copy th
 \fB/etc/dksh/dkshrc.d/\fR.
 .SH "THE PROMPT"
 .PP
-Set \fBPS1\fR to a template, or define \fBfn prompt()\fR that returns the text.
+There are two ways to choose your prompt. Set \fBPS1\fR, a variable holding a
+\fBtemplate\fR (text in which codes such as \fB\eu\fR are replaced), or define a
+function \fBfn prompt()\fR that returns the text.
 Whichever you set last wins, so your file always beats the system's.
 .PP
 .RS 4
@@ -101,6 +188,10 @@ Whichever you set last wins, so your file always beats the system's.
 env.PS1 = '\e[\ee[1;36m\e]\eu@\eh\e[\ee[0m\e] \ew \e$ '
 .fi
 .RE
+.PP
+Read it from the left: \fB\ee[1;36m\fR switches to bold cyan, \fB\eu@\eh\fR is user@host,
+\fB\ee[0m\fR switches color off, \fB\ew\fR is the directory, and \fB\e$\fR is the final sign.
+The \fB\e[\fR and \fB\e]\fR mark the color codes, which take no room on the line.
 .PP
 That puts the user name and host in cyan and then the directory, for example \fBann@box ~/src $ \fR (the colors show only on a terminal). To try a prompt without keeping it, type the line at the prompt; it is gone when the shell ends. To keep it, put the line in \fB~/.config/dksh/dkshrc.dksh\fR.
 .PP
@@ -114,11 +205,23 @@ Hooks: functions named \fBprecmd_NAME\fR run before each prompt and
 so files can add hooks without overwriting each other.
 .SH "COLORS"
 .PP
-\fBDKSH_COLORS\fR is like \fBLS_COLORS\fR: \fBname=numbers\fR items separated by colons.
+\fBDKSH_COLORS\fR chooses the colors dksh uses while you type and in its messages.
+It is like \fBLS_COLORS\fR: \fBname=numbers\fR items separated by colons. The numbers are
+the terminal's color codes (31 red, 32 green, 33 yellow; \fB1;\fR adds bold).
+.PP
+This makes commands green and errors bold red:
 .PP
 .RS 4
 .nf
 env.DKSH_COLORS = "command=32:error=1;31"
+.fi
+.RE
+.PP
+This one, with a \fB+\fR, makes commands yellow and leaves the other colors as they
+are:
+.PP
+.RS 4
+.nf
 env.DKSH_COLORS = "+command=33"
 .fi
 .RE
@@ -132,9 +235,14 @@ To color the output of \fBls\fR, define a function (dksh has no aliases):
 .PP
 .RS 4
 .nf
-fn ls(...rest) { command ls \-\-color=auto @rest }
+fn ls(...rest) {
+    command ls \-\-color=auto @rest
+}
 .fi
 .RE
+.PP
+\fB...rest\fR collects the words typed after \fBls\fR, \fB@rest\fR passes them on, and
+\fBcommand ls\fR runs the program \fBls\fR and not this function again.
 .SH "FAILURES AT THE PROMPT"
 .PP
 At the prompt a failed command does not stop the shell and the program's own
