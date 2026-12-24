@@ -4,6 +4,7 @@
 
 - Releases carry a Debian package, `dksh_VERSION_amd64.deb`, built on Ubuntu 26.04 (`tools/mkdeb.sh`).
 - regex-zig 0.9.0. Regular expressions behave as before.
+- Fixed: `mandoc` warned about empty paragraphs in `dksh(1)`.
 - Fixed: a signal that arrived during the last command of a script had its `trap` skipped. With an `EXIT` trap too, a signal handler that called `exit` cut the `EXIT` handler off before it did anything. The signal's handler now runs first, then the `EXIT` handler.
 
 ## 0.16.0-alpha.7 (2026-12-24)

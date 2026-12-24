@@ -68,7 +68,7 @@ The ones used most are \-c (run one line), \-n (check a script) and \-x (show wh
 .TP
 \fB\-c source\fR
 Run the text source as a program, without making a file:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -95,7 +95,7 @@ Be \fIinteractive\fR (show a prompt, take typed commands) even if standard input
 Check, do not run. dksh reads the script and looks up its names ("parse and resolve"), then reports errors and warnings. Nothing runs, also when the script comes from standard input.
 .IP
 You can name several files. The status is the worst of them (127 when a file cannot be read), so one call checks a whole folder:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -106,7 +106,7 @@ dksh \-n examples/*.dksh
 .TP
 \fB\-x\fR
 Trace: before each command runs, print it to \fIstandard error\fR (the stream for messages) as + file:line function: cmd, with variables already filled in:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -206,7 +206,7 @@ With \-\-test, free unused memory ("collect garbage") every \fIn\fR allocations 
 .TP
 \fB\-\-debug\fR
 Run the script, or the \-c text, under the \fIdebugger\fR, which stops it so that you can look at its variables and run it line by line:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -217,7 +217,7 @@ dksh \-\-debug script.dksh
 .TP
 \fB\-\-ex command\fR
 With \-\-debug or \-\-postmortem, a debugger command to run. Repeat the option for more:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -265,7 +265,7 @@ When an error that nothing catches ends the script, write the error, the calls w
 .TP
 \fB\-\-postmortem file\fR
 Look at a crash dump with the debugger's commands (bt, frame, up, down, p, info locals, list). Nothing runs:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -279,7 +279,7 @@ dksh \-\-postmortem crash.json
 .TP
 \fB\-\-explain code [\-\-no\-color]\fR
 Explain an error code such as E0001: the cause, an example that fails and the fixed one:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -941,7 +941,7 @@ An option a builtin does not have gives NAME: \-x: invalid option, its usage lin
 .TP
 \fBecho [\-neE] [word...]\fR
 Print the words with one space between them, then start a new line:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -966,7 +966,7 @@ Quoting is done before echo sees the words. \-\- is printed like any word. print
 .TP
 \fBcd [\-L|\-P [\-e]] [dir]\fR
 Change the folder you are in (the \fIworking directory\fR):
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -1011,7 +1011,7 @@ Run a file inside the current shell (the \fIglobal scope\fR), so that its functi
 .TP
 \fBjobs [\-lp], fg [%n], bg [%n], wait [\-n | %n | pid], disown [%n]\fR
 \fIJob control\fR. A \fIjob\fR is a command line you started. End a line with & to run it in the background, so you get the prompt back at once. %n means job number n.
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -1048,7 +1048,7 @@ A finished job is reported as Done, Exit n, or the signal that ended it. In a sc
 .TP
 \fBkill [\-s sig | \-sig] pid|%n..., kill \-l [n]\fR
 Send a \fIsignal\fR (a short message such as "end now") to processes or jobs. The signal is TERM, a request to end, unless you give another. %% is the current job.
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -1065,7 +1065,7 @@ Replace the shell with the program cmd\&. When that program ends, there is no sh
 .TP
 \fBhistory [\-n] [\-c] [\-\-pick] [range] [word...]\fR
 Print the commands you have run, or only the lines holding every word. A \fIrange\fR picks part of the list, by the numbers the list shows:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -1090,7 +1090,7 @@ dksh remembers where it found each program on PATH, to be quick. hash shows that
 .TP
 \fBwhich [\-a] name...\fR
 Say where a name comes from: a function, a builtin or a program:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -1106,7 +1106,7 @@ Run the builtin or program name, skipping your functions of that name. \-v print
 .TP
 \fBstatus | status() | status(command)\fR
 The status of the last command (0 means it worked). Type status alone to see it; write status() inside an expression. With a command, run it and give its status, without an error when it fails:
-.IP
+.sp
 .RS
 .nf
 .RS 4
@@ -1145,7 +1145,7 @@ The \fIsoft\fR limit (\-S) is the one enforced; the \fIhard\fR limit (\-H) is it
 .TP
 \fBhelp [\-\-text] [\-\-no\-color | \-\-json] [name... | category | categories | search word...]\fR
 Show the documentation of builtins, functions, methods and language topics:
-.IP
+.sp
 .RS
 .nf
 .RS 4
