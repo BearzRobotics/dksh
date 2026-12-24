@@ -8,3 +8,8 @@ for (code in ["print(1)", "print(1, 2)", 'var a = [1]; $a |> map(x => x)']) {
 	var full = capture(sh -c '"$0" -c "$1" > /dev/full' $self $code)
 	print("${full.status} ${("cannot write to standard output" in full.err)}\n")
 }
+
+# A builtin that cannot write what it prints fails.
+echo x > /dev/full || print("echo ${status()}\n")
+pwd > /dev/full || print("pwd ${status()}\n")
+jobs -l > /dev/full && print("nothing to write\n")

@@ -304,10 +304,11 @@ try:
     check("a killed job names the signal", "Terminated" in out and "Done" not in out, out)
     out = run(s, "sleep 30 &\r") + run(s, "kill -KILL %+\r") + run(s, "\r")
     check("a job killed outright says Killed", "Killed" in out, out)
-    out = run(s, "sleep 30 &\r") + run(s, "sh -c 'grep SigIgn /proc/self/status' &\r", 1.0)
-    ignored = re.search(r"SigIgn:\t([0-9a-f]+)", out)
-    check("background jobs at a terminal do not ignore Ctrl-C or Ctrl-\\", ignored is not None and int(ignored.group(1), 16) & 0x6 == 0, out)
-    run(s, "kill %1\r"); run(s, "\r")
+    # `sleep` leaves its signals as it got them (a shell need not: FreeBSD's `sh -c` ignores QUIT on its own).
+    out = run(s, "sleep 30 &\r") + run(s, "kill -INT %+\r") + run(s, "\r")
+    interrupted = "Interrupt" in out
+    out += run(s, "sleep 30 &\r") + run(s, "kill -QUIT %+\r") + run(s, "\r")
+    check("background jobs at a terminal do not ignore Ctrl-C or Ctrl-\\", interrupted and "Quit" in out.split("-QUIT", 1)[-1], out)
     out = run(s, "sleep 0.2 &\r", 0.4)
     check("background job announces itself", "[1] " in out, out)
     out = run(s, "wait\r", 1.0)

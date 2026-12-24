@@ -3,3 +3,6 @@ appendFile: cannot append to /dev/full: No space left on device
 1 true
 1 true
 1 true
+echo 1
+pwd 1
+nothing to write

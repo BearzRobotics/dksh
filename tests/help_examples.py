@@ -31,6 +31,13 @@ ELSEWHERE = {} if LINUX else {
 if platform.system() in ("FreeBSD", "Darwin"):
     ELSEWHERE["E0119"] = "the system has a `read` program, so `read` runs it"
 
+# The same for one example among an entry's: a word of it that only Linux has.
+ELSEWHERE_WITH = [] if LINUX else [
+    ("stat -c", "`stat -c` is GNU's"),
+    ("cp -t", "`cp -t` is GNU's"),
+    ("/usr/bin/ls", "`ls` is in /bin"),
+]
+
 
 def same(name, got, want):
     # The example of `echo` counts with wc, and BSD wc pads its numbers with blanks.
@@ -47,6 +54,11 @@ for e in entries:
         continue
     if e["name"] in ELSEWHERE:
         print(f"skip {e['name']}: {ELSEWHERE[e['name']]}")
+        continue
+    text = e["example"] + (e.get("output") or "")
+    reason = next((why for word, why in ELSEWHERE_WITH if word in text), None)
+    if reason:
+        print(f"skip {e['name']}: {reason}")
         continue
     ran += 1
     if e["kind"] == "code":

@@ -12,11 +12,15 @@ def check(name, ok, got=None):
     if not ok:
         failed.append(name); print("FAIL", name, "" if got is None else repr(got)[:500])
 work = tempfile.mkdtemp()
+def own_group(path):
+    # The BSDs and macOS give a new file the group of its folder, which under /tmp is wheel (group 0): a group that is
+    # trusted to write. These cases are about an ordinary group, so say it.
+    os.chown(path, -1, os.getgid())
 def tree(name, files, dirmode=0o755, filemode=0o644):
     d = os.path.join(work, name); os.makedirs(d)
     for f, text in files.items():
-        p = os.path.join(d, f); open(p, "w").write(text); os.chmod(p, filemode)
-    os.chmod(d, dirmode)
+        p = os.path.join(d, f); open(p, "w").write(text); os.chmod(p, filemode); own_group(p)
+    os.chmod(d, dirmode); own_group(d)
     return d
 def login(dirs, show, extra_env=None):
     env = dict(os.environ, DKSH_PROFILE_D=":".join(dirs), PATH="/usr/bin:/bin"); env.update(extra_env or {})
