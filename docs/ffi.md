@@ -56,7 +56,8 @@ called, or when dksh exits.
 `f32 f64`, `ptr` (an `ffi.Pointer`, or `null` for `NULL`), and `cstr` (a string: passed as a C string,
 or, as a result, copied out; `null` is a null pointer). A call with the wrong number of
 arguments, or a value that does not fit its type, is an error before anything
-is called. A function that takes a variable number of arguments, such as
+is called. (An integer fits when no bits are lost, read either as signed or as
+unsigned: a `u32` takes -1, and an `i32` takes `0xFFFFFFFF`.) A function that takes a variable number of arguments, such as
 `snprintf`, is declared with all the types it is called with and
 `{fixed: n}`, the number of named arguments.
 

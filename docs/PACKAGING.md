@@ -49,6 +49,14 @@ read Markdown; the `.md` files can stay out there.
 
 When both programs are installed, ship both forms.
 
+## Before a release
+
+Run `zig build release-check` first. It fails when a generated manual page is
+behind its source, or an example in a document or in `help` no longer prints
+what it says. For a stale page, run `python3 tools/mkmanuals.py`, then
+`dksh tools/mkroff.dksh`, and commit what they write. CI runs the same step on
+every push.
+
 ## The VS Code extension at a release
 
 `editors/vscode/` builds a `.vsix` (`npm install`, then `npx @vscode/vsce package`).

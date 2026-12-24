@@ -1,0 +1,43 @@
+# cli.parse: positional arguments and choices.
+var spec = {
+	mode: {positional: true, required: true, choices: ["add", "remove"], help: "what to do"},
+	names: {positional: true, type: "list", help: "on what"},
+	format: {short: "f", default: "text", choices: ["text", "json"], help: "how to print"},
+	level: {type: "int", choices: [1, 2, 3]},
+}
+fn run(a) {
+	return cli.parse(spec, {args: a, name: "tool"})
+}
+print("${run(["add"])}\n")
+print("${run(["remove", "-f", "json", "a", "--level=0x2", "b"])}\n")
+for (bad in [[], ["rename"], ["add", "-f", "xml"], ["add", "--level", "9"], ["add", "--mode", "x"]]) {
+	try {
+		subshell {
+			run(bad)
+		}
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}
+try {
+	subshell {
+		cli.parse({dir: {positional: true}}, {args: ["a", "b"], name: "tool"})
+	}
+} catch (e) {
+	print("${e.message}\n")
+}
+for (wrong in [
+	{a: {positional: true, short: "a"}},
+	{a: {positional: true, default: false}},
+	{a: {choices: []}},
+	{a: {default: "z", choices: ["y"]}},
+	{a: {positional: true, type: "list"}, b: {positional: true}},
+	{a: {positional: true}, b: {positional: true, required: true}},
+]) {
+	try {
+		cli.parse(wrong, {args: []})
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}
+run(["-h"])

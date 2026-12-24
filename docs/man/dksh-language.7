@@ -1246,7 +1246,8 @@ fixed layouts, the ones binary files and C structures use, \fBbytes.unpack\fR an
 64 bit integers (lower case signed), \fBf d\fR floats, \fBx\fR a zero byte, \fB4s\fR a
 string of exactly 4 bytes and \fB8z\fR one that stops at its first zero byte. A
 leading \fB<\fR (the default) or \fB>\fR picks little or big endian, and a number
-repeats a code. A number that does not fit is an error.
+repeats a code. A number that does not fit is an error. A \fBQ\fR value above 2^63
+reads as the negative number with the same bits, because an \fBint\fR is signed.
 .PP
 .RS 4
 .nf
@@ -3444,6 +3445,9 @@ var r = capture(ls /nonexistent)
 if (r.status != 0) { print("ls said: ${r.err}\en") }
 .fi
 .RE
+.PP
+A line that only calculates \fBstatus(COMMAND)\fR and does nothing with the number is
+an error.
 .SS "Built\-in commands"
 .PP
 Every builtin takes \fB\-\-help\fR (and a lone \fB\-h\fR, where \fB\-h\fR is not an option), which
@@ -3589,6 +3593,137 @@ which ls cd greet          # ls is /usr/bin/ls ; cd is a builtin ; greet is a fu
 umask 027
 .fi
 .RE
+.PP
+A few details about single builtins:
+.IP \(bu 2
+\fBecho\fR prints \fB\-\-\fR like any other word. \fBcommand echo\fR still runs the builtin;
+\fB/usr/bin/echo\fR runs the separate program.
+.IP \(bu 2
+\fBkill\fR is built into dksh. To run the program instead, write its path,
+\fB/bin/kill\fR. \fBkill \-l 9\fR names a signal number.
+.PP
+The letters \fBulimit\fR takes, and the unit of each:
+.PP
+.TS
+allbox;
+lw(10n) lx lx.
+T{
+.ad l
+\fBLetter\fR
+T}	T{
+.ad l
+\fBLimit\fR
+T}	T{
+.ad l
+\fBUnit\fR
+T}
+T{
+.ad l
+\fB\-c\fR
+T}	T{
+.ad l
+size of a core dump
+T}	T{
+.ad l
+blocks of 512 bytes
+T}
+T{
+.ad l
+\fB\-d\fR
+T}	T{
+.ad l
+data
+T}	T{
+.ad l
+kB
+T}
+T{
+.ad l
+\fB\-f\fR
+T}	T{
+.ad l
+size of a file written (used when you give no letter)
+T}	T{
+.ad l
+blocks of 512 bytes
+T}
+T{
+.ad l
+\fB\-l\fR
+T}	T{
+.ad l
+locked memory
+T}	T{
+.ad l
+kB
+T}
+T{
+.ad l
+\fB\-m\fR
+T}	T{
+.ad l
+memory in use (resident)
+T}	T{
+.ad l
+kB
+T}
+T{
+.ad l
+\fB\-n\fR
+T}	T{
+.ad l
+open files
+T}	T{
+.ad l
+a count
+T}
+T{
+.ad l
+\fB\-s\fR
+T}	T{
+.ad l
+stack
+T}	T{
+.ad l
+kB
+T}
+T{
+.ad l
+\fB\-t\fR
+T}	T{
+.ad l
+CPU time
+T}	T{
+.ad l
+seconds
+T}
+T{
+.ad l
+\fB\-u\fR
+T}	T{
+.ad l
+processes
+T}	T{
+.ad l
+a count
+T}
+T{
+.ad l
+\fB\-v\fR
+T}	T{
+.ad l
+virtual memory
+T}	T{
+.ad l
+kB
+T}
+.TE
+.PP
+\fBunlimited\fR removes a limit and \fB\-a\fR lists them all. There are two limits of
+each kind: the soft one (\fB\-S\fR) is enforced now, and the hard one (\fB\-H\fR) is the
+highest the soft one may be raised to. Showing a limit gives the soft one unless
+you write \fB\-H\fR. Only root can raise a hard limit, and asking for more than is
+allowed is an error.
 .PP
 A script stops at the first command whose failure nothing handles. \fBset +e\fR
 turns that off from that line on, for the whole script, and \fBset \-e\fR turns it
@@ -4463,6 +4598,9 @@ replaces the pending one.
 .IP \(bu 2
 \fBexit(3)\fR or \fBexit 3\fR ends the script with status 3.
 .IP \(bu 2
+The status is a whole number from 0 to 255. A larger number wraps around
+(256 becomes 0). Something that is not a number, as in \fBexit no\fR, is an error.
+.IP \(bu 2
 An uncaught failed command ends it with \fBthat command's status\fR.
 .IP \(bu 2
 Any other uncaught error ends it with status 1 (syntax and name errors: 2).
@@ -4483,6 +4621,7 @@ exit(0)                       # explicit success
 \fBtrap(signal, fn)\fR registers a function that runs \fBbetween statements\fR when
 the signal arrives (a long\-running foreground command finishes first).
 \fBtrap("EXIT", fn)\fR runs when the shell exits, including after an error.
+Setting a new function for a signal replaces the old one.
 .PP
 .RS 4
 .nf
@@ -4873,7 +5012,13 @@ same for your own: put the file in \fB~/.local/share/dksh/lib\fR and \fBimport\f
 functions as the module's alias (\fBjournal.read\fR), or leave them bare.
 .PP
 \fBmodule.help({name, summary, usage, details, example, kind})\fR tells \fBhelp\fR about what a module added, so that \fBhelp
-NAME\fR works and the name shows in the list. An entry with no group is listed under \fBCustom builtin\fR, at the bottom
+NAME\fR works and the name shows in the list.
+.PP
+The \fBname\fR and \fBsummary\fR are required, and a key that is not in that list is an error. A name is letters, digits,
+\fB_\fR and \fB\-\fR, with at most one dot; a command or a group cannot have a dot. \fBkind\fR is \fB"function"\fR unless you say
+otherwise.
+.PP
+An entry with no group is listed under \fBCustom builtin\fR, at the bottom
 of the list; a name with a dot (\fBjournal.read\fR) belongs to the group before it and is listed under **journal (cust.
 builtin)**. \fBkind: "group"\fR gives the group its own line. A name that dksh has for itself cannot be registered; a
 second call with the same name replaces the first.
@@ -5361,6 +5506,10 @@ all of standard input as a string
 T}
 .TE
 .PP
+A list prints as \fB[1, 2]\fR and a missing value as \fBnull\fR. \fBprint\fR writes to
+standard output; \fBterm.write\fR writes to the terminal (see Terminal screens).
+An empty line in \fBfile.lines\fR is the empty string \fB""\fR.
+.PP
 .RS 4
 .nf
 for (line in file.lines("/etc/hosts")) { if (line =~ '^127') { print("${line}\en") } }
@@ -5592,6 +5741,20 @@ a list of \fBn\fR copies of \fBv\fR; an array or map is copied for each place, s
 T}
 T{
 .ad l
+\fBlist.find(items, cond)\fR
+T}	T{
+.ad l
+the first item that passes, or \fBnull\fR
+T}
+T{
+.ad l
+\fBlist.merge(map, more...)\fR
+T}	T{
+.ad l
+a new map with the keys of them all; a later value wins
+T}
+T{
+.ad l
 \fBlist.sum(items)\fR, \fBlist.any(items, cond)\fR, \fBlist.contains(items, x)\fR
 T}	T{
 .ad l
@@ -5609,7 +5772,7 @@ T{
 \fBlist.range(start, end, step = 1)\fR
 T}	T{
 .ad l
-the ints from \fBstart\fR up to, not including, \fBend\fR (a negative \fBstep\fR counts down); \fBfor (i in 0..n)\fR counts without making the list
+the ints from \fBstart\fR up to, not including, \fBend\fR (a negative \fBstep\fR counts down); \fBfor (i in 0..n)\fR counts without making the list; more than ten million numbers is an error
 T}
 .TE
 .SS "C libraries: ffi"
@@ -5796,14 +5959,14 @@ T{
 \fBtext.fit(s, columns, {align, ellipsis, fill})\fR
 T}	T{
 .ad l
-exactly \fBcolumns\fR terminal columns: cut (with the ellipsis) or padded; \fBalign\fR is \fBleft\fR, \fBright\fR or \fBcenter\fR
+exactly \fBcolumns\fR terminal columns: cut (with the ellipsis) or padded; \fBalign\fR is \fBleft\fR, \fBright\fR or \fBcenter\fR; a wide character is never split in two, and \fBfill\fR must be a character one column wide
 T}
 T{
 .ad l
 \fBtext.encode(s, encoding)\fR, \fBtext.decode(bytes, encoding)\fR
 T}	T{
 .ad l
-\fButf\-8\fR, \fButf\-16le\fR, \fButf\-16be\fR and \fBlatin1\fR; what cannot be read becomes U+FFFD
+\fButf\-8\fR, \fButf\-16le\fR, \fButf\-16be\fR and \fBlatin1\fR; what cannot be read becomes U+FFFD; a zero byte is kept; half of a UTF\-16 pair or unit becomes U+FFFD too
 T}
 T{
 .ad l
@@ -5887,7 +6050,7 @@ T{
 \fBtext.fromAscii(s, {form, unknown})\fR
 T}	T{
 .ad l
-reads \fB\eu{e9}\fR, \fB\euXXXX\fR, \fB\eUXXXXXXXX\fR, \fB\exHH\fR and \fB\e\e\fR back; \fBform: "html"\fR reads \fB&eacute;\fR and \fB&#233;\fR
+reads \fB\eu{e9}\fR, \fB\euXXXX\fR, \fB\eUXXXXXXXX\fR, \fB\exHH\fR and \fB\e\e\fR back; \fBform: "html"\fR reads \fB&eacute;\fR and \fB&#233;\fR (two \fB\euXXXX\fR halves of a surrogate pair make one character); an unknown escape is an error with its line and column
 T}
 T{
 .ad l
@@ -6034,6 +6197,10 @@ T}
 .PP
 A field is given as a string here (\fB"name"\fR); the \fB.name\fR form belongs to
 \fBsortBy\fR and to the stages after \fB|>\fR.
+The short \fB.name\fR form works only after \fB|>\fR. With \fBlist.any\fR and the other
+calls that take a test, write a function: \fBr => r.n > 1\fR. Text sorts with all
+capital letters before all small ones. A map is not a list: to sort a map's
+keys, sort \fBlist.keys(m)\fR.
 .PP
 .RS 4
 .nf
@@ -6209,7 +6376,7 @@ T{
 \fBfile.readAt(p, offset, length)\fR
 T}	T{
 .ad l
-a piece of a file or device from a byte offset (at most 1 GiB; fewer at the end)
+a piece of a file or device from a byte offset (at most 1 GiB; fewer at the end); a negative offset or length, a length over 1 GiB or an unreadable file is an error
 T}
 T{
 .ad l
@@ -6290,6 +6457,13 @@ replace the home directory prefix with \fB~\fR
 T}
 T{
 .ad l
+\fBpath.match(name, pattern)\fR
+T}	T{
+.ad l
+does the string fit a wildcard pattern (\fB*\fR, \fB?\fR, \fB[abc]\fR)? \fBpath.match("a.c", "*.c")\fR is \fBtrue\fR; \fB*\fR also matches \fB/\fR
+T}
+T{
+.ad l
 \fBpath.ext(p)\fR, \fBpath.stem(p)\fR
 T}	T{
 .ad l
@@ -6365,6 +6539,14 @@ one that skips hidden names.
 .IP \(bu 2
 \fBfile.mkdir\fR on a directory that is there does nothing, so it is safe to call
 at the top of a script.
+.IP \(bu 2
+A new directory gets the mode 0777 less the umask. It is an error when the
+path, or one of its parents, is a file or cannot be written; the message
+names the path and the reason.
+.IP \(bu 2
+\fBfile.move\fR is also an error when both names are the same file, or when \fBdst\fR
+is a directory holding a non\-empty directory where \fBsrc\fR would go. The
+message names the path and the reason.
 .IP \(bu 2
 \fBfile.copy\fR and \fBfile.move\fR replace a file that is already at the new name,
 without asking. Check with \fBexists\fR first when that would be a loss.
@@ -6731,6 +6913,11 @@ the parent process id
 T}
 .TE
 .PP
+About \fBcomplete.kind\fR: folders end in \fB/\fR, and \fBfile\fR and \fBdir\fR take a word
+that already includes folders (\fBphotos/ca\fR). \fBbranch\fR means git branches and
+tags, \fBunit\fR means systemd units and \fBfilesystem\fR means file system types. A
+kind that does not exist is an error that lists the kinds.
+.PP
 .RS 4
 .nf
 if ("sudo" in sys.user().groups) { print("may use sudo\en") }
@@ -6740,6 +6927,8 @@ var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the scrip
 .RE
 .PP
 \fBsys.os()\fR is for a script that has to act differently on different systems.
+On Linux it is an error when there is no \fBos\-release\fR file; on other systems
+the answer then comes from the system's own name and release.
 \fBsys.platform()\fR is the other question: not what is installed, but what the dksh
 running the script was built for (\fBsys.platform().os == "freebsd"\fR). It never
 reads a file, so it answers the same on a machine without \fB/etc/os\-release\fR.
@@ -6822,6 +7011,9 @@ splitting and no globbing, and the first is found on dksh's own \fBPATH\fR. \fBe
 adds variables to the program's environment (a \fBnull\fR value removes one) and
 \fBclearEnv: true\fR starts from an empty one. A program that cannot start raises an
 error that says why.
+The program gets the pseudo\-terminal as its input, output and error, in a
+session of its own. In a double\-quoted string dksh reads \fB$\fR itself, so to pass
+a \fB$\fR to a shell you start, write \fB\e$\fR or use single quotes.
 .PP
 .TS
 allbox;
@@ -6883,6 +7075,12 @@ T}	T{
 wait until one of the ptys has output (or hung up) or, with \fBkeyboard: true\fR, a key was typed
 T}
 .TE
+.PP
+\fBpty.write\fR waits until the program has taken everything. What you write is
+echoed back unless the program turned echo off, and it is an error when the
+program has hung up. \fBpty.wait\fR still knows the status after the program was
+collected (by a prompt or by \fBpty.close\fR). A program that writes a lot can stall
+until it is read, so use \fBpty.read\fR before you wait for it.
 .PP
 To show a program inside your own full\-screen program, wait for both at once,
 and forward what was typed with \fBterm.readBytes\fR, which gives the bytes the
@@ -7362,6 +7560,19 @@ a packed MS\-DOS (FAT, zip) timestamp, the date in the high 16 bits and the time
 T}
 .TE
 .PP
+A few rules:
+.IP \(bu 2
+\fBtime.parse\fR with a format: a space in the format matches any amount of white
+space, or none. A date needs the year, the month and the day. Day names (\fB%a\fR,
+\fB%A\fR) are read but not checked. \fB%I\fR needs \fB%p\fR.
+.IP \(bu 2
+\fBtime.add\fR: \fByears\fR and \fBmonths\fR must be whole numbers. The other units are
+added to the time as it is written, and the offset stays. A time of day
+without a date cannot be moved. A unit that does not exist, such as \fBweeks\fR,
+is an error.
+.IP \(bu 2
+\fBtime.format\fR shows a date without a time of day as 00:00.
+.PP
 Fields: \fByear month day hour minute second nanosecond offset\fR (minutes),
 \fBweekday\fR, \fBunix\fR (seconds). A part the value does not have is \fBnull\fR.
 Datetimes compare with \fB< <= > >=\fR; \fBa \- b\fR is seconds; \fBa + n\fR and \fBa \- n\fR
@@ -7487,6 +7698,8 @@ times become \fBdatetime\fR values; in JSON they are written as strings.
 \fBsave\fR writes a new file beside the old one and renames it over it, so a
 failed write leaves the old file whole. Permissions are kept, and a symbolic
 link stays a link.
+.IP \(bu 2
+\fBtoml.save\fR and \fByaml.save\fR make the file when it is missing.
 .IP \(bu 2
 \fBtoml.save\fR on an existing file changes only what differs: comments stay, and
 with no differences the file is not touched. Comments inside arrays and inline
@@ -7729,6 +7942,12 @@ T}
 .PP
 \fBtsv.parse\fR, \fBtsv.stringify\fR, \fBtsv.load\fR and \fBtsv.save\fR do the same with a tab between fields. Use the
 stages (\fBfile.read(p) |> from("csv")\fR) to read a stream as it arrives, and the groups for one value.
+.PP
+In \fBcsv\fR and \fBtsv\fR, a row with more or fewer cells than the header is an error
+(E0022) that gives the line number. A header with no rows gives an empty array,
+and a quoted cell stays text. \fBtsv.stringify\fR makes a column for every name in
+the records, in the order first seen; a record without that name leaves the cell
+empty, and a cell holding a tab or a line break is an error.
 .PP
 .RS 4
 .nf
@@ -8121,6 +8340,22 @@ over ssh and in a pipe. In a scene \fBx\fR goes right, \fBy\fR up, and a camera 
 \fB[0, 0, 3]\fR looks at the origin; rotations are radians. A triangle with a corner
 closer than 0.05 to the camera is left out rather than clipped.
 .PP
+A buffer is 1 to 4096 pixels wide and high, and at most 16777216 pixels in all.
+.PP
+What \fBgfx.render\fR uses when you leave something out: a mesh is \fBat\fR \fB[0, 0, 0]\fR,
+with no rotation, \fBscale\fR 1 (a number or \fB[x, y, z]\fR) and a light grey \fBcolor\fR.
+The camera needs \fBeye\fR; \fBtarget\fR is \fB[0, 0, 0]\fR, \fBfov\fR is 60 degrees (1 to 170)
+and \fBup\fR is \fB[0, 1, 0]\fR. The options are \fBmode\fR (\fB"gouraud"\fR), \fBlight\fR
+(\fB[0.4, 0.8, 0.6]\fR), \fBcull\fR (\fBtrue\fR; \fBfalse\fR also draws the back faces) and
+\fBclear\fR, a color that fills the buffer first. In \fB"wire"\fR mode hidden lines show
+through. An unknown key, or a camera without \fBeye\fR, is an error. \fBgfx.render\fR
+returns nothing.
+.PP
+\fBgfx.loadObj\fR reads the \fBv x y z\fR lines of a Wavefront OBJ file as points and the
+\fBf\fR lines as faces. The first point is number 1, a face has three or more
+corners, and the \fBa/b/c\fR form and negative numbers work. The lighting is worked
+out from the faces. Like \fBgfx.mesh\fR, it returns a number that names the mesh.
+.PP
 .RS 4
 .nf
 var b = gfx.buffer(96, 48)
@@ -8173,7 +8408,7 @@ T{
 \fBlog.fatal(msg...)\fR
 T}	T{
 .ad l
-write \fBFATAL: msg\fR, even when the level is \fBoff\fR, then end the script with status 1, as \fBexit(1)\fR does
+write \fBFATAL: msg\fR (not when the level is \fBoff\fR), then end the script with status 1, as \fBexit(1)\fR does
 T}
 T{
 .ad l
@@ -8331,7 +8566,7 @@ T{
 \fBtesting.snapshot(name, value)\fR
 T}	T{
 .ad l
-compare with \fBsnapshots/NAME.snap\fR next to the file: a string as it is, anything else as indented JSON; a missing snapshot is written; a different one fails with a line diff, or is replaced when \fBDKSH_UPDATE\fR is set
+compare with \fBsnapshots/NAME.snap\fR next to the file: a string as it is, anything else as indented JSON; a missing snapshot is written; a different one fails with a line diff, or is replaced when \fBDKSH_UPDATE\fR is set. The name is a plain file name (no \fB/\fR or \fB..\fR), the folder is next to the script that calls it, and writing a snapshot prints a \fBNOTE\fR line
 T}
 T{
 .ad l
@@ -8450,48 +8685,284 @@ leak found
 .RE
 .SS "Script arguments: cli.parse"
 .PP
+When you run a script you can type more words after its name. Those words are
+the script's \fBarguments\fR. An argument that starts with a dash, such as
+\fB\-\-times\fR, is an \fBoption\fR: it changes how the script behaves. \fBcli.parse\fR
+reads the arguments for you.
+.PP
+You tell it which options your script accepts. It gives back a value, usually
+called \fBopts\fR, that holds what the person typed. Save this as \fBgreet.dksh\fR:
+.PP
+File \fBgreet.dksh\fR:
+.PP
 .RS 4
 .nf
-var opts = cli.parse({
-	days:    {short: "n", default: 7, help: "age in days"},
-	dryRun:  {default: false, help: "change nothing"},
-	exclude: {short: "x", type: "list", help: "skip a name"},
-}, {about: "Remove old logs."})
+const opts = cli.parse({
+	times: {short: "t", default: 1, help: "how many times to say it"},
+	loud:  {default: false, help: "use capital letters"},
+}, {about: "Say hello.", name: "greet"})
 
-if (opts.debug) { printErr("days: ${opts.days}\en") }
-for (dir in opts.args) { echo $dir }
+for (name in opts.args) {
+	var line = "hello ${name}"
+	if (opts.loud) {
+		line = text.upper(line)
+	}
+	for (i in 0..opts.times) {
+		print("${line}\en")
+	}
+}
 .fi
 .RE
 .PP
-Run as \fBclean.dksh \-n 30 \-\-dry\-run \-x a \-x b /var/log\fR.
+Run it, first with only a name, then with options:
+.PP
+Run:
+.PP
+.RS 4
+.nf
+dksh greet.dksh Ann
+dksh greet.dksh \-\-times 2 \-\-loud Ann Bob
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+hello Ann
+HELLO ANN
+HELLO ANN
+HELLO BOB
+HELLO BOB
+.fi
+.RE
+.PP
+Reading the script:
 .IP \(bu 2
-Each option may have \fBshort\fR, \fBdefault\fR, \fBhelp\fR, \fBrequired\fR and \fBtype\fR
-(\fB"bool"\fR, \fB"int"\fR, \fB"float"\fR, \fB"string"\fR, \fB"list"\fR, \fB"datetime"\fR). Without
-\fBtype\fR it follows the default; without either it is a string.
+\fBtimes\fR and \fBloud\fR are the names of the options. A person types \fB\-\-times\fR;
+the script reads \fBopts.times\fR.
 .IP \(bu 2
-The long name is the key, with \fBdryRun\fR written \fB\-\-dry\-run\fR.
+\fBshort: "t"\fR adds a one\-letter name, so \fB\-t 2\fR means the same as \fB\-\-times 2\fR.
 .IP \(bu 2
-\fB\-\-days 30\fR, \fB\-\-days=30\fR, \fB\-n 30\fR and \fB\-n30\fR are the same; flags can be
-grouped (\fB\-vx\fR); \fB\-\-\fR ends the options.
+\fBdefault\fR is the value when nobody types the option.
 .IP \(bu 2
-Every script gets \fB\-h\fR, \fB\-\-help\fR and \fB\-d\fR, \fB\-\-debug\fR; \fB\-h\fR and \fB\-d\fR cannot be
-reused. \fB\-\-debug\fR only sets \fBopts.debug\fR.
+\fBhelp\fR is the line that explains the option to the person running the script.
 .IP \(bu 2
-Other arguments are in \fBopts.args\fR.
+\fBopts.args\fR holds every argument that was not an option: here, the names.
 .IP \(bu 2
-\fB\-\-help\fR prints the help and exits 0. A mistake on the command line prints a
-message and exits 2.
+\fBabout\fR says what the whole script does, and \fBname\fR is what the script calls
+itself in messages (without it, the file's name).
+.PP
+Anyone can ask what a script accepts with \fB\-\-help\fR:
+.PP
+Run:
+.PP
+.RS 4
+.nf
+dksh greet.dksh \-\-help
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+Usage: greet [options] [args...]
+
+Say hello.
+
+Options:
+  \-t, \-\-times NUMBER  how many times to say it (default: 1)
+      \-\-loud          use capital letters
+  \-h, \-\-help          show this help and exit
+  \-d, \-\-debug         turn on debug output
+.fi
+.RE
+.PP
+A mistake ends the script with status 2 and says what was wrong:
+.PP
+Run:
+.PP
+.RS 4
+.nf
+dksh greet.dksh \-\-times lots Ann
+echo "status $?"
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+greet: \-\-times needs a whole number, got 'lots'
+Try 'greet \-\-help' for more information.
+status 2
+.fi
+.RE
+.PP
+\fBKinds of option.\fR The \fBdefault\fR decides what an option takes. \fBtype\fR says it
+outright: \fB"bool"\fR, \fB"int"\fR, \fB"float"\fR, \fB"string"\fR, \fB"list"\fR or \fB"datetime"\fR.
+.PP
+.TS
+allbox;
+lw(22n) lx lx.
+T{
+.ad l
+\fBYou write\fR
+T}	T{
+.ad l
+\fBThe person types\fR
+T}	T{
+.ad l
+\fBThe script gets\fR
+T}
+T{
+.ad l
+\fBdefault: false\fR
+T}	T{
+.ad l
+\fB\-\-loud\fR
+T}	T{
+.ad l
+a switch: \fBtrue\fR or \fBfalse\fR
+T}
+T{
+.ad l
+\fBdefault: 1\fR
+T}	T{
+.ad l
+\fB\-\-times 3\fR
+T}	T{
+.ad l
+a whole number
+T}
+T{
+.ad l
+\fBdefault: 1.5\fR
+T}	T{
+.ad l
+\fB\-\-wait 0.5\fR
+T}	T{
+.ad l
+a number with a fraction
+T}
+T{
+.ad l
+\fBdefault: "world"\fR
+T}	T{
+.ad l
+\fB\-\-name Ann\fR
+T}	T{
+.ad l
+text
+T}
+T{
+.ad l
+\fBtype: "list"\fR
+T}	T{
+.ad l
+\fB\-\-skip a \-\-skip b\fR
+T}	T{
+.ad l
+every value, in an array
+T}
+T{
+.ad l
+\fBtype: "datetime"\fR
+T}	T{
+.ad l
+\fB\-\-since 2026\-01\-31\fR
+T}	T{
+.ad l
+a date
+T}
+T{
+.ad l
+neither
+T}	T{
+.ad l
+\fB\-\-name Ann\fR
+T}	T{
+.ad l
+text, or \fBnull\fR if not typed
+T}
+.TE
+.PP
+\fBPlain words with names.\fR A script often needs words that have no dash, such
+as a folder to work on. With \fBpositional: true\fR an option is filled by the
+word's place instead of \fB\-\-name\fR. \fBchoices\fR lists the only values allowed, for
+positionals and for ordinary options. Save this as \fBtag.dksh\fR:
+.PP
+File \fBtag.dksh\fR:
+.PP
+.RS 4
+.nf
+const opts = cli.parse({
+	action: {positional: true, required: true, choices: ["add", "remove"], help: "what to do"},
+	names:  {positional: true, type: "list", help: "who to do it to"},
+}, {name: "tag"})
+
+for (name in opts.names) {
+	print("${opts.action} ${name}\en")
+}
+.fi
+.RE
+.PP
+Run:
+.PP
+.RS 4
+.nf
+dksh tag.dksh add ann bob
+dksh tag.dksh rename ann
+echo "status $?"
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+add ann
+add bob
+tag: ACTION must be one of add, remove, got 'rename'
+Try 'tag \-\-help' for more information.
+status 2
+.fi
+.RE
 .IP \(bu 2
-Settings: \fBabout\fR, \fBname\fR (default: the script's file name), \fBargs\fR (default:
-\fBargs\fR).
+The words are handed out in the order the names are listed.
+.IP \(bu 2
+A missing \fBrequired\fR word is reported, and so is a word too many.
+.IP \(bu 2
+A positional with \fBtype: "list"\fR takes all the words that are left, so it
+goes last. A required positional cannot follow an optional one.
+.IP \(bu 2
+With positionals, \fBopts.args\fR is empty.
+.PP
+\fBMore rules.\fR
+.IP \(bu 2
+\fBrequired: true\fR stops the script unless the person types the option.
+.IP \(bu 2
+A name of two words has a capital in the script and a dash on the command
+line: \fBdryRun\fR is typed \fB\-\-dry\-run\fR and read as \fBopts.dryRun\fR.
+.IP \(bu 2
+\fB\-\-times 3\fR, \fB\-\-times=3\fR, \fB\-t 3\fR and \fB\-t3\fR all mean the same. Switches can be
+grouped (\fB\-vx\fR). After \fB\-\-\fR, nothing is read as an option.
+.IP \(bu 2
+Every script gets \fB\-h\fR, \fB\-\-help\fR, and \fB\-d\fR, \fB\-\-debug\fR, which only sets
+\fBopts.debug\fR. Your options cannot be named \fBhelp\fR, \fBdebug\fR or \fBargs\fR, or use
+\fB\-h\fR or \fB\-d\fR.
+.IP \(bu 2
+The setting \fBargs\fR gives \fBcli.parse\fR a list to read instead of what was
+typed, to try things out.
 .SH "THE SHELL AROUND THE LANGUAGE"
 .PP
 Using the prompt, the line editor, history, completion, job control, tables
 and records at the prompt, help and error codes, the debugger, \fB\-\-test\fR,
 flowcharts, editors, terminals, environment variables, exit statuses and
 login shells are described in the shell guide (\fBdksh\fR(1)). Moving from other
-languages is in Coming from bash (\fBdksh\fR(1)) and
-Coming from Python (\fBdksh\fR(1)). Larger scripts are in
+languages is in Coming from bash (\fBdksh\-scripting\fR(7)) and
+Coming from Python (\fBdksh\-scripting\fR(7)). Larger scripts are in
 Advanced scripting (\fBdksh\-scripting\fR(7)).
 .SH "A COMPLETE EXAMPLE"
 .PP

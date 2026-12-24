@@ -125,6 +125,10 @@ pub fn pathJoin(ip: *Interp, args: []const Value, span: Span) Error!Value {
         if (part.len == 0) continue;
         if (out.items.len > 0) {
             while (part.len > 0 and part[0] == '/') part = part[1..];
+            // One slash between the parts. Slashes after a colon stay: "http://".
+            var end = out.items.len;
+            while (end > 1 and out.items[end - 1] == '/') end -= 1;
+            if (end < out.items.len and out.items[end - 1] != ':') out.shrinkRetainingCapacity(end);
             if (out.items[out.items.len - 1] != '/') out.append(mem.gpa, '/') catch @panic("out of memory");
         }
         out.appendSlice(mem.gpa, part) catch @panic("out of memory");
@@ -138,6 +142,9 @@ fn bestOf(ip: *Interp, args: []const Value, span: Span, name: []const u8, want: 
     var items = args;
     if (args.len == 1 and args[0] == .array) items = args[0].array.items.items;
     if (items.len == 0) return ip.raise(span, "math.{s}() of nothing", .{name});
+    if (args.len > 1) for (args) |a| {
+        if (a == .array) return ip.raise(span, "math.{s}() takes numbers, or one list of them: not a list beside other values", .{name});
+    };
     var best = items[0];
     // A single item is still checked to be something that has an order.
     _ = try builtins.compare(ip, best, best, null, span);
@@ -423,6 +430,12 @@ const Option = struct {
     help: []const u8 = "",
     required: bool = false,
     given: bool = false,
+    /// Taken from a plain word, by its place, not written with dashes.
+    positional: bool = false,
+    /// The only values allowed; empty when any will do.
+    choices: []const Value = &.{},
+    /// How messages name it: `--dry-run`, or `DIR` for a positional.
+    label: []const u8 = "",
 };
 
 /// `dryRun` is written `--dry-run`.
@@ -466,6 +479,12 @@ fn options(ip: *Interp, spec: *value.Map, span: Span) Error![]Option {
             } else if (std.mem.eql(u8, name, "required")) {
                 if (v != .bool_) return ip.raise(span, "cli.parse: `required` must be a bool", .{});
                 o.required = v.bool_;
+            } else if (std.mem.eql(u8, name, "positional")) {
+                if (v != .bool_) return ip.raise(span, "cli.parse: `positional` must be a bool", .{});
+                o.positional = v.bool_;
+            } else if (std.mem.eql(u8, name, "choices")) {
+                if (v != .array or v.array.items.items.len == 0) return ip.raise(span, "cli.parse: `choices` of `{s}` must be an array with at least one value", .{key});
+                o.choices = v.array.items.items;
             } else if (std.mem.eql(u8, name, "type")) {
                 const t = try needStr(ip, v, span, "type");
                 const names = [_][]const u8{ "bool", "int", "float", "string", "list", "datetime" };
@@ -485,6 +504,21 @@ fn options(ip: *Interp, spec: *value.Map, span: Span) Error![]Option {
             else => return ip.raise(span, "cli.parse: option `{s}` cannot have a {s} default", .{ key, o.default.typeName() }),
         };
         if (o.kind == .flag and o.default == .null_) o.default = .{ .bool_ = false };
+        if (o.kind == .flag and o.positional) return ip.raise(span, "cli.parse: `{s}` is a switch, so it cannot be positional", .{key});
+        if (o.kind == .flag and o.choices.len > 0) return ip.raise(span, "cli.parse: `{s}` is a switch, so it cannot have choices", .{key});
+        if (o.positional and o.short != null) return ip.raise(span, "cli.parse: `{s}` is positional, so it has no short name", .{key});
+        o.label = if (o.positional) std.ascii.allocUpperString(mem.gpa, o.long) catch @panic("out of memory") else mem.print("--{s}", .{o.long});
+        if (o.choices.len > 0 and o.default != .null_) {
+            const defaults: []const Value = if (o.default == .array) o.default.array.items.items else &.{o.default};
+            for (defaults) |d| {
+                if (!allowed(o.choices, d)) return ip.raise(span, "cli.parse: the default of `{s}` is not one of its choices", .{key});
+            }
+        }
+        if (o.positional) for (list.items) |other| {
+            if (!other.positional) continue;
+            if (other.kind == .list) return ip.raise(span, "cli.parse: `{s}` takes all the remaining words, so no positional can follow it", .{other.key});
+            if (o.required and !other.required) return ip.raise(span, "cli.parse: required `{s}` cannot follow optional `{s}`", .{ key, other.key });
+        };
         for (list.items) |other| {
             if (o.short != null and other.short == o.short) return ip.raise(span, "cli.parse: -{c} is used twice", .{o.short.?});
             if (std.mem.eql(u8, other.long, o.long)) return ip.raise(span, "cli.parse: --{s} is used twice", .{o.long});
@@ -495,14 +529,57 @@ fn options(ip: *Interp, spec: *value.Map, span: Span) Error![]Option {
     return list.items;
 }
 
+fn allowed(choices: []const Value, v: Value) bool {
+    const text = value.toDisplayString(v);
+    for (choices) |c| {
+        if (std.mem.eql(u8, value.toDisplayString(c), text)) return true;
+    }
+    return false;
+}
+
+/// What --help says after an option's own line of help.
+fn notes(o: Option) []const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    out.appendSlice(mem.gpa, o.help) catch {};
+    if (o.choices.len > 0) {
+        out.appendSlice(mem.gpa, " (one of: ") catch {};
+        for (o.choices, 0..) |c, i| out.print(mem.gpa, "{s}{s}", .{ if (i > 0) ", " else "", value.toDisplayString(c) }) catch {};
+        out.append(mem.gpa, ')') catch {};
+    }
+    if (o.required) {
+        out.appendSlice(mem.gpa, " (required)") catch {};
+    } else if (o.kind != .flag and o.default != .null_ and !(o.default == .array and o.default.array.items.items.len == 0)) {
+        out.print(mem.gpa, " (default: {s})", .{value.toDisplayString(o.default)}) catch {};
+    }
+    if (o.kind == .list and !o.positional) out.appendSlice(mem.gpa, " (may be repeated)") catch {};
+    return std.mem.trimStart(u8, out.items, " ");
+}
+
 fn usageText(opts: []const Option, name: []const u8, about: []const u8) []const u8 {
     var out: std.ArrayList(u8) = .empty;
-    out.print(mem.gpa, "Usage: {s} [options] [args...]\n", .{name}) catch {};
+    var has_positional = false;
+    for (opts) |o| has_positional = has_positional or o.positional;
+    out.print(mem.gpa, "Usage: {s} [options]", .{name}) catch {};
+    for (opts) |o| {
+        if (!o.positional) continue;
+        const many: []const u8 = if (o.kind == .list) "..." else "";
+        if (o.required) {
+            out.print(mem.gpa, " {s}{s}", .{ o.label, many }) catch {};
+        } else {
+            out.print(mem.gpa, " [{s}{s}]", .{ o.label, many }) catch {};
+        }
+    }
+    if (!has_positional) out.appendSlice(mem.gpa, " [args...]") catch {};
+    out.append(mem.gpa, '\n') catch {};
     if (about.len > 0) out.print(mem.gpa, "\n{s}\n", .{about}) catch {};
-    out.appendSlice(mem.gpa, "\nOptions:\n") catch {};
     const Row = struct { left: []const u8, right: []const u8 };
+    var words: std.ArrayList(Row) = .empty;
     var rows: std.ArrayList(Row) = .empty;
     for (opts) |o| {
+        if (o.positional) {
+            words.append(mem.gpa, .{ .left = o.label, .right = notes(o) }) catch {};
+            continue;
+        }
         const short = if (o.short) |s| mem.print("-{c}, ", .{s}) else "    ";
         const arg: []const u8 = switch (o.kind) {
             .flag => "",
@@ -510,27 +587,27 @@ fn usageText(opts: []const Option, name: []const u8, about: []const u8) []const 
             .date => " DATE",
             .string, .list => " VALUE",
         };
-        var right: std.ArrayList(u8) = .empty;
-        right.appendSlice(mem.gpa, o.help) catch {};
-        if (o.required) {
-            right.appendSlice(mem.gpa, " (required)") catch {};
-        } else if (o.kind != .flag and o.default != .null_ and !(o.default == .array and o.default.array.items.items.len == 0)) {
-            right.print(mem.gpa, " (default: {s})", .{value.toDisplayString(o.default)}) catch {};
-        }
-        if (o.kind == .list) right.appendSlice(mem.gpa, " (may be repeated)") catch {};
-        rows.append(mem.gpa, .{ .left = mem.print("{s}--{s}{s}", .{ short, o.long, arg }), .right = std.mem.trimStart(u8, right.items, " ") }) catch {};
+        rows.append(mem.gpa, .{ .left = mem.print("{s}--{s}{s}", .{ short, o.long, arg }), .right = notes(o) }) catch {};
     }
     rows.append(mem.gpa, .{ .left = "-h, --help", .right = "show this help and exit" }) catch {};
     rows.append(mem.gpa, .{ .left = "-d, --debug", .right = "turn on debug output" }) catch {};
     var width: usize = 0;
+    for (words.items) |r| width = @max(width, r.left.len);
     for (rows.items) |r| width = @max(width, r.left.len);
-    for (rows.items) |r| {
-        out.print(mem.gpa, "  {s}", .{r.left}) catch {};
-        if (r.right.len > 0) {
-            out.appendNTimes(mem.gpa, ' ', width - r.left.len + 2) catch {};
-            out.appendSlice(mem.gpa, r.right) catch {};
+    for ([_]struct { title: []const u8, rows: []const Row }{
+        .{ .title = "Arguments", .rows = words.items },
+        .{ .title = "Options", .rows = rows.items },
+    }) |section| {
+        if (section.rows.len == 0) continue;
+        out.print(mem.gpa, "\n{s}:\n", .{section.title}) catch {};
+        for (section.rows) |r| {
+            out.print(mem.gpa, "  {s}", .{r.left}) catch {};
+            if (r.right.len > 0) {
+                out.appendNTimes(mem.gpa, ' ', width - r.left.len + 2) catch {};
+                out.appendSlice(mem.gpa, r.right) catch {};
+            }
+            out.append(mem.gpa, '\n') catch {};
         }
-        out.append(mem.gpa, '\n') catch {};
     }
     return out.items;
 }
@@ -548,10 +625,11 @@ fn store(ip: *Interp, out: *value.Map, o: *Option, text: []const u8, name: []con
     const v: Value = switch (o.kind) {
         .flag => unreachable,
         .string => str(text),
-        .int => .{ .int = std.fmt.parseInt(i64, text, 0) catch return usageError(ip, name, mem.print("--{s} needs a whole number, got '{s}'", .{ o.long, text })) },
-        .float => .{ .float = std.fmt.parseFloat(f64, text) catch return usageError(ip, name, mem.print("--{s} needs a number, got '{s}'", .{ o.long, text })) },
-        .date => .{ .datetime = datetime.create(datetime.parse(text) orelse return usageError(ip, name, mem.print("--{s} needs a date or time, got '{s}'", .{ o.long, text }))) },
+        .int => .{ .int = std.fmt.parseInt(i64, text, 0) catch return usageError(ip, name, mem.print("{s} needs a whole number, got '{s}'", .{ o.label, text })) },
+        .float => .{ .float = std.fmt.parseFloat(f64, text) catch return usageError(ip, name, mem.print("{s} needs a number, got '{s}'", .{ o.label, text })) },
+        .date => .{ .datetime = datetime.create(datetime.parse(text) orelse return usageError(ip, name, mem.print("{s} needs a date or time, got '{s}'", .{ o.label, text }))) },
         .list => {
+            if (o.choices.len > 0 and !allowed(o.choices, str(text))) return notAllowed(ip, o.*, text, name);
             // The first value given replaces the default list.
             if (!o.given) out.put(o.key, .{ .array = Value.newArray() });
             append(out.get(o.key).?.array, str(text));
@@ -559,8 +637,15 @@ fn store(ip: *Interp, out: *value.Map, o: *Option, text: []const u8, name: []con
             return;
         },
     };
+    if (o.choices.len > 0 and !allowed(o.choices, v)) return notAllowed(ip, o.*, text, name);
     o.given = true;
     out.put(o.key, v);
+}
+
+fn notAllowed(ip: *Interp, o: Option, text: []const u8, name: []const u8) Error {
+    var list: std.ArrayList(u8) = .empty;
+    for (o.choices, 0..) |c, i| list.print(mem.gpa, "{s}{s}", .{ if (i > 0) ", " else "", value.toDisplayString(c) }) catch {};
+    return usageError(ip, name, mem.print("{s} must be one of {s}, got '{s}'", .{ o.label, list.items, text }));
 }
 
 /// cli.parse(options, settings = {}): read the script's arguments.
@@ -619,7 +704,7 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
                 continue;
             }
             const o = for (opts) |*o| {
-                if (std.mem.eql(u8, o.long, long)) break o;
+                if (!o.positional and std.mem.eql(u8, o.long, long)) break o;
             } else return usageError(ip, name, mem.print("unknown option --{s}", .{long}));
             if (o.kind == .flag) {
                 const on = if (given) |g| blk: {
@@ -680,9 +765,24 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
             break;
         }
     }
-    for (opts) |o| {
-        if (o.required and !o.given) return usageError(ip, name, mem.print("--{s} is required", .{o.long}));
+    // Hand the plain words to the positionals, in the order they were declared.
+    var has_positional = false;
+    var taken: usize = 0;
+    for (opts) |*o| {
+        if (!o.positional) continue;
+        has_positional = true;
+        while (taken < rest.items.items.len) {
+            try store(ip, out, o, try needStr(ip, rest.items.items[taken], span, "an argument"), name);
+            taken += 1;
+            if (o.kind != .list) break;
+        }
     }
-    out.put("args", .{ .array = rest });
+    if (has_positional and taken < rest.items.items.len) {
+        return usageError(ip, name, mem.print("unexpected argument '{s}'", .{try needStr(ip, rest.items.items[taken], span, "an argument")}));
+    }
+    for (opts) |o| {
+        if (o.required and !o.given) return usageError(ip, name, mem.print("{s} is required", .{o.label}));
+    }
+    out.put("args", .{ .array = if (has_positional) Value.newArray() else rest });
     return .{ .map = out };
 }

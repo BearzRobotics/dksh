@@ -106,11 +106,11 @@ METHODS = [
 MODULES = {
     'complete': ['kind'],
     'text': ['split', 'join', 'trim', 'trimStart', 'trimEnd', 'trimPrefix', 'trimSuffix', 'cut', 'contains', 'indexOf', 'count', 'padLeft', 'title', 'reverse', 'lines', 'fit', 'encode', 'decode', 'regexEscape', 'slice', 'repeat', 'dos2unix', 'unix2dos', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
-    'list': ['push', 'pop', 'keys', 'values', 'collect', 'repeat', 'range', 'sum', 'any', 'contains', 'sort', 'reverse', 'unique', 'flatten', 'zip', 'chunk', 'insert', 'remove', 'indexOf'],
+    'list': ['push', 'pop', 'keys', 'values', 'collect', 'repeat', 'range', 'sum', 'any', 'merge', 'find', 'contains', 'sort', 'reverse', 'unique', 'flatten', 'zip', 'chunk', 'insert', 'remove', 'indexOf'],
     'file': ['read', 'readAt', 'write', 'append', 'lines', 'mkdir', 'lock', 'copy', 'move', 'remove', 'list', 'tempDir', 'tempFile'],
     'debug': ['breakpoint', 'pipeStatus', 'gc', 'noLeak', 'gcStress'],
     'flow': ['retry', 'waitFor', 'timeout'],
-    'path': ['base', 'dir', 'short', 'join', 'type', 'ext', 'stem', 'abs', 'clean', 'relative', 'expand', 'stat'],
+    'path': ['base', 'dir', 'short', 'join', 'type', 'ext', 'stem', 'match', 'abs', 'clean', 'relative', 'expand', 'stat'],
     'json': ['parse', 'stringify', 'load', 'save'],
     'yaml': ['parse', 'stringify', 'load', 'save'],
     'xml': ['parse', 'stringify', 'load', 'save'],

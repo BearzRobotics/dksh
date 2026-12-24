@@ -1,0 +1,13 @@
+5 null
+{a: 1, b: 3} {a: 1, b: 2}
+true false
+[1, 2.5, "1"]
+1 MiB 1023 B
+a/b /b /b http://host a//
+math.min() takes numbers, or one list of them: not a list beside other values
+list.find: the first argument must be a list, got map
+list.merge: needs maps, got int
+back
+kept
+also kept
+from a child

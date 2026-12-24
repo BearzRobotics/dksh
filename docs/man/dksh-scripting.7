@@ -956,6 +956,9 @@ first non\-ASCII character: line 1 column 4 is é
 .fi
 .RE
 .PP
+Control characters such as new lines are kept, and text that is already ASCII
+comes back unchanged.
+.PP
 The default mode, \fB"translit"\fR, is for reading: some of the text is lost.
 \fB{mode: "escape"}\fR loses nothing. A character becomes \fB\eu{e9}\fR, and \fBfromAscii\fR
 reads it back, so a file in this form can be restored exactly. \fB"drop"\fR
@@ -1290,11 +1293,18 @@ true true
 datetime to give seconds as a float.
 .SS "Take arguments and options"
 .PP
-\fBcli.parse(options, settings)\fR reads the script's arguments. Each option names
-what it takes: \fBshort\fR, \fBdefault\fR, \fBtype\fR (\fB"bool"\fR, \fB"int"\fR, \fB"float"\fR,
-\fB"string"\fR, \fB"list"\fR, \fB"datetime"\fR), \fBhelp\fR and \fBrequired\fR. What is left over
-after the options is \fBopts.args\fR. Every script that uses it gets \fB\-h\fR,
-\fB\-\-help\fR, \fB\-d\fR and \fB\-\-debug\fR for free.
+The words typed after a script's name are its \fBarguments\fR: in
+\fBdksh greet.dksh \-\-times 2 Ann\fR, they are \fB\-\-times\fR, \fB2\fR and \fBAnn\fR. One that
+starts with a dash is an \fBoption\fR, which changes how the script behaves.
+.PP
+\fBcli.parse\fR reads them for you. You list each option your script accepts, with
+\fBdefault\fR (the value when it is not typed), \fBshort\fR (a one\-letter name) and
+\fBhelp\fR (a line explaining it). It gives back a value, here \fBopts\fR: each option
+is in it under its own name, and everything else is in \fBopts.args\fR. Anyone
+running the script can type \fB\-\-help\fR to see the options. \fBhelp cli.parse\fR, and
+"Script arguments" in the language manual, explain every part.
+.PP
+Save this as \fBgreet.dksh\fR, then run it as shown below:
 .PP
 File \fBgreet.dksh\fR:
 .PP
@@ -2842,6 +2852,15 @@ second 3
 .PP
 For parallel work with results, run each piece in a function with \fB&\fR and
 collect the output files afterwards.
+.PP
+In the list \fBjobs\fR prints, \fB+\fR marks the newest job, the one used when you name
+none, and the others show \fB\-\fR. With \fBjobs |>\fR each job is a record with \fBid\fR,
+\fBpid\fR, \fBstate\fR, \fBstatus\fR and \fBcommand\fR. In a script the list is not updated by
+itself, so a finished job can show as Running until \fBwait\fR collects it.
+.PP
+\fBdisown %N\fR makes the shell forget a job: the program keeps running, but \fBfg\fR,
+\fBbg\fR, \fBwait\fR and \fBkill %N\fR can no longer reach it. With no job, or a number that
+does not exist, it is an error.
 .SH "LOGGING AND RETRYING IN ADMIN SCRIPTS"
 .PP
 A script that runs from cron or a service unit has nobody watching it. It
@@ -3425,6 +3444,174 @@ Output:
 .PP
 \fB\-\-flowchart=svg\fR writes a picture. \fB\-\-tree\fR shows how dksh parsed a line.
 .PP
+\fBThe debugger's commands.\fR At the \fB(dksh)\fR prompt:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBCommand\fR
+T}	T{
+.ad l
+\fBDoes\fR
+T}
+T{
+.ad l
+\fBs [N]\fR
+T}	T{
+.ad l
+run to the next line, going into calls
+T}
+T{
+.ad l
+\fBn [N]\fR
+T}	T{
+.ad l
+run to the next line, stepping over calls
+T}
+T{
+.ad l
+\fBuntil [LINE]\fR
+T}	T{
+.ad l
+like \fBn\fR, but does not go round a loop again; with a line, run to it
+T}
+T{
+.ad l
+\fBfinish\fR
+T}	T{
+.ad l
+run until the current function has returned
+T}
+T{
+.ad l
+\fBc\fR
+T}	T{
+.ad l
+run until a breakpoint
+T}
+T{
+.ad l
+\fBb 12\fR, \fBb load\fR
+T}	T{
+.ad l
+set a breakpoint on a line or a function
+T}
+T{
+.ad l
+\fBb total if len(numbers) == 0\fR
+T}	T{
+.ad l
+stop there only when the condition is true
+T}
+T{
+.ad l
+\fBb 5 do sum\fR
+T}	T{
+.ad l
+show \fBsum\fR each time line 5 is reached, without stopping
+T}
+T{
+.ad l
+\fBtbreak WHERE\fR
+T}	T{
+.ad l
+a breakpoint that is deleted when it is hit
+T}
+T{
+.ad l
+\fBwatch NAME\fR
+T}	T{
+.ad l
+stop when the variable changes
+T}
+T{
+.ad l
+\fBd [N]\fR
+T}	T{
+.ad l
+delete one breakpoint or watch, or all of them
+T}
+T{
+.ad l
+\fBinfo breakpoints\fR
+T}	T{
+.ad l
+list breakpoints and watches
+T}
+T{
+.ad l
+\fBdisplay EXPR\fR, \fBundisplay [N]\fR
+T}	T{
+.ad l
+show a value at every stop; stop showing it
+T}
+T{
+.ad l
+\fBbt\fR
+T}	T{
+.ad l
+the calls that led here
+T}
+T{
+.ad l
+\fBframe N\fR, \fBup\fR, \fBdown\fR
+T}	T{
+.ad l
+choose which call to look at
+T}
+T{
+.ad l
+\fBp EXPR\fR
+T}	T{
+.ad l
+show a value; \fBp x = 5\fR changes a variable
+T}
+T{
+.ad l
+\fBinfo locals\fR
+T}	T{
+.ad l
+the variables of the chosen call
+T}
+T{
+.ad l
+\fBlist\fR
+T}	T{
+.ad l
+show the source
+T}
+T{
+.ad l
+\fBshell CMD\fR
+T}	T{
+.ad l
+run a command, with the call's variables
+T}
+T{
+.ad l
+\fBhelp\fR, \fBq\fR
+T}	T{
+.ad l
+list the commands; end the script
+T}
+.TE
+.PP
+Enter on an empty line repeats the last command. Under \fB\-\-debug\fR, an error that
+nothing catches stops in the debugger before dksh exits. \fB$( )\fR, the steps of a
+\fB|\fR pipeline, \fBsubshell\fR and \fB&\fR run in processes of their own and do not
+stop unless you say \fBset follow\-fork child\fR. With \fB\-\-json\fR the debugger writes
+one JSON object on each line, for programs to read.
+.PP
+\fBCrash dumps.\fR \fBdksh \-\-dump\-on\-error=crash.json script.dksh\fR writes a file when
+an error that nothing catches ends the script: the error, the calls with their
+variables, and the source. \fBdksh \-\-postmortem crash.json\fR opens it with \fBbt\fR,
+\fBframe\fR, \fBup\fR, \fBdown\fR, \fBp\fR, \fBinfo locals\fR and \fBlist\fR; \fBc\fR or \fBq\fR leaves. Nothing
+runs, so \fBstep\fR, \fBnext\fR, \fBfinish\fR, \fBshell\fR and changing a variable are refused.
+A function held in a variable comes back as its text. \fB\-\-ex\fR and \fB\-\-json\fR work
+as they do with \fB\-\-debug\fR. A dump may hold secrets, so look before you send it.
+.PP
 \fBStop and look.\fR \fBdksh \-\-debug script.dksh\fR opens the debugger before the
 first statement, and \fBdebug.breakpoint()\fR stops at that line. The commands are
 gdb's and lldb's: \fBb\fR, \fBc\fR, \fBn\fR, \fBs\fR, \fBbt\fR, \fBp\fR, \fBinfo locals\fR, \fBfinish\fR.
@@ -3623,6 +3810,541 @@ the porting notes).
 .PP
 Check what a script needs: \fBdksh \-n script.dksh\fR for the syntax, and
 \fBwhich NAME\fR in the shell for each program you call.
+.SS "Coming from bash"
+.PP
+dksh reads like C, not like \fBsh\fR. Variables are declared, blocks use braces, and
+a variable never splits into words.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBbash\fR
+T}	T{
+.ad l
+\fBdksh\fR
+T}
+T{
+.ad l
+\fBx=5\fR
+T}	T{
+.ad l
+\fBvar x = 5\fR
+T}
+T{
+.ad l
+\fBreadonly x=5\fR
+T}	T{
+.ad l
+\fBconst x = 5\fR
+T}
+T{
+.ad l
+\fBecho "$x"\fR
+T}	T{
+.ad l
+\fBecho $x\fR (never splits, so no quotes are needed) or \fBprint(x)\fR
+T}
+T{
+.ad l
+\fBexport X=1\fR
+T}	T{
+.ad l
+\fBenv.X = "1"\fR
+T}
+T{
+.ad l
+\fBunset X\fR
+T}	T{
+.ad l
+\fBenv.X = null\fR
+T}
+T{
+.ad l
+\fBLANG=C sort f\fR
+T}	T{
+.ad l
+\fBLANG=C sort f\fR
+T}
+T{
+.ad l
+\fBcase $x in ... esac\fR
+T}	T{
+.ad l
+\fBswitch (x) { ... }\fR
+T}
+T{
+.ad l
+\fB${PIPESTATUS[@]}\fR
+T}	T{
+.ad l
+\fBdebug.pipeStatus()\fR
+T}
+T{
+.ad l
+\fB${X:\-default}\fR
+T}	T{
+.ad l
+\fBenv.X orelse "default"\fR (only when unset, not when empty)
+T}
+T{
+.ad l
+\fB$((a + b))\fR
+T}	T{
+.ad l
+\fBa + b\fR in expression mode: \fBvar s = a + b\fR
+T}
+T{
+.ad l
+\fB${#arr[@]}\fR
+T}	T{
+.ad l
+\fBlen(arr)\fR
+T}
+T{
+.ad l
+\fB"${arr[@]}"\fR
+T}	T{
+.ad l
+\fB@arr\fR
+T}
+T{
+.ad l
+\fBarr+=(x)\fR
+T}	T{
+.ad l
+\fBlist.push(arr, x)\fR
+T}
+T{
+.ad l
+\fBfor f in *.txt; do ...; done\fR
+T}	T{
+.ad l
+\fBfor (f in glob("*.txt")) { ... }\fR or \fBfor (f in @(ls *.txt)) { ... }\fR
+T}
+T{
+.ad l
+\fBif [ \-f x ]; then ...; fi\fR
+T}	T{
+.ad l
+\fBif (isFile("x")) { ... }\fR
+T}
+T{
+.ad l
+\fBif [ "$a" = "b" ]\fR
+T}	T{
+.ad l
+\fBif (a == "b")\fR
+T}
+T{
+.ad l
+\fB[[ $s =~ ^a ]]\fR
+T}	T{
+.ad l
+\fBif (s =~ '^a') { ... }\fR
+T}
+T{
+.ad l
+\fB[[ $s == *abc* ]]\fR (does \fBs\fR contain \fBabc\fR)
+T}	T{
+.ad l
+\fBif ("abc" in s) { ... }\fR (\fBtext.contains(s, "abc")\fR is the same test)
+T}
+T{
+.ad l
+\fBx=$(cmd)\fR
+T}	T{
+.ad l
+\fBvar x = $(cmd)\fR
+T}
+T{
+.ad l
+\fBmapfile \-t a < <(cmd)\fR
+T}	T{
+.ad l
+\fBvar a = @(cmd)\fR
+T}
+T{
+.ad l
+\fBcmd; echo $?\fR
+T}	T{
+.ad l
+\fBcmd\fR then \fBstatus\fR (a number), or \fBvar rc = status(cmd)\fR
+T}
+T{
+.ad l
+\fBset \-e\fR, \fBset +e\fR, \fBset \-x\fR, \fBset \-h\fR
+T}	T{
+.ad l
+the same; \fB\-e\fR is the default for scripts; \fB\-h\fR remembers where programs were found. Other \fBset\fR options do not exist
+T}
+T{
+.ad l
+\fBcmd || true\fR
+T}	T{
+.ad l
+\fBcmd || true\fR (a failed command is handled by \fB||\fR, \fBif\fR, \fB!\fR, \fBstatus(cmd)\fR)
+T}
+T{
+.ad l
+\fBread \-p "Name? " n\fR
+T}	T{
+.ad l
+\fBvar n = input("Name? ")\fR
+T}
+T{
+.ad l
+\fBprintf '%.2f\en' $x\fR
+T}	T{
+.ad l
+\fBprint("${x:.2f}")\fR
+T}
+T{
+.ad l
+\fBecho \-n text\fR
+T}	T{
+.ad l
+\fBprint("text")\fR (it adds no newline)
+T}
+T{
+.ad l
+\fBsource ~/.bashrc\fR
+T}	T{
+.ad l
+\fBsource ~/.config/dksh/dkshrc.dksh\fR; it reloads, and bash files cannot be read
+T}
+T{
+.ad l
+\fBif ! cmd; then\fR
+T}	T{
+.ad l
+\fBif ! cmd { ... }\fR
+T}
+T{
+.ad l
+\fBf() { echo $1; }\fR
+T}	T{
+.ad l
+\fBfn f(a) { print(a) }\fR
+T}
+T{
+.ad l
+\fBtrap 'rm $f' EXIT\fR
+T}	T{
+.ad l
+\fBtrap("EXIT", fn(s) { rm \-f $f })\fR
+T}
+T{
+.ad l
+\fB(cd /tmp; ls)\fR
+T}	T{
+.ad l
+\fBsubshell { cd /tmp; ls }\fR
+T}
+T{
+.ad l
+\fBalias ll='ls \-l'\fR
+T}	T{
+.ad l
+\fBfn ll(...rest) { ls \-l @rest }\fR
+T}
+T{
+.ad l
+\fBcat <<EOF ... EOF\fR
+T}	T{
+.ad l
+\fBcat <<< "..."\fR with a multi\-line string (a here\-document is an error, \fBE0107\fR)
+T}
+T{
+.ad l
+\fBa{1,2}.txt\fR
+T}	T{
+.ad l
+not supported; build the list: \fB["a1.txt", "a2.txt"]\fR
+T}
+T{
+.ad l
+\fBeval "$s"\fR
+T}	T{
+.ad l
+not supported
+T}
+T{
+.ad l
+\fBsource f\fR
+T}	T{
+.ad l
+\fBsource f\fR (runs in the global scope)
+T}
+T{
+.ad l
+\fB$RANDOM\fR, \fB$$\fR, \fB$?\fR
+T}	T{
+.ad l
+\fBmath.random(n)\fR, \fBsys.pid()\fR, \fBstatus\fR or \fBstatus(cmd)\fR
+T}
+.TE
+.PP
+Not supported: here\-documents, \fBeval\fR, aliases, brace expansion, process
+substitution (\fB<(cmd)\fR), and descriptor copies other than \fB2>&1\fR.
+.PP
+At the prompt \fBls\fR, \fBdf\fR, \fBdu\fR and other programs with a description file print a
+table. For the program's own text, run \fBcommand ls\fR or put it in a pipe
+(\fBls | cat\fR). To turn the tables off, run \fBdksh config set tables off\fR (kept for
+every shell), write \fBenv.DKSH_TABLES = "off"\fR (this shell), or start dksh with
+\fBDKSH_TABLES=off\fR; \fB"on"\fR turns them back on. Records for \fB|>\fR do not depend on
+it.
+.SS "Coming from Python"
+.PP
+Most of the language will feel familiar. These are the places where it does not.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBPython\fR
+T}	T{
+.ad l
+\fBdksh\fR
+T}
+T{
+.ad l
+\fBprint(f"hi {name}")\fR
+T}	T{
+.ad l
+\fBprint("hi $name")\fR or \fB"hi ${name}"\fR
+T}
+T{
+.ad l
+\fBf"{x:.2f}"\fR
+T}	T{
+.ad l
+\fB"${x:.2f}"\fR
+T}
+T{
+.ad l
+\fBinput("Name? ")\fR
+T}	T{
+.ad l
+\fBinput("Name? ")\fR (gives \fBnull\fR at the end of input)
+T}
+T{
+.ad l
+\fBif x:\fR ... \fBelif\fR ... \fBelse:\fR
+T}	T{
+.ad l
+\fBif (x) { } else if (y) { } else { }\fR
+T}
+T{
+.ad l
+indentation
+T}	T{
+.ad l
+braces
+T}
+T{
+.ad l
+\fBand\fR, \fBor\fR, \fBnot\fR
+T}	T{
+.ad l
+\fB&&\fR, \fB||\fR, \fB!\fR
+T}
+T{
+.ad l
+\fBNone\fR, \fBTrue\fR, \fBFalse\fR
+T}	T{
+.ad l
+\fBnull\fR, \fBtrue\fR, \fBfalse\fR
+T}
+T{
+.ad l
+\fBdef f(a, b=1, *rest):\fR
+T}	T{
+.ad l
+\fBfn f(a, b = 1, ...rest) { }\fR
+T}
+T{
+.ad l
+\fBlambda x: x + 1\fR
+T}	T{
+.ad l
+\fBx => x + 1\fR
+T}
+T{
+.ad l
+\fBfor x in xs:\fR
+T}	T{
+.ad l
+\fBfor (x in xs) { }\fR
+T}
+T{
+.ad l
+\fBfor i in range(3):\fR
+T}	T{
+.ad l
+\fBfor (i in 0..3) { }\fR
+T}
+T{
+.ad l
+\fBd = {"a": 1}\fR
+T}	T{
+.ad l
+\fBvar d = {a: 1}\fR
+T}
+T{
+.ad l
+\fBd["a"]\fR, \fBd.get("a")\fR
+T}	T{
+.ad l
+\fBd.a\fR, \fBd["a"]\fR (a missing key is \fBnull\fR)
+T}
+T{
+.ad l
+\fB"a" in d\fR, \fBx in lst\fR
+T}	T{
+.ad l
+the same
+T}
+T{
+.ad l
+\fBxs[1:]\fR, \fBxs[\-1]\fR
+T}	T{
+.ad l
+\fBxs[1..]\fR, \fBxs[\-1]\fR
+T}
+T{
+.ad l
+\fBlen(xs)\fR
+T}	T{
+.ad l
+\fBlen(xs)\fR (counts characters in a string)
+T}
+T{
+.ad l
+\fBtry: ... except E as e:\fR
+T}	T{
+.ad l
+\fBtry { } catch (e: E) { }\fR
+T}
+T{
+.ad l
+\fBfinally\fR, \fBraise\fR
+T}	T{
+.ad l
+\fBfinally\fR, \fBerror("...")\fR
+T}
+T{
+.ad l
+\fBwith open(f) as h:\fR
+T}	T{
+.ad l
+\fBfile.read(f)\fR, \fBfile.write(f, text)\fR, \fBdefer\fR for cleanup
+T}
+T{
+.ad l
+\fBclass B(A):\fR
+T}	T{
+.ad l
+\fBclass B extends A { }\fR
+T}
+T{
+.ad l
+\fBimport json\fR, \fBjson.loads(s)\fR
+T}	T{
+.ad l
+built in: \fBjson.parse(s)\fR
+T}
+T{
+.ad l
+\fBos.environ["HOME"]\fR
+T}	T{
+.ad l
+\fBenv.HOME\fR
+T}
+T{
+.ad l
+\fBsys.argv[1:]\fR
+T}	T{
+.ad l
+\fBargs\fR
+T}
+T{
+.ad l
+\fBos.path.join(a, b)\fR
+T}	T{
+.ad l
+\fBpath.join(a, b)\fR
+T}
+T{
+.ad l
+\fBsubprocess.run(["ls", "\-l"])\fR
+T}	T{
+.ad l
+\fBls \-l\fR
+T}
+T{
+.ad l
+\fBsubprocess.run(..., capture_output=True)\fR
+T}	T{
+.ad l
+\fBcapture(ls \-l)\fR
+T}
+T{
+.ad l
+\fBout = subprocess.check_output(...)\fR
+T}	T{
+.ad l
+\fBvar out = $(ls \-l)\fR
+T}
+T{
+.ad l
+\fB# comment\fR
+T}	T{
+.ad l
+\fB# comment\fR (\fB//\fR is not a comment)
+T}
+T{
+.ad l
+\fB"x" * 3\fR, \fB2 ** 3\fR
+T}	T{
+.ad l
+not supported
+T}
+T{
+.ad l
+\fBs.upper()\fR
+T}	T{
+.ad l
+\fBtext.upper(s)\fR: strings have no methods; functions take them
+T}
+T{
+.ad l
+\fBis None\fR
+T}	T{
+.ad l
+\fB== null\fR
+T}
+.TE
+.PP
+What is new to a Python programmer:
+.IP \(bu 2
+\fBA line that starts with a name is a command\fR, unless the name is a
+declared variable followed by \fB=\fR or the name is followed at once by \fB(\fR.
+\fBls \-l\fR runs a program, and \fBx + 1\fR on its own line is a command named \fBx\fR.
+See "Commands and expressions" in the language reference.
+.IP \(bu 2
+\fB\fB|\fR and \fB|>\fR\fR are not bit\-or. In a command \fB|\fR is a pipe; \fB|>\fR passes values
+along. In an expression \fB|\fR is bit\-or.
+.IP \(bu 2
+\fBA failed command stops the script\fR, like an uncaught exception. Handle it
+with \fB||\fR, \fBif\fR, \fBstatus()\fR or \fBtry\fR.
+.IP \(bu 2
+\fBVariables are declared\fR with \fBvar\fR or \fBconst\fR. \fBx = 1\fR on a name that does
+not exist is an error, which catches typos.
+.IP \(bu 2
+\fBStrings count characters\fR, not bytes: \fBlen("héllo")\fR is 5.
 .SS "Coming from nushell or PowerShell"
 .PP
 Like nushell and PowerShell, dksh passes records between stages and prints a table at the prompt. The difference is that a plain \fB|\fR is still bytes, as in every Unix shell: values flow only after \fB|>\fR. A program gives records when it has a description file (\fBhelp descriptions\fR), such as \fBls\fR from util\-core; otherwise \fB|>\fR gets its lines.

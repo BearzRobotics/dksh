@@ -154,6 +154,33 @@ full report with the source box.
 `DKSH_TERM_LEVEL`
 : `graphics`, `screen` or `text`: use no more of the terminal than that.
 
+# COMING FROM ZSH
+
+What zsh shares with bash is in "Coming from bash" in **dksh-scripting**(7). What
+is particular to zsh:
+
+| zsh | dksh |
+|---|---|
+| arrays count from 1: `a[1]` | arrays count from 0: `a[0]` |
+| `setopt`, `unsetopt` | none: dksh has one behavior |
+| `print -r -- text` | `print("text\n")` |
+| `typeset x=5`, `local x=5` | `var x = 5` (inside a function it is local) |
+| `typeset -A m; m[k]=v` | `var m = {k: v}` |
+| `${(f)$(cmd)}` | `@(cmd)`: the lines of the output |
+| `${(s:,:)s}` | `text.split(s, ",")` |
+| `$path` (an array) | `env.PATH` is one string: `text.split(env.PATH, ":")` |
+| `*(.)`, `*(/)` (glob qualifiers) | `glob("*")`, then `isFile(f)`, `isDir(f)` or `path.type(f)` |
+| `**/*.zig` | `glob` goes one folder down at most: use `@(find . -name '*.zig')` |
+| `PROMPT`, `RPROMPT` | `fn prompt()` in `dkshrc.dksh` returns the prompt |
+| `compinit`, `compdef` | completion is built in; there is no setup |
+| syntax highlighting and autosuggestion plugins | built in |
+
+A variable is never word-split, as in zsh. A pattern such as `*.txt` is expanded only where you write `glob("*.txt")` or give it to a command that globs.
+
+At the prompt `ls` and other programs with a description file print a table. For
+plain text run `command ls`; to turn the tables off, run
+`dksh config set tables off` or set `DKSH_TABLES=off`.
+
 # ENVIRONMENT
 
 PS1, PS2, PROMPT_DIRTRIM

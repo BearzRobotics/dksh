@@ -124,6 +124,12 @@ the like, `resize`, `eof`.
 `resize` means the screen must be drawn again: the size changed, or the script
 was suspended and resumed, or the debugger had the terminal.
 
+With `ctrlC: true`, a Ctrl-C that arrives while the script is drawing waits for
+the next read, until a read without `ctrlC` or the end of the terminal session.
+`readKey` also gives `null` when there is no terminal.
+
+Without a terminal, `size()` uses `COLUMNS` and `LINES`, or 80 by 24.
+
 ### The mouse
 
 `term.mouse(mode)` asks the terminal to report the mouse, inside `term.screen`
@@ -171,6 +177,76 @@ the one already open. With no input to read at the text level they give
 | `plain(text)`, `wrap(text, width)`, `active()`, `textLevel()` | helpers |
 | `drawBox`, `drawLabel`, `drawText`, `drawList`, `drawStatus`, `drawProgress` | the screen halves of the widgets |
 
+### Settings of the widgets
+
+**`ui.text(settings)`** shows text that can scroll.
+
+| Setting | Meaning |
+|---|---|
+| `text` | the text |
+| `scroll` | the first line shown; 0 is the top |
+| `wrap` | `false` stops long lines from wrapping |
+| `styled` | keep the color codes in the text |
+| `find` | mark matches in reverse video: a regular expression, else plain text; capitals make it case-sensitive |
+| `line` | show this line of your text (from 0); it stays there when the width changes |
+| `x`, `y`, `width`, `height` | where it goes |
+| `fg`, `bg`, `bold`, `dim`, `underline`, `reverse` | colors and styles |
+
+It gives back a map: `scroll` (kept in range), `lines` (after wrapping), `rows`
+(the height of the area), `line` (the top line of your text), `hits` (the lines
+where a match starts) and `matches`. At the text level all the text is written,
+without colors.
+
+**`ui.list(settings)`** shows items with one of them marked. The settings are
+`items`, `selected` (0 is the first), `scroll`, `focused` (`true`: the selected
+item is in reverse video; `false`: it is bold), `x`, `y`, `width`, `height`, and
+colors and styles. It gives `{selected, scroll}`, scrolled so that the selected
+item shows; pass `scroll` to the next call. At the text level each item is a
+line, and the selected one starts with `>`.
+
+**`ui.progress(settings)`** draws a progress bar. The settings are `value` (0 to
+1), `label`, `x`, `y`, `width`, `height` (by default to the right edge, one line)
+and `fg`, `bg`, `bold`, `dim`, `underline`, `reverse`. Outside a full screen,
+with no `x` or `y`, it is one line updated in place, ended when `value` reaches
+1. At the text level it writes `label: 40%` about every tenth. It gives nothing
+back.
+
+**`ui.input(prompt, settings)`** asks for a line. The settings are `value` (the
+text to start with), `secret` and `ctrlC` (Ctrl-C then cancels, like Escape).
+Escape or Ctrl-G cancels, and the answer is then `null`. On a screen Ctrl-U
+empties the line. At the text level Enter alone keeps `value`, except when
+`secret` is set. With no input it gives `null` and says so on standard error.
+
+**`ui.fill(c, layer, text, style, rect)`** fills part of a layer. Empty text
+makes the area see-through. `rect` is `{x, y, width, height}` and is the whole
+layer when left out; to give only `rect`, pass `{}` as the style. It gives
+nothing back.
+
+**`ui.spinner(text, settings)`** turns about ten times a second. `{done: true}`
+ends it with a check mark, and `{done: "text"}` with that message. At the text
+level it writes `text...` once, then `text: done`. In a full screen use
+`ui.animation`.
+
+**`ui.animation(frames, settings)`** takes `fps` (default 8) and `loop` (default
+`true`; `false` stops at the last frame). It draws the frames again and again,
+so it works at every level (at the text level you see a still frame). It does
+not use Kitty's own animation (`term.animate`), which Ghostty lacks.
+
+**`ui.canvas(settings)`** takes `width` and `height` (by default the screen, at
+most 1000 each) and `level` (`"graphics"`, `"screen"` or `"text"`, at most what
+the terminal can do). It gives `{id, width, height, level}`. At the text level
+the drawing is kept in memory; `ui.lines` gives it as text.
+
+**`ui.sprite(c, name, settings)`** takes `glyph`, one line of text per row, for
+terminals without pictures, `columns` and `rows` (default 1), and pixels. Pixels
+are RGBA unless `format` says otherwise, with `width` and `height`. They are
+sent to the terminal when first needed. It gives nothing back.
+
+**`ui.run(app)`**: `resize(size)` is called before drawing again. Mouse
+movements that pile up arrive as the last one. At the text level with no `text`
+function, `start` and `draw` are called once and the canvas is printed as lines.
+A misspelled part of `app` is an error.
+
 The widgets, layout, text-level behavior and `run` are written in dksh
 (`src/ui/*.dksh`, built in and loaded on first use): copy a file to change it.
 The canvas, the cell drawing, keys and restoring the terminal are in Zig.
@@ -183,6 +259,9 @@ number). `image` takes the bytes of a PNG file; for pixels give
 `format: "rgb"` or `"rgba"` with `width` and `height`. `zlib: true` says the
 data is compressed already; a compressed PNG also needs `uncompressedSize`.
 Pictures sent inside `screen` are removed when it ends.
+
+`hasGraphics()` asks the terminal once and waits at most a second. It means
+Kitty graphics. Without a terminal it is `false` and writes nothing.
 
 Unless `check: false` is given, a function waits for the terminal's answer, and
 what the terminal refuses is an error such as
@@ -246,6 +325,10 @@ what is named, which may include pictures other programs sent:
 `keep: true` takes pictures off the screen but keeps their data, so
 `placeImage` can show them again. Kitty removes one animation frame per call:
 frame `n`, or the first.
+
+Naming two things in the map, or none, is an error. Naming one needs a terminal
+with picture support. Ghostty has no animation, and removes more than what you
+named for `cursor`, `cell` and `idRange`.
 
 ### Animation
 

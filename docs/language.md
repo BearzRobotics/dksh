@@ -593,7 +593,8 @@ fixed layouts, the ones binary files and C structures use, `bytes.unpack` and
 64 bit integers (lower case signed), `f d` floats, `x` a zero byte, `4s` a
 string of exactly 4 bytes and `8z` one that stops at its first zero byte. A
 leading `<` (the default) or `>` picks little or big endian, and a number
-repeats a code. A number that does not fit is an error.
+repeats a code. A number that does not fit is an error. A `Q` value above 2^63
+reads as the negative number with the same bits, because an `int` is signed.
 
 ```dksh
 var header = bytes.pack("<4sii", ["IWAD", 2306, 12371396])
@@ -1854,6 +1855,9 @@ var r = capture(ls /nonexistent)
 if (r.status != 0) { print("ls said: ${r.err}\n") }
 ```
 
+A line that only calculates `status(COMMAND)` and does nothing with the number is
+an error.
+
 ### Built-in commands
 
 Every builtin takes `--help` (and a lone `-h`, where `-h` is not an option), which
@@ -1892,6 +1896,34 @@ fn greet() { }
 which ls cd greet          # ls is /usr/bin/ls ; cd is a builtin ; greet is a function
 umask 027
 ```
+
+A few details about single builtins:
+
+- `echo` prints `--` like any other word. `command echo` still runs the builtin;
+  `/usr/bin/echo` runs the separate program.
+- `kill` is built into dksh. To run the program instead, write its path,
+  `/bin/kill`. `kill -l 9` names a signal number.
+
+The letters `ulimit` takes, and the unit of each:
+
+| Letter | Limit | Unit |
+|---|---|---|
+| `-c` | size of a core dump | blocks of 512 bytes |
+| `-d` | data | kB |
+| `-f` | size of a file written (used when you give no letter) | blocks of 512 bytes |
+| `-l` | locked memory | kB |
+| `-m` | memory in use (resident) | kB |
+| `-n` | open files | a count |
+| `-s` | stack | kB |
+| `-t` | CPU time | seconds |
+| `-u` | processes | a count |
+| `-v` | virtual memory | kB |
+
+`unlimited` removes a limit and `-a` lists them all. There are two limits of
+each kind: the soft one (`-S`) is enforced now, and the hard one (`-H`) is the
+highest the soft one may be raised to. Showing a limit gives the soft one unless
+you write `-H`. Only root can raise a hard limit, and asking for more than is
+allowed is an error.
 
 A script stops at the first command whose failure nothing handles. `set +e`
 turns that off from that line on, for the whole script, and `set -e` turns it
@@ -2255,6 +2287,8 @@ replaces the pending one.
 ### Exit status
 
 - `exit(3)` or `exit 3` ends the script with status 3.
+- The status is a whole number from 0 to 255. A larger number wraps around
+  (256 becomes 0). Something that is not a number, as in `exit no`, is an error.
 - An uncaught failed command ends it with **that command's status**.
 - Any other uncaught error ends it with status 1 (syntax and name errors: 2).
 - A command that cannot be found fails with status 127; a file that cannot
@@ -2275,6 +2309,7 @@ exit(0)                       # explicit success
 `trap(signal, fn)` registers a function that runs **between statements** when
 the signal arrives (a long-running foreground command finishes first).
 `trap("EXIT", fn)` runs when the shell exits, including after an error.
+Setting a new function for a signal replaces the old one.
 
 ```dksh
 const lock = "/tmp/myscript.lock"
@@ -2574,7 +2609,13 @@ same for your own: put the file in `~/.local/share/dksh/lib` and `import` it fro
 functions as the module's alias (`journal.read`), or leave them bare.
 
 `module.help({name, summary, usage, details, example, kind})` tells `help` about what a module added, so that `help
-NAME` works and the name shows in the list. An entry with no group is listed under **Custom builtin**, at the bottom
+NAME` works and the name shows in the list.
+
+The `name` and `summary` are required, and a key that is not in that list is an error. A name is letters, digits,
+`_` and `-`, with at most one dot; a command or a group cannot have a dot. `kind` is `"function"` unless you say
+otherwise.
+
+An entry with no group is listed under **Custom builtin**, at the bottom
 of the list; a name with a dot (`journal.read`) belongs to the group before it and is listed under **journal (cust.
 builtin)**. `kind: "group"` gives the group its own line. A name that dksh has for itself cannot be registered; a
 second call with the same name replaces the first.
@@ -2785,6 +2826,10 @@ you are likely to meet, they are listed under its example.
 | `file.lines(path = "-")` | lines of a file, or of standard input for `"-"` |
 | `readStdin()` | all of standard input as a string |
 
+A list prints as `[1, 2]` and a missing value as `null`. `print` writes to
+standard output; `term.write` writes to the terminal (see Terminal screens).
+An empty line in `file.lines` is the empty string `""`.
+
 ```dksh
 for (line in file.lines("/etc/hosts")) { if (line =~ '^127') { print("${line}\n") } }
 ```
@@ -2847,9 +2892,11 @@ while (true) {
 | `where(arr, fn)` | elements for which `fn(x)` is `true`; on a sequence, a lazy sequence |
 | `list.collect(v)` | all items of a sequence as an array (a copy, for an array) |
 | `list.repeat(v, n)` | a list of `n` copies of `v`; an array or map is copied for each place, so they are not shared |
+| `list.find(items, cond)` | the first item that passes, or `null` |
+| `list.merge(map, more...)` | a new map with the keys of them all; a later value wins |
 | `list.sum(items)`, `list.any(items, cond)`, `list.contains(items, x)` | `math.sum`; the stage `any`; the operator `x in items` (also for a map's keys) |
 | `list.sort(items, by...)`, `list.reverse(items)`, `list.unique(items, by...)`, `list.flatten(items, by...)`, `list.zip(items, other)`, `list.chunk(items, n)` | the stages `sortBy`, `reverse`, `uniq`, `flatten`, `zip` and `chunks`, called with the list first; they run the same code, so there is one behaviour. Added for those who look for these names in the group (they duplicate the stages) |
-| `list.range(start, end, step = 1)` | the ints from `start` up to, not including, `end` (a negative `step` counts down); `for (i in 0..n)` counts without making the list |
+| `list.range(start, end, step = 1)` | the ints from `start` up to, not including, `end` (a negative `step` counts down); `for (i in 0..n)` counts without making the list; more than ten million numbers is an error |
 
 ### C libraries: `ffi`
 
@@ -2894,8 +2941,8 @@ print("${pow(2, 10)}\n")
 | `text.join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
 | `text.trim(s, chars)`, `text.trimStart(s, chars)`, `text.trimEnd(s, chars)` | strip white space, or the characters in `chars`, at both ends or at one |
 | `text.trimPrefix(s, p)`, `text.trimSuffix(s, p)` | remove `p` from the start or the end when it is there |
-| `text.fit(s, columns, {align, ellipsis, fill})` | exactly `columns` terminal columns: cut (with the ellipsis) or padded; `align` is `left`, `right` or `center` |
-| `text.encode(s, encoding)`, `text.decode(bytes, encoding)` | `utf-8`, `utf-16le`, `utf-16be` and `latin1`; what cannot be read becomes U+FFFD |
+| `text.fit(s, columns, {align, ellipsis, fill})` | exactly `columns` terminal columns: cut (with the ellipsis) or padded; `align` is `left`, `right` or `center`; a wide character is never split in two, and `fill` must be a character one column wide |
+| `text.encode(s, encoding)`, `text.decode(bytes, encoding)` | `utf-8`, `utf-16le`, `utf-16be` and `latin1`; what cannot be read becomes U+FFFD; a zero byte is kept; half of a UTF-16 pair or unit becomes U+FFFD too |
 | `text.regexEscape(s)` | `s` for use inside a pattern: its syntax characters escaped |
 | `text.slice(s, start, length)` | part of a string, counted in characters (it also works on a list, but `a[1..3]` is the way for both); a negative `start` counts from the end, and what lies outside is left out |
 | `text.repeat(s, n)` | the string `n` times (there is no `*` for strings) |
@@ -2907,7 +2954,7 @@ print("${pow(2, 10)}\n")
 | `text.upper(s)`, `text.lower(s)` | case conversion by the Unicode simple mappings; `{lang: "tr"}` for Turkish |
 | `text.shellQuote(s)` | `s` as one word that `sh` and dksh both read back unchanged |
 | `text.toAscii(s, {mode, replacement})` | `s` as ASCII: `"translit"` (default) writes readable text (é to e, ß to ss, — to --), `"escape"` keeps everything (`\u{e9}`), `"drop"`, `"strict"` (an error with line and column) |
-| `text.fromAscii(s, {form, unknown})` | reads `\u{e9}`, `\uXXXX`, `\UXXXXXXXX`, `\xHH` and `\\` back; `form: "html"` reads `&eacute;` and `&#233;` |
+| `text.fromAscii(s, {form, unknown})` | reads `\u{e9}`, `\uXXXX`, `\UXXXXXXXX`, `\xHH` and `\\` back; `form: "html"` reads `&eacute;` and `&#233;` (two `\uXXXX` halves of a surrogate pair make one character); an unknown escape is an error with its line and column |
 | `text.isAscii(s)`, `text.isUtf8(s)` | is every byte ASCII; is `s` valid UTF-8 |
 | `text.nonAscii(s)` | the first character that is not ASCII as `{index, line, column, codepoint, char}`, or `null` |
 
@@ -2967,6 +3014,10 @@ there is one behaviour, only a spelling that is easier to find:
 
 A field is given as a string here (`"name"`); the `.name` form belongs to
 `sortBy` and to the stages after `|>`.
+The short `.name` form works only after `|>`. With `list.any` and the other
+calls that take a test, write a function: `r => r.n > 1`. Text sorts with all
+capital letters before all small ones. A map is not a list: to sort a map's
+keys, sort `list.keys(m)`.
 
 ```dksh
 var people = [{name: "Bo", age: 31}, {name: "Al", age: 31}, {name: "Cy", age: 25}]
@@ -3009,7 +3060,7 @@ Mistakes and what you see:
 | `isLink(p)` | is `p` itself a symbolic link |
 | `path.type(p)` | what `p` itself is, see below; `null` when there is nothing |
 | `file.read(p)` | whole file as a string (error if unreadable) |
-| `file.readAt(p, offset, length)` | a piece of a file or device from a byte offset (at most 1 GiB; fewer at the end) |
+| `file.readAt(p, offset, length)` | a piece of a file or device from a byte offset (at most 1 GiB; fewer at the end); a negative offset or length, a length over 1 GiB or an unreadable file is an error |
 | `file.write(p, s)`, `file.append(p, s)` | write or append |
 | `file.mkdir(p)` | the directory and its missing parents (`mkdir -p`); nothing happens when it is there |
 | `file.copy(src, dst)`, `file.move(src, dst)` | copy a file, or rename (a file at `dst` is replaced); `dst` may be a directory; a file crossing file systems is copied and removed, a directory cannot cross; never a directory tree (`cp -r` is the program) |
@@ -3021,6 +3072,7 @@ Mistakes and what you see:
 | `path.base(p)`, `path.dir(p)` | `path.base("/usr/lib/libc.so")` is `libc.so`, `path.dir` is `/usr/lib` |
 | `path.join(a, b, ...)` | parts joined with one `/`; empty parts are skipped, and a later `/` does not start over |
 | `path.short(p)` | replace the home directory prefix with `~` |
+| `path.match(name, pattern)` | does the string fit a wildcard pattern (`*`, `?`, `[abc]`)? `path.match("a.c", "*.c")` is `true`; `*` also matches `/` |
 | `path.ext(p)`, `path.stem(p)` | the extension with its dot, and the name without it: `path.ext("a.tar.gz")` is `.gz`, `path.stem` is `a.tar`; `.bashrc` has no extension |
 | `path.clean(p)` | `.`, repeated slashes and what `..` cancels removed, not made absolute (`..` it cannot cancel stays); `.` for nothing |
 | `path.relative(p, base)` | how to get to `p` from the directory `base` (both made absolute first; `.` for the same place) |
@@ -3059,6 +3111,12 @@ What to know:
   one that skips hidden names.
 - `file.mkdir` on a directory that is there does nothing, so it is safe to call
   at the top of a script.
+- A new directory gets the mode 0777 less the umask. It is an error when the
+  path, or one of its parents, is a file or cannot be written; the message
+  names the path and the reason.
+- `file.move` is also an error when both names are the same file, or when `dst`
+  is a directory holding a non-empty directory where `src` would go. The
+  message names the path and the reason.
 - `file.copy` and `file.move` replace a file that is already at the new name,
   without asking. Check with `exists` first when that would be a loss.
 - `file.remove` removes one file, one symbolic link (never what it points to)
@@ -3184,6 +3242,11 @@ try {
 | `sys.services()` | array of `{name, enabled, running, manager}` from the system's own manager (systemctl, rcctl, service, `/etc/rc.d`, launchctl); `enabled` and `running` are `null` where it cannot say |
 | `sys.ppid()` | the parent process id |
 
+About `complete.kind`: folders end in `/`, and `file` and `dir` take a word
+that already includes folders (`photos/ca`). `branch` means git branches and
+tags, `unit` means systemd units and `filesystem` means file system types. A
+kind that does not exist is an error that lists the kinds.
+
 ```dksh
 if ("sudo" in sys.user().groups) { print("may use sudo\n") }
 if (!sys.isRoot()) { printErr("run this with sudo\n") }
@@ -3191,6 +3254,8 @@ var data = path.join(sys.scriptDir(), "data.toml")     # a file beside the scrip
 ```
 
 `sys.os()` is for a script that has to act differently on different systems.
+On Linux it is an error when there is no `os-release` file; on other systems
+the answer then comes from the system's own name and release.
 `sys.platform()` is the other question: not what is installed, but what the dksh
 running the script was built for (`sys.platform().os == "freebsd"`). It never
 reads a file, so it answers the same on a machine without `/etc/os-release`.
@@ -3269,6 +3334,9 @@ splitting and no globbing, and the first is found on dksh's own `PATH`. `env`
 adds variables to the program's environment (a `null` value removes one) and
 `clearEnv: true` starts from an empty one. A program that cannot start raises an
 error that says why.
+The program gets the pseudo-terminal as its input, output and error, in a
+session of its own. In a double-quoted string dksh reads `$` itself, so to pass
+a `$` to a shell you start, write `\$` or use single quotes.
 
 | Function | What it does |
 |---|---|
@@ -3279,6 +3347,12 @@ error that says why.
 | `pty.kill(p, signal)` | a signal to the program's process group (`"HUP"` by default) |
 | `pty.close(p)` | hang up, wait half a second, kill the process group if it stays, release the pty |
 | `pty.ready(list, {keyboard, timeout})` | wait until one of the ptys has output (or hung up) or, with `keyboard: true`, a key was typed |
+
+`pty.write` waits until the program has taken everything. What you write is
+echoed back unless the program turned echo off, and it is an error when the
+program has hung up. `pty.wait` still knows the status after the program was
+collected (by a prompt or by `pty.close`). A program that writes a lot can stall
+until it is read, so use `pty.read` before you wait for it.
 
 To show a program inside your own full-screen program, wait for both at once,
 and forward what was typed with `term.readBytes`, which gives the bytes the
@@ -3508,6 +3582,17 @@ A `datetime` is one of the four kinds TOML has: with an offset
 | `time.fromFiletime(ticks)`, `time.toFiletime(t)` | a Windows FILETIME (100-nanosecond ticks since 1601-01-01 UTC) and the moment it stands for |
 | `time.fromDos(n)`, `time.toDos(t)` | a packed MS-DOS (FAT, zip) timestamp, the date in the high 16 bits and the time in the low 16, and the local date and time it stands for |
 
+A few rules:
+
+- `time.parse` with a format: a space in the format matches any amount of white
+  space, or none. A date needs the year, the month and the day. Day names (`%a`,
+  `%A`) are read but not checked. `%I` needs `%p`.
+- `time.add`: `years` and `months` must be whole numbers. The other units are
+  added to the time as it is written, and the offset stays. A time of day
+  without a date cannot be moved. A unit that does not exist, such as `weeks`,
+  is an error.
+- `time.format` shows a date without a time of day as 00:00.
+
 Fields: `year month day hour minute second nanosecond offset` (minutes),
 `weekday`, `unix` (seconds). A part the value does not have is `null`.
 Datetimes compare with `< <= > >=`; `a - b` is seconds; `a + n` and `a - n`
@@ -3567,6 +3652,7 @@ toml.save("app.toml", app)          # the file's comments stay
 - `save` writes a new file beside the old one and renames it over it, so a
   failed write leaves the old file whole. Permissions are kept, and a symbolic
   link stays a link.
+- `toml.save` and `yaml.save` make the file when it is missing.
 - `toml.save` on an existing file changes only what differs: comments stay, and
   with no differences the file is not touched. Comments inside arrays and inline
   tables are lost, and layout is tidied (spacing, number style). A file that is
@@ -3707,6 +3793,12 @@ and `true`/`false` become numbers and booleans, and an empty field is `""`.
 
 `tsv.parse`, `tsv.stringify`, `tsv.load` and `tsv.save` do the same with a tab between fields. Use the
 stages (`file.read(p) |> from("csv")`) to read a stream as it arrives, and the groups for one value.
+
+In `csv` and `tsv`, a row with more or fewer cells than the header is an error
+(E0022) that gives the line number. A header with no rows gives an empty array,
+and a quoted cell stays text. `tsv.stringify` makes a column for every name in
+the records, in the order first seen; a record without that name leaves the cell
+empty, and a cell holding a tab or a line break is an error.
 
 ```dksh
 var rows = csv.parse("name,qty\napple,3\npear,5\n")
@@ -3893,6 +3985,22 @@ over ssh and in a pipe. In a scene `x` goes right, `y` up, and a camera at
 `[0, 0, 3]` looks at the origin; rotations are radians. A triangle with a corner
 closer than 0.05 to the camera is left out rather than clipped.
 
+A buffer is 1 to 4096 pixels wide and high, and at most 16777216 pixels in all.
+
+What `gfx.render` uses when you leave something out: a mesh is `at` `[0, 0, 0]`,
+with no rotation, `scale` 1 (a number or `[x, y, z]`) and a light grey `color`.
+The camera needs `eye`; `target` is `[0, 0, 0]`, `fov` is 60 degrees (1 to 170)
+and `up` is `[0, 1, 0]`. The options are `mode` (`"gouraud"`), `light`
+(`[0.4, 0.8, 0.6]`), `cull` (`true`; `false` also draws the back faces) and
+`clear`, a color that fills the buffer first. In `"wire"` mode hidden lines show
+through. An unknown key, or a camera without `eye`, is an error. `gfx.render`
+returns nothing.
+
+`gfx.loadObj` reads the `v x y z` lines of a Wavefront OBJ file as points and the
+`f` lines as faces. The first point is number 1, a face has three or more
+corners, and the `a/b/c` form and negative numbers work. The lighting is worked
+out from the faces. Like `gfx.mesh`, it returns a number that names the mesh.
+
 ```dksh
 var b = gfx.buffer(96, 48)
 var scene = [
@@ -3927,7 +4035,7 @@ result.
 | Function | Description |
 |---|---|
 | `log.debug(msg...)`, `log.info(msg...)`, `log.warn(msg...)`, `log.error(msg...)` | write `LEVEL: msg` to standard error; several arguments are joined with spaces, as `print` does; nothing when the level is below the current one |
-| `log.fatal(msg...)` | write `FATAL: msg`, even when the level is `off`, then end the script with status 1, as `exit(1)` does |
+| `log.fatal(msg...)` | write `FATAL: msg` (not when the level is `off`), then end the script with status 1, as `exit(1)` does |
 | `log.setup(options = {})` | change the options given: `level`, `timestamps`, `name`, `file`, `journal` (below); an unknown option is an error |
 | `log.level()`, `log.level(name)` | the current level's name, or set it |
 
@@ -3972,7 +4080,7 @@ the plain check; these show what was wrong.
 | `testing.skip(reason)` | end the running test as skipped; only in a test block run with `--test` |
 | `file.tempDir()`, `file.tempFile(text = "")` | a new directory or file in a private directory under `$TMPDIR` (else `/tmp`); removed when the test ends, outside a test when the script ends |
 | `testing.env({NAME: "value", OTHER: null}, fn)` | run `fn` with those environment variables set (null removes), then put them back, also after an error; returns what `fn` returns |
-| `testing.snapshot(name, value)` | compare with `snapshots/NAME.snap` next to the file: a string as it is, anything else as indented JSON; a missing snapshot is written; a different one fails with a line diff, or is replaced when `DKSH_UPDATE` is set |
+| `testing.snapshot(name, value)` | compare with `snapshots/NAME.snap` next to the file: a string as it is, anything else as indented JSON; a missing snapshot is written; a different one fails with a line diff, or is replaced when `DKSH_UPDATE` is set. The name is a plain file name (no `/` or `..`), the folder is next to the script that calls it, and writing a snapshot prints a `NOTE` line |
 | `testing.bench(fn, {runs: 10, warmup: 1})` | seconds per call as `{min, median, mean, max, runs}` |
 | `debug.gc()` | collect garbage now; `{live, collections}`, `live` in bytes |
 | `debug.noLeak(fn, {runs: 50, slack: 262144})` | fail when calling `fn` keeps growing live memory (see below); returns `{growth, perRun}` |
@@ -4042,32 +4150,149 @@ leak found
 
 ### Script arguments: `cli.parse`
 
-```dksh
-var opts = cli.parse({
-	days:    {short: "n", default: 7, help: "age in days"},
-	dryRun:  {default: false, help: "change nothing"},
-	exclude: {short: "x", type: "list", help: "skip a name"},
-}, {about: "Remove old logs."})
+When you run a script you can type more words after its name. Those words are
+the script's **arguments**. An argument that starts with a dash, such as
+`--times`, is an **option**: it changes how the script behaves. `cli.parse`
+reads the arguments for you.
 
-if (opts.debug) { printErr("days: ${opts.days}\n") }
-for (dir in opts.args) { echo $dir }
+You tell it which options your script accepts. It gives back a value, usually
+called `opts`, that holds what the person typed. Save this as `greet.dksh`:
+
+```dksh file=greet.dksh
+const opts = cli.parse({
+	times: {short: "t", default: 1, help: "how many times to say it"},
+	loud:  {default: false, help: "use capital letters"},
+}, {about: "Say hello.", name: "greet"})
+
+for (name in opts.args) {
+	var line = "hello ${name}"
+	if (opts.loud) {
+		line = text.upper(line)
+	}
+	for (i in 0..opts.times) {
+		print("${line}\n")
+	}
+}
 ```
 
-Run as `clean.dksh -n 30 --dry-run -x a -x b /var/log`.
+Run it, first with only a name, then with options:
 
-- Each option may have `short`, `default`, `help`, `required` and `type`
-  (`"bool"`, `"int"`, `"float"`, `"string"`, `"list"`, `"datetime"`). Without
-  `type` it follows the default; without either it is a string.
-- The long name is the key, with `dryRun` written `--dry-run`.
-- `--days 30`, `--days=30`, `-n 30` and `-n30` are the same; flags can be
-  grouped (`-vx`); `--` ends the options.
-- Every script gets `-h`, `--help` and `-d`, `--debug`; `-h` and `-d` cannot be
-  reused. `--debug` only sets `opts.debug`.
-- Other arguments are in `opts.args`.
-- `--help` prints the help and exits 0. A mistake on the command line prints a
-  message and exits 2.
-- Settings: `about`, `name` (default: the script's file name), `args` (default:
-  `args`).
+```sh run
+dksh greet.dksh Ann
+dksh greet.dksh --times 2 --loud Ann Bob
+```
+
+```output
+hello Ann
+HELLO ANN
+HELLO ANN
+HELLO BOB
+HELLO BOB
+```
+
+Reading the script:
+
+- `times` and `loud` are the names of the options. A person types `--times`;
+  the script reads `opts.times`.
+- `short: "t"` adds a one-letter name, so `-t 2` means the same as `--times 2`.
+- `default` is the value when nobody types the option.
+- `help` is the line that explains the option to the person running the script.
+- `opts.args` holds every argument that was not an option: here, the names.
+- `about` says what the whole script does, and `name` is what the script calls
+  itself in messages (without it, the file's name).
+
+Anyone can ask what a script accepts with `--help`:
+
+```sh run
+dksh greet.dksh --help
+```
+
+```output
+Usage: greet [options] [args...]
+
+Say hello.
+
+Options:
+  -t, --times NUMBER  how many times to say it (default: 1)
+      --loud          use capital letters
+  -h, --help          show this help and exit
+  -d, --debug         turn on debug output
+```
+
+A mistake ends the script with status 2 and says what was wrong:
+
+```sh run
+dksh greet.dksh --times lots Ann
+echo "status $?"
+```
+
+```output
+greet: --times needs a whole number, got 'lots'
+Try 'greet --help' for more information.
+status 2
+```
+
+**Kinds of option.** The `default` decides what an option takes. `type` says it
+outright: `"bool"`, `"int"`, `"float"`, `"string"`, `"list"` or `"datetime"`.
+
+| You write | The person types | The script gets |
+|---|---|---|
+| `default: false` | `--loud` | a switch: `true` or `false` |
+| `default: 1` | `--times 3` | a whole number |
+| `default: 1.5` | `--wait 0.5` | a number with a fraction |
+| `default: "world"` | `--name Ann` | text |
+| `type: "list"` | `--skip a --skip b` | every value, in an array |
+| `type: "datetime"` | `--since 2026-01-31` | a date |
+| neither | `--name Ann` | text, or `null` if not typed |
+
+**Plain words with names.** A script often needs words that have no dash, such
+as a folder to work on. With `positional: true` an option is filled by the
+word's place instead of `--name`. `choices` lists the only values allowed, for
+positionals and for ordinary options. Save this as `tag.dksh`:
+
+```dksh file=tag.dksh
+const opts = cli.parse({
+	action: {positional: true, required: true, choices: ["add", "remove"], help: "what to do"},
+	names:  {positional: true, type: "list", help: "who to do it to"},
+}, {name: "tag"})
+
+for (name in opts.names) {
+	print("${opts.action} ${name}\n")
+}
+```
+
+```sh run
+dksh tag.dksh add ann bob
+dksh tag.dksh rename ann
+echo "status $?"
+```
+
+```output
+add ann
+add bob
+tag: ACTION must be one of add, remove, got 'rename'
+Try 'tag --help' for more information.
+status 2
+```
+
+- The words are handed out in the order the names are listed.
+- A missing `required` word is reported, and so is a word too many.
+- A positional with `type: "list"` takes all the words that are left, so it
+  goes last. A required positional cannot follow an optional one.
+- With positionals, `opts.args` is empty.
+
+**More rules.**
+
+- `required: true` stops the script unless the person types the option.
+- A name of two words has a capital in the script and a dash on the command
+  line: `dryRun` is typed `--dry-run` and read as `opts.dryRun`.
+- `--times 3`, `--times=3`, `-t 3` and `-t3` all mean the same. Switches can be
+  grouped (`-vx`). After `--`, nothing is read as an option.
+- Every script gets `-h`, `--help`, and `-d`, `--debug`, which only sets
+  `opts.debug`. Your options cannot be named `help`, `debug` or `args`, or use
+  `-h` or `-d`.
+- The setting `args` gives `cli.parse` a list to read instead of what was
+  typed, to try things out.
 
 ---
 
@@ -4077,8 +4302,8 @@ Using the prompt, the line editor, history, completion, job control, tables
 and records at the prompt, help and error codes, the debugger, `--test`,
 flowcharts, editors, terminals, environment variables, exit statuses and
 login shells are described in [the shell guide](shell.md). Moving from other
-languages is in [Coming from bash](shell.md#coming-from-bash) and
-[Coming from Python](shell.md#coming-from-python). Larger scripts are in
+languages is in [Coming from bash](advanced-scripting.md#coming-from-bash) and
+[Coming from Python](advanced-scripting.md#coming-from-python). Larger scripts are in
 [Advanced scripting](advanced-scripting.md).
 
 

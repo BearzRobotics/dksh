@@ -225,6 +225,19 @@ fn show(o: *Out, e: Entry, p: Paint) void {
         put(o, "\n", .{});
         p.block(o, out, false);
     }
+    for (e.more) |m| {
+        put(o, "\n", .{});
+        p.word(o, "1", "Another example:");
+        put(o, " ", .{});
+        p.prose(o, m.title);
+        put(o, "\n", .{});
+        p.block(o, m.example, true);
+        if (m.output) |out| {
+            p.word(o, "1", "Output:");
+            put(o, "\n", .{});
+            p.block(o, out, false);
+        }
+    }
 }
 
 /// Does the overview list this entry? Members of a group (`json.parse`),
@@ -384,7 +397,17 @@ fn asJson(o: *Out) void {
         jsonString(o, e.example);
         put(o, ",\"output\":", .{});
         if (e.output) |out| jsonString(o, out) else put(o, "null", .{});
-        put(o, "}}\n", .{});
+        put(o, ",\"more\":[", .{});
+        for (e.more, 0..) |m, i| {
+            put(o, "{s}{{\"title\":", .{if (i > 0) "," else ""});
+            jsonString(o, m.title);
+            put(o, ",\"example\":", .{});
+            jsonString(o, m.example);
+            put(o, ",\"output\":", .{});
+            if (m.output) |out| jsonString(o, out) else put(o, "null", .{});
+            put(o, "}}", .{});
+        }
+        put(o, "]}}\n", .{});
     }
     for (data.codes) |c| {
         put(o, "{{\"name\":\"{s}\",\"kind\":\"code\",\"warning\":{},\"summary\":", .{ c.code, c.warning });
@@ -858,14 +881,20 @@ pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8
         emit(ip, found.items, true);
         return 0;
     }
-    if (argv.len == 2 and std.mem.eql(u8, argv[1], "categories")) {
+    // How to show the page does not change which page is asked for.
+    var words: std.ArrayList([]const u8) = .empty;
+    for (argv) |a| {
+        if (std.mem.eql(u8, a, "--text") or std.mem.eql(u8, a, "--no-color")) continue;
+        words.append(mem.gpa, a) catch @panic("out of memory");
+    }
+    if (words.items.len == 2 and std.mem.eql(u8, words.items[1], "categories")) {
         var o: Out = .empty;
         listCategories(&o);
         emit(ip, o.items, true);
         return 0;
     }
-    if (argv.len > 2) joined: {
-        const name = joinNames(argv) orelse break :joined;
+    if (words.items.len > 2) joined: {
+        const name = joinNames(words.items) orelse break :joined;
         const found = lookupCategory(name);
         const index = found.index orelse break :joined;
         var o: Out = .empty;

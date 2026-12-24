@@ -101,6 +101,19 @@ fn ffiType(k: Kind) *c.ffi_type {
     };
 }
 
+/// Whether `x` passes through an integer type without losing bits. Both readings
+/// of the bits are accepted (-1 as a u32, 0xFFFFFFFF as an i32), as scripts use
+/// them for masks; only a value that would be cut short is refused.
+fn fits(k: Kind, x: i64) bool {
+    const bits: u6 = switch (k) {
+        .i8, .u8 => 8,
+        .i16, .u16 => 16,
+        .i32, .u32 => 32,
+        else => return true,
+    };
+    return x >= -(@as(i64, 1) << (bits - 1)) and x < (@as(i64, 1) << bits);
+}
+
 fn asInt(v: std.json.Value) ?i64 {
     return switch (v) {
         .integer => |i| i,
@@ -248,6 +261,7 @@ fn call(fd: c_int, obj: std.json.ObjectMap) bool {
             },
             else => {
                 const x = asInt(v) orelse return fail(fd, "argument {d} must be an integer", .{i + 1});
+                if (!fits(k, x)) return fail(fd, "argument {d}: {d} does not fit in {s}", .{ i + 1, x, tn.string });
                 slots[i] = @bitCast(x);
             },
         }

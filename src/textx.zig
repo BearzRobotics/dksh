@@ -428,15 +428,20 @@ pub fn hmac(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // The functions below add no behaviour of their own: each runs the stage or operator the help text
 // names, so a script gets the same result whichever it writes.
 
+/// Puts the function's name on an error raised at this call.
+fn nameIn(ip: *Interp, e: anyerror, span: Span, who: []const u8) void {
+    if (e == error.Raise and ip.err.span.file == span.file and ip.err.span.start == span.start and ip.err.span.end == span.end and
+        !std.mem.startsWith(u8, ip.err.message, who))
+        ip.err.message = mem.print("{s}: {s}", .{ who, ip.err.message });
+}
+
 /// Runs the stage; an error of the stage's own (raised at this call, not inside a function the
 /// script gave it) says which function was called, since the stage's messages name the stage.
 fn stageFn(comptime who: []const u8, comptime stage: []const u8) value.NativeFn {
     return struct {
         fn call(ip: *Interp, args: []const Value, span: Span) Error!Value {
             return stages.run(ip, stage, args[0], args[1..], span) catch |e| {
-                if (e == error.Raise and ip.err.span.file == span.file and ip.err.span.start == span.start and ip.err.span.end == span.end and
-                    !std.mem.startsWith(u8, ip.err.message, who))
-                    ip.err.message = mem.print("{s}: {s}", .{ who, ip.err.message });
+                nameIn(ip, e, span, who);
                 return e;
             };
         }
@@ -459,6 +464,37 @@ pub const listChunk = stageFn("list.chunk", "chunks");
 pub const listAny = stageFn("list.any", "any");
 /// `text.lines(s)` is `s |> lines`.
 pub const textLines = stageFn("text.lines", "lines");
+
+/// `list.find(items, condition)`: the first item the condition is true for, or null.
+pub fn listFind(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return findItem(ip, args, span) catch |e| {
+        nameIn(ip, e, span, "list.find");
+        return e;
+    };
+}
+
+fn findItem(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .array) return ip.raise(span, "the first argument must be a list, got {s}", .{args[0].typeName()});
+    try stages.needCall(ip, args[1], span);
+    var i: usize = 0;
+    while (i < args[0].array.items.items.len) : (i += 1) {
+        const item = args[0].array.items.items[i];
+        const r = try ip.callValue(args[1], &.{item}, span);
+        if (r != .bool_) return ip.raise(span, "the condition must be true or false, got {s}", .{r.typeName()});
+        if (r.bool_) return item;
+    }
+    return .null_;
+}
+
+/// `list.merge(map, more...)`: a new map with the keys of them all; a later one wins.
+pub fn listMerge(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const out = Value.newMap();
+    for (args) |a| {
+        if (a != .map) return ip.raise(span, "list.merge: needs maps, got {s}", .{a.typeName()});
+        for (a.map.m.keys(), a.map.m.values()) |k, v| out.put(k, v);
+    }
+    return .{ .map = out };
+}
 
 /// `list.contains(items_or_map, x)` is `x in items_or_map`.
 pub fn listContains(ip: *Interp, args: []const Value, span: Span) Error!Value {

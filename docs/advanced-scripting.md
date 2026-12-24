@@ -757,6 +757,9 @@ first non-ASCII character: line 1 column 4 is é
 ?? ? __ _ 12
 ```
 
+Control characters such as new lines are kept, and text that is already ASCII
+comes back unchanged.
+
 The default mode, `"translit"`, is for reading: some of the text is lost.
 `{mode: "escape"}` loses nothing. A character becomes `\u{e9}`, and `fromAscii`
 reads it back, so a file in this form can be restored exactly. `"drop"`
@@ -1032,11 +1035,18 @@ datetime to give seconds as a float.
 
 ### Take arguments and options
 
-`cli.parse(options, settings)` reads the script's arguments. Each option names
-what it takes: `short`, `default`, `type` (`"bool"`, `"int"`, `"float"`,
-`"string"`, `"list"`, `"datetime"`), `help` and `required`. What is left over
-after the options is `opts.args`. Every script that uses it gets `-h`,
-`--help`, `-d` and `--debug` for free.
+The words typed after a script's name are its **arguments**: in
+`dksh greet.dksh --times 2 Ann`, they are `--times`, `2` and `Ann`. One that
+starts with a dash is an **option**, which changes how the script behaves.
+
+`cli.parse` reads them for you. You list each option your script accepts, with
+`default` (the value when it is not typed), `short` (a one-letter name) and
+`help` (a line explaining it). It gives back a value, here `opts`: each option
+is in it under its own name, and everything else is in `opts.args`. Anyone
+running the script can type `--help` to see the options. `help cli.parse`, and
+"Script arguments" in the language manual, explain every part.
+
+Save this as `greet.dksh`, then run it as shown below:
 
 ```dksh file=greet.dksh
 #!/usr/bin/env dksh
@@ -2218,6 +2228,15 @@ second 3
 For parallel work with results, run each piece in a function with `&` and
 collect the output files afterwards.
 
+In the list `jobs` prints, `+` marks the newest job, the one used when you name
+none, and the others show `-`. With `jobs |>` each job is a record with `id`,
+`pid`, `state`, `status` and `command`. In a script the list is not updated by
+itself, so a finished job can show as Running until `wait` collects it.
+
+`disown %N` makes the shell forget a job: the program keeps running, but `fg`,
+`bg`, `wait` and `kill %N` can no longer reach it. With no job, or a number that
+does not exist, it is an error.
+
 ## Logging and retrying in admin scripts
 
 A script that runs from cron or a service unit has nobody watching it. It
@@ -2644,6 +2663,45 @@ dksh --flowchart --function=clamp clamp.dksh
 
 `--flowchart=svg` writes a picture. `--tree` shows how dksh parsed a line.
 
+**The debugger's commands.** At the `(dksh)` prompt:
+
+| Command | Does |
+|---|---|
+| `s [N]` | run to the next line, going into calls |
+| `n [N]` | run to the next line, stepping over calls |
+| `until [LINE]` | like `n`, but does not go round a loop again; with a line, run to it |
+| `finish` | run until the current function has returned |
+| `c` | run until a breakpoint |
+| `b 12`, `b load` | set a breakpoint on a line or a function |
+| `b total if len(numbers) == 0` | stop there only when the condition is true |
+| `b 5 do sum` | show `sum` each time line 5 is reached, without stopping |
+| `tbreak WHERE` | a breakpoint that is deleted when it is hit |
+| `watch NAME` | stop when the variable changes |
+| `d [N]` | delete one breakpoint or watch, or all of them |
+| `info breakpoints` | list breakpoints and watches |
+| `display EXPR`, `undisplay [N]` | show a value at every stop; stop showing it |
+| `bt` | the calls that led here |
+| `frame N`, `up`, `down` | choose which call to look at |
+| `p EXPR` | show a value; `p x = 5` changes a variable |
+| `info locals` | the variables of the chosen call |
+| `list` | show the source |
+| `shell CMD` | run a command, with the call's variables |
+| `help`, `q` | list the commands; end the script |
+
+Enter on an empty line repeats the last command. Under `--debug`, an error that
+nothing catches stops in the debugger before dksh exits. `$( )`, the steps of a
+`|` pipeline, `subshell` and `&` run in processes of their own and do not
+stop unless you say `set follow-fork child`. With `--json` the debugger writes
+one JSON object on each line, for programs to read.
+
+**Crash dumps.** `dksh --dump-on-error=crash.json script.dksh` writes a file when
+an error that nothing catches ends the script: the error, the calls with their
+variables, and the source. `dksh --postmortem crash.json` opens it with `bt`,
+`frame`, `up`, `down`, `p`, `info locals` and `list`; `c` or `q` leaves. Nothing
+runs, so `step`, `next`, `finish`, `shell` and changing a variable are refused.
+A function held in a variable comes back as its text. `--ex` and `--json` work
+as they do with `--debug`. A dump may hold secrets, so look before you send it.
+
 **Stop and look.** `dksh --debug script.dksh` opens the debugger before the
 first statement, and `debug.breakpoint()` stops at that line. The commands are
 gdb's and lldb's: `b`, `c`, `n`, `s`, `bt`, `p`, `info locals`, `finish`.
@@ -2794,6 +2852,113 @@ macOS; outside Linux it links the system's C library (see
 
 Check what a script needs: `dksh -n script.dksh` for the syntax, and
 `which NAME` in the shell for each program you call.
+
+### Coming from bash
+
+dksh reads like C, not like `sh`. Variables are declared, blocks use braces, and
+a variable never splits into words.
+
+| bash | dksh |
+|---|---|
+| `x=5` | `var x = 5` |
+| `readonly x=5` | `const x = 5` |
+| `echo "$x"` | `echo $x` (never splits, so no quotes are needed) or `print(x)` |
+| `export X=1` | `env.X = "1"` |
+| `unset X` | `env.X = null` |
+| `LANG=C sort f` | `LANG=C sort f` |
+| `case $x in ... esac` | `switch (x) { ... }` |
+| `${PIPESTATUS[@]}` | `debug.pipeStatus()` |
+| `${X:-default}` | `env.X orelse "default"` (only when unset, not when empty) |
+| `$((a + b))` | `a + b` in expression mode: `var s = a + b` |
+| `${#arr[@]}` | `len(arr)` |
+| `"${arr[@]}"` | `@arr` |
+| `arr+=(x)` | `list.push(arr, x)` |
+| `for f in *.txt; do ...; done` | `for (f in glob("*.txt")) { ... }` or `for (f in @(ls *.txt)) { ... }` |
+| `if [ -f x ]; then ...; fi` | `if (isFile("x")) { ... }` |
+| `if [ "$a" = "b" ]` | `if (a == "b")` |
+| `[[ $s =~ ^a ]]` | `if (s =~ '^a') { ... }` |
+| `[[ $s == *abc* ]]` (does `s` contain `abc`) | `if ("abc" in s) { ... }` (`text.contains(s, "abc")` is the same test) |
+| `x=$(cmd)` | `var x = $(cmd)` |
+| `mapfile -t a < <(cmd)` | `var a = @(cmd)` |
+| `cmd; echo $?` | `cmd` then `status` (a number), or `var rc = status(cmd)` |
+| `set -e`, `set +e`, `set -x`, `set -h` | the same; `-e` is the default for scripts; `-h` remembers where programs were found. Other `set` options do not exist |
+| `cmd \|\| true` | `cmd \|\| true` (a failed command is handled by `\|\|`, `if`, `!`, `status(cmd)`) |
+| `read -p "Name? " n` | `var n = input("Name? ")` |
+| `printf '%.2f\n' $x` | `print("${x:.2f}")` |
+| `echo -n text` | `print("text")` (it adds no newline) |
+| `source ~/.bashrc` | `source ~/.config/dksh/dkshrc.dksh`; it reloads, and bash files cannot be read |
+| `if ! cmd; then` | `if ! cmd { ... }` |
+| `f() { echo $1; }` | `fn f(a) { print(a) }` |
+| `trap 'rm $f' EXIT` | `trap("EXIT", fn(s) { rm -f $f })` |
+| `(cd /tmp; ls)` | `subshell { cd /tmp; ls }` |
+| `alias ll='ls -l'` | `fn ll(...rest) { ls -l @rest }` |
+| `cat <<EOF ... EOF` | `cat <<< "..."` with a multi-line string (a here-document is an error, `E0107`) |
+| `a{1,2}.txt` | not supported; build the list: `["a1.txt", "a2.txt"]` |
+| `eval "$s"` | not supported |
+| `source f` | `source f` (runs in the global scope) |
+| `$RANDOM`, `$$`, `$?` | `math.random(n)`, `sys.pid()`, `status` or `status(cmd)` |
+
+Not supported: here-documents, `eval`, aliases, brace expansion, process
+substitution (`<(cmd)`), and descriptor copies other than `2>&1`.
+
+At the prompt `ls`, `df`, `du` and other programs with a description file print a
+table. For the program's own text, run `command ls` or put it in a pipe
+(`ls | cat`). To turn the tables off, run `dksh config set tables off` (kept for
+every shell), write `env.DKSH_TABLES = "off"` (this shell), or start dksh with
+`DKSH_TABLES=off`; `"on"` turns them back on. Records for `|>` do not depend on
+it.
+
+### Coming from Python
+
+Most of the language will feel familiar. These are the places where it does not.
+
+| Python | dksh |
+|---|---|
+| `print(f"hi {name}")` | `print("hi $name")` or `"hi ${name}"` |
+| `f"{x:.2f}"` | `"${x:.2f}"` |
+| `input("Name? ")` | `input("Name? ")` (gives `null` at the end of input) |
+| `if x:` ... `elif` ... `else:` | `if (x) { } else if (y) { } else { }` |
+| indentation | braces |
+| `and`, `or`, `not` | `&&`, `\|\|`, `!` |
+| `None`, `True`, `False` | `null`, `true`, `false` |
+| `def f(a, b=1, *rest):` | `fn f(a, b = 1, ...rest) { }` |
+| `lambda x: x + 1` | `x => x + 1` |
+| `for x in xs:` | `for (x in xs) { }` |
+| `for i in range(3):` | `for (i in 0..3) { }` |
+| `d = {"a": 1}` | `var d = {a: 1}` |
+| `d["a"]`, `d.get("a")` | `d.a`, `d["a"]` (a missing key is `null`) |
+| `"a" in d`, `x in lst` | the same |
+| `xs[1:]`, `xs[-1]` | `xs[1..]`, `xs[-1]` |
+| `len(xs)` | `len(xs)` (counts characters in a string) |
+| `try: ... except E as e:` | `try { } catch (e: E) { }` |
+| `finally`, `raise` | `finally`, `error("...")` |
+| `with open(f) as h:` | `file.read(f)`, `file.write(f, text)`, `defer` for cleanup |
+| `class B(A):` | `class B extends A { }` |
+| `import json`, `json.loads(s)` | built in: `json.parse(s)` |
+| `os.environ["HOME"]` | `env.HOME` |
+| `sys.argv[1:]` | `args` |
+| `os.path.join(a, b)` | `path.join(a, b)` |
+| `subprocess.run(["ls", "-l"])` | `ls -l` |
+| `subprocess.run(..., capture_output=True)` | `capture(ls -l)` |
+| `out = subprocess.check_output(...)` | `var out = $(ls -l)` |
+| `# comment` | `# comment` (`//` is not a comment) |
+| `"x" * 3`, `2 ** 3` | not supported |
+| `s.upper()` | `text.upper(s)`: strings have no methods; functions take them |
+| `is None` | `== null` |
+
+What is new to a Python programmer:
+
+- **A line that starts with a name is a command**, unless the name is a
+  declared variable followed by `=` or the name is followed at once by `(`.
+  `ls -l` runs a program, and `x + 1` on its own line is a command named `x`.
+  See "Commands and expressions" in the language reference.
+- **`|` and `|>`** are not bit-or. In a command `|` is a pipe; `|>` passes values
+  along. In an expression `|` is bit-or.
+- **A failed command stops the script**, like an uncaught exception. Handle it
+  with `||`, `if`, `status()` or `try`.
+- **Variables are declared** with `var` or `const`. `x = 1` on a name that does
+  not exist is an error, which catches typos.
+- **Strings count characters**, not bytes: `len("héllo")` is 5.
 
 ### Coming from nushell or PowerShell
 

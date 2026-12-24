@@ -46,8 +46,12 @@ fn matching(topics, query) {
 	if (len(words) == 0) { return arrange(headings, items) }
 	var byName = where(items, t => hasAll(std.text.lower(t.name), words))
 	var byText = where(items, t => !hasAll(std.text.lower(t.name), words) && hasAll(std.text.lower(t.name) + " " + std.text.lower(t.text), words))
+	# The headings with a name that matches come first, so that what was typed is in view.
+	var named = where(headings, h => len(where(byName, t => t.category == h.name)) > 0)
+	var others = where(headings, h => len(where(byName, t => t.category == h.name)) == 0)
+	for (h in others) { std.list.push(named, h) }
 	for (t in byText) { std.list.push(byName, t) }
-	return arrange(headings, byName)
+	return arrange(named, byName)
 }
 
 # The query without its last word (Ctrl-W), or without its last character.

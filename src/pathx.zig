@@ -3,6 +3,7 @@
 //! that `path.abs` uses. Nothing here touches the file system.
 
 const std = @import("std");
+const glob = @import("glob.zig");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
 const value = @import("value.zig");
@@ -85,6 +86,13 @@ pub fn pathExt(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 pub fn pathStem(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .str = stem(try needPath(ip, args[0], span, "path.stem")) };
+}
+
+/// `path.match(name, pattern)`: the shell's wildcards, against a string.
+pub fn pathMatch(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const name = try needPath(ip, args[0], span, "path.match");
+    const pattern = try needPath(ip, args[1], span, "path.match");
+    return .{ .bool_ = glob.fnmatch(pattern, name) };
 }
 
 // ------------------------------------------------------------------- tests

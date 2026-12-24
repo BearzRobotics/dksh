@@ -80,7 +80,8 @@ the `args` list.
 --coverage[=file]
 : Run the script (with `--test`, its tests) and report which lines that start a
   statement ran, in the script and in the files it imports: a summary on
-  standard error, or JSON in `file`.
+  standard error, or JSON in `file`. With `--test`, the lines that did not run are what
+  the tests leave untested.
 
 --profile[=file]
 : Run the script and report the time spent: each function (calls, total time,
@@ -99,6 +100,11 @@ the `args` list.
 --flowchart[=format]
 : Draw the control flow instead of running. format is `ascii` (the default),
   `svg` or `edges`.
+  In the `ascii` picture `[ ]` is a step, `< >` a choice, `( )` a start or end,
+  and `{ }` a boundary such as `try`. A `|` leads on to the next box; a line on
+  the right is a jump to the `v<` where it arrives, and `^` marks one that goes
+  back up. The `svg` picture also draws a line from every call to the start of
+  the function it calls.
 
 --function=name
 : With `--flowchart`, draw only that function or `Class.method`.
@@ -131,6 +137,14 @@ the `args` list.
   second `initialize` or a request after `shutdown` gets -32600. Exit status
   0 after `shutdown` and `exit`, 1 when the input ends or `exit` comes without
   `shutdown`. See the Editors section of the guide (`docs/shell.md`).
+
+  The quick fixes rewrite names dksh does not have: `$?` to `status`, `filter`
+  to `where`, `contains` to the operator `in`, and `substr` to a slice.
+  Formatting is that of `dksh fmt`. An unclosed bracket is reported where it
+  opens. If the server does not start, check that `dksh` is on the editor's
+  `PATH`, which can differ from your shell's; the editor's language server log
+  shows the reason. `dksh --lsp` run by hand waits silently for input (Ctrl-D
+  ends it). Setup files are in `editors/` in the source.
 
 --test
 : Run the script's `test` blocks. Exit 1 if any failed. A test that calls
@@ -185,6 +199,7 @@ the `args` list.
   (`supportsStartDebuggingRequest`); the launch setting `"followChildren":
   false` turns that off, and the child then runs on without stopping. See
   `editors/README.md` and the debugger section of `docs/shell.md`.
+  It starts a script; it cannot attach to one that is already running.
 
 --dump-on-error=file
 : When an error that nothing catches ends the script, write the error, the
@@ -193,6 +208,10 @@ the `args` list.
 --postmortem file
 : Look at a crash dump with the debugger's commands (`bt`, `frame`, `up`,
   `down`, `p`, `info locals`, `list`). Nothing runs.
+  `--ex` and `--json` work as with `--debug`. `step`, `next`, `finish`, `shell`
+  and changing a variable are refused, a function held in a variable comes back
+  as its text, and `c` or `q` leaves. The dump holds the values of variables, so
+  it may hold secrets.
 
 --explain code [--no-color]
 : Explain an error code such as E0001: the cause, a failing example and the
@@ -266,9 +285,21 @@ cd [-L|-P [-e]] [dir]
   directory. Sets `env.PWD` and `env.OLDPWD`. `-L` (the default) keeps symbolic
   links in the name; `-P` resolves them first (with `-e`, it fails when the real
   directory cannot be read). `$CDPATH` is searched for a relative name.
+  The last of `-L` and `-P` wins. After `cd link` (with `-L`), `cwd()` and the
+  prompt say `link`, and `cd ..` goes back to where the link is; with `-P`,
+  `cd ..` goes to the real parent. `--` ends the options, for a name that starts
+  with a dash (`cd -- -name`, or `cd ./-name`). A missing folder, or a file, is
+  an error that offers a similar name if there is one.
+
+  `CDPATH` is a list of directories separated by colons. A name that does not
+  start with `/`, `./` or `../` (and is not `.` or `..`) is looked up in each of
+  them; an empty entry is the current folder. `cd` prints the folder when
+  `CDPATH` is what found it.
 
 pwd [-L|-P]
 : Print the working directory: links kept (the default) or resolved.
+  It takes nothing but `-L` or `-P`. In a script, `cwd()` gives the same text as a
+  value.
 
 exit [n]
 : Exit with status n (default: the last status). Background jobs keep running.
@@ -277,6 +308,8 @@ set -e, set +e, set -x, set +x, set -h, set +h
 : Stop at a failed command (the default) or go on; trace commands to standard
   error, or stop; remember where programs were found on `PATH` (the default,
   `-h`) or look every time (`+h`). It holds for the whole shell from that point.
+  `error()` and mistakes in the code still stop a script after `set +e`. `set`
+  does not make variables; use `var x = 5`.
 
 source file
 : Run a file in the current global scope; also written `. file`.
@@ -295,6 +328,11 @@ jobs [-lp], fg [%n], bg [%n], wait [-n | %n], disown [%n]
   that is only dksh (`seq 1 3 |> each(f)`) has no process to stop, so Ctrl-Z does
   nothing to it. See the job control section of `docs/shell.md`.
 
+  `wait` with no argument is 0 however the jobs ended, and `wait %n` and
+  `wait -n` give the job's status, so a failed job stops a script unless you
+  write `status(wait %1)`. `bg` and `disown` with no job, or a job number that
+  does not exist, are errors.
+
 kill [-s sig | -sig] pid|%n..., kill -l [n]
 : Send a signal, TERM unless given, to processes or jobs (`%%` is the current
   one). `-0` only asks whether the process is there, and `-l` names signals.
@@ -309,10 +347,23 @@ history [-n] [-c] [--pick] [range] [word...]
   `--pick`, or Alt-R at the prompt, opens a full-screen list with search as you
   type. Each command is saved with its time, folder and exit status.
 
+  Words may match in any order, and a word in lower case also matches capital
+  letters. Put `--` before a word that starts with a dash. A script has no typed
+  commands, so `history` prints nothing there. `-c` forgets only this shell's
+  copy; a new shell reads the saved file again.
+
+  In the `--pick` list, Ctrl-D keeps only the commands run in this folder,
+  Ctrl-O only those that succeeded, and Enter puts the command on the prompt
+  without running it. In the list Ctrl-R opens at the prompt, Enter runs the
+  line, Tab puts it on the prompt to edit, Ctrl-D is this folder, Ctrl-S this
+  session, Ctrl-O only successes, and Esc cancels.
+
 hash [-r | -d name... | name...]
 : Show the programs whose place on `PATH` is remembered, with how often each
   ran; `-r` forgets all, a name looks it up now, `-d` forgets one. `set +h`
   turns it off.
+  `hash NAME` fails when there is no such program, and `hash -d NAME` when it
+  was not remembered.
 
 which [-a] name...
 : Say where a name comes from: a function, a builtin or a program (`-a` lists
@@ -328,10 +379,21 @@ status | status() | status(command)
 
 umask [-S] [mode]
 : Show or set the file creation mask (octal); `-S` shows it as `u=rwx,g=rx,o=rx`.
+  A new mask is given in octal only (`u=rwx` is not accepted). It applies to the
+  programs the shell starts too.
 
 ulimit [-HS] [-a] [-cdflmnstuv] [n|unlimited]
 : Show or set resource limits. With neither `-H` nor `-S` both the soft and hard
   limit are set.
+
+  The letters and their units: `-c` core dump size (blocks of 512 bytes), `-d`
+  data (kB), `-f` size of a file written (blocks of 512 bytes; the default),
+  `-l` locked memory (kB), `-m` resident memory (kB), `-n` open files, `-s`
+  stack (kB), `-t` CPU seconds, `-u` processes, `-v` virtual memory (kB).
+  `unlimited` removes a limit and `-a` lists all. The soft limit (`-S`) is the
+  one enforced, the hard limit (`-H`) its ceiling; showing gives the soft one
+  unless `-H` is given. Only root can raise a hard limit, and asking for more
+  than is allowed is an error.
 
 help [--text] [--no-color | --json] [name... | category | categories | search word...]
 : Show the documentation of builtins, functions, methods and language topics.
@@ -339,6 +401,45 @@ help [--text] [--no-color | --json] [name... | category | categories | search wo
   `--text`, in a pipe and in a script it prints text. `help` lists everything
   under a heading for each category; `help categories` lists the categories and
   `help files-and-paths` shows one. `--json` prints every entry as JSON lines.
+  `help E0004` explains an error code and `help myFunction` shows the comment
+  written above a function of yours. In the full screen the arrows choose, Enter
+  reads, `/` searches, and `q` or Esc quits.
+
+# COMING FROM FISH
+
+Like fish, dksh never splits a variable on spaces, and has syntax highlighting
+and suggestions from history built in. The habits:
+
+| fish | dksh |
+|---|---|
+| `set x 5` | `var x = 5` |
+| `set -x X 1` | `env.X = "1"` |
+| `set -e X` | `env.X = null` |
+| `set x (cmd)` | `var x = $(cmd)` |
+| `$argv` | `args` |
+| `$status` | `status` |
+| `function f; ...; end` | `fn f(a) { ... }` |
+| `alias ll 'ls -l'` | `fn ll(...rest) { ls -l @rest }` |
+| `abbr -a gco 'git checkout'` | `fn gco(...rest) { git checkout @rest }` |
+| `if test -f x; ...; end` | `if (isFile("x")) { ... }` |
+| `cmd1; and cmd2` | `cmd1 && cmd2` |
+| `cmd1; or cmd2` | `cmd1 \|\| cmd2` |
+| `for i in (seq 3)` | `for (i in 1..4) { ... }` (the end is not included) |
+| `string upper $s` | `text.upper(s)` |
+| `string split , $s` | `text.split(s, ",")` |
+| `string match -r '^a' $s` | `s =~ '^a'` |
+| `math 1 + 2` | `1 + 2`, in an expression |
+| `$PATH` (a list) | `env.PATH` is one string: `text.split(env.PATH, ":")` |
+| `set -U` (universal variables) | none: put the setting in `dkshrc.dksh`, or in `dksh config` |
+| `fish_prompt` | `fn prompt()` |
+
+The syntax is not fish's: an expression is in parentheses and blocks use braces, not `end`.
+
+At the prompt `ls`, `df` and other programs with a description file print a
+table. `command ls` gives the program's own text. To turn tables off, run
+`dksh config set tables off`, or write `env.DKSH_TABLES = "off"`.
+
+For bash and Python see **dksh-scripting**(7), for zsh **dksh-config**(5).
 
 # EXIT STATUS
 

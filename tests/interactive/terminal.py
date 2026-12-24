@@ -799,7 +799,7 @@ def has_color(pen):
     return any(isinstance(x, tuple) for x in pen)
 
 
-t = start("help where")
+t = start("help sys.hostName")
 ok_ = t.expect("Example:")
 t.settle()
 check("help colors code like the prompt", ok_ and ("fg", 34) in (t.screen.pen_of("var") or ())
@@ -808,13 +808,13 @@ t.send("q")
 t.wait()
 t.close()
 for label, env, args in (("NO_COLOR", {"NO_COLOR": "1"}, ()), ("--no-color", {}, ("--no-color",))):
-    t = start("help %s where" % ("--no-color" if args else ""), env=env)
+    t = start("help %s sys.hostName" % ("--no-color" if args else ""), env=env)
     check("help has no colors with %s" % label, t.expect("Example:") and t.screen.alt is not None
           and not has_color(t.screen.pen_of("var") or frozenset()) and "bold" not in (t.screen.pen_of("Example:") or ()), state(t))
     t.send("q")
     t.wait()
     t.close()
-t = start("help where", env={"NO_COLOR": ""})
+t = start("help sys.hostName", env={"NO_COLOR": ""})
 ok_ = t.expect("Example:")
 t.settle()
 check("an empty NO_COLOR leaves the colors on", ok_ and ("fg", 34) in (t.screen.pen_of("var") or ()), state(t))
@@ -822,20 +822,20 @@ t.send("q")
 t.wait()
 t.close()
 
-t = start("help --text where")
+t = start("help --text sys.hostName")
 t.wait()
 check("help --text colors the code on a terminal", b"\x1b[34mvar\x1b[0m" in t.raw, t.raw[-500:])
 t.close()
-t = start("help --text --no-color where")
+t = start("help --text --no-color sys.hostName")
 t.wait()
-check("help --text --no-color has no colors", b"\x1b[3" not in t.raw and b"var rows" in t.raw, t.raw[-500:])
+check("help --text --no-color has no colors", b"\x1b[3" not in t.raw and b"var name" in t.raw, t.raw[-500:])
 t.close()
-t = start("help --text where", env={"NO_COLOR": "1"})
+t = start("help --text sys.hostName", env={"NO_COLOR": "1"})
 t.wait()
-check("help --text has no colors with NO_COLOR", b"\x1b[3" not in t.raw and b"var rows" in t.raw, t.raw[-500:])
+check("help --text has no colors with NO_COLOR", b"\x1b[3" not in t.raw and b"var name" in t.raw, t.raw[-500:])
 t.close()
-p = piped("help --text where\nhelp where", NO_COLOR="")
-check("help into a pipe has no escape sequences", p.returncode == 0 and b"\x1b" not in p.stdout and b"var rows" in p.stdout, p.stdout[:300])
+p = piped("help --text sys.hostName\nhelp sys.hostName", NO_COLOR="")
+check("help into a pipe has no escape sequences", p.returncode == 0 and b"\x1b" not in p.stdout and b"var name" in p.stdout, p.stdout[:300])
 
 t = start("help term")
 check("a long page shows where it is", t.expect("%") and t.expect("j/k line") and len(pane(t)) == 20, state(t))
@@ -1014,7 +1014,8 @@ t.close()
 
 t = start("help term")
 t.expect("%")
-for _ in range(7):
+# six lines down: the top line is a member's usage, which wraps the same at both widths
+for _ in range(6):
     t.send("j")
 t.settle()
 top = pane(t)[0]
@@ -1071,7 +1072,7 @@ for term_name, kw in (("xterm-256color", {"graphics": "no"}), ("xterm-256color",
     t.close()
 
 # NO_COLOR at the screen level: still the full screen, no color codes
-t = start("help where", env={"TERM": "xterm-256color", "NO_COLOR": "1"}, graphics="no")
+t = start("help sys.hostName", env={"TERM": "xterm-256color", "NO_COLOR": "1"}, graphics="no")
 check("screen level: NO_COLOR keeps the full screen without colors", t.expect("Example:") and t.screen.alt is not None
       and not has_color(t.screen.pen_of("var") or frozenset()) and "bold" not in (t.screen.pen_of("Example:") or ()), state(t))
 t.send("q"); t.wait(); t.close()

@@ -168,6 +168,119 @@ text at the prompt, not a table. See \fBdksh\-descriptions\fR(5).
 .TP
 \fBDKSH_TERM_LEVEL\fR
 \fBgraphics\fR, \fBscreen\fR or \fBtext\fR: use no more of the terminal than that.
+.SH "COMING FROM ZSH"
+.PP
+What zsh shares with bash is in "Coming from bash" in \fBdksh\-scripting\fR(7). What
+is particular to zsh:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBzsh\fR
+T}	T{
+.ad l
+\fBdksh\fR
+T}
+T{
+.ad l
+arrays count from 1: \fBa[1]\fR
+T}	T{
+.ad l
+arrays count from 0: \fBa[0]\fR
+T}
+T{
+.ad l
+\fBsetopt\fR, \fBunsetopt\fR
+T}	T{
+.ad l
+none: dksh has one behavior
+T}
+T{
+.ad l
+\fBprint \-r \-\- text\fR
+T}	T{
+.ad l
+\fBprint("text\en")\fR
+T}
+T{
+.ad l
+\fBtypeset x=5\fR, \fBlocal x=5\fR
+T}	T{
+.ad l
+\fBvar x = 5\fR (inside a function it is local)
+T}
+T{
+.ad l
+\fBtypeset \-A m; m[k]=v\fR
+T}	T{
+.ad l
+\fBvar m = {k: v}\fR
+T}
+T{
+.ad l
+\fB${(f)$(cmd)}\fR
+T}	T{
+.ad l
+\fB@(cmd)\fR: the lines of the output
+T}
+T{
+.ad l
+\fB${(s:,:)s}\fR
+T}	T{
+.ad l
+\fBtext.split(s, ",")\fR
+T}
+T{
+.ad l
+\fB$path\fR (an array)
+T}	T{
+.ad l
+\fBenv.PATH\fR is one string: \fBtext.split(env.PATH, ":")\fR
+T}
+T{
+.ad l
+\fB*(.)\fR, \fB*(/)\fR (glob qualifiers)
+T}	T{
+.ad l
+\fBglob("*")\fR, then \fBisFile(f)\fR, \fBisDir(f)\fR or \fBpath.type(f)\fR
+T}
+T{
+.ad l
+\fB**/*.zig\fR
+T}	T{
+.ad l
+\fBglob\fR goes one folder down at most: use \fB@(find . \-name '*.zig')\fR
+T}
+T{
+.ad l
+\fBPROMPT\fR, \fBRPROMPT\fR
+T}	T{
+.ad l
+\fBfn prompt()\fR in \fBdkshrc.dksh\fR returns the prompt
+T}
+T{
+.ad l
+\fBcompinit\fR, \fBcompdef\fR
+T}	T{
+.ad l
+completion is built in; there is no setup
+T}
+T{
+.ad l
+syntax highlighting and autosuggestion plugins
+T}	T{
+.ad l
+built in
+T}
+.TE
+.PP
+A variable is never word\-split, as in zsh. A pattern such as \fB*.txt\fR is expanded only where you write \fBglob("*.txt")\fR or give it to a command that globs.
+.PP
+At the prompt \fBls\fR and other programs with a description file print a table. For
+plain text run \fBcommand ls\fR; to turn the tables off, run
+\fBdksh config set tables off\fR or set \fBDKSH_TABLES=off\fR.
 .SH "ENVIRONMENT"
 .TP
 \fBPS1, PS2, PROMPT_DIRTRIM\fR

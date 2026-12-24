@@ -1,0 +1,25 @@
+{mode: "add", names: [], format: "text", level: null, debug: false, args: []}
+{mode: "remove", names: ["a", "b"], format: "json", level: 2, debug: false, args: []}
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+cli.parse: `a` is positional, so it has no short name
+cli.parse: `a` is a switch, so it cannot be positional
+cli.parse: `choices` of `a` must be an array with at least one value
+cli.parse: the default of `a` is not one of its choices
+cli.parse: `a` takes all the remaining words, so no positional can follow it
+cli.parse: required `b` cannot follow optional `a`
+Usage: tool [options] MODE [NAMES...]
+
+Arguments:
+  MODE                what to do (one of: add, remove) (required)
+  NAMES               on what
+
+Options:
+  -f, --format VALUE  how to print (one of: text, json) (default: text)
+      --level NUMBER  (one of: 1, 2, 3)
+  -h, --help          show this help and exit
+  -d, --debug         turn on debug output

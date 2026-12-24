@@ -1177,10 +1177,28 @@ len (function)
 
 Length of a string (in characters), array or map.
 
+    len(v)
+
+v is what to measure:
+  - a string (text): the number of characters, so len("héllo") is 5
+  - an array (a list): the number of items
+  - a map (named values): the number of names
+
+Empty ones give 0. A number or null is an error: use len(str(n)) for digits, and bytes.len for the size in bytes.
+
 Example:
-    print("${len("héllo")} ${len([1, 2])}\n")
+    var names = ["Ann", "Bob"]
+    print("${len(names)} people\n")
 Output:
-    5 2
+    2 people
+
+Another example: text and maps
+    print("${len("héllo")}\n")
+    var ages = {Ann: 34, Bob: 29, Cid: 41}
+    print("${len(ages)}\n")
+Output:
+    5
+    3
 ```
 
 Topics cover the language: `help modes`, `help pipes`, `help errors`,

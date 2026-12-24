@@ -985,6 +985,7 @@ fn entryText(e: help.Entry) []const u8 {
     out.print(mem.gpa, "```dksh\n{s}\n```\n{s}", .{ usage, e.summary }) catch oom();
     if (e.details.len > 0) out.print(mem.gpa, "\n\n{s}", .{e.details}) catch oom();
     if (e.example.len > 0) out.print(mem.gpa, "\n\n```dksh\n{s}\n```", .{e.example}) catch oom();
+    for (e.more) |m| out.print(mem.gpa, "\n\n{s}\n\n```dksh\n{s}\n```", .{ m.title, m.example }) catch oom();
     return out.items;
 }
 

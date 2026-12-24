@@ -39,6 +39,9 @@ def same(name, got, want):
     return got == want
 
 
+# A further example of an entry is run and compared like its first.
+entries += [dict(e, name=e["name"], example=m["example"], output=m["output"]) for e in entries for m in e.get("more", [])]
+
 for e in entries:
     if not e["example"]:
         continue

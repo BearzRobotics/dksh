@@ -363,6 +363,13 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&fuzz_text_time.step);
     spec_step.dependOn(&stage_stream.step);
     spec_step.dependOn(&manpage_tests.step);
+    // Before a release, and on every push: the generated manual pages are current, and the examples in the
+    // documents and in `help` print what they say. It checks and never writes, so that a package holds
+    // what was committed.
+    const release_step = b.step("release-check", "Check that the manual pages are current and the documented examples work");
+    release_step.dependOn(&manpage_tests.step);
+    release_step.dependOn(&doc_tests.step);
+    release_step.dependOn(&examples.step);
     spec_step.dependOn(&migrate_tests.step);
     spec_step.dependOn(&jctl_tests.step);
     spec_step.dependOn(&wrappers_tests.step);

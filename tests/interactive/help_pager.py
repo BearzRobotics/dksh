@@ -46,7 +46,7 @@ check("the shell is back after the pager", s.expect("after"), s.text())
 os.remove(log)
 
 # a page that fits the window is printed directly
-s.send("help --text first\r"); s.read(1.0)
+s.send("help --text sys.uid\r"); s.read(1.0)
 check("a short page is not paged", logged() is None, logged())
 s.close()
 

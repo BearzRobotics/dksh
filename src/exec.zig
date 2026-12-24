@@ -659,8 +659,15 @@ fn childMain(ip: *Interp, st: Stage, handled: bool) noreturn {
     }
 }
 
+/// `exec` with no program: its redirections are the shell's from here on.
+fn keepsRedirs(st: Stage) bool {
+    if (st.target != .builtin or st.redirs.len == 0 or !std.mem.eql(u8, st.argv[0], "exec")) return false;
+    return st.argv.len == 1 or (st.argv.len == 2 and std.mem.eql(u8, st.argv[1], "--"));
+}
+
 fn runInProcess(ip: *Interp, st: Stage, handled: bool) Error!u8 {
     defer closeRedirs(st.redirs);
+    if (keepsRedirs(st)) return if (applyRedirs(st.redirs)) 0 else 1;
     var saved: [3]sys.fd_t = .{ -1, -1, -1 };
     if (st.redirs.len > 0) {
         for (0..3) |i| {

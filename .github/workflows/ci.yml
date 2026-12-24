@@ -1,6 +1,7 @@
 # Continuous integration. macOS first: it is the one system dksh is ported to that no developer machine here
 # can run (Apple's license allows macOS only on Apple hardware), so a real runner is the test bed.
 # The BSDs are tested in virtual machines by hand (docs/PORTING.md).
+# A Linux job checks the manual pages and the documented examples (`zig build release-check`).
 name: CI
 
 on:
@@ -15,6 +16,24 @@ on:
         default: ""
 
 jobs:
+  documents:
+    name: Manual pages and examples (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      # groff checks the roff pages; bubblewrap runs the document examples that need a sandbox.
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y groff bubblewrap
+
+      - name: Release check
+        run: zig build release-check
+
   macos:
     name: macOS (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: `list.find(items, condition)` gives the first item that passes, or `null`; `list.merge(map, more...)` joins maps into a new one, a later value winning; `path.match(name, pattern)` tests a string against a wildcard pattern.
+- Fixed: `exec > file` (and any `exec` with only redirections) did nothing; the redirections now hold for the rest of the shell, as in `sh`. `help --text categories` found nothing. `path.join("a//", "b")` gave `a//b` (slashes after a colon, as in `http://`, are kept). `math.min` and `math.max` given a list beside other values now say what is wrong.
+- Fixed: `uniq` and `list.unique` kept both `1` and `1.0`, which are equal. `bytes.formatSize` printed "1024 KiB" just under 1 MiB. `ffi` cut an integer argument that did not fit its type; it is now an error (both signed and unsigned readings of the type's bits are still accepted). The documents said `log.fatal` writes when the level is `off`; it does not.
+- `cli.parse` options take `positional: true`, for plain words filled by their place (`--help` names them, and a missing or extra word is an error), and `choices: [...]`, the only values allowed. With positionals, `opts.args` is empty.
+- The `help` pages were rewritten for someone who has not scripted before, and `help` can show several examples for an entry.
 - The error for a `grep`, `egrep`, `fgrep`, `rg`, `diff`, `cmp`, `test` or `[` that exits 1 now has a `help:` line: 1 is their answer ("no match", "differs", "false"), not a failure, and the line points to `capture(cmd)`, `status(cmd)`, `if cmd { }` and `cmd || true`. Other statuses and other commands are unchanged. The errors section of `docs/language.md` says the same and lists `capture(...)` among the places a failure does not stop a script.
 
 ## 0.16.0-alpha.6 (2026-12-21)

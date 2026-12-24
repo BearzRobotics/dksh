@@ -180,6 +180,11 @@ pub fn formatSize(ip: *Interp, args: []const Value, span: Span) Error!Value {
     var x: f64 = @floatFromInt(if (neg) -%n else n);
     var k: usize = 0;
     while (x >= base and k + 1 < names.len) : (k += 1) x /= base;
+    // 1023.96 KiB would print as "1024 KiB": that is the next unit.
+    if (k > 0 and k + 1 < names.len and @round(x * 10) / 10 >= base) {
+        x /= base;
+        k += 1;
+    }
     const sign: []const u8 = if (neg) "-" else "";
     if (k == 0) return .{ .str = mem.print("{s}{d} B", .{ sign, @as(i64, @intFromFloat(x)) }) };
     // One decimal, and none when it would be ".0".

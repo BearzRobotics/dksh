@@ -1,0 +1,12 @@
+tool: MODE is required
+Try 'tool --help' for more information.
+tool: MODE must be one of add, remove, got 'rename'
+Try 'tool --help' for more information.
+tool: --format must be one of text, json, got 'xml'
+Try 'tool --help' for more information.
+tool: --level must be one of 1, 2, 3, got '9'
+Try 'tool --help' for more information.
+tool: unknown option --mode
+Try 'tool --help' for more information.
+tool: unexpected argument 'b'
+Try 'tool --help' for more information.

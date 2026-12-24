@@ -394,6 +394,12 @@ fn copyMap(ip: *Interp, o: *const Op, item: Value, what: []const u8) Error!*valu
 }
 
 /// A text that is equal exactly when two values are.
+/// A float with no fraction as the int it equals, so that `uniq` agrees with `==`.
+fn sameNumber(v: Value) Value {
+    if (v != .float or v.float != @floor(v.float) or !(@abs(v.float) < 0x1p63)) return v;
+    return .{ .int = @intFromFloat(v.float) };
+}
+
 fn identity(out: *std.ArrayList(u8), v: Value, depth: usize) void {
     out.appendSlice(mem.gpa, v.typeName()) catch oom();
     out.append(mem.gpa, ':') catch oom();
@@ -638,9 +644,9 @@ pub fn step(ip: *Interp, o: *Op) Error!?Value {
             .uniq => {
                 var key: std.ArrayList(u8) = .empty;
                 if (o.args.len == 0) {
-                    identity(&key, item, 0);
+                    identity(&key, sameNumber(item), 0);
                 } else for (o.args) |f| {
-                    identity(&key, if (f == .str) lookupPath(item, f.str) orelse Value.null_ else try ip.callValue(f, &.{item}, o.span), 0);
+                    identity(&key, sameNumber(if (f == .str) lookupPath(item, f.str) orelse Value.null_ else try ip.callValue(f, &.{item}, o.span)), 0);
                 }
                 const got = o.seen.getOrPut(mem.gpa, key.items) catch oom();
                 if (!got.found_existing) return item;
