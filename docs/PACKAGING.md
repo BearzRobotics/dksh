@@ -57,6 +57,9 @@ what it says. For a stale page, run `python3 tools/mkmanuals.py`, then
 `dksh tools/mkroff.dksh`, and commit what they write. CI runs the same step on
 every push.
 
+Pack an archive with `tar --mode=go-w --owner=0 --group=0`: a checkout may be
+group-writable, and unpacking over `/` must not loosen `/etc` or `/usr`.
+
 ## The VS Code extension at a release
 
 `editors/vscode/` builds a `.vsix` (`npm install`, then `npx @vscode/vsce package`).

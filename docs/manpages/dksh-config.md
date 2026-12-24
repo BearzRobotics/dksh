@@ -92,7 +92,7 @@ is sourced, then every `NAME.sh` that has no `NAME.dksh` beside it runs in one
 POSIX `sh` and the variables it set or changed are taken over. Only files that root
 or you own are used, in directories that pass the same test, and never one that
 everybody can write; one that its group can write is used only when that group is
-root (gid 0). `DKSH_PROFILE_D_GROUP_WRITE=1` in the environment, or
+root (gid 0: the group `wheel` on BSD and macOS). `DKSH_PROFILE_D_GROUP_WRITE=1` in the environment, or
 `dksh --profile-d-group-write`, accepts group write for any group. Others are skipped
 with a warning. A `.sh` cannot unset a variable or carry a function, an alias or the
 second line of a value; use a `.dksh`. See `docs/shell.md`, "profile.d".

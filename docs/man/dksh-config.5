@@ -165,7 +165,7 @@ is sourced, then every \fBNAME.sh\fR that has no \fBNAME.dksh\fR beside it runs 
 POSIX \fBsh\fR and the variables it set or changed are taken over. Only files that root
 or you own are used, in directories that pass the same test, and never one that
 everybody can write; one that its group can write is used only when that group is
-root (gid 0). \fBDKSH_PROFILE_D_GROUP_WRITE=1\fR in the environment, or
+root (gid 0: the group \fBwheel\fR on BSD and macOS). \fBDKSH_PROFILE_D_GROUP_WRITE=1\fR in the environment, or
 \fBdksh \-\-profile\-d\-group\-write\fR, accepts group write for any group. Others are skipped
 with a warning. A \fB.sh\fR cannot unset a variable or carry a function, an alias or the
 second line of a value; use a \fB.dksh\fR. See \fBdocs/shell.md\fR, "profile.d".

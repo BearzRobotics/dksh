@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.16.0-alpha.7 (2026-12-24)
 
+- The manual pages, guides and error-code pages (`dksh --explain`) were rewritten for someone who has not scripted before, with the detail that left the `help` pages.
 - Fixed: `file.move` to another file system wrote through a symbolic link at the destination (making or overwriting the file it named); the link is now replaced, as by `mv`.
 - Fixed: `echo`, `pwd` and the other builtins reported success when what they printed could not be written (`echo x > /dev/full`); they now say so and fail with status 1. `pwd` and `$(pwd)` printed `/` in a deleted directory; it is now an error.
 - Fixed: a redirection that cannot be opened ended the script even after `||`, in `if`, `!`, `status()`, under `set +e` or in a function used as a condition. It is now a failed command with status 1; where nothing handles it, the script stops as before (and `catch (e: FileError)` still takes it).
@@ -10,7 +11,7 @@
 - Changed: `INT` and `QUIT` that the parent ignored stay ignored in the programs dksh runs (`PIPE` is still put back to its default, so `yes | head -n 1` ends quietly under a service manager that ignores it). Background jobs of a script or `-c` string ignore `INT` and `QUIT`, as in `sh`.
 - Fixed: `dksh -n` (and `-n -s`) with the script on standard input ran it; it is now only checked.
 - `-s` reads the script from standard input, the words after it being its arguments. Options may follow `-c` (`-c -- cmd`, `-c -e cmd`): a command string that starts with `-` now needs `--` before it.
-- `profile.d`: files and directories that group root can write are loaded. `DKSH_PROFILE_D_GROUP_WRITE=1` or `--profile-d-group-write` loads those any group can write; world-writable and other users' files are still refused.
+- `profile.d`: files and directories that root's group (gid 0: `root` on Linux, `wheel` on BSD and macOS) can write are loaded. `DKSH_PROFILE_D_GROUP_WRITE=1` or `--profile-d-group-write` loads those any group can write; world-writable and other users' files are still refused.
 - Changed: a line ending in CR LF loses both characters in the `lines` stage and `text.lines`, as it already did in `file.lines`, and in `input()`. A script that joins such lines again now writes LF line ends (`text.unix2dos` gives CR LF back).
 - Changed: `ini.save` and `envfile.save` keep the comment lines, blank lines, order (and `export`) of an existing file and change only what differs; they no longer overwrite a file that does not parse.
 - Changed: `re.replace(s, r, 0)` replaces nothing (it replaced everything), and `re.split` refuses a limit of 0, as `text.split` does; a negative count or limit is an error. Leave the count out to mean all.
