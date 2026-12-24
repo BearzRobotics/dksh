@@ -60,6 +60,13 @@ every push.
 Pack an archive with `tar --mode=go-w --owner=0 --group=0`: a checkout may be
 group-writable, and unpacking over `/` must not loosen `/etc` or `/usr`.
 
+## The Debian package at a release
+
+Build the `x86_64-linux-gnu` install tree as for its archive, then run
+`tools/mkdeb.sh PREFIX VERSION OUTDIR`. It needs `dpkg-deb`, strips the
+programs, keeps only the roff manual pages, marks everything in `/etc` as a
+configuration file and adds `/usr/bin/dksh` to `/etc/shells` on installation.
+
 ## The VS Code extension at a release
 
 `editors/vscode/` builds a `.vsix` (`npm install`, then `npx @vscode/vsce package`).
