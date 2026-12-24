@@ -1,0 +1,15 @@
+# A signal that arrives during the last command still has its trap run, before
+# the EXIT trap, and an exit() in it does not cut the EXIT trap off.
+var self = sys.exe()
+var both = 'trap("EXIT", fn(s) { print("EXIT ran\n") }); trap("TERM", fn(s) { exit(143) }); kill(sys.pid(), "TERM")'
+var alone = 'trap("TERM", fn(s) { print("TERM ran\n") }); kill(sys.pid(), "TERM")'
+var leaving = 'trap("EXIT", fn(s) { print("EXIT ran\n") }); trap("TERM", fn(s) { exit(143) }); exit(status(sh -c "kill -TERM \$PPID"))'
+for (code in [both, alone, leaving]) {
+	var st = status(sh -c '"$0" -c "$1"' $self $code)
+	print("status ${st}\n")
+}
+subshell {
+	trap("EXIT", fn(s) { print("subshell EXIT ran\n") })
+	trap("USR1", fn(s) { print("subshell USR1 ran\n") })
+	kill(sys.pid(), "USR1")
+}

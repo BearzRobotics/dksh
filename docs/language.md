@@ -2595,7 +2595,9 @@ name, the second the function.
 
 `trap(signal, fn)` registers a function that runs **between statements** when
 the signal arrives (a long-running foreground command finishes first).
-`trap("EXIT", fn)` runs when the shell exits, including after an error.
+`trap("EXIT", fn)` runs when the shell exits, including after an error. A signal
+that has no trap of its own and ends the script (a `TERM` from `kill`, say) skips
+it; to run it then too, trap that signal and call `exit` in the handler.
 Setting a new function for a signal replaces the old one.
 
 ```dksh

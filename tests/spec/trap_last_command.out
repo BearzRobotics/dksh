@@ -1,0 +1,8 @@
+EXIT ran
+status 143
+TERM ran
+status 0
+EXIT ran
+status 143
+subshell USR1 ran
+subshell EXIT ran

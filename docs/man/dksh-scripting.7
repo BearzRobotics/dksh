@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-scripting.md. Do not edit.
-.TH DKSH\-SCRIPTING 7 "" "dksh 0.16.0-alpha.7" "dksh scripting"
+.TH DKSH\-SCRIPTING 7 "" "dksh 0.16.0-alpha.8" "dksh scripting"
 .ad l
 .SH "NAME"
 .PP
@@ -2928,6 +2928,8 @@ register a function with \fBtrap(name, function)\fR, where \fBname\fR says which
 and \fBfunction\fR is what to run. It runs \fBbetween statements\fR, not in the
 middle of a running program. \fBtrap("EXIT", fn)\fR runs when the script ends, for
 whatever reason.
+One case is left out: a signal with no trap of its own that ends the script
+(such as \fBTERM\fR) skips it, so trap that signal too, as below.
 .PP
 File \fBsvc.dksh\fR:
 .PP

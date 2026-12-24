@@ -874,18 +874,30 @@ pub const Interp = struct {
         }
     }
 
-    /// Run the `trap("EXIT", fn)` handler, once. When the handler itself calls
-    /// `exit(n)`, that is the status the shell leaves with, and it is returned.
+    /// Run what is left as the shell ends: the traps of signals not yet seen,
+    /// then the `trap("EXIT", fn)` handler, once. The status is returned when a
+    /// handler decides it (`exit(n)`, or an error in a signal's handler).
     pub fn runExitTrap(ip: *Interp) ?u8 {
         defer testing.cleanup();
         defer @import("pty.zig").closeAll();
-        const handler = ip.exit_trap orelse return null;
+        // Traps run between statements, and after the last command there is no
+        // next one. Left pending, the signal would be taken inside the EXIT
+        // handler, where its `exit` would cut that handler off.
+        var status: ?u8 = null;
+        if (signals.anyPending()) ip.runTraps() catch |e| {
+            if (e == error.Raise) {
+                ip.report();
+                status = ip.errorStatus();
+            }
+            if (e == error.Exit) status = ip.exit_code;
+        };
+        const handler = ip.exit_trap orelse return status;
         ip.exit_trap = null;
         _ = ip.callValue(handler, &.{.{ .str = "EXIT" }}, ip.exit_trap_span) catch |e| {
             if (e == error.Raise) ip.report();
             if (e == error.Exit) return ip.exit_code;
         };
-        return null;
+        return status;
     }
 
     pub fn execStmt(ip: *Interp, s: *const Stmt, env: *Env) Error!void {

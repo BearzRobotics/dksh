@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-language.md. Do not edit.
-.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.7" "dksh language"
+.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.8" "dksh language"
 .ad l
 .SH "NAME"
 .PP
@@ -4957,7 +4957,9 @@ name, the second the function.
 .PP
 \fBtrap(signal, fn)\fR registers a function that runs \fBbetween statements\fR when
 the signal arrives (a long\-running foreground command finishes first).
-\fBtrap("EXIT", fn)\fR runs when the shell exits, including after an error.
+\fBtrap("EXIT", fn)\fR runs when the shell exits, including after an error. A signal
+that has no trap of its own and ends the script (a \fBTERM\fR from \fBkill\fR, say) skips
+it; to run it then too, trap that signal and call \fBexit\fR in the handler.
 Setting a new function for a signal replaces the old one.
 .PP
 .RS 4

@@ -2334,6 +2334,8 @@ register a function with `trap(name, function)`, where `name` says which signal
 and `function` is what to run. It runs **between statements**, not in the
 middle of a running program. `trap("EXIT", fn)` runs when the script ends, for
 whatever reason.
+One case is left out: a signal with no trap of its own that ends the script
+(such as `TERM`) skips it, so trap that signal too, as below.
 
 ```dksh file=svc.dksh
 const lock = "svc.lock"
