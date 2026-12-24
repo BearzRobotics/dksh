@@ -21,7 +21,13 @@ This page is a reference. The full guide, with more examples, is docs/language.m
 Short options may be combined (\-nx, \-xc 'echo hi'). A leading + turns an option off. Options must come before the script name; everything after it is passed to the script in the args array.
 .TP
 \fB\-c source\fR
-Run the string as a program. Remaining arguments become args. When the string is one external program, dksh becomes that program (as bash \-c does) instead of waiting for it.
+Run the string as a program: the first word after \-c that is not an option (\-c \-\- cmd, \-c \-e cmd). Remaining arguments become args. When the string is one external program, dksh becomes that program (as bash \-c does) instead of waiting for it.
+.TP
+\fB\-s\fR
+Read the program from standard input, all of it before it runs; the words after \-s become args.
+.TP
+\fB\-\-profile\-d\-group\-write\fR
+With \-l, let the login profile load profile.d files that any group can write (see dksh\-config(5)).
 .TP
 \fB\-l\fR
 Login shell: read the login profile first. Implied when argv[0] starts with a dash.
@@ -618,8 +624,8 @@ Stop at a failed command (the default) or go on; trace commands to standard erro
 \fBsource file\fR
 Run a file in the current global scope; also written . file. Its functions, variables and classes can be used afterwards. The check before a script runs cannot see them, so after a source, and in the functions of a script that has one, an undeclared name is reported only when it runs.
 .TP
-\fBjobs [\-lp], fg [%n], bg [%n], wait [\-n | %n], disown [%n]\fR
-Job control; see JOB CONTROL. jobs \-l adds process ids and \-p prints only them; wait \-n waits for one job to end (127 when there is none). wait with no argument is 0 however the jobs ended; wait %n and wait \-n give the job's status, so a failed job stops a script unless you write status(wait %1). bg and disown with no job, or a job number that does not exist, are errors.
+\fBjobs [\-lp], fg [%n], bg [%n], wait [\-n | %n | pid], disown [%n]\fR
+Job control; see JOB CONTROL. jobs \-l adds process ids and \-p prints only them; wait \-n waits for one job to end (127 when there is none). wait with no argument is 0 however the jobs ended; wait %n and wait \-n give the job's status, so a failed job stops a script unless you write status(wait %1). wait pid takes a process id as jobs \-p prints it (127 when it is no job of this shell), and %+ names the newest job. A finished job is reported as Done, Exit n, or the signal that ended it. In a script or \-c string, background jobs ignore INT and QUIT. PIPE, INT and QUIT that were ignored when dksh started stay ignored in the programs it runs. bg and disown with no job, or a job number that does not exist, are errors.
 .TP
 \fBkill [\-s sig | \-sig] pid|%n...,  kill \-l [n]\fR
 Send a signal, TERM unless given, to processes or jobs (%% is the current one).
@@ -1413,6 +1419,9 @@ Colors are disabled everywhere (the prompt line, messages, tables) if NO_COLOR i
 .TP
 \fBDKSH_COLORS\fR
 Colors to use, like LS_COLORS: name=numbers items separated by colons, such as command=32:stage=35:error=1;31. Names: command, stage, missing, keyword, string, variable, comment, suggestion, error, warning, location, heading, directory, link, size, date, border. Only digits and ; are accepted; an empty value means no color. A value that starts with + keeps the entries already set and changes or adds the ones named (env.DKSH_COLORS = "+command=33"); any other value replaces them. NO_COLOR turns all of it off.
+.TP
+\fBDKSH_PROFILE_D_GROUP_WRITE\fR
+1: the login profile loads profile.d files and directories that any group can write, not only group root (world\-writable and other users' files are still refused). See dksh\-config(5).
 .TP
 \fBDKSH_SYSCONFDIR\fR
 The directory of the system startup files, instead of /etc/dksh.

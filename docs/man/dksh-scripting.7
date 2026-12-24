@@ -2858,6 +2858,10 @@ none, and the others show \fB\-\fR. With \fBjobs |>\fR each job is a record with
 \fBpid\fR, \fBstate\fR, \fBstatus\fR and \fBcommand\fR. In a script the list is not updated by
 itself, so a finished job can show as Running until \fBwait\fR collects it.
 .PP
+\fBwait\fR also takes the process id that \fBjobs \-p\fR prints (\fBwait 1234\fR), and \fB%+\fR
+for the newest job. A background job of a script ignores Ctrl\-C (INT) and
+Ctrl\-\e\e (QUIT); end it with \fBkill\fR.
+.PP
 \fBdisown %N\fR makes the shell forget a job: the program keeps running, but \fBfg\fR,
 \fBbg\fR, \fBwait\fR and \fBkill %N\fR can no longer reach it. With no job, or a number that
 does not exist, it is an error.

@@ -241,7 +241,7 @@ deferStmt   = "defer" ( block | statement ) ;
 commandList = pipeline { ( "&&" | "||" ) pipeline } [ "&" ] ;
 pipeline    = command { "|" command } ;
 command     = { name "=" word } word { word | redirect } ;
-redirect    = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "2>&1" | "<<<" ) word ;
+redirect    = ( ">" | ">>" | "<" | "2>" | "2>>" | "&>" | "&>>" | "2>&1" | "<<<" ) word ;
 ```
 
 ### 5.3 Values and types

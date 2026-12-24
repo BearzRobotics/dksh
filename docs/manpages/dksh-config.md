@@ -71,8 +71,11 @@ After that `profile.dksh` runs the snippets in `/usr/lib/profile.d` and then
 `/etc/profile.d` (`DKSH_PROFILE_D` names others), in name order: each `NAME.dksh`
 is sourced, then every `NAME.sh` that has no `NAME.dksh` beside it runs in one
 POSIX `sh` and the variables it set or changed are taken over. Only files that root
-or you own and that nobody else can write are used; others are skipped with a
-warning. A `.sh` cannot unset a variable or carry a function, an alias or the
+or you own are used, in directories that pass the same test, and never one that
+everybody can write; one that its group can write is used only when that group is
+root (gid 0). `DKSH_PROFILE_D_GROUP_WRITE=1` in the environment, or
+`dksh --profile-d-group-write`, accepts group write for any group. Others are skipped
+with a warning. A `.sh` cannot unset a variable or carry a function, an alias or the
 second line of a value; use a `.dksh`. See `docs/shell.md`, "profile.d".
 
 `dkshrc.dksh` defines the prompt (`fn prompt()`, in the FenrirOS colors: bold
@@ -231,7 +234,7 @@ A setting I made with `dksh config` seems ignored.
 : The value is not one the setting accepts. The message lists what is allowed.
 
 Files are skipped with a warning in `profile.d`.
-: A file there must be owned by root (or by you) and not writable by group or others: `chmod go-w FILE`.
+: A file there and its directory must be owned by root (or by you), not writable by everybody (`chmod o-w FILE`), and not writable by a group other than root (`chmod g-w FILE`, or `chgrp root FILE`). `DKSH_PROFILE_D_GROUP_WRITE=1` accepts group write.
 
 # SEE ALSO
 

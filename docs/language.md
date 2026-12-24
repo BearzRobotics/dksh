@@ -1784,7 +1784,7 @@ gets records; `|`, `$( )` and `@( )` see the program's text as before.
 | `>> file` | append |
 | `< file` | stdin from file |
 | `2> file`, `2>> file` | stderr to file |
-| `&> file` | stdout and stderr to file |
+| `&> file`, `&>> file` | stdout and stderr to file (truncate, append) |
 | `2>&1` | stderr to wherever stdout goes |
 | `<<< word` | send a string as stdin (a newline is added) |
 
@@ -1802,8 +1802,16 @@ a"                                               # a  b
 ```
 
 There are no here-documents (`<<EOF`): use a multi-line string with `<<<`.
+
+`> file` with no command empties the file, or creates it. `0<` and `1>` are
+`<` and `>`. No other descriptor exists: `3> f`, `0> f`, `>&2`, `>&3` and `3>&-`
+are syntax errors, found before any file is opened (to pass the number as a
+word, write a space: `echo 3 > f`). `>|` and `<>` do not exist either.
 Redirection targets are expanded like any word and must produce exactly one
-argument. If the file cannot be opened, you get one error pointing at it:
+argument. If the file cannot be opened, the command does not run and has failed
+with status 1: `||`, `if`, `!`, `status()` and `set +e` treat it like any failed
+command, after the message is printed; otherwise the script stops, and
+`catch (e: FileError)` can take it. The message is:
 
 ```
 error: cannot open /nonexistent/file for writing: No such file or directory
@@ -2328,6 +2336,13 @@ trap("USR1")                                       # reset to the default
   a number outside 1 to 31 is an error. `KILL` and `STOP` cannot be trapped.
 - The handler receives the signal name as a string.
 - `trap(sig)` or `trap(sig, null)` restores the default.
+- A `PIPE`, `INT` or `QUIT` that was already ignored when dksh started stays
+  ignored in the programs it runs, as in `sh` (at the prompt, `INT` and `QUIT`
+  work as usual). With `PIPE` ignored, a program writing into a pipe whose reader
+  has finished (`yes | head -n 1`) gets an error instead of ending quietly, and
+  the pipeline fails.
+- In a script or `-c` string, a background job (`&`) ignores `INT` and `QUIT`, so
+  Ctrl-C at the terminal ends the script and not its background jobs.
 
 `kill(pid, sig = "TERM")` sends a signal; a negative `pid` signals a process
 group. The command `kill` also takes job numbers:

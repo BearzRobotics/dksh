@@ -3349,10 +3349,10 @@ stderr to file
 T}
 T{
 .ad l
-\fB&> file\fR
+\fB&> file\fR, \fB&>> file\fR
 T}	T{
 .ad l
-stdout and stderr to file
+stdout and stderr to file (truncate, append)
 T}
 T{
 .ad l
@@ -3386,8 +3386,16 @@ a"                                               # a  b
 .RE
 .PP
 There are no here\-documents (\fB<<EOF\fR): use a multi\-line string with \fB<<<\fR.
+.PP
+\fB> file\fR with no command empties the file, or creates it. \fB0<\fR and \fB1>\fR are
+\fB<\fR and \fB>\fR. No other descriptor exists: \fB3> f\fR, \fB0> f\fR, \fB>&2\fR, \fB>&3\fR and \fB3>&\-\fR
+are syntax errors, found before any file is opened (to pass the number as a
+word, write a space: \fBecho 3 > f\fR). \fB>|\fR and \fB<>\fR do not exist either.
 Redirection targets are expanded like any word and must produce exactly one
-argument. If the file cannot be opened, you get one error pointing at it:
+argument. If the file cannot be opened, the command does not run and has failed
+with status 1: \fB||\fR, \fBif\fR, \fB!\fR, \fBstatus()\fR and \fBset +e\fR treat it like any failed
+command, after the message is printed; otherwise the script stops, and
+\fBcatch (e: FileError)\fR can take it. The message is:
 .PP
 .RS 4
 .nf
@@ -4644,6 +4652,15 @@ a number outside 1 to 31 is an error. \fBKILL\fR and \fBSTOP\fR cannot be trappe
 The handler receives the signal name as a string.
 .IP \(bu 2
 \fBtrap(sig)\fR or \fBtrap(sig, null)\fR restores the default.
+.IP \(bu 2
+A \fBPIPE\fR, \fBINT\fR or \fBQUIT\fR that was already ignored when dksh started stays
+ignored in the programs it runs, as in \fBsh\fR (at the prompt, \fBINT\fR and \fBQUIT\fR
+work as usual). With \fBPIPE\fR ignored, a program writing into a pipe whose reader
+has finished (\fByes | head \-n 1\fR) gets an error instead of ending quietly, and
+the pipeline fails.
+.IP \(bu 2
+In a script or \fB\-c\fR string, a background job (\fB&\fR) ignores \fBINT\fR and \fBQUIT\fR, so
+Ctrl\-C at the terminal ends the script and not its background jobs.
 .PP
 \fBkill(pid, sig = "TERM")\fR sends a signal; a negative \fBpid\fR signals a process
 group. The command \fBkill\fR also takes job numbers:

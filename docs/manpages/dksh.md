@@ -49,7 +49,16 @@ Options come before the script name; everything after it goes to the script in
 the `args` list.
 
 -c source
-: Run the string as a program. Remaining arguments become `args`.
+: Run the string as a program: the first word after `-c` that is not an option
+  (`-c -- cmd`, `-c -e cmd`). Remaining arguments become `args`.
+
+-s
+: Read the program from standard input, all of it before it runs; the words
+  after `-s` become `args`.
+
+--profile-d-group-write
+: With `-l`, let the login profile load `profile.d` files that any group can
+  write (see **dksh-config**(5)).
 
 -l
 : Login shell: read the login profile first. Implied when argv[0] starts with
@@ -314,7 +323,7 @@ set -e, set +e, set -x, set +x, set -h, set +h
 source file
 : Run a file in the current global scope; also written `. file`.
 
-jobs [-lp], fg [%n], bg [%n], wait [-n | %n], disown [%n]
+jobs [-lp], fg [%n], bg [%n], wait [-n | %n | pid], disown [%n]
 : Job control. `jobs -l` adds process ids and `-p` prints only them; `wait -n`
   waits for one job to end (127 when there is none). Ctrl-Z stops the
   foreground job. When it ran inside a loop, a function or a list of commands
@@ -330,7 +339,10 @@ jobs [-lp], fg [%n], bg [%n], wait [-n | %n], disown [%n]
 
   `wait` with no argument is 0 however the jobs ended, and `wait %n` and
   `wait -n` give the job's status, so a failed job stops a script unless you
-  write `status(wait %1)`. `bg` and `disown` with no job, or a job number that
+  write `status(wait %1)`. `wait pid` takes a process id as `jobs -p` prints it
+  (127 when it is no job of this shell), and `%+` names the newest job. A
+  finished job is reported as `Done`, `Exit n`, or the signal that ended it.
+  In a script or `-c` string, background jobs ignore INT and QUIT. `bg` and `disown` with no job, or a job number that
   does not exist, are errors.
 
 kill [-s sig | -sig] pid|%n..., kill -l [n]
@@ -485,6 +497,10 @@ TERMINFO, TERMINFO_DIRS, TMUX
 
 DKSH_COLORS
 : Colors of the prompt line and messages. See **dksh-config**(5).
+
+DKSH_PROFILE_D_GROUP_WRITE
+: `1`: the login profile loads `profile.d` files and directories that any group
+  can write, not only group root. See **dksh-config**(5).
 
 DKSH_SYSCONFDIR
 : The directory of the system startup files, instead of `/etc/dksh`.

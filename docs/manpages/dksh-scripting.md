@@ -2104,6 +2104,10 @@ none, and the others show `-`. With `jobs |>` each job is a record with `id`,
 `pid`, `state`, `status` and `command`. In a script the list is not updated by
 itself, so a finished job can show as Running until `wait` collects it.
 
+`wait` also takes the process id that `jobs -p` prints (`wait 1234`), and `%+`
+for the newest job. A background job of a script ignores Ctrl-C (INT) and
+Ctrl-\\ (QUIT); end it with `kill`.
+
 `disown %N` makes the shell forget a job: the program keeps running, but `fg`,
 `bg`, `wait` and `kill %N` can no longer reach it. With no job, or a number that
 does not exist, it is an error.

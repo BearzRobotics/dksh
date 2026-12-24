@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: `echo`, `pwd` and the other builtins reported success when what they printed could not be written (`echo x > /dev/full`); they now say so and fail with status 1. `pwd` and `$(pwd)` printed `/` in a deleted directory; it is now an error.
+- Fixed: a redirection that cannot be opened ended the script even after `||`, in `if`, `!`, `status()`, under `set +e` or in a function used as a condition. It is now a failed command with status 1; where nothing handles it, the script stops as before (and `catch (e: FileError)` still takes it).
+- Changed: `3> f`, `0> f`, `2< f`, `3>&-` and the like were silently taken as words; they are now syntax errors, before any file is touched (`echo 3 > f` is still the word `3`). `0<` is `<`. `>|`, `<>`, `>&N`, `trap 'cmd' EXIT` and a comma after a struct or class field say what to write instead. `&>>` is new. A bare `> file` empties or creates the file.
+- Fixed: a background job that failed or was killed was reported `Done`; it now says `Exit 3`, `Terminated`, `Killed` and so on. `wait` takes a process id (`jobs -p`) and `%+`.
+- Changed: `PIPE`, `INT` and `QUIT` that the parent ignored stay ignored in the programs dksh runs (a service manager often ignores `PIPE`: then `yes | head -n 1` ends with an error from `yes`, as with bash's `pipefail`). Background jobs of a script or `-c` string ignore `INT` and `QUIT`, as in `sh`.
+- `-s` reads the script from standard input, the words after it being its arguments. Options may follow `-c` (`-c -- cmd`, `-c -e cmd`): a command string that starts with `-` now needs `--` before it.
+- `profile.d`: files and directories that group root can write are loaded. `DKSH_PROFILE_D_GROUP_WRITE=1` or `--profile-d-group-write` loads those any group can write; world-writable and other users' files are still refused.
 - New: `list.find(items, condition)` gives the first item that passes, or `null`; `list.merge(map, more...)` joins maps into a new one, a later value winning; `path.match(name, pattern)` tests a string against a wildcard pattern.
 - Fixed: `exec > file` (and any `exec` with only redirections) did nothing; the redirections now hold for the rest of the shell, as in `sh`. `help --text categories` found nothing. `path.join("a//", "b")` gave `a//b` (slashes after a colon, as in `http://`, are kept). `math.min` and `math.max` given a list beside other values now say what is wrong.
 - Fixed: `uniq` and `list.unique` kept both `1` and `1.0`, which are equal. `bytes.formatSize` printed "1024 KiB" just under 1 MiB. `ffi` cut an integer argument that did not fit its type; it is now an error (both signed and unsigned readings of the type's bits are still accepted). The documents said `log.fatal` writes when the level is `off`; it does not.

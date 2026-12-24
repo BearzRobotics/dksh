@@ -115,7 +115,9 @@ If something does not work, see [Troubleshooting](#troubleshooting).
 
 | Option | Meaning |
 |---|---|
-| `-c source` | run the string |
+| `-c source` | run the string: the first word after `-c` that is not an option (`-c -- cmd`, `-c -e cmd`) |
+| `-s` | read the script from standard input (all of it, before it runs); the words after it are `args` |
+| `--profile-d-group-write` | with `-l`: let the profile load `profile.d` files that any group can write (see "profile.d") |
 | `-l` | login shell: read `profile.dksh` first (also when argv[0] starts with `-`) |
 | `-i` | interactive even if standard input is not a terminal |
 | `-n` | parse and resolve only; report errors and warnings (including shadowed variables), run nothing; further file names after the script are checked too, and the worst status is the answer |
@@ -889,9 +891,10 @@ gets no input, terminal or display and one second, and `shutdown`, `reboot`,
   has the terminal, and it is the one Ctrl-C and Ctrl-Z reach first.
 - `jobs` lists jobs (`jobs -l` adds process ids, `jobs -p` prints only them); `fg [%n]` and `bg [%n]` resume one in the foreground or
   background; `wait` waits for every job and is 0 however they ended, `wait %n`
-  waits for one and gives its status; `wait -n` waits for whichever ends first; `disown [%n]` forgets one; `kill %n` signals
+  (or `wait PID`, `wait %+`) waits for one and gives its status; `wait -n` waits for whichever ends first; `disown [%n]` forgets one; `kill %n` signals
   one.
-- When a background job finishes, the shell reports it before the next prompt.
+- When a background job finishes, the shell reports it before the next prompt:
+  `Done`, or how it failed (`Exit 3`, `Terminated`, `Killed`, `Segmentation fault`).
 - **`exit` and Ctrl-D leave background jobs running**, as bash does: a job
   started with `&` goes on after the shell has gone. A *stopped* job does not:
   once its shell is gone nothing can resume it, and the system ends it with a
@@ -2482,7 +2485,9 @@ value that spans lines is cut at its first line; use a `.dksh` for those. `PWD`,
 `LINES` and `COLUMNS` are never taken over.
 
 A file is used only when it and its directory belong to root, or to the user who runs dksh,
-and nobody else can write them: both kinds run with your rights at every login, so one that
+and not everybody can write them (group write is accepted when the group is root, gid 0; with
+`DKSH_PROFILE_D_GROUP_WRITE=1` or `dksh --profile-d-group-write`, for any group): both kinds run with
+your rights at every login, so one that
 others can write would be a way in. One that fails the check is skipped, and a warning
 names it; a `.dksh` with a mistake is reported and skipped, and the next one still runs.
 

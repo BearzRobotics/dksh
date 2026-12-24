@@ -78,8 +78,11 @@ After that \fBprofile.dksh\fR runs the snippets in \fB/usr/lib/profile.d\fR and 
 \fB/etc/profile.d\fR (\fBDKSH_PROFILE_D\fR names others), in name order: each \fBNAME.dksh\fR
 is sourced, then every \fBNAME.sh\fR that has no \fBNAME.dksh\fR beside it runs in one
 POSIX \fBsh\fR and the variables it set or changed are taken over. Only files that root
-or you own and that nobody else can write are used; others are skipped with a
-warning. A \fB.sh\fR cannot unset a variable or carry a function, an alias or the
+or you own are used, in directories that pass the same test, and never one that
+everybody can write; one that its group can write is used only when that group is
+root (gid 0). \fBDKSH_PROFILE_D_GROUP_WRITE=1\fR in the environment, or
+\fBdksh \-\-profile\-d\-group\-write\fR, accepts group write for any group. Others are skipped
+with a warning. A \fB.sh\fR cannot unset a variable or carry a function, an alias or the
 second line of a value; use a \fB.dksh\fR. See \fBdocs/shell.md\fR, "profile.d".
 .PP
 \fBdkshrc.dksh\fR defines the prompt (\fBfn prompt()\fR, in the FenrirOS colors: bold
@@ -330,7 +333,7 @@ Something in \fBdkshrc.dksh\fR sets it after the config does. \fBdksh config lis
 The value is not one the setting accepts. The message lists what is allowed.
 .TP
 \fBFiles are skipped with a warning in profile.d.\fR
-A file there must be owned by root (or by you) and not writable by group or others: \fBchmod go\-w FILE\fR.
+A file there and its directory must be owned by root (or by you), not writable by everybody (\fBchmod o\-w FILE\fR), and not writable by a group other than root (\fBchmod g\-w FILE\fR, or \fBchgrp root FILE\fR). \fBDKSH_PROFILE_D_GROUP_WRITE=1\fR accepts group write.
 .SH "SEE ALSO"
 .PP
 \fBdksh\fR(1), \fBdksh\-scripting\fR(7), \fBdocs/shell.md\fR.
