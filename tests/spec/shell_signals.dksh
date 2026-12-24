@@ -1,16 +1,16 @@
-# Ignored signals are passed on; background jobs of a script ignore INT and QUIT.
+# Ignored signals are passed on (not through `exec`: the ksh that is OpenBSD's sh puts them back to the default); background jobs of a script ignore INT and QUIT.
 var self = sys.exe()
 var probe = 'sh -c "kill -$1 \$\$; echo $1 ignored"'
 for (sig in ["INT", "QUIT"]) {
 	# The only command of -c, one of two, and a step of a pipeline.
 	for (code in ['sh -c "kill -$SIG \$\$; echo $SIG alone"', 'true; sh -c "kill -$SIG \$\$; echo $SIG child"', 'sh -c "kill -$SIG \$\$; echo $SIG piped" | cat']) {
 		var line = text.replace(code, '$SIG', sig)
-		sh -c 'trap "" "$2"; exec "$0" -c "$1"' $self $line $sig
+		sh -c 'trap "" "$2"; "$0" -c "$1"; exit $?' $self $line $sig
 	}
 }
 # PIPE is at its default even when the parent ignored it, so `yes | head` is quiet.
-sh -c 'trap "" PIPE; exec "$0" -c "$1"' $self 'yes | head -n 1'
-sh -c 'trap "" PIPE; exec "$0" -c "$1"' $self 'sh -c "kill -PIPE \$\$; echo wrong" || print("PIPE is the default\n")'
+sh -c 'trap "" PIPE; "$0" -c "$1"; exit $?' $self 'yes | head -n 1'
+sh -c 'trap "" PIPE; "$0" -c "$1"; exit $?' $self 'sh -c "kill -PIPE \$\$; echo wrong" || print("PIPE is the default\n")'
 sh -c 'kill -INT $$; echo wrong' || print("INT is the default otherwise: ${status()}\n")
 sh -c 'kill -INT $$; kill -QUIT $$; echo background' &
 wait
@@ -22,4 +22,4 @@ subshell {
 }
 # With `trap(sig, null)` an ignored signal stays ignored.
 var code = 'trap("INT", fn(s) {}); trap("INT", null); sh -c "kill -INT \$\$; echo still ignored"'
-sh -c 'trap "" INT; exec "$0" -c "$1"' $self $code
+sh -c 'trap "" INT; "$0" -c "$1"; exit $?' $self $code

@@ -281,7 +281,7 @@ for status, words in ((126, "not executable"), (127, "command not found"), (130,
 r = run("sh -c 'exit 1'")
 if "command failed with status 1:" not in r.stderr:
     fail("an ordinary status has no explanation", "1", r)
-for cmd in ("grep -c NEEDED /dev/null", "diff /dev/null /etc/hostname", "test -d /nonexistent-x"):
+for cmd in ("grep -c NEEDED /dev/null", "diff /dev/null /etc/hosts", "test -d /nonexistent-x"):
     r = run(cmd)
     if "command failed with status 1:" not in r.stderr or "capture(cmd)" not in r.stderr:
         fail("a status 1 that is an answer points to capture", cmd, r)

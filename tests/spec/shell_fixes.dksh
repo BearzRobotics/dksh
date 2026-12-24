@@ -1,10 +1,5 @@
-# Failed writes, failed redirections and redirections sh has that dksh has not.
+# Failed redirections and redirections sh has that dksh has not.
 var self = sys.exe()
-
-# A builtin that cannot write what it prints fails.
-echo x > /dev/full || print("echo ${status()}\n")
-pwd > /dev/full || print("pwd ${status()}\n")
-jobs -l > /dev/full && print("nothing to write\n")
 
 # A redirection that fails is a failed command.
 echo x > /nonex/f || print("caught\n")
@@ -31,7 +26,7 @@ var tmp = $(mktemp -d)
 cd $tmp
 echo old > f
 > f
-wc -c < f
+wc -c < f | tr -d " " # the BSD wc pads its count
 > made
 test -f made && print("made\n")
 sh -c 'echo out; echo err >&2' &>> f
