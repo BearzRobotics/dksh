@@ -2634,14 +2634,57 @@ Output:
 - `ssh host 'cmd'` hands the string to that user's login shell: see
   Using dksh as your login shell (**dksh**(1)).
 
-**No bash required.** dksh is one static binary with no libraries to find, so
-a script that uses only dksh and the system's programs runs on a minimal
-system, an initramfs, or a container with nothing else in it. dksh is built
-and tested on Linux; there is no build for other systems yet (see
+**No bash required.** On Linux the default build of dksh is one static binary
+with no libraries to find, so a script that uses only dksh and the system's
+programs runs on a minimal system, an initramfs, or a container with nothing
+else in it. dksh is built and tested on Linux, FreeBSD, NetBSD, OpenBSD and
+macOS; outside Linux it links the system's C library (see
 the porting notes).
 
 Check what a script needs: `dksh -n script.dksh` for the syntax, and
 `which NAME` in the shell for each program you call.
+
+## Coming from nushell or PowerShell
+
+Like nushell and PowerShell, dksh passes records between stages and prints a table at the prompt. The difference is that a plain `|` is still bytes, as in every Unix shell: values flow only after `|>`. A program gives records when it has a description file (`help descriptions`), such as `ls` from util-core; otherwise `|>` gets its lines.
+
+| nushell / PowerShell | dksh |
+|---|---|
+| `ls \| where size > 1mb` | `ls \|> where(.size > 1000000)` |
+| `get name` | `get(.name)` |
+| `select name size` | `select(.name, .size)` |
+| `sort-by size \| reverse` | `sortBy(.size) \|> reverse` |
+| `first 3, last 3` | `first(3), last(3)` |
+| `length` | `count` |
+| `each {\|r\| $r.name }` | `map(r => r.name), or each` |
+| `reduce {\|it, acc\| $acc + $it.size }` | `reduce((acc, r) => acc + r.size, 0)` |
+| `group-by kind` | `groupBy(.kind)` |
+| `open f.json` | `json.load("f.json")` |
+| `from json, to json` | `from("json"), to("json")` |
+| `let x = 5, let mut x = 5` | `const x = 5, var x = 5` |
+| `$env.HOME` | `env.HOME` |
+| `$"hello ($name)"` | `"hello ${name}"` |
+| `if $x > 1 { } else { }` | `if (x > 1) { } else { }` |
+| `def f [a] { }` | `fn f(a) { }` |
+| `str upcase` | `text.upper(s)` |
+| `into int` | `int(s)` |
+| `Get-ChildItem \| Where-Object` | `ls \|> where(...)` |
+| `Select-Object, Sort-Object` | `select, sortBy` |
+| `ForEach-Object { $_ }` | `map(x => x)` |
+| `$env:HOME` | `env.HOME` |
+
+Try it without any description file. This makes three records, keeps the big
+ones and shows the names:
+
+Run:
+
+    dksh -c 'echo "[{\"name\":\"a\",\"size\":3},{\"name\":\"b\",\"size\":9}]" |> from("json") |> where(.size > 4) |> get(.name) |> print'
+
+Output:
+
+    ["b"]
+
+In the stages, `.field` means a field of the current item. Strings have no methods: `text.upper(s)`, not `s.to_upper()`. Errors are caught with `try` and `catch (e)`.
 
 # PATTERNS AND MISTAKES
 

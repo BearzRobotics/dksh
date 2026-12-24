@@ -3614,14 +3614,205 @@ is the home of the user the process runs as.
 \fBssh host 'cmd'\fR hands the string to that user's login shell: see
 Using dksh as your login shell (\fBdksh\fR(1)).
 .PP
-\fBNo bash required.\fR dksh is one static binary with no libraries to find, so
-a script that uses only dksh and the system's programs runs on a minimal
-system, an initramfs, or a container with nothing else in it. dksh is built
-and tested on Linux; there is no build for other systems yet (see
+\fBNo bash required.\fR On Linux the default build of dksh is one static binary
+with no libraries to find, so a script that uses only dksh and the system's
+programs runs on a minimal system, an initramfs, or a container with nothing
+else in it. dksh is built and tested on Linux, FreeBSD, NetBSD, OpenBSD and
+macOS; outside Linux it links the system's C library (see
 the porting notes).
 .PP
 Check what a script needs: \fBdksh \-n script.dksh\fR for the syntax, and
 \fBwhich NAME\fR in the shell for each program you call.
+.SS "Coming from nushell or PowerShell"
+.PP
+Like nushell and PowerShell, dksh passes records between stages and prints a table at the prompt. The difference is that a plain \fB|\fR is still bytes, as in every Unix shell: values flow only after \fB|>\fR. A program gives records when it has a description file (\fBhelp descriptions\fR), such as \fBls\fR from util\-core; otherwise \fB|>\fR gets its lines.
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBnushell / PowerShell\fR
+T}	T{
+.ad l
+\fBdksh\fR
+T}
+T{
+.ad l
+\fBls | where size > 1mb\fR
+T}	T{
+.ad l
+\fBls |> where(.size > 1000000)\fR
+T}
+T{
+.ad l
+\fBget name\fR
+T}	T{
+.ad l
+\fBget(.name)\fR
+T}
+T{
+.ad l
+\fBselect name size\fR
+T}	T{
+.ad l
+\fBselect(.name, .size)\fR
+T}
+T{
+.ad l
+\fBsort\-by size | reverse\fR
+T}	T{
+.ad l
+\fBsortBy(.size) |> reverse\fR
+T}
+T{
+.ad l
+\fBfirst 3, last 3\fR
+T}	T{
+.ad l
+\fBfirst(3), last(3)\fR
+T}
+T{
+.ad l
+\fBlength\fR
+T}	T{
+.ad l
+\fBcount\fR
+T}
+T{
+.ad l
+\fBeach {|r| $r.name }\fR
+T}	T{
+.ad l
+\fBmap(r => r.name), or each\fR
+T}
+T{
+.ad l
+\fBreduce {|it, acc| $acc + $it.size }\fR
+T}	T{
+.ad l
+\fBreduce((acc, r) => acc + r.size, 0)\fR
+T}
+T{
+.ad l
+\fBgroup\-by kind\fR
+T}	T{
+.ad l
+\fBgroupBy(.kind)\fR
+T}
+T{
+.ad l
+\fBopen f.json\fR
+T}	T{
+.ad l
+\fBjson.load("f.json")\fR
+T}
+T{
+.ad l
+\fBfrom json, to json\fR
+T}	T{
+.ad l
+\fBfrom("json"), to("json")\fR
+T}
+T{
+.ad l
+\fBlet x = 5, let mut x = 5\fR
+T}	T{
+.ad l
+\fBconst x = 5, var x = 5\fR
+T}
+T{
+.ad l
+\fB$env.HOME\fR
+T}	T{
+.ad l
+\fBenv.HOME\fR
+T}
+T{
+.ad l
+\fB$"hello ($name)"\fR
+T}	T{
+.ad l
+\fB"hello ${name}"\fR
+T}
+T{
+.ad l
+\fBif $x > 1 { } else { }\fR
+T}	T{
+.ad l
+\fBif (x > 1) { } else { }\fR
+T}
+T{
+.ad l
+\fBdef f [a] { }\fR
+T}	T{
+.ad l
+\fBfn f(a) { }\fR
+T}
+T{
+.ad l
+\fBstr upcase\fR
+T}	T{
+.ad l
+\fBtext.upper(s)\fR
+T}
+T{
+.ad l
+\fBinto int\fR
+T}	T{
+.ad l
+\fBint(s)\fR
+T}
+T{
+.ad l
+\fBGet\-ChildItem | Where\-Object\fR
+T}	T{
+.ad l
+\fBls |> where(...)\fR
+T}
+T{
+.ad l
+\fBSelect\-Object, Sort\-Object\fR
+T}	T{
+.ad l
+\fBselect, sortBy\fR
+T}
+T{
+.ad l
+\fBForEach\-Object { $_ }\fR
+T}	T{
+.ad l
+\fBmap(x => x)\fR
+T}
+T{
+.ad l
+\fB$env:HOME\fR
+T}	T{
+.ad l
+\fBenv.HOME\fR
+T}
+.TE
+.PP
+Try it without any description file. This makes three records, keeps the big
+ones and shows the names:
+.PP
+Run:
+.PP
+.RS 4
+.nf
+dksh \-c 'echo "[{\e"name\e":\e"a\e",\e"size\e":3},{\e"name\e":\e"b\e",\e"size\e":9}]" |> from("json") |> where(.size > 4) |> get(.name) |> print'
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+["b"]
+.fi
+.RE
+.PP
+In the stages, \fB.field\fR means a field of the current item. Strings have no methods: \fBtext.upper(s)\fR, not \fBs.to_upper()\fR. Errors are caught with \fBtry\fR and \fBcatch (e)\fR.
 .SH "PATTERNS AND MISTAKES"
 .SS "Patterns that work"
 .PP
