@@ -1,0 +1,30 @@
+{command: "add", verbose: 0, dir: ".", debug: false, force: false, file: "x.txt", args: []}
+{command: "add", verbose: 2, dir: ".", debug: false, force: true, file: "x.txt", args: []}
+{command: "remove", verbose: 0, dir: "/z", debug: false, all: true, names: ["a", "b"], args: []}
+{command: "list", verbose: 0, dir: ".", debug: false, args: []}
+{command: "list", verbose: 0, dir: "/q", debug: false, args: ["x"]}
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+cli.parse: `commands` must be a map of command names, such as {add: {help: "add a file"}}
+cli.parse: `-x` cannot be a command name (no dash at the start, no space or =)
+cli.parse: unknown setting `nope` for command `a` (help, about or options)
+cli.parse: option `dir` of command `a` is already an option of the script
+cli.parse: -v of command `a` is already used by the script
+cli.parse: `command` is already provided
+Usage: tool [options] COMMAND [args...]
+
+Commands:
+  add              add a file
+  remove           remove files
+  list             list files
+
+Options:
+  -v, --verbose    (repeat for more)
+      --dir VALUE  (default: .)
+  -h, --help       show this help and exit
+  -d, --debug      turn on debug output

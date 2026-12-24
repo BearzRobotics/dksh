@@ -1,0 +1,64 @@
+# cli.parse: --no-NAME, counted switches and values from the environment.
+var spec = {
+	verbose: {short: "v", type: "count", help: "more output"},
+	color: {default: true},
+	quiet: {short: "q", default: false, env: "CLI_T_QUIET"},
+	dir: {default: "/tmp/x", env: "CLI_T_DIR"},
+	n: {type: "int", default: 1, env: "CLI_T_N", choices: [1, 2, 7]},
+	tags: {type: "list", env: "CLI_T_TAGS"},
+}
+fn run(a) {
+	return cli.parse(spec, {args: a, name: "tool"})
+}
+print("${run([])}\n")
+print("${run(["-vvv", "--verbose", "--no-color", "-vq"])}\n")
+print("${run(["--verbose=false", "-v"])}\n")
+print("${run(["--no-quiet", "--no-verbose"])}\n")
+print("${cli.parse({color: {default: true}, noColor: {default: false}}, {args: ["--no-color"]})}\n")
+env.CLI_T_QUIET = "1"
+env.CLI_T_DIR = "/from/env"
+env.CLI_T_N = "7"
+env.CLI_T_TAGS = "red"
+print("${run([])}\n")
+print("${run(["--dir", "cli", "--n=2", "--no-quiet", "--tags", "blue"])}\n")
+for (bad in [["--no-color=1"], ["--no-dir"], ["--no-nothing"]]) {
+	try {
+		subshell {
+			run(bad)
+		}
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}
+env.CLI_T_N = "x"
+try {
+	subshell {
+		run([])
+	}
+} catch (e) {
+	print("${e.message}\n")
+}
+env.CLI_T_N = "3"
+try {
+	subshell {
+		run([])
+	}
+} catch (e) {
+	print("${e.message}\n")
+}
+env.CLI_T_N = "1"
+env.CLI_T_QUIET = "maybe"
+try {
+	subshell {
+		run([])
+	}
+} catch (e) {
+	print("${e.message}\n")
+}
+for (wrong in [{a: {type: "count", default: "x"}}, {a: {positional: true, env: "X"}}, {a: {env: "A=B"}}, {a: {type: "count", short: "a", choices: [1]}}]) {
+	try {
+		cli.parse(wrong, {args: []})
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}

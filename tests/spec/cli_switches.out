@@ -1,0 +1,17 @@
+{verbose: 0, color: true, quiet: false, dir: "/tmp/x", n: 1, tags: [], debug: false, args: []}
+{verbose: 5, color: false, quiet: true, dir: "/tmp/x", n: 1, tags: [], debug: false, args: []}
+{verbose: 1, color: true, quiet: false, dir: "/tmp/x", n: 1, tags: [], debug: false, args: []}
+{verbose: 0, color: true, quiet: false, dir: "/tmp/x", n: 1, tags: [], debug: false, args: []}
+{color: true, noColor: true, debug: false, args: []}
+{verbose: 0, color: true, quiet: true, dir: "/from/env", n: 7, tags: ["red"], debug: false, args: []}
+{verbose: 0, color: true, quiet: false, dir: "cli", n: 2, tags: ["blue"], debug: false, args: []}
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+cli.parse: `a` counts, so its default must be a whole number
+cli.parse: `a` is positional, so it cannot read an environment variable
+cli.parse: `env` of `a` must be a variable name such as "APP_DIR"
+cli.parse: `a` is a switch, so it cannot have choices

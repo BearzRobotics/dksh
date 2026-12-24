@@ -1,0 +1,12 @@
+tool: --no-color takes no value
+Try 'tool --help' for more information.
+tool: unknown option --no-dir
+Try 'tool --help' for more information.
+tool: unknown option --no-nothing
+Try 'tool --help' for more information.
+tool: --n (from CLI_T_N) needs a whole number, got 'x'
+Try 'tool --help' for more information.
+tool: --n (from CLI_T_N) must be one of 1, 2, 7, got '3'
+Try 'tool --help' for more information.
+tool: --quiet (from CLI_T_QUIET) is true or false, got 'maybe'
+Try 'tool --help' for more information.

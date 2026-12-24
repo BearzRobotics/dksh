@@ -9431,7 +9431,7 @@ status 2
 .RE
 .PP
 \fBKinds of option.\fR The \fBdefault\fR decides what an option takes. \fBtype\fR says it
-outright: \fB"bool"\fR, \fB"int"\fR, \fB"float"\fR, \fB"string"\fR, \fB"list"\fR or \fB"datetime"\fR.
+outright: \fB"bool"\fR, \fB"int"\fR, \fB"float"\fR, \fB"string"\fR, \fB"list"\fR, \fB"datetime"\fR or \fB"count"\fR.
 .PP
 .TS
 allbox;
@@ -9505,6 +9505,16 @@ T}	T{
 T}	T{
 .ad l
 a date
+T}
+T{
+.ad l
+\fBtype: "count"\fR
+T}	T{
+.ad l
+\fB\-v\fR, \fB\-vvv\fR, \fB\-\-verbose \-\-verbose\fR
+T}	T{
+.ad l
+how many times it was typed (a whole number; the \fBdefault\fR, 0 if left out, is where it starts)
 T}
 T{
 .ad l
@@ -9598,6 +9608,63 @@ A word with an \fB=\fR that names no declared option stays a plain word in
 then it is an error (\fBunknown argument inpu=\fR), so a mistyped name is not lost.
 After \fB\-\-\fR every word is plain.
 .PP
+\fBSubcommands, as in \fBgit commit\fR or \fBtool add FILE\fR.\fR The setting \fBcommands\fR
+names them. Each has a \fBhelp\fR line, an optional longer \fBabout\fR, and its own
+\fBoptions\fR (written like the options of the script, positionals included):
+.PP
+.RS 4
+.nf
+const opts = cli.parse({
+	verbose: {short: "v", type: "count", help: "more output"},
+}, {name: "tool", args: ["\-v", "add", "\-f", "a.txt"], commands: {
+	add:    {help: "add a file", options: {
+		force: {short: "f", default: false, help: "overwrite"},
+		file:  {positional: true, required: true, help: "what to add"},
+	}},
+	remove: {help: "remove files", options: {names: {positional: true, type: "list"}}},
+	list:   {help: "list files"},
+}})
+print("${opts.command} ${opts.file} ${opts.force} ${opts.verbose}\en")
+.fi
+.RE
+.IP \(bu 2
+The first plain word names the command, and \fBopts.command\fR holds its name. The
+options of the script (here \fB\-\-verbose\fR) may come before the command or after
+it; the options of a command only after it. The other commands' options are not
+in \fBopts\fR.
+.IP \(bu 2
+No command, or one that is not listed, ends the script with status 2 and
+lists the commands. \fBtool \-\-help\fR lists them with their \fBhelp\fR lines;
+\fBtool add \-\-help\fR shows the usage of \fBadd\fR with the options of the script
+and its own. Messages name the command (\fBtool add: FILE is required\fR).
+.IP \(bu 2
+A command's options cannot use the name, long name or short name of an option
+of the script, and no option may be called \fBcommand\fR.
+.IP \(bu 2
+Commands do not nest (a command has no \fBcommands\fR of its own).
+.IP \(bu 2
+The words after \fB\-\-\fR are never read as the command.
+.PP
+\fBTurning a switch off, counting it, and reading the environment.\fR
+.IP \(bu 2
+\fB\-\-no\-NAME\fR turns the switch \fBNAME\fR off: \fB\-\-no\-color\fR sets \fBcolor\fR to \fBfalse\fR
+(useful when its default is \fBtrue\fR). It also sets a count back to 0. If a
+switch is really named \fBnoColor\fR (typed \fB\-\-no\-color\fR), that one wins. \fB\-\-no\-NAME=x\fR
+is an error, and so is \fB\-\-no\-NAME\fR for an option that is not a switch.
+.IP \(bu 2
+A \fBcount\fR switch adds one each time it is typed, grouped or not: \fB\-vvv\fR gives
+\fBopts.verbose == 3\fR and \fB\-v \-\-verbose\fR gives 2. Like any switch it never takes
+the next word. \fB\-\-verbose=false\fR sets it back to 0.
+.IP \(bu 2
+\fBenv: "APP_DIR"\fR lets a variable of the environment give the value when the
+option was not typed. A typed option beats the variable, which beats \fBdefault\fR.
+A variable that is unset or empty is ignored. A switch reads \fBtrue\fR, \fB1\fR,
+\fBfalse\fR or \fB0\fR (a count reads a whole number); other options read the text as if
+it had been typed, so \fBtype\fR, \fBchoices\fR and \fBrequired\fR apply, and a wrong value
+stops the script with status 2 naming the variable (\fB\-\-n (from APP_N) needs a
+whole number, got 'x'\fR). \fB\-\-help\fR shows \fB(env: APP_DIR)\fR. A positional cannot
+have \fBenv\fR. A \fBrequired\fR option is satisfied by its variable.
+.PP
 \fBMore rules.\fR
 .IP \(bu 2
 \fBrequired: true\fR stops the script unless the person types the option.
@@ -9615,6 +9682,15 @@ four switches sets all four. Every other kind (text, number, date, list) takes
 one. In a group such as \fB\-vo file\fR, switches are set from left to right, and an
 option that takes a value takes the rest of the word (\fB\-ofile\fR) or, when nothing
 is left, the next word; so \fB\-ov\fR means \fB\-o\fR with the value \fBv\fR.
+.IP \(bu 2
+What \fBcli.parse\fR does not do: it does not shorten long names (\fB\-\-verb\fR is not
+\fB\-\-verbose\fR), it does not read \fB\-t=3\fR as \fB\-t 3\fR (the value would be \fB=3\fR; write
+\fB\-t 3\fR, \fB\-t3\fR or \fB\-\-times=3\fR), and the items of a \fBtype: "list"\fR option are always
+text (\fB\-\-n 2\fR gives \fB"2"\fR, even with a number default; convert with \fBint(...)\fR).
+A word that looks like a negative number (\fB\-5\fR) or is a lone \fB\-\fR is a plain word,
+unless an option has the short name \fB5\fR. Numbers are read in decimal or hex
+(\fB0x10\fR). It has no options that exclude each other, and no
+built\-in \fB\-\-version\fR; test \fBopts.version\fR yourself and print the version.
 .IP \(bu 2
 An option that takes a value (\fB\-\-logdir PATH\fR) uses the next word as the value,
 even when that word starts with a dash (\fB\-\-logdir \-x\fR gives \fB\-x\fR). If there is no

@@ -1,0 +1,14 @@
+tool: a command is needed (one of: add, remove, list)
+Try 'tool --help' for more information.
+tool: unknown command 'nope' (one of: add, remove, list)
+Try 'tool --help' for more information.
+tool add: FILE is required
+Try 'tool add --help' for more information.
+tool: unknown option -f
+Try 'tool --help' for more information.
+tool list: unknown option --force
+Try 'tool list --help' for more information.
+tool: a command is needed (one of: add, remove, list)
+Try 'tool --help' for more information.
+tool add: unexpected argument 'b'
+Try 'tool add --help' for more information.

@@ -4721,7 +4721,7 @@ status 2
 ```
 
 **Kinds of option.** The `default` decides what an option takes. `type` says it
-outright: `"bool"`, `"int"`, `"float"`, `"string"`, `"list"` or `"datetime"`.
+outright: `"bool"`, `"int"`, `"float"`, `"string"`, `"list"`, `"datetime"` or `"count"`.
 
 | You write | The person types | The script gets |
 |---|---|---|
@@ -4731,6 +4731,7 @@ outright: `"bool"`, `"int"`, `"float"`, `"string"`, `"list"` or `"datetime"`.
 | `default: "world"` | `--name Ann` | text |
 | `type: "list"` | `--skip a --skip b` | every value, in an array |
 | `type: "datetime"` | `--since 2026-01-31` | a date |
+| `type: "count"` | `-v`, `-vvv`, `--verbose --verbose` | how many times it was typed (a whole number; the `default`, 0 if left out, is where it starts) |
 | neither | `--name Ann` | text, or `null` if not typed |
 
 **Plain words with names.** A script often needs words that have no dash, such
@@ -4793,6 +4794,55 @@ print("${opts.input} ${opts.of} ${opts.bs}\n")
   then it is an error (`unknown argument inpu=`), so a mistyped name is not lost.
   After `--` every word is plain.
 
+**Subcommands, as in `git commit` or `tool add FILE`.** The setting `commands`
+names them. Each has a `help` line, an optional longer `about`, and its own
+`options` (written like the options of the script, positionals included):
+
+```
+const opts = cli.parse({
+	verbose: {short: "v", type: "count", help: "more output"},
+}, {name: "tool", args: ["-v", "add", "-f", "a.txt"], commands: {
+	add:    {help: "add a file", options: {
+		force: {short: "f", default: false, help: "overwrite"},
+		file:  {positional: true, required: true, help: "what to add"},
+	}},
+	remove: {help: "remove files", options: {names: {positional: true, type: "list"}}},
+	list:   {help: "list files"},
+}})
+print("${opts.command} ${opts.file} ${opts.force} ${opts.verbose}\n")
+```
+
+- The first plain word names the command, and `opts.command` holds its name. The
+  options of the script (here `--verbose`) may come before the command or after
+  it; the options of a command only after it. The other commands' options are not
+  in `opts`.
+- No command, or one that is not listed, ends the script with status 2 and
+  lists the commands. `tool --help` lists them with their `help` lines;
+  `tool add --help` shows the usage of `add` with the options of the script
+  and its own. Messages name the command (`tool add: FILE is required`).
+- A command's options cannot use the name, long name or short name of an option
+  of the script, and no option may be called `command`.
+- Commands do not nest (a command has no `commands` of its own).
+- The words after `--` are never read as the command.
+
+**Turning a switch off, counting it, and reading the environment.**
+
+- `--no-NAME` turns the switch `NAME` off: `--no-color` sets `color` to `false`
+  (useful when its default is `true`). It also sets a count back to 0. If a
+  switch is really named `noColor` (typed `--no-color`), that one wins. `--no-NAME=x`
+  is an error, and so is `--no-NAME` for an option that is not a switch.
+- A `count` switch adds one each time it is typed, grouped or not: `-vvv` gives
+  `opts.verbose == 3` and `-v --verbose` gives 2. Like any switch it never takes
+  the next word. `--verbose=false` sets it back to 0.
+- `env: "APP_DIR"` lets a variable of the environment give the value when the
+  option was not typed. A typed option beats the variable, which beats `default`.
+  A variable that is unset or empty is ignored. A switch reads `true`, `1`,
+  `false` or `0` (a count reads a whole number); other options read the text as if
+  it had been typed, so `type`, `choices` and `required` apply, and a wrong value
+  stops the script with status 2 naming the variable (`--n (from APP_N) needs a
+  whole number, got 'x'`). `--help` shows `(env: APP_DIR)`. A positional cannot
+  have `env`. A `required` option is satisfied by its variable.
+
 **More rules.**
 
 - `required: true` stops the script unless the person types the option.
@@ -4807,6 +4857,14 @@ print("${opts.input} ${opts.of} ${opts.bs}\n")
   one. In a group such as `-vo file`, switches are set from left to right, and an
   option that takes a value takes the rest of the word (`-ofile`) or, when nothing
   is left, the next word; so `-ov` means `-o` with the value `v`.
+- What `cli.parse` does not do: it does not shorten long names (`--verb` is not
+  `--verbose`), it does not read `-t=3` as `-t 3` (the value would be `=3`; write
+  `-t 3`, `-t3` or `--times=3`), and the items of a `type: "list"` option are always
+  text (`--n 2` gives `"2"`, even with a number default; convert with `int(...)`).
+  A word that looks like a negative number (`-5`) or is a lone `-` is a plain word,
+  unless an option has the short name `5`. Numbers are read in decimal or hex
+  (`0x10`). It has no options that exclude each other, and no
+  built-in `--version`; test `opts.version` yourself and print the version.
 - An option that takes a value (`--logdir PATH`) uses the next word as the value,
   even when that word starts with a dash (`--logdir -x` gives `-x`). If there is no
   next word, the script stops with `--logdir needs a value` and status 2.

@@ -1,0 +1,36 @@
+# cli.parse: subcommands, `tool add -f FILE`.
+var spec = {
+	verbose: {short: "v", type: "count"},
+	dir: {default: "."},
+}
+var settings = {name: "tool", commands: {
+	add: {help: "add a file", options: {force: {short: "f", default: false}, file: {positional: true, required: true}}},
+	remove: {help: "remove files", options: {all: {default: false}, names: {positional: true, type: "list"}}},
+	list: {help: "list files"},
+}}
+fn run(a) {
+	settings.args = a
+	return cli.parse(spec, settings)
+}
+print("${run(["add", "x.txt"])}\n")
+print("${run(["-v", "add", "-f", "x.txt", "-v"])}\n")
+print("${run(["remove", "--all", "a", "b", "--dir=/z"])}\n")
+print("${run(["list"])}\n")
+print("${run(["--dir", "/q", "list", "--", "x"])}\n")
+for (bad in [[], ["nope"], ["add"], ["-f", "add", "x"], ["list", "--force"], ["--", "add"], ["add", "a", "b"]]) {
+	try {
+		subshell {
+			run(bad)
+		}
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}
+for (wrong in [{commands: {}}, {commands: {"-x": {}}}, {commands: {a: {nope: 1}}}, {commands: {a: {options: {dir: {}}}}}, {commands: {a: {options: {x: {short: "v"}}}}}, {commands: {a: {options: {command: {}}}}}]) {
+	try {
+		cli.parse(spec, {args: [], commands: wrong.commands})
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}
+print("${run(["--help"])}\n")
