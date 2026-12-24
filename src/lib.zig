@@ -146,13 +146,18 @@ fn bestOf(ip: *Interp, args: []const Value, span: Span, name: []const u8, want: 
         if (a == .array) return ip.raise(span, "math.{s}() takes numbers, or one list of them: not a list beside other values", .{name});
     };
     var best = items[0];
+    // NaN compares with nothing: wherever it stands, it is the answer.
+    var nan: ?Value = null;
     // A single item is still checked to be something that has an order.
     _ = try builtins.compare(ip, best, best, null, span);
+    for (items) |x| {
+        if (x == .float and std.math.isNan(x.float)) nan = x;
+    }
     for (items[1..]) |x| {
         const c = try builtins.compare(ip, x, best, null, span);
         if (c != 0 and (c < 0) == (want < 0)) best = x;
     }
-    return best;
+    return nan orelse best;
 }
 
 pub fn min(ip: *Interp, args: []const Value, span: Span) Error!Value {

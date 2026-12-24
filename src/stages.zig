@@ -1157,7 +1157,8 @@ fn linesOf(text: []const u8) *value.Array {
     var it = std.mem.splitScalar(u8, text, '\n');
     while (it.next()) |line| {
         if (it.index == null and line.len == 0) break;
-        push(out, .{ .str = line });
+        // CR LF ends a line as LF does.
+        push(out, .{ .str = if (std.mem.endsWith(u8, line, "\r")) line[0 .. line.len - 1] else line });
     }
     return out;
 }
@@ -1195,7 +1196,7 @@ pub fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Va
             return json.parse(text, &failure) orelse formats.badJson(ip, text, failure, span, "");
         },
         .jsonl => {
-            const source: Value = if (input == .str) .{ .array = linesOf(input.str) } else input;
+            const source: Value = if (input == .str) .{ .array = linesOf(withoutBom(input.str)) } else input;
             return rows(ip, .jsonl, "from(\"jsonl\")", source, &.{}, &.{}, &.{}, span);
         },
         .csv, .tsv => |f| {

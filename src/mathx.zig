@@ -113,9 +113,10 @@ fn pow(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return finite(ip, span, "math.pow", std.math.pow(f64, a, b), a);
 }
 
-/// -1, 0 or 1, as an int.
+/// -1, 0 or 1, as an int; nan for nan.
 fn sign(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const x = try num(ip, args[0], span, "math.sign");
+    if (std.math.isNan(x)) return .{ .float = x };
     return .{ .int = if (x > 0) 1 else if (x < 0) -1 else 0 };
 }
 
@@ -124,6 +125,7 @@ fn clamp(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const x = try num(ip, args[0], span, "math.clamp");
     const lo = try num(ip, args[1], span, "math.clamp");
     const hi = try num(ip, args[2], span, "math.clamp");
+    if (std.math.isNan(x) or std.math.isNan(lo) or std.math.isNan(hi)) return .{ .float = std.math.nan(f64) };
     if (lo > hi) return ip.raise(span, "math.clamp: low is above high", .{});
     const all_int = args[0] == .int and args[1] == .int and args[2] == .int;
     if (all_int) return .{ .int = std.math.clamp(args[0].int, args[1].int, args[2].int) };
