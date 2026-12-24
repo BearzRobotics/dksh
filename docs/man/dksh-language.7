@@ -1077,7 +1077,11 @@ Output:
 .RS 4
 .nf
 /tmp a/b
-
+.fi
+.RE
+.PP
+.RS 4
+.nf
 var x = "outer"
 if (true) {
 	var x = "inner"      # a new variable
@@ -1550,10 +1554,18 @@ print("${6 & 3 | 4}\en")                        # 6
 print("${null orelse 1 | 2}\en")                # 3
 print("${1 + 1 << 2}\en")                       # 8
 print("${0b110 & 0b010 != 0}\en")               # true
-
+.fi
+.RE
+.PP
+.RS 4
+.nf
 print("${0b1100 & 0b1010} ${1 << 4} ${~0}\en")      # 8 16 \-1
 print("${env.EDITOR orelse "vi"}\en")
-
+.fi
+.RE
+.PP
+.RS 4
+.nf
 var line = "  # a comment"
 if (line =~ '^\es*#') {
 	print("comment line\en")
@@ -1694,7 +1706,11 @@ while (i < 10) {
 	print("${i} ")
 }
 print("\en")                            # 1 2 4 5
-
+.fi
+.RE
+.PP
+.RS 4
+.nf
 while read_next_job {              # a command as the condition
 	process
 }
@@ -1936,7 +1952,11 @@ fn counter() {
 var next = counter()
 next(); next()
 print("${next()}\en")                       # 3
-
+.fi
+.RE
+.PP
+.RS 4
+.nf
 var ops = {
 	add: fn(a, b) {
 		return a + b
@@ -2305,7 +2325,11 @@ echo ~/projects        # /home/you/projects
 echo $(date +%Y)       # 2026
 echo "today: $(date +%F)"
 rm \-rf $d
-
+.fi
+.RE
+.PP
+.RS 4
+.nf
 error: no matches for glob pattern: *.zzz
  \-\-> script.dksh:2:6
   |
@@ -5342,7 +5366,11 @@ pub class Device {
 		self.name = n
 	}
 }
-
+.fi
+.RE
+.PP
+.RS 4
+.nf
 import "lib/disks" as disks
 print("${disks.version} ${disks.listDevices()}\en")       # 1.0 ["sda", "sdb"]
 var d = disks.Device("sda")
@@ -8228,7 +8256,11 @@ try {
 	print("${e.message}\en")
 }
 # invalid JSON at line 1, column 7: unexpected character
-
+.fi
+.RE
+.PP
+.RS 4
+.nf
 var app = toml.load("app.toml")
 app.server.port = 8080
 toml.save("app.toml", app)          # the file's comments stay
@@ -8937,12 +8969,14 @@ Output:
 .PP
 .RS 4
 .nf
+
                           \-==###\-
                 =*%#+:   .:=#@@@@@+\-
                +#%@@@%:  :::::*@@%%#+
                \-+*###*. .::::::====:
                 .:\-\-:     ::::\-==\-.
                            .:\-\-:.
+
 .fi
 .RE
 .SS "Logging: log"

@@ -9,8 +9,8 @@ The guides (docs/language.md and docs/advanced-scripting.md) are the one source:
 every example in them is run by tests/docs.py, so the manuals hold the same
 tested text, and nothing has to be kept in step by hand. This script changes the
 form only: the top headings become the sections of a manual page, code blocks
-are indented the way the other manual pages show them, what a block printed
-follows it under "Output:", and links to the other documents become the names
+keep their fence and language, what a block printed follows it under "Output:",
+and links to the other documents become the names
 of the manual pages. The text a manual adds (NAME, DESCRIPTION, SEE ALSO) is in
 PAGES below.
 """
@@ -184,9 +184,10 @@ def convert(source, drop_h1):
                 out += [indent + f"File `{attrs['file']}`:", ""]
             elif kind == "sh" and "run" in words[1:]:
                 out += [indent + "Run:", ""]
-            for b in body:
-                out.append((indent + "    " + b).rstrip() if b else "")
-            out.append("")
+            # The fence keeps its language, so that a reader of the Markdown page can colour it.
+            out.append(indent + "```" + kind)
+            out += [(indent + b).rstrip() for b in body]
+            out += [indent + "```", ""]
             last_run = attrs.get("status", "0") if (kind in ("dksh", "sh") and "run" in words[1:]) else None
             continue
         if line.startswith("# ") and drop_h1 and not seen_section:
