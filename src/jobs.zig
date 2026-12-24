@@ -89,7 +89,6 @@ fn setSignal(sig: linux.SIG, d: Disp) void {
 /// started with, and INT and QUIT in a background job of a script.
 var keep_int = false;
 var keep_quit = false;
-var keep_pipe = false;
 
 fn isIgnored(sig: linux.SIG) bool {
     var old: linux.Sigaction = undefined;
@@ -101,18 +100,18 @@ fn isIgnored(sig: linux.SIG) bool {
 pub fn noteInherited() void {
     keep_int = isIgnored(.INT);
     keep_quit = isIgnored(.QUIT);
-    keep_pipe = isIgnored(.PIPE);
 }
 
-/// Before running a script: SIGPIPE as dksh was given it. By default a program
-/// in `yes | head` then ends quietly.
+/// SIGPIPE is at its default in what dksh runs, whatever the parent had, so
+/// that `yes | head` ends quietly. (Service managers often ignore it, and a
+/// pipeline fails when any of its programs does.)
 pub fn restoreSigpipe() void {
-    setSignal(.PIPE, if (keep_pipe) .ign else .dfl);
+    setSignal(.PIPE, .dfl);
 }
 
 /// Whether `sig` is one that stays ignored (`trap(sig, null)` puts it back so).
 pub fn staysIgnored(sig: linux.SIG) bool {
-    return (sig == .INT and keep_int) or (sig == .QUIT and keep_quit) or (sig == .PIPE and keep_pipe);
+    return (sig == .INT and keep_int) or (sig == .QUIT and keep_quit);
 }
 
 /// In the process of a background job of a shell without job control: Ctrl-C

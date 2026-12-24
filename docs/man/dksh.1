@@ -36,7 +36,7 @@ Login shell: read the login profile first. Implied when argv[0] starts with a da
 Interactive even if standard input is not a terminal.
 .TP
 \fB\-n\fR
-Parse and resolve only. Reports syntax errors, undefined names and misuse of super.init, and warns about shadowed variables. Runs nothing.
+Parse and resolve only. Reports syntax errors, undefined names and misuse of super.init, and warns about shadowed variables. Runs nothing, also when the script comes from standard input.
 .TP
 \fB\-x\fR
 Trace. Print each command to standard error as "+ file:line function: cmd arg ..." after expansion and before it runs, with arguments quoted so word boundaries are visible.
@@ -625,7 +625,7 @@ Stop at a failed command (the default) or go on; trace commands to standard erro
 Run a file in the current global scope; also written . file. Its functions, variables and classes can be used afterwards. The check before a script runs cannot see them, so after a source, and in the functions of a script that has one, an undeclared name is reported only when it runs.
 .TP
 \fBjobs [\-lp], fg [%n], bg [%n], wait [\-n | %n | pid], disown [%n]\fR
-Job control; see JOB CONTROL. jobs \-l adds process ids and \-p prints only them; wait \-n waits for one job to end (127 when there is none). wait with no argument is 0 however the jobs ended; wait %n and wait \-n give the job's status, so a failed job stops a script unless you write status(wait %1). wait pid takes a process id as jobs \-p prints it (127 when it is no job of this shell), and %+ names the newest job. A finished job is reported as Done, Exit n, or the signal that ended it. In a script or \-c string, background jobs ignore INT and QUIT. PIPE, INT and QUIT that were ignored when dksh started stay ignored in the programs it runs. bg and disown with no job, or a job number that does not exist, are errors.
+Job control; see JOB CONTROL. jobs \-l adds process ids and \-p prints only them; wait \-n waits for one job to end (127 when there is none). wait with no argument is 0 however the jobs ended; wait %n and wait \-n give the job's status, so a failed job stops a script unless you write status(wait %1). wait pid takes a process id as jobs \-p prints it (127 when it is no job of this shell), and %+ names the newest job. A finished job is reported as Done, Exit n, or the signal that ended it. In a script or \-c string, background jobs ignore INT and QUIT. INT and QUIT that were ignored when dksh started stay ignored in the programs it runs; PIPE is always at its default in them. bg and disown with no job, or a job number that does not exist, are errors.
 .TP
 \fBkill [\-s sig | \-sig] pid|%n...,  kill \-l [n]\fR
 Send a signal, TERM unless given, to processes or jobs (%% is the current one).

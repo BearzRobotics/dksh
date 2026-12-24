@@ -68,7 +68,8 @@ the `args` list.
 : Interactive even if standard input is not a terminal.
 
 -n
-: Parse and resolve only. Reports errors and warnings. Runs nothing. File names
+: Parse and resolve only. Reports errors and warnings. Runs nothing, also when
+  the script comes from standard input. File names
   after the first are checked too (`dksh -n a.dksh b.dksh c.dksh`); the status
   is the worst of them (127 when a file cannot be read), so one call checks a
   whole directory: `dksh -n examples/*.dksh`.

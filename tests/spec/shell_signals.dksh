@@ -1,13 +1,16 @@
 # Ignored signals are passed on; background jobs of a script ignore INT and QUIT.
 var self = sys.exe()
 var probe = 'sh -c "kill -$1 \$\$; echo $1 ignored"'
-for (sig in ["PIPE", "INT", "QUIT"]) {
+for (sig in ["INT", "QUIT"]) {
 	# The only command of -c, one of two, and a step of a pipeline.
 	for (code in ['sh -c "kill -$SIG \$\$; echo $SIG alone"', 'true; sh -c "kill -$SIG \$\$; echo $SIG child"', 'sh -c "kill -$SIG \$\$; echo $SIG piped" | cat']) {
 		var line = text.replace(code, '$SIG', sig)
 		sh -c 'trap "" "$2"; exec "$0" -c "$1"' $self $line $sig
 	}
 }
+# PIPE is at its default even when the parent ignored it, so `yes | head` is quiet.
+sh -c 'trap "" PIPE; exec "$0" -c "$1"' $self 'yes | head -n 1'
+sh -c 'trap "" PIPE; exec "$0" -c "$1"' $self 'sh -c "kill -PIPE \$\$; echo wrong" || print("PIPE is the default\n")'
 sh -c 'kill -INT $$; echo wrong' || print("INT is the default otherwise: ${status()}\n")
 sh -c 'kill -INT $$; kill -QUIT $$; echo background' &
 wait

@@ -1,12 +1,11 @@
-PIPE alone
-PIPE child
-PIPE piped
 INT alone
 INT child
 INT piped
 QUIT alone
 QUIT child
 QUIT piped
+y
+PIPE is the default
 INT is the default otherwise: 130
 background
 background list

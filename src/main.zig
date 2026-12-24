@@ -520,6 +520,14 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         if (debugging and !checking) @import("debug.zig").ended(final);
         return final;
     }
+    // `-n` and the other looking modes never run what comes from standard input either.
+    if (checking) {
+        const text = sys.readAll(mem.gpa, 0) catch {
+            sys.write(2, mem.print("dksh: cannot read standard input: {s}\n", .{sys.errnoText()}));
+            return 127;
+        };
+        return runText(ip, "<stdin>", text, .{ .check_only = check_only, .dump_ast = dump_ast, .draw_tree = draw_tree, .flow = null, .only = null });
+    }
     const st = @import("repl.zig").run(ip, login, force_interactive);
     return ip.runExitTrap() orelse st;
 }

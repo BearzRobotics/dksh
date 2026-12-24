@@ -6,6 +6,12 @@ sh -c 'echo "$1" | "$0" -es -- -x' $self $args_script
 for (opts in ["-c --", "-c -l", "-c -e", "-c -", "-ec", "+e -c"]) {
 	sh -c 'DKSH_SYSCONFDIR=/nonexistent "$0" $1 "echo after $2"' $self $opts $opts
 }
+# `-n` checks a script from standard input and runs none of it.
+for (opts in ["-n", "-ns", "-n -s", "-in"]) {
+	var checked = capture(sh -c 'echo "echo ran" | "$0" $1' $self $opts)
+	var wrong = capture(sh -c 'printf "echo ran\nif {" | "$0" $1' $self $opts)
+	print("${opts}: ${checked.status} [${checked.out}] ${wrong.status} [${wrong.out}]\n")
+}
 var r = capture(sh -c '"$0" -c --' $self)
 print("${r.status} ${r.err}\n")
 

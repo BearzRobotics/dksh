@@ -2336,11 +2336,10 @@ trap("USR1")                                       # reset to the default
   a number outside 1 to 31 is an error. `KILL` and `STOP` cannot be trapped.
 - The handler receives the signal name as a string.
 - `trap(sig)` or `trap(sig, null)` restores the default.
-- A `PIPE`, `INT` or `QUIT` that was already ignored when dksh started stays
-  ignored in the programs it runs, as in `sh` (at the prompt, `INT` and `QUIT`
-  work as usual). With `PIPE` ignored, a program writing into a pipe whose reader
-  has finished (`yes | head -n 1`) gets an error instead of ending quietly, and
-  the pipeline fails.
+- An `INT` or `QUIT` that was already ignored when dksh started stays ignored
+  in the programs it runs, as in `sh` (at the prompt they work as usual). `PIPE`
+  is always at its default in them, so `yes | head -n 1` ends quietly even under
+  a service manager that ignores it.
 - In a script or `-c` string, a background job (`&`) ignores `INT` and `QUIT`, so
   Ctrl-C at the terminal ends the script and not its background jobs.
 
