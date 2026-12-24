@@ -100,10 +100,12 @@ check "plain -c does not read the profile" "null" "$(lenv "$d" -c 'print(env.FRO
 check "-l -n does not execute the profile" "" "$(printf 'echo PROFILE-RAN\n' > "$lh/.config/dksh/profile.dksh"; lenv "$d" -l -n -c 'print(1)')"
 # The shipped profile completes PATH: what the login gave stays first; the standard directories are added.
 prof="$(dirname "$0")/../data/profile.dksh"
+# Not this machine's profile.d, whose files add their own directories.
+export DKSH_PROFILE_D="$tmp/no-profile.d"
 pkg=""; [ "$(uname -s)" = NetBSD ] && pkg=":/usr/pkg/sbin:/usr/pkg/bin"
-check "profile.dksh sets the standard PATH when there is none" "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin$pkg" "$(env -i "$d" -c "source $prof
+check "profile.dksh sets the standard PATH when there is none" "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin$pkg" "$(env -i DKSH_PROFILE_D="$DKSH_PROFILE_D" "$d" -c "source $prof
 print(env.PATH)")"
-check "profile.dksh adds the missing directories after the login's own" "/opt/x:/usr/bin:/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin$pkg" "$(env -i PATH=/opt/x:/usr/bin::/bin "$d" -c "source $prof
+check "profile.dksh adds the missing directories after the login's own" "/opt/x:/usr/bin:/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin$pkg" "$(env -i DKSH_PROFILE_D="$DKSH_PROFILE_D" PATH=/opt/x:/usr/bin::/bin "$d" -c "source $prof
 print(env.PATH)")"
 check "ulimit sets and shows a soft limit" "256" "$("$d" -c 'ulimit -Sn 256
 ulimit -Sn')"

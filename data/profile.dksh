@@ -37,13 +37,16 @@ umask 022
 #               here. A NAME.sh with a NAME.dksh beside it is skipped. The import carries only what `env` shows: it
 #               cannot carry a variable that was unset, a function or an alias, and a value that spans lines is
 #               cut at the first line. The .dksh form is for those.
-# A file is used only when it and its directory belong to root or to the user running dksh and nobody else can
+# A file is used only when it and its directory belong to root or to the user running dksh and not everybody can
 # write them: both kinds run with the user's rights at every login, so one that others can write would be a way
-# in. One that fails the check is skipped, with one warning that names it.
+# in. Group write is accepted when the group is root (gid 0); for other groups only with
+# DKSH_PROFILE_D_GROUP_WRITE=1 (or `dksh --profile-d-group-write`). One that fails the check is skipped, with one
+# warning that names it.
 fn profileDirTrusted(p) {
 	const s = path.stat(p)
 	if (s == null) { return false }
-	return (s.uid == 0 || s.uid == sys.uid()) && (s.mode & 0o022) == 0
+	if ((s.uid != 0 && s.uid != sys.uid()) || (s.mode & 0o002) != 0) { return false }
+	return (s.mode & 0o020) == 0 || s.gid == 0 || (env.DKSH_PROFILE_D_GROUP_WRITE orelse "") == "1"
 }
 # The directories that pass the check, each named once if it does not.
 fn profileTrustedDirs(dirs) {
@@ -53,7 +56,7 @@ fn profileTrustedDirs(dirs) {
 		if (profileDirTrusted(dir)) {
 			list.push(good, dir)
 		} else {
-			printErr("profile.d: ${dir} was skipped: it must belong to root or to you and be writable by no one else\n")
+			printErr("profile.d: ${dir} was skipped: it must belong to root or to you and not be writable by others (group root is fine)\n")
 		}
 	}
 	return good
@@ -64,7 +67,7 @@ fn profileFiles(dirs, ext) {
 		for (f in sortBy(glob("${dir}/*.${ext}"))) {
 			if (!isFile(f)) { continue }
 			if (!profileDirTrusted(f)) {
-				printErr("profile.d: ${f} was skipped: it must belong to root or to you and be writable by no one else\n")
+				printErr("profile.d: ${f} was skipped: it must belong to root or to you and not be writable by others (group root is fine)\n")
 				continue
 			}
 			list.push(found, f)

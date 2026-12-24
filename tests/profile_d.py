@@ -49,6 +49,28 @@ wd = tree("wd", {"10-a.dksh": 'env.KEPT = "wd"\n'}, dirmode=0o777)
 out, err, rc = login([wd], 'env.KEPT')
 check("a world-writable directory is skipped as a whole, named once", out == "null" and err.count("was skipped") == 1 and "wd was skipped" in err, (out, err))
 
+gw = tree("gw", {"10-a.dksh": 'env.KEPT = "gw"\n'}, dirmode=0o775, filemode=0o664)
+if os.getgid() != 0:
+    out, err, rc = login([gw], 'env.KEPT', {"DKSH_PROFILE_D_GROUP_WRITE": "1"})
+    check("DKSH_PROFILE_D_GROUP_WRITE=1 loads what a group can write", out == "gw" and err == "", (out, err))
+    sysdir = os.path.join(work, "sys"); os.makedirs(sysdir); shutil.copy(PROFILE, sysdir)
+    env = dict(os.environ, DKSH_PROFILE_D=gw, DKSH_SYSCONFDIR=sysdir, HOME=work, XDG_CONFIG_HOME=work, PATH="/usr/bin:/bin")
+    env.pop("DKSH_PROFILE_D_GROUP_WRITE", None)
+    r = subprocess.run([DKSH, "-l", "--profile-d-group-write", "-c", 'print("${env.KEPT} ${env.DKSH_PROFILE_D_GROUP_WRITE orelse "unset"}")'], capture_output=True, text=True, env=env, timeout=60)
+    check("--profile-d-group-write does the same and is not passed on", r.stdout == "gw unset", (r.stdout, r.stderr))
+os.chmod(os.path.join(gw, "10-a.dksh"), 0o666)
+out, err, rc = login([gw], 'env.KEPT', {"DKSH_PROFILE_D_GROUP_WRITE": "1"})
+check("world-writable is refused even then", out == "null" and "10-a.dksh was skipped" in err, (out, err))
+os.chmod(os.path.join(gw, "10-a.dksh"), 0o664)
+# Group root: in a user namespace this user's own group is gid 0.
+if shutil.which("unshare") and subprocess.run(["unshare", "-r", "true"], capture_output=True).returncode == 0:
+    env = dict(os.environ, DKSH_PROFILE_D=gw, PATH="/usr/bin:/bin")
+    env.pop("DKSH_PROFILE_D_GROUP_WRITE", None); env.pop("KEPT", None)
+    r = subprocess.run(["unshare", "-r", DKSH, "-c", 'source "%s"\nprint(env.KEPT)' % PROFILE], capture_output=True, text=True, env=env, timeout=60)
+    check("group write is accepted when the group is root", r.stdout == "gw" and r.stderr == "", (r.stdout, r.stderr))
+else:
+    print("skip: no user namespaces, the group-root case is not tested")
+
 broken = tree("br", {"10-broken.dksh": 'var x = (\n', "20-fine.dksh": 'env.KEPT = "fine"\n'})
 out, err, rc = login([broken], 'env.KEPT')
 check("a .dksh with a mistake is reported and skipped; the next one still runs", out == "fine" and "10-broken.dksh was skipped" in err, (out, err))
