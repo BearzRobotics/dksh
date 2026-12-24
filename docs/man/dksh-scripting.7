@@ -87,6 +87,9 @@ Portability
 Patterns and mistakes
 .SH "THE SHAPE OF A SCRIPT"
 .PP
+A \fBscript\fR is a file of instructions that dksh carries out from top to bottom,
+so that you do not have to type them one at a time.
+.PP
 A larger script has the same parts, in the same order: a first line that names
 the interpreter, a comment saying what it does, its options, checks of its
 input, the work, and the report. This one counts the levels in some log files.
@@ -145,7 +148,9 @@ class Tally {
 
 	fn add(line) {
 		var words = text.split(line, " ")
-		if (len(words) < 3) { error("not a log line: ${line}") }
+		if (len(words) < 3) {
+			error("not a log line: ${line}")
+		}
 		var level = words[1]
 		var message = text.join(words[2..], " ")
 		self.levels[level] = (self.levels[level] orelse 0) + 1
@@ -237,6 +242,26 @@ status 2
 .fi
 .RE
 .PP
+Reading the parts that may be new:
+.IP \(bu 2
+\fBconst\fR and \fBvar\fR make a \fBvariable\fR: a name that holds a value. A \fBvar\fR can
+be given a new value later; a \fBconst\fR cannot.
+.IP \(bu 2
+\fBcli.parse\fR reads the words typed after the script's name. It is given two
+things. The first lists the options the script accepts (\fBtop\fR and \fBjson\fR).
+The second describes the script: \fBabout\fR says what it does and \fBname\fR is what
+it calls itself in messages. Take arguments and
+options explains each part.
+.IP \(bu 2
+\fBfn\fR makes a \fBfunction\fR, a named piece of work you can run again. A function
+inside a \fBclass\fR is called a \fBmethod\fR.
+.IP \(bu 2
+\fBfor\fR repeats its block once for each item, and \fBif\fR runs its block only when
+the condition in the parentheses is true.
+.IP \(bu 2
+\fBtry\fR runs its block, and if something in it goes wrong, the \fBcatch\fR block
+runs in place of the rest.
+.PP
 Things to copy from it:
 .IP \(bu 2
 \fBThe first line.\fR \fB#!/usr/bin/env dksh\fR finds dksh on \fBPATH\fR. Make the file
@@ -253,7 +278,7 @@ with \fBvar\fR; methods use \fBself\fR.
 .IP \(bu 2
 \fBA struct holds data.\fR \fBstruct Point { x: int = 0 }\fR has typed fields and is
 copied when stored, so a function that changes its argument cannot change the
-caller's value. Use a struct for a record, a class for something with identity.
+caller's value. (This script needs only a class.) Use a struct for a record, a class for something with identity.
 .IP \(bu 2
 \fB\fBtry\fR around one bad item\fR keeps one bad line from ending the run.
 .IP \(bu 2
@@ -317,10 +342,12 @@ Name? Age? hello Sam, next year you will be 31
 .fi
 .RE
 .PP
-What you read is always text: use \fBint()\fR or \fBfloat()\fR for a number. A line
+What you read is always text: use \fBint()\fR for a whole number or \fBfloat()\fR for one with a
+fraction. A line
 that is not a number is an error (\fBcannot convert "abc" to int\fR). When the input
-ends (Ctrl\-D, or nothing left in a pipe) \fBinput\fR gives \fBnull\fR, which an
-\fBorelse\fR turns into a default:
+ends (Ctrl\-D, or nothing left in a pipe) \fBinput\fR gives \fBnull\fR, the value that
+means "nothing here". Writing \fBorelse\fR and another value after it gives a
+default to use instead of \fBnull\fR:
 .PP
 File \fBdefault.dksh\fR:
 .PP
@@ -351,7 +378,8 @@ An empty answer is \fB""\fR, not \fBnull\fR.
 .SS "Read a password"
 .PP
 \fBterm.readPassword(prompt)\fR reads a line without showing it. It needs a
-terminal, so it cannot run here.
+\fBterminal\fR (a window or screen that a person types into), so it cannot run
+here.
 .PP
 .RS 4
 .nf
@@ -364,12 +392,19 @@ if (secret == null) {
 .RE
 .SS "Make a menu that works everywhere"
 .PP
+These functions ask the person questions and show them progress. The names that
+start with \fBui.\fR belong to the user interface group.
+.PP
 \fBui.menu\fR, \fBui.confirm\fR, \fBui.input\fR, \fBui.progress\fR and \fBui.view\fR work at every
 terminal level: a full\-screen list on a terminal, and plain lines (a numbered
 list, \fBquestion [y/N]\fR, \fBname: 40%\fR) in a pipe, over \fBssh\fR without a terminal
 type, or with \fBNO_COLOR\fR and \fBTERM=dumb\fR. One script serves all of them. With
 no input to read they give \fBnull\fR (or \fBfalse\fR) and say so on standard error.
 For a game or a dashboard, see \fBui.run\fR and the ui toolkit (\fBdksh\-terminal\fR(7)).
+.PP
+In the next example, the first thing given to \fBui.menu\fR is the list of choices,
+and \fBtitle\fR is the line written above them. It gives back the position of the
+choice, counted from 0, or \fBnull\fR when there was no answer.
 .PP
 .RS 4
 .nf
@@ -382,7 +417,9 @@ print("chose ${i}\en")
 .RE
 .SS "React to a click"
 .PP
-Ask for the mouse with a \fBmouse\fR function in \fBui.run\fR; it is called with a map
+A program that runs full screen can respond to the mouse as well as the
+keyboard. \fBui.run\fR runs such a program: you give it your functions, and it calls
+them when something happens. Ask for the mouse with a \fBmouse\fR function in \fBui.run\fR; it is called with a map
 for each press, release, drag and turn of the wheel, and the terminal is told to
 stop reporting however the program ends. Cells are counted from 0, like every
 rect of \fBui\fR, so \fBui.hit\fR finds what was clicked. Keep keys for everything the
@@ -409,16 +446,27 @@ fn mouse(event) {
 }
 
 fn key(name) {
-	if (name == " ") { count += 1 }                  # the keyboard does it too
-	if (name == "q" || name == "escape") { return "quit" }
+	if (name == " ") {
+		count += 1                                   # the keyboard does it too
+	}
+	if (name == "q" || name == "escape") {
+		return "quit"
+	}
 }
 
 ui.run({canvas: c, draw: draw, key: key, mouse: mouse,
-	text: fn() { print("use a terminal to click\en") }})
+	text: fn() {
+		print("use a terminal to click\en")
+	}})
 .fi
 .RE
 .PP
-A report is a map, so a click can be tried without a mouse:
+The parts of \fBui.run\fR's map: \fBcanvas\fR is the drawing surface, \fBdraw\fR puts the
+picture on it, \fBkey\fR is called for each key, \fBmouse\fR for each mouse report, and
+\fBtext\fR is what runs when there is no terminal to draw on.
+.PP
+A report is a \fBmap\fR (a set of named values, written \fB{name: value}\fR), so a
+click can be tried without a mouse:
 .PP
 .RS 4
 .nf
@@ -446,6 +494,9 @@ the item of a list under the pointer, and \fBui.run\fR's \fBhover: true\fR also 
 movement with no button down. See the ui toolkit (\fBdksh\-terminal\fR(7)) and
 \fBexamples/ui\-mouse/mouse.dksh\fR, a small paint program that also animates.
 .SS "Read the lines of a file, or of standard input"
+.PP
+\fBStandard input\fR is where a program reads from when you give it no file: the
+keyboard, or the output of another program sent to it with \fB|\fR.
 .PP
 \fBfile.lines(path)\fR gives the lines of a file as a list. \fBfile.lines()\fR with no
 path reads standard input. \fBfile.read(path)\fR gives the whole file as one string,
@@ -493,8 +544,9 @@ from stdin: two
 it. Both raise an error you can catch if the file cannot be written.
 .SS "Print and format output"
 .PP
-\fBprint\fR writes its arguments with a space between them and ends the line.
-Inside a string, \fB$name\fR and \fB${expression}\fR put a value in place. A format
+\fBprint\fR writes what you give it in the parentheses, with a space between the
+values. It does not end the line: write \fB\en\fR (the new line character) where you
+want the line to end. Inside a string, \fB$name\fR and \fB${expression}\fR put a value in place. A format
 after a colon, \fB${value:format}\fR, sets how it looks.
 .PP
 .RS 4
@@ -528,8 +580,9 @@ The format letters are the ones \fBprintf\fR uses in C: \fBd\fR whole number, \f
 (\fB.2f\fR for two places), \fBs\fR text, \fBx\fR hex, \fBb\fR binary, \fBe\fR scientific. A \fB\-\fR
 before the width aligns left.
 .PP
-\fBprint\fR adds no newline, so a progress line is just \fBprint(".")\fR.
-\fBprintErr(...)\fR writes to standard error, so it stays out of a pipe:
+Because \fBprint\fR adds no new line, a progress line is just \fBprint(".")\fR.
+\fBprintErr(...)\fR writes to \fBstandard error\fR, a second output meant for
+messages, so it stays out of a pipe:
 .PP
 .RS 4
 .nf
@@ -550,8 +603,10 @@ this goes to standard error
 .RE
 .SS "Test whether a path exists, and what it is"
 .PP
-\fBexists\fR, \fBisFile\fR, \fBisDir\fR and \fBisLink\fR answer yes or no. They go in an \fBif\fR
-with parentheses:
+A \fBpath\fR is the name of a file or directory (a folder), such as
+\fBsite/index.html\fR. A \fBlink\fR is a name that points to another path.
+\fBexists\fR, \fBisFile\fR, \fBisDir\fR and \fBisLink\fR take a path and answer yes or no. They
+go in an \fBif\fR with parentheses:
 .PP
 .RS 4
 .nf
@@ -669,9 +724,10 @@ directory: that is what stops a typo from deleting a tree. \fBfile.copy\fR will 
 write through a link that points at nothing.
 .SS "Run a command and use its output"
 .PP
-\fB$(command)\fR gives what the command printed, without the last newline.
-\fBcapture(command)\fR gives a record with \fBout\fR, \fBerr\fR and \fBstatus\fR, and never
-raises an error for a failed command:
+A \fBcommand\fR runs a program. \fB$(command)\fR runs it and gives what it printed,
+without the last newline. \fBcapture(command)\fR gives a \fBrecord\fR (named values,
+like a map) with \fBout\fR (what it printed), \fBerr\fR (its error messages) and
+\fBstatus\fR, and never raises an error for a failed command:
 .PP
 .RS 4
 .nf
@@ -697,8 +753,9 @@ err: oops
 .RE
 .PP
 \fBstatus(command)\fR gives only the exit status, as a number: \fBstatus(test \-d /tmp)\fR
-is 0. A program's exit status is 0 for success and anything else for failure.
-It is also the script's own status when you write \fBexit(3)\fR.
+is 0. The \fBexit status\fR is the number a program leaves behind when it ends: 0
+for success and anything else for failure. A script chooses its own with
+\fBexit\fR, as in \fBexit(3)\fR.
 .SS "Handle a command that fails or is missing"
 .PP
 By default a failed command stops the script, with a message that names the
@@ -768,7 +825,9 @@ still running
 Failure: what stops a script has the whole rule.
 .SS "Get a value out of a subshell"
 .PP
-\fBsubshell { ... }\fR runs the block in a copy of the shell. A \fBcd\fR or a change to a
+A \fBblock\fR is the lines between \fB{\fR and \fB}\fR. A \fBsubshell\fR is a copy of the
+shell that runs a block and then goes away, so what the block changes is gone
+with it. \fBsubshell\fR before a block does this. A \fBcd\fR or a change to a
 variable stays inside. The block can hand a value back with \fBreturn\fR:
 .PP
 .RS 4
@@ -794,8 +853,8 @@ Numbers, text, lists, maps and dates can come back. A function or an object
 cannot, and says so.
 .SS "Set environment variables"
 .PP
-\fBenv.NAME\fR reads and sets a variable of the environment. Programs you start
-see it. Setting it to \fBnull\fR removes it. \fBNAME=value command\fR sets it for one
+The \fBenvironment\fR is a set of named texts that every program you start gets a
+copy of, such as \fBHOME\fR (your home directory). \fBenv.NAME\fR reads and sets one. Setting it to \fBnull\fR removes it. \fBNAME=value command\fR sets it for one
 command only.
 .PP
 .RS 4
@@ -823,14 +882,28 @@ true
 .RE
 .SS "Loop over things"
 .PP
+A \fBloop\fR runs a block more than once. \fBfor\fR runs it once for each item of a
+list or a range (\fB0..3\fR is the numbers from 0 up to 3). \fBwhile\fR runs it as long
+as its condition is true. In \fBlist.keys(ages)\fR, \fBlist.keys\fR gives the names in
+a map.
+.PP
 .RS 4
 .nf
-for (i in 0..3) { print("${i}\en") }                    # 0 1 2: the end is not included
-for (word in ["a", "b"]) { print("${word}\en") }
+for (i in 0..3) {                  # 0 1 2: the end is not included
+	print("${i}\en")
+}
+for (word in ["a", "b"]) {
+	print("${word}\en")
+}
 var ages = {ann: 31, bob: 27}
-for (name in list.keys(ages)) { print("${name} ${ages[name]}\en") }
+for (name in list.keys(ages)) {
+	print("${name} ${ages[name]}\en")
+}
 var n = 3
-while (n > 0) { print("$n "); n = n \- 1 }
+while (n > 0) {
+	print("$n ")
+	n = n \- 1
+}
 print("liftoff\en")
 .fi
 .RE
@@ -850,12 +923,15 @@ bob 27
 .fi
 .RE
 .PP
-\fBglob(pattern)\fR lists the files that match, as a list you can loop over:
+\fBglob(pattern)\fR lists the files that match, as a list you can loop over. In the
+pattern, \fB*\fR stands for any run of characters:
 .PP
 .RS 4
 .nf
 touch one.log two.log three.txt
-for (f in glob("*.log")) { print("${f}\en") }
+for (f in glob("*.log")) {
+	print("${f}\en")
+}
 print("${len(glob("*.txt"))}\en")
 .fi
 .RE
@@ -872,6 +948,12 @@ two.log
 .PP
 \fBbreak\fR and \fBcontinue\fR work in any loop; they are an error outside one.
 .SS "Work with text"
+.PP
+A piece of text is called a \fBstring\fR. The functions that start with \fBtext.\fR
+take the string first: \fBtext.trim\fR removes the spaces at both ends,
+\fBtext.split(s, ",")\fR cuts \fBs\fR into a list at each comma, \fBtext.join\fR puts a
+list back together, and \fBtext.replace(s, old, new)\fR swaps one piece for
+another.
 .PP
 .RS 4
 .nf
@@ -904,8 +986,9 @@ sta
 \fBlen\fR counts characters, not bytes. A text is addressed by position with a slice: \fBtext[start..end]\fR, where the
 end is not included, and \fB"st" in text\fR asks whether it holds a piece.
 .PP
-For patterns, \fBregex(...)\fR builds a regular expression and \fB=~\fR tests a
-string against it:
+A \fBregular expression\fR is a pattern that describes text, such as "one or more
+digits" (\fB[0\-9]+\fR). \fBregex(...)\fR builds one, and \fB=~\fR tests a string against a
+pattern:
 .PP
 .RS 4
 .nf
@@ -933,7 +1016,9 @@ The regex engine has no backreferences or lookaround, and cannot run for
 exponential time on any input.
 .SS "Save text as ASCII"
 .PP
-\fBtext.toAscii(s)\fR writes readable ASCII: accents lose their marks, and the
+\fBASCII\fR is the small set of characters every computer agrees on: English
+letters, digits and common punctuation. \fBtext.toAscii(s)\fR writes readable
+ASCII: accents lose their marks, and the
 punctuation and signs people paste into a text have plain forms. \fBisAscii\fR
 asks first, and \fBnonAscii\fR says where the first other character is.
 .PP
@@ -962,7 +1047,8 @@ first non\-ASCII character: line 1 column 4 is é
 Control characters such as new lines are kept, and text that is already ASCII
 comes back unchanged.
 .PP
-The default mode, \fB"translit"\fR, is for reading: some of the text is lost.
+The second thing you may give \fBtext.toAscii\fR is a map of settings. \fBmode\fR says
+what to do with other characters. The default mode, \fB"translit"\fR, is for reading: some of the text is lost.
 \fB{mode: "escape"}\fR loses nothing. A character becomes \fB\eu{e9}\fR, and \fBfromAscii\fR
 reads it back, so a file in this form can be restored exactly. \fB"drop"\fR
 removes what is not ASCII, and \fB"strict"\fR is an error that names the
@@ -1031,8 +1117,10 @@ Whole numbers divide to whole numbers (\fB7 / 2\fR is 3); use \fB7 / 2.0\fR for 
 use parentheses when you mix them with anything else.
 .SS "Read and write data files"
 .PP
-Every format has the same functions: \fBparse\fR for a string, \fBload\fR for a file,
-\fBstringify\fR for text and \fBsave\fR for a file.
+A \fBdata format\fR is an agreed way to write lists and maps in a file so that
+other programs can read them: JSON, TOML and YAML are three. Each has the same
+four functions. To read, \fBparse\fR takes a string and \fBload\fR takes a file. To
+write, \fBstringify\fR gives text and \fBsave(path, value)\fR writes a file.
 .PP
 .RS 4
 .nf
@@ -1105,7 +1193,16 @@ name~str~0~zsv,age~u8,city~str
 Ann,31,Oslo
 Bob,27,Rome
 Cy,45,Oslo
-
+.fi
+.RE
+.PP
+CSV is a table written as text: one row on each line, with commas between the
+cells, and the column names on the first line. \fB|>\fR passes values from one step
+to the next: here \fBfrom("csv")\fR turns the lines into records, \fBwhere\fR keeps the
+ones that pass a test, \fBget\fR takes one field, and \fBto("json")\fR writes JSON.
+.PP
+.RS 4
+.nf
 var people = $(cat people.csv |> from("csv"))
 print("${people |> where(.age > 30) |> get(.name) |> to("json")}\en")
 .fi
@@ -1155,8 +1252,11 @@ Data formats has more, including the zsv column types.
 .PP
 Files such as \fB/etc/os\-release\fR hold \fBKEY=value\fR lines, and units and \fB.conf\fR
 files are INI. \fBenvfile\fR and \fBini\fR read them into maps, and \fBtable\fR reads the
-columns that \fBps\fR and \fBdf\fR print. All three work on text, so a script can be
-tried on a sample. Every value is a string.
+columns that \fBps\fR and \fBdf\fR print. Each has a \fBparse\fR function that works on
+text, so a script can be tried on a sample, and \fBenvfile\fR and \fBini\fR also \fBload\fR
+a file. Every value is a string, unless you ask \fBtable.parse\fR for
+\fB{types: true}\fR. In the example, \fBduplicates: "list"\fR tells \fBini.load\fR to keep
+every value of a name that appears twice.
 .PP
 File \fBunit.service\fR:
 .PP
@@ -1178,7 +1278,9 @@ var env = envfile.parse("NAME=\e"My OS\e"\enID=myos # the short name\en")
 print("${env.NAME} ${env.ID}\en")
 
 var rows = table.parse("USER  PID COMMAND\enroot    1 /sbin/init splash\enme    204 vim a.txt\en", {types: true})
-for (r in rows) { print("${r.PID + 1} ${r.COMMAND}\en") }
+for (r in rows) {
+	print("${r.PID + 1} ${r.COMMAND}\en")
+}
 .fi
 .RE
 .PP
@@ -1202,8 +1304,10 @@ file's owner, permissions and times. They read the system when called, and they
 are Linux facts.
 .SS "Sort, filter and group records"
 .PP
-After \fB|>\fR, each line or record goes through stages. A leading dot names a field
-of the current item:
+After \fB|>\fR, each line or record goes through \fBstages\fR: steps that each do one
+thing to the items and pass them on. A leading dot names a field of the current
+item, so \fB.age\fR is "this record's age". \fBr => r.city == "Oslo"\fR is a short
+function: it takes a record, called \fBr\fR, and answers whether its city is Oslo.
 .PP
 .RS 4
 .nf
@@ -1274,12 +1378,19 @@ true
 .RE
 .PP
 \fBtime.format(format, when)\fR takes the format first and the moment second (the
-moment defaults to now). \fBtime.parse(text)\fR reads a date, a time or both.
+moment defaults to now). In the format, \fB%Y\fR is the year, \fB%m\fR the month, \fB%d\fR
+the day, \fB%H\fR the hour and \fB%M\fR the minute. \fBtime.parse(text)\fR reads a date, a
+time or both.
 .SS "Time how long something takes"
+.PP
+\fBtime.measure\fR is given a function, runs it, and gives back the seconds it
+took. \fBfn() { ... }\fR is a function with no name, written where it is needed.
 .PP
 .RS 4
 .nf
-var secs = time.measure(fn() { sleep(0.2) })
+var secs = time.measure(fn() {
+	sleep(0.2)
+})
 print("${secs >= 0.2} ${secs < 1.0}\en")
 .fi
 .RE
@@ -1292,8 +1403,10 @@ true true
 .fi
 .RE
 .PP
-\fBsleep(seconds)\fR accepts fractions. \fBtime.now()\fR subtracts from another
-datetime to give seconds as a float.
+\fBsleep(seconds)\fR waits, and accepts fractions. A \fBdatetime\fR is a value that
+holds a moment, such as the one \fBtime.now()\fR gives. Subtracting one datetime
+from another gives the seconds between them as a float (a number with a
+fraction).
 .SS "Take arguments and options"
 .PP
 The words typed after a script's name are its \fBarguments\fR: in
@@ -1363,8 +1476,11 @@ Options:
 .RE
 .SS "Write functions"
 .PP
-A parameter can have a default, and \fB...rest\fR collects the remaining arguments
-into a list. A function gives a value back with \fBreturn\fR.
+A function is a piece of work with a name, so you write it once and use it many
+times. The names in its parentheses are its \fBparameters\fR: they receive the
+values you give when you use it. A parameter can have a default
+(\fBgreeting = "hello"\fR), and \fB...numbers\fR collects all the remaining values into
+a list. A function gives a value back with \fBreturn\fR.
 .PP
 .RS 4
 .nf
@@ -1373,7 +1489,9 @@ fn greet(name, greeting = "hello") {
 }
 fn total(...numbers) {
 	var sum = 0
-	for (n in numbers) { sum = sum + n }
+	for (n in numbers) {
+		sum = sum + n
+	}
 	return sum
 }
 print("${greet("Ann")}\en")
@@ -1400,8 +1518,13 @@ With braces, \fBx => { return ... }\fR, it holds statements, and a block gives a
 value only through \fBreturn\fR.
 .SS "Group data with classes, structs and enums"
 .PP
-A class is one object that every holder shares; a \fBstruct\fR is a value that is
-copied, with typed fields (see "Structs" in the language guide).
+These three keep related things together. A \fBclass\fR describes an object that
+holds data (its fields) and functions that work on it (its methods); an object
+is one thing that every holder shares. A \fBstruct\fR is a value that is copied,
+with typed fields (see "Structs" in the language guide). An \fBenum\fR is a value
+that can only be one of the names you list. Inside a method, \fBself\fR is the
+object it was called on. \fBswitch\fR picks an answer by the value, and \fB.debug\fR is
+short for \fBLevel.debug\fR.
 .PP
 .RS 4
 .nf
@@ -1409,7 +1532,9 @@ enum Level { debug, info, error }
 
 class Counter {
 	var count = 0
-	fn add(n = 1) { self.count = self.count + n }
+	fn add(n = 1) {
+		self.count = self.count + n
+	}
 }
 
 var c = Counter()
@@ -1418,7 +1543,12 @@ c.add(5)
 print("${c.count}\en")
 
 var level = Level.info
-print("${switch (level) { .debug => "chatty", .info => "normal", .error => "quiet" }}\en")
+var how = switch (level) {
+	.debug => "chatty",
+	.info => "normal",
+	.error => "quiet",
+}
+print("${how}\en")
 .fi
 .RE
 .PP
@@ -1432,16 +1562,20 @@ normal
 .RE
 .SS "Share code between files"
 .PP
-\fBimport "./file.dksh" as name\fR loads a file as a module that shows its \fBpub\fR
-names. \fBsource file\fR runs a file in the current scope, so its functions and
+\fBimport "./file.dksh" as name\fR loads a file as a \fBmodule\fR (a file of code for
+other files to use) that shows its \fBpub\fR (public) names. \fBsource file\fR runs a file in the current scope, so its functions and
 variables become yours.
 .PP
 File \fBtools.dksh\fR:
 .PP
 .RS 4
 .nf
-pub fn shout(s) { return text.upper(s) + "!" }
-fn hidden() { return 1 }
+pub fn shout(s) {
+	return text.upper(s) + "!"
+}
+fn hidden() {
+	return 1
+}
 var visible_after_source = "from tools"
 
 import "./tools.dksh" as tools
@@ -1466,12 +1600,17 @@ A relative path is read from the folder you run the script in. Use
 \fBimport "${sys.scriptDir()}/tools.dksh" as tools\fR.
 .SS "Clean up when the script ends"
 .PP
-\fBdefer\fR runs a command when the block ends, however it ends. \fBtrap\fR runs a
-function when a signal arrives or the script exits.
+Cleaning up means undoing what a script set up, such as removing a temporary
+file. \fBdefer\fR runs a command when the block ends, however it ends. A \fBsignal\fR
+is a short message sent to a running program, usually asking it to stop.
+\fBtrap(name, function)\fR runs the function when that signal arrives; the name
+\fB"EXIT"\fR means "when the script ends".
 .PP
 .RS 4
 .nf
-trap("EXIT", fn(sig) { echo "bye" })
+trap("EXIT", fn(sig) {
+	echo "bye"
+})
 fn work() {
 	defer echo "cleaning up"
 	echo "working"
@@ -1492,6 +1631,9 @@ bye
 .fi
 .RE
 .SS "Run something in the background and wait for it"
+.PP
+A command with \fB&\fR after it runs \fBin the background\fR: the script goes on
+without waiting for it. Such a running command is a \fBjob\fR.
 .PP
 .RS 4
 .nf
@@ -1516,6 +1658,9 @@ finished
 \fBwait\fR waits for every background job. \fBkill %1\fR ends job 1. \fBfg\fR and \fBbg\fR
 bring a stopped job to the front or let it run behind.
 .SS "Choose a random number"
+.PP
+\fBmath.random(a, b)\fR gives a whole number from \fBa\fR up to, but not including,
+\fBb\fR.
 .PP
 .RS 4
 .nf
@@ -1556,8 +1701,9 @@ about to stop
 .RE
 .SS "Change the prompt and its colors"
 .PP
-Put these in \fB~/.config/dksh/dkshrc.dksh\fR. \fBPS1\fR takes the escapes bash users
-know, and single quotes keep the backslashes:
+Put these in \fB~/.config/dksh/dkshrc.dksh\fR. The \fBprompt\fR is the text the shell shows when it waits for a command. \fBPS1\fR
+holds it, and takes the escapes bash users know: \fB\eu\fR is the user, \fB\eh\fR the
+computer, \fB\ew\fR the directory. Single quotes keep the backslashes:
 .PP
 .RS 4
 .nf
@@ -1581,12 +1727,15 @@ env.DKSH_COLORS = "+command=33:string=36"
 .RE
 .SS "Color the output of ls"
 .PP
-dksh has no aliases; a function does the same. The \fBdkshrc.dksh\fR that dksh
+An \fBalias\fR is a short name for a longer command. dksh has no aliases; a
+function does the same. The \fBdkshrc.dksh\fR that dksh
 installs already colors GNU \fBls\fR. To do it yourself:
 .PP
 .RS 4
 .nf
-fn ls(...rest) { command ls \-\-color=auto @rest }
+fn ls(...rest) {
+	command ls \-\-color=auto @rest
+}
 .fi
 .RE
 .PP
@@ -1642,12 +1791,20 @@ T}	T{
 T}
 .TE
 .PP
+A \fBdescription file\fR tells dksh how to get records from a program; see
+Records from programs.
+.PP
 The system files come first and are the baseline; yours come after and win.
 The shell guide (\fBdksh\fR(1)) has the details.
 .SH "MODULES"
 .PP
-Put code you use twice in a file of its own and \fBimport\fR it. A module shows
-only what it marks \fBpub\fR; everything else is private to the file.
+A \fBmodule\fR is a file of code that other files use. Put code you use twice in a
+file of its own and \fBimport\fR it. A module shows only what it marks \fBpub\fR
+(public); everything else is private to the file.
+.PP
+In \fBimport "lib/log" as applog\fR, the text in quotes says which file, and the
+name after \fBas\fR is what your script calls it: \fBapplog.log(...)\fR is the \fBlog\fR
+function of that file.
 .PP
 File \fBlib/log.dksh\fR:
 .PP
@@ -1657,7 +1814,9 @@ File \fBlib/log.dksh\fR:
 const names = {debug: 0, info: 1, warn: 2}
 var threshold = 1
 
-pub fn setLevel(name) { threshold = names[name] }
+pub fn setLevel(name) {
+	threshold = names[name]
+}
 
 pub fn log(level, message) {
 	if (names[level] >= threshold) {
@@ -1667,8 +1826,12 @@ pub fn log(level, message) {
 
 pub class Timer {
 	var started = null
-	fn init() { self.started = time.now() }
-	fn seconds() { return time.now() \- self.started }
+	fn init() {
+		self.started = time.now()
+	}
+	fn seconds() {
+		return time.now() \- self.started
+	}
 }
 
 import "lib/log" as applog
@@ -1716,6 +1879,9 @@ error: `names` is not `pub` in module applog
 .fi
 .RE
 .PP
+A module has a method called \fBinit\fR in the class above: \fBinit\fR runs when an
+object is made, to set up its fields.
+.PP
 A bare name (\fBimport "util" as u\fR) is searched in \fB$XDG_DATA_HOME/dksh/lib\fR
 (default \fB~/.local/share/dksh/lib\fR), then \fB/usr/local/share/dksh/lib\fR, then
 \fB/usr/share/dksh/lib\fR. That is where to install a library for every script of
@@ -1725,7 +1891,9 @@ File \fBdata/dksh/lib/util.dksh\fR:
 .PP
 .RS 4
 .nf
-pub fn shout(s) { return text.upper(s) + "!" }
+pub fn shout(s) {
+	return text.upper(s) + "!"
+}
 
 import "util" as u
 print("${u.shout("hello")}\en")
@@ -1754,7 +1922,10 @@ Keep modules free of work at the top level except declarations. A module that
 prints or runs commands when imported surprises whoever imports it.
 .SH "FAILURE: WHAT STOPS A SCRIPT"
 .PP
-This is the part to get right. In a script:
+This is the part to get right. A command \fBfails\fR when its exit status is not 0.
+An \fBerror\fR is dksh's word for something that went wrong; if nothing handles
+it, the script stops. The \fBcall stack\fR is the list of functions that were
+running at that moment. In a script:
 .IP \(bu 2
 \fBA command that fails stops the script\fR, with its call stack, unless you
 handle it. That includes a command that cannot be found.
@@ -1793,15 +1964,21 @@ The five ways to look at a failure:
 .PP
 .RS 4
 .nf
-# 1. as a condition
-if grep \-q needle /etc/hostname { print("found\en") } else { print("not found\en") }
+# 1. as a condition (grep \-q looks for the word and prints nothing)
+if grep \-q needle /etc/hostname {
+	print("found\en")
+} else {
+	print("not found\en")
+}
 
 # 2. with || and &&
 test \-d /nowhere || echo "no such folder"
 test \-d / && echo "a folder"
 
 # 3. negated
-if ! test \-e /nowhere { print("missing\en") }
+if ! test \-e /nowhere {
+	print("missing\en")
+}
 
 # 4. as a number
 var rc = status(sh \-c "exit 4")
@@ -1934,7 +2111,9 @@ fn install() {
 }
 
 install || echo "install failed"
-if ! install { print("still going\en") }
+if ! install {
+	print("still going\en")
+}
 print("${status(install)}\en")
 .fi
 .RE
@@ -1958,7 +2137,8 @@ itself, such as \fBerror("...")\fR, still stops the script. In an expression,
 there work on values. Use \fBif install { }\fR.
 .SS "Pipelines"
 .PP
-A pipeline fails when any of its programs fails. The status of each step is in
+A \fBpipeline\fR is programs joined with \fB|\fR, so that each reads what the one
+before it wrote. A pipeline fails when any of its programs fails. The status of each step is in
 \fBdebug.pipeStatus()\fR:
 .PP
 .RS 4
@@ -2040,10 +2220,14 @@ T}
 .TE
 .SH "ERROR CLASSES AND CLEANUP"
 .PP
-\fBtry\fR and \fBcatch\fR catch errors of a class and its subclasses. dksh has
-\fBError\fR; \fBCommandError\fR (with \fBstatus\fR and \fBargv\fR); \fBFileError\fR (with
+Every error is an object of a \fBclass\fR, which says what kind of error it is.
+A \fBsubclass\fR is a more exact kind of another class. \fBtry\fR runs a block;
+\fBcatch (e: FileError)\fR takes over if the block raises a \fBFileError\fR or one of its
+subclasses, and \fBe\fR is the error. dksh has \fBError\fR; \fBCommandError\fR (with \fBstatus\fR and \fBargv\fR); \fBFileError\fR (with
 \fBpath\fR); and \fBLockError\fR, a \fBFileError\fR that \fBfile.lock\fR raises. Your own errors
-extend \fBError\fR:
+\fBextend\fR \fBError\fR, which means they are subclasses of it. In the example,
+\fBsuper.init(...)\fR sets up the \fBError\fR part with the message, and \fBerror(...)\fR
+raises the error:
 .PP
 .RS 4
 .nf
@@ -2056,8 +2240,12 @@ class ConfigError extends Error {
 }
 
 fn port(config) {
-	if (!("port" in config)) { error(ConfigError("port", "missing")) }
-	if (type(config.port) != "int") { error(ConfigError("port", "not a number")) }
+	if (!("port" in config)) {
+		error(ConfigError("port", "missing"))
+	}
+	if (type(config.port) != "int") {
+		error(ConfigError("port", "not a number"))
+	}
 	return config.port
 }
 
@@ -2163,8 +2351,10 @@ script. \fBdefer\fR and \fBfinally\fR still run; \fBcatch\fR does not take it. S
 Signals and traps.
 .SH "PRODUCERS AND LAZY DATA"
 .PP
-A function with \fByield\fR in it makes items one at a time and pauses between
-them. Nothing is computed until something asks. That is how a script handles
+"Lazy" means that nothing is made before it is needed. A \fBproducer\fR is a
+function with \fByield\fR in it. It makes items one at a time: \fByield n\fR hands \fBn\fR
+to whoever is reading and pauses the function there until the next item is asked
+for. Nothing is computed until something asks. That is how a script handles
 more data than fits in memory, or stops early without wasting work.
 .PP
 .RS 4
@@ -2174,16 +2364,25 @@ fn primes() {
 	while (true) {
 		var isPrime = true
 		for (d in 2..n) {
-			if (d * d > n) { break }
-			if (n % d == 0) { isPrime = false; break }
+			if (d * d > n) {
+				break
+			}
+			if (n % d == 0) {
+				isPrime = false
+				break
+			}
 		}
-		if (isPrime) { yield n }
+		if (isPrime) {
+			yield n
+		}
 		n++
 	}
 }
 
 for (p in primes()) {
-	if (p > 30) { break }
+	if (p > 30) {
+		break
+	}
 	print("${p} ")
 }
 print("\en")
@@ -2201,6 +2400,9 @@ Output:
 [5, 13, 17, 29]
 .fi
 .RE
+.PP
+A prime is a whole number that only 1 and itself divide. \fBbreak\fR leaves a loop,
+and \fB%\fR is the remainder of a division.
 .PP
 \fBprimes()\fR never ends, and that is fine: \fBbreak\fR and \fBfirst(5)\fR stop it, and
 \fBmap\fR, \fBfilter\fR and the stages between a producer and its reader work one item
@@ -2258,8 +2460,16 @@ arrive, start the chain with a command: \fBtail \-f log |> first(3)\fR.
 .SH "RECORDS FROM PROGRAMS"
 .PP
 The shell guide (\fBdksh\fR(1)) shows how a program
-with a description gives records after \fB|>\fR. In a script, the same chain gives
+with a description gives records after \fB|>\fR. A \fBrecord\fR is one item with named
+fields, like one row of a table. In a script, the same chain gives
 you values you can use: \fB$(...)\fR around it gives an array of maps.
+.PP
+A chain is a value followed by stages, each after a \fB|>\fR: \fBwhere\fR keeps items
+that pass a test, \fBsortBy\fR puts them in order, \fBselect\fR keeps some fields, \fBmap\fR
+changes each item, \fBreduce\fR combines them all into one value (starting from the
+last thing you give it, here \fB0\fR), \fBgroupBy\fR collects items with the same value,
+\fBupdate\fR changes one field, and \fBany\fR and \fBall\fR ask whether some or every item
+passes.
 .PP
 You can write the same chain over your own data. The stages are the same, so a
 script can be tried on a list and then pointed at a program.
@@ -2321,7 +2531,8 @@ more: dksh \-\-explain E0011
 .RE
 .SS "Your own description"
 .PP
-When a program prints JSON but has no description, write one in your data
+A \fBdescription\fR is a small JSON file that tells dksh how to get records from a
+program. When a program prints JSON but has no description, write one in your data
 directory, and every script and prompt that uses the program gets records:
 .PP
 File \fBbin/ports\fR:
@@ -2363,6 +2574,10 @@ Output:
 .fi
 .RE
 .PP
+The parts of the file: \fBversion\fR is the version of this format, \fBcommand\fR is the
+program's name, \fBjson_args\fR are the arguments that make it print JSON, and
+\fBcolumns\fR are the fields to show, in order.
+.PP
 \fBidentify\fR is optional. It is text that \fBports \-\-help\fR must contain, so that a
 different program called \fBports\fR is never given \fB\-\-json\fR. Without it nothing is
 checked, which is fine for a file you wrote for your own machine; files for
@@ -2374,6 +2589,7 @@ dksh says which file and why, once.
 \fBdksh\-descriptions\fR(5).
 .SH "DATA FORMATS"
 .PP
+These formats are for keeping data in files and passing it between programs.
 JSON, TOML, YAML, XML, CSV, TSV and ZSV are built in, with the same shape for
 each: \fBparse\fR and \fBstringify\fR for text, \fBload\fR and \fBsave\fR for files, and
 \fBfrom\fR and \fBto\fR as stages.
@@ -2420,7 +2636,9 @@ which is what you want in a file people also edit by hand; \fBini.save\fR and
 change cannot be made without losing something, the file is left alone and you
 get an error.
 .PP
-JSON is data without a layout:
+JSON is data without a layout. \fBjson.parse\fR turns text into values;
+\fBjson.stringify(value)\fR turns them back into one line of text, and a second
+number, the indent, spreads it over lines:
 .PP
 .RS 4
 .nf
@@ -2489,8 +2707,9 @@ Pick a format by who reads the file. People edit TOML and YAML. Programs
 exchange JSON. Spreadsheets read CSV.
 .SH "RUNNING PROGRAMS"
 .PP
-Anything that does not start like a declaration or a call is a command: the
-first word is a program, the rest are its arguments. Four rules cover most
+Starting other programs is most of what scripts do. Anything that does not start
+like a declaration or a call is a command: the first word is a program, the rest
+are its \fBarguments\fR, the words it is given. Four rules cover most
 scripts.
 .PP
 \fBA variable is one word, never split.\fR \fB$name\fR stays a single argument even
@@ -2519,7 +2738,9 @@ my file.txt
 .RS 4
 .nf
 var files = ["a b.txt", "c.txt"]
-for (f in files) { file.write(f, "x\en") }
+for (f in files) {
+	file.write(f, "x\en")
+}
 ls \-1 @files
 var count = $(ls \-1 @files | wc \-l)
 print("count: ${count}\en")
@@ -2542,7 +2763,8 @@ count: 2
 \fB\fB$( )\fR is the output as text,\fR with the last newline removed. Use it for one
 value. Use \fBcapture(cmd)\fR when you also need the errors and the status.
 .PP
-\fBRedirections\fR are the usual ones, in a command only:
+\fBRedirections\fR send a program's output to a file, or take its input from one.
+They are the usual ones, and work in a command only:
 .PP
 .TS
 allbox;
@@ -2699,8 +2921,11 @@ Use \fB|\fR when the next step is a program that reads text. Use \fB|>\fR when y
 want values, so the next step can name fields.
 .SH "SIGNALS AND TRAPS"
 .PP
-A script ends when a signal that nothing handles arrives. To clean up first,
-register a function with \fBtrap\fR. It runs \fBbetween statements\fR, not in the
+A \fBsignal\fR is a short message to a running program. \fBTERM\fR asks it to end (the
+\fBkill\fR command sends it), \fBINT\fR is what Ctrl\-C sends, and \fBUSR1\fR is free for your
+own use. A script ends when a signal that nothing handles arrives. To clean up first,
+register a function with \fBtrap(name, function)\fR, where \fBname\fR says which signal
+and \fBfunction\fR is what to run. It runs \fBbetween statements\fR, not in the
 middle of a running program. \fBtrap("EXIT", fn)\fR runs when the script ends, for
 whatever reason.
 .PP
@@ -2710,14 +2935,25 @@ File \fBsvc.dksh\fR:
 .nf
 const lock = "svc.lock"
 file.write(lock, "x")
-trap("TERM", fn(sig) { print("stopping\en"); exit(0) })
-trap("EXIT", fn(sig) { rm \-f svc.lock; print("lock removed\en") })
+trap("TERM", fn(sig) {
+	print("stopping\en")
+	exit(0)
+})
+trap("EXIT", fn(sig) {
+	rm \-f svc.lock
+	print("lock removed\en")
+})
 print("ready\en")
-while (true) { sleep(0.1) }
+while (true) {
+	sleep(0.1)
+}
 .fi
 .RE
 .PP
-The script is started in the background, sent TERM, and waited for:
+A \fBlock file\fR is a file that says "a copy of this is running". The script is
+started in the background, sent TERM, and waited for. In these lines of the
+shell, \fB$!\fR is the process id (the number of a running program) of what was just
+started:
 .PP
 Run:
 .PP
@@ -2767,7 +3003,9 @@ signals yourself, which is how you test a handler:
 .PP
 .RS 4
 .nf
-trap("USR1", fn(sig) { print("got ${sig}\en") })
+trap("USR1", fn(sig) {
+	print("got ${sig}\en")
+})
 kill(sys.pid(), "USR1")
 print("after\en")
 .fi
@@ -2803,8 +3041,10 @@ true 1
 .RE
 .SH "JOBS"
 .PP
-A command followed by \fB&\fR runs in the background. A script has job control off,
-so there is no Ctrl\-Z, but \fBjobs\fR, \fBwait\fR, \fBkill\fR and \fBdisown\fR work:
+A command followed by \fB&\fR runs in the background: the script goes on while it
+runs, and it is called a \fBjob\fR. Jobs are numbered from 1, and \fB%1\fR means job 1.
+\fBJob control\fR is the shell's way of pausing a job and bringing it back. A script
+has it off, so there is no Ctrl\-Z, but \fBjobs\fR, \fBwait\fR, \fBkill\fR and \fBdisown\fR work:
 .PP
 .RS 4
 .nf
@@ -2832,7 +3072,24 @@ Output:
 a job you killed does not stop the script. \fBwait %N\fR waits for one job and gives
 its own status; a job killed by TERM has status 143, which is 128 plus the
 signal number, 15. Look at that status as you would any command's:
-\fBif ! wait %1 { echo "stopped" }\fR, \fBwait %1 || true\fR, or \fBstatus(wait %1)\fR.
+\fBwait %1 || true\fR, \fBstatus(wait %1)\fR, or an \fBif\fR:
+.PP
+.RS 4
+.nf
+sh \-c 'exit 3' &
+if ! wait %1 {
+	echo "stopped"
+}
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+stopped
+.fi
+.RE
 .PP
 To learn how each job ended, wait for it by number:
 .PP
@@ -2871,11 +3128,17 @@ Ctrl\-\e\e (QUIT); end it with \fBkill\fR.
 does not exist, it is an error.
 .SH "LOGGING AND RETRYING IN ADMIN SCRIPTS"
 .PP
-A script that runs from cron or a service unit has nobody watching it. It
+\fBcron\fR and \fBservice units\fR (systemd) are ways for a computer to start a
+script by itself, at a set time or when it boots. Such a script has nobody
+watching it. It
 should say what it is doing, wait for things that are not ready yet, and give up
 on things that hang. Standard output is for the result; the lines about
 progress go to standard error through the \fBlog\fR group, so a pipe or a file that
 catches the result stays clean.
+.PP
+A \fBlog\fR is the record of what a script did. \fBlog.debug\fR, \fBlog.info\fR,
+\fBlog.warn\fR and \fBlog.error\fR each write one line with that label. \fBlog.setup\fR takes
+a map of settings; \fBlevel\fR is the least important label that is still written.
 .PP
 .RS 4
 .nf
@@ -2909,7 +3172,9 @@ cron mail should say when the work cannot go on:
 .RS 4
 .nf
 fn needFile(path) {
-	if (!isFile(path)) { log.fatal("missing", path) }
+	if (!isFile(path)) {
+		log.fatal("missing", path)
+	}
 }
 needFile("/nonexistent/settings.toml")
 print("not reached\en")
@@ -2924,16 +3189,29 @@ FATAL: missing /nonexistent/settings.toml
 .fi
 .RE
 .PP
-For a record that outlives the run, \fBlog.setup({file: "/var/log/backup.log",
-timestamps: true, name: "backup", journal: true})\fR appends every line that
-passes the level to the file (plain, with its time), and hands it to the system
-journal through \fBlogger\fR when that program is installed. \fBlog.setup\fR changes
-only the options it is given.
+For a record that outlives the run, give \fBlog.setup\fR a file:
+.PP
+.RS 4
+.nf
+log.setup({
+	file: "/var/log/backup.log",
+	timestamps: true,
+	name: "backup",
+	journal: true,
+})
+.fi
+.RE
+.PP
+\fBfile\fR appends every line that passes the level to that file (plain text).
+\fBtimestamps\fR puts the time on each line. \fBname\fR says which script wrote it.
+\fBjournal\fR also hands the line to the system journal through \fBlogger\fR, when that
+program is installed. \fBlog.setup\fR changes only the settings it is given.
 .PP
 \fBTrying again.\fR Some failures pass: a service that is still starting, a lock
-that is held for a moment. \fBflow.retry(times, fn, {delay, backoff})\fR calls the
-function until it returns without an error. When the last try fails, that error
-is the one the script sees.
+that is held for a moment. \fBflow.retry(times, fn, settings)\fR calls the function
+\fBfn\fR until it returns without an error, at most \fBtimes\fR times. \fBdelay\fR is the
+seconds to wait after a failure, and \fBbackoff\fR multiplies that wait each time.
+When the last try fails, that error is the one the script sees.
 .PP
 .RS 4
 .nf
@@ -2941,7 +3219,9 @@ var tries = 0
 var answer = flow.retry(5, fn() {
 	tries += 1
 	log.info("try", tries)
-	if (tries < 3) { error("not ready") }
+	if (tries < 3) {
+		error("not ready")
+	}
 	return "up"
 }, {delay: 0.01, backoff: 2})
 print("${answer} after ${tries} tries\en")
@@ -2959,9 +3239,10 @@ up after 3 tries
 .fi
 .RE
 .PP
-\fBflow.waitFor(fn, seconds, interval = 0.5)\fR asks a question until the answer is yes or
-the time is up; it gives \fBtrue\fR or \fBfalse\fR, and what to do about \fBfalse\fR is
-yours to say.
+\fBWaiting.\fR \fBflow.waitFor(fn, seconds, interval = 0.5)\fR calls \fBfn\fR, which answers
+\fBtrue\fR (ready) or \fBfalse\fR (not yet), until it says yes or \fBseconds\fR have passed.
+\fBinterval\fR is the pause between calls. It gives \fBtrue\fR or \fBfalse\fR, and what to do
+about \fBfalse\fR is yours to say.
 .PP
 .RS 4
 .nf
@@ -2970,7 +3251,9 @@ var ready = flow.waitFor(fn() {
 	count += 1
 	return count >= 3
 }, 5, 0.01)
-if (!ready) { log.fatal("the service never came up") }
+if (!ready) {
+	log.fatal("the service never came up")
+}
 print("ready\en")
 .fi
 .RE
@@ -2984,14 +3267,17 @@ ready
 .RE
 .PP
 \fBTime limits.\fR \fBflow.timeout(seconds, fn)\fR stops work that hangs. It raises
-\fBtimed out after N seconds\fR, which \fBtry\fR catches. A program that the function
+\fBtimed out after N seconds\fR, which \fBtry\fR catches. \fBseconds\fR is the longest the
+function \fBfn\fR may take. A program that the function
 started is sent SIGTERM, and SIGKILL two seconds later if it is still running,
 so it does not stay behind.
 .PP
 .RS 4
 .nf
 try {
-	flow.timeout(0.2, fn() { sh \-c "sleep 30" })
+	flow.timeout(0.2, fn() {
+		sh \-c "sleep 30"
+	})
 } catch (e) {
 	log.error(e.message)
 }
@@ -3016,14 +3302,17 @@ turns text from a config file into seconds (\fBtime.duration("1h30m")\fR is
 modification time in seconds to now.
 .PP
 \fBChecksums.\fR \fBhash.sha256(text)\fR and \fBhash.sha256File(path)\fR give the SHA\-256
-as lowercase hexadecimal, for checking a download or noticing that a file
-changed.
+as lowercase hexadecimal (digits and \fBa\fR to \fBf\fR). It is a fingerprint of the
+bytes: if the file changes at all, so does the result. Use it for checking a
+download or noticing that a file changed.
 .PP
 .RS 4
 .nf
 file.write("download.bin", "abc")
 var want = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-if (hash.sha256File("download.bin") != want) { log.fatal("checksum differs") }
+if (hash.sha256File("download.bin") != want) {
+	log.fatal("checksum differs")
+}
 print("checksum ok\en")
 .fi
 .RE
@@ -3037,7 +3326,10 @@ checksum ok
 .RE
 .SH "TESTS"
 .PP
-A \fBtest\fR block sits next to the code it checks. Run normally, the file ignores
+A \fBtest\fR is a small piece of code that checks that other code does what you
+meant. A \fBtest\fR block has a name in quotes and sits next to the code it checks.
+\fBassert(condition)\fR fails the test if the condition is not true; a second thing,
+a message, says what was wrong. Run normally, the file ignores
 the blocks. Run with \fB\-\-test\fR, dksh reads the file's functions, classes and
 imports, \fBskips every other statement\fR, and runs the blocks in order.
 .PP
@@ -3046,15 +3338,23 @@ File \fBmathlib.dksh\fR:
 .RS 4
 .nf
 fn clamp(x, lo, hi) {
-	if (x < lo) { return lo }
-	if (x > hi) { return hi }
+	if (x < lo) {
+		return lo
+	}
+	if (x > hi) {
+		return hi
+	}
 	return x
 }
 
 fn mean(items) {
-	if (len(items) == 0) { error("mean of nothing") }
+	if (len(items) == 0) {
+		error("mean of nothing")
+	}
 	var sum = 0
-	for (x in items) { sum += x }
+	for (x in items) {
+		sum += x
+	}
 	return sum / len(items)
 }
 
@@ -3070,7 +3370,11 @@ test "mean of numbers" {
 
 test "mean of nothing is an error" {
 	var failed = false
-	try { mean([]) } catch (e) { failed = true }
+	try {
+		mean([])
+	} catch (e) {
+		failed = true
+	}
 	assert(failed)
 }
 
@@ -3158,13 +3462,17 @@ File \fBchecks.dksh\fR:
 .nf
 fn parsePort(s) {
 	var p = int(s)
-	if (p < 1 || p > 65535) { error("port out of range: ${p}") }
+	if (p < 1 || p > 65535) {
+		error("port out of range: ${p}")
+	}
 	return p
 }
 
 test "ports" {
 	testing.eq(parsePort("80"), 80)
-	testing.throws(fn() { parsePort("99999") }, "out of range")
+	testing.throws(fn() {
+		parsePort("99999")
+	}, "out of range")
 }
 
 test "wrong on purpose" {
@@ -3187,15 +3495,18 @@ Output (exit status 1):
 .nf
 ok   ports
 error: testing.eq: expected 80, got 81
-  \-\-> checks.dksh:13:2
+  \-\-> checks.dksh:17:2
    |
-13 |     testing.eq(parsePort("81"), 80)
+17 |     testing.eq(parsePort("81"), 80)
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 FAIL wrong on purpose
 1 passed, 1 failed
 .fi
 .RE
 .SS "Skipping, fixtures, snapshots"
+.PP
+A \fBfixture\fR is something a test needs in place before it runs, such as a file.
+A \fBsnapshot\fR is a saved copy of a result, to compare later results with.
 .PP
 \fBtesting.skip("reason")\fR ends the test as skipped, not failed; the run prints
 \fBskip name (reason)\fR and ends with \fB1 passed, 0 failed, 1 skipped\fR. A skip is
@@ -3251,13 +3562,18 @@ ok   report
 .RE
 .SS "Timing and memory"
 .PP
-\fBtesting.bench(fn, {runs: 10, warmup: 1})\fR returns \fB{min, median, mean, max,
+A \fBbenchmark\fR times the same work several times. \fBtesting.bench(fn, {runs: 10,
+warmup: 1})\fR calls \fBfn\fR once to warm up (not counted) and then 10 times. It
+returns \fB{min, median, mean, max,
 runs}\fR in seconds. \fBdebug.noLeak(fn)\fR fails when calling \fBfn\fR many times
 keeps growing the live memory, and \fBdebug.gcStress(n, fn)\fR runs \fBfn\fR with a
 garbage collection every \fBn\fR allocations; \fBdebug.gc()\fR collects and returns
 \fB{live, collections}\fR. The memory checks look for what is still referred to,
-not for lost memory: dksh has a collector.
+not for lost memory: dksh has a \fBgarbage collector\fR, which frees what the script
+can no longer reach.
 .SS "Choosing and reporting"
+.PP
+These words go before the file's name, as in \fBdksh \-\-test \-\-times FILE\fR.
 .PP
 .TS
 allbox;
@@ -3354,7 +3670,8 @@ Output:
 .RE
 .SH "DEBUGGING"
 .PP
-Start with what is cheap.
+\fBDebugging\fR is finding out why a script does not do what you meant. Start with
+what is cheap.
 .PP
 \fBCheck without running.\fR \fBdksh \-n script.dksh\fR finds syntax errors,
 undeclared names and warnings. Run it first, and put it in a pre\-commit hook.
@@ -3411,8 +3728,12 @@ File \fBclamp.dksh\fR:
 .RS 4
 .nf
 fn clamp(x, lo, hi) {
-	if (x < lo) { return lo }
-	if (x > hi) { return hi }
+	if (x < lo) {
+		return lo
+	}
+	if (x > hi) {
+		return hi
+	}
 	return x
 }
 .fi
@@ -3435,15 +3756,15 @@ Output:
         |
 2  < if (x < lo) >\- no \-\-\-+
         | yes             |
-2    [ return lo ]\-\-\-\-\-\-\-\-|\-\-\-\-\-+
+3    [ return lo ]\-\-\-\-\-\-\-\-|\-\-\-\-\-+
                           |     |
         v<\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+     |
-3  < if (x > hi) >\- no \-\-\-\-\-\-+  |
+5  < if (x > hi) >\- no \-\-\-\-\-\-+  |
         | yes                |  |
-3    [ return hi ]\-\-\-\-\-\-\-\-\-\-\-|\-\-+
+6    [ return hi ]\-\-\-\-\-\-\-\-\-\-\-|\-\-+
                              |  |
         v<\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+  |
-4  [ return x ]                 |
+8  [ return x ]                 |
         |                       |
         v<\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
    ( return )
@@ -3452,7 +3773,9 @@ Output:
 .PP
 \fB\-\-flowchart=svg\fR writes a picture. \fB\-\-tree\fR shows how dksh parsed a line.
 .PP
-\fBThe debugger's commands.\fR At the \fB(dksh)\fR prompt:
+\fBThe debugger's commands.\fR A \fBdebugger\fR runs your script a step at a time
+and lets you look at the variables. A \fBbreakpoint\fR is a line where you ask it
+to stop. At the \fB(dksh)\fR prompt:
 .PP
 .TS
 allbox;
@@ -3635,7 +3958,9 @@ guide (\fBdksh\fR(1)) has a worked session.
 fn average(numbers) {
 	debug.breakpoint()          # stops here when run, with all the variables
 	var sum = 0
-	for (n in numbers) { sum += n }
+	for (n in numbers) {
+		sum += n
+	}
 	return sum / len(numbers)
 }
 print("${average([1, 2, 3])}\en")
@@ -3646,7 +3971,8 @@ When a problem comes and goes, make it happen again before changing code:
 write the smallest script that shows it, then use the tools above on that.
 .SH "SPEED AND MEMORY"
 .PP
-dksh is a tree\-walking interpreter. It is fast enough for scripts, and the
+dksh is a tree\-walking \fBinterpreter\fR: it reads your script and carries it out
+directly, without first turning it into machine code. It is fast enough for scripts, and the
 time is nearly always spent in the programs the script starts. Look there
 first, with \fBtime cmd\fR or \fBtime.measure\fR.
 .PP
@@ -3659,7 +3985,11 @@ one at a time is enough. Compare:
 .PP
 .RS 4
 .nf
-fn squares(n) { for (i in 0..n) { yield i * i } }
+fn squares(n) {
+	for (i in 0..n) {
+		yield i * i
+	}
+}
 
 var all = list.collect(squares(100000))             # holds 100,000 numbers
 print("${len(all)}\en")
@@ -3684,7 +4014,9 @@ thousands of items. For very many, push the parts onto a list and \fBjoin\fR:
 .RS 4
 .nf
 var parts = []
-for (i in 0..50000) { list.push(parts, "line ${i}") }
+for (i in 0..50000) {
+	list.push(parts, "line ${i}")
+}
 var joined = text.join(parts, "\en")
 print("${len(parts)} ${len(joined)}\en")
 .fi
@@ -3704,7 +4036,9 @@ Output:
 .nf
 var seconds = time.measure(fn() {
 	var total = 0
-	for (i in 0..200000) { total += i }
+	for (i in 0..200000) {
+		total += i
+	}
 })
 print("${seconds < 5.0}\en")
 .fi
@@ -3732,6 +4066,9 @@ start the chain with a command (\fBcat big.log |> where(...)\fR), which streams.
 .IP \(bu 2
 A \fB|\fR pipeline is one process per program. A \fB|>\fR chain runs in the shell.
 .SH "PORTABILITY"
+.PP
+\fBPortability\fR is whether a script still works on another computer, for another
+user, or when something else starts it.
 .PP
 \fBScripts.\fR Name the interpreter on the first line:
 .PP
@@ -3822,6 +4159,7 @@ Check what a script needs: \fBdksh \-n script.dksh\fR for the syntax, and
 .PP
 dksh reads like C, not like \fBsh\fR. Variables are declared, blocks use braces, and
 a variable never splits into words.
+This table is for people who know bash; if you do not, you can skip it.
 .PP
 .TS
 allbox;
@@ -4094,6 +4432,28 @@ T}	T{
 T}
 .TE
 .PP
+The table writes blocks on one line to save room. In a script, write them like
+this:
+.PP
+.RS 4
+.nf
+var name = "x.txt"
+if (isFile(name)) {
+	print("a file\en")
+} else {
+	print("no file\en")
+}
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+no file
+.fi
+.RE
+.PP
 Not supported: here\-documents, \fBeval\fR, aliases, brace expansion, process
 substitution (\fB<(cmd)\fR), and descriptor copies other than \fB2>&1\fR.
 .PP
@@ -4105,7 +4465,8 @@ every shell), write \fBenv.DKSH_TABLES = "off"\fR (this shell), or start dksh wi
 it.
 .SS "Coming from Python"
 .PP
-Most of the language will feel familiar. These are the places where it does not.
+This section is for people who know Python. Most of the language will feel
+familiar. These are the places where it does not.
 .PP
 .TS
 allbox;
@@ -4336,6 +4697,30 @@ T}	T{
 T}
 .TE
 .PP
+The table shows blocks on one line to save room. In a script, write them like
+this:
+.PP
+.RS 4
+.nf
+try {
+	error("no good")
+} catch (e) {
+	print("${e.message}\en")
+} finally {
+	print("done\en")
+}
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+no good
+done
+.fi
+.RE
+.PP
 What is new to a Python programmer:
 .IP \(bu 2
 \fBA line that starts with a name is a command\fR, unless the name is a
@@ -4544,17 +4929,24 @@ Output:
 .PP
 In the stages, \fB.field\fR means a field of the current item. Strings have no methods: \fBtext.upper(s)\fR, not \fBs.to_upper()\fR. Errors are caught with \fBtry\fR and \fBcatch (e)\fR.
 .SH "PATTERNS AND MISTAKES"
+.PP
+A \fBpattern\fR here is a way of writing something that has proved to work.
 .SS "Patterns that work"
 .PP
 \fBCheck first, then act.\fR Test the whole input at the top and exit with
 status 2 for a usage mistake, as \fBlogsum\fR does, so a bad call changes nothing.
 .PP
-\fBOffer \fB\-\-dry\-run\fR.\fR Wrap each action in one function:
+\fBOffer a dry run.\fR A \fBdry run\fR shows what a script would do without doing
+it. Wrap each action in one function. Here the option is named \fBdry\fR, so it is
+typed \fB\-\-dry\fR (an option named \fBdryRun\fR would be typed \fB\-\-dry\-run\fR). The setting
+\fBargs\fR gives \fBcli.parse\fR a list to read instead of what was typed, to try things
+out. \fBcommand @cmd\fR runs the words in the list \fBcmd\fR as a command:
 .PP
 .RS 4
 .nf
-const opts = cli.parse({dry: {short: "n", default: false, type: "bool", help: "only show what would happen"}},
-					   {args: ["\-\-dry"]})
+const opts = cli.parse({
+	dry: {short: "n", default: false, type: "bool", help: "only show what would happen"},
+}, {args: ["\-\-dry"]})
 
 fn doit(...cmd) {
 	if (opts.dry) {
@@ -4578,7 +4970,7 @@ would run: echo done
 .fi
 .RE
 .PP
-\fBWrite a file atomically.\fR Write to a temporary name next to it, then rename.
+\fBWrite a file atomically.\fR "Atomically" means all at once or not at all. Write to a temporary name next to it, then rename.
 A reader sees the old file or the new one, never half of one:
 .PP
 .RS 4
@@ -4608,7 +5000,9 @@ Output:
 .RS 4
 .nf
 fn ensureDir(d) {
-	if (isDir(d)) { return false }
+	if (isDir(d)) {
+		return false
+	}
 	mkdir \-p $d
 	return true
 }
@@ -4634,6 +5028,9 @@ trap, as under Signals and traps.
 .PP
 Most of these come from habits of other shells. dksh catches them and says what
 to write:
+.PP
+Each line below runs \fBdksh \-c\fR, which runs the text after it as a script.
+\fBhead \-1\fR keeps only the first line of the message.
 .PP
 Run:
 .PP
@@ -4840,6 +5237,7 @@ The rules are in the language reference (\fBdksh\-language\fR(7)).
 .PP
 .RS 4
 .nf
+# "bit\-or" combines the binary digits of two numbers
 print("${6 | 1}\en")                                  # bit\-or: 7
 print("${1 | 2 & 0}\en")                              # one level, left to right: 0
 var n = $(printf 'b\ena\en' | sort | head \-1)   # a pipe of programs
