@@ -35,19 +35,22 @@ registry hives, event logs and plain files, and the bash/zsh migration aid
 
 # DESCRIPTION
 
-A module is a script that `import` runs once and that defines functions, which
+A **function** is a named action that you call with parentheses, as in
+`journal.read(...)`; what you put inside the parentheses are its **arguments**. A
+**module** is a script that `import` runs once and that defines functions, which
 then appear as a group named after the module (`journal.read`, `disk.check`).
 dksh ships six of them (and the `jctl` viewer built on journal) as ordinary `.dksh` files, so that they can be read,
 copied and changed like any script of your own. They are not part of the
-binary and are not built-in groups: they are installed beside it and switched
-on by a drop-in file.
+binary (the `dksh` program file) and are not built-in groups: they are installed
+beside it and switched on by a **drop-in** file (a small file put in a folder
+whose every file is read).
 
 They answer the questions people ask when a machine will not start or must be
 looked at from a rescue disk: what is in the system's journal, how a disk is
 partitioned and whether a file system still fits its partition, what a Windows
 installation is (name, time zone, services, programs, accounts), what its event
 log recorded, and what its plain configuration files say. Every answer is a
-list or a map, so it goes into a pipeline (`|> where(...)`, `|> to("json")`)
+list (values in order) or a map (values with names), so it goes into a pipeline (`|> where(...)`, `|> to("json")`)
 the way the output of a built-in does.
 
 Except for `registry.setValue` and `registry.save`, which are described under
@@ -58,17 +61,21 @@ system's job; a script of your own can call them.
 
 # A FIRST EXAMPLE
 
-In one line: after `import "journal" as journal`, `journal.read({...})` gives you the system log as a list of records. This prints the last two errors:
+The **journal** is the log that systemd keeps of what the system and its programs
+report. After `import "journal" as journal`, `journal.read({...})` gives it to
+you as a list of records. This prints the last two errors:
 
     import "journal" as journal
     for (e in journal.read({n: 2, priority: "err"})) {
         print("${e.identifier}: ${e.message}\n")
     }
 
-On a machine where a program called `dksh-ffi` logged two errors it prints:
+`n: 2` asks for two entries and `priority: "err"` for errors and anything more
+urgent. Each entry, here called `e`, has the fields `identifier` (which program
+spoke) and `message`. The output might be:
 
-    dksh-ffi: dksh-jctl-pty-2235702
-    dksh-ffi: dksh-jctl-test-2271505
+    sshd: Server refused the connection
+    kernel: I/O error on device sda
 
 The other modules work the same way: import, call a function, get a list or a map, and use it in a pipeline. In an interactive shell the drop-ins have done the `import` for you, so you can type `journal.read(...)` directly. In a script, write the `import` line yourself.
 
@@ -134,7 +141,7 @@ journal.available()
 : True when the library and the helper can be opened. Never fails.
 
 journal.read({n, unit, priority, match, boot, since, until, grep})
-: Gives a list of records, oldest first: `{time, priority, unit, identifier,
+: The argument is a map of options; every one of them may be left out. Gives a list of records, oldest first: `{time, priority, unit, identifier,
   pid, message, fields}`. `time` is seconds since 1970, `priority` a number
   from 0 (emerg) to 7 (debug), `fields` every field of the entry as a map of
   text. Options: `n` is how many (default 100: the last `n` that match);
@@ -148,7 +155,7 @@ journal.read({n, unit, priority, match, boot, since, until, grep})
   that names it.
 
 journal.follow({n, unit, priority, match, boot, grep, timeout}, each)
-: Calls `each(entry)` for the last `n` entries (default 10, oldest first), then
+: The second argument, `each`, is a function of yours that takes one entry. Calls `each(entry)` for the last `n` entries (default 10, oldest first), then
   for every new one as it arrives. It ends when `each` returns `false`, when
   `timeout` seconds have passed (default: never) or on Ctrl-C. The options are
   those of `journal.read` without `since` and `until`.
@@ -165,6 +172,11 @@ On BSD and macOS there is no journal; the module loads and `available()` is
 false.
 
 # DISK LAYOUT: disk
+
+A disk is divided into **partitions**, separate areas listed in a **partition
+table** (of the kind called GPT, or the older MBR). Each usually holds a **file
+system**, the structure that keeps files. An **image file** is a copy of a disk
+kept as one file.
 
 Reads the partition table and the first bytes of each partition of an image
 file or a device (`/dev/sda`, `disk.img`). It reads at most a few megabytes and
@@ -231,6 +243,9 @@ that is not installed does not matter: `disk` reads the structures itself.
 
 # WINDOWS REGISTRY HIVES: registry
 
+The **registry** is where Windows keeps its settings: a tree of **keys** (like
+folders), each holding named **values**. It is stored in files called **hives**.
+
 Reads the hive files (`regf`) of a Windows installation: `SYSTEM`, `SOFTWARE`,
 `SAM`, `SECURITY`, `DEFAULT`, a user's `NTUSER.DAT` and `BCD`. They are in
 `Windows/System32/config` and in each profile. A hive is a file; the module
@@ -261,6 +276,8 @@ name), registry.walk(hive, path, limit)
   `walk` stops after `limit` keys (default 100000).
 
 The questions people ask:
+
+In the table, the word after the call is the hive file to open for it:
 
     registry.windows(h)    SOFTWARE   product, edition, build, version, install
                                       time, owner, root
@@ -410,6 +427,9 @@ read.
 
     $ dksh -c 'migrate.show(migrate.read("~/.bashrc"))' > review.dksh
 
+In that line `-c` runs the text that follows as a script, and `>` sends what it
+prints into the file `review.dksh`.
+
 `migrate.show` writes standard output, so the lines can go to a file by
 redirection and be edited before anything is copied to the real files.
 
@@ -418,7 +438,9 @@ redirection and be edited before anything is copied to the real files.
 Why will this Windows disk not boot (the disk is `/dev/sda`, read as root):
 
     import "disk" as disk
-    for (f in disk.check("/dev/sda")) { print("${f.level}: ${f.message}\n") }
+    for (f in disk.check("/dev/sda")) {
+        print("${f.level}: ${f.message}\n")
+    }
 
 Which programs run at login, and the services that start automatically, on a
 mounted Windows system (`ntfs-3g` mounts it read-only with `-o ro`):
@@ -426,9 +448,16 @@ mounted Windows system (`ntfs-3g` mounts it read-only with `-o ro`):
     import "registry" as registry
     var config = "/mnt/windows/Windows/System32/config"
     var software = registry.open("${config}/SOFTWARE")
-    for (a in registry.autoruns(software)) { print("${a.name}: ${a.command}\n") }
+    for (a in registry.autoruns(software)) {
+        print("${a.name}: ${a.command}\n")
+    }
     var system = registry.open("${config}/SYSTEM")
-    registry.services(system) |> where(s => s.start == "automatic") |> to("jsonl")
+    registry.services(system)
+        |> where(s => s.start == "automatic")
+        |> to("jsonl")
+
+`where(...)` keeps the services, each called `s`, whose `start` is `"automatic"`;
+`to("jsonl")` prints one JSON object per line.
 
 The errors of the last day, newest last:
 
@@ -444,9 +473,13 @@ first). Here the value `Start` of a service is set to 4 (disabled), which is a
 DWORD and so fits in place:
 
     import "registry" as registry
-    var h = registry.open("SYSTEM", {write: true})
+    var h = registry.open("SYSTEM", {write: true})    # your copy of the hive
     registry.setValue(h, "ControlSet001\\Services\\Spooler", "Start", 4)
     registry.save(h, "SYSTEM.changed")
+
+The arguments of `setValue` are the opened hive, the key's path (each `\\` in a
+string is one backslash), the value's name and the new data. `save` writes the
+result to a new file, `SYSTEM.changed`.
 
 # FILES
 

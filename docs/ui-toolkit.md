@@ -1,6 +1,9 @@
 # The `ui` toolkit
 
-A script is written once and works at all three terminal levels. Nobody
+`ui` gives a script menus, questions, boxes, lists and drawings, so that you do
+not have to work out where each character goes. A script is written once and
+works at all three terminal levels. (A **terminal** is the window or console you
+type commands into.) Nobody
 should keep three copies of a program: one with pictures, one with colored
 cells, one with plain lines. The toolkit does that work.
 
@@ -10,13 +13,19 @@ cells, one with plain lines. The toolkit does that work.
 | `screen`   | places the cursor                    | cells with colors and attributes          |
 | `text`     | cannot (`TERM=dumb`, a pipe, ...)    | lines of text; questions asked on a line  |
 
-`term.level()` says which one this is. `DKSH_TERM_LEVEL=screen` or `text`
+Some words used below. A **cell** is the place for one character; a screen is a
+grid of cells. A **widget** is a ready-made piece of a program, such as a menu or
+a progress bar.
+
+`term.level()` says which level this is. `DKSH_TERM_LEVEL=screen` or `text`
 lowers it; nothing raises it. Plain text always works: a terminal is used to
 make a program better, never to make it possible.
 
 ## The smallest program
 
-In one line: ask the user a question with `ui.confirm`, and the same script works in a full screen and in a plain pipe.
+`ui.confirm` asks the user a yes or no question. It takes one argument, the
+question, and gives back `true` for yes and `false` for no. Save this as
+`ask.dksh`; it works in a full screen and in a plain pipe.
 
 ```
 var name = "old.log"
@@ -89,11 +98,20 @@ is none, `confirm` answers no, `menu` and `input` answer `null`, and a note
 goes to standard error: `ui.confirm: no input to answer with`.
 
 ```
+var name = "old.log"
 if (ui.confirm("Delete ${name}?")) {
     rm ${name}
 }
-var i = ui.menu(["start", "stop", "status"], {title: "Service"})
+var actions = ["start", "stop", "status"]
+var i = ui.menu(actions, {title: "Service"})
+if (i != null) {
+    print("you chose ${actions[i]}\n")
+}
 ```
+
+`ui.menu` takes the list of choices and, optionally, settings such as a `title`.
+It gives back the position of the chosen item, counted from 0 (so `"start"` is
+0), or `null` when there was no answer.
 
 `ui.caps()` says what the terminal can do:
 
@@ -116,17 +134,36 @@ error for a name that is not one.
 
 ## Layout
 
-A rect is `{x, y, width, height}` in cells; `null` is the whole screen.
+Layout means deciding where each part of the screen goes. A **rect** is a
+rectangle of cells, written `{x, y, width, height}`: `x` cells from the left, `y`
+rows from the top, both counted from 0. `null` stands for the whole screen.
 
 - `ui.split(rect, "rows" | "columns", sizes)`: the rect cut into parts. A size
   is a number of cells, a fraction like `0.3`, or `"fill"`.
 - `ui.center(rect, width, height)`: a rect of that size in the middle.
-- `ui.margin(rect, n)` or `ui.margin(rect, [top, right, bottom, left])`.
+- `ui.margin(rect, n)` or `ui.margin(rect, [top, right, bottom, left])`: the
+  rect made smaller by that many cells on each side.
+
+For example, a side list 30 cells wide with the rest for a page:
+
+```
+var parts = ui.split(null, "columns", [30, "fill"])
+var side = parts[0]
+ui.box({
+    x: side.x,
+    y: side.y,
+    width: side.width,
+    height: side.height,
+    title: "Files",
+})
+```
 
 ## The canvas
 
-For a program that draws a scene (a game, a dashboard) there is a canvas:
-named layers of cells. A cell is a character with colors and attributes and,
+For a program that draws a scene (a game, a dashboard) there is a canvas: a
+drawing held in memory and then put on the screen. It is made of **layers**,
+like sheets of clear film laid on each other; each has a name, a place and a
+height (`z`). A cell is a character with colors and attributes and,
 at the graphics level, may carry a picture.
 
 ```
@@ -135,6 +172,15 @@ ui.layer(c, "board", {x: 2, y: 1, width: 20, height: 10, z: 1})
 ui.put(c, "board", 0, 0, "hello", {fg: "green", bold: true})
 ui.flush(c)                        # writes only what changed
 ```
+
+- `ui.canvas` makes the canvas. `level` is how much the terminal may do;
+  `opts.level` is the program's own `--level=` option, read with `cli.parse`
+  (pass `""` if there is none).
+- `ui.layer` makes a layer called `"board"`, 2 cells from the left and 1 from the
+  top, 20 wide and 10 high.
+- `ui.put` writes on it. The arguments are the canvas, the layer's name, the
+  column and row inside the layer, the text, and a style.
+- `ui.flush` shows the result.
 
 | call | does |
 |------|------|
@@ -197,7 +243,7 @@ character, colors, bold, dim, underline and reverse, after every frame of
 random edits, and a unit test in `src/canvas.zig` does the same for random
 canvases with wide characters, so a shorter encoding cannot drop a style.
 
-A **sprite** is a picture of `columns` by `rows` cells with two looks: RGBA
+A **sprite** is a small picture of `columns` by `rows` cells with two looks: RGBA
 `pixels` for the graphics level, and `glyph` (with the style) for every other
 level. The program says what a sprite is; the canvas picks the look. With
 pictures a sprite given fractional coordinates sits that far into a cell, so
@@ -210,15 +256,20 @@ when a program gives no text version of its own.
 
 ## The loop
 
+Most programs repeat the same steps: draw the screen, wait for a key, change
+something, draw again. That repetition is the **event loop**, and `ui.run` is it.
+You give it a map of your own functions, and it calls them when their turn comes.
+Only give the parts you need. All of them:
+
 ```
 ui.run({
     canvas: c,            # flushed after each draw; follows the terminal's size
     fps: 30,              # how often tick is called
-    start: fn() { ... },
+    start: fn() { ... },          # once, before the first draw
     draw: fn(full) { ... },       # full: first frame, or after a resize
-    key: fn(name) { ... },        # "quit", or {quit: value}, ends the loop
-    tick: fn() { ... },
-    resize: fn(size) { ... },
+    key: fn(name) { ... },        # a key was pressed, such as "q"; "quit", or {quit: value}, ends the loop
+    tick: fn() { ... },           # time passed: move things on
+    resize: fn(size) { ... },     # the terminal changed size
     text: fn() { ... },           # the text-level version of the whole program
     mouse: fn(event) { ... },     # asks for the mouse; "quit" ends, like `key`
     hover: true,                  # `mouse` also hears movement with no button down
@@ -238,7 +289,8 @@ first one. `ui.run` leaves the choice to `key`; the shipped programs do this.
 
 ## The mouse
 
-A program asks for the mouse, and the terminal then reports presses,
+A program can react to the mouse as well as the keyboard. It asks for the mouse,
+and the terminal then reports presses,
 releases, drags and the wheel. `ui.run` does the asking when the app has a
 `mouse` function; a program with its own loop calls `term.mouse(true)` inside
 `term.screen`. Keys stay strings (`term.readBytes` gives the bytes typed, undecoded, for a program that forwards them to a program on a `pty`); each mouse report arrives from `term.readKey`
@@ -270,7 +322,9 @@ fn mouse(event) {
     var row = ui.rowAt(listRect, top, event.x, event.y)
     if (row != null && event.action == "press") {
         selected = row
-        if (clicks.feed(event) == 2) { return {quit: row} }    # a double click
+        if (clicks.feed(event) == 2) {    # a double click
+            return {quit: row}
+        }
     }
 }
 ui.run({draw: draw, key: key, mouse: mouse})
@@ -301,6 +355,9 @@ the keyboard.
 Pixel coordinates (mode 1016) are not offered: cells are enough for the toolkit
 and not every terminal has them.
 
+In that example `listRect` (where the list is drawn), `top` (the first item
+shown), `selected`, `draw` and `key` are the program's own.
+
 ## Animation
 
 An animation here is another frame at the next moment, chosen by the program,
@@ -312,13 +369,23 @@ does.
 
 ```
 for (way in 0..4) {
-    ui.sprite(c, "spin${way}", {glyph: ["-", "\\", "|", "/"][way], columns: 1,
-        pixels: spinnerPixels(way), width: 16, height: 16})    # pixels at the graphics level
+    ui.sprite(c, "spin${way}", {
+        glyph: ["-", "\\", "|", "/"][way],
+        columns: 1,
+        pixels: spinnerPixels(way),    # used at the graphics level
+        width: 16,
+        height: 16,
+    })
 }
 var spin = ui.animation(["spin0", "spin1", "spin2", "spin3"], {fps: 8})
-fn draw(full) { ui.putSprite(c, "main", 0, 0, ui.frameOf(spin)) }
+fn draw(full) {
+    ui.putSprite(c, "main", 0, 0, ui.frameOf(spin))
+}
 ui.run({canvas: c, fps: 30, draw: draw, key: key, animations: [spin]})
 ```
+
+Here `spinnerPixels` and `key` are functions you write, and `c` is a canvas with
+a layer `"main"`. `fps` means frames per second.
 
 `ui.animation(frames, {fps, loop})` is a value over time: the frames can be
 anything (sprite names, text). `ui.advance(a, seconds)` lets time pass and
@@ -353,18 +420,31 @@ ui.sprite(c, "dot", {glyph: "()", fg: "black", bg: "yellow", columns: 2})
 fn draw(full) {
     ui.clearLayer(c, "main")
     ui.put(c, "main", 0, 0, "count: ${count}", {bold: true})
-    for (i in 0..math.min(count, 10)) { ui.putSprite(c, "main", i * 2, 1, "dot") }
+    for (i in 0..math.min(count, 10)) {
+        ui.putSprite(c, "main", i * 2, 1, "dot")
+    }
 }
 
 fn key(name) {
-    if (name == "+") { count += 1 }
-    if (name == "-") { count -= 1 }
-    if (name == "q" || name == "escape") { return "quit" }
+    if (name == "+") {
+        count += 1
+    }
+    if (name == "-") {
+        count -= 1
+    }
+    if (name == "q" || name == "escape") {
+        return "quit"
+    }
 }
 
-ui.run({canvas: c, draw: draw, key: key, text: fn() {
-    print("count: ${count}   (use a terminal to change it)")
-}})
+ui.run({
+    canvas: c,
+    draw: draw,
+    key: key,
+    text: fn() {
+        print("count: ${count}   (use a terminal to change it)\n")
+    },
+})
 ```
 
 ## What is not there

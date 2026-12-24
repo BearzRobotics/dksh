@@ -1,0 +1,15 @@
+# file.move onto a link replaces the link, also when the source is on another file system (/dev/shm, where
+# there is one; elsewhere this only shows that a rename does the same).
+var here = $(mktemp -d)
+var there = isDir("/dev/shm") ? $(mktemp -d /dev/shm/dksh-move.XXXXXX) : $(mktemp -d)
+file.write(path.join(here, "kept"), "kept")
+for (target in ["nothing", "kept"]) {
+	var src = path.join(there, "src")
+	var link = path.join(here, "link-${target}")
+	file.write(src, "moved")
+	ln -s $target $link
+	file.move(src, link)
+	print("${target}: ${file.read(link)} ${exists(src)} ${status(test -L $link)}\n")
+}
+print("${exists(path.join(here, "nothing"))} ${file.read(path.join(here, "kept"))}\n")
+rm -r $here $there

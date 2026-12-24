@@ -50,6 +50,11 @@ pub fn copy(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const dst = into(src, given);
     if (sys.kindOf(mem.gpa, src) == .dir) return ip.raise(span, "file.copy: {s} is a directory; copy its files one by one", .{src});
     if (sys.sameFile(mem.gpa, src, dst)) return ip.raise(span, "file.copy: {s} and {s} are the same file", .{ src, dst });
+    // Writing would follow the link and make the file it names, as cp refuses to.
+    if (sys.kindOf(mem.gpa, dst) == .none) {
+        const what = sys.typeOf(mem.gpa, dst) catch null;
+        if (what != null) return ip.raiseFile(span, dst, "file.copy: not writing through the dangling link {s}; remove it first", .{dst});
+    }
     sys.copyFile(mem.gpa, src, dst) catch return ip.raiseFile(span, blamed(src, dst), "file.copy: cannot copy {s} to {s}: {s}", .{ src, dst, sys.errnoText() });
     return .null_;
 }

@@ -40,19 +40,22 @@ migrate.tui(file)
 .RE
 .SH "DESCRIPTION"
 .PP
-A module is a script that \fBimport\fR runs once and that defines functions, which
+A \fBfunction\fR is a named action that you call with parentheses, as in
+\fBjournal.read(...)\fR; what you put inside the parentheses are its \fBarguments\fR. A
+\fBmodule\fR is a script that \fBimport\fR runs once and that defines functions, which
 then appear as a group named after the module (\fBjournal.read\fR, \fBdisk.check\fR).
 dksh ships six of them (and the \fBjctl\fR viewer built on journal) as ordinary \fB.dksh\fR files, so that they can be read,
 copied and changed like any script of your own. They are not part of the
-binary and are not built\-in groups: they are installed beside it and switched
-on by a drop\-in file.
+binary (the \fBdksh\fR program file) and are not built\-in groups: they are installed
+beside it and switched on by a \fBdrop\-in\fR file (a small file put in a folder
+whose every file is read).
 .PP
 They answer the questions people ask when a machine will not start or must be
 looked at from a rescue disk: what is in the system's journal, how a disk is
 partitioned and whether a file system still fits its partition, what a Windows
 installation is (name, time zone, services, programs, accounts), what its event
 log recorded, and what its plain configuration files say. Every answer is a
-list or a map, so it goes into a pipeline (\fB|> where(...)\fR, \fB|> to("json")\fR)
+list (values in order) or a map (values with names), so it goes into a pipeline (\fB|> where(...)\fR, \fB|> to("json")\fR)
 the way the output of a built\-in does.
 .PP
 Except for \fBregistry.setValue\fR and \fBregistry.save\fR, which are described under
@@ -62,7 +65,9 @@ volume, repair a file system or start a program on the disk they read. Mounting
 system's job; a script of your own can call them.
 .SH "A FIRST EXAMPLE"
 .PP
-In one line: after \fBimport "journal" as journal\fR, \fBjournal.read({...})\fR gives you the system log as a list of records. This prints the last two errors:
+The \fBjournal\fR is the log that systemd keeps of what the system and its programs
+report. After \fBimport "journal" as journal\fR, \fBjournal.read({...})\fR gives it to
+you as a list of records. This prints the last two errors:
 .PP
 .RS 4
 .nf
@@ -73,12 +78,14 @@ for (e in journal.read({n: 2, priority: "err"})) {
 .fi
 .RE
 .PP
-On a machine where a program called \fBdksh\-ffi\fR logged two errors it prints:
+\fBn: 2\fR asks for two entries and \fBpriority: "err"\fR for errors and anything more
+urgent. Each entry, here called \fBe\fR, has the fields \fBidentifier\fR (which program
+spoke) and \fBmessage\fR. The output might be:
 .PP
 .RS 4
 .nf
-dksh\-ffi: dksh\-jctl\-pty\-2235702
-dksh\-ffi: dksh\-jctl\-test\-2271505
+sshd: Server refused the connection
+kernel: I/O error on device sda
 .fi
 .RE
 .PP
@@ -148,7 +155,7 @@ another machine is read with \fBjournalctl \-\-directory\fR, not with this modul
 True when the library and the helper can be opened. Never fails.
 .TP
 \fBjournal.read({n, unit, priority, match, boot, since, until, grep})\fR
-Gives a list of records, oldest first: \fB{time, priority, unit, identifier,
+The argument is a map of options; every one of them may be left out. Gives a list of records, oldest first: \fB{time, priority, unit, identifier,
 pid, message, fields}\fR. \fBtime\fR is seconds since 1970, \fBpriority\fR a number
 from 0 (emerg) to 7 (debug), \fBfields\fR every field of the entry as a map of
 text. Options: \fBn\fR is how many (default 100: the last \fBn\fR that match);
@@ -162,7 +169,7 @@ them; \fBgrep\fR is a regex the message must match. An unknown option is an erro
 that names it.
 .TP
 \fBjournal.follow({n, unit, priority, match, boot, grep, timeout}, each)\fR
-Calls \fBeach(entry)\fR for the last \fBn\fR entries (default 10, oldest first), then
+The second argument, \fBeach\fR, is a function of yours that takes one entry. Calls \fBeach(entry)\fR for the last \fBn\fR entries (default 10, oldest first), then
 for every new one as it arrives. It ends when \fBeach\fR returns \fBfalse\fR, when
 \fBtimeout\fR seconds have passed (default: never) or on Ctrl\-C. The options are
 those of \fBjournal.read\fR without \fBsince\fR and \fBuntil\fR.
@@ -178,6 +185,11 @@ and cannot get them here (journal.available() says whether they are there)\fR.
 On BSD and macOS there is no journal; the module loads and \fBavailable()\fR is
 false.
 .SH "DISK LAYOUT: disk"
+.PP
+A disk is divided into \fBpartitions\fR, separate areas listed in a **partition
+table\fB (of the kind called GPT, or the older MBR). Each usually holds a \fRfile
+system\fB, the structure that keeps files. An \fRimage file** is a copy of a disk
+kept as one file.
 .PP
 Reads the partition table and the first bytes of each partition of an image
 file or a device (\fB/dev/sda\fR, \fBdisk.img\fR). It reads at most a few megabytes and
@@ -251,6 +263,9 @@ that does not exist is \fBdisk.partitions: NAME is not there\fR. A file system t
 that is not installed does not matter: \fBdisk\fR reads the structures itself.
 .SH "WINDOWS REGISTRY HIVES: registry"
 .PP
+The \fBregistry\fR is where Windows keeps its settings: a tree of \fBkeys\fR (like
+folders), each holding named \fBvalues\fR. It is stored in files called \fBhives\fR.
+.PP
 Reads the hive files (\fBregf\fR) of a Windows installation: \fBSYSTEM\fR, \fBSOFTWARE\fR,
 \fBSAM\fR, \fBSECURITY\fR, \fBDEFAULT\fR, a user's \fBNTUSER.DAT\fR and \fBBCD\fR. They are in
 \fBWindows/System32/config\fR and in each profile. A hive is a file; the module
@@ -282,6 +297,8 @@ rest. The default value has the name \fB""\fR. A missing key or value is null.
 \fBwalk\fR stops after \fBlimit\fR keys (default 100000).
 .PP
 The questions people ask:
+.PP
+In the table, the word after the call is the hive file to open for it:
 .PP
 .RS 4
 .nf
@@ -447,6 +464,9 @@ $ dksh \-c 'migrate.show(migrate.read("~/.bashrc"))' > review.dksh
 .fi
 .RE
 .PP
+In that line \fB\-c\fR runs the text that follows as a script, and \fB>\fR sends what it
+prints into the file \fBreview.dksh\fR.
+.PP
 \fBmigrate.show\fR writes standard output, so the lines can go to a file by
 redirection and be edited before anything is copied to the real files.
 .SH "EXAMPLES"
@@ -456,7 +476,9 @@ Why will this Windows disk not boot (the disk is \fB/dev/sda\fR, read as root):
 .RS 4
 .nf
 import "disk" as disk
-for (f in disk.check("/dev/sda")) { print("${f.level}: ${f.message}\en") }
+for (f in disk.check("/dev/sda")) {
+    print("${f.level}: ${f.message}\en")
+}
 .fi
 .RE
 .PP
@@ -468,11 +490,18 @@ mounted Windows system (\fBntfs\-3g\fR mounts it read\-only with \fB\-o ro\fR):
 import "registry" as registry
 var config = "/mnt/windows/Windows/System32/config"
 var software = registry.open("${config}/SOFTWARE")
-for (a in registry.autoruns(software)) { print("${a.name}: ${a.command}\en") }
+for (a in registry.autoruns(software)) {
+    print("${a.name}: ${a.command}\en")
+}
 var system = registry.open("${config}/SYSTEM")
-registry.services(system) |> where(s => s.start == "automatic") |> to("jsonl")
+registry.services(system)
+    |> where(s => s.start == "automatic")
+    |> to("jsonl")
 .fi
 .RE
+.PP
+\fBwhere(...)\fR keeps the services, each called \fBs\fR, whose \fBstart\fR is \fB"automatic"\fR;
+\fBto("jsonl")\fR prints one JSON object per line.
 .PP
 The errors of the last day, newest last:
 .PP
@@ -494,11 +523,15 @@ DWORD and so fits in place:
 .RS 4
 .nf
 import "registry" as registry
-var h = registry.open("SYSTEM", {write: true})
+var h = registry.open("SYSTEM", {write: true})    # your copy of the hive
 registry.setValue(h, "ControlSet001\e\eServices\e\eSpooler", "Start", 4)
 registry.save(h, "SYSTEM.changed")
 .fi
 .RE
+.PP
+The arguments of \fBsetValue\fR are the opened hive, the key's path (each \fB\e\e\fR in a
+string is one backslash), the value's name and the new data. \fBsave\fR writes the
+result to a new file, \fBSYSTEM.changed\fR.
 .SH "FILES"
 .TP
 \fB/usr/share/dksh/lib/NAME.dksh\fR

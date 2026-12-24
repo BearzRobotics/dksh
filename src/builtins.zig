@@ -1051,7 +1051,7 @@ const group_defs = [_]GroupDef{
     native("list.collect", 1, 1, nCollect),
     native("list.repeat", 2, 2, textx.listRepeat),
     native("list.range", 2, 3, textx.listRange),
-    native("list.sum", 1, 1, basics.sum),
+    native("list.sum", 1, 1, basics.listSum),
     native("list.any", 2, 2, textx.listAny),
     native("list.find", 2, 2, textx.listFind),
     native("list.merge", 1, many, textx.listMerge),
@@ -1487,7 +1487,10 @@ fn nInput(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len > 0) sys.write(1, try needStr(ip, args[0], span, "prompt"));
     term.lineModes();
     defer term.keyModes();
-    return readInput();
+    const line = try readInput();
+    // CR LF ends a line as LF does.
+    if (line == .str and std.mem.endsWith(u8, line.str, "\r")) return .{ .str = line.str[0 .. line.str.len - 1] };
+    return line;
 }
 
 fn readInput() Error!Value {
@@ -2236,13 +2239,15 @@ fn expandReplacement(re: *regex.Regex, s: []const u8, caps: []const ?[2]usize, r
 fn rxReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[1], span, "argument");
     const re = args[0].regex;
-    const limit: i64 = if (args.len > 3) try needInt(ip, args[3], span, "count") else 0;
+    // No count: every match. A count of 0: none, as text.replace.
+    const limit: i64 = if (args.len > 3) try needInt(ip, args[3], span, "count") else std.math.maxInt(i64);
+    if (limit < 0) return ip.raise(span, "replace: the count is the most replacements, 0 or more, got {d}", .{limit});
     var out: std.ArrayList(u8) = .empty;
     const subj = regex.subject(s);
     var pos: usize = 0;
     var last: usize = 0;
     var count: i64 = 0;
-    while (pos <= s.len and (limit == 0 or count < limit)) {
+    while (pos <= s.len and count < limit) {
         const caps = re.search(subj, pos) orelse break;
         const e = caps[0].?;
         out.appendSlice(mem.gpa, s[last..e[0]]) catch @panic("out of memory");
@@ -2270,13 +2275,15 @@ fn rxReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
 fn rxSplit(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[1], span, "argument");
     const re = args[0].regex;
-    const limit: i64 = if (args.len > 2) try needInt(ip, args[2], span, "limit") else 0;
+    const limit: i64 = if (args.len > 2) try needInt(ip, args[2], span, "limit") else std.math.maxInt(i64);
+    // As text.split: a limit is a number of pieces.
+    if (limit < 1) return ip.raise(span, "split: the limit is the most pieces to make, 1 or more, got {d}", .{limit});
     const subj = regex.subject(s);
     const out = Value.newArray();
     var pos: usize = 0;
     var last: usize = 0;
     while (pos <= s.len) {
-        if (limit > 0 and out.items.items.len + 1 >= limit) break;
+        if (out.items.items.len + 1 >= limit) break;
         const caps = re.search(subj, pos) orelse break;
         const e = caps[0].?;
         if (e[1] == e[0]) {

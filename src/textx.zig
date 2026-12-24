@@ -429,10 +429,16 @@ pub fn hmac(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // names, so a script gets the same result whichever it writes.
 
 /// Puts the function's name on an error raised at this call.
-fn nameIn(ip: *Interp, e: anyerror, span: Span, who: []const u8) void {
+fn nameIn(ip: *Interp, e: anyerror, span: Span, who: []const u8, stage: []const u8) void {
     if (e == error.Raise and ip.err.span.file == span.file and ip.err.span.start == span.start and ip.err.span.end == span.end and
         !std.mem.startsWith(u8, ip.err.message, who))
-        ip.err.message = mem.print("{s}: {s}", .{ who, ip.err.message });
+    {
+        var said = ip.err.message;
+        // "chunks takes ...": the name of the stage gives way to the one called.
+        if (stage.len > 0 and std.mem.startsWith(u8, said, stage) and said.len > stage.len and (said[stage.len] == ' ' or said[stage.len] == ':')) {
+            ip.err.message = mem.print("{s}{s}", .{ who, said[stage.len..] });
+        } else ip.err.message = mem.print("{s}: {s}", .{ who, said });
+    }
 }
 
 /// Runs the stage; an error of the stage's own (raised at this call, not inside a function the
@@ -441,7 +447,7 @@ fn stageFn(comptime who: []const u8, comptime stage: []const u8) value.NativeFn 
     return struct {
         fn call(ip: *Interp, args: []const Value, span: Span) Error!Value {
             return stages.run(ip, stage, args[0], args[1..], span) catch |e| {
-                nameIn(ip, e, span, who);
+                nameIn(ip, e, span, who, stage);
                 return e;
             };
         }
@@ -463,12 +469,16 @@ pub const listChunk = stageFn("list.chunk", "chunks");
 /// `list.any(items, condition)` is `items |> any(condition)`.
 pub const listAny = stageFn("list.any", "any");
 /// `text.lines(s)` is `s |> lines`.
-pub const textLines = stageFn("text.lines", "lines");
+pub fn textLines(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .str and args[0] != .array and args[0] != .seq) return ip.raise(span, "text.lines: needs text, got {s}", .{args[0].typeName()});
+    return linesStage(ip, args, span);
+}
+const linesStage = stageFn("text.lines", "lines");
 
 /// `list.find(items, condition)`: the first item the condition is true for, or null.
 pub fn listFind(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return findItem(ip, args, span) catch |e| {
-        nameIn(ip, e, span, "list.find");
+        nameIn(ip, e, span, "list.find", "");
         return e;
     };
 }

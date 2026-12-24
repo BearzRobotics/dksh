@@ -14,6 +14,11 @@ $XDG_DATA_DIRS/structured/NAME.json
 .RE
 .SH "DESCRIPTION"
 .PP
+Many programs print text meant for people to read. Some can also print \fBJSON\fR,
+a plain\-text format that names each value, which programs can read. A
+\fBrecord\fR is one such set of named values, like one row of a table. The
+\fB|>\fR sign (a \fBpipe\fR) hands what a program printed to the next step of the line.
+.PP
 In one sentence: a description tells dksh "this program can print JSON if you pass it \fB\-\-json\fR", so that \fBprogram |> ...\fR gives you records you can sort and filter instead of text you have to cut apart.
 .PP
 The smallest case. A program \fBfruit\fR prints \fBapple 1.5\fR, or \fB{"name":"apple","kg":1.5}\fR with \fB\-\-json\fR. With this file saved as \fB~/.local/share/structured/fruit.json\fR:
@@ -24,7 +29,12 @@ The smallest case. A program \fBfruit\fR prints \fBapple 1.5\fR, or \fB{"name":"
 .fi
 .RE
 .PP
-dksh runs \fBfruit \-\-json\fR for you and the pipe sees a record:
+The three keys are: \fBversion\fR, the number of this file format; \fBcommand\fR, the
+program's name; and \fBjson_args\fR, the words to add so that the program prints
+JSON.
+.PP
+dksh runs \fBfruit \-\-json\fR for you and the pipe sees a record. In the line below,
+\fBmap(r => r.name)\fR takes each record, calls it \fBr\fR, and keeps only its \fBname\fR:
 .PP
 .RS 4
 .nf
@@ -308,7 +318,11 @@ Its description, saved as \fB~/.local/share/structured/fruit.json\fR:
 .PP
 \fBcolumns\fR makes a table when you type \fBfruit\fR alone at the prompt. To show a number as a size, a date or a percentage, add for example \fB"types": {"size": "bytes"}\fR.
 .PP
-A program with subcommands, where only some give a list:
+A \fBsubcommand\fR is a word after the program's name that picks what it does, as
+in \fBtool list\fR. A program with subcommands, where only some give a list. Here
+\fBvalue_options\fR says that the word after \fB\-\-host\fR belongs to it and is not a
+subcommand, and \fBshape\fR \fB"map"\fR says that \fBtool show\fR prints one record, not a
+list:
 .PP
 .RS 4
 .nf
@@ -383,4 +397,4 @@ Copyright 2026 Dakota James Owen Keeler. SPDX\-License\-Identifier: GPL\-2.0\-or
 Source code: https://github.com/BearzRobotics/dksh
 .SH "VERSION"
 .PP
-This manual describes dksh 0.16.0\-alpha.5 and description format version 1.
+This manual describes dksh 0.16.0\-alpha.7 and description format version 1.

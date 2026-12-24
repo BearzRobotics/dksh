@@ -114,7 +114,16 @@ pub fn chr(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 /// `math.sum(list)`: the total; an int while everything is an int.
 pub fn sum(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args[0] != .array) return ip.raise(span, "math.sum: needs a list of numbers, got {s}", .{args[0].typeName()});
+    return sumAs("math.sum", ip, args, span);
+}
+
+/// `list.sum(list)` is the same, and its errors say so.
+pub fn listSum(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    return sumAs("list.sum", ip, args, span);
+}
+
+fn sumAs(comptime who: []const u8, ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .array) return ip.raise(span, who ++ ": needs a list of numbers, got {s}", .{args[0].typeName()});
     var whole: i64 = 0;
     var real: f64 = 0;
     var is_real = false;
@@ -122,14 +131,14 @@ pub fn sum(ip: *Interp, args: []const Value, span: Span) Error!Value {
         .int => |i| {
             if (is_real) {
                 real += @floatFromInt(i);
-            } else whole = std.math.add(i64, whole, i) catch return ip.raise(span, "math.sum: integer overflow", .{});
+            } else whole = std.math.add(i64, whole, i) catch return ip.raise(span, who ++ ": integer overflow", .{});
         },
         .float => |f| {
             if (!is_real) real = @floatFromInt(whole);
             is_real = true;
             real += f;
         },
-        else => return ip.raise(span, "math.sum: needs numbers, got {s}", .{v.typeName()}),
+        else => return ip.raise(span, who ++ ": needs numbers, got {s}", .{v.typeName()}),
     };
     return if (is_real) .{ .float = real } else .{ .int = whole };
 }

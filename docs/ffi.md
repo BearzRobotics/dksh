@@ -1,6 +1,13 @@
 # Calling C libraries: `ffi`
 
-`ffi` calls functions of C shared libraries from a script.
+A **shared library** is a file of ready-made code, mostly written in the
+language C, that programs borrow functions from. `libm.so.6`, for example,
+holds mathematics. `ffi` (short for "foreign function interface") lets a script
+call those functions. Most scripts never need it: look for a built-in function
+or a program first.
+
+There are three steps: open a library, say which function you want and what it
+takes and gives back, then call it like any function.
 
 ```dksh
 var m = ffi.open("libm.so.6")
@@ -12,17 +19,33 @@ print("${pow(2, 10)}\n")
 1024.0
 ```
 
+Reading it line by line:
+
+- `ffi.open("libm.so.6")` loads the library. The result, `m`, stands for it.
+- `ffi.fn(...)` picks one function out of the library. Its arguments are:
+  - `m`, the library to look in;
+  - `"pow"`, the function's name in that library;
+  - `"f64"`, the type of what it gives back (a number with a fraction);
+  - `["f64", "f64"]`, the types of what it takes, here two such numbers.
+- `pow(2, 10)` calls it: 2 to the power of 10.
+
+C does not record what a function takes, so you have to say it, from the
+library's documentation. A wrong description can crash the helper program that
+does the calls (described next).
+
 ## Why this runs in a separate program
 
-dksh is a single static program with no C library in it (see
-[philosophy.md](philosophy.md)). That is what lets it start on a system with no
+dksh is a single **static** program: everything it needs is inside the one
+file, and it contains no C library (see [philosophy.md](philosophy.md)). That is what lets it start on a system with no
 libraries, and it is also why dksh cannot load a shared library itself: loading
 one needs the C library's dynamic loader, and a static program has none. (A
 static musl program has a stub that answers "Dynamic loading not supported".)
 
 So the calls are made by a second program, `dksh-ffi`, which is linked to the C
-library and to libffi. dksh starts it the first time a script uses `ffi` and
-talks to it over a socket pair. There are three reasons to keep it apart, beyond
+library and to libffi (a library for calling functions whose types are only
+known while the program runs). This second program is the **helper**. dksh
+starts it the first time a script uses `ffi` and talks to it over a socket pair
+(a private two-way connection between two programs). There are three reasons to keep it apart, beyond
 the first:
 
 - **A crash stays in the helper.** A C library that crashes, or a pointer that
@@ -52,14 +75,30 @@ called, or when dksh exits.
 | `ffi.close()` | stop the helper; also what to call after it crashed |
 | `Struct.at(p, layout)` | a struct whose fields stay in C memory (see [Views](#views-a-struct-that-stays-in-c-memory)) |
 
-**Types** are names: `void` (a result only), `i8 u8 i16 u16 i32 u32 i64 u64`,
-`f32 f64`, `ptr` (an `ffi.Pointer`, or `null` for `NULL`), and `cstr` (a string: passed as a C string,
-or, as a result, copied out; `null` is a null pointer). A call with the wrong number of
-arguments, or a value that does not fit its type, is an error before anything
-is called. (An integer fits when no bits are lost, read either as signed or as
-unsigned: a `u32` takes -1, and an `i32` takes `0xFFFFFFFF`.) A function that takes a variable number of arguments, such as
-`snprintf`, is declared with all the types it is called with and
-`{fixed: n}`, the number of named arguments.
+A **pointer** is the address of a place in memory. C functions often take one,
+to read data from or to write an answer into.
+
+**Types** are written as text:
+
+| Type | Means |
+|---|---|
+| `void` | nothing; only as the result, which is then `null` |
+| `i8` `i16` `i32` `i64` | a whole number that may be negative, in 8, 16, 32 or 64 bits |
+| `u8` `u16` `u32` `u64` | a whole number that is never negative, in that many bits |
+| `f32` `f64` | a number with a fraction |
+| `cstr` | text. A string you pass becomes a C string; a result is copied into a dksh string. `null` is a null pointer |
+| `ptr` | an `ffi.Pointer`, or `null` for C's `NULL` ("points nowhere") |
+
+A call with the wrong number of arguments, or a value that does not fit its
+type, is an error before anything is called. (A whole number fits when no bits
+are lost, read either as signed or as unsigned: a `u32` takes -1, and an `i32`
+takes `0xFFFFFFFF`.)
+
+Some C functions take a variable number of arguments, such as `snprintf`, which
+fills a buffer with formatted text. Declare such a function with all the types
+you are going to pass, and add the option `{fixed: n}`: `n` is how many of them
+are the function's named, always present, arguments. For `snprintf` those are
+three: the buffer, its size and the format.
 
 ```dksh
 var c = ffi.open("libc.so.6")
@@ -73,6 +112,11 @@ ffi.free(buf)
 ```output
 42-2.5
 ```
+
+In that example `ffi.alloc(32)` reserves 32 bytes of memory (they start as
+zero) and gives a pointer to them, `snprintf` writes into them,
+`ffi.read(buf, 6)` copies 6 bytes back into a string, and `ffi.free(buf)` gives
+the memory back.
 
 **Text and numbers.** A `cstr` argument is a string; `strlen` counts bytes, so
 `"héllo"` is 6. A result of `f64` or `f32` is a float even when it is whole.
@@ -89,7 +133,7 @@ print("${strlen("héllo")} ${abs(-5)}\n")
 ```
 
 **Errors.** A library that cannot be opened, a function that is not there, the
-wrong number of arguments or a wrong type are errors you can catch. A library
+wrong number of arguments or a wrong type are errors you can catch with `try`. A library
 that crashes stops only the helper:
 
 ```dksh
@@ -113,9 +157,14 @@ no library
 the helper crashed, dksh did not
 ```
 
-**Structures.** C structures are bytes in memory: lay them out with `bytes.pack`,
-or a `struct` and its `pack` and `unpack`, write them with `ffi.write`, pass the
-address, and read the result back with `ffi.read`.
+**Structures.** A C structure is several values side by side in memory. To give
+one to a function: turn your values into bytes (with `bytes.pack`, or a
+`struct` and its `pack`), write them with `ffi.write`, pass the pointer, and read
+the result back with `ffi.read` (and `unpack`).
+
+The text `"<ii"` below is the **layout**: it says how the bytes are arranged.
+`<` means the smallest byte comes first, and each `i` is one 32-bit whole
+number. See `help bytes.pack` for all the codes.
 
 A `struct` makes the layout readable. Here C copies 8 bytes with `memcpy`, and
 the result is read back as the struct it was (to work on a struct in place, see
@@ -301,7 +350,7 @@ Run `dksh --version` and `ls $(dirname $(which dksh))` to see whether `dksh-ffi`
 
 ## Installing the helper
 
-`zig build` builds `dksh-ffi` beside `dksh` (`zig build -Dffi=false` leaves it
+Zig is the tool that builds dksh. `zig build` builds `dksh-ffi` beside `dksh` (`zig build -Dffi=false` leaves it
 out). It builds libffi from source, so the first build fetches that source. dksh
 looks for the helper beside itself, then in `/usr/libexec/dksh`,
 `/usr/lib/dksh`, `/usr/local/libexec/dksh`, `/usr/bin` and `/usr/local/bin`. The
@@ -312,8 +361,8 @@ stop `ffi` while a helper is installed in one of them. If no helper is found
 anywhere, `ffi` says so (`ffi needs the helper program dksh-ffi, and it is not
 installed`) and nothing else is affected.
 
-The helper is always a **dynamic** program, because a static one cannot
-`dlopen`, and it must be built for the C library of the system it runs on. A
+The helper is always a **dynamic** program (one that loads libraries when it
+starts), because a static one cannot `dlopen` (load a library while running), and it must be built for the C library of the system it runs on. A
 helper built for glibc does not start on a musl system (the loader it names,
 `/lib64/ld-linux-x86-64.so.2`, is not there), and the other way round. dksh
 itself has no C library and runs anywhere, so only the helper has to match.

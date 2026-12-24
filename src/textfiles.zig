@@ -40,15 +40,42 @@ fn badText(ip: *Interp, format: []const u8, text: []const u8, line: usize, col: 
     return ip.raiseHint(.bad_data, hints.dataHint(format, text, line, col, why), span, "invalid {s}{s} at line {d}, column {d}: {s}", .{ format, where, line, col, why });
 }
 
+const bom = "\xef\xbb\xbf";
+
+/// A UTF-8 byte order mark at the start of a file is no part of the data.
+fn withoutBom(text: []const u8) []const u8 {
+    return if (std.mem.startsWith(u8, text, bom)) text[bom.len..] else text;
+}
+
+/// The file a save changes, or null when there is nothing there yet.
+fn onDisk(ip: *Interp, who: []const u8, path: []const u8, span: Span) Error!?[]const u8 {
+    if (sys.kindOf(mem.gpa, path) == .none) return null;
+    return sys.readFile(mem.gpa, path) catch ip.raiseFile(span, path, "{s}: cannot read {s}: {s}", .{ who, path, sys.errnoText() });
+}
+
+/// Put the name of the save in front of the error just raised.
+fn inSave(ip: *Interp, who: []const u8, e: Error) Error {
+    ip.err.message = mem.print("{s}: {s}", .{ who, ip.err.message });
+    return e;
+}
+
+/// Write `new` over `old` (what `onDisk` read, its mark kept), unless nothing differs.
+fn writeChanged(ip: *Interp, path: []const u8, old: []const u8, new: []const u8, span: Span) Error!void {
+    if (std.mem.eql(u8, withoutBom(old), new)) return;
+    const data = if (std.mem.startsWith(u8, old, bom)) mem.print("{s}{s}", .{ bom, new }) else new;
+    try writeText(ip, path, data, span);
+}
+
 fn whereIn(path: ?[]const u8) []const u8 {
     return if (path) |p| mem.print(" in {s}", .{p}) else "";
 }
 
 // ----------------------------------------------------------------- envfile
 
-fn envParse(ip: *Interp, text: []const u8, path: ?[]const u8, span: Span) Error!Value {
+fn envParse(ip: *Interp, raw: []const u8, path: ?[]const u8, span: Span) Error!Value {
     var entries: std.ArrayList(envfile.Entry) = .empty;
     var failure: envfile.Failure = .{};
+    const text = withoutBom(raw);
     if (!envfile.parse(mem.gpa, text, &entries, &failure)) {
         return badText(ip, "env file", text, failure.line, failure.column, failure.message, whereIn(path), span);
     }
@@ -81,10 +108,24 @@ pub fn envfileStringify(ip: *Interp, args: []const Value, span: Span) Error!Valu
     return .{ .str = try envText(ip, args[0], span) };
 }
 
-/// envfile.save(path, map): the whole file is replaced; comments in it are lost.
+/// envfile.save(path, map). An existing file is changed rather than written
+/// anew: its comments, order and `export` stay. A file that does not parse is
+/// not overwritten.
 pub fn envfileSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "the path");
-    try writeText(ip, path, try envText(ip, args[1], span), span);
+    // Checks every name and value first.
+    const fresh = try envText(ip, args[1], span);
+    const old = try onDisk(ip, "envfile.save", path, span) orelse {
+        try writeText(ip, path, fresh, span);
+        return .null_;
+    };
+    var want: std.ArrayList(envfile.Entry) = .empty;
+    for (args[1].map.m.keys(), args[1].map.m.values()) |k, v| want.append(mem.gpa, .{ .key = k, .value = v.str }) catch oom();
+    var failure: envfile.Failure = .{};
+    const text = withoutBom(old);
+    const new = envfile.rewrite(mem.gpa, text, want.items, &failure) orelse
+        return inSave(ip, "envfile.save", badText(ip, "env file", text, failure.line, failure.column, failure.message, mem.print(" in {s} (the file is left as it is)", .{path}), span));
+    try writeChanged(ip, path, old, new, span);
     return .null_;
 }
 
@@ -122,9 +163,10 @@ fn iniSet(m: *value.Map, key: []const u8, v: []const u8, d: Duplicates) void {
     }
 }
 
-fn iniParse(ip: *Interp, text: []const u8, d: Duplicates, path: ?[]const u8, span: Span) Error!Value {
+fn iniParse(ip: *Interp, raw: []const u8, d: Duplicates, path: ?[]const u8, span: Span) Error!Value {
     var items: std.ArrayList(ini.Item) = .empty;
     var failure: ini.Failure = .{};
+    const text = withoutBom(raw);
     if (!ini.parse(mem.gpa, text, &items, &failure)) {
         return badText(ip, "INI", text, failure.line, failure.column, failure.message, whereIn(path), span);
     }
@@ -202,10 +244,41 @@ pub fn iniStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .str = try iniText(ip, args[0], span) };
 }
 
-/// ini.save(path, map): the whole file is replaced; comments in it are lost.
+/// The names of one map of an INI document (`iniText` has checked them).
+fn iniWanted(out: *std.ArrayList(ini.Wanted), section: ?[]const u8, m: *value.Map) void {
+    for (m.m.keys(), m.m.values()) |k, v| {
+        if (v == .map) continue;
+        var values: std.ArrayList([]const u8) = .empty;
+        if (v == .array) {
+            for (v.array.items.items) |el| values.append(mem.gpa, el.str) catch oom();
+        } else values.append(mem.gpa, v.str) catch oom();
+        out.append(mem.gpa, .{ .section = section, .key = k, .values = values.items, .list = v == .array }) catch oom();
+    }
+}
+
+/// ini.save(path, map). An existing file is changed rather than written anew:
+/// its comments and order stay. A file that does not parse is not overwritten.
 pub fn iniSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "the path");
-    try writeText(ip, path, try iniText(ip, args[1], span), span);
+    // Checks every name and value first.
+    const fresh = try iniText(ip, args[1], span);
+    const old = try onDisk(ip, "ini.save", path, span) orelse {
+        try writeText(ip, path, fresh, span);
+        return .null_;
+    };
+    var sections: std.ArrayList([]const u8) = .empty;
+    var want: std.ArrayList(ini.Wanted) = .empty;
+    iniWanted(&want, null, args[1].map);
+    for (args[1].map.m.keys(), args[1].map.m.values()) |k, v| {
+        if (v != .map) continue;
+        sections.append(mem.gpa, k) catch oom();
+        iniWanted(&want, k, v.map);
+    }
+    var failure: ini.Failure = .{};
+    const text = withoutBom(old);
+    const new = ini.rewrite(mem.gpa, text, sections.items, want.items, &failure) orelse
+        return inSave(ip, "ini.save", badText(ip, "INI", text, failure.line, failure.column, failure.message, mem.print(" in {s} (the file is left as it is)", .{path}), span));
+    try writeChanged(ip, path, old, new, span);
     return .null_;
 }
 

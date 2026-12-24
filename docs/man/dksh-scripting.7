@@ -289,7 +289,7 @@ chapter's entry on reading input.
 .SS "Read a line of input"
 .PP
 \fBinput(prompt)\fR prints the prompt, waits for a line and gives it back as text,
-without the newline. It is Python's \fBinput()\fR.
+without the line ending (LF, or CR LF from Windows). It is Python's \fBinput()\fR.
 .PP
 File \fBask.dksh\fR:
 .PP
@@ -449,7 +449,9 @@ movement with no button down. See the ui toolkit (\fBdksh\-terminal\fR(7)) and
 .PP
 \fBfile.lines(path)\fR gives the lines of a file as a list. \fBfile.lines()\fR with no
 path reads standard input. \fBfile.read(path)\fR gives the whole file as one string,
-and \fBreadStdin()\fR all of standard input.
+and \fBreadStdin()\fR all of standard input. The lines come without their ends: a
+Windows end, CR LF, is taken off whole, so writing the lines back with \fB"\en"\fR
+changes such a file to Unix line ends.
 .PP
 File \fBlines.dksh\fR:
 .PP
@@ -663,7 +665,8 @@ refused: file.remove: cannot remove site: Directory not empty
 \fBfile.list\fR gives sorted names (hidden ones too), never \fB.\fR or \fB..\fR.
 \fBfile.copy\fR and \fBfile.move\fR replace a file already at the new name, so check
 with \fBexists\fR first when that would hurt. Nothing here ever walks into a
-directory: that is what stops a typo from deleting a tree.
+directory: that is what stops a typo from deleting a tree. \fBfile.copy\fR will not
+write through a link that points at nothing.
 .SS "Run a command and use its output"
 .PP
 \fB$(command)\fR gives what the command printed, without the last newline.
@@ -2412,7 +2415,8 @@ connections = 100
 .RE
 .PP
 \fBtoml.save\fR and \fByaml.save\fR change only what you changed. The comments stay,
-which is what you want in a file people also edit by hand. If a
+which is what you want in a file people also edit by hand; \fBini.save\fR and
+\fBenvfile.save\fR do the same for their files. If a
 change cannot be made without losing something, the file is left alone and you
 get an error.
 .PP

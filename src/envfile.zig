@@ -11,7 +11,15 @@
 
 const std = @import("std");
 
-pub const Entry = struct { key: []const u8, value: []const u8 };
+pub const Entry = struct {
+    key: []const u8,
+    value: []const u8,
+    /// Where it is, for `rewrite`: the line (from 0) and the value's own bytes
+    /// in it, quotes included.
+    line: usize = 0,
+    at: usize = 0,
+    end: usize = 0,
+};
 
 pub const Failure = struct {
     line: usize = 0,
@@ -67,7 +75,12 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8, entries: *std.ArrayList(E
         i += 1;
         while (i < line.len and blank(line[i])) i += 1;
         const value = readValue(gpa, line, i, line_no, failure) orelse return false;
-        entries.append(gpa, .{ .key = key, .value = value }) catch @panic("out of memory");
+        const end = switch (if (i < line.len) line[i] else 0) {
+            '\'' => std.mem.indexOfScalarPos(u8, line, i + 1, '\'').? + 1,
+            '"' => closingQuote(line, i) + 1,
+            else => i + value.len,
+        };
+        entries.append(gpa, .{ .key = key, .value = value, .line = line_no - 1, .at = i, .end = end }) catch @panic("out of memory");
     }
     return true;
 }
@@ -130,6 +143,79 @@ fn readValue(gpa: std.mem.Allocator, line: []const u8, from: usize, line_no: usi
     return std.mem.trimEnd(u8, line[from..end], " \t");
 }
 
+/// The `"` that closes the one at `line[from]` (the line has one).
+fn closingQuote(line: []const u8, from: usize) usize {
+    var j = from + 1;
+    while (j < line.len) : (j += 1) {
+        if (line[j] == '"') return j;
+        if (line[j] == '\\') j += 1;
+    }
+    unreachable;
+}
+
+/// `old` changed to hold `want` (names and values, no name twice): comment
+/// lines, blank lines, the order, `export` and comments after a value stay; a
+/// name not wanted loses its lines; a new name goes at the end. A name given
+/// more than once stays as it is while its last value is the wanted one, and
+/// is otherwise written once. Null, with `failure` set, when `old` does not
+/// parse.
+pub fn rewrite(gpa: std.mem.Allocator, old: []const u8, want: []const Entry, failure: *Failure) ?[]const u8 {
+    var entries: std.ArrayList(Entry) = .empty;
+    if (!parse(gpa, old, &entries, failure)) return null;
+    var wanted: std.StringHashMapUnmanaged([]const u8) = .empty;
+    for (want) |w| wanted.put(gpa, w.key, w.value) catch @panic("out of memory");
+    var last: std.StringHashMapUnmanaged(Entry) = .empty;
+    for (entries.items) |e| last.put(gpa, e.key, e) catch @panic("out of memory");
+
+    const crlf = if (std.mem.indexOfScalar(u8, old, '\n')) |n| n > 0 and old[n - 1] == '\r' else false;
+    var out: std.ArrayList(u8) = .empty;
+    var lines = std.mem.splitScalar(u8, old, '\n');
+    var n: usize = 0;
+    var next: usize = 0;
+    while (lines.next()) |raw| : (n += 1) {
+        if (lines.index == null and raw.len == 0) break;
+        const ended = lines.index != null;
+        const entry: ?Entry = if (next < entries.items.len and entries.items[next].line == n) entries.items[next] else null;
+        if (entry) |e| {
+            next += 1;
+            const value = wanted.get(e.key) orelse continue;
+            const final = last.get(e.key).?;
+            if (!std.mem.eql(u8, final.value, value)) {
+                if (final.line != n) continue;
+                const line = std.mem.trimEnd(u8, raw, "\r");
+                out.appendSlice(gpa, line[0..e.at]) catch @panic("out of memory");
+                appendValue(gpa, &out, value, if (e.at < line.len) line[e.at] else 0);
+                out.appendSlice(gpa, line[e.end..]) catch @panic("out of memory");
+                if (line.len != raw.len) out.append(gpa, '\r') catch @panic("out of memory");
+                if (ended) out.append(gpa, '\n') catch @panic("out of memory");
+                continue;
+            }
+        }
+        out.appendSlice(gpa, raw) catch @panic("out of memory");
+        if (ended) out.append(gpa, '\n') catch @panic("out of memory");
+    }
+    for (want) |w| {
+        if (last.contains(w.key)) continue;
+        if (out.items.len > 0 and out.items[out.items.len - 1] != '\n') out.appendSlice(gpa, if (crlf) "\r\n" else "\n") catch @panic("out of memory");
+        appendEntry(gpa, &out, w.key, w.value);
+        if (crlf) out.insert(gpa, out.items.len - 1, '\r') catch @panic("out of memory");
+    }
+    return out.items;
+}
+
+/// A changed value, in the quotes the old one had when those can hold it.
+fn appendValue(gpa: std.mem.Allocator, out: *std.ArrayList(u8), v: []const u8, old_quote: u8) void {
+    if (old_quote == '\'' and std.mem.indexOfAny(u8, v, "'\r\n") == null) {
+        out.print(gpa, "'{s}'", .{v}) catch @panic("out of memory");
+    } else if (old_quote == '"' or needsQuotes(v) and v.len > 0) {
+        appendQuoted(gpa, out, v);
+    } else if (v.len > 0) {
+        out.appendSlice(gpa, v) catch @panic("out of memory");
+    } else if (old_quote != 0) {
+        out.appendSlice(gpa, "\"\"") catch @panic("out of memory");
+    }
+}
+
 /// After a closing quote only blanks or a comment may follow.
 fn restIsBlank(line: []const u8, from: usize) bool {
     var j = from;
@@ -154,22 +240,26 @@ pub fn appendEntry(gpa: std.mem.Allocator, out: *std.ArrayList(u8), key: []const
     out.appendSlice(gpa, key) catch @panic("out of memory");
     out.append(gpa, '=') catch @panic("out of memory");
     if (needsQuotes(v)) {
-        out.append(gpa, '"') catch @panic("out of memory");
-        for (v) |c| {
-            switch (c) {
-                '"', '\\', '$', '`' => {
-                    out.append(gpa, '\\') catch @panic("out of memory");
-                    out.append(gpa, c) catch @panic("out of memory");
-                },
-                '\n' => out.appendSlice(gpa, "\\n") catch @panic("out of memory"),
-                else => out.append(gpa, c) catch @panic("out of memory"),
-            }
-        }
-        out.append(gpa, '"') catch @panic("out of memory");
+        appendQuoted(gpa, out, v);
     } else {
         out.appendSlice(gpa, v) catch @panic("out of memory");
     }
     out.append(gpa, '\n') catch @panic("out of memory");
+}
+
+fn appendQuoted(gpa: std.mem.Allocator, out: *std.ArrayList(u8), v: []const u8) void {
+    out.append(gpa, '"') catch @panic("out of memory");
+    for (v) |c| {
+        switch (c) {
+            '"', '\\', '$', '`' => {
+                out.append(gpa, '\\') catch @panic("out of memory");
+                out.append(gpa, c) catch @panic("out of memory");
+            },
+            '\n' => out.appendSlice(gpa, "\\n") catch @panic("out of memory"),
+            else => out.append(gpa, c) catch @panic("out of memory"),
+        }
+    }
+    out.append(gpa, '"') catch @panic("out of memory");
 }
 
 // ------------------------------------------------------------------- tests

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: `file.move` to another file system wrote through a symbolic link at the destination (making or overwriting the file it named); the link is now replaced, as by `mv`.
 - Fixed: `echo`, `pwd` and the other builtins reported success when what they printed could not be written (`echo x > /dev/full`); they now say so and fail with status 1. `pwd` and `$(pwd)` printed `/` in a deleted directory; it is now an error.
 - Fixed: a redirection that cannot be opened ended the script even after `||`, in `if`, `!`, `status()`, under `set +e` or in a function used as a condition. It is now a failed command with status 1; where nothing handles it, the script stops as before (and `catch (e: FileError)` still takes it).
 - Changed: `3> f`, `0> f`, `2< f`, `3>&-` and the like were silently taken as words; they are now syntax errors, before any file is touched (`echo 3 > f` is still the word `3`). `0<` is `<`. `>|`, `<>`, `>&N`, `trap 'cmd' EXIT` and a comma after a struct or class field say what to write instead. `&>>` is new. A bare `> file` empties or creates the file.
@@ -10,6 +11,11 @@
 - Fixed: `dksh -n` (and `-n -s`) with the script on standard input ran it; it is now only checked.
 - `-s` reads the script from standard input, the words after it being its arguments. Options may follow `-c` (`-c -- cmd`, `-c -e cmd`): a command string that starts with `-` now needs `--` before it.
 - `profile.d`: files and directories that group root can write are loaded. `DKSH_PROFILE_D_GROUP_WRITE=1` or `--profile-d-group-write` loads those any group can write; world-writable and other users' files are still refused.
+- Changed: a line ending in CR LF loses both characters in the `lines` stage and `text.lines`, as it already did in `file.lines`, and in `input()`. A script that joins such lines again now writes LF line ends (`text.unix2dos` gives CR LF back).
+- Changed: `ini.save` and `envfile.save` keep the comment lines, blank lines, order (and `export`) of an existing file and change only what differs; they no longer overwrite a file that does not parse.
+- Changed: `re.replace(s, r, 0)` replaces nothing (it replaced everything), and `re.split` refuses a limit of 0, as `text.split` does; a negative count or limit is an error. Leave the count out to mean all.
+- Changed: `math.min`, `math.max`, `math.clamp` and `math.sign` give `nan` when given `nan`, wherever it stands.
+- Fixed: a UTF-8 byte order mark broke `ini`, `envfile` and `json` parsing and loading (and the first record of `from("jsonl")` on a string). `toml.save` dropped the comment at the top of a file when the first key was removed. `file.copy` wrote through a dangling symbolic link. Errors of `list.sum`, `list.sort`, `list.reverse`, `list.chunk` and `text.lines` named another function. `help sys.platform` now lists every value.
 - New: `list.find(items, condition)` gives the first item that passes, or `null`; `list.merge(map, more...)` joins maps into a new one, a later value winning; `path.match(name, pattern)` tests a string against a wildcard pattern.
 - Fixed: `exec > file` (and any `exec` with only redirections) did nothing; the redirections now hold for the rest of the shell, as in `sh`. `help --text categories` found nothing. `path.join("a//", "b")` gave `a//b` (slashes after a colon, as in `http://`, are kept). `math.min` and `math.max` given a list beside other values now say what is wrong.
 - Fixed: `uniq` and `list.unique` kept both `1` and `1.0`, which are equal. `bytes.formatSize` printed "1024 KiB" just under 1 MiB. `ffi` cut an integer argument that did not fit its type; it is now an error (both signed and unsigned readings of the type's bits are still accepted). The documents said `log.fatal` writes when the level is `off`; it does not.

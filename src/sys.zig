@@ -665,6 +665,10 @@ pub fn moveFile(gpa: std.mem.Allocator, src: []const u8, dst: []const u8) Error!
             last_errno = .XDEV;
             return e;
         }
+        // A link at `dst` is replaced, as `rename` and `mv` do, never written through.
+        if (try typeOf(gpa, dst)) |there| if (std.mem.eql(u8, there, "link")) {
+            _ = try check(linux.unlink(zd.ptr));
+        };
         try copyFile(gpa, src, dst);
         _ = try check(linux.unlink(zs.ptr));
     };

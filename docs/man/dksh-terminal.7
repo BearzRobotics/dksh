@@ -19,8 +19,11 @@ ui.menu(items, settings = {})
 .RE
 .SH "DESCRIPTION"
 .PP
-\fBterm\fR writes to the terminal and reads keys from it. \fBui\fR is a toolkit with
-widgets, layout, a canvas of layers and an event loop; it works at all three
+A \fBterminal\fR is the window or console you type commands into. \fBterm\fR writes to
+the terminal and reads keys from it. \fBui\fR is a toolkit with
+widgets (ready\-made pieces such as menus and boxes), layout (where each piece
+goes), a canvas of layers (a drawing made of sheets laid on each other) and an
+event loop (which draws, waits for a key, and draws again); it works at all three
 levels, so a program is written once (see ui\-toolkit.md in the source). Pictures use the Kitty graphics
 protocol; a script asks with \fBterm.hasGraphics()\fR and gives its own text when
 the answer is no. \fBhelp NAME\fR describes each function.
@@ -33,7 +36,13 @@ The simplest use is a menu. Ask which of two things to do; \fBmenu\fR gives the 
 .nf
 var i = ui.menu(["start", "stop"])
 print("${i}\en")
-
+.fi
+.RE
+.PP
+The one argument is the list of choices. Saved as \fBmenu.dksh\fR:
+.PP
+.RS 4
+.nf
 $ echo 2 | dksh menu.dksh
 1) start
 2) stop
@@ -43,7 +52,8 @@ Choose [1]: 1
 .PP
 (2 was typed, the second item, so the index printed is 1.)
 .PP
-Columns and rows are counted from 0 at the top left.
+A screen is a grid of \fBcells\fR, each holding one character. Columns (across) and
+rows (down) are counted from 0 at the top left.
 .SS "Levels"
 .PP
 \fBterm.level()\fR says what the terminal can do, so a script can choose:
@@ -330,10 +340,10 @@ the level, lowered by the standard \fB\-\-level=\fR option
 T}
 T{
 .ad l
-\fBtext.split(rect, direction, sizes)\fR, \fBcenter(rect, w, h)\fR, \fBmargin(rect, n)\fR
+\fBsplit(rect, direction, sizes)\fR, \fBcenter(rect, w, h)\fR, \fBmargin(rect, n)\fR
 T}	T{
 .ad l
-layout of \fB{x, y, width, height}\fR rects
+layout of rects: \fB{x, y, width, height}\fR rectangles of cells
 T}
 T{
 .ad l
@@ -546,7 +556,10 @@ The widgets, layout, text\-level behavior and \fBrun\fR are written in dksh
 The canvas, the cell drawing, keys and restoring the terminal are in Zig.
 .SS "Pictures"
 .PP
-The functions cover the Kitty graphics protocol. A picture is named by the id
+The functions cover the Kitty graphics protocol (the agreed way, first made by
+the Kitty terminal, for a program to send pictures to a terminal). A
+\fBplacement\fR is one showing of a picture on the screen; one picture can be shown
+several times. A picture is named by the id
 \fBimage\fR returns, or by \fB{number: n}\fR (the newest picture sent with that image
 number). \fBimage\fR takes the bytes of a PNG file; for pixels give
 \fBformat: "rgb"\fR or \fB"rgba"\fR with \fBwidth\fR and \fBheight\fR. \fBzlib: true\fR says the
@@ -863,10 +876,18 @@ picture is, so use \fBvirtual\fR and \fBplaceholder\fR there. GNU screen is not
 supported.
 .SH "EXAMPLES"
 .PP
+Ask which action to take, with a title over the menu:
+.PP
 .RS 4
 .nf
 var picked = ui.menu(["start", "stop"], {title: "Service"})
-
+.fi
+.RE
+.PP
+Take over the whole screen, show the last key pressed in a box, and leave on \fBq\fR:
+.PP
+.RS 4
+.nf
 term.screen(fn() {
     var key = ""
     while (key != "q") {
@@ -876,7 +897,14 @@ term.screen(fn() {
         key = term.readKey()
     }
 })
-
+.fi
+.RE
+.PP
+Show a picture, or a word where the terminal cannot show pictures. \fBrows: 8\fR
+makes it 8 rows high:
+.PP
+.RS 4
+.nf
 if (term.hasGraphics()) {
     term.image(file.read("logo.png"), {rows: 8})
 } else {

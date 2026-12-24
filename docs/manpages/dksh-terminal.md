@@ -14,8 +14,11 @@ pictures from a dksh script
 
 # DESCRIPTION
 
-`term` writes to the terminal and reads keys from it. `ui` is a toolkit with
-widgets, layout, a canvas of layers and an event loop; it works at all three
+A **terminal** is the window or console you type commands into. `term` writes to
+the terminal and reads keys from it. `ui` is a toolkit with
+widgets (ready-made pieces such as menus and boxes), layout (where each piece
+goes), a canvas of layers (a drawing made of sheets laid on each other) and an
+event loop (which draws, waits for a key, and draws again); it works at all three
 levels, so a program is written once (see ui-toolkit.md in the source). Pictures use the Kitty graphics
 protocol; a script asks with `term.hasGraphics()` and gives its own text when
 the answer is no. `help NAME` describes each function.
@@ -27,6 +30,8 @@ The simplest use is a menu. Ask which of two things to do; `menu` gives the numb
     var i = ui.menu(["start", "stop"])
     print("${i}\n")
 
+The one argument is the list of choices. Saved as `menu.dksh`:
+
     $ echo 2 | dksh menu.dksh
     1) start
     2) stop
@@ -34,7 +39,8 @@ The simplest use is a menu. Ask which of two things to do; `menu` gives the numb
 
 (2 was typed, the second item, so the index printed is 1.)
 
-Columns and rows are counted from 0 at the top left.
+A screen is a grid of **cells**, each holding one character. Columns (across) and
+rows (down) are counted from 0 at the top left.
 
 ## Levels
 
@@ -164,7 +170,7 @@ the one already open. With no input to read at the text level they give
 |---|---|
 | `caps()` | `{level, colors, unicode, pictures, mouse, size}` |
 | `level(option)` | the level, lowered by the standard `--level=` option |
-| `text.split(rect, direction, sizes)`, `center(rect, w, h)`, `margin(rect, n)` | layout of `{x, y, width, height}` rects |
+| `split(rect, direction, sizes)`, `center(rect, w, h)`, `margin(rect, n)` | layout of rects: `{x, y, width, height}` rectangles of cells |
 | `canvas(settings)`, `layer(c, name, settings)`, `dropLayer`, `clearLayer` | a grid made of layers |
 | `put(c, layer, x, y, text, style)`, `fill(...)`, `frame(...)` | draw on a layer |
 | `sprite(c, name, settings)`, `putSprite(c, layer, x, y, name)` | a picture with a character fallback |
@@ -253,7 +259,10 @@ The canvas, the cell drawing, keys and restoring the terminal are in Zig.
 
 ## Pictures
 
-The functions cover the Kitty graphics protocol. A picture is named by the id
+The functions cover the Kitty graphics protocol (the agreed way, first made by
+the Kitty terminal, for a program to send pictures to a terminal). A
+**placement** is one showing of a picture on the screen; one picture can be shown
+several times. A picture is named by the id
 `image` returns, or by `{number: n}` (the newest picture sent with that image
 number). `image` takes the bytes of a PNG file; for pixels give
 `format: "rgb"` or `"rgba"` with `width` and `height`. `zlib: true` says the
@@ -364,7 +373,11 @@ supported.
 
 # EXAMPLES
 
+Ask which action to take, with a title over the menu:
+
     var picked = ui.menu(["start", "stop"], {title: "Service"})
+
+Take over the whole screen, show the last key pressed in a box, and leave on `q`:
 
     term.screen(fn() {
         var key = ""
@@ -375,6 +388,9 @@ supported.
             key = term.readKey()
         }
     })
+
+Show a picture, or a word where the terminal cannot show pictures. `rows: 8`
+makes it 8 rows high:
 
     if (term.hasGraphics()) {
         term.image(file.read("logo.png"), {rows: 8})
