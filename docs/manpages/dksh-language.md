@@ -804,6 +804,22 @@ print("${[1, 2] + [3]} ${2 in [1, 2]}\n")                             # [1, 2, 3
 given to `sortBy`, takes two items and says which comes first: a negative number
 for the first, a positive one for the second, zero for either.
 
+`[]` is an empty array and `{}` an empty map. Start from one and fill it as the
+script runs:
+
+```dksh
+var oldLogs = []
+for (name in ["a.log", "b.txt", "c.log"]) {
+	if (text.endsWith(name, ".log")) {
+		list.push(oldLogs, name)
+	}
+}
+print("${len(oldLogs)} ${oldLogs}\n")           # 2 ["a.log", "c.log"]
+var counts = {}
+counts.a = 1
+print("${counts}\n")                           # {a: 1}
+```
+
 In a map each value is stored under a *key*, its name. Maps keep insertion
 order. Bare keys are strings; any string expression works
 in `[ ]`:
@@ -4683,7 +4699,8 @@ Reading the script:
 
 - `times` and `loud` are the names of the options. A person types `--times`;
   the script reads `opts.times`.
-- `short: "t"` adds a one-letter name, so `-t 2` means the same as `--times 2`.
+- `short: "t"` adds a short name of one or two characters, so `-t 2` means the same as
+  `--times 2`; `short: "if"` is typed `-if` (see "More rules").
 - `default` is the value when nobody types the option.
 - `help` is the line that explains the option to the person running the script.
 - `opts.args` holds every argument that was not an option: here, the names.
@@ -4784,6 +4801,30 @@ status 2
   goes last. A required positional cannot follow an optional one.
 - With positionals, `opts.args` is empty.
 
+**Named words, as `dd` takes `if=` and `of=`.** `named: true` makes an option
+that is typed as a plain word `name=value`, in any order, with no dashes:
+
+```
+const opts = cli.parse({
+	input: {named: true, required: true, help: "read from FILE"},
+	of: {named: true, default: "-", help: "write to FILE"},
+	bs: {named: true, type: "int", default: 512, help: "block size"},
+}, {args: ["of=out.bin", "input=in.bin", "bs=0x10"]})
+print("${opts.input} ${opts.of} ${opts.bs}\n")
+```
+
+- The name is the option's name written the same way as for `--name` (`dryRun`
+  is typed `dry-run=1`). The value is everything after the first `=`, converted
+  and checked like any option (`type`, `choices`, `default`, `required`, `help`;
+  `type: "list"` may be given again and again).
+- A named option has no dashes and no `short`, cannot be `positional`, and cannot
+  be a switch. `--of=b` is not accepted for it.
+- `--help` lists it under "Arguments" as `of=VALUE`.
+- A word with an `=` that names no declared option stays a plain word in
+  `opts.args`, except when the script declares named options and no positionals:
+  then it is an error (`unknown argument inpu=`), so a mistyped name is not lost.
+  After `--` every word is plain.
+
 **More rules.**
 
 - `required: true` stops the script unless the person types the option.
@@ -4791,6 +4832,21 @@ status 2
   line: `dryRun` is typed `--dry-run` and read as `opts.dryRun`.
 - `--times 3`, `--times=3`, `-t 3` and `-t3` all mean the same. Switches can be
   grouped (`-vx`). After `--`, nothing is read as an option.
+- **Which options take the next word** depends only on the option's kind, never
+  on its name or its length. A switch (`default: false`, or `type: "bool"`) never
+  takes a value: `--version x` leaves `x` as a plain word, and `-a -v -p -r` with
+  four switches sets all four. Every other kind (text, number, date, list) takes
+  one. In a group such as `-vo file`, switches are set from left to right, and an
+  option that takes a value takes the rest of the word (`-ofile`) or, when nothing
+  is left, the next word; so `-ov` means `-o` with the value `v`.
+- An option that takes a value (`--logdir PATH`) uses the next word as the value,
+  even when that word starts with a dash (`--logdir -x` gives `-x`). If there is no
+  next word, the script stops with `--logdir needs a value` and status 2.
+- A two-character short such as `short: "if"` is typed as one word, `-if 3` or
+  `-if=3`, and is never grouped or followed directly by its value. When a word
+  matches a two-character short exactly, that option wins over reading the letters
+  as grouped one-character switches (`-if` is then not `-i -f`). A two-character
+  short may start with `h` or `d` (only `-h` and `-d` alone are reserved).
 - Every script gets `-h`, `--help`, and `-d`, `--debug`, which only sets
   `opts.debug`. Your options cannot be named `help`, `debug` or `args`, or use
   `-h` or `-d`.

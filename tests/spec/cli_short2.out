@@ -1,0 +1,14 @@
+a.txt false false false false []
+b.txt false false false false ["rest"]
+ true false false false []
+ false true true true []
+ false true false true []
+subshell exited with status 2
+subshell exited with status 2
+subshell exited with status 2
+cli.parse: a short option is one or two characters, got "abc"
+cli.parse: a short option is one or two characters, got ""
+cli.parse: a short option is one or two plain characters (no dash, space or =), got "a-"
+cli.parse: -ab is used twice
+cli.parse: -h is already used for --help
+x

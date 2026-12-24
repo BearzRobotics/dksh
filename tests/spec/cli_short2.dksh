@@ -1,0 +1,34 @@
+# cli.parse: short options of one or two characters.
+var spec = {
+	input: {short: "if", default: "", help: "input file"},
+	force: {short: "ff", default: false, help: "overwrite"},
+	info: {short: "i", default: false, help: "show info"},
+	verbose: {short: "v", default: false},
+	xtra: {short: "x", default: false},
+}
+fn run(a) {
+	var o = cli.parse(spec, {args: a, name: "tool"})
+	return "${o.input} ${o.force} ${o.info} ${o.verbose} ${o.xtra} ${o.args}"
+}
+print("${run(["-if", "a.txt"])}\n")
+print("${run(["-if=b.txt", "rest"])}\n")
+print("${run(["-ff"])}\n")
+print("${run(["-vx", "-i"])}\n")
+print("${run(["-ix"])}\n")
+for (bad in [["-if"], ["-ff=1"], ["-fi"]]) {
+	try {
+		subshell {
+			run(bad)
+		}
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}
+for (wrong in [{a: {short: "abc"}}, {a: {short: ""}}, {a: {short: "a-"}}, {a: {short: "ab"}, b: {short: "ab"}}, {a: {short: "h"}}]) {
+	try {
+		cli.parse(wrong, {args: []})
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}
+print("${cli.parse({a: {short: "hd"}}, {args: ["-hd", "x"]}).a}\n")

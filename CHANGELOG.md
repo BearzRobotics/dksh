@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (0.16.0-alpha.9)
+
+- `cli.parse`: a short option may be one or two characters (`short: "if"`, typed `-if`, `-if=VALUE` or `-if VALUE`). A word that is exactly a two-character short wins over reading the same letters as grouped switches. New `named: true` options are typed as plain words `name=value`, as `dd` takes `if=` and `of=`; with named options and no positionals, an unknown `name=` is an error. The `--help` columns stay aligned. The help and the documents now say that `-h`/`--help` and `-d`/`--debug` come free, what `opts.args` holds, that a switch never takes the next word, and that a missing value ends the script with status 2.
+- `help --example NAME` prints only the example code of an entry, to copy or redirect into a file.
+- The full-screen `help`: dragging the mouse over a page selects text and copies it to the clipboard (OSC 52) when the button is let go, and only the page is selected, not the topic list. `c` in a page opens a copy view with the mouse left to the terminal. `ui.text` takes `select: {x1, y1, x2, y2}` and returns `selection`.
+- `help arrays` and the language reference say that `[]` and `{}` are the empty array and the empty map, with an example. `help cli.parse` has an example of `named: true`.
+
 ## 0.16.0-alpha.8 (2026-12-24)
 
 - Releases carry a Debian package, `dksh_VERSION_amd64.deb`, built on Ubuntu 26.04 (`tools/mkdeb.sh`).

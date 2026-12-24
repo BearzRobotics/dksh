@@ -1,0 +1,33 @@
+# cli.parse: named words written name=value, as dd takes if= and of=.
+var spec = {
+	input: {named: true, required: true, help: "read from FILE"},
+	of: {named: true, default: "-"},
+	bs: {named: true, type: "int", default: 512},
+	conv: {named: true, type: "list"},
+	force: {short: "f", default: false},
+}
+fn run(a) {
+	var o = cli.parse(spec, {args: a, name: "dd"})
+	return "${o.input} ${o.of} ${o.bs} ${o.conv} ${o.force} ${o.args}"
+}
+print("${run(["input=a"])}\n")
+print("${run(["of=b", "input=a", "bs=0x10", "-f", "conv=x", "conv=y"])}\n")
+print("${run(["input=a=b", "--", "of=c"])}\n")
+for (bad in [[], ["input=a", "bs=big"], ["input=a", "inpt=b"], ["input=a", "--of=b"]]) {
+	try {
+		subshell {
+			run(bad)
+		}
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}
+# With plain words declared too, an unmatched name=value is one of them.
+print("${cli.parse({file: {positional: true}, of: {named: true}}, {args: ["a=b", "of=c"]})}\n")
+for (wrong in [{a: {named: true, short: "a"}}, {a: {named: true, positional: true}}, {a: {named: true, default: false}}]) {
+	try {
+		cli.parse(wrong, {args: []})
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}

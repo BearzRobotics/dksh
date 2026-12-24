@@ -861,7 +861,41 @@ fn emit(ip: *Interp, raw: []const u8, prose: bool) void {
     _ = sys.waitpid(pid, 0) catch {};
 }
 
+/// `help --example NAME...`: only the example code of each entry, with no
+/// heading, colors or pager, so it can be copied or piped into a file.
+fn exampleOnly(argv: []const []const u8) u8 {
+    var status: u8 = 0;
+    var asked = false;
+    for (argv[1..]) |name| {
+        if (std.mem.eql(u8, name, "--example") or std.mem.eql(u8, name, "--text") or std.mem.eql(u8, name, "--no-color")) continue;
+        if (name.len > 1 and name[0] == '-') return builtins.badOption("help", name);
+        asked = true;
+        const e = for (entries) |e| {
+            if (matches(e, name)) break e;
+        } else {
+            var shown: std.ArrayList(u8) = .empty;
+            @import("source.zig").printable(&shown, name, false);
+            sys.write(2, mem.print("help: nothing about {s}\n", .{shown.items}));
+            status = 1;
+            continue;
+        };
+        if (e.example.len == 0) {
+            sys.write(2, mem.print("help: {s} has no example\n", .{e.name}));
+            status = 1;
+            continue;
+        }
+        sys.write(1, e.example);
+        if (e.example[e.example.len - 1] != '\n') sys.write(1, "\n");
+    }
+    if (!asked) {
+        sys.write(2, "usage: help --example NAME...  (prints the example code of each entry)\n");
+        return 2;
+    }
+    return status;
+}
+
 pub fn run(ip: *Interp, argv: []const []const u8, span: ast.Span) value.Error!u8 {
+    for (argv[1..]) |a| if (std.mem.eql(u8, a, "--example")) return exampleOnly(argv);
     if (argv.len >= 2 and std.mem.eql(u8, argv[1], "search")) {
         var words: std.ArrayList([]const u8) = .empty;
         for (argv[2..]) |w| {

@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-language.md. Do not edit.
-.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.8" "dksh language"
+.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.9" "dksh language"
 .ad l
 .SH "NAME"
 .PP
@@ -1597,6 +1597,24 @@ print("${[1, 2] + [3]} ${2 in [1, 2]}\en")                             # [1, 2, 
 \fBa[0]\fR is the *index*, the position counted from 0. A *comparator*, the function
 given to \fBsortBy\fR, takes two items and says which comes first: a negative number
 for the first, a positive one for the second, zero for either.
+.PP
+\fB[]\fR is an empty array and \fB{}\fR an empty map. Start from one and fill it as the
+script runs:
+.PP
+.RS 4
+.nf
+var oldLogs = []
+for (name in ["a.log", "b.txt", "c.log"]) {
+	if (text.endsWith(name, ".log")) {
+		list.push(oldLogs, name)
+	}
+}
+print("${len(oldLogs)} ${oldLogs}\en")           # 2 ["a.log", "c.log"]
+var counts = {}
+counts.a = 1
+print("${counts}\en")                           # {a: 1}
+.fi
+.RE
 .PP
 In a map each value is stored under a *key*, its name. Maps keep insertion
 order. Bare keys are strings; any string expression works
@@ -9353,7 +9371,8 @@ Reading the script:
 \fBtimes\fR and \fBloud\fR are the names of the options. A person types \fB\-\-times\fR;
 the script reads \fBopts.times\fR.
 .IP \(bu 2
-\fBshort: "t"\fR adds a one\-letter name, so \fB\-t 2\fR means the same as \fB\-\-times 2\fR.
+\fBshort: "t"\fR adds a short name of one or two characters, so \fB\-t 2\fR means the same as
+\fB\-\-times 2\fR; \fBshort: "if"\fR is typed \fB\-if\fR (see "More rules").
 .IP \(bu 2
 \fBdefault\fR is the value when nobody types the option.
 .IP \(bu 2
@@ -9550,6 +9569,35 @@ goes last. A required positional cannot follow an optional one.
 .IP \(bu 2
 With positionals, \fBopts.args\fR is empty.
 .PP
+\fBNamed words, as \fBdd\fR takes \fBif=\fR and \fBof=\fR.\fR \fBnamed: true\fR makes an option
+that is typed as a plain word \fBname=value\fR, in any order, with no dashes:
+.PP
+.RS 4
+.nf
+const opts = cli.parse({
+	input: {named: true, required: true, help: "read from FILE"},
+	of: {named: true, default: "\-", help: "write to FILE"},
+	bs: {named: true, type: "int", default: 512, help: "block size"},
+}, {args: ["of=out.bin", "input=in.bin", "bs=0x10"]})
+print("${opts.input} ${opts.of} ${opts.bs}\en")
+.fi
+.RE
+.IP \(bu 2
+The name is the option's name written the same way as for \fB\-\-name\fR (\fBdryRun\fR
+is typed \fBdry\-run=1\fR). The value is everything after the first \fB=\fR, converted
+and checked like any option (\fBtype\fR, \fBchoices\fR, \fBdefault\fR, \fBrequired\fR, \fBhelp\fR;
+\fBtype: "list"\fR may be given again and again).
+.IP \(bu 2
+A named option has no dashes and no \fBshort\fR, cannot be \fBpositional\fR, and cannot
+be a switch. \fB\-\-of=b\fR is not accepted for it.
+.IP \(bu 2
+\fB\-\-help\fR lists it under "Arguments" as \fBof=VALUE\fR.
+.IP \(bu 2
+A word with an \fB=\fR that names no declared option stays a plain word in
+\fBopts.args\fR, except when the script declares named options and no positionals:
+then it is an error (\fBunknown argument inpu=\fR), so a mistyped name is not lost.
+After \fB\-\-\fR every word is plain.
+.PP
 \fBMore rules.\fR
 .IP \(bu 2
 \fBrequired: true\fR stops the script unless the person types the option.
@@ -9559,6 +9607,24 @@ line: \fBdryRun\fR is typed \fB\-\-dry\-run\fR and read as \fBopts.dryRun\fR.
 .IP \(bu 2
 \fB\-\-times 3\fR, \fB\-\-times=3\fR, \fB\-t 3\fR and \fB\-t3\fR all mean the same. Switches can be
 grouped (\fB\-vx\fR). After \fB\-\-\fR, nothing is read as an option.
+.IP \(bu 2
+\fBWhich options take the next word\fR depends only on the option's kind, never
+on its name or its length. A switch (\fBdefault: false\fR, or \fBtype: "bool"\fR) never
+takes a value: \fB\-\-version x\fR leaves \fBx\fR as a plain word, and \fB\-a \-v \-p \-r\fR with
+four switches sets all four. Every other kind (text, number, date, list) takes
+one. In a group such as \fB\-vo file\fR, switches are set from left to right, and an
+option that takes a value takes the rest of the word (\fB\-ofile\fR) or, when nothing
+is left, the next word; so \fB\-ov\fR means \fB\-o\fR with the value \fBv\fR.
+.IP \(bu 2
+An option that takes a value (\fB\-\-logdir PATH\fR) uses the next word as the value,
+even when that word starts with a dash (\fB\-\-logdir \-x\fR gives \fB\-x\fR). If there is no
+next word, the script stops with \fB\-\-logdir needs a value\fR and status 2.
+.IP \(bu 2
+A two\-character short such as \fBshort: "if"\fR is typed as one word, \fB\-if 3\fR or
+\fB\-if=3\fR, and is never grouped or followed directly by its value. When a word
+matches a two\-character short exactly, that option wins over reading the letters
+as grouped one\-character switches (\fB\-if\fR is then not \fB\-i \-f\fR). A two\-character
+short may start with \fBh\fR or \fBd\fR (only \fB\-h\fR and \fB\-d\fR alone are reserved).
 .IP \(bu 2
 Every script gets \fB\-h\fR, \fB\-\-help\fR, and \fB\-d\fR, \fB\-\-debug\fR, which only sets
 \fBopts.debug\fR. Your options cannot be named \fBhelp\fR, \fBdebug\fR or \fBargs\fR, or use

@@ -429,7 +429,8 @@ const OptionKind = enum { flag, int, float, string, list, date };
 const Option = struct {
     key: []const u8,
     long: []const u8,
-    short: ?u8 = null,
+    /// One or two characters, typed after one dash: `-t`, or `-if`.
+    short: ?[]const u8 = null,
     kind: OptionKind,
     default: Value,
     help: []const u8 = "",
@@ -437,9 +438,11 @@ const Option = struct {
     given: bool = false,
     /// Taken from a plain word, by its place, not written with dashes.
     positional: bool = false,
+    /// Typed as a plain word `name=value` (like `dd if=a of=b`), in any order.
+    named: bool = false,
     /// The only values allowed; empty when any will do.
     choices: []const Value = &.{},
-    /// How messages name it: `--dry-run`, or `DIR` for a positional.
+    /// How messages name it: `--dry-run`, `DIR` for a positional, `if=` for a named word.
     label: []const u8 = "",
 };
 
@@ -474,9 +477,10 @@ fn options(ip: *Interp, spec: *value.Map, span: Span) Error![]Option {
             const v = f.value_ptr.*;
             if (std.mem.eql(u8, name, "short")) {
                 const s = try needStr(ip, v, span, "short");
-                if (s.len != 1 or s[0] == '-' or s[0] <= ' ' or s[0] >= 127) return ip.raise(span, "cli.parse: a short option is one character, got \"{s}\"", .{s});
-                if (s[0] == 'h' or s[0] == 'd') return ip.raise(span, "cli.parse: -{s} is already used for {s}", .{ s, if (s[0] == 'h') "--help" else "--debug" });
-                o.short = s[0];
+                if (s.len < 1 or s.len > 2) return ip.raise(span, "cli.parse: a short option is one or two characters, got \"{s}\"", .{s});
+                for (s) |ch| if (ch == '-' or ch == '=' or ch <= ' ' or ch >= 127) return ip.raise(span, "cli.parse: a short option is one or two plain characters (no dash, space or =), got \"{s}\"", .{s});
+                if (s.len == 1 and (s[0] == 'h' or s[0] == 'd')) return ip.raise(span, "cli.parse: -{s} is already used for {s}", .{ s, if (s[0] == 'h') "--help" else "--debug" });
+                o.short = s;
             } else if (std.mem.eql(u8, name, "default")) {
                 o.default = v;
             } else if (std.mem.eql(u8, name, "help")) {
@@ -487,6 +491,9 @@ fn options(ip: *Interp, spec: *value.Map, span: Span) Error![]Option {
             } else if (std.mem.eql(u8, name, "positional")) {
                 if (v != .bool_) return ip.raise(span, "cli.parse: `positional` must be a bool", .{});
                 o.positional = v.bool_;
+            } else if (std.mem.eql(u8, name, "named")) {
+                if (v != .bool_) return ip.raise(span, "cli.parse: `named` must be a bool", .{});
+                o.named = v.bool_;
             } else if (std.mem.eql(u8, name, "choices")) {
                 if (v != .array or v.array.items.items.len == 0) return ip.raise(span, "cli.parse: `choices` of `{s}` must be an array with at least one value", .{key});
                 o.choices = v.array.items.items;
@@ -509,10 +516,12 @@ fn options(ip: *Interp, spec: *value.Map, span: Span) Error![]Option {
             else => return ip.raise(span, "cli.parse: option `{s}` cannot have a {s} default", .{ key, o.default.typeName() }),
         };
         if (o.kind == .flag and o.default == .null_) o.default = .{ .bool_ = false };
+        if (o.named and (o.positional or o.short != null)) return ip.raise(span, "cli.parse: `{s}` is named (written name=value), so it cannot also be positional or have a short name", .{key});
+        if (o.kind == .flag and o.named) return ip.raise(span, "cli.parse: `{s}` is a switch, so it cannot be named", .{key});
         if (o.kind == .flag and o.positional) return ip.raise(span, "cli.parse: `{s}` is a switch, so it cannot be positional", .{key});
         if (o.kind == .flag and o.choices.len > 0) return ip.raise(span, "cli.parse: `{s}` is a switch, so it cannot have choices", .{key});
         if (o.positional and o.short != null) return ip.raise(span, "cli.parse: `{s}` is positional, so it has no short name", .{key});
-        o.label = if (o.positional) std.ascii.allocUpperString(mem.gpa, o.long) catch @panic("out of memory") else mem.print("--{s}", .{o.long});
+        o.label = if (o.positional) std.ascii.allocUpperString(mem.gpa, o.long) catch @panic("out of memory") else if (o.named) mem.print("{s}=", .{o.long}) else mem.print("--{s}", .{o.long});
         if (o.choices.len > 0 and o.default != .null_) {
             const defaults: []const Value = if (o.default == .array) o.default.array.items.items else &.{o.default};
             for (defaults) |d| {
@@ -525,13 +534,19 @@ fn options(ip: *Interp, spec: *value.Map, span: Span) Error![]Option {
             if (o.required and !other.required) return ip.raise(span, "cli.parse: required `{s}` cannot follow optional `{s}`", .{ key, other.key });
         };
         for (list.items) |other| {
-            if (o.short != null and other.short == o.short) return ip.raise(span, "cli.parse: -{c} is used twice", .{o.short.?});
+            if (o.short != null and other.short != null and std.mem.eql(u8, other.short.?, o.short.?)) return ip.raise(span, "cli.parse: -{s} is used twice", .{o.short.?});
             if (std.mem.eql(u8, other.long, o.long)) return ip.raise(span, "cli.parse: --{s} is used twice", .{o.long});
         }
         if (std.mem.eql(u8, o.long, "help") or std.mem.eql(u8, o.long, "debug")) return ip.raise(span, "cli.parse: --{s} is already provided", .{o.long});
         list.append(mem.gpa, o) catch @panic("out of memory");
     }
     return list.items;
+}
+
+/// Letters, digits, `-` and `_`: what a name written `name=` can be made of.
+fn isWordName(text: []const u8) bool {
+    for (text) |c| if (!std.ascii.isAlphanumeric(c) and c != '-' and c != '_') return false;
+    return true;
 }
 
 fn allowed(choices: []const Value, v: Value) bool {
@@ -563,9 +578,17 @@ fn notes(o: Option) []const u8 {
 fn usageText(opts: []const Option, name: []const u8, about: []const u8) []const u8 {
     var out: std.ArrayList(u8) = .empty;
     var has_positional = false;
-    for (opts) |o| has_positional = has_positional or o.positional;
+    var wide = false; // some short option has two characters: keep the columns aligned
+    for (opts) |o| {
+        has_positional = has_positional or o.positional;
+        if (o.short) |sh| wide = wide or sh.len == 2;
+    }
     out.print(mem.gpa, "Usage: {s} [options]", .{name}) catch {};
     for (opts) |o| {
+        if (o.named) {
+            if (o.required) out.print(mem.gpa, " {s}VALUE", .{o.label}) catch {} else out.print(mem.gpa, " [{s}VALUE]", .{o.label}) catch {};
+            continue;
+        }
         if (!o.positional) continue;
         const many: []const u8 = if (o.kind == .list) "..." else "";
         if (o.required) {
@@ -585,7 +608,11 @@ fn usageText(opts: []const Option, name: []const u8, about: []const u8) []const 
             words.append(mem.gpa, .{ .left = o.label, .right = notes(o) }) catch {};
             continue;
         }
-        const short = if (o.short) |s| mem.print("-{c}, ", .{s}) else "    ";
+        if (o.named) {
+            words.append(mem.gpa, .{ .left = mem.print("{s}VALUE", .{o.label}), .right = notes(o) }) catch {};
+            continue;
+        }
+        const short = if (o.short) |s| mem.print("-{s},{s}", .{ s, if (s.len == 1 and wide) "  " else " " }) else if (wide) "     " else "    ";
         const arg: []const u8 = switch (o.kind) {
             .flag => "",
             .int, .float => " NUMBER",
@@ -594,8 +621,8 @@ fn usageText(opts: []const Option, name: []const u8, about: []const u8) []const 
         };
         rows.append(mem.gpa, .{ .left = mem.print("{s}--{s}{s}", .{ short, o.long, arg }), .right = notes(o) }) catch {};
     }
-    rows.append(mem.gpa, .{ .left = "-h, --help", .right = "show this help and exit" }) catch {};
-    rows.append(mem.gpa, .{ .left = "-d, --debug", .right = "turn on debug output" }) catch {};
+    rows.append(mem.gpa, .{ .left = if (wide) "-h,  --help" else "-h, --help", .right = "show this help and exit" }) catch {};
+    rows.append(mem.gpa, .{ .left = if (wide) "-d,  --debug" else "-d, --debug", .right = "turn on debug output" }) catch {};
     var width: usize = 0;
     for (words.items) |r| width = @max(width, r.left.len);
     for (rows.items) |r| width = @max(width, r.left.len);
@@ -683,11 +710,29 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
     out.put("debug", .{ .bool_ = false });
     const rest = Value.newArray();
 
+    var any_named = false;
+    var any_positional = false;
+    for (opts) |o| {
+        any_named = any_named or o.named;
+        any_positional = any_positional or o.positional;
+    }
     var i: usize = 0;
     var only_args = false;
     while (i < argv.len) : (i += 1) {
         const a = try needStr(ip, argv[i], span, "an argument");
         if (only_args or a.len < 2 or a[0] != '-') {
+            if (!only_args) if (std.mem.indexOfScalar(u8, a, '=')) |eq| {
+                const o = for (opts) |*o| {
+                    if (o.named and std.mem.eql(u8, o.long, a[0..eq])) break o;
+                } else null;
+                if (o) |named| {
+                    try store(ip, out, named, a[eq + 1 ..], name);
+                    continue;
+                }
+                // A word that looks like name=value, when names were declared and
+                // plain words were not, is a mistyped name rather than an argument.
+                if (any_named and !any_positional and eq > 0 and isWordName(a[0..eq])) return usageError(ip, name, mem.print("unknown argument {s}", .{a[0 .. eq + 1]}));
+            };
             append(rest, str(a));
             continue;
         }
@@ -709,7 +754,7 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
                 continue;
             }
             const o = for (opts) |*o| {
-                if (!o.positional and std.mem.eql(u8, o.long, long)) break o;
+                if (!o.positional and !o.named and std.mem.eql(u8, o.long, long)) break o;
             } else return usageError(ip, name, mem.print("unknown option --{s}", .{long}));
             if (o.kind == .flag) {
                 const on = if (given) |g| blk: {
@@ -733,10 +778,38 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
         // `-5` is a number to the script unless -5 is one of its options.
         if (std.ascii.isDigit(a[1])) {
             const known = for (opts) |o| {
-                if (o.short == a[1]) break true;
+                if (o.short) |sh| if (sh[0] == a[1]) break true;
             } else false;
             if (!known) {
                 append(rest, str(a));
+                continue;
+            }
+        }
+        // A two-character short (`-if`) is the whole word, alone or as `-if=VALUE`;
+        // it wins over reading the same letters as two grouped switches.
+        if (a.len >= 3) {
+            const eq = std.mem.indexOfScalarPos(u8, a, 1, '=');
+            const word = a[1 .. eq orelse a.len];
+            const two = for (opts) |*o| {
+                if (o.short) |sh| if (sh.len == 2 and std.mem.eql(u8, sh, word)) break o;
+            } else null;
+            if (two) |o| {
+                const given: ?[]const u8 = if (eq) |k| a[k + 1 ..] else null;
+                if (o.kind == .flag) {
+                    const on = if (given) |g| blk: {
+                        if (std.mem.eql(u8, g, "true")) break :blk true;
+                        if (std.mem.eql(u8, g, "false")) break :blk false;
+                        return usageError(ip, name, mem.print("-{s} takes no value", .{word}));
+                    } else true;
+                    out.put(o.key, .{ .bool_ = on });
+                    o.given = true;
+                } else if (given) |g| {
+                    try store(ip, out, o, g, name);
+                } else {
+                    if (i + 1 >= argv.len) return usageError(ip, name, mem.print("-{s} needs a value", .{word}));
+                    i += 1;
+                    try store(ip, out, o, try needStr(ip, argv[i], span, "an argument"), name);
+                }
                 continue;
             }
         }
@@ -753,7 +826,7 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
                 continue;
             }
             const o = for (opts) |*o| {
-                if (o.short == c) break o;
+                if (o.short) |sh| if (sh.len == 1 and sh[0] == c) break o;
             } else return usageError(ip, name, mem.print("unknown option -{s}", .{a[k..][0..chars.charLen(a, k)]}));
             if (o.kind == .flag) {
                 out.put(o.key, .{ .bool_ = true });

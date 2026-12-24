@@ -179,6 +179,8 @@ check "config: and left alone" "x =" "$(cat "$tmp/cfg/dksh/config.toml")"
 cfg tui </dev/null >/dev/null 2>&1; check "config tui needs a terminal" "2" "$?"
 
 check "help is plain text through a pipe" "path.base (function)" "$("$d" -c 'help --text path.base' | head -1)"
+check "help --example prints only the code" "cd /" "$("$d" -c 'help --example cd' | head -1)"
+check "help --example with no name is a usage error" "2" "$("$d" -c 'try { help --example } catch (e) { print(e.status) }' 2>/dev/null)"
 check "help points to man for a program" "See its manual: man ls" "$("$d" -c 'help ls' | tail -1)"
 rm -rf "$tmp"
 exit $fail

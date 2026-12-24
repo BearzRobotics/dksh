@@ -744,8 +744,48 @@ fn drawStyledRow(out: *Out, x: usize, y: usize, w: usize, st: Styled, found: Fou
     if (used < w) for (0..w - used) |_| put(out, " ");
 }
 
+/// The byte of `s` whose character covers cell `cells` (counted from 0), or
+/// `s.len` when the text is shorter than that.
+fn cellsToByte(s: []const u8, cells: usize) usize {
+    var i: usize = 0;
+    var used: usize = 0;
+    while (i < s.len) {
+        const n = std.unicode.utf8ByteSequenceLength(s[i]) catch 1;
+        const end = @min(s.len, i + n);
+        const cp = std.unicode.utf8Decode(s[i..end]) catch 0xFFFD;
+        const w: usize = width.ofCodepoint(cp);
+        if (cells < used + w) break;
+        used += w;
+        i = end;
+    }
+    return i;
+}
+
+/// The byte after the character at `i`.
+fn charEnd(s: []const u8, i: usize) usize {
+    if (i >= s.len) return s.len;
+    return @min(s.len, i + (std.unicode.utf8ByteSequenceLength(s[i]) catch 1));
+}
+
+/// A selection made with the mouse on the cells of a text area, as `ui.text`
+/// is given it: the two corners are screen cells, in either order.
+const Selection = struct { x1: usize, y1: usize, x2: usize, y2: usize };
+
+fn selectionOf(o: Options) Error!?Selection {
+    const v = o.get("select") orelse return null;
+    if (v != .map) return o.ip.raise(o.span, "ui.text: `select` must be a map {{x1, y1, x2, y2}}", .{});
+    var c: [4]usize = undefined;
+    const keys = [_][]const u8{ "x1", "y1", "x2", "y2" };
+    for (keys, 0..) |k, i| {
+        const n = v.map.get(k) orelse return o.ip.raise(o.span, "ui.text: `select` needs x1, y1, x2 and y2", .{});
+        if (n != .int) return o.ip.raise(o.span, "ui.text: `select` needs whole numbers", .{});
+        c[i] = @intCast(std.math.clamp(n.int, 0, 100_000));
+    }
+    return .{ .x1 = c[0], .y1 = c[1], .x2 = c[2], .y2 = c[3] };
+}
+
 pub fn textView(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const o = try Options.of(ip, "ui.text", args[0], &(rect_keys ++ style_keys ++ .{ "text", "scroll", "wrap", "styled", "find", "line" }), span);
+    const o = try Options.of(ip, "ui.text", args[0], &(rect_keys ++ style_keys ++ .{ "text", "scroll", "wrap", "styled", "find", "line", "select" }), span);
     const r = try rectOf(o, null);
     const text = try o.text("text", "");
     const is_styled = try o.flag("styled", false);
@@ -775,6 +815,46 @@ pub fn textView(ip: *Interp, args: []const Value, span: Span) Error!Value {
             drawStyledRow(&out, r.x, r.y + row, r.w, st, found, if (i < pieces.len) pieces[i] else null, on);
         }
     }
+    // A selection: shown in reverse video, and its text (as written, with the
+    // line breaks of the original, not those of the wrapping) handed back.
+    var selected: []const u8 = "";
+    if (try selectionOf(o)) |sel| selection: {
+        if (r.w == 0 or r.h == 0 or pieces.len == 0) break :selection;
+        // The corners in reading order, as cells of the area.
+        const Corner = struct { row: usize, col: usize };
+        var a = Corner{ .row = sel.y1 -| r.y, .col = @min(sel.x1 -| r.x, r.w - 1) };
+        var b = Corner{ .row = sel.y2 -| r.y, .col = @min(sel.x2 -| r.x, r.w - 1) };
+        if (sel.y1 < r.y) a.col = 0;
+        if (sel.y2 < r.y) b.col = 0;
+        if (a.row > b.row or (a.row == b.row and a.col > b.col)) std.mem.swap(Corner, &a, &b);
+        const last_row = @min(b.row, r.h - 1);
+        const base = scroll;
+        var first_byte: ?usize = null;
+        var last_byte: usize = 0;
+        var row = a.row;
+        while (row <= last_row and base + row < pieces.len) : (row += 1) {
+            const p = pieces[base + row];
+            const piece = st.plain[p.start..p.end];
+            const from = if (row == a.row) a.col else 0;
+            const to = if (row == b.row) b.col + 1 else r.w;
+            // What is highlighted: the cells from `from` to `to` of the shown line.
+            const shown = withIndent(piece, p.indent);
+            const h0 = cellsToByte(shown, from);
+            const h1 = if (to >= r.w) shown.len else @max(h0, charEnd(shown, cellsToByte(shown, to -| 1)));
+            if (h1 > h0) {
+                at(&out, r.x + from, r.y + row);
+                put(&out, terminfo.reverse());
+                put(&out, shown[h0..h1]);
+                put(&out, "\x1b[0m");
+            }
+            // What is copied: the same cells, as bytes of the original text.
+            const b0 = p.start + cellsToByte(piece, from -| p.indent);
+            const b1 = if (to >= r.w) p.end else p.start + @max(cellsToByte(piece, from -| p.indent), charEnd(piece, cellsToByte(piece, (to -| 1) -| p.indent)));
+            if (first_byte == null) first_byte = if (from < p.indent and row != a.row) p.start else b0;
+            last_byte = @max(b1, first_byte.?);
+        }
+        if (first_byte) |f| selected = st.plain[f..@min(last_byte, st.plain.len)];
+    }
     emit(&out);
     // The lines where a match starts.
     const hits = Value.newArray();
@@ -791,6 +871,7 @@ pub fn textView(ip: *Interp, args: []const Value, span: Span) Error!Value {
     m.put("line", int(if (scroll < pieces.len) pieces[scroll].line else 0));
     m.put("hits", .{ .array = hits });
     m.put("matches", int(found.starts.len));
+    if (o.get("select") != null) m.put("selection", str(selected));
     return .{ .map = m };
 }
 

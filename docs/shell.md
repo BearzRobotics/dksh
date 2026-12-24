@@ -1360,6 +1360,7 @@ help                        # browse everything
 help len                    # one entry, with an example and its output
 help search symlink         # every entry that mentions a word
 help --text len             # plain text instead of the full screen
+help --example len          # only the example code, to copy or redirect
 help --json                 # one JSON entry per line, for programs
 ```
 
@@ -1407,7 +1408,7 @@ text (only the categories that hold a match are shown). Backspace, Ctrl-W and
 Ctrl-U take it back; Esc clears it, and leaves when it is empty. Up and Down
 (or Ctrl-N and Ctrl-P) choose, and with the box empty `]` and `[` go to the next
 and the previous category. Enter or Right reads the page, and a click on the box
-puts you back in it. In a page, the keys are those of `less`:
+puts you back in it. A drag over the page copies what it covers (below). In a page, the keys are those of `less`:
 
 | Key | What it does |
 |---|---|
@@ -1418,12 +1419,31 @@ puts you back in it. In a page, the keys are those of `less`:
 | `/` TEXT Enter | search forward; `?` searches backward |
 | `n` / `N` | the next / the previous match, in the direction of the search |
 | Tab, Left | back to the list |
+| `c` | the copy view: only the page, with no mouse capture, to select and copy with the terminal |
 | `q`, Esc | quit |
 
 In a search line every character is text, including `q`, `n`, `j`, space and
 `/`; Enter runs the search, and Esc, Ctrl-G or Ctrl-C cancel it and stay on the
 page. A lone Esc is told from the start of a key sequence (arrows, Page Up) by
 a 50 ms wait.
+
+**Copying text.** The full screen uses the mouse (the wheel scrolls, a click picks
+a topic), so the terminal passes your drag to dksh instead of selecting text.
+**Drag over the page with the left button** to select text: it is shown in
+reverse video, and when you let go it is copied to the clipboard with the escape
+sequence OSC 52 (most terminals take it; tmux needs `set-clipboard on`; one that
+does not just ignores it). The status line says "Copied N characters". Only the
+page is selected, never the topic list, the frames or the status line, and the
+line breaks are those of the original text, not those of the wrapping. A click
+without a drag, a key or the wheel clears the selection. Since the terminal
+passes the mouse to dksh, the terminal's own selection needs Shift+drag (Alt or
+Option in some), and that one selects whole screen lines, the topic list
+included. If your terminal ignores OSC 52, press `c` in a page for the **copy
+view**: only the page, the full width of the window, with the mouse left to the
+terminal, so a plain drag copies just the page. `c`, `q` or Esc go back. To get the example alone, run
+`help --example NAME`: it prints only the code, with no heading or colors, so
+`help --example cli.parse > try.dksh` gives you a file to edit. `help --text NAME`
+prints the whole page as plain text.
 
 The status line shows which lines are on screen and how far down the page they
 are (`END` at the bottom). The text of a search is a regular expression, as in

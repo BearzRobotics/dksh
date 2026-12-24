@@ -1,0 +1,8 @@
+dd: input= is required
+Try 'dd --help' for more information.
+dd: bs= needs a whole number, got 'big'
+Try 'dd --help' for more information.
+dd: unknown argument inpt=
+Try 'dd --help' for more information.
+dd: unknown option --of
+Try 'dd --help' for more information.

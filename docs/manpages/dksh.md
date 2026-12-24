@@ -379,7 +379,7 @@ ulimit [-HS] [-a] [-cdflmnstuv] [n|unlimited]
 
   The *soft* limit (`-S`) is the one enforced; the *hard* limit (`-H`) is its ceiling. With neither `-H` nor `-S`, both are set, and showing gives the soft one. Only root (the administrator) can raise a hard limit, and asking for more than is allowed is an error.
 
-help [--text] [--no-color | --json] [name... | category | categories | search word...]
+help [--text] [--no-color | --json | --example] [name... | category | categories | search word...]
 : Show the documentation of builtins, functions, methods and language topics:
 
       help                     # browse everything
@@ -393,7 +393,7 @@ help [--text] [--no-color | --json] [name... | category | categories | search wo
 
   With `--text`, at the text level (`TERM=dumb`, `DKSH_TERM_LEVEL=text`) and when output is not a terminal, `help` prints plain text, in color only on a terminal, through `less -R` when it is long and `less` is installed. `NO_COLOR`, `TERM=dumb` and `--no-color` turn colors off.
 
-  `help CATEGORY` ignores case, a dash stands for a space, and a unique start of three letters is enough; an entry of the same name wins. `help --json` prints every entry as JSON lines, each with its category. `help myFunction` shows the comment written above a function of yours.
+  `help CATEGORY` ignores case, a dash stands for a space, and a unique start of three letters is enough; an entry of the same name wins. `help --json` prints every entry as JSON lines, each with its category. `help --example name` prints only the example code of each entry named, in plain text with no heading, colors or pager, so it can be copied or redirected to a file (`help --example cli.parse > try.dksh`); it exits 1 for a name with no entry or no example. `help myFunction` shows the comment written above a function of yours. In the full screen the terminal sends the mouse to dksh (the wheel scrolls, a click picks a topic), so a plain drag does not select text: press `c` in a page for a copy view with only the page and no mouse capture, or hold Shift (some terminals use Alt or Option) while you drag, or use `help --text` or `help --example`.
 
 # COMING FROM FISH
 

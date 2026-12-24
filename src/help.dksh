@@ -128,6 +128,14 @@ fn browse(topics, start) {
 	var notice = ""
 	var anchor = null
 	var redraw = false
+	# The copy view: only the page, the full width, with the mouse left to the
+	# terminal, so that a plain drag selects the page text and nothing else.
+	var plain = false
+	# A selection made with the mouse on the page: the corners in screen cells.
+	# It is copied to the clipboard (OSC 52) when the button is let go.
+	var sel = null
+	var dragging = false
+	var copyNow = false
 	var page = {scroll: 0, lines: 0, rows: 0, line: 0, hits: [], matches: 0}
 	# where the list and the page are, for the mouse
 	var listRect = null
@@ -138,6 +146,19 @@ fn browse(topics, start) {
 	# The screen: the frames when `full`, then the list, the page, the status.
 	fn draw(full) {
 		var size = term.size()
+		if (plain) {
+			if (full || redraw) {
+				term.clear()
+				redraw = false
+			}
+			var shownPage = len(shown) > 0 ? shown[at].styled : ""
+			page = ui.text({x: 0, y: 0, width: size.columns, height: size.rows - 1, text: shownPage, styled: true,
+				find: pattern, scroll: textTop})
+			textTop = page.scroll
+			ui.status(notice != "" ? notice : "Copy view: drag to select, then copy.   j/k space/b scroll   c, q or Esc go back")
+			notice = ""
+			return null
+		}
 		var side = math.max(16, math.min(30, math.floor(size.columns / 3)))
 		var height = size.rows - 2
 		if (full || redraw) {
@@ -161,6 +182,7 @@ fn browse(topics, start) {
 		var body = len(shown) > 0 ? shown[at].styled : "Nothing matches. Backspace widens the search."
 		var settings = {x: side + 2, y: 2, width: size.columns - side - 4, height: height - 2,
 			text: body, styled: true, find: pattern, scroll: textTop}
+		if (sel != null) { settings.select = sel }
 		# After a resize the lines wrap differently: keep the same text on top.
 		if (anchor != null) {
 			settings.line = anchor
@@ -168,6 +190,14 @@ fn browse(topics, start) {
 		}
 		page = ui.text(settings)
 		textTop = page.scroll
+		if (copyNow) {
+			copyNow = false
+			var picked = page.selection
+			if (picked != null && picked != "") {
+				print("\u{1b}]52;c;${base64.encode(picked)}\u{7}")
+				notice = "Copied ${len(picked)} characters"
+			}
+		}
 
 		if (jump != null) {
 			var how = jump
@@ -188,7 +218,7 @@ fn browse(topics, start) {
 
 		var hint = "Type to search   Up/Down choose   Enter read   Esc clear/quit"
 		if (inText) {
-			hint = "${position(page, textTop)}j/k line  space/b page  / ? search  n/N next  q/Esc quit"
+			hint = "${position(page, textTop)}j/k space/b  / ? search  n/N  drag copies  c plain  q/Esc quit"
 		}
 		if (inText && pattern != "" && page.matches > 0 && notice == "") {
 			hint = "/${pattern}: ${page.matches} matches   ${hint}"
@@ -208,6 +238,19 @@ fn browse(topics, start) {
 	}
 
 	fn key(key) {
+		sel = null
+		if (plain && (key == "c" || key == "q" || key == "escape")) {
+			plain = false
+			term.mouse(true)
+			redraw = true
+			return null
+		}
+		if (inText && !plain && key == "c") {
+			plain = true
+			term.mouse(false)
+			redraw = true
+			return null
+		}
 		if (inText && (key == "q" || key == "escape")) { return "quit" }
 		if (!inText) {
 			# The box has the focus: what is typed goes into it.
@@ -293,6 +336,22 @@ fn browse(topics, start) {
 	# The mouse: the wheel scrolls the pane it is over; a click on a topic or
 	# a heading shows it (a double click reads it), a click on the page reads.
 	fn mouse(event) {
+		if (event.action == "drag" && dragging) {
+			sel.x2 = event.x
+			sel.y2 = event.y
+			return null
+		}
+		if (event.action == "release" && dragging) {
+			dragging = false
+			if (sel.x1 == sel.x2 && sel.y1 == sel.y2) {
+				sel = null
+			} else {
+				copyNow = true
+			}
+			return null
+		}
+		sel = null
+		dragging = false
 		if (event.action == "wheel-up" || event.action == "wheel-down") {
 			var way = event.action == "wheel-up" ? -3 : 3
 			if (ui.hit(listRect, event.x, event.y) || (!inText && !ui.hit(pageRect, event.x, event.y))) {
@@ -318,6 +377,8 @@ fn browse(topics, start) {
 			inText = count == 2
 		} else if (ui.hit(pageRect, event.x, event.y)) {
 			inText = true
+			sel = {x1: event.x, y1: event.y, x2: event.x, y2: event.y}
+			dragging = true
 		}
 		return null
 	}

@@ -1,4 +1,4 @@
-.TH DKSH 1 "2026-12-24" "dksh 0.16.0-alpha.8" "User Commands"
+.TH DKSH 1 "2026-12-24" "dksh 0.16.0-alpha.9" "User Commands"
 .SH NAME
 dksh \- a Unix shell with a C\-style scripting language
 .SH SYNOPSIS
@@ -1143,7 +1143,7 @@ Show or set \fIresource limits\fR, the most a process may use of something. \-a 
 .IP
 The \fIsoft\fR limit (\-S) is the one enforced; the \fIhard\fR limit (\-H) is its ceiling. With neither \-H nor \-S, both are set, and showing gives the soft one. Only root (the administrator) can raise a hard limit, and asking for more than is allowed is an error.
 .TP
-\fBhelp [\-\-text] [\-\-no\-color | \-\-json] [name... | category | categories | search word...]\fR
+\fBhelp [\-\-text] [\-\-no\-color | \-\-json | \-\-example] [name... | category | categories | search word...]\fR
 Show the documentation of builtins, functions, methods and language topics:
 .sp
 .RS
@@ -1163,7 +1163,7 @@ On a terminal that can place the cursor (the graphics and screen levels), help a
 .IP
 With \-\-text, at the text level (TERM=dumb, DKSH_TERM_LEVEL=text) and when output is not a terminal, help prints plain text, in color only on a terminal, through less \-R when it is long and less is installed. NO_COLOR, TERM=dumb and \-\-no\-color turn colors off.
 .IP
-help CATEGORY ignores case, a dash stands for a space, and a unique start of three letters is enough; an entry of the same name wins. help \-\-json prints every entry as JSON lines, each with its category. help myFunction shows the comment written above a function of yours.
+help CATEGORY ignores case, a dash stands for a space, and a unique start of three letters is enough; an entry of the same name wins. help \-\-json prints every entry as JSON lines, each with its category. help \-\-example name prints only the example code of each entry named, in plain text with no heading, colors or pager, so it can be copied or redirected to a file (help \-\-example cli\&.parse > try\&.dksh); it exits 1 for a name with no entry or no example. help myFunction shows the comment written above a function of yours. In the full screen the terminal sends the mouse to dksh (the wheel scrolls, a click picks a topic), so a plain drag does not select text: press c in a page for a copy view with only the page and no mouse capture, or hold Shift (some terminals use Alt or Option) while you drag, or use help \-\-text or help \-\-example.
 .SH TESTING
 test "name" { ... } at the top level of a file runs only under \fBdksh \-\-test\fR. assert(cond, message) raises an error when cond is false, anywhere. test followed by anything else is the program test(1).
 .SH ERRORS

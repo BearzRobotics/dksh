@@ -799,6 +799,38 @@ def has_color(pen):
     return any(isinstance(x, tuple) for x in pen)
 
 
+# A drag with the mouse over the page copies what it covers, and only that (OSC 52).
+t = start("help sys.hostName")
+ok_ = t.expect("Example:")
+t.settle()
+rows_ = t.screen.text().split("\n")
+where = [(i, r.find("Example:")) for i, r in enumerate(rows_) if r.find("Example:") > 20]
+if ok_ and where:
+    row, col = where[0]
+    t.send("\x1b[<0;%d;%dM" % (col + 1, row + 1))
+    t.send("\x1b[<32;%d;%dM" % (col + 7, row + 1))
+    t.send("\x1b[<0;%d;%dm" % (col + 7, row + 1))
+    t.settle()
+check("help copies what a mouse drag covers on the page", ok_ and bool(where) and b"\x1b]52;c;RXhhbXBsZQ==\x07" in t.raw, t.raw[-400:])
+t.send("q")
+t.wait()
+t.close()
+
+# The copy view: only the page, no panels, so a plain drag copies just the page.
+t = start("help sys.hostName")
+ok_ = t.expect("c plain  q")
+t.send("c")
+ok_ = ok_ and t.expect("Copy view")
+t.settle()
+rows_ = t.screen.text().split("\n")
+check("help copy view shows the page without the topic list", ok_ and "Topics" not in t.screen.text()
+      and any(r.startswith("sys.hostName") for r in rows_), state(t))
+t.send("c")
+check("help copy view goes back to the panels", t.expect("Topics"), state(t))
+t.send("q")
+t.wait()
+t.close()
+
 t = start("help sys.hostName")
 ok_ = t.expect("Example:")
 t.settle()
@@ -838,7 +870,7 @@ p = piped("help --text sys.hostName\nhelp sys.hostName", NO_COLOR="")
 check("help into a pipe has no escape sequences", p.returncode == 0 and b"\x1b" not in p.stdout and b"var name" in p.stdout, p.stdout[:300])
 
 t = start("help term")
-check("a long page shows where it is", t.expect("%") and t.expect("j/k line") and len(pane(t)) == 20, state(t))
+check("a long page shows where it is", t.expect("%") and t.expect("j/k space/b") and len(pane(t)) == 20, state(t))
 first = pane(t)
 t.send("j")
 t.settle()

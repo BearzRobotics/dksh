@@ -1,0 +1,6 @@
+tool: -if needs a value
+Try 'tool --help' for more information.
+tool: -ff takes no value
+Try 'tool --help' for more information.
+tool: unknown option -f
+Try 'tool --help' for more information.

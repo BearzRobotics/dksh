@@ -185,7 +185,7 @@ the one already open. With no input to read at the text level they give
 
 ### Settings of the widgets
 
-**`ui.text(settings)`** shows text that can scroll.
+**`ui.text(settings)`** shows text that can scroll. With `select` it also returns `selection`: the selected text as it was written, with the line breaks of your text and not those of the wrapping (indentation added to a wrapped line is not part of it). A script copies it with OSC 52 (`print("\u{1b}]52;c;${base64.encode(selection)}\u{7}")`); a terminal that does not support that ignores it.
 
 | Setting | Meaning |
 |---|---|
@@ -195,12 +195,13 @@ the one already open. With no input to read at the text level they give
 | `styled` | keep the color codes in the text |
 | `find` | mark matches in reverse video: a regular expression, else plain text; capitals make it case-sensitive |
 | `line` | show this line of your text (from 0); it stays there when the width changes |
+| `select` | a selection made with the mouse, `{x1, y1, x2, y2}`: two screen cells (the corners, in either order, both included). The text between them is shown in reverse video and is handed back as `selection` |
 | `x`, `y`, `width`, `height` | where it goes |
 | `fg`, `bg`, `bold`, `dim`, `underline`, `reverse` | colors and styles |
 
 It gives back a map: `scroll` (kept in range), `lines` (after wrapping), `rows`
 (the height of the area), `line` (the top line of your text), `hits` (the lines
-where a match starts) and `matches`. At the text level all the text is written,
+where a match starts), `matches` and, with `select`, `selection`. At the text level all the text is written,
 without colors.
 
 **`ui.list(settings)`** shows items with one of them marked. The settings are

@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-terminal.md. Do not edit.
-.TH DKSH\-TERMINAL 7 "" "dksh 0.16.0-alpha.8" "dksh terminal toolkit"
+.TH DKSH\-TERMINAL 7 "" "dksh 0.16.0-alpha.9" "dksh terminal toolkit"
 .ad l
 .SH "NAME"
 .PP
@@ -425,7 +425,7 @@ T}
 .TE
 .SS "Settings of the widgets"
 .PP
-\fB\fBui.text(settings)\fR\fR shows text that can scroll.
+\fB\fBui.text(settings)\fR\fR shows text that can scroll. With \fBselect\fR it also returns \fBselection\fR: the selected text as it was written, with the line breaks of your text and not those of the wrapping (indentation added to a wrapped line is not part of it). A script copies it with OSC 52 (\fBprint("\eu{1b}]52;c;${base64.encode(selection)}\eu{7}")\fR); a terminal that does not support that ignores it.
 .PP
 .TS
 allbox;
@@ -481,6 +481,13 @@ show this line of your text (from 0); it stays there when the width changes
 T}
 T{
 .ad l
+\fBselect\fR
+T}	T{
+.ad l
+a selection made with the mouse, \fB{x1, y1, x2, y2}\fR: two screen cells (the corners, in either order, both included). The text between them is shown in reverse video and is handed back as \fBselection\fR
+T}
+T{
+.ad l
 \fBx\fR, \fBy\fR, \fBwidth\fR, \fBheight\fR
 T}	T{
 .ad l
@@ -497,7 +504,7 @@ T}
 .PP
 It gives back a map: \fBscroll\fR (kept in range), \fBlines\fR (after wrapping), \fBrows\fR
 (the height of the area), \fBline\fR (the top line of your text), \fBhits\fR (the lines
-where a match starts) and \fBmatches\fR. At the text level all the text is written,
+where a match starts), \fBmatches\fR and, with \fBselect\fR, \fBselection\fR. At the text level all the text is written,
 without colors.
 .PP
 \fB\fBui.list(settings)\fR\fR shows items with one of them marked. The settings are
