@@ -229,7 +229,7 @@ chapter's entry on reading input.
 ## Read a line of input
 
 `input(prompt)` prints the prompt, waits for a line and gives it back as text,
-without the newline. It is Python's `input()`.
+without the line ending (LF, or CR LF from Windows). It is Python's `input()`.
 
 File `ask.dksh`:
 
@@ -349,7 +349,9 @@ movement with no button down. See the ui toolkit (**dksh-terminal**(7)) and
 
 `file.lines(path)` gives the lines of a file as a list. `file.lines()` with no
 path reads standard input. `file.read(path)` gives the whole file as one string,
-and `readStdin()` all of standard input.
+and `readStdin()` all of standard input. The lines come without their ends: a
+Windows end, CR LF, is taken off whole, so writing the lines back with `"\n"`
+changes such a file to Unix line ends.
 
 File `lines.dksh`:
 
@@ -514,7 +516,8 @@ Output:
 `file.list` gives sorted names (hidden ones too), never `.` or `..`.
 `file.copy` and `file.move` replace a file already at the new name, so check
 with `exists` first when that would hurt. Nothing here ever walks into a
-directory: that is what stops a typo from deleting a tree.
+directory: that is what stops a typo from deleting a tree. `file.copy` will not
+write through a link that points at nothing.
 
 ## Run a command and use its output
 
@@ -1797,7 +1800,8 @@ Output:
     connections = 100
 
 `toml.save` and `yaml.save` change only what you changed. The comments stay,
-which is what you want in a file people also edit by hand. If a
+which is what you want in a file people also edit by hand; `ini.save` and
+`envfile.save` do the same for their files. If a
 change cannot be made without losing something, the file is left alone and you
 get an error.
 

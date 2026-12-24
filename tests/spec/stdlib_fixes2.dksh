@@ -1,0 +1,120 @@
+# Regression tests: BOM, saves that keep comments, NaN, names in errors,
+# CR LF, regex counts, a dangling link.
+var d = file.tempDir()
+var bom = "\u{feff}"
+fn t(f) {
+    try {
+        print("${f()}\n")
+    } catch (e) {
+        print("error: ${text.replace(e.message, d, "D")}\n")
+    }
+}
+fn show(path) {
+    print(json.stringify(file.read(path)), "\n")
+}
+
+# A byte order mark is not data.
+print(ini.parse("${bom}[a]\nx=1\n").a.x, envfile.parse("${bom}A=2\n").A, json.parse("${bom}[3]")[0], "\n")
+file.write("$d/b.ini", "${bom}x=1\n")
+print(ini.load("$d/b.ini").x, "\n")
+ini.save("$d/b.ini", {x: "2"})
+show("$d/b.ini")
+
+# toml.save keeps the comment at the top of the file.
+file.write("$d/a.toml", "# the header\n\n# about one\none = 1\ntwo = 2\n")
+var c = toml.load("$d/a.toml")
+toml.save("$d/a.toml", {two: c.two})
+show("$d/a.toml")
+file.write("$d/b.toml", "# the header\n\none = 1\n\n# server\n[server]\nport = 80\n")
+toml.save("$d/b.toml", {server: {port: 80}})
+show("$d/b.toml")
+file.write("$d/c.toml", "# the header\n\none = 1\n")
+toml.save("$d/c.toml", {new: 2})
+show("$d/c.toml")
+toml.save("$d/c.toml", {})
+show("$d/c.toml")
+file.write("$d/e.toml", "# the header\n\n[a]\nx = 1\n\n[b]\ny = 2\n")
+toml.save("$d/e.toml", {b: {y: 2}})
+show("$d/e.toml")
+file.write("$d/f.toml", "# about one\none = 1\ntwo = 2\n")
+toml.save("$d/f.toml", {two: 2})
+show("$d/f.toml")
+
+# envfile.save keeps comments, order, export and quotes.
+file.write("$d/a.env", "# head\n\nexport A=1   # one\nB=\"two words\"\n# gone follows\nC=3\nD='x'\nA2=old\nA2=new\n")
+envfile.save("$d/a.env", envfile.load("$d/a.env"))
+show("$d/a.env")
+var e = envfile.load("$d/a.env")
+e.A = "9 9"
+e.B = "b"
+e.D = "y"
+e.A2 = "last"
+e.E = "added"
+list.remove(e, "C")
+envfile.save("$d/a.env", e)
+show("$d/a.env")
+file.write("$d/w.env", "# c\r\nA=1\r\n")
+envfile.save("$d/w.env", {A: "2", B: "3"})
+show("$d/w.env")
+file.write("$d/bad.env", "not a line\n")
+t(() => envfile.save("$d/bad.env", {A: "1"}))
+show("$d/bad.env")
+
+# ini.save keeps comments and order.
+file.write("$d/a.ini", "; head\n\n# about s\n[s]\n  k : v\nrun=a\n; between\nrun=b\n\n[t]\nz = 1\n\n# about u\n[u]\nempty =\n")
+ini.save("$d/a.ini", ini.load("$d/a.ini"))
+show("$d/a.ini")
+ini.save("$d/a.ini", ini.load("$d/a.ini", {duplicates: "list"}))
+show("$d/a.ini")
+ini.save("$d/a.ini", {top: "1", s: {k: "w", run: ["a", "c", "d"], n: " pad "}, u: {empty: "full"}, v: {q: "2"}})
+show("$d/a.ini")
+ini.save("$d/a.ini", {top: "1", s: {run: "z"}, u: {}})
+show("$d/a.ini")
+file.write("$d/e.ini", "[s]\nrun=a\nrun=b")
+ini.save("$d/e.ini", {s: {run: "c"}, x: "1"})
+show("$d/e.ini")
+file.write("$d/w.ini", "a=1\r\n[s]\r\nb=2")
+ini.save("$d/w.ini", {a: "1", s: {b: "2", c: "3"}})
+show("$d/w.ini")
+file.write("$d/bad.ini", "nonsense\n")
+t(() => ini.save("$d/bad.ini", {a: "1"}))
+
+# file.copy does not write through a dangling link.
+file.write("$d/src", "data")
+ln -s $d/nowhere $d/link
+t(() => file.copy("$d/src", "$d/link"))
+print(exists("$d/nowhere"), "\n")
+
+# NaN is the answer wherever it is.
+var nan = float("nan")
+t(() => [math.min(nan, 1, 2), math.min(1, nan, 2), math.max([1, 2, nan]), math.max(nan, 1)])
+t(() => [math.clamp(nan, 0, 1), math.clamp(5, nan, 9), math.sign(nan), math.sign(-2), math.clamp(5, 0, 3)])
+
+# An error names the function that was called.
+t(() => list.sum(1))
+t(() => list.sum(["a"]))
+t(() => list.sort(1))
+t(() => list.reverse(1))
+t(() => list.chunk(1, 2))
+t(() => list.chunk([1], 0))
+t(() => text.lines(1))
+
+# CR LF ends a line as LF does.
+file.write("$d/crlf", "a\r\nb\r\n\r\nc\r")
+print(json.stringify(text.lines(file.read("$d/crlf"))), "\n")
+print(json.stringify(file.lines("$d/crlf")), "\n")
+print(json.stringify(file.read("$d/crlf") |> lines), "\n")
+var crlf = "$d/crlf"
+cat $crlf |> lines |> each(x => print(json.stringify(x), "\n"))
+const me = sys.exe()
+printf 'in\r\n' | command ${me} -c 'print(json.stringify(input()), "\n")'
+
+# Regex counts: omitted is all, 0 is none.
+var r = regex("o")
+print(r.replace("foo", "0"), r.replace("foo", "0", 0), r.replace("foo", "0", 1), "\n")
+t(() => r.replace("foo", "0", -1))
+t(() => r.split("foo", 0))
+t(() => r.split("foo", -1))
+t(() => [r.split("foo"), r.split("foo", 1), r.split("foo", 2)])
+file.remove("$d/link")
+rm -r $d

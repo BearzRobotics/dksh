@@ -1484,12 +1484,15 @@ need the whole text. `jsonl` is read line by line as well.
 
 - A UTF-8 byte order mark at the start of the text (many Windows tools write
   one) is no part of the data: `from("json")`, `"jsonl"`, `"csv"`, `"tsv"`,
-  `"zsv"`, `"toml"`, `"yaml"`, `"xml"` and `"ziggy"` skip it.
-- Lines keep a carriage return. Text from Windows, `a\r\nb\r\n`, is the lines
-  `"a\r"` and `"b\r"`, because only the line feed ends a line, as in every
-  Unix tool. Take the `\r` off with `text.trimEnd(line, "\r")`, or convert the
-  whole text first with `text.dos2unix(s)` (it changes CR LF to LF, and leaves
-  a CR that is alone). The CSV and JSON readers accept both line ends.
+  `"zsv"`, `"toml"`, `"yaml"`, `"xml"` and `"ziggy"` skip it, and so do the
+  `parse` and `load` of `json`, `ini` and `envfile`.
+- A line ends at LF or at CR LF (Windows), and neither is part of it. This holds
+  for the `lines` stage, `text.lines`, `file.lines` and `input()`; a carriage
+  return at the end of the last line goes too. So a script that reads a Windows
+  file line by line and joins the lines again writes plain LF line ends: use
+  `text.unix2dos` to get CR LF back. A command's output piped straight into
+  another stage, without `lines`, keeps the carriage return. The CSV and JSON
+  readers accept both line ends.
 - No input is no items for `from("csv")`, `"tsv"`, `"zsv"` and `"jsonl"`, and
   the empty document for the formats that always give one value: `from("toml")`
   of nothing is `{}` (a TOML file is a table, and an empty file is an empty
@@ -2657,8 +2660,8 @@ Use single quotes for patterns, so backslashes need no doubling.
 | `re.test(s)` | `bool` |
 | `re.match(s)` | `null`, or a map: `0` is the whole match, `1`... the groups, named groups by name, plus `start` and `end` (in characters) |
 | `re.matchAll(s)` | array of match maps |
-| `re.replace(s, replacement, count = 0)` | string; `$1`, `${name}`, `$$` in the replacement refer to groups; a function receives the match map; `count = 0` replaces all |
-| `re.split(s, limit = 0)` | array of strings |
+| `re.replace(s, replacement, count = null)` | string; `$1`, `${name}`, `$$` in the replacement refer to groups; a function receives the match map; without `count` every match is replaced, `count = 0` replaces none, a negative count is an error |
+| `re.split(s, limit = null)` | array of strings; `limit` is the most pieces, 1 or more, the last holding the rest |
 
 ```dksh
 var found = regex('(\d+)-(\d+)').match("range 10-20 ok")
@@ -3063,7 +3066,7 @@ Mistakes and what you see:
 | `file.readAt(p, offset, length)` | a piece of a file or device from a byte offset (at most 1 GiB; fewer at the end); a negative offset or length, a length over 1 GiB or an unreadable file is an error |
 | `file.write(p, s)`, `file.append(p, s)` | write or append |
 | `file.mkdir(p)` | the directory and its missing parents (`mkdir -p`); nothing happens when it is there |
-| `file.copy(src, dst)`, `file.move(src, dst)` | copy a file, or rename (a file at `dst` is replaced); `dst` may be a directory; a file crossing file systems is copied and removed, a directory cannot cross; never a directory tree (`cp -r` is the program) |
+| `file.copy(src, dst)`, `file.move(src, dst)` | copy a file, or rename (a file at `dst` is replaced); `dst` may be a directory; `file.copy` refuses a `dst` that is a link to nothing; a file crossing file systems is copied and removed, a directory cannot cross; never a directory tree (`cp -r` is the program) |
 | `file.remove(p)` | a file, a link (not its target) or an empty directory; never what a directory holds (`rm -r` is the program) |
 | `file.list(dir)` | sorted names in a directory, without `.` and `..`, hidden ones included |
 | `file.lock(p, fn, {timeout, shared})` | run `fn` while holding a lock on `p`, so scripts take turns; see "Taking turns" |
@@ -3228,7 +3231,7 @@ try {
 | `sys.uid()`, `sys.isRoot()` | the user id of the process; whether it is 0 (root, or a program started with `sudo`) |
 | `sys.scriptDir()` | absolute directory of the file the call is written in; `null` at the prompt and in `-c` |
 | `sys.os()` | map with `id`, `name`, `like` (array), `version`, `versionId`, `pretty` and `codename`, from `/etc/os-release`; a field the file lacks is `null` |
-| `sys.platform()` | map with `os` (`"linux"`, `"freebsd"`, `"netbsd"`, `"openbsd"`), `arch`, `abi` and `libc` (`true` when this dksh uses the system C library): what this dksh was built for, fixed at build time |
+| `sys.platform()` | map with `os` (`"linux"`, `"freebsd"`, `"netbsd"`, `"openbsd"`, `"macos"`), `arch` (tested: `"x86_64"`, `"aarch64"`), `abi` (`"none"`, `"gnu"`, `"musl"`) and `libc` (`true` when this dksh uses the system C library): what this dksh was built for, fixed at build time |
 | `sys.exe()` | the absolute path of the running dksh, to run the shell that runs the script (`$me script.dksh` after `var me = sys.exe()`) |
 | `sys.which(name)` | the full path of a program on `PATH`, or `null` |
 | `sys.version()` | the version of dksh as `{major, minor, patch, pre, text}`; `pre` is `null` for a release |
@@ -3259,6 +3262,11 @@ the answer then comes from the system's own name and release.
 `sys.platform()` is the other question: not what is installed, but what the dksh
 running the script was built for (`sys.platform().os == "freebsd"`). It never
 reads a file, so it answers the same on a machine without `/etc/os-release`.
+The tested builds are Linux on `x86_64` and `aarch64` (no libc with `abi`
+`"none"`, glibc `"gnu"`, musl `"musl"`), FreeBSD, NetBSD and OpenBSD on
+`x86_64`, and macOS on both (`abi` `"none"`, `libc` `true`). A build for another
+processor reports Zig's name for it (`"arm"`, `"riscv64"`, ...) and its abi
+(such as `"gnueabihf"`).
 Switch on `id`, the short lower case name, and use `like` for a system based on
 another (`id` is `"linuxmint"`, `like` is `["ubuntu", "debian"]`); show `name` or
 `pretty` to people.
@@ -3508,7 +3516,7 @@ names and other people's text are safe to draw. `print` does not filter them.
 
 | Function | Description |
 |---|---|
-| `math.min(a, b, ...)`, `math.max(...)` | smallest or largest of the arguments, or of one array |
+| `math.min(a, b, ...)`, `math.max(...)` | smallest or largest of the arguments, or of one array; `nan` if any is `nan` |
 | `math.abs(n)` | absolute value |
 | `math.floor(x)`, `math.ceil(x)`, `math.round(x)` | an `int`; `round` goes away from zero at a half |
 | `math.round(x, digits)` | with `digits` above 0 a float with that many decimals; below 0 an int rounded to that power of ten (`math.round(1234, -2)` is `1200`) |
@@ -3518,7 +3526,7 @@ names and other people's text are safe to draw. `print` does not filter them.
 | `math.sqrt(x)`, `math.pow(a, b)`, `math.hypot(a, b)` | root, power (whole when both are whole; there is no `**`) and hypotenuse; the root of a negative number is an error, not NaN |
 | `math.sin`, `math.cos`, `math.tan`, `math.asin`, `math.acos`, `math.atan`, `math.atan2(y, x)` | trigonometry, in radians |
 | `math.exp(x)`, `math.log(x, base?)`, `math.log2(x)`, `math.log10(x)` | exponent and logarithms (`log` is natural without a base) |
-| `math.sign(x)`, `math.clamp(x, low, high)`, `math.sum(list)` | -1, 0 or 1; x held between two limits; the total of a list |
+| `math.sign(x)`, `math.clamp(x, low, high)`, `math.sum(list)` | -1, 0 or 1; x held between two limits (both give `nan` for `nan`); the total of a list |
 | `math.gcd(a, b)`, `math.divmod(a, b)` | the greatest common divisor (never negative); `[a / b, a % b]` of whole numbers, rounding toward zero like `/` and `%` (dividing by 0 is the usual error) |
 | `math.trunc(x)`, `math.isNaN(x)` | the whole part as an int, toward zero; is it the float that is not a number (`x == x` cannot ask, NaN equals nothing) |
 | `math.avg(list)`, `math.median(list)`, `math.stddev(list)` | the mean, the middle value, and the standard deviation (of the whole list) |
@@ -3654,7 +3662,9 @@ toml.save("app.toml", app)          # the file's comments stay
   link stays a link.
 - `toml.save` and `yaml.save` make the file when it is missing.
 - `toml.save` on an existing file changes only what differs: comments stay, and
-  with no differences the file is not touched. Comments inside arrays and inline
+  with no differences the file is not touched. Comments at the top of the file
+  that a blank line separates from the first item stay when that item is
+  removed. Comments inside arrays and inline
   tables are lost, and layout is tidied (spacing, number style). A file that is
   not valid TOML is not overwritten.
 
@@ -3732,7 +3742,8 @@ map of strings; `envfile.stringify(map)` and `envfile.save(path, map)` write one
 - `'single quotes'` are literal. `"double quotes"` read `\"`, `\\`, `\n`, `\$` and ``\` ``. An unquoted value runs to the end of the line, and a ` #` after it starts a comment.
 - Nothing is expanded: `PATH=$HOME/bin` gives the text `$HOME/bin`.
 - Every value is a string (convert with `int()`), a repeated name keeps the last value, and a line that is not an assignment is an error that says its line and column.
-- `save` and `stringify` take strings only, quote a value only when it needs it, and replace the file whole, so comments in it are lost.
+- `save` and `stringify` take strings only, quote a value only when it needs it.
+- `save` changes an existing file only where it differs: comment lines, blank lines, the order, `export` and comments after a value stay, a changed value keeps its quotes, new names go at the end and names not in the map are removed. A name written more than once stays so while its last value is the wanted one, and is otherwise written once. A file that does not parse is not overwritten.
 
 **`ini`** reads INI files, systemd units, `.gitconfig` and `.desktop` files.
 `[section]` lines become maps inside the result; keys before the first section are
@@ -3746,7 +3757,8 @@ print("${unit.Unit.Description[0]} ${unit.Service.ExecStart}\n")   # A thing ["/
 - `key = value` and `key: value` both work; names and values are trimmed and double quotes around a value are removed. `;` and `#` start a comment only at the start of a line.
 - Every value is a string. A section that appears twice is merged.
 - A repeated key keeps the last value. With `{duplicates: "list"}` **every** value is an array of all its values (so the type does not depend on the data); that is how to read a unit that repeats `ExecStart`.
-- `ini.load(path, options)` reads a file and `ini.save(path, map)` writes one. `ini.stringify(map)` and `ini.save` write plain entries first, then a `[section]` for each map. A value is a string or an array of strings (repeated keys). Nothing deeper than a section can be written. `save` replaces the file whole, so comments are lost.
+- `ini.load(path, options)` reads a file and `ini.save(path, map)` writes one. `ini.stringify(map)` and `ini.save` write plain entries first, then a `[section]` for each map. A value is a string or an array of strings (repeated keys). Nothing deeper than a section can be written.
+- `ini.save` changes an existing file only where it differs: comment lines, blank lines and the order stay, new names go after the others of their section, new sections at the end, and what is not in the map is removed. A name written several times stays as it is while its last value (or, for an array, the list of them) is the wanted one. A file that does not parse is not overwritten. Comment lines of a removed name or section stay.
 
 **`table`** reads what `ps`, `df`, `ss`, `free` and `mount` print. `table.parse(text,
 options)` gives an array of maps, one per row; it only reads, because nothing wants a table

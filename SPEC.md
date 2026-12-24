@@ -602,8 +602,8 @@ if (env.HOME =~ '^/root') { print("running as root") }
 | `re.test(s)` | `bool` |
 | `re.match(s)` | `null`, or a map: `0` is the whole match, `1`… are groups, named groups by name, plus `start` and `end` |
 | `re.matchAll(s)` | an array of match maps |
-| `re.replace(s, replacement, count = 0)` | a string. `$1`, `${name}` in `replacement` refer to groups; a function receives the match map. `count = 0` means all. |
-| `re.split(s, limit = 0)` | an array of strings |
+| `re.replace(s, replacement, count = null)` | a string. `$1`, `${name}` in `replacement` refer to groups; a function receives the match map. No count means all; `count = 0` means none; negative is an error. |
+| `re.split(s, limit = null)` | an array of strings; `limit`, 1 or more, is the most pieces |
 
 
 ## 6. Interactive shell
@@ -810,7 +810,7 @@ name hides it (`-n` warns).
 |---|---|
 | `path` | `base`, `dir`, `short`, `join`, `type`, `ext`, `stem`, `abs`, `clean`, `relative`, `expand`, `stat` |
 | `json`, `toml`, `yaml`, `xml`, `ziggy` | `parse`, `stringify`, `load`, `save` |
-| `envfile`, `ini` | `parse`, `stringify`, `load`, `save`: strings only; `save` replaces the file whole |
+| `envfile`, `ini` | `parse`, `stringify`, `load`, `save`: strings only; `save` keeps the comments and order of an existing file and does not overwrite one that does not parse |
 | `table` | `parse` (reads only) |
 | `csv`, `tsv` | `parse`, `stringify`, `load`, `save`: the reader and writer of `from("csv")` and `to("csv")` |
 | `zsv` | `parse`, `stringify`, `load`, `save`, `schema`: format version 0 |

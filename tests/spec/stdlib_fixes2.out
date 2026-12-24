@@ -1,0 +1,45 @@
+1 2 3 
+1 
+"﻿x=2\n" 
+"# the header\n\ntwo = 2\n" 
+"# the header\n\n# server\n[server]\nport = 80\n" 
+"# the header\n\nnew = 2\n" 
+"# the header\n\n" 
+"# the header\n\n[b]\ny = 2\n" 
+"two = 2\n" 
+"# head\n\nexport A=1   # one\nB=\"two words\"\n# gone follows\nC=3\nD='x'\nA2=old\nA2=new\n" 
+"# head\n\nexport A=\"9 9\"   # one\nB=\"b\"\n# gone follows\nD='y'\nA2=last\nE=added\n" 
+"# c\r\nA=2\r\nB=3\r\n" 
+error: envfile.save: invalid env file in D/bad.env (the file is left as it is) at line 1, column 5: expected `=` after the name
+"not a line\n" 
+"; head\n\n# about s\n[s]\n  k : v\nrun=a\n; between\nrun=b\n\n[t]\nz = 1\n\n# about u\n[u]\nempty =\n" 
+"; head\n\n# about s\n[s]\n  k : v\nrun=a\n; between\nrun=b\n\n[t]\nz = 1\n\n# about u\n[u]\nempty =\n" 
+"; head\n\ntop = 1\n# about s\n[s]\n  k : w\nrun=a\n; between\nrun=c\nrun = d\nn = \" pad \"\n\n# about u\n[u]\nempty = full\n\n[v]\nq = 2\n" 
+"; head\n\ntop = 1\n# about s\n[s]\n; between\nrun = z\n\n# about u\n[u]\n\n" 
+"x = 1\n[s]\nrun=c" 
+"a=1\r\n[s]\r\nb=2\r\nc = 3\r\n" 
+error: ini.save: invalid INI in D/bad.ini (the file is left as it is) at line 1, column 1: expected `key = value` or a `[section]`
+error: file.copy: not writing through the dangling link D/link; remove it first
+false 
+[nan, nan, nan, nan]
+[nan, nan, nan, -1, 3]
+error: list.sum: needs a list of numbers, got int
+error: list.sum: needs numbers, got string
+error: list.sort takes a list or a sequence, got int
+error: list.reverse takes a list or a sequence, got int
+error: list.chunk takes a list or a sequence, got int
+error: list.chunk takes a size of 1 or more
+error: text.lines: needs text, got int
+["a","b","","c"] 
+["a","b","","c"] 
+["a","b","","c"] 
+"a" 
+"b" 
+"" 
+"c" 
+"in" 
+f00 foo f0o 
+error: replace: the count is the most replacements, 0 or more, got -1
+error: split: the limit is the most pieces to make, 1 or more, got 0
+error: split: the limit is the most pieces to make, 1 or more, got -1
+[["f", "", ""], ["foo"], ["f", "o"]]

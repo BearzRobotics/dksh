@@ -2683,13 +2683,16 @@ need the whole text. \fBjsonl\fR is read line by line as well.
 .IP \(bu 2
 A UTF\-8 byte order mark at the start of the text (many Windows tools write
 one) is no part of the data: \fBfrom("json")\fR, \fB"jsonl"\fR, \fB"csv"\fR, \fB"tsv"\fR,
-\fB"zsv"\fR, \fB"toml"\fR, \fB"yaml"\fR, \fB"xml"\fR and \fB"ziggy"\fR skip it.
+\fB"zsv"\fR, \fB"toml"\fR, \fB"yaml"\fR, \fB"xml"\fR and \fB"ziggy"\fR skip it, and so do the
+\fBparse\fR and \fBload\fR of \fBjson\fR, \fBini\fR and \fBenvfile\fR.
 .IP \(bu 2
-Lines keep a carriage return. Text from Windows, \fBa\er\enb\er\en\fR, is the lines
-\fB"a\er"\fR and \fB"b\er"\fR, because only the line feed ends a line, as in every
-Unix tool. Take the \fB\er\fR off with \fBtext.trimEnd(line, "\er")\fR, or convert the
-whole text first with \fBtext.dos2unix(s)\fR (it changes CR LF to LF, and leaves
-a CR that is alone). The CSV and JSON readers accept both line ends.
+A line ends at LF or at CR LF (Windows), and neither is part of it. This holds
+for the \fBlines\fR stage, \fBtext.lines\fR, \fBfile.lines\fR and \fBinput()\fR; a carriage
+return at the end of the last line goes too. So a script that reads a Windows
+file line by line and joins the lines again writes plain LF line ends: use
+\fBtext.unix2dos\fR to get CR LF back. A command's output piped straight into
+another stage, without \fBlines\fR, keeps the carriage return. The CSV and JSON
+readers accept both line ends.
 .IP \(bu 2
 No input is no items for \fBfrom("csv")\fR, \fB"tsv"\fR, \fB"zsv"\fR and \fB"jsonl"\fR, and
 the empty document for the formats that always give one value: \fBfrom("toml")\fR
@@ -5094,17 +5097,17 @@ array of match maps
 T}
 T{
 .ad l
-\fBre.replace(s, replacement, count = 0)\fR
+\fBre.replace(s, replacement, count = null)\fR
 T}	T{
 .ad l
-string; \fB$1\fR, \fB${name}\fR, \fB$$\fR in the replacement refer to groups; a function receives the match map; \fBcount = 0\fR replaces all
+string; \fB$1\fR, \fB${name}\fR, \fB$$\fR in the replacement refer to groups; a function receives the match map; without \fBcount\fR every match is replaced, \fBcount = 0\fR replaces none, a negative count is an error
 T}
 T{
 .ad l
-\fBre.split(s, limit = 0)\fR
+\fBre.split(s, limit = null)\fR
 T}	T{
 .ad l
-array of strings
+array of strings; \fBlimit\fR is the most pieces, 1 or more, the last holding the rest
 T}
 .TE
 .PP
@@ -6397,7 +6400,7 @@ T{
 \fBfile.copy(src, dst)\fR, \fBfile.move(src, dst)\fR
 T}	T{
 .ad l
-copy a file, or rename (a file at \fBdst\fR is replaced); \fBdst\fR may be a directory; a file crossing file systems is copied and removed, a directory cannot cross; never a directory tree (\fBcp \-r\fR is the program)
+copy a file, or rename (a file at \fBdst\fR is replaced); \fBdst\fR may be a directory; \fBfile.copy\fR refuses a \fBdst\fR that is a link to nothing; a file crossing file systems is copied and removed, a directory cannot cross; never a directory tree (\fBcp \-r\fR is the program)
 T}
 T{
 .ad l
@@ -6825,7 +6828,7 @@ T{
 \fBsys.platform()\fR
 T}	T{
 .ad l
-map with \fBos\fR (\fB"linux"\fR, \fB"freebsd"\fR, \fB"netbsd"\fR, \fB"openbsd"\fR), \fBarch\fR, \fBabi\fR and \fBlibc\fR (\fBtrue\fR when this dksh uses the system C library): what this dksh was built for, fixed at build time
+map with \fBos\fR (\fB"linux"\fR, \fB"freebsd"\fR, \fB"netbsd"\fR, \fB"openbsd"\fR, \fB"macos"\fR), \fBarch\fR (tested: \fB"x86_64"\fR, \fB"aarch64"\fR), \fBabi\fR (\fB"none"\fR, \fB"gnu"\fR, \fB"musl"\fR) and \fBlibc\fR (\fBtrue\fR when this dksh uses the system C library): what this dksh was built for, fixed at build time
 T}
 T{
 .ad l
@@ -6932,6 +6935,11 @@ the answer then comes from the system's own name and release.
 \fBsys.platform()\fR is the other question: not what is installed, but what the dksh
 running the script was built for (\fBsys.platform().os == "freebsd"\fR). It never
 reads a file, so it answers the same on a machine without \fB/etc/os\-release\fR.
+The tested builds are Linux on \fBx86_64\fR and \fBaarch64\fR (no libc with \fBabi\fR
+\fB"none"\fR, glibc \fB"gnu"\fR, musl \fB"musl"\fR), FreeBSD, NetBSD and OpenBSD on
+\fBx86_64\fR, and macOS on both (\fBabi\fR \fB"none"\fR, \fBlibc\fR \fBtrue\fR). A build for another
+processor reports Zig's name for it (\fB"arm"\fR, \fB"riscv64"\fR, ...) and its abi
+(such as \fB"gnueabihf"\fR).
 Switch on \fBid\fR, the short lower case name, and use \fBlike\fR for a system based on
 another (\fBid\fR is \fB"linuxmint"\fR, \fBlike\fR is \fB["ubuntu", "debian"]\fR); show \fBname\fR or
 \fBpretty\fR to people.
@@ -7263,7 +7271,7 @@ T{
 \fBmath.min(a, b, ...)\fR, \fBmath.max(...)\fR
 T}	T{
 .ad l
-smallest or largest of the arguments, or of one array
+smallest or largest of the arguments, or of one array; \fBnan\fR if any is \fBnan\fR
 T}
 T{
 .ad l
@@ -7333,7 +7341,7 @@ T{
 \fBmath.sign(x)\fR, \fBmath.clamp(x, low, high)\fR, \fBmath.sum(list)\fR
 T}	T{
 .ad l
-\-1, 0 or 1; x held between two limits; the total of a list
+\-1, 0 or 1; x held between two limits (both give \fBnan\fR for \fBnan\fR); the total of a list
 T}
 T{
 .ad l
@@ -7702,7 +7710,9 @@ link stays a link.
 \fBtoml.save\fR and \fByaml.save\fR make the file when it is missing.
 .IP \(bu 2
 \fBtoml.save\fR on an existing file changes only what differs: comments stay, and
-with no differences the file is not touched. Comments inside arrays and inline
+with no differences the file is not touched. Comments at the top of the file
+that a blank line separates from the first item stay when that item is
+removed. Comments inside arrays and inline
 tables are lost, and layout is tidied (spacing, number style). A file that is
 not valid TOML is not overwritten.
 .PP
@@ -7789,7 +7799,9 @@ Nothing is expanded: \fBPATH=$HOME/bin\fR gives the text \fB$HOME/bin\fR.
 .IP \(bu 2
 Every value is a string (convert with \fBint()\fR), a repeated name keeps the last value, and a line that is not an assignment is an error that says its line and column.
 .IP \(bu 2
-\fBsave\fR and \fBstringify\fR take strings only, quote a value only when it needs it, and replace the file whole, so comments in it are lost.
+\fBsave\fR and \fBstringify\fR take strings only, quote a value only when it needs it.
+.IP \(bu 2
+\fBsave\fR changes an existing file only where it differs: comment lines, blank lines, the order, \fBexport\fR and comments after a value stay, a changed value keeps its quotes, new names go at the end and names not in the map are removed. A name written more than once stays so while its last value is the wanted one, and is otherwise written once. A file that does not parse is not overwritten.
 .PP
 \fB\fBini\fR\fR reads INI files, systemd units, \fB.gitconfig\fR and \fB.desktop\fR files.
 \fB[section]\fR lines become maps inside the result; keys before the first section are
@@ -7808,7 +7820,9 @@ Every value is a string. A section that appears twice is merged.
 .IP \(bu 2
 A repeated key keeps the last value. With \fB{duplicates: "list"}\fR \fBevery\fR value is an array of all its values (so the type does not depend on the data); that is how to read a unit that repeats \fBExecStart\fR.
 .IP \(bu 2
-\fBini.load(path, options)\fR reads a file and \fBini.save(path, map)\fR writes one. \fBini.stringify(map)\fR and \fBini.save\fR write plain entries first, then a \fB[section]\fR for each map. A value is a string or an array of strings (repeated keys). Nothing deeper than a section can be written. \fBsave\fR replaces the file whole, so comments are lost.
+\fBini.load(path, options)\fR reads a file and \fBini.save(path, map)\fR writes one. \fBini.stringify(map)\fR and \fBini.save\fR write plain entries first, then a \fB[section]\fR for each map. A value is a string or an array of strings (repeated keys). Nothing deeper than a section can be written.
+.IP \(bu 2
+\fBini.save\fR changes an existing file only where it differs: comment lines, blank lines and the order stay, new names go after the others of their section, new sections at the end, and what is not in the map is removed. A name written several times stays as it is while its last value (or, for an array, the list of them) is the wanted one. A file that does not parse is not overwritten. Comment lines of a removed name or section stay.
 .PP
 \fB\fBtable\fR\fR reads what \fBps\fR, \fBdf\fR, \fBss\fR, \fBfree\fR and \fBmount\fR print. \fBtable.parse(text,
 options)\fR gives an array of maps, one per row; it only reads, because nothing wants a table
