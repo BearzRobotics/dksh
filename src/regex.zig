@@ -19,7 +19,7 @@ const rz = @import("regex_zig");
 /// Human-readable reason for the last failed `compile`, with a caret line.
 pub var last_error: []const u8 = "";
 
-pub const Group = struct { name: []const u8, index: usize };
+pub const Group = rz.Name;
 
 fn oom() noreturn {
     @panic("out of memory");
@@ -97,13 +97,14 @@ fn fail(pattern: []const u8, at: usize, msg: []const u8) error{Invalid} {
 }
 
 /// regex-zig's message, without the name of the dialect dksh happens to use.
-fn describe(msg: []const u8) []const u8 {
-    if (std.mem.startsWith(u8, msg, "back-references"))
-        return "backreferences are not supported (patterns must run in linear time)";
-    if (std.mem.startsWith(u8, msg, "look-behind"))
-        return "lookbehind is not supported (patterns must run in linear time)";
-    if (std.mem.startsWith(u8, msg, "group construct"))
-        return "this (?...) group is not supported (patterns must run in linear time)";
+fn describe(diag: rz.Diagnostic) []const u8 {
+    switch (diag.kind) {
+        .back_reference => return "backreferences are not supported (patterns must run in linear time)",
+        .look_behind => return "lookbehind is not supported (patterns must run in linear time)",
+        .group_construct => return "this (?...) group is not supported (patterns must run in linear time)",
+        .syntax, .unsupported, .limit => {},
+    }
+    const msg = diag.message;
     for ([_][]const u8{ " by the Rust dialect", " in the Rust dialect" }) |tail| {
         if (std.mem.endsWith(u8, msg, tail)) return msg[0 .. msg.len - tail.len];
     }
@@ -114,36 +115,38 @@ fn describe(msg: []const u8) []const u8 {
 pub fn compile(pattern: []const u8, flags: []const u8) error{Invalid}!*Regex {
     var ignore_case = false;
     var unicode = false;
-    var inline_flags: std.ArrayList(u8) = .empty;
+    var multi_line = false;
+    var dot_all = false;
+    var extended = false;
     for (flags) |c| switch (c) {
         'i' => ignore_case = true,
         'u' => unicode = true,
-        'm', 's', 'x' => inline_flags.append(mem.gpa, c) catch oom(),
+        'm' => multi_line = true,
+        's' => dot_all = true,
+        'x' => extended = true,
         else => {
             last_error = mem.print("unknown regex flag '{c}' (valid flags: i m s x u)", .{c});
             return error.Invalid;
         },
     };
-    const prefix = if (inline_flags.items.len > 0) mem.print("(?{s})", .{inline_flags.items}) else "";
-    const full = mem.print("{s}{s}", .{ prefix, pattern });
-
     const re = mem.gpa.create(Regex) catch oom();
     var diag: rz.Diagnostic = .{};
-    re.compiled = rz.Regex.compile(mem.gpa, full, .{
+    re.compiled = rz.Regex.compile(mem.gpa, pattern, .{
         .dialect = .rust,
         .utf8 = true,
         .unicode = unicode,
         .ignore_case = ignore_case,
+        .multi_line = multi_line,
+        .dot_all = dot_all,
+        .extended = extended,
     }, &diag) catch |e| switch (e) {
         error.OutOfMemory => oom(),
-        else => return fail(pattern, diag.pos -| prefix.len, describe(diag.message)),
+        else => return fail(pattern, diag.pos, describe(diag)),
     };
     if (!re.compiled.isLinearTime()) return fail(pattern, 0, "pattern is too large to run in linear time");
 
-    // regex-zig has no public accessor for the group names.
-    const names = mem.gpa.alloc(Group, re.compiled.prog.names.len) catch oom();
-    for (re.compiled.prog.names, names) |n, *out| out.* = .{ .name = n.name, .index = n.index };
-    re.names = names;
+    // Borrowed from `compiled`, which lives as long as this.
+    re.names = re.compiled.groupNames();
     re.pattern = mem.dupe(pattern);
     re.searcher = re.compiled.searcher(mem.gpa) catch oom();
     re.result = mem.gpa.alloc(?[2]usize, re.compiled.groupCount() + 1) catch oom();
