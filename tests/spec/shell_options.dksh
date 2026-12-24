@@ -1,0 +1,24 @@
+# -s, options after -c, `wait` with a process ID and `%+`.
+var self = sys.exe()
+var args_script = 'for (a in args) { echo $a }'
+sh -c 'echo "$1" | "$0" -s one -two three' $self $args_script
+sh -c 'echo "$1" | "$0" -es -- -x' $self $args_script
+for (opts in ["-c --", "-c -l", "-c -e", "-c -", "-ec", "+e -c"]) {
+	sh -c 'DKSH_SYSCONFDIR=/nonexistent "$0" $1 "echo after $2"' $self $opts $opts
+}
+var r = capture(sh -c '"$0" -c --' $self)
+print("${r.status} ${r.err}\n")
+
+sleep 0.1 &
+var pid = $(jobs -p)
+wait $pid
+print("pid ${status()}\n")
+sh -c 'exit 3' &
+pid = $(jobs -p)
+wait $pid || print("pid ${status()}\n")
+sleep 30 &
+kill %+
+wait %+ || print("killed ${status()}\n")
+sleep 0 &
+wait %%
+wait 999999 || print("unknown ${status()}\n")

@@ -713,7 +713,7 @@ pub const Parser = struct {
 
     fn outputRedirect(cmd: anytype) ?usize {
         for (cmd.redirs) |r| switch (r.kind) {
-            .out, .append, .both => return r.span.start,
+            .out, .append, .both, .both_append => return r.span.start,
             else => {},
         };
         return null;
@@ -1363,6 +1363,7 @@ pub const Parser = struct {
                 break;
             }
             const mstart = p.pos;
+            if (p.peekc() == ',') return p.fail(p.pos, "no comma after a field: write each {s} on its own line, or separate them with `;`", .{if (is_struct) "field" else "`var`"});
             const kw = p.readIdent() orelse {
                 if (is_struct) return p.fail(p.pos, "expected a field `name: type` or `fn` in struct body", .{});
                 return p.fail(p.pos, "expected `var` or `fn` in class body", .{});
@@ -2054,6 +2055,18 @@ pub const Parser = struct {
         var kind: ast.RedirKind = undefined;
         var len: usize = 0;
         var needs_target = true;
+        // A number written against `<` or `>` is a file descriptor, as in sh. dksh
+        // redirects only 0, 1 and 2; anything else would silently become a word.
+        var digits = p.pos;
+        while (digits < p.src.len and std.ascii.isDigit(p.src[digits])) digits += 1;
+        if (digits > p.pos and digits < p.src.len and (p.src[digits] == '<' or p.src[digits] == '>')) {
+            const fd = p.src[p.pos..digits];
+            const output = p.src[digits] == '>';
+            const known = if (output) std.mem.eql(u8, fd, "1") or std.mem.eql(u8, fd, "2") else std.mem.eql(u8, fd, "0");
+            if (!known) return p.fail(p.pos, "dksh cannot redirect file descriptor {s} with `{c}`: only `<`, `>`, `2>` and `2>&1` exist; to pass {s} as a word, put a space before `{c}`", .{ fd, p.src[digits], fd, p.src[digits] });
+            // `0<` is `<`.
+            if (!output) p.pos = digits;
+        }
         if (p.startsWith("2>&1")) {
             kind = .err_to_out;
             len = 4;
@@ -2064,6 +2077,9 @@ pub const Parser = struct {
         } else if (p.startsWith("2>")) {
             kind = .err;
             len = 2;
+        } else if (p.startsWith("&>>")) {
+            kind = .both_append;
+            len = 3;
         } else if (p.startsWith("&>")) {
             kind = .both;
             len = 2;
@@ -2088,11 +2104,22 @@ pub const Parser = struct {
             kind = .in;
             len = 1;
         } else return false;
+        // What sh writes right after the operator, and dksh does not have.
+        const next = p.at(len);
+        if (!needs_target) {
+            if (std.ascii.isDigit(next) or next == '-') return p.fail(p.pos, "dksh copies one file descriptor onto another only as `2>&1`", .{});
+        } else if (next == '&' and kind != .here_string) {
+            return p.fail(p.pos, "dksh copies one file descriptor onto another only as `2>&1`; `>&2`, `>&3`, `<&0` and `3>&-` do not exist (to write to standard error use `printErr(\"message\")`)", .{});
+        } else if (next == '|' and (kind == .out or kind == .err)) {
+            return p.fail(p.pos, "dksh has no `>|`: `>` already replaces what is in the file", .{});
+        } else if (next == '>' and kind == .in) {
+            return p.fail(p.pos, "dksh has no `<>` (open for reading and writing): read with `<`, write with `>` or `>>`", .{});
+        }
         p.pos += len;
         var target: ?ast.Word = null;
         if (needs_target) {
             p.skipWs();
-            if (p.atTerminator()) return p.fail(p.pos, "expected a file name after the redirection", .{});
+            if (p.atTerminator() or p.peekc() == '<' or p.peekc() == '>') return p.fail(p.pos, "expected a file name after the redirection", .{});
             target = try p.parseWord();
         }
         out.append(mem.gpa, .{ .kind = kind, .target = target, .span = p.span(start) }) catch oom();

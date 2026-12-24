@@ -83,13 +83,20 @@ pub fn writeAll(fd: fd_t, data: []const u8) Error!void {
     }
 }
 
+/// Set when a write to standard output fails, so that the builtin that wrote
+/// can report it (see `exec.runLocal`).
+pub var stdout_failed: ?linux.E = null;
+
 pub fn write(fd: fd_t, data: []const u8) void {
     var rest = data;
     while (rest.len > 0) {
         const rc = linux.write(fd, rest.ptr, rest.len);
         const e = linux.errno(rc);
         if (e == .INTR) continue;
-        if (e != .SUCCESS) return;
+        if (e != .SUCCESS) {
+            if (fd == 1) stdout_failed = e;
+            return;
+        }
         rest = rest[rc..];
     }
 }

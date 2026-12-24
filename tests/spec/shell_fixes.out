@@ -1,0 +1,36 @@
+echo 1
+pwd 1
+nothing to write
+caught
+negated
+else
+1 
+quiet
+pipeline
+exec
+function
+FileError /nonex/f
+FileError /nonex/f
+set +e goes on
+0
+made
+out
+err
+out2
+3
+one
+2 error: dksh cannot redirect file descriptor 3 with `>`: only `<`, `>`, `2>` and `2>&1` exist; to pass 3 as a word, put a space before `>`
+2 error: dksh cannot redirect file descriptor 3 with `>`: only `<`, `>`, `2>` and `2>&1` exist; to pass 3 as a word, put a space before `>`
+2 error: dksh cannot redirect file descriptor 0 with `>`: only `<`, `>`, `2>` and `2>&1` exist; to pass 0 as a word, put a space before `>`
+2 error: dksh cannot redirect file descriptor 2 with `<`: only `<`, `>`, `2>` and `2>&1` exist; to pass 2 as a word, put a space before `<`
+2 error: dksh cannot redirect file descriptor 3 with `>`: only `<`, `>`, `2>` and `2>&1` exist; to pass 3 as a word, put a space before `>`
+2 error: dksh copies one file descriptor onto another only as `2>&1`; `>&2`, `>&3`, `<&0` and `3>&-` do not exist (to write to standard error use `printErr("message")`)
+2 error: dksh cannot redirect file descriptor 3 with `>`: only `<`, `>`, `2>` and `2>&1` exist; to pass 3 as a word, put a space before `>`
+2 error: dksh copies one file descriptor onto another only as `2>&1`
+2 error: dksh has no `>|`: `>` already replaces what is in the file
+2 error: dksh has no `<>` (open for reading and writing): read with `<`, write with `>` or `>>`
+2 error: expected a file name after the redirection
+127 error[E0109]: command not found: trap
+2 error: no comma after a field: write each field on its own line, or separate them with `;`
+kept
+1 [] pwd: cannot read the current directory: No such file or directory

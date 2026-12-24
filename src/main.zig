@@ -23,7 +23,9 @@ const usage =
     \\
     \\options (short flags may be combined, e.g. -nx):
     \\  -c source     run the string
+    \\  -s            read the script from standard input; the words after it are its arguments
     \\  -l            login shell: read the login profile (also when argv[0] starts with '-')
+    \\  --profile-d-group-write  let the login profile load profile.d files whatever group can write them
     \\  -i            interactive even if standard input is not a terminal
     \\  -n            parse and resolve only; report errors and warnings, run nothing (more files after the first are checked too)
     \\  --explain CODE explain an error code, such as E0001 (colored on a terminal)
@@ -116,6 +118,7 @@ fn fillStandardStreams() void {
 }
 
 pub fn main(init: std.process.Init.Minimal) u8 {
+    @import("jobs.zig").noteInherited();
     @import("gc.zig").init(@frameAddress());
     @import("coro.zig").setMainFloor(@frameAddress());
     fillStandardStreams();
@@ -192,12 +195,22 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     if (config_menu) command = @embedFile("config.dksh");
     var i: usize = if (config_menu) argv.len else 1;
     var options_done = false;
+    // `-c`: the first word that is not an option is the script. `-s`: the script
+    // is read from standard input and every such word is an argument.
+    var want_command = false;
+    var from_stdin = false;
+    var operands_begun = false;
+    var group_write = false;
     while (i < argv.len) : (i += 1) {
         const a: []const u8 = std.mem.span(argv[i]);
-        if (script != null or command != null) {
+        if (script != null or command != null or operands_begun) {
             rest.append(mem.gpa, a) catch return 1;
         } else if (!options_done and std.mem.eql(u8, a, "--")) {
             options_done = true;
+        } else if (!options_done and std.mem.eql(u8, a, "-") and (want_command or from_stdin)) {
+            options_done = true;
+        } else if (!options_done and std.mem.eql(u8, a, "--profile-d-group-write")) {
+            group_write = true;
         } else if (!options_done and std.mem.eql(u8, a, "--help")) {
             sys.write(1, usage);
             return 0;
@@ -346,13 +359,9 @@ pub fn main(init: std.process.Init.Minimal) u8 {
                         sys.write(2, "dksh: +c is not an option\n");
                         return 2;
                     }
-                    i += 1;
-                    if (i >= argv.len) {
-                        sys.write(2, "dksh: -c needs an argument\n");
-                        return 2;
-                    }
-                    command = std.mem.span(argv[i]);
+                    want_command = true;
                 },
+                's' => from_stdin = on,
                 else => {
                     sys.write(2, mem.print("dksh: unknown option {s}{c}\n{s}", .{ a[0..1], f, usage }));
                     return 2;
@@ -361,7 +370,16 @@ pub fn main(init: std.process.Init.Minimal) u8 {
         } else if (!options_done and a.len > 1 and a[0] == '-') {
             sys.write(2, mem.print("dksh: unknown option {s}\n{s}", .{ a, usage }));
             return 2;
+        } else if (want_command) {
+            command = a;
+        } else if (from_stdin) {
+            operands_begun = true;
+            rest.append(mem.gpa, a) catch return 1;
         } else script = a;
+    }
+    if (want_command and command == null) {
+        sys.write(2, "dksh: -c needs an argument\n");
+        return 2;
     }
 
     const checking = check_only or dump_ast or draw_tree or flow != null;
@@ -446,7 +464,11 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     // Login profile first, so every mode sees the environment it sets up. Not
     // for checks (-n, --tree, --flowchart), which must not execute anything.
     if (login and !checking) {
+        // The option is for reading the profile only: programs do not inherit it.
+        const set_here = group_write and !ip.env_map.m.contains(group_write_var);
+        if (set_here) ip.env_map.put(group_write_var, .{ .str = "1" });
         @import("repl.zig").sourceProfiles(ip);
+        if (set_here) _ = ip.env_map.m.orderedRemove(group_write_var);
     }
 
     // After the profile too: its files are not what is measured.
@@ -501,6 +523,9 @@ pub fn main(init: std.process.Init.Minimal) u8 {
     const st = @import("repl.zig").run(ip, login, force_interactive);
     return ip.runExitTrap() orelse st;
 }
+
+/// What `--profile-d-group-write` sets while the profile is read.
+const group_write_var = "DKSH_PROFILE_D_GROUP_WRITE";
 
 /// `environ` with the variables of `extra` set.
 fn withEnvironment(environ: []const [*:0]const u8, extra: []const [2][]const u8) []const [*:0]const u8 {

@@ -1,0 +1,61 @@
+# Failed writes, failed redirections and redirections sh has that dksh has not.
+var self = sys.exe()
+
+# A builtin that cannot write what it prints fails.
+echo x > /dev/full || print("echo ${status()}\n")
+pwd > /dev/full || print("pwd ${status()}\n")
+jobs -l > /dev/full && print("nothing to write\n")
+
+# A redirection that fails is a failed command.
+echo x > /nonex/f || print("caught\n")
+! echo x > /nonex/f && print("negated\n")
+if echo x > /nonex/f { print("wrong\n") } else { print("else\n") }
+print(status(cat < /nonex/f), "\n")
+echo x 2>/dev/null > /nonex/f || print("quiet\n")
+echo a | cat > /nonex/f || print("pipeline\n")
+exec > /nonex/f || print("exec\n")
+fn inside() {
+	echo x > /nonex/f
+	print("not reached\n")
+}
+inside || print("function\n")
+try { echo x > /nonex/f } catch (e: FileError) { print("FileError ${e.path}\n") }
+try { echo x | cat > /nonex/f } catch (e: FileError) { print("FileError ${e.path}\n") }
+set +e
+echo x > /nonex/f
+print("set +e goes on\n")
+set -e
+
+# A bare `> file` empties or makes the file; `&>>` adds both outputs.
+var tmp = $(mktemp -d)
+cd $tmp
+echo old > f
+> f
+wc -c < f
+> made
+test -f made && print("made\n")
+sh -c 'echo out; echo err >&2' &>> f
+sh -c 'echo out2' &>> f
+cat f
+echo 3 > f
+cat 0<f
+echo one 1>f
+cat f
+
+# What would silently do something else is an error before any file is touched.
+echo kept > keep
+for (code in ["echo a 3>keep", "echo a 3>>keep", "echo a 0>keep", "cat 2<keep", "exec 3>keep", "> keep; echo >&3", "echo a 3>&-", "echo a 2>&12", "echo a >|keep", "cat <>keep", "> > keep", "trap 'echo x' EXIT", "struct S { a: int, b: int }"]) {
+	var r = capture(sh -c '"$0" -c "$1"' $self $code)
+	print("${r.status} ${text.split(r.err, "\n")[0]}\n")
+}
+cat keep
+
+# A deleted directory has no name to give.
+mkdir gone
+cd gone
+rmdir ../gone
+var r = capture(pwd)
+print("${r.status} [${r.out}] ${r.err}\n")
+cd /
+rm $tmp/f $tmp/made $tmp/keep
+rmdir $tmp

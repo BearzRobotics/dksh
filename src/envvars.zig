@@ -26,6 +26,7 @@ pub const list = [_]Var{
     .{ .name = "DKSH_HISTORY_WARNING", .use = .reads, .summary = "off: no warning when history cannot be saved" },
     .{ .name = "DKSH_JOB_WARNING", .use = .reads, .summary = "off: no warning when process groups are refused" },
     .{ .name = "DKSH_LOG_LEVEL", .use = .reads, .summary = "debug, info, warn, error or off: the level of log" },
+    .{ .name = "DKSH_PROFILE_D_GROUP_WRITE", .use = .reads, .summary = "1: load profile.d files that any group can write" },
     .{ .name = "DKSH_SYSCONFDIR", .use = .reads, .summary = "where the system startup files are (built-in default)" },
     .{ .name = "DKSH_TABLES", .use = .reads, .summary = "off: programs with a description print their text" },
     .{ .name = "DKSH_UPDATE", .use = .reads, .summary = "testing: rewrite the snapshots that differ" },
@@ -59,7 +60,7 @@ pub const list = [_]Var{
 
 fn padded(comptime name: []const u8) []const u8 {
     comptime var s: []const u8 = name;
-    inline while (s.len < 22) s = s ++ " ";
+    inline while (s.len < 28) s = s ++ " ";
     return s;
 }
 
@@ -74,6 +75,6 @@ test "every summary is one short line" {
     const std = @import("std");
     for (list) |v| {
         try std.testing.expect(v.summary.len <= 60);
-        try std.testing.expect(v.name.len < 22);
+        try std.testing.expect(v.name.len < 28);
     }
 }

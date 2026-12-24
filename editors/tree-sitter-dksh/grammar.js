@@ -234,7 +234,7 @@ module.exports = grammar({
 
     redirect: $ => choice(
       '2>&1',
-      seq(choice('>', '>>', '<', '2>', '2>>', '&>', '<<<'), $.word),
+      seq(choice('>', '>>', '<', '2>', '2>>', '&>', '&>>', '<<<'), $.word),
     ),
 
     word: $ => $._word_part,

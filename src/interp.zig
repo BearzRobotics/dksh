@@ -50,11 +50,11 @@ pub const Errput = struct {
     fn apply(e: Errput) void {
         switch (e.kind) {
             .err_to_out => sys.dup2(1, 2) catch {},
-            .out, .append, .err, .err_append, .both => {
+            .out, .append, .err, .err_append, .both, .both_append => {
                 const fd = sys.open(mem.gpa, e.path, .{ .ACCMODE = .WRONLY, .CREAT = true, .APPEND = true, .CLOEXEC = true }, 0o666) catch return;
                 defer sys.close(fd);
-                if (e.kind == .out or e.kind == .append or e.kind == .both) sys.dup2(fd, 1) catch {};
-                if (e.kind == .err or e.kind == .err_append or e.kind == .both) sys.dup2(fd, 2) catch {};
+                if (e.kind == .out or e.kind == .append or e.kind == .both or e.kind == .both_append) sys.dup2(fd, 1) catch {};
+                if (e.kind == .err or e.kind == .err_append or e.kind == .both or e.kind == .both_append) sys.dup2(fd, 2) catch {};
             },
             .in, .here_string => {},
         }
@@ -83,6 +83,8 @@ pub const ErrInfo = struct {
     /// failure is handled, to where that command's `errput` sent it.
     not_found: bool = false,
     errput: []const Errput = &.{},
+    /// A command's redirection could not be opened: the command failed.
+    redirect: bool = false,
 };
 
 const prelude =

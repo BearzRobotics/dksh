@@ -26,6 +26,8 @@ const Job = struct {
     cmd: []const u8,
     state: State,
     status: u8 = 0,
+    /// The wait status of a process that did not end well, for the job list.
+    raw: u32 = 0,
     /// A finished/stopped state change the user has not been told about yet.
     notify: bool = false,
     /// When Ctrl-Z stopped a program inside a loop, a function or a list of commands, the whole command line
@@ -83,15 +85,56 @@ fn setSignal(sig: linux.SIG, d: Disp) void {
     _ = linux.sigaction(sig, &act, null);
 }
 
-/// Zig's start-up code ignores SIGPIPE; children must see the default so
-/// `yes | head` ends quietly.
+/// Signals that children start with ignored, as in sh: what dksh itself was
+/// started with, and INT and QUIT in a background job of a script.
+var keep_int = false;
+var keep_quit = false;
+var keep_pipe = false;
+
+fn isIgnored(sig: linux.SIG) bool {
+    var old: linux.Sigaction = undefined;
+    if (linux.errno(linux.sigaction(sig, null, &old)) != .SUCCESS) return false;
+    return old.handler.handler == linux.SIG.IGN;
+}
+
+/// First thing in `main`: what the parent ignores.
+pub fn noteInherited() void {
+    keep_int = isIgnored(.INT);
+    keep_quit = isIgnored(.QUIT);
+    keep_pipe = isIgnored(.PIPE);
+}
+
+/// Before running a script: SIGPIPE as dksh was given it. By default a program
+/// in `yes | head` then ends quietly.
 pub fn restoreSigpipe() void {
-    setSignal(.PIPE, .dfl);
+    setSignal(.PIPE, if (keep_pipe) .ign else .dfl);
+}
+
+/// Whether `sig` is one that stays ignored (`trap(sig, null)` puts it back so).
+pub fn staysIgnored(sig: linux.SIG) bool {
+    return (sig == .INT and keep_int) or (sig == .QUIT and keep_quit) or (sig == .PIPE and keep_pipe);
+}
+
+/// In the process of a background job of a shell without job control: Ctrl-C
+/// and Ctrl-\ at the terminal are not for it.
+pub fn ignoreInterrupts() void {
+    keep_int = true;
+    keep_quit = true;
+    setSignal(.INT, .ign);
+    setSignal(.QUIT, .ign);
 }
 
 /// In a forked child that keeps running shell code: undo the interactive
 /// shell's signal handling so Ctrl-C and friends work again.
 pub fn resetSignals() void {
+    setSignal(.INT, if (keep_int) .ign else .dfl);
+    setSignal(.QUIT, if (keep_quit) .ign else .dfl);
+    for ([_]linux.SIG{ .TSTP, .TTIN, .TTOU }) |s| setSignal(s, .dfl);
+}
+
+/// For a program on a terminal of its own (`pty.spawn`): Ctrl-C typed there
+/// must reach it, whatever this shell ignores.
+pub fn resetTerminalSignals() void {
     for ([_]linux.SIG{ .INT, .QUIT, .TSTP, .TTIN, .TTOU }) |s| setSignal(s, .dfl);
 }
 
@@ -121,6 +164,9 @@ pub fn initInteractive() void {
     // Loop until we are in the foreground (a shell started from another shell's job).
     shell_pgid = sys.getpid();
     sys.setpgid(0, shell_pgid);
+    // At a terminal Ctrl-C and Ctrl-\ are the user's, for every command.
+    keep_int = false;
+    keep_quit = false;
     for ([_]linux.SIG{ .QUIT, .TSTP, .TTIN, .TTOU }) |s| setSignal(s, .ign);
     // Caught, not ignored: Ctrl-C ends what the shell itself is running.
     signals.set(.INT, .catch_);
@@ -258,7 +304,10 @@ fn waitProcesses(ip: *Interp, j: *Job, codes: []u8, breakable: bool) u8 {
         // Killed by Ctrl-C: the loop or function that ran it ends too.
         if (shell_pgid != 0 and r.status & 0x7f == @backingInt(linux.SIG.INT)) signals.noteInterrupt();
         if (i < codes.len) codes[i] = s;
-        if (s != 0 and !(s == 141 and i + 1 < j.pids.len)) status = s;
+        if (s != 0 and !(s == 141 and i + 1 < j.pids.len)) {
+            status = s;
+            j.raw = r.status;
+        }
     }
     if (stopped_at) |k| {
         // Let the rest of the group finish stopping so a later `fg` sees a clean state.
@@ -503,17 +552,42 @@ pub fn addBackground(pid: sys.pid_t, cmd: []const u8, interactive: bool) void {
     if (interactive) sys.write(2, mem.print("[{d}] {d}\n", .{ j.id, pid }));
 }
 
-fn stateName(s: State) []const u8 {
-    return switch (s) {
+/// The state as the job list shows it: a job that failed says how, as in bash.
+fn stateName(j: *const Job) []const u8 {
+    return switch (j.state) {
         .running => "Running",
         .stopped => "Stopped",
-        .done => "Done",
+        .done => endName(j.raw),
     };
+}
+
+fn endName(raw: u32) []const u8 {
+    const sig = raw & 0x7f;
+    if (sig == 0) {
+        const code = (raw >> 8) & 0xff;
+        return if (code == 0) "Done" else mem.print("Exit {d}", .{code});
+    }
+    const what = switch (@as(linux.SIG, @fromBackingInt(@intCast(sig)))) {
+        .HUP => "Hangup",
+        .INT => "Interrupt",
+        .QUIT => "Quit",
+        .ILL => "Illegal instruction",
+        .ABRT => "Aborted",
+        .BUS => "Bus error",
+        .FPE => "Floating point exception",
+        .KILL => "Killed",
+        .SEGV => "Segmentation fault",
+        .PIPE => "Broken pipe",
+        .ALRM => "Alarm clock",
+        .TERM => "Terminated",
+        else => mem.print("Signal {d}", .{sig}),
+    };
+    return if (raw & 0x80 != 0) mem.print("{s} (core dumped)", .{what}) else what;
 }
 
 fn printJob(j: *Job, newline_first: bool) void {
     const cur: u8 = if (table.items.len > 0 and table.items[table.items.len - 1] == j) '+' else '-';
-    sys.write(2, mem.print("{s}[{d}]{c}  {s: <10} {s}\n", .{ if (newline_first) "\n" else "", j.id, cur, stateName(j.state), j.cmd }));
+    sys.write(2, mem.print("{s}[{d}]{c}  {s: <10} {s}\n", .{ if (newline_first) "\n" else "", j.id, cur, stateName(j), j.cmd }));
 }
 
 /// Number of jobs the shell is tracking (`\\j` in a prompt).
@@ -546,8 +620,8 @@ pub fn printJobs(mode: JobsMode) void {
     for (table.items) |j| {
         const cur: u8 = if (table.items[table.items.len - 1] == j) '+' else '-';
         switch (mode) {
-            .short => sys.write(1, mem.print("[{d}]{c}  {s: <10} {s}\n", .{ j.id, cur, stateName(j.state), j.cmd })),
-            .long => sys.write(1, mem.print("[{d}]{c}  {d} {s: <10} {s}\n", .{ j.id, cur, j.pgid, stateName(j.state), j.cmd })),
+            .short => sys.write(1, mem.print("[{d}]{c}  {s: <10} {s}\n", .{ j.id, cur, stateName(j), j.cmd })),
+            .long => sys.write(1, mem.print("[{d}]{c}  {d} {s: <10} {s}\n", .{ j.id, cur, j.pgid, stateName(j), j.cmd })),
             .pids => sys.write(1, mem.print("{d}\n", .{j.pgid})),
         }
     }
@@ -566,6 +640,7 @@ pub fn waitAny(ip: *Interp) u8 {
                 j.done[i] = true;
                 const st = sys.exitStatus(r.status);
                 j.status = st;
+                j.raw = r.status;
                 var all = true;
                 for (j.done) |d| {
                     if (!d) all = false;
@@ -600,6 +675,7 @@ pub fn reapAndReport() void {
                 } else {
                     j.done[i] = true;
                     j.status = sys.exitStatus(r.status);
+                    j.raw = r.status;
                     var all = true;
                     for (j.done) |d| {
                         if (!d) all = false;
@@ -629,6 +705,9 @@ pub fn reapAndReport() void {
 fn parseSpec(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!?*Job {
     if (spec == null) return if (table.items.len == 0) null else table.items[table.items.len - 1];
     const s = spec.?;
+    if (std.mem.eql(u8, s, "%+") or std.mem.eql(u8, s, "%%") or std.mem.eql(u8, s, "%")) {
+        return if (table.items.len == 0) ip.raise(span, "no such job: {s}", .{s}) else table.items[table.items.len - 1];
+    }
     const num_text = if (s.len > 0 and s[0] == '%') s[1..] else s;
     const n = std.fmt.parseInt(u32, num_text, 10) catch return ip.raise(span, "invalid job spec: {s}", .{s});
     for (table.items) |j| if (j.id == n) return j;
@@ -707,6 +786,7 @@ fn settle(j: *Job) void {
             }
             j.done[i] = true;
             j.status = sys.exitStatus(r.status);
+            j.raw = r.status;
         }
         if (all) {
             j.state = .done;
@@ -776,9 +856,23 @@ pub fn disownCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
     return 0;
 }
 
+/// The job of `wait ARG`: a plain number is a process ID, as `jobs -p` prints,
+/// or else a job number.
+fn waitTarget(ip: *Interp, spec: []const u8, span: ast.Span) Error!?*Job {
+    if (std.fmt.parseInt(sys.pid_t, spec, 10)) |n| {
+        for (table.items) |j| for (j.pids) |pid| if (pid == n) return j;
+        for (table.items) |j| if (n > 0 and j.id == n) return j;
+        return null;
+    } else |_| {}
+    return parseSpec(ip, spec, span);
+}
+
 pub fn waitCmd(ip: *Interp, spec: ?[]const u8, span: ast.Span) Error!u8 {
-    if (spec != null) {
-        const j = (try parseSpec(ip, spec, span)) orelse return 0;
+    if (spec) |text| {
+        const j = (try waitTarget(ip, text, span)) orelse {
+            sys.write(2, mem.print("wait: {s}: not a background job of this shell\n", .{text}));
+            return 127;
+        };
         if (j.line != null) return ip.raiseTip("`fg` goes on with it, `kill %N` ends it", span, "wait: job {d} is a whole command line that Ctrl-Z stopped; it only goes on with `fg`", .{j.id});
         const st = waitProcesses(ip, j, &.{}, true);
         if (j.state == .done) remove(j);

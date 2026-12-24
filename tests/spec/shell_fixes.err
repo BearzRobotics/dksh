@@ -1,0 +1,59 @@
+dksh: echo: write error: No space left on device
+dksh: pwd: write error: No space left on device
+error[E0020]: cannot open /nonex/f for writing: No such file or directory
+  --> shell_fixes.dksh:10:8
+   |
+10 | echo x > /nonex/f || print("caught\n")
+   |        ^^^^^^^^^^
+help: the folder `/nonex` does not exist; make it first with `mkdir -p /nonex`
+more: dksh --explain E0020
+error[E0020]: cannot open /nonex/f for writing: No such file or directory
+  --> shell_fixes.dksh:11:10
+   |
+11 | ! echo x > /nonex/f && print("negated\n")
+   |          ^^^^^^^^^^
+help: the folder `/nonex` does not exist; make it first with `mkdir -p /nonex`
+more: dksh --explain E0020
+error[E0020]: cannot open /nonex/f for writing: No such file or directory
+  --> shell_fixes.dksh:12:11
+   |
+12 | if echo x > /nonex/f { print("wrong\n") } else { print("else\n") }
+   |           ^^^^^^^^^^
+help: the folder `/nonex` does not exist; make it first with `mkdir -p /nonex`
+more: dksh --explain E0020
+error[E0020]: cannot open /nonex/f for reading: No such file or directory
+  --> shell_fixes.dksh:13:18
+   |
+13 | print(status(cat < /nonex/f), "\n")
+   |                  ^^^^^^^^^^
+help: the folder `/nonex` does not exist or cannot be listed
+more: dksh --explain E0020
+error[E0020]: cannot open /nonex/f for writing: No such file or directory
+  --> shell_fixes.dksh:15:14
+   |
+15 | echo a | cat > /nonex/f || print("pipeline\n")
+   |              ^^^^^^^^^^
+help: the folder `/nonex` does not exist; make it first with `mkdir -p /nonex`
+more: dksh --explain E0020
+error[E0020]: cannot open /nonex/f for writing: No such file or directory
+  --> shell_fixes.dksh:16:6
+   |
+16 | exec > /nonex/f || print("exec\n")
+   |      ^^^^^^^^^^
+help: the folder `/nonex` does not exist; make it first with `mkdir -p /nonex`
+more: dksh --explain E0020
+error[E0020]: cannot open /nonex/f for writing: No such file or directory
+  --> shell_fixes.dksh:18:9
+   |
+18 |     echo x > /nonex/f
+   |            ^^^^^^^^^^
+help: the folder `/nonex` does not exist; make it first with `mkdir -p /nonex`
+more: dksh --explain E0020
+  in inside()   called at shell_fixes.dksh:21   inside || print("function\n")
+error[E0020]: cannot open /nonex/f for writing: No such file or directory
+  --> shell_fixes.dksh:25:8
+   |
+25 | echo x > /nonex/f
+   |        ^^^^^^^^^^
+help: the folder `/nonex` does not exist; make it first with `mkdir -p /nonex`
+more: dksh --explain E0020

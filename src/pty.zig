@@ -230,7 +230,7 @@ pub fn spawn(ip: *Interp, args: []const Value, span: Span) Error!Value {
 /// In the new process: a session of its own, the pty on 0, 1 and 2 (and as the controlling terminal when asked),
 /// then the program. Never returns.
 fn child(pair: sys.PtyPair, report: sys.fd_t, controlling: bool, cwd: ?[:0]u8, program: [:0]const u8, argv: [*:null]const ?[*:0]const u8, envp: [*:null]const ?[*:0]const u8) noreturn {
-    jobs.resetSignals();
+    jobs.resetTerminalSignals();
     _ = linux.setsid();
     // Taken only when asked: a launcher such as bwrap that makes a session of its own would otherwise leave the
     // shell it starts unable to take the terminal (docs/decisions/0008-pty.md).

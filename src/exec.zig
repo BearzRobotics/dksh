@@ -167,6 +167,8 @@ const Missing = struct {
     status: u8,
     message: []const u8,
     hint: ?hints.Hint = null,
+    /// The error to raise when it is a redirection that failed.
+    redirect: ?interp.ErrInfo = null,
 };
 
 const Set = analysis.Pair;
@@ -196,6 +198,10 @@ fn boxed(m: Missing) *const Missing {
 /// A missing command whose failure nothing handles: raise it as the error.
 fn raiseMissing(ip: *Interp, st: Stage) Error {
     const m = st.missing.?;
+    if (m.redirect) |err| {
+        ip.err = err;
+        return error.Raise;
+    }
     ip.raiseCommand(m.span, m.status, st.argv, "{s}", .{m.message}) catch {};
     ip.err.not_found = true;
     var errput: std.ArrayList(interp.Errput) = .empty;
@@ -206,11 +212,18 @@ fn raiseMissing(ip: *Interp, st: Stage) Error {
 
 /// A missing command whose failure is looked at: say so and go on.
 fn sayMissing(ip: *Interp, st: Stage) void {
-    _ = ip;
     var saved: [3]sys.fd_t = .{ -1, -1, -1 };
     for (1..3) |i| saved[i] = sys.dup(@intCast(i)) catch -1;
     defer unredirect(saved);
-    if (applyRedirs(st.redirs)) sys.write(2, missingText(st.missing.?));
+    if (applyRedirs(st.redirs)) saySo(ip, st.missing.?);
+}
+
+/// The message of a command that could not run, to standard error as it is now.
+fn saySo(ip: *Interp, m: *const Missing) void {
+    if (m.redirect) |err| {
+        ip.err = err;
+        ip.report();
+    } else sys.write(2, missingText(m));
 }
 
 /// Put the command's variables into `env`; returns what to give `restoreEnv`.
@@ -299,6 +312,7 @@ fn commandLine(st: Stage) []const u8 {
             .err => "2>",
             .err_append => "2>>",
             .both => "&>",
+            .both_append => "&>>",
             .err_to_out => "2>&1",
             .here_string => "<<<",
         };
@@ -317,9 +331,10 @@ fn isFunction(env: *Env, name: []const u8) bool {
     return v.value == .func;
 }
 
-/// Expand and open the files of a command's redirections.
-fn openRedirs(ip: *Interp, cmd: ast.Command, env: *Env) Error![]const Redir {
-    var redirs: std.ArrayList(Redir) = .empty;
+/// Expand and open the files of a command's redirections, into `redirs`. A file
+/// that cannot be opened marks the error `redirect`; what was opened before it
+/// stays in `redirs` for the caller to close.
+fn openRedirs(ip: *Interp, cmd: ast.Command, env: *Env, redirs: *std.ArrayList(Redir)) Error!void {
     for (cmd.redirs) |r| {
         var arg: []const u8 = "";
         if (r.target) |t| {
@@ -330,24 +345,36 @@ fn openRedirs(ip: *Interp, cmd: ast.Command, env: *Env) Error![]const Redir {
         }
         var fd: sys.fd_t = -1;
         switch (r.kind) {
-            .out, .append, .err, .err_append, .both => {
-                const append = r.kind == .append or r.kind == .err_append;
+            .out, .append, .err, .err_append, .both, .both_append => {
+                const append = r.kind == .append or r.kind == .err_append or r.kind == .both_append;
                 fd = sys.open(mem.gpa, arg, .{ .ACCMODE = .WRONLY, .CREAT = true, .TRUNC = !append, .APPEND = append, .CLOEXEC = true }, 0o666) catch {
-                    closeRedirs(redirs.items);
-                    return ip.raiseFile(r.span, arg, "cannot open {s} for writing: {s}", .{ arg, sys.errnoText() });
+                    ip.raiseFile(r.span, arg, "cannot open {s} for writing: {s}", .{ arg, sys.errnoText() }) catch {};
+                    ip.err.redirect = true;
+                    return error.Raise;
                 };
             },
             .in => {
                 fd = sys.open(mem.gpa, arg, .{ .CLOEXEC = true }, 0) catch {
-                    closeRedirs(redirs.items);
-                    return ip.raiseFile(r.span, arg, "cannot open {s} for reading: {s}", .{ arg, sys.errnoText() });
+                    ip.raiseFile(r.span, arg, "cannot open {s} for reading: {s}", .{ arg, sys.errnoText() }) catch {};
+                    ip.err.redirect = true;
+                    return error.Raise;
                 };
             },
             else => {},
         }
         redirs.append(mem.gpa, .{ .kind = r.kind, .arg = arg, .span = r.span, .fd = fd }) catch @panic("out of memory");
     }
-    return redirs.items;
+}
+
+/// Only output redirections: what may stand with no command (`> file`).
+fn onlyOutput(redirs: []const ast.Redirect) bool {
+    for (redirs) |r| if (r.kind == .in or r.kind == .here_string) return false;
+    return redirs.len > 0;
+}
+
+/// The target of a command that is only redirections; `runLocal` never calls it.
+fn noCommand(_: *Interp, _: []const []const u8, _: Span) Error!u8 {
+    return 0;
 }
 
 fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: bool) Error!Stage {
@@ -363,9 +390,26 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
         s.* = .{ .name = a.name, .value = one.items[0] };
     }
 
-    const redirs = try openRedirs(ip, cmd, env);
+    var opened: std.ArrayList(Redir) = .empty;
+    openRedirs(ip, cmd, env, &opened) catch |e| {
+        if (e != error.Raise or !ip.err.redirect) {
+            closeRedirs(opened.items);
+            return e;
+        }
+        // The command does not run; whether that ends the script is decided
+        // where it would have run, as for a command that is not found.
+        const failed: Missing = .{ .span = ip.err.span, .status = 1, .message = ip.err.message, .redirect = ip.err };
+        return .{ .span = cmd.span, .argv = argv.items, .target = .missing, .redirs = opened.items, .sets = sets, .missing = boxed(failed) };
+    };
+    const redirs: []const Redir = opened.items;
 
-    if (argv.items.len == 0) return ip.raise(cmd.span, "empty command", .{});
+    if (argv.items.len == 0) {
+        // A bare `> file` empties or makes the file, as in sh. Words that expand
+        // to nothing are still a mistake.
+        if (cmd.words.len == 0 and onlyOutput(cmd.redirs)) return .{ .span = cmd.span, .argv = &.{}, .target = .{ .builtin = noCommand }, .redirs = redirs, .sets = sets };
+        closeRedirs(redirs);
+        return ip.raise(cmd.span, "empty command", .{});
+    }
     // `command NAME ...` runs the builtin or program, skipping functions. A
     // user function called `command` still wins, as any function does.
     var args: []const []const u8 = argv.items;
@@ -448,8 +492,14 @@ fn prepare(ip: *Interp, cmd: ast.Command, env: *Env, strict: bool, force_skip: b
 /// Redirect the shell's own output while a chain writes its result.
 pub fn redirect(ip: *Interp, redirs: []const ast.Redirect, env: *Env) Error![3]sys.fd_t {
     const cmd: ast.Command = .{ .span = redirs[0].span, .words = &.{}, .redirs = redirs };
-    const opened = try openRedirs(ip, cmd, env);
-    defer closeRedirs(opened);
+    var list: std.ArrayList(Redir) = .empty;
+    defer closeRedirs(list.items);
+    openRedirs(ip, cmd, env, &list) catch |e| {
+        // Not a command of its own: it stays an error that ends the statement.
+        ip.err.redirect = false;
+        return e;
+    };
+    const opened = list.items;
     var saved: [3]sys.fd_t = .{ -1, -1, -1 };
     for (0..3) |i| {
         const rc = linux.fcntl(@intCast(i), linux.F.DUPFD_CLOEXEC, 10);
@@ -481,7 +531,7 @@ fn applyRedirs(redirs: []const Redir) bool {
     for (redirs) |r| switch (r.kind) {
         .out, .append => sys.dup2(r.fd, 1) catch return false,
         .err, .err_append => sys.dup2(r.fd, 2) catch return false,
-        .both => {
+        .both, .both_append => {
             sys.dup2(r.fd, 1) catch return false;
             sys.dup2(r.fd, 2) catch return false;
         },
@@ -513,7 +563,20 @@ fn strArgs(argv: []const []const u8) []const Value {
     return vals;
 }
 
+/// A builtin's status once it is done: 1, with a message, when what it printed
+/// could not be written. `before` is what an outer builtin had already noted.
+fn checkOutput(name: []const u8, status: u8, before: ?linux.E) u8 {
+    const failed = sys.stdout_failed;
+    sys.stdout_failed = before;
+    const e = failed orelse return status;
+    sys.last_errno = e;
+    sys.write(2, mem.print("dksh: {s}: write error: {s}\n", .{ name, sys.errnoText() }));
+    return if (status == 0) 1 else status;
+}
+
 fn runLocal(ip: *Interp, st: Stage) Error!u8 {
+    // `> file` with no command: the redirections were all there is to do.
+    if (st.argv.len == 0) return 0;
     // `status()` forgives a missing command only where it is written, not in
     // a function or file it runs.
     const depth = ip.status_depth;
@@ -523,8 +586,10 @@ fn runLocal(ip: *Interp, st: Stage) Error!u8 {
         .func => |f| {
             // A function that declares flags or types sorts its words by them.
             if (cmdargs.wantsHelp(f, st.argv[1..])) {
+                const before = sys.stdout_failed;
+                sys.stdout_failed = null;
                 sys.write(1, cmdargs.helpText(f));
-                return 0;
+                return checkOutput(st.argv[0], 0, before);
             }
             const bound = try cmdargs.bind(ip, f, st.argv[1..], st.span);
             ip.named = bound.named;
@@ -532,8 +597,15 @@ fn runLocal(ip: *Interp, st: Stage) Error!u8 {
             return 0;
         },
         .builtin => |b| {
-            if (builtins.helpRequested(st.argv[0], st.argv)) return builtins.helpPage(ip, st.argv[0], st.span);
-            return b(ip, st.argv, st.span);
+            // `source` runs a whole file, whose commands each answer for themselves.
+            if (std.mem.eql(u8, st.argv[0], "source") and !builtins.helpRequested(st.argv[0], st.argv)) return b(ip, st.argv, st.span);
+            const before = sys.stdout_failed;
+            sys.stdout_failed = null;
+            const status = if (builtins.helpRequested(st.argv[0], st.argv))
+                try builtins.helpPage(ip, st.argv[0], st.span)
+            else
+                try b(ip, st.argv, st.span);
+            return checkOutput(st.argv[0], status, before);
         },
         else => unreachable,
     }
@@ -631,7 +703,7 @@ fn shebangInterpreter(path: []const u8) ?[]const u8 {
 /// Whether the pending error is a command that failed, which `||`, `&&` and
 /// conditions take as the status of whatever was running it.
 fn commandFailure(ip: *const Interp) bool {
-    return ip.err.kind == .command and !ip.err.stops;
+    return (ip.err.kind == .command or ip.err.redirect) and !ip.err.stops;
 }
 
 fn childMain(ip: *Interp, st: Stage, handled: bool) noreturn {
@@ -642,13 +714,13 @@ fn childMain(ip: *Interp, st: Stage, handled: bool) noreturn {
     switch (st.target) {
         .external => execExternal(ip, st),
         .missing => {
-            sys.write(2, missingText(st.missing.?));
+            saySo(ip, st.missing.?);
             sys.exit(st.missing.?.status);
         },
         else => {
             const status = runLocal(ip, st) catch |e| switch (e) {
                 error.Raise => blk: {
-                    if (!handled or !commandFailure(ip) or ip.err.not_found) ip.report();
+                    if (!handled or !commandFailure(ip) or ip.err.not_found or ip.err.redirect) ip.report();
                     break :blk ip.errorStatus();
                 },
                 error.Exit => ip.exit_code,
@@ -661,7 +733,7 @@ fn childMain(ip: *Interp, st: Stage, handled: bool) noreturn {
 
 /// `exec` with no program: its redirections are the shell's from here on.
 fn keepsRedirs(st: Stage) bool {
-    if (st.target != .builtin or st.redirs.len == 0 or !std.mem.eql(u8, st.argv[0], "exec")) return false;
+    if (st.target != .builtin or st.redirs.len == 0 or st.argv.len == 0 or !std.mem.eql(u8, st.argv[0], "exec")) return false;
     return st.argv.len == 1 or (st.argv.len == 2 and std.mem.eql(u8, st.argv[1], "--"));
 }
 
@@ -688,7 +760,7 @@ fn runInProcess(ip: *Interp, st: Stage, handled: bool) Error!u8 {
         // A command that failed inside ends the function there.
         if (e != error.Raise or !handled or !commandFailure(ip)) return e;
         if (ip.promptInterrupt()) return ip.interrupted();
-        if (ip.err.not_found) ip.report();
+        if (ip.err.not_found or ip.err.redirect) ip.report();
         return ip.errorStatus();
     };
 }
@@ -755,6 +827,14 @@ fn reportStages(ip: *Interp, stages: []const Stage, status: u8, began: analysis.
 }
 
 fn runStages(ip: *Interp, pl: ast.Pipeline, stages: []Stage, strict: bool, at_prompt: bool, handled: bool) Error!PipeResult {
+    // A redirection that failed, with nothing to handle it, ends the script
+    // before any command of the pipeline starts.
+    if (ip.errexit and !handled) for (stages) |st| {
+        if (st.missing) |m| if (m.redirect != null and (strict or stages.len > 1)) {
+            for (stages) |other| closeRedirs(other.redirs);
+            return raiseMissing(ip, st);
+        };
+    };
     if (stages.len == 1) {
         const st = stages[0];
         switch (st.target) {
@@ -1136,6 +1216,7 @@ fn runBackground(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
     if (pid == 0) {
         ip.in_child = true;
         jobs.childSetup(0, ip.interactive, false);
+        if (!ip.interactive) jobs.ignoreInterrupts();
         ip.interactive = false; // not the terminal owner; stages stay in this job's group
         // Background jobs must not read the terminal.
         if (sys.open(mem.gpa, "/dev/null", .{ .CLOEXEC = true }, 0)) |fd| {

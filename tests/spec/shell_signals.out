@@ -1,0 +1,14 @@
+PIPE alone
+PIPE child
+PIPE piped
+INT alone
+INT child
+INT piped
+QUIT alone
+QUIT child
+QUIT piped
+INT is the default otherwise: 130
+background
+background list
+background subshell
+still ignored

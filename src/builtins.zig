@@ -436,10 +436,11 @@ fn cmdPwd(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
         }
         return badCount("pwd", "too many arguments");
     }
-    const dir = if (physical) (sys.getcwd(mem.gpa) catch {
+    const pwd: ?[]const u8 = if (ip.env_map.get("PWD")) |v| (if (v == .str) v.str else null) else null;
+    const dir = (if (physical) sys.getcwd(mem.gpa) else cdpath.logical(mem.gpa, pwd)) catch {
         errOut("pwd: cannot read the current directory: {s}\n", .{sys.errnoText()});
         return 1;
-    }) else logicalCwd(ip);
+    };
     sys.write(1, mem.print("{s}\n", .{dir}));
     return 0;
 }
@@ -2003,7 +2004,7 @@ fn nTrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const n: u5 = @intCast(@backingInt(sig));
     if (handler == .null_) {
         _ = ip.traps.remove(n);
-        signals.set(sig, if (ip.interactive and sig == .INT) .catch_ else if (ip.interactive and (sig == .QUIT or sig == .TSTP)) .ignore else .default);
+        signals.set(sig, if (ip.interactive and sig == .INT) .catch_ else if ((ip.interactive and (sig == .QUIT or sig == .TSTP)) or jobs.staysIgnored(sig)) .ignore else .default);
     } else {
         ip.traps.put(mem.gpa, n, handler) catch @panic("out of memory");
         ip.trap_spans[n] = span;

@@ -316,6 +316,7 @@ const bash_commands = [_][2][]const u8{
     .{ "logout", "write `exit`" },
     .{ "select", "write `var pick = ui.menu([...])`; see `help ui.menu`" },
     .{ "until", "write `while ! command { }`, or `while (!done) { }`" },
+    .{ "trap", "dksh's `trap` is a function that takes a signal name and a function: `trap(\"EXIT\", fn(s) { rm -f $tmp })`" },
     .{ "builtin", "write the command's name; `command NAME` runs the program past a function" },
     .{ "enable", "dksh cannot turn its builtins off; `command NAME` runs the program" },
     .{ "complete", "completion comes from the program or its description file; see `help completion`" },

@@ -138,7 +138,7 @@ pub const Word = struct {
     parts: []const WordPart,
 };
 
-pub const RedirKind = enum { out, append, in, err, err_append, both, err_to_out, here_string };
+pub const RedirKind = enum { out, append, in, err, err_append, both, both_append, err_to_out, here_string };
 
 pub const Redirect = struct {
     kind: RedirKind,

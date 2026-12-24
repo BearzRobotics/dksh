@@ -1,0 +1,15 @@
+one
+-two
+three
+-x
+after -c --
+after -c -l
+after -c -e
+after -c -
+after -ec
+after +e -c
+2 dksh: -c needs an argument
+pid 0
+pid 3
+killed 143
+unknown 127
