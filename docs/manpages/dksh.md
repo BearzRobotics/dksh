@@ -11,15 +11,9 @@ dksh - a Unix shell with a C-style scripting language
 
 # DESCRIPTION
 
-dksh is an interactive shell with pipelines, redirection, job control, tab
-completion, history and a programmable prompt. It is also a scripting language
-that reads like C instead of sh: declared variables, real types, braces,
-functions, classes, regular expressions, and errors that stop the script
-instead of being ignored.
+dksh is two things. It is a *shell*, the program that reads the commands you type and runs them: it has pipelines, redirection, job control, tab completion, history and a programmable prompt. It is also a *scripting language*, for keeping commands and logic in a file. That language reads like C instead of `sh` (the older shell language that bash follows): declared variables, real types, braces, functions, classes, regular expressions, and errors that stop the script instead of being ignored.
 
-It is one static binary with no runtime dependencies. It does not run sh or
-bash syntax. A script whose first line names another interpreter (for example
-`#!/usr/bin/bash`) is handed to that interpreter.
+It is one static binary (a single file) with no runtime dependencies: it needs nothing else installed. It does not run sh or bash syntax. A script whose first line names another interpreter (for example `#!/usr/bin/bash`) is handed to that interpreter.
 
 This page is the short reference. The language is in **dksh-language**(7), a
 guide with common tasks is in **dksh-scripting**(7), startup files and the
@@ -30,135 +24,130 @@ the topic list (`help CATEGORY` shows one) and `help search WORD` finds it.
 
 # FIRST STEPS
 
-If you know a little bash: type commands as usual (`ls -l`, `cd /tmp`, `grep x file | sort`). What differs is the language around them. A variable is made with `var` and read with `$`, a block uses braces, and the text of a string is put into place with `${ }`:
+A *shell* is the program that reads what you type and runs it. A *script* is a file of the same kind of lines, so that you can run them again. You never need to have written one before.
 
-    $ var name = "world"
-    $ print("hello ${name}\n")
-    hello world
+Start dksh by typing `dksh`. It shows a *prompt* and waits. Type commands and press Enter after each:
 
-Put the same lines in a file and run it:
+    ls -l                    # list the files here
+    cd /tmp                  # go to the folder /tmp
+    grep hello notes.txt     # show the lines of a file that hold hello
 
-    $ dksh hello.dksh a b
+A *variable* is a name that holds a value. Make one with `var`. To put its value into a piece of text, write `${name}`. `\n` means "start a new line":
 
-Inside a script the arguments are in the list `args` (`["a", "b"]`). Check a script without running it with `dksh -n hello.dksh`: no output and status 0 mean it is well formed. When something is unclear, type `help` (a full-screen guide), `help NAME` for one thing, or `help search WORD`. Code you wrote for bash will not run unchanged; the BUGS section lists what dksh leaves out on purpose.
+    var name = "world"
+    print("hello ${name}\n")
+
+That prints `hello world`.
+
+To make a script, put those two lines in a file called `hello.dksh` and run it:
+
+    dksh hello.dksh
+
+Words you type after the file name are the script's *arguments*. Inside the script they are the list `args`, so `dksh hello.dksh a b` gives `args` the value `["a", "b"]`.
+
+Check a script for mistakes without running it. No output means none were found:
+
+    dksh -n hello.dksh
+
+When something is unclear, type `help` (a full-screen guide), `help NAME` for one thing, or `help search WORD`. Code written for bash, the shell most Linux systems use, will not run unchanged; the BUGS section lists what dksh leaves out on purpose.
 
 # OPTIONS
 
-Short options may be combined (`-nx`). A leading `+` turns an option off.
-Options come before the script name; everything after it goes to the script in
-the `args` list.
+An *option* is a word that starts with a dash and changes how dksh behaves. Options come before the script name; everything after the name goes to the script, in the `args` list. Short options may be combined: `-nx` is `-n` and `-x`. A leading `+` turns an option off, as in `+e`.
+
+The ones used most are `-c` (run one line), `-n` (check a script) and `-x` (show what runs).
 
 -c source
-: Run the string as a program: the first word after `-c` that is not an option
-  (`-c -- cmd`, `-c -e cmd`). Remaining arguments become `args`.
+: Run the text `source` as a program, without making a file:
+
+      dksh -c 'print("${1 + 2}\n")'     # prints 3
+
+  `source` is the first word after `-c` that is not an option (`-c -- cmd`, `-c -e cmd`). Words after it become `args`. When the text is only one program with its arguments, dksh turns into that program (as `bash -c` does) instead of waiting for it.
 
 -s
-: Read the program from standard input, all of it before it runs; the words
-  after `-s` become `args`.
+: Read the program from *standard input* (what is typed or piped in), all of it before it runs. Words after `-s` become `args`.
 
 --profile-d-group-write
-: With `-l`, let the login profile load `profile.d` files that any group can
-  write (see **dksh-config**(5)).
+: With `-l`, let the login profile load `profile.d` files that any group of users can write (see **dksh-config**(5)).
 
 -l
-: Login shell: read the login profile first. Implied when argv[0] starts with
-  a dash.
+: Act as a *login shell*, the kind you get when you log in: read the login profile (a settings file) first. This is implied when the name dksh was started under (argv[0]) starts with a dash.
 
 -i
-: Interactive even if standard input is not a terminal.
+: Be *interactive* (show a prompt, take typed commands) even if standard input is not a terminal.
 
 -n
-: Parse and resolve only. Reports errors and warnings. Runs nothing, also when
-  the script comes from standard input. File names
-  after the first are checked too (`dksh -n a.dksh b.dksh c.dksh`); the status
-  is the worst of them (127 when a file cannot be read), so one call checks a
-  whole directory: `dksh -n examples/*.dksh`.
+: Check, do not run. dksh reads the script and looks up its names ("parse and resolve"), then reports errors and warnings. Nothing runs, also when the script comes from standard input.
+
+  You can name several files. The status is the worst of them (127 when a file cannot be read), so one call checks a whole folder:
+
+      dksh -n examples/*.dksh
 
 -x
-: Trace. Print each command to standard error as `+ file:line function: cmd`
-  before it runs.
+: Trace: before each command runs, print it to *standard error* (the stream for messages) as `+ file:line function: cmd`, with variables already filled in:
+
+      $ dksh -x -c 'echo hi'
+      + -c:1: echo hi
+      hi
 
 --trace=format
-: Trace in another form than `-x`. `text` is `-x`. `calls` is `-x` plus a line
-  when a function is called (`> file:line name(args)`) and when it returns
-  (`< name returned value (time)`). `json` writes one JSON object a line, for
-  programs: each command when it has finished (`file`, `line`, `function`,
-  `command` as expanded, `env`, `kind`, `time`, `duration`, `status`), and each
-  call and return of a function with its arguments and value. The trace goes to
-  standard error, or to the file `DKSH_TRACE_FILE` names.
+: Trace in another form than `-x`. `format` is one of:
+
+  - `text`: the same as `-x`.
+  - `calls`: `-x`, plus a line when a function is called (`> file:line name(args)`) and when it returns (`< name returned value (time)`).
+  - `json`: one JSON object a line, for programs to read: each command when it has finished (`file`, `line`, `function`, `command` with variables filled in, `env`, `kind`, `time`, `duration`, `status`), and each call and return of a function with its arguments and value.
+
+  The trace goes to standard error, or to the file that the variable `DKSH_TRACE_FILE` names.
 
 --coverage[=file]
-: Run the script (with `--test`, its tests) and report which lines that start a
-  statement ran, in the script and in the files it imports: a summary on
-  standard error, or JSON in `file`. With `--test`, the lines that did not run are what
-  the tests leave untested.
+: Run the script, then report which lines ran, in the script and in the files it imports: a summary on standard error, or JSON in `file`. A line counts if a statement starts on it. With `--test`, the tests are run, so the lines that did not run are what the tests leave untested.
 
 --profile[=file]
-: Run the script and report the time spent: each function (calls, total time,
-  self time without the functions it called) and each program it ran. A table
-  on standard error, or JSON in `file`.
+: Run the script, then report where the time went: for each function, the number of calls, the total time and its own time (without the functions it called), and the same for each program it ran. A table on standard error, or JSON in `file`.
 
 -e, +e
-: Failed commands stop the script (the default) / do not.
+: `-e`: a command that fails stops the script (this is the default). `+e`: go on.
 
 --dump-ast
-: Print the syntax tree instead of running.
+: Instead of running, print how dksh read the script (the *syntax tree*) as nested parentheses (S-expressions) with line:column.
 
 --tree
-: Like `--dump-ast`, drawn as an ASCII tree.
+: Like `--dump-ast`, but drawn as a tree of ASCII characters.
 
 --flowchart[=format]
-: Draw the control flow instead of running. format is `ascii` (the default),
-  `svg` or `edges`.
-  In the `ascii` picture `[ ]` is a step, `< >` a choice, `( )` a start or end,
-  and `{ }` a boundary such as `try`. A `|` leads on to the next box; a line on
-  the right is a jump to the `v<` where it arrives, and `^` marks one that goes
-  back up. The `svg` picture also draws a line from every call to the start of
-  the function it calls.
+: Instead of running, draw the order things can happen in: one chart for the top level and one for each function, method and test block. `format` is:
+
+  - `ascii` (the default): drawn with text characters.
+  - `svg`: one picture, on standard output. It also draws a line from every call to the start of the function it calls.
+  - `edges`: the same graph as text, for programs.
+
+  In the `ascii` drawing, `[ ]` is a step, `< >` a choice, `( )` a start or end, and `{ }` a boundary such as `try`. A `|` leads on to the next box. A line on the right is a jump to the `v<` where it arrives, and `^` marks one that goes back up.
 
 --function=name
 : With `--flowchart`, draw only that function or `Class.method`.
 
 --ratio=W:H
-: With `--flowchart=svg`, lay the functions out in columns so the picture has
-  this shape: `16:9`, `4:3`, `1:1`, a decimal such as `1.6:1`, or `slide`
-  (16:9) or `paper` (A4 across). Without it the functions are in one column.
+: With `--flowchart=svg`, arrange the functions in columns so that the picture has this shape: `16:9`, `4:3`, `1:1`, a decimal such as `1.6:1`, `slide` (16:9) or `paper` (A4 across). Without it the functions are in one column.
 
 --columns=N
 : With `--flowchart=svg`, put the functions in at most N columns instead.
 
 --calls=on|off|numbers
-: With `--flowchart=svg` or `edges`, show which function calls which: lines
-  from each call to the start of the function called (on, the default), none
-  (off), or lines numbered in the order a run first meets them (numbers).
+: With `--flowchart=svg` or `edges`, show which function calls which. `on` (the default) draws a line from each call to the start of the function called; `off` draws none; `numbers` numbers the lines in the order a run first meets them.
 
 --lsp
-: Serve editors with the Language Server Protocol on standard input and
-  output (JSON-RPC with `Content-Length` framing; no other option or file is
-  allowed). Nothing in a document is run; the files it imports are only parsed.
-  It gives diagnostics (the errors and warnings of `-n`, up to 20 syntax errors,
-  and checks of imports and of the number of arguments of calls), hover,
-  definition, references, highlights, document symbols, completion, signature
-  help (for functions, `alias.function(` and methods), formatting and quick
-  fixes. A file with a syntax error is repaired in memory so that these keep
-  working after the error. At most 1024 documents of at most 4 MiB each are
-  followed; beyond that the user gets a warning, once on screen and in the
-  document's diagnostics. A request before `initialize` gets error -32002; a
-  second `initialize` or a request after `shutdown` gets -32600. Exit status
-  0 after `shutdown` and `exit`, 1 when the input ends or `exit` comes without
-  `shutdown`. See the Editors section of the guide (`docs/shell.md`).
+: Help a text editor while you write. dksh then speaks the Language Server Protocol, the common language editors use for this. You do not run it yourself: you tell your editor to start `dksh --lsp` (setup files are in `editors/` in the source). Nothing in your file is run; the files it imports are only read.
 
-  The quick fixes rewrite names dksh does not have: `$?` to `status`, `filter`
-  to `where`, `contains` to the operator `in`, and `substr` to a slice.
-  Formatting is that of `dksh fmt`. An unclosed bracket is reported where it
-  opens. If the server does not start, check that `dksh` is on the editor's
-  `PATH`, which can differ from your shell's; the editor's language server log
-  shows the reason. `dksh --lsp` run by hand waits silently for input (Ctrl-D
-  ends it). Setup files are in `editors/` in the source.
+  The editor can then show errors and warnings as you type (those of `-n`, up to 20 syntax errors, and checks of imports and of the number of arguments of calls), help on hover, go to a definition, references and highlights, a list of symbols, completion, help on the arguments of functions and methods, formatting and quick fixes.
+
+  The quick fixes rewrite names dksh does not have: `$?` to `status`, `filter` to `where`, `contains` to the operator `in`, and `substr` to a slice (`s[1..3]`). Formatting is that of `dksh fmt`.
+
+  If the server does not start, check that `dksh` is on the editor's `PATH` (the folders it searches for programs), which can differ from your shell's. The editor's language server log shows the reason. `dksh --lsp` run by hand waits silently for input; Ctrl-D ends it.
+
+  For editor authors: JSON-RPC with `Content-Length` framing on standard input and output; no other option or file is allowed. A file with a syntax error is repaired in memory so the features keep working. An unclosed bracket is reported where it opens. At most 1024 documents of at most 4 MiB each are followed; beyond that the user gets a warning, once on screen and in the document's diagnostics. A request before `initialize` gets error -32002; a second `initialize` or a request after `shutdown` gets -32600. Exit status 0 after `shutdown` and `exit`, 1 when the input ends or `exit` comes without `shutdown`. See the Editors section of the guide (`docs/shell.md`).
 
 --test
-: Run the script's `test` blocks. Exit 1 if any failed. A test that calls
-  `testing.skip` is reported as skipped, which is not a failure.
+: Run the script's `test` blocks (see the guide). The status is 1 if any failed. A test that calls `testing.skip` is reported as skipped, which is not a failure.
 
 --filter=text
 : With `--test`, run only the tests whose name holds *text*.
@@ -170,68 +159,55 @@ the `args` list.
 : With `--test`, add the change in live memory of each test to its line.
 
 --gc-stress=n
-: With `--test`, collect garbage every *n* allocations while the tests run.
+: With `--test`, free unused memory ("collect garbage") every *n* allocations while the tests run. This finds faults in dksh itself.
 
 --debug
-: Run the script, or the `-c` string, under the debugger.
+: Run the script, or the `-c` text, under the *debugger*, which stops it so that you can look at its variables and run it line by line:
+
+      dksh --debug script.dksh
 
 --ex command
-: With `--debug` or `--postmortem`, a debugger command to run; repeat the option
-  for more. No terminal is needed: the debugger talks on standard error. The
-  commands are used one at a time over all the stops, and when they run out
-  while the script is stopped the script ends as `q` ends it (status 1).
+: With `--debug` or `--postmortem`, a debugger command to run. Repeat the option for more:
+
+      dksh --debug --ex c --ex bt script.dksh
+
+  No terminal is needed: the debugger talks on standard error. The commands are used one at a time over all the stops. When they run out while the script is stopped, the script ends as the command `q` ends it (status 1).
 
 --json
-: With `--debug` or `--postmortem`, the debugger writes one JSON object on each
-  line: `start`, `stop`, `frame`, `backtrace`, `locals`, `value`, `breakpoint`,
-  `watchpoint`, `breakpoints`, `trace`, `output`, `note`, `prompt` and `exit`
-  events, for programs to read. With `--test`, the results as one JSON
-  document: `{tests: [{name, status, seconds, error?, reason?}], passed,
-  failed, skipped}`; the tests' own output then goes to standard error.
+: With `--debug` or `--postmortem`, the debugger writes one JSON object on each line, for programs to read. Each has an `event`: `start`, `stop`, `frame`, `backtrace`, `locals`, `value`, `breakpoint`, `watchpoint`, `breakpoints`, `trace`, `output`, `note`, `prompt` or `exit`.
+
+  With `--test`, the results are one JSON document: `{tests: [{name, status, seconds, error?, reason?}], passed, failed, skipped}`. The tests' own output then goes to standard error.
 
 --dap
-: Speak the Debug Adapter Protocol on standard input and output, so that an
-  editor can set breakpoints, step, and look at the calls and variables of a
-  script. It takes no script: the editor's launch request names it, with its
-  arguments, directory and environment. The script runs in its own folder
-  unless the request gives `cwd`; `args` must be a list and `stopOnEntry` a
-  boolean, or the launch is refused. The script's standard input is empty
-  (`input()` gives null, `$(cat)` an empty string: use the editor's Run command
-  for a script that reads input) and its output reaches the editor as output
-  events. `disconnect`, `terminate`, the editor closing standard input and
-  SIGTERM, SIGINT or SIGHUP end the script's programs (SIGTERM, then SIGKILL),
-  even while it waits in `sleep` or a program; `pause` there is answered and
-  takes effect at the next statement. Hit-count breakpoints are not supported,
-  and a breakpoint may be shown as verified before its file is loaded; a later
-  `breakpoint` event corrects it. A `$( )`, a pipeline
-  step, a `subshell` or a `&` job that reaches a breakpoint or a step gets a
-  debug session of its own when the editor can start sessions
-  (`supportsStartDebuggingRequest`); the launch setting `"followChildren":
-  false` turns that off, and the child then runs on without stopping. See
-  `editors/README.md` and the debugger section of `docs/shell.md`.
-  It starts a script; it cannot attach to one that is already running.
+: Let an editor run the debugger, with the Debug Adapter Protocol on standard input and output. You do not run it yourself: the editor starts it, and you set breakpoints by clicking in the editor. It takes no script: the editor's launch request names it, with its arguments, directory and environment. Setup is in `editors/README.md`, and the details are in the debugger section of `docs/shell.md`.
+
+  - The script runs in its own folder unless the request gives `cwd`. `args` must be a list and `stopOnEntry` true or false, or the launch is refused.
+  - The script's standard input is empty (`input()` gives null, `$(cat)` an empty string), so use the editor's Run command for a script that reads input. Its output reaches the editor as output events.
+  - `disconnect`, `terminate`, the editor closing standard input, and the signals SIGTERM, SIGINT or SIGHUP end the script's programs (SIGTERM, then SIGKILL), even while it waits in `sleep` or a program. `pause` there is answered and takes effect at the next statement.
+  - Hit-count breakpoints are not supported. A breakpoint may be shown as verified before its file is loaded; a later `breakpoint` event corrects it.
+  - A `$( )`, a pipeline step, a `subshell` or a `&` job that reaches a breakpoint or a step gets a debug session of its own when the editor can start sessions (`supportsStartDebuggingRequest`). The launch setting `"followChildren": false` turns that off, and the child then runs on without stopping.
+  - It starts a script; it cannot attach to one that is already running.
 
 --dump-on-error=file
-: When an error that nothing catches ends the script, write the error, the
-  calls with their variables and the source files to file as JSON.
+: When an error that nothing catches ends the script, write the error, the calls with their variables, and the source files to `file` as JSON. This is a *crash dump*, to look at later.
 
 --postmortem file
-: Look at a crash dump with the debugger's commands (`bt`, `frame`, `up`,
-  `down`, `p`, `info locals`, `list`). Nothing runs.
-  `--ex` and `--json` work as with `--debug`. `step`, `next`, `finish`, `shell`
-  and changing a variable are refused, a function held in a variable comes back
-  as its text, and `c` or `q` leaves. The dump holds the values of variables, so
-  it may hold secrets.
+: Look at a crash dump with the debugger's commands (`bt`, `frame`, `up`, `down`, `p`, `info locals`, `list`). Nothing runs:
+
+      dksh --dump-on-error=crash.json deploy.dksh
+      dksh --postmortem crash.json
+
+  `--ex` and `--json` work as with `--debug`. `step`, `next`, `finish`, `shell` and changing a variable are refused, a function held in a variable comes back as its text, and `c` or `q` leaves. The dump holds the values of variables, so it may hold secrets.
 
 --explain code [--no-color]
-: Explain an error code such as E0001: the cause, a failing example and the
-  fixed one. The code in it is colored like the prompt when the output is a
-  terminal; `--no-color`, a non-empty `NO_COLOR`, `TERM=dumb` and a pipe turn
-  that off.
+: Explain an error code such as E0001: the cause, an example that fails and the fixed one:
+
+      dksh --explain E0001
+
+  The code in it is colored like the prompt when the output is a terminal. `--no-color`, a non-empty `NO_COLOR`, `TERM=dumb` and a pipe turn that off.
 
 --welcome
-: Print the welcome a new user gets: how `|>` and `|` work together, and how
-  to turn a program's records off and on.
+: Print the welcome a new user gets: how `|>` and `|` work together, and how to turn a program's records off and on.
 
 -v, --version
 : Print the version.
@@ -244,11 +220,19 @@ the `args` list.
 
 # FORMATTING SCRIPTS
 
-`dksh fmt` rewrites scripts in the dksh style: one tab per level (`--indent=N` writes N spaces
-instead, 1 to 8), the opening brace on the line of what opens it, one space around binary operators,
-no trailing space, at most one blank line in a row. It changes layout only.
-Commands (their words, pipes, redirections, quoting and spacing), strings and
-comments are left as written, and so are your line breaks.
+*Formatting* a script means tidying its layout so that it is easy to read:
+
+    dksh fmt deploy.dksh
+
+The file is rewritten with:
+
+- one tab for each level of `{ }`;
+- the opening brace on the line of what opens it;
+- one space around operators such as `==` and `+`;
+- no spaces at the ends of lines;
+- at most one blank line in a row.
+
+It changes layout only. Commands (their words, pipes, redirections, quoting and spacing), strings and comments are left as written, and so are your line breaks.
 
 fmt file...
 : Rewrite each file in place. Prints nothing.
@@ -257,166 +241,159 @@ fmt -
 : Read standard input and write the result to standard output.
 
 --indent=N
-: With `fmt`, indent with N spaces per level (1 to 8) instead of one tab. Without it `fmt` reads the file's `.editorconfig` (`indent_style`, `indent_size`, `tab_width`).
+: With `fmt`, indent with N spaces per level (1 to 8) instead of one tab. Without it `fmt` reads the file's `.editorconfig` (`indent_style`, `indent_size`, `tab_width`), the file that also tells editors how to indent.
 
 --check
-: With `fmt`, change nothing; print the name of each file that would change and
-  exit 1 if there is one.
+: With `fmt`, change nothing. Print the name of each file that would change, and exit 1 if there is one.
 
 --diff
-: With `fmt`, change nothing; print what would change as a unified diff.
+: With `fmt`, change nothing. Print what would change, old lines marked `-` and new ones `+` (a unified diff).
 
-Status 2 is a syntax error (reported as `-n` reports it; the file is not
-changed) or a file that cannot be read or written. Status 3 means the result
-would not have the same meaning, which is a bug in `dksh fmt`; the file is not
-changed. A script named `fmt` is run as `dksh ./fmt`. The style is described in
-`docs/style.md`; **dksh --lsp** also formats a document.
+Status 2 is a syntax error (reported as `-n` reports it; the file is not changed) or a file that cannot be read or written. Status 3 means the result would not have the same meaning, which is a bug in `dksh fmt`; the file is not changed. A script that is itself named `fmt` is run as `dksh ./fmt`. The style is described in `docs/style.md`; **dksh --lsp** also formats a document.
 
 # BUILTIN COMMANDS
 
-These run inside the shell because they change its state. The first word of a
-command is looked up as a function of yours, then a builtin, then a program in
-`PATH` (or the path given, if it contains a slash).
+A *builtin* is a command that dksh runs itself, inside the shell, instead of starting a program, because it changes the shell's own state (which folder you are in, for example). The first word of a command is looked up as a function of yours, then a builtin, then a program in `PATH` (the list of folders that hold programs), or at the path given if it contains a slash.
 
-Every builtin takes `--help` (and a lone `-h` where `-h` is not an option): it
-prints what `help NAME` prints and runs nothing. An option a builtin does not
-have gives `NAME: -x: invalid option`, its usage line and a hint, with status 2;
-the wrong number of operands is reported the same way. `--` ends the options of
-a builtin that takes operands.
+Every builtin takes `--help` (and a lone `-h` where `-h` is not an option): it prints what `help NAME` prints and runs nothing:
+
+    cd --help
+
+An option a builtin does not have gives `NAME: -x: invalid option`, its usage line and a hint, with status 2; the wrong number of words is reported the same way. `--` ends the options of a builtin that takes words. In the forms below, `[ ]` means a part you may leave out, `|` means "or", and `...` means more may follow.
 
 echo [-neE] [word...]
-: Write the words with one space between them and a newline. `-n` leaves out
-  the newline; `-e` reads backslash escapes in the words (`\n \t \e \xHH
-  \uHHHH \0NNN`, and `\c` to stop); `-E` (the default) does not. Quoting is done
-  before echo sees the words. `print(...)` is the dksh way for values.
+: Print the words with one space between them, then start a new line:
+
+      echo hello world
+
+  - `-n`: do not start a new line.
+  - `-e`: read backslash escapes in the words (`\n \t \e \xHH \uHHHH \0NNN`, and `\c` to stop).
+  - `-E` (the default): print backslashes as they are.
+
+  Quoting is done before echo sees the words. `--` is printed like any word. `print(...)` is the dksh way to print values.
 
 cd [-L|-P [-e]] [dir]
-: Change directory. No argument means `$HOME`; `-` means the previous
-  directory. Sets `env.PWD` and `env.OLDPWD`. `-L` (the default) keeps symbolic
-  links in the name; `-P` resolves them first (with `-e`, it fails when the real
-  directory cannot be read). `$CDPATH` is searched for a relative name.
-  The last of `-L` and `-P` wins. After `cd link` (with `-L`), `cwd()` and the
-  prompt say `link`, and `cd ..` goes back to where the link is; with `-P`,
-  `cd ..` goes to the real parent. `--` ends the options, for a name that starts
-  with a dash (`cd -- -name`, or `cd ./-name`). A missing folder, or a file, is
-  an error that offers a similar name if there is one.
+: Change the folder you are in (the *working directory*):
 
-  `CDPATH` is a list of directories separated by colons. A name that does not
-  start with `/`, `./` or `../` (and is not `.` or `..`) is looked up in each of
-  them; an empty entry is the current folder. `cd` prints the folder when
-  `CDPATH` is what found it.
+      cd /tmp       # go to /tmp
+      cd            # go to your home folder
+      cd -          # go back to the previous folder
+
+  It sets `env.PWD` and `env.OLDPWD`. A missing folder, or a file, is an error that offers a similar name if there is one. `--` ends the options, for a name that starts with a dash (`cd -- -name`, or `cd ./-name`).
+
+  A *symbolic link* is a file that points to another folder. `-L` (the default) keeps the link's name: after `cd link`, `cwd()` and the prompt say `link`, and `cd ..` goes back to where the link is. `-P` follows the link first, so `cd ..` goes to the real parent. With `-e` as well, `cd` fails when the real folder cannot be read. The last of `-L` and `-P` wins.
+
+  `CDPATH` is a list of folders separated by colons. A name that does not start with `/`, `./` or `../` (and is not `.` or `..`) is looked up in each of them; an empty entry is the current folder. `cd` prints the folder when `CDPATH` is what found it.
 
 pwd [-L|-P]
-: Print the working directory: links kept (the default) or resolved.
-  It takes nothing but `-L` or `-P`. In a script, `cwd()` gives the same text as a
-  value.
+: Print the folder you are in: with links kept (the default, `-L`) or resolved (`-P`). It takes nothing else. In a script, `cwd()` gives the same text as a value.
 
 exit [n]
-: Exit with status n (default: the last status). Background jobs keep running.
+: Leave the shell, or end the script, with *status* n (a number that says how it went; 0 means success). Without n it is the status of the last command. Background jobs keep running.
 
 set -e, set +e, set -x, set +x, set -h, set +h
-: Stop at a failed command (the default) or go on; trace commands to standard
-  error, or stop; remember where programs were found on `PATH` (the default,
-  `-h`) or look every time (`+h`). It holds for the whole shell from that point.
-  `error()` and mistakes in the code still stop a script after `set +e`. `set`
-  does not make variables; use `var x = 5`.
+: Switch a behavior of the shell on (`-`) or off (`+`):
+
+  - `-e` (the default): stop at a failed command; `+e`: go on.
+  - `-x`: print each command to standard error before it runs; `+x`: stop.
+  - `-h` (the default): remember where programs were found on `PATH`; `+h`: look every time.
+
+  It holds for the whole shell from that point, including the parts that run as separate processes. `error()` and mistakes in the code still stop a script after `set +e`. `set` does not make variables; use `var x = 5`.
 
 source file
-: Run a file in the current global scope; also written `. file`.
+: Run a file inside the current shell (the *global scope*), so that its functions, variables and classes can be used afterwards. `. file` is the same. The check made before a script runs cannot see them, so after a `source`, and in the functions of a script that has one, an undeclared name is reported only when it runs.
 
 jobs [-lp], fg [%n], bg [%n], wait [-n | %n | pid], disown [%n]
-: Job control. `jobs -l` adds process ids and `-p` prints only them; `wait -n`
-  waits for one job to end (127 when there is none). Ctrl-Z stops the
-  foreground job. When it ran inside a loop, a function or a list of commands
-  (`f()`, `a; b`), the whole line stops with it and is listed as one job;
-  `fg` goes on where it stopped, `kill %n` ends it as Ctrl-C would (its `defer`
-  blocks run), and `bg` refuses it with an error, because the rest of the line
-  would wait for the program. The same holds for a `|>` chain whose source or
-  program is an external command (`sleep 60 |> count`): the programs stop and
-  the statement waits with them as one job. Ctrl-C ends the whole chain
-  (status 130), and no program that was still to start is started. A stage
-  that is only dksh (`seq 1 3 |> each(f)`) has no process to stop, so Ctrl-Z does
-  nothing to it. See the job control section of `docs/shell.md`.
+: *Job control*. A *job* is a command line you started. End a line with `&` to run it in the background, so you get the prompt back at once. `%n` means job number n.
 
-  `wait` with no argument is 0 however the jobs ended, and `wait %n` and
-  `wait -n` give the job's status, so a failed job stops a script unless you
-  write `status(wait %1)`. `wait pid` takes a process id as `jobs -p` prints it
-  (127 when it is no job of this shell), and `%+` names the newest job. A
-  finished job is reported as `Done`, `Exit n`, or the signal that ended it.
-  In a script or `-c` string, background jobs ignore INT and QUIT. `bg` and `disown` with no job, or a job number that
-  does not exist, are errors.
+      sleep 100 &      # start a job
+      jobs             # list the jobs
+      fg %1            # wait for job 1 in the foreground
+
+  - `jobs`: list the jobs; `-l` adds process ids (the system's numbers for running programs), `-p` prints only those.
+  - `fg`, `bg`: resume a job in the foreground or the background.
+  - `wait`: wait for every job; its status is 0 however they ended. `wait %n` waits for one and gives its status, so a failed job stops a script unless you write `status(wait %1)`. `wait pid` takes a process id as `jobs -p` prints it (127 when it is no job of this shell), and `%+` names the newest job.
+  - `wait -n`: wait for whichever job ends first, and give its status (127 when there is none).
+  - `disown`: make the shell forget a job.
+
+  Ctrl-Z pauses (stops) the foreground job. When it ran inside a loop, a function or a list of commands (`f()`, `a; b`), the whole line stops with it and is listed as one job; `fg` goes on where it stopped, `kill %n` ends it as Ctrl-C would (its `defer` blocks, code set to run on the way out, still run), and `bg` refuses it with an error, because the rest of the line would wait for the program. The same holds for a `|>` chain whose source or program is an external command (`sleep 60 |> count`): the programs stop and the statement waits with them as one job. Ctrl-C ends the whole chain (status 130), and no program that was still to start is started. A stage that is only dksh (`seq 1 3 |> each(f)`) has no process to stop, so Ctrl-Z does nothing to it.
+
+  A finished job is reported as `Done`, `Exit n`, or the signal that ended it. In a script or `-c` string, background jobs ignore the INT and QUIT signals. INT and QUIT that were ignored when dksh started stay ignored in the programs it runs; PIPE is always at its default in them. `bg` and `disown` with no job, or a job number that does not exist, are errors.
 
 kill [-s sig | -sig] pid|%n..., kill -l [n]
-: Send a signal, TERM unless given, to processes or jobs (`%%` is the current
-  one). `-0` only asks whether the process is there, and `-l` names signals.
+: Send a *signal* (a short message such as "end now") to processes or jobs. The signal is TERM, a request to end, unless you give another. `%%` is the current job.
+
+      kill %1          # ask job 1 to end
+      kill -9 4021     # force process 4021 to end
+
+  `-0` only asks whether the process is there, and `-l` lists the signal names.
 
 exec cmd [arg...]
-: Replace the shell with cmd.
+: Replace the shell with the program `cmd`. When that program ends, there is no shell to come back to.
 
 history [-n] [-c] [--pick] [range] [word...]
-: Print the command history, or the lines holding every word. A range is N (the
-  last N), `A..B`, `A..` or `..B`, with the numbers the list shows; `-n` drops
-  the numbers; `-c` forgets the history this shell holds (the file stays);
-  `--pick`, or Alt-R at the prompt, opens a full-screen list with search as you
-  type. Each command is saved with its time, folder and exit status.
+: Print the commands you have run, or only the lines holding every word. A *range* picks part of the list, by the numbers the list shows:
 
-  Words may match in any order, and a word in lower case also matches capital
-  letters. Put `--` before a word that starts with a dash. A script has no typed
-  commands, so `history` prints nothing there. `-c` forgets only this shell's
-  copy; a new shell reads the saved file again.
+      history 15                       # the last 15
+      history 20..30                   # entries 20 to 30
+      history 100..                    # from 100 to the end
+      history ..10                     # the first ten
+      history -n 20..30 > cmd.txt      # no numbers, saved in a file
+      history git push                 # lines holding both words
 
-  In the `--pick` list, Ctrl-D keeps only the commands run in this folder,
-  Ctrl-O only those that succeeded, and Enter puts the command on the prompt
-  without running it. In the list Ctrl-R opens at the prompt, Enter runs the
-  line, Tab puts it on the prompt to edit, Ctrl-D is this folder, Ctrl-S this
-  session, Ctrl-O only successes, and Esc cancels.
+  Words may match in any order, and a word in lower case also matches capital letters. `-n` (`--no-numbers`) drops the numbers. Put `--` before a word that starts with a dash. `-c` forgets the history this shell holds; the file stays, and a new shell reads it again. A script has no typed commands, so `history` prints nothing there. Each command is saved with its time, folder and exit status.
+
+  `--pick`, or Alt-R at the prompt, opens a full-screen list with search as you type: Ctrl-D keeps only the commands run in this folder, Ctrl-O only those that succeeded, and Enter puts the command on the prompt without running it.
+
+  Ctrl-R at the prompt is a smaller list: Enter runs the line, Tab puts it on the prompt to edit, Ctrl-D is this folder, Ctrl-S this session, Ctrl-O only successes, and Esc cancels.
 
 hash [-r | -d name... | name...]
-: Show the programs whose place on `PATH` is remembered, with how often each
-  ran; `-r` forgets all, a name looks it up now, `-d` forgets one. `set +h`
-  turns it off.
-  `hash NAME` fails when there is no such program, and `hash -d NAME` when it
-  was not remembered.
+: dksh remembers where it found each program on `PATH`, to be quick. `hash` shows that list, with how often each ran. `-r` forgets all, a name looks it up now, and `-d` forgets one. The list is cleared when `PATH` changes, and `set +h` turns it off. `hash NAME` fails when there is no such program, and `hash -d NAME` when it was not remembered.
 
 which [-a] name...
-: Say where a name comes from: a function, a builtin or a program (`-a` lists
-  every match). Status 0 only when every name was found.
+: Say where a name comes from: a function, a builtin or a program:
+
+      which ls
+
+  Without `-a` the first match is shown; `-a` lists every match (function, builtin, then every program on `PATH`). The status is 0 only when every name was found. Before `|>` it gives records (rows with named parts). `type(x)` is the kind of a value.
 
 command name args... | command -v|-V name
-: Run the builtin or program name, skipping functions. `-v` prints what would
-  run and fails if nothing would; `-V` describes it.
+: Run the builtin or program `name`, skipping your functions of that name. `-v` prints what would run and fails if nothing would; `-V` describes it.
 
 status | status() | status(command)
-: The status of the last command; with a command, run it and give its status
-  without raising an error.
+: The status of the last command (0 means it worked). Type `status` alone to see it; write `status()` inside an expression. With a command, run it and give its status, without an error when it fails:
+
+      var rc = status(grep hello notes.txt)
 
 umask [-S] [mode]
-: Show or set the file creation mask (octal); `-S` shows it as `u=rwx,g=rx,o=rx`.
-  A new mask is given in octal only (`u=rwx` is not accepted). It applies to the
-  programs the shell starts too.
+: Show or set the *file creation mask*: the permissions that new files do not get. It is written in octal (digits 0 to 7); `-S` shows it as `u=rwx,g=rx,o=rx`. A new mask is given in octal only (`u=rwx` is not accepted). It applies to the programs the shell starts too.
 
 ulimit [-HS] [-a] [-cdflmnstuv] [n|unlimited]
-: Show or set resource limits. With neither `-H` nor `-S` both the soft and hard
-  limit are set.
+: Show or set *resource limits*, the most a process may use of something. `-a` lists all, and `unlimited` removes a limit. The letters:
 
-  The letters and their units: `-c` core dump size (blocks of 512 bytes), `-d`
-  data (kB), `-f` size of a file written (blocks of 512 bytes; the default),
-  `-l` locked memory (kB), `-m` resident memory (kB), `-n` open files, `-s`
-  stack (kB), `-t` CPU seconds, `-u` processes, `-v` virtual memory (kB).
-  `unlimited` removes a limit and `-a` lists all. The soft limit (`-S`) is the
-  one enforced, the hard limit (`-H`) its ceiling; showing gives the soft one
-  unless `-H` is given. Only root can raise a hard limit, and asking for more
-  than is allowed is an error.
+  - `-c`: core dump size (blocks of 512 bytes); `-d`: data (kB);
+  - `-f`: size of a file written (blocks of 512 bytes; this is the default);
+  - `-l`: locked memory (kB); `-m`: resident memory (kB);
+  - `-n`: open files; `-s`: stack (kB); `-t`: CPU seconds;
+  - `-u`: processes; `-v`: virtual memory (kB).
+
+  The *soft* limit (`-S`) is the one enforced; the *hard* limit (`-H`) is its ceiling. With neither `-H` nor `-S`, both are set, and showing gives the soft one. Only root (the administrator) can raise a hard limit, and asking for more than is allowed is an error.
 
 help [--text] [--no-color | --json] [name... | category | categories | search word...]
-: Show the documentation of builtins, functions, methods and language topics.
-  On a terminal that can place the cursor it opens a full screen; otherwise, with
-  `--text`, in a pipe and in a script it prints text. `help` lists everything
-  under a heading for each category; `help categories` lists the categories and
-  `help files-and-paths` shows one. `--json` prints every entry as JSON lines.
-  `help E0004` explains an error code and `help myFunction` shows the comment
-  written above a function of yours. In the full screen the arrows choose, Enter
-  reads, `/` searches, and `q` or Esc quits.
+: Show the documentation of builtins, functions, methods and language topics:
+
+      help                     # browse everything
+      help cd                  # one thing
+      help categories          # the groups of topics
+      help files-and-paths     # one group
+      help search symlink      # everything that mentions a word
+      help E0004               # explain an error code
+
+  On a terminal that can place the cursor (the graphics and screen levels), `help` and `help NAME` open a full screen: arrows choose, Enter reads, `/` searches the topics, `q` or Esc quits, and `[` and `]` go to the previous and the next category. In a page, the keys of the pager `less` scroll it (`j k space b d u g G`), `/` and `?` search it, and `n` and `N` go to the next and the previous match. In a search line every character is text; Enter searches, Esc, Ctrl-G or Ctrl-C cancel it.
+
+  With `--text`, at the text level (`TERM=dumb`, `DKSH_TERM_LEVEL=text`) and when output is not a terminal, `help` prints plain text, in color only on a terminal, through `less -R` when it is long and `less` is installed. `NO_COLOR`, `TERM=dumb` and `--no-color` turn colors off.
+
+  `help CATEGORY` ignores case, a dash stands for a space, and a unique start of three letters is enough; an entry of the same name wins. `help --json` prints every entry as JSON lines, each with its category. `help myFunction` shows the comment written above a function of yours.
 
 # COMING FROM FISH
 
@@ -455,6 +432,9 @@ table. `command ls` gives the program's own text. To turn tables off, run
 For bash and Python see **dksh-scripting**(7), for zsh **dksh-config**(5).
 
 # EXIT STATUS
+
+A command ends with a number, its *status*: 0 means it worked, and anything else
+says how it failed. Type `status` to see the last one.
 
 | Status | Meaning |
 |---|---|
@@ -548,11 +528,16 @@ EDITOR, LESS
 # ERRORS
 
 An error stops a script and shows the file, line, column and source line, then
-the calls that led there. At the prompt a failure never ends the shell; with
-`set -e` at the prompt a failed command is reported in one line, such as
-`status 1: cat nosuchfile`, with what the status usually means for 126, 127,
-130, 134, 137, 139, 141 and 143. Scripts, `-c` strings and sourced files keep
-the full report, and `DKSH_ERROR_STYLE=full` gives it at the prompt too.
+the calls that led there.
+
+At the prompt a failure never ends the shell. With `set -e` at the prompt, a
+failed command is reported in one line:
+
+    status 1: cat nosuchfile
+
+The line also says what the status usually means for 126, 127, 130, 134, 137,
+139, 141 and 143. Scripts, `-c` strings and sourced files keep the full report,
+and `DKSH_ERROR_STYLE=full` gives it at the prompt too.
 
 Common mistakes carry a code, shown as `error[E0004]`: `dksh --explain E0004`
 (or `help E0004`) gives the cause and a failing example with the fix. Codes run
@@ -582,7 +567,7 @@ $XDG_DATA_HOME/structured, $XDG_DATA_DIRS/structured
 
 # EXAMPLES
 
-Run a script and give it arguments (the script prints `arg: a`, `arg: b`; `args` is `["a", "b"]`):
+Run a script and give it arguments (inside the script, `args` is `["a", "b"]`):
 
     dksh script.dksh a b
 
@@ -594,7 +579,8 @@ Run one line of dksh and print the result:
 Check a script without running it. Nothing is printed when it is fine (status 0). A mistake is shown with its place, and the status is 2:
 
     $ dksh -n deploy.dksh
-    $ printf 'if (true {\n' > bad.dksh; dksh -n bad.dksh
+    $ printf 'if (true {\n' > bad.dksh
+    $ dksh -n bad.dksh
     error: expected ')'
      --> bad.dksh:1:10
       |
