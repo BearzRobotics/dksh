@@ -54,7 +54,9 @@ pub fn badJson(ip: *Interp, text: []const u8, failure: json.Failure, span: Span,
     return ip.raiseHint(.bad_data, hints.dataHint("JSON", text, at.line, at.col, failure.message), span, "invalid JSON{s} at line {d}, column {d}: {s}", .{ what, at.line, at.col, failure.message });
 }
 
-fn fromJson(ip: *Interp, text: []const u8, span: Span, what: []const u8) Error!Value {
+fn fromJson(ip: *Interp, raw: []const u8, span: Span, what: []const u8) Error!Value {
+    // A UTF-8 byte order mark is no part of the data.
+    const text = if (std.mem.startsWith(u8, raw, "\xef\xbb\xbf")) raw[3..] else raw;
     var failure: json.Failure = undefined;
     return json.parse(text, &failure) orelse badJson(ip, text, failure, span, what);
 }
@@ -376,6 +378,62 @@ pub fn tomlLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return fromTable(doc.root);
 }
 
+/// The comment lines at the top of a TOML file that a blank line separates from
+/// the first item are about the file, not about that item: they stay when it is
+/// removed. toml-zig keeps them with the item, so they are moved here.
+const TopComments = struct {
+    key: []const u8 = "",
+    lines: []const []const u8 = &.{},
+
+    fn keep(c: TopComments, w: Writer, root: *toml.Table) Error!void {
+        if (c.lines.len == 0 or root.entries.contains(c.key)) return;
+        const a = w.doc.allocator();
+        if (root.count() == 0) {
+            root.footer = std.mem.concat(a, []const u8, &.{ c.lines, root.footer }) catch oom();
+            return;
+        }
+        const first = firstItem(root);
+        var before = first.comments.before;
+        while (before.len > 0 and before[0].len == 0) before = before[1..];
+        var comments = first.comments;
+        comments.before = std.mem.concat(a, []const u8, &.{ c.lines, before }) catch oom();
+        if (first.header) |h| h.* = comments else first.table.setComments(a, first.key, comments) catch
+            return w.ip.raise(w.span, "cannot keep the comments at the top of the file", .{});
+    }
+};
+
+/// Where the comments above the first item of `table` are kept: on a section's
+/// header, or with a key.
+const FirstItem = struct { table: *toml.Table, key: []const u8, comments: toml.Comments, header: ?*toml.Comments = null };
+
+fn firstItem(table: *toml.Table) FirstItem {
+    const key = table.entries.keys()[0];
+    const own = table.commentsOf(key) orelse toml.Comments{};
+    const sub: ?*toml.Table = switch (table.entries.values()[0]) {
+        .table => |t| t,
+        .array => |a| if (a.is_table_array and a.items.items.len > 0) a.items.items[0].table else null,
+        else => null,
+    };
+    if (sub) |t| {
+        // `a.b = 1` keeps its comments with `b`.
+        if (t.kind == .dotted and t.count() > 0) return firstItem(t);
+        if (t.kind != .inline_table and (!t.header.isEmpty() or own.isEmpty())) {
+            if (t.kind != .implicit) return .{ .table = table, .key = key, .comments = t.header, .header = &t.header };
+            if (t.count() > 0) return firstItem(t);
+        }
+    }
+    return .{ .table = table, .key = key, .comments = own };
+}
+
+fn topComments(root: *toml.Table) TopComments {
+    if (root.count() == 0) return .{};
+    const before = firstItem(root).comments.before;
+    var n = before.len;
+    while (n > 0 and before[n - 1].len != 0) n -= 1;
+    if (n == 0) return .{};
+    return .{ .key = root.entries.keys()[0], .lines = before[0..n] };
+}
+
 /// toml.save(path, map). An existing file is changed rather than rewritten
 /// from nothing: its comments stay, and with no differences it is left alone.
 /// A file that is not valid TOML is not overwritten.
@@ -389,7 +447,9 @@ pub fn tomlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
         toml.Document.init(mem.gpa) catch oom();
     defer doc.deinit();
     const w: Writer = .{ .ip = ip, .span = span, .doc = &doc };
+    const top = topComments(doc.root);
     const changed = try w.apply(doc.root, m, 0);
+    try top.keep(w, doc.root);
     if (changed or existing == null) try writeText(ip, path, try render(ip, &doc, span), span);
     return .null_;
 }
