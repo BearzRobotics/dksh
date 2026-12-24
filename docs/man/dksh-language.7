@@ -3715,12 +3715,29 @@ a command that \fBexits non\-zero raises an error\fR, which stops the script
 unless it is caught;
 .IP \(bu 2
 except when the command is the condition of \fBif\fR or \fBwhile\fR, the left side
-of \fB&&\fR or \fB||\fR, negated with \fB!\fR, or wrapped in \fBstatus(...)\fR;
+of \fB&&\fR or \fB||\fR, negated with \fB!\fR, or wrapped in \fBstatus(...)\fR or
+\fBcapture(...)\fR;
 .IP \(bu 2
 a pipeline fails if any command in it fails;
 .IP \(bu 2
 at the interactive prompt, errors are reported and the prompt returns; the
 shell never exits because a command failed.
+.PP
+Some programs use status 1 for an answer, not a failure: \fBgrep\fR found no match
+(\fBgrep \-c\fR prints \fB0\fR and still exits 1), \fBdiff\fR found a difference, \fBtest\fR was
+false. They stop a script like any other command, and the error says so in its
+\fBhelp:\fR line. When the answer is what you want, take it with \fBcapture\fR, which
+keeps the output and the status and never raises:
+.PP
+.RS 4
+.nf
+var r = capture(readelf \-d hello | grep \-c NEEDED)
+print("${r.out} libraries (status ${r.status})\en")      # 0 libraries (status 1)
+.fi
+.RE
+.PP
+or ask for the status alone with \fBstatus(cmd)\fR, test it with \fBif cmd { }\fR, or
+say you do not care with \fBcmd || true\fR.
 .SS "A function whose failure is looked at"
 .PP
 In those same places, a function (or a sourced file) may fail like any command:
