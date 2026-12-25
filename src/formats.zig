@@ -62,7 +62,7 @@ fn fromJson(ip: *Interp, raw: []const u8, span: Span, what: []const u8) Error!Va
 }
 
 pub fn jsonParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return fromJson(ip, try needStr(ip, args[0], span, "argument"), span, "");
+    return fromJson(ip, try needStr(ip, args[0], span, "json.parse: the argument"), span, "");
 }
 
 fn indentArg(ip: *Interp, args: []const Value, at: usize, default: usize, span: Span) Error!usize {
@@ -130,7 +130,7 @@ pub fn toZiggy(ip: *Interp, v: Value, o: ziggy.Options, span: Span) Error![]cons
 }
 
 pub fn ziggyParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return fromZiggy(ip, try needStr(ip, args[0], span, "argument"), span, "");
+    return fromZiggy(ip, try needStr(ip, args[0], span, "ziggy.parse: the argument"), span, "");
 }
 
 /// ziggy.stringify(v, {structs: false}): maps as dictionaries `{ "k": v }`, or, with
@@ -357,7 +357,7 @@ fn needTable(ip: *Interp, v: Value, span: Span) Error!*value.Map {
 }
 
 pub fn tomlParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    var doc = try parseDocument(ip, try needStr(ip, args[0], span, "argument"), span, "");
+    var doc = try parseDocument(ip, try needStr(ip, args[0], span, "toml.parse: the argument"), span, "");
     defer doc.deinit();
     return fromTable(doc.root);
 }
@@ -656,7 +656,7 @@ fn renderYaml(ip: *Interp, doc: *yaml.Document, span: Span) Error![]const u8 {
 }
 
 pub fn yamlParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    var doc = try parseYaml(ip, try needStr(ip, args[0], span, "argument"), span, "");
+    var doc = try parseYaml(ip, try needStr(ip, args[0], span, "yaml.parse: the argument"), span, "");
     defer doc.deinit();
     return fromYaml(ip, doc.root, span);
 }
@@ -824,7 +824,7 @@ fn toXml(ip: *Interp, v: Value, indent: usize, span: Span) Error![]const u8 {
 }
 
 pub fn xmlParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return fromXml(ip, try needStr(ip, args[0], span, "argument"), span, "");
+    return fromXml(ip, try needStr(ip, args[0], span, "xml.parse: the argument"), span, "");
 }
 
 pub fn xmlStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
@@ -927,7 +927,7 @@ fn zsvText(ip: *Interp, records: Value, args: []const Value, at: usize, span: Sp
 }
 
 pub fn zsvParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const text = try needStr(ip, args[0], span, "argument");
+    const text = try needStr(ip, args[0], span, "zsv.parse: the argument");
     return .{ .array = try zsv.parse(ip, text, try readOptions(ip, args, 1, span), span) };
 }
 
@@ -966,10 +966,10 @@ fn tableText(ip: *Interp, kind: []const u8, records: Value, span: Span) Error![]
 }
 
 pub fn csvParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return tableParse(ip, "csv", try needStr(ip, args[0], span, "the text"), args, span);
+    return tableParse(ip, "csv", try needStr(ip, args[0], span, "csv.parse: the text"), args, span);
 }
 pub fn tsvParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return tableParse(ip, "tsv", try needStr(ip, args[0], span, "the text"), args, span);
+    return tableParse(ip, "tsv", try needStr(ip, args[0], span, "tsv.parse: the text"), args, span);
 }
 pub fn csvStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return stages.to(ip, args[0], &.{.{ .str = "csv" }}, span);
@@ -978,20 +978,20 @@ pub fn tsvStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return stages.to(ip, args[0], &.{.{ .str = "tsv" }}, span);
 }
 pub fn csvLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "the path");
+    const path = try needStr(ip, args[0], span, "csv.load: the path");
     return tableParse(ip, "csv", try readText(ip, "csv.load", path, span), args, span);
 }
 pub fn tsvLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "the path");
+    const path = try needStr(ip, args[0], span, "tsv.load: the path");
     return tableParse(ip, "tsv", try readText(ip, "tsv.load", path, span), args, span);
 }
 pub fn csvSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "the path");
+    const path = try needStr(ip, args[0], span, "csv.save: the path");
     try writeText(ip, "csv.save", path, try tableText(ip, "csv", args[1], span), span);
     return .null_;
 }
 pub fn tsvSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "the path");
+    const path = try needStr(ip, args[0], span, "tsv.save: the path");
     try writeText(ip, "tsv.save", path, try tableText(ip, "tsv", args[1], span), span);
     return .null_;
 }

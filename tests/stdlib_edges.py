@@ -19,6 +19,7 @@ import itertools
 import os
 import re
 import resource
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -167,7 +168,6 @@ def walk_memory():
 def main():
     fns = functions()
     failures, counts, unnamed_all = [], {}, {}
-    cwd = tempfile.mkdtemp(prefix="edges-")
     ran = 0
     for name in sorted(fns):
         if ONLY and name != ONLY:
@@ -175,7 +175,13 @@ def main():
         if skipped(name):
             continue
         lo, hi = fns[name]
-        cs, p, problem, unnamed = run_one(name, lo, hi, cwd)
+        # A directory of its own for each function: file.symlink("/", "abc") must not make a later
+        # file.walk("abc") walk the machine. rmtree does not follow links.
+        cwd = tempfile.mkdtemp(prefix="edges-")
+        try:
+            cs, p, problem, unnamed = run_one(name, lo, hi, cwd)
+        finally:
+            shutil.rmtree(cwd, ignore_errors=True)
         if problem == "NOT A FUNCTION":
             continue
         ran += 1

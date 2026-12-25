@@ -77,7 +77,7 @@ pub fn remove(ip: *Interp, args: []const Value, span: Span) Error!Value {
 pub fn indexOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
     switch (args[0]) {
         .str => |s| {
-            const needle = try needStr(ip, args[1], span, "text to find");
+            const needle = try needStr(ip, args[1], span, "list.indexOf: the text to find");
             // A match must start on a character boundary.
             var at: usize = 0;
             var n: i64 = 0;
@@ -99,7 +99,7 @@ pub fn indexOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 pub fn charsOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "argument");
+    const s = try needStr(ip, args[0], span, "text.chars: the argument");
     const out = Value.newArray();
     var at: usize = 0;
     while (at < s.len) {
@@ -112,7 +112,7 @@ pub fn charsOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 /// width(s): the terminal columns the text takes.
 pub fn widthOf(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "argument");
+    const s = try needStr(ip, args[0], span, "text.width: the argument");
     return .{ .int = @intCast(columns_of.of(s)) };
 }
 
@@ -225,7 +225,7 @@ pub fn round(ip: *Interp, args: []const Value, span: Span) Error!Value {
 var seeded: ?std.Random.Xoshiro256 = null;
 
 pub fn seed(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    seeded = if (args.len == 0 or args[0] == .null_) null else std.Random.Xoshiro256.init(@bitCast(try needInt(ip, args[0], span, "seed")));
+    seeded = if (args.len == 0 or args[0] == .null_) null else std.Random.Xoshiro256.init(@bitCast(try needInt(ip, args[0], span, "math.seed: the argument")));
     return .null_;
 }
 
@@ -246,8 +246,8 @@ pub fn random(ip: *Interp, args: []const Value, span: Span) Error!Value {
         const bits = try randomBits(ip, span) >> 11;
         return .{ .float = @as(f64, @floatFromInt(bits)) / 9007199254740992.0 };
     }
-    const low = if (args.len == 2) try needInt(ip, args[0], span, "low") else 0;
-    const high = try needInt(ip, args[args.len - 1], span, "high");
+    const low = if (args.len == 2) try needInt(ip, args[0], span, "math.random: the low") else 0;
+    const high = try needInt(ip, args[args.len - 1], span, "math.random: the high");
     if (high <= low) return ip.raise(span, "math.random(): nothing to choose from {d} up to {d}", .{ low, high });
     const n: u64 = @bitCast(high -% low);
     // Reject the top of the range, which would favor small results.
@@ -846,9 +846,9 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
         var it = args[1].map.m.iterator();
         while (it.next()) |e| {
             if (std.mem.eql(u8, e.key_ptr.*, "name")) {
-                name = try needStr(ip, e.value_ptr.*, span, "name");
+                name = try needStr(ip, e.value_ptr.*, span, "cli.parse: the name");
             } else if (std.mem.eql(u8, e.key_ptr.*, "about")) {
-                about = try needStr(ip, e.value_ptr.*, span, "about");
+                about = try needStr(ip, e.value_ptr.*, span, "cli.parse: the about");
             } else if (std.mem.eql(u8, e.key_ptr.*, "commands")) {
                 commands_setting = e.value_ptr.*;
             } else if (std.mem.eql(u8, e.key_ptr.*, "args")) {
@@ -882,7 +882,7 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
     var i: usize = 0;
     var only_args = false;
     while (i < argv.len) : (i += 1) {
-        const a = try needStr(ip, argv[i], span, "an argument");
+        const a = try needStr(ip, argv[i], span, "cli.parse: an argument");
         if (only_args or a.len < 2 or a[0] != '-') {
             if (!only_args and shown_cmds.len > 0) {
                 // The first plain word names the command; its options are read from here on.
@@ -968,7 +968,7 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
             } else {
                 if (i + 1 >= argv.len) return usageError(ip, name, mem.print("--{s} needs a value", .{long}));
                 i += 1;
-                try store(ip, out, o, try needStr(ip, argv[i], span, "an argument"), name);
+                try store(ip, out, o, try needStr(ip, argv[i], span, "cli.parse: an argument"), name);
             }
             continue;
         }
@@ -1004,7 +1004,7 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
                 } else {
                     if (i + 1 >= argv.len) return usageError(ip, name, mem.print("-{s} needs a value", .{word}));
                     i += 1;
-                    try store(ip, out, o, try needStr(ip, argv[i], span, "an argument"), name);
+                    try store(ip, out, o, try needStr(ip, argv[i], span, "cli.parse: an argument"), name);
                 }
                 continue;
             }
@@ -1033,7 +1033,7 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
             } else {
                 if (i + 1 >= argv.len) return usageError(ip, name, mem.print("-{c} needs a value", .{c}));
                 i += 1;
-                try store(ip, out, o, try needStr(ip, argv[i], span, "an argument"), name);
+                try store(ip, out, o, try needStr(ip, argv[i], span, "cli.parse: an argument"), name);
             }
             break;
         }
@@ -1070,13 +1070,13 @@ pub fn cliParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
         if (!o.positional) continue;
         has_positional = true;
         while (taken < rest.items.items.len) {
-            try store(ip, out, o, try needStr(ip, rest.items.items[taken], span, "an argument"), name);
+            try store(ip, out, o, try needStr(ip, rest.items.items[taken], span, "cli.parse: an argument"), name);
             taken += 1;
             if (o.kind != .list) break;
         }
     }
     if (has_positional and taken < rest.items.items.len) {
-        return usageError(ip, name, mem.print("unexpected argument '{s}'", .{try needStr(ip, rest.items.items[taken], span, "an argument")}));
+        return usageError(ip, name, mem.print("unexpected argument '{s}'", .{try needStr(ip, rest.items.items[taken], span, "cli.parse: an argument")}));
     }
     for (opts) |o| {
         if (o.required and !o.given) return usageError(ip, name, mem.print("{s} is required", .{o.label}));

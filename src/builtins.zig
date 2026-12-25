@@ -1496,7 +1496,7 @@ fn nPrintErr(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // ------------------------------------------------------------------- input
 
 fn nInput(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    if (args.len > 0) sys.write(1, try needStr(ip, args[0], span, "prompt"));
+    if (args.len > 0) sys.write(1, try needStr(ip, args[0], span, "input: the prompt"));
     term.lineModes();
     defer term.keyModes();
     const line = try readInput();
@@ -1523,7 +1523,7 @@ fn readInput() Error!Value {
 }
 
 fn nReadPassword(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const prompt = if (args.len > 0) try needStr(ip, args[0], span, "prompt") else "";
+    const prompt = if (args.len > 0) try needStr(ip, args[0], span, "term.readPassword: the prompt") else "";
     term.lineModes();
     defer term.keyModes();
     var saved: linux.termios = undefined;
@@ -1555,8 +1555,8 @@ fn nType(ip: *Interp, args: []const Value, span: Span) Error!Value {
 fn nInt(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len == 2) {
         // int(s, base): digits only, with no `0x`-style prefix.
-        const s = try needStr(ip, args[0], span, "text");
-        const base = try needInt(ip, args[1], span, "base");
+        const s = try needStr(ip, args[0], span, "int: the text");
+        const base = try needInt(ip, args[1], span, "int: the base");
         if (base < 2 or base > 36) return ip.raise(span, "int(): base {d} is not between 2 and 36", .{base});
         const t = std.mem.trim(u8, s, " \t\n");
         const clean = std.mem.replaceOwned(u8, mem.gpa, t, "_", "") catch @panic("out of memory");
@@ -1632,13 +1632,13 @@ fn nLen(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nPush(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const a = try needArray(ip, args[0], span, "first argument");
+    const a = try needArray(ip, args[0], span, "list.push: the first argument");
     a.items.append(mem.gpa, args[1]) catch @panic("out of memory");
     return .null_;
 }
 
 fn nPop(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const a = try needArray(ip, args[0], span, "first argument");
+    const a = try needArray(ip, args[0], span, "list.pop: the first argument");
     if (a.items.items.len == 0) return ip.raise(span, "list.pop() on an empty array", .{});
     return a.items.pop().?;
 }
@@ -1745,7 +1745,7 @@ fn nMap(ip: *Interp, args: []const Value, span: Span) Error!Value {
         try needCallable(ip, args[1], span);
         return seq.layer(ip, .map, args[0].seq, args[1], span);
     }
-    const a = try needArray(ip, args[0], span, "first argument");
+    const a = try needArray(ip, args[0], span, "map: the first argument");
     const out = Value.newArray();
     for (a.items.items) |item| out.items.append(mem.gpa, try ip.callValue(args[1], &.{item}, span)) catch @panic("out of memory");
     return .{ .array = out };
@@ -1766,19 +1766,19 @@ fn startLength(ip: *Interp, args: []const Value, len: usize, span: Span, name: [
 }
 
 fn nByteSlice(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "first argument");
+    const s = try needStr(ip, args[0], span, "bytes.slice: the first argument");
     const r = try startLength(ip, args, s.len, span, "bytes.slice");
     return .{ .str = s[r[0]..][0..r[1]] };
 }
 
 fn nByteLen(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "argument");
+    const s = try needStr(ip, args[0], span, "bytes.len: the argument");
     return .{ .int = @intCast(s.len) };
 }
 
 fn nJoin(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const a = try needArray(ip, args[0], span, "first argument");
-    const sep = try needStr(ip, args[1], span, "separator");
+    const a = try needArray(ip, args[0], span, "text.join: the first argument");
+    const sep = try needStr(ip, args[1], span, "text.join: the separator");
     var buf: std.ArrayList(u8) = .empty;
     for (a.items.items, 0..) |item, i| {
         if (i > 0) buf.appendSlice(mem.gpa, sep) catch @panic("out of memory");
@@ -1788,17 +1788,17 @@ fn nJoin(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nStartsWith(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .bool_ = std.mem.startsWith(u8, try needStr(ip, args[0], span, "first argument"), try needStr(ip, args[1], span, "prefix")) };
+    return .{ .bool_ = std.mem.startsWith(u8, try needStr(ip, args[0], span, "text.startsWith: the first argument"), try needStr(ip, args[1], span, "text.startsWith: the prefix")) };
 }
 
 fn nEndsWith(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .bool_ = std.mem.endsWith(u8, try needStr(ip, args[0], span, "first argument"), try needStr(ip, args[1], span, "suffix")) };
+    return .{ .bool_ = std.mem.endsWith(u8, try needStr(ip, args[0], span, "text.endsWith: the first argument"), try needStr(ip, args[1], span, "text.endsWith: the suffix")) };
 }
 
 fn nReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "first argument");
-    const old = try needStr(ip, args[1], span, "old text");
-    const new = try needStr(ip, args[2], span, "new text");
+    const s = try needStr(ip, args[0], span, "text.replace: the first argument");
+    const old = try needStr(ip, args[1], span, "text.replace: the old text");
+    const new = try needStr(ip, args[2], span, "text.replace: the new text");
     if (old.len == 0) return ip.raise(span, "text.replace(): the text to replace must not be empty", .{});
     if (args.len < 4) return .{ .str = std.mem.replaceOwned(u8, mem.gpa, s, old, new) catch @panic("out of memory") };
     // text.replace(s, old, new, count): the first `count` only
@@ -1832,12 +1832,12 @@ fn caseLang(ip: *Interp, args: []const Value, span: Span, name: []const u8) Erro
 
 fn nUpper(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const lang = try caseLang(ip, args, span, "text.upper");
-    return .{ .str = case.upper(mem.gpa, try needStr(ip, args[0], span, "argument"), lang) catch @panic("out of memory") };
+    return .{ .str = case.upper(mem.gpa, try needStr(ip, args[0], span, "text.upper: the argument"), lang) catch @panic("out of memory") };
 }
 
 fn nLower(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const lang = try caseLang(ip, args, span, "text.lower");
-    return .{ .str = case.lower(mem.gpa, try needStr(ip, args[0], span, "argument"), lang) catch @panic("out of memory") };
+    return .{ .str = case.lower(mem.gpa, try needStr(ip, args[0], span, "text.lower: the argument"), lang) catch @panic("out of memory") };
 }
 
 // ------------------------------------------------------------------- files
@@ -1956,7 +1956,7 @@ fn nShortPath(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nExit(ip: *Interp, args: []const Value, span: Span) Error!Value {
     var code: u8 = 0;
-    if (args.len > 0) code = @truncate(@as(u64, @bitCast(try needInt(ip, args[0], span, "status"))));
+    if (args.len > 0) code = @truncate(@as(u64, @bitCast(try needInt(ip, args[0], span, "exit: the status"))));
     ip.exit_code = code;
     return error.Exit;
 }
@@ -2030,11 +2030,11 @@ fn nTrap(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 /// expandPrompt(template): what PS1/PS2 would show for a template.
 fn nExpandPrompt(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .str = prompts.render(ip, try needStr(ip, args[0], span, "template")) };
+    return .{ .str = prompts.render(ip, try needStr(ip, args[0], span, "term.expandPrompt: the template")) };
 }
 
 fn nKill(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const pid = try needInt(ip, args[0], span, "pid");
+    const pid = try needInt(ip, args[0], span, "kill: the pid");
     // Signal 0 sends nothing; it asks whether the process exists (a process we may not signal still exists).
     if (args.len > 1 and args[1] == .int and args[1].int == 0) {
         const e = @import("os.zig").linux.errno(@import("os.zig").linux.kill(@intCast(pid), @enumFromInt(0)));
@@ -2139,7 +2139,7 @@ pub fn shellQuoteText(s: []const u8) []const u8 {
 }
 
 fn nShellQuote(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .str = shellQuoteText(try needStr(ip, args[0], span, "argument")) };
+    return .{ .str = shellQuoteText(try needStr(ip, args[0], span, "text.shellQuote: the argument")) };
 }
 
 // ------------------------------------------------------------------- regex
@@ -2150,7 +2150,7 @@ pub fn regexTest(re: *regex.Regex, s: []const u8) bool {
 
 fn nRegex(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const pat = try needStr(ip, args[0], span, "regex: the pattern");
-    const flags = if (args.len > 1) try needStr(ip, args[1], span, "flags") else "";
+    const flags = if (args.len > 1) try needStr(ip, args[1], span, "regex: the flags") else "";
     const re = regex.compile(pat, flags) catch return ip.raise(span, "invalid regex: {s}", .{regex.last_error});
     return .{ .regex = re };
 }
@@ -2179,19 +2179,19 @@ fn nextPos(s: []const u8, p: usize) usize {
 }
 
 fn rxTest(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[1], span, "argument");
+    const s = try needStr(ip, args[1], span, "re.test: the argument");
     return .{ .bool_ = regexTest(args[0].regex, s) };
 }
 
 fn rxMatch(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[1], span, "argument");
+    const s = try needStr(ip, args[1], span, "re.match: the argument");
     const re = args[0].regex;
     const caps = re.search(regex.subject(s), 0) orelse return .null_;
     return matchMap(re, s, caps);
 }
 
 fn rxMatchAll(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[1], span, "argument");
+    const s = try needStr(ip, args[1], span, "re.matchAll: the argument");
     const re = args[0].regex;
     const subj = regex.subject(s);
     const out = Value.newArray();
@@ -2249,10 +2249,10 @@ fn expandReplacement(re: *regex.Regex, s: []const u8, caps: []const ?[2]usize, r
 }
 
 fn rxReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[1], span, "argument");
+    const s = try needStr(ip, args[1], span, "re.replace: the argument");
     const re = args[0].regex;
     // No count: every match. A count of 0: none, as text.replace.
-    const limit: i64 = if (args.len > 3) try needInt(ip, args[3], span, "count") else std.math.maxInt(i64);
+    const limit: i64 = if (args.len > 3) try needInt(ip, args[3], span, "re.replace: the count") else std.math.maxInt(i64);
     if (limit < 0) return ip.raise(span, "replace: the count is the most replacements, 0 or more, got {d}", .{limit});
     var out: std.ArrayList(u8) = .empty;
     const subj = regex.subject(s);
@@ -2285,9 +2285,9 @@ fn rxReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn rxSplit(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[1], span, "argument");
+    const s = try needStr(ip, args[1], span, "re.split: the argument");
     const re = args[0].regex;
-    const limit: i64 = if (args.len > 2) try needInt(ip, args[2], span, "limit") else std.math.maxInt(i64);
+    const limit: i64 = if (args.len > 2) try needInt(ip, args[2], span, "re.split: the limit") else std.math.maxInt(i64);
     // As text.split: a limit is a number of pieces.
     if (limit < 1) return ip.raise(span, "split: the limit is the most pieces to make, 1 or more, got {d}", .{limit});
     const subj = regex.subject(s);

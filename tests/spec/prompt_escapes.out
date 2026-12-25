@@ -13,6 +13,6 @@ status 0, jobs 0, cmd 1, hist 1
 sum=3 str=ab cmd=hi arr=[1, 2]
 hello world
 true
-template must be a string, got int
+term.expandPrompt: the template must be a string, got int
 true true true true
 true true true

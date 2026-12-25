@@ -85,11 +85,11 @@ fn envParse(ip: *Interp, raw: []const u8, path: ?[]const u8, span: Span) Error!V
 }
 
 pub fn envfileParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return envParse(ip, try needStr(ip, args[0], span, "the text"), null, span);
+    return envParse(ip, try needStr(ip, args[0], span, "envfile.parse: the text"), null, span);
 }
 
 pub fn envfileLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "the path");
+    const path = try needStr(ip, args[0], span, "envfile.load: the path");
     return envParse(ip, try readText(ip, "envfile.load", path, span), path, span);
 }
 
@@ -112,7 +112,7 @@ pub fn envfileStringify(ip: *Interp, args: []const Value, span: Span) Error!Valu
 /// anew: its comments, order and `export` stay. A file that does not parse is
 /// not overwritten.
 pub fn envfileSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "the path");
+    const path = try needStr(ip, args[0], span, "envfile.save: the path");
     // Checks every name and value first.
     const fresh = try envText(ip, args[1], span);
     const old = try onDisk(ip, "envfile.save", path, span) orelse {
@@ -195,11 +195,11 @@ fn iniParse(ip: *Interp, raw: []const u8, d: Duplicates, path: ?[]const u8, span
 
 pub fn iniParseFn(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const d = try iniOptions(ip, args, 1, span);
-    return iniParse(ip, try needStr(ip, args[0], span, "the text"), d, null, span);
+    return iniParse(ip, try needStr(ip, args[0], span, "ini.parse: the text"), d, null, span);
 }
 
 pub fn iniLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "the path");
+    const path = try needStr(ip, args[0], span, "ini.load: the path");
     const d = try iniOptions(ip, args, 1, span);
     return iniParse(ip, try readText(ip, "ini.load", path, span), d, path, span);
 }
@@ -259,7 +259,7 @@ fn iniWanted(out: *std.ArrayList(ini.Wanted), section: ?[]const u8, m: *value.Ma
 /// ini.save(path, map). An existing file is changed rather than written anew:
 /// its comments and order stay. A file that does not parse is not overwritten.
 pub fn iniSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "the path");
+    const path = try needStr(ip, args[0], span, "ini.save: the path");
     // Checks every name and value first.
     const fresh = try iniText(ip, args[1], span);
     const old = try onDisk(ip, "ini.save", path, span) orelse {
@@ -352,7 +352,7 @@ fn typed(s: []const u8) Value {
 }
 
 pub fn tableParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const text = try needStr(ip, args[0], span, "the text");
+    const text = try needStr(ip, args[0], span, "table.parse: the text");
     const o = try tableOptions(ip, args, span);
     var failure: tablefmt.Failure = .{};
     const t = tablefmt.parse(mem.gpa, text, o.base, &failure) orelse return ip.raise(span, "table.parse: {s}", .{failure.message});

@@ -32,7 +32,7 @@ stack overflow: calls nested more than 600 deep
 more than 600 stages on one sequence
 cannot yield while the producer is being stopped
 len() does not apply to sequence
-first argument must be an array, got a sequence; use list.collect() first
+text.join: the first argument must be an array, got a sequence; use list.collect() first
 cannot convert sequence to JSON
 sequence cannot be used as an argument
 `count` gives values, not output; use `for` or list.collect()
