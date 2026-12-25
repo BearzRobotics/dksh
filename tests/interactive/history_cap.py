@@ -19,7 +19,11 @@ env = {"HOME": home, "XDG_CONFIG_HOME": home + "/c", "XDG_STATE_HOME": home + "/
        "XDG_DATA_DIRS": home + "/nodata", "NO_COLOR": "", "TERM": "xterm", "PS1": "PS> "}
 t0 = time.time()
 s = Session([DKSH], cwd=home, env=env)
-s.read(1.0); s.send("\x1b[A"); s.read(0.6)
+s.expect("PS> ", 60)   # reading and cutting 20 MB takes a while on a slow runner
+s.clear(); s.send("\x1b[A")
+end = time.time() + 20
+while b"echo line 449999 " not in s.buf and time.time() < end:
+    s.read(0.2)
 shown = s.text()
 s.close()
 after = os.path.getsize(hist)

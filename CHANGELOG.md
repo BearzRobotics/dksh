@@ -20,6 +20,7 @@
   - `exit` and Ctrl-D with a job stopped by Ctrl-Z say so and stay; the next one leaves, as in bash. Before, the job was ended without a word.
   - New: the line editor's keys can be changed. A `[keys]` table in `config.toml` (`"ctrl-o" = "ctrl-k"`) or `term.bind(key, as)` makes a key do the work of another; `term.unbind(key)` and `term.bindings()`. `"none"` turns a key off. Enter, Ctrl-C, Ctrl-D, Ctrl-Z and Ctrl-J stay. There is still no vi mode; see `docs/shell.md`.
   - Docs: "Coming from bash" has a second table with 40 more habits (`"$HOME"` in quotes, `shift`, `getopts`, `${x%.txt}`, `until`, `pushd`, `set -o pipefail`, `time`, `!!`...) and the dksh way for each; `man dksh` has the same as COMING FROM BASH, and `tests/manpages.py` fails if the two differ. A trailing `\` continuing a command is documented.
+  - **Not verified on macOS:** Ctrl-X Ctrl-E (open the line in `$VISUAL`/`$EDITOR`) did nothing in the CI runs on macOS, with no message, and works on Linux. Its test is skipped there until someone with a Mac can find why. Everything else in the new editor tests passes on both.
   - `text.split(s, null, limit)`: null for the separator is the default (white space), so a limit can be given with it.
   - `yaml.parse` of several documents says `yaml.parse: invalid YAML: ...` and names what dksh cannot hold (a merge key, a tag).
   - `!!`, `!$` and `time cmd` get a `help:` line (`Up`, `Alt-.`, `time.measure(fn)`); the hint for `bind` no longer points at a `help keys` that is not about the editor.
