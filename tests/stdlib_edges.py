@@ -67,8 +67,9 @@ def skipped(name):
     return None
 
 
-# As root, a call that names "/" would really move or copy into it; those are left out then.
-ROOT_UNSAFE = {"file.copy", "file.move", "file.remove", "file.mkdir"}
+# As root, a call that names "/" would really move or copy into it, or change its mode, owner or times
+# (file.chmod("/", 0) made the whole system unreadable to everyone else); those are left out then.
+ROOT_UNSAFE = {"file.copy", "file.move", "file.remove", "file.mkdir", "file.chmod", "file.chown", "file.touch"}
 # Calls that list a whole tree: with "/" the answer is every path on the machine, and takes as long as that is big.
 BIG_TREE = {"file.walk"}
 
