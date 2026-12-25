@@ -301,6 +301,238 @@ Print usage.
 .TP
 \fB\-\-\fR
 End of options.
+.SH COMING FROM BASH
+dksh reads like C, not like sh: variables are declared, blocks use braces, and a variable never splits into words. Typing a bash habit at the prompt gets an error that names the dksh way. Left is bash, right is dksh; the same tables are in \fIdocs/shell.md\fR and, for one habit at a time, \fBhelp bash\fR in the shell.
+.TP
+\fBx=5\fR
+var x = 5
+.TP
+\fBreadonly x=5\fR
+const x = 5
+.TP
+\fBecho "$x"\fR
+echo $x (never splits, so no quotes are needed) or print(x)
+.TP
+\fBexport X=1\fR
+env.X = "1"
+.TP
+\fBunset X\fR
+env.X = null
+.TP
+\fBLANG=C sort f\fR
+LANG=C sort f
+.TP
+\fBcase $x in ... esac\fR
+switch (x) { ... }
+.TP
+\fB${PIPESTATUS[@]}\fR
+debug.pipeStatus()
+.TP
+\fB${X:\-default}\fR
+env.X orelse "default" (only when unset, not when empty)
+.TP
+\fB$((a + b))\fR
+a + b in expression mode: var s = a + b
+.TP
+\fB${#arr[@]}\fR
+len(arr)
+.TP
+\fB"${arr[@]}"\fR
+@arr
+.TP
+\fBarr+=(x)\fR
+list.push(arr, x)
+.TP
+\fBfor f in *.txt; do ...; done\fR
+for (f in glob("*.txt")) { ... } or for (f in @(ls *.txt)) { ... }
+.TP
+\fBif [ \-f x ]; then ...; fi\fR
+if (isFile("x")) { ... }
+.TP
+\fBif [ "$a" = "b" ]\fR
+if (a == "b")
+.TP
+\fB[[ $s =~ ^a ]]\fR
+if (s =~ '^a') { ... }
+.TP
+\fB[[ $s == *abc* ]] (does s contain abc)\fR
+if ("abc" in s) { ... } (text.contains(s, "abc") is the same test)
+.TP
+\fBx=$(cmd)\fR
+var x = $(cmd)
+.TP
+\fBmapfile \-t a < <(cmd)\fR
+var a = @(cmd)
+.TP
+\fBcmd; echo $?\fR
+cmd then status (a number), or var rc = status(cmd)
+.TP
+\fBset \-e, set +e, set \-x, set \-h\fR
+the same; \-e is the default for scripts; \-h remembers where programs were found. Other set options do not exist
+.TP
+\fBcmd || true\fR
+cmd || true (a failed command is handled by ||, if, !, status(cmd))
+.TP
+\fBread \-p "Name? " n\fR
+var n = input("Name? ")
+.TP
+\fBprintf '%.2f\en' $x\fR
+print("${x:.2f}")
+.TP
+\fBecho \-n text\fR
+print("text") (it adds no newline)
+.TP
+\fBsource ~/.bashrc\fR
+source ~/.config/dksh/dkshrc.dksh; it reloads, and bash files cannot be read
+.TP
+\fBif ! cmd; then\fR
+if ! cmd { ... }
+.TP
+\fBf() { echo $1; }\fR
+fn f(a) { print(a) }
+.TP
+\fBtrap 'rm $f' EXIT\fR
+trap("EXIT", fn(s) { rm \-f $f })
+.TP
+\fB(cd /tmp; ls)\fR
+subshell { cd /tmp; ls }
+.TP
+\fBalias ll='ls \-l'\fR
+fn ll(...rest) { ls \-l @rest }
+.TP
+\fBcat <<EOF ... EOF\fR
+cat <<< "..." with a multi\-line string (a here\-document is an error, E0107)
+.TP
+\fBa{1,2}.txt\fR
+not supported; build the list: ["a1.txt", "a2.txt"]
+.TP
+\fBeval "$s"\fR
+not supported
+.TP
+\fBsource f\fR
+source f (runs in the global scope)
+.TP
+\fB$RANDOM, $$, $?\fR
+math.random(n), sys.pid(), status or status(cmd)
+.TP
+\fB"$HOME", "$USER" in double quotes\fR
+"${env.HOME}". A bare $HOME word still works, as in cd $HOME; inside quotes only your own variables are read with $name
+.TP
+\fB$1, $@, $#\fR
+args[0], @args (as arguments to a command), len(args). args is a constant list
+.TP
+\fBshift\fR
+var rest = args[1..]
+.TP
+\fBgetopts\fR
+cli.parse(options), which also makes \-\-help
+.TP
+\fBwhile read line; do ...; done < f\fR
+for (line in file.lines("f")) { ... }
+.TP
+\fBfor i in {1..3}\fR
+for (i in 1..4) { ... } (the end is not included)
+.TP
+\fBfor ((i=0; i<3; i++))\fR
+for (var i = 0; i < 3; i++) { ... }
+.TP
+\fBuntil cmd; do ... done\fR
+while (!cond) { ... }; for a command, while (status(cmd) != 0) { ... }
+.TP
+\fB((x = x + 1)), let x+=1, x=$((x+1))\fR
+x += 1 (declare it first with var)
+.TP
+\fBdeclare \-A m, declare \-a a, local v\fR
+var m = {}, var a = [], var v = 0; a var in a function is local
+.TP
+\fB${x%.txt}, ${x#pre}\fR
+text.trimSuffix(x, ".txt"), text.trimPrefix(x, "pre") (the text itself, not a pattern)
+.TP
+\fB${x//a/b}, ${x^^}\fR
+text.replace(x, "a", "b"), text.upper(x)
+.TP
+\fB${#x}\fR
+len(x) (characters; bytes.len(x) for bytes)
+.TP
+\fB${!name} (the variable named by another)\fR
+env[name] for an environment variable
+.TP
+\fB7 / 2, $((7 % 2))\fR
+7 / 2 is 3 (whole numbers divide to a whole number), 7 % 2 is 1; 7.0 / 2 is 3.5
+.TP
+\fB$((2 ** 3))\fR
+math.pow(2, 3); there is no **
+.TP
+\fBIFS=, read a b <<< "1,2"\fR
+var [a, b] = text.split("1,2", ",")
+.TP
+\fBread \-a arr\fR
+var arr = text.split(line, " ")
+.TP
+\fB$'a\etb'\fR
+"a\etb" (a double\-quoted string reads \en, \et and \eu{...})
+.TP
+\fBcmd1 |& cmd2\fR
+cmd1 2>&1 | cmd2
+.TP
+\fBcmd &> file\fR
+cmd > file 2>&1 (&> also works)
+.TP
+\fBexec 3< f, >&3\fR
+not supported: only <, >, 2> and 2>&1 redirect
+.TP
+\fBcmd > >(other), diff <(a) <(b)\fR
+no process substitution: use a pipe, or var x = $(a) and give it to the other command in a here\-string
+.TP
+\fBtime cmd\fR
+time.measure(fn() { cmd }): the seconds it took
+.TP
+\fBtype ls, command \-v ls\fR
+which ls, or sys.which("ls") for the path in a script
+.TP
+\fB$SECONDS, $LINENO, $BASHPID, $PPID, $HOSTNAME, $UID\fR
+time.measure, none, sys.pid(), sys.ppid(), sys.hostName(), sys.uid()
+.TP
+\fBset \-o pipefail\fR
+the default: a pipeline fails when any stage fails (debug.pipeStatus() has each)
+.TP
+\fBset \-u\fR
+the default: an undeclared variable is an error
+.TP
+\fBset \-o noclobber, shopt\fR
+none: dksh has one behavior
+.TP
+\fBshopt \-s globstar, **/*.c\fR
+file.walk(".", {type: "file"})
+.TP
+\fB\&. file\fR
+source file
+.TP
+\fB cmd \fR
+$(cmd)
+.TP
+\fB~+\fR
+cwd() or pwd
+.TP
+\fB!!, !$, fc\fR
+Up, Alt\-. (the last word of the line before), Ctrl\-R; history lists them. !! stays text
+.TP
+\fBpushd, popd, dirs\fR
+none: cd \- goes back one. A script keeps a list, or uses subshell { cd dir; ... }
+.TP
+\fBselect x in a b\fR
+ui.menu(items)
+.TP
+\fBcomplete, compgen, bind\fR
+completion is built in; bind is term.bind(key, as) (Changing a key)
+.TP
+\fBcoproc\fR
+none
+.TP
+\fBwait \-n, disown, nohup, umask, ulimit, hash\fR
+the same
+.PP
+Not supported, and not planned: sh and bash syntax of any kind, here\-documents, eval, aliases, brace expansion, process substitution, and descriptors other than 0, 1 and 2.
 .SH SETTINGS
 .B dksh config list
 [\fB\-\-json\fR] |

@@ -3000,6 +3000,51 @@ if (isFile("x")) {
 | `source f` | `source f` (runs in the global scope) |
 | `$RANDOM`, `$$`, `$?` | `math.random(n)`, `sys.pid()`, `status` or `status(cmd)` |
 
+**More habits.** The same kind of table for what bash users type without thinking. Where
+there is no row for a habit, the prompt names the dksh way when you type it.
+
+| bash | dksh |
+|---|---|
+| `"$HOME"`, `"$USER"` in double quotes | `"${env.HOME}"`. A bare `$HOME` word still works, as in `cd $HOME`; inside quotes only your own variables are read with `$name` |
+| `$1`, `$@`, `$#` | `args[0]`, `@args` (as arguments to a command), `len(args)`. `args` is a constant list |
+| `shift` | `var rest = args[1..]` |
+| `getopts` | `cli.parse(options)`, which also makes `--help` |
+| `while read line; do ...; done < f` | `for (line in file.lines("f")) { ... }` |
+| `for i in {1..3}` | `for (i in 1..4) { ... }` (the end is not included) |
+| `for ((i=0; i<3; i++))` | `for (var i = 0; i < 3; i++) { ... }` |
+| `until cmd; do ... done` | `while (!cond) { ... }`; for a command, `while (status(cmd) != 0) { ... }` |
+| `((x = x + 1))`, `let x+=1`, `x=$((x+1))` | `x += 1` (declare it first with `var`) |
+| `declare -A m`, `declare -a a`, `local v` | `var m = {}`, `var a = []`, `var v = 0`; a `var` in a function is local |
+| `${x%.txt}`, `${x#pre}` | `text.trimSuffix(x, ".txt")`, `text.trimPrefix(x, "pre")` (the text itself, not a pattern) |
+| `${x//a/b}`, `${x^^}` | `text.replace(x, "a", "b")`, `text.upper(x)` |
+| `${#x}` | `len(x)` (characters; `bytes.len(x)` for bytes) |
+| `${!name}` (the variable named by another) | `env[name]` for an environment variable |
+| `7 / 2`, `$((7 % 2))` | `7 / 2` is `3` (whole numbers divide to a whole number), `7 % 2` is `1`; `7.0 / 2` is `3.5` |
+| `$((2 ** 3))` | `math.pow(2, 3)`; there is no `**` |
+| `IFS=, read a b <<< "1,2"` | `var [a, b] = text.split("1,2", ",")` |
+| `read -a arr` | `var arr = text.split(line, " ")` |
+| `$'a\tb'` | `"a\tb"` (a double-quoted string reads `\n`, `\t` and `\u{...}`) |
+| `cmd1 \|& cmd2` | `cmd1 2>&1 \| cmd2` |
+| `cmd &> file` | `cmd > file 2>&1` (`&>` also works) |
+| `exec 3< f`, `>&3` | not supported: only `<`, `>`, `2>` and `2>&1` redirect |
+| `cmd > >(other)`, `diff <(a) <(b)` | no process substitution: use a pipe, or `var x = $(a)` and give it to the other command in a here-string |
+| `time cmd` | `time.measure(fn() { cmd })`: the seconds it took |
+| `type ls`, `command -v ls` | `which ls`, or `sys.which("ls")` for the path in a script |
+| `$SECONDS`, `$LINENO`, `$BASHPID`, `$PPID`, `$HOSTNAME`, `$UID` | `time.measure`, none, `sys.pid()`, `sys.ppid()`, `sys.hostName()`, `sys.uid()` |
+| `set -o pipefail` | the default: a pipeline fails when any stage fails (`debug.pipeStatus()` has each) |
+| `set -u` | the default: an undeclared variable is an error |
+| `set -o noclobber`, `shopt` | none: dksh has one behavior |
+| `shopt -s globstar`, `**/*.c` | `file.walk(".", {type: "file"})` |
+| `. file` | `source file` |
+| `` `cmd` `` | `$(cmd)` |
+| `~+` | `cwd()` or `pwd` |
+| `!!`, `!$`, `fc` | Up, Alt-. (the last word of the line before), Ctrl-R; `history` lists them. `!!` stays text |
+| `pushd`, `popd`, `dirs` | none: `cd -` goes back one. A script keeps a list, or uses `subshell { cd dir; ... }` |
+| `select x in a b` | `ui.menu(items)` |
+| `complete`, `compgen`, `bind` | completion is built in; `bind` is `term.bind(key, as)` ([Changing a key](#editing-keys)) |
+| `coproc` | none |
+| `wait -n`, `disown`, `nohup`, `umask`, `ulimit`, `hash` | the same |
+
 Not supported (and not planned): POSIX `sh`/bash syntax of any kind,
 here-documents, `eval`, aliases, brace expansion,
 process substitution (`<(cmd)`), `>&2`-style descriptor duplication other than

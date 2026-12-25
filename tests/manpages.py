@@ -190,6 +190,21 @@ if shutil.which("mandoc"):
     r = subprocess.run(["mandoc", "-T", "lint", "-W", "warning", os.path.join(ROOT, "docs/man/dksh.1")], capture_output=True, text=True)
     check("mandoc -T lint has no warnings for docs/man/dksh.1", r.stdout.strip() == "" and r.stderr.strip() == "", r.stdout + r.stderr)
 
+# The tables of "Coming from bash" in docs/shell.md are in `man dksh` too (the page is written by hand, so a row added
+# to one and not the other is found here). Each left cell must be there, as roff writes it.
+_md = read("docs/shell.md")
+_sec = _md[_md.index("## Coming from bash"):_md.index("## Coming from zsh")]
+_roff = read("docs/man/dksh.1")
+_missing = []
+for _line in _sec.split("\n"):
+    if _line.startswith("|") and not _line.startswith("|---") and not _line.startswith("| bash"):
+        _cells = [c.strip() for c in re.split(r"(?<!\\)\|", _line.strip().strip("|"))]
+        if len(_cells) == 2:
+            _left = _cells[0].replace("\\|", "|").replace("`", "").replace("\\", "\\e").replace("-", "\\-")
+            if _left.startswith((".", "'")): _left = "\\&" + _left
+            if _left not in _roff: _missing.append(_cells[0])
+check("every row of Coming from bash in docs/shell.md is in the COMING FROM BASH of docs/man/dksh.1", not _missing, _missing[:5])
+
 for f in failures:
     pass
 print(f"manual pages: {len(failures)} failed")
