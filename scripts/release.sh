@@ -18,6 +18,9 @@ fail=0
 grep -q "^## $version\$" CHANGELOG.md || { echo "CHANGELOG.md has no '## $version' section" >&2; fail=1; }
 grep -q "dksh $version" docs/man/dksh.1    || { echo "docs/man/dksh.1 .TH line does not say 'dksh $version'" >&2; fail=1; }
 [ -z "$(git status --porcelain)" ]     || { echo "the working tree is not clean; commit first" >&2; fail=1; }
+# The generated manual pages (dksh-language(7), dksh-scripting(7) and the roff pages) must be what their sources give.
+# This writes nothing; if it fails, run `zig build manpages`, commit, and run this again.
+zig build manpages-check >/dev/null 2>&1 || { echo "a generated manual page is stale: run 'zig build manpages' and commit" >&2; fail=1; }
 [ $fail = 0 ] || exit 1
 
 mkdir -p dist

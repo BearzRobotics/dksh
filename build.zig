@@ -298,6 +298,26 @@ pub fn build(b: *std.Build) void {
     const manpage_tests = b.addSystemCommand(&.{"tests/manpages.py"});
     manpage_tests.addArtifactArg(exe);
     manpage_tests.has_side_effects = true; // reads files the build does not track
+    // `zig build manpages` writes the generated manual pages from their sources: dksh-language(7) and
+    // dksh-scripting(7) from the guides (tools/mkmanuals.py), then every roff page from the Markdown ones
+    // (tools/mkroff.dksh, run with the dksh just built). `release-check` and CI only check; run this after
+    // a change to a guide or a page, then commit what it wrote.
+    const mkmanuals = b.addSystemCommand(&.{ "python3", "tools/mkmanuals.py" });
+    mkmanuals.has_side_effects = true;
+    const mkroff = b.addRunArtifact(exe);
+    mkroff.addArg("tools/mkroff.dksh");
+    mkroff.has_side_effects = true;
+    mkroff.step.dependOn(&mkmanuals.step);
+    b.step("manpages", "Write the generated manual pages (docs/manpages/dksh-language.md, dksh-scripting.md and docs/man/*) from the guides").dependOn(&mkroff.step);
+    // The same two generators with --check: exit 1 when a generated page differs from what its source gives, and
+    // nothing else (no examples are run), so scripts/release.sh can ask this on any machine.
+    const check_manuals = b.addSystemCommand(&.{ "python3", "tools/mkmanuals.py", "--check" });
+    check_manuals.has_side_effects = true;
+    const check_roff = b.addRunArtifact(exe);
+    check_roff.addArgs(&.{ "tools/mkroff.dksh", "--check" });
+    check_roff.has_side_effects = true;
+    check_roff.step.dependOn(&check_manuals.step);
+    b.step("manpages-check", "Fail if a generated manual page is older than its source (run zig build manpages)").dependOn(&check_roff.step);
     // The language server, as an editor would use it and worse.
     const lsp_tests = b.addSystemCommand(&.{"tests/lsp.py"});
     lsp_tests.addArtifactArg(exe);

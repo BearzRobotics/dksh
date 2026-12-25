@@ -53,9 +53,14 @@ When both programs are installed, ship both forms.
 
 Run `zig build release-check` first. It fails when a generated manual page is
 behind its source, or an example in a document or in `help` no longer prints
-what it says. For a stale page, run `python3 tools/mkmanuals.py`, then
-`dksh tools/mkroff.dksh`, and commit what they write. CI runs the same step on
-every push.
+what it says. CI runs the same step on every push.
+
+For a stale page, run `zig build manpages`: it writes `dksh-language(7)` and
+`dksh-scripting(7)` from the guides (`tools/mkmanuals.py`) and then every roff
+page from the Markdown ones (`tools/mkroff.dksh`). Commit what it wrote.
+`zig build manpages-check` is the same without writing: it only says whether a
+page is stale, and `scripts/release.sh` runs it, so a source archive is never
+made from a commit with a stale page.
 
 Pack an archive with `tar --mode=go-w --owner=0 --group=0`: a checkout may be
 group-writable, and unpacking over `/` must not loosen `/etc` or `/usr`.
