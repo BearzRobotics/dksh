@@ -24,8 +24,8 @@ consumer failed
 [1]
 1
 boom 53 ["bad", "use"]
-this sequence has already been used; call the producer again for a new one
-this sequence has already been used; call the producer again for a new one
+list.collect: this sequence has already been used; call the producer again for a new one
+list.collect: this sequence has already been used; call the producer again for a new one
 this sequence has already been used; call the producer again for a new one
 stack overflow: calls nested more than 600 deep
 stack overflow: calls nested more than 600 deep
@@ -33,7 +33,7 @@ more than 600 stages on one sequence
 cannot yield while the producer is being stopped
 len() does not apply to sequence
 text.join: the first argument must be an array, got a sequence; use list.collect() first
-cannot convert sequence to JSON
+json.stringify: cannot convert sequence to JSON
 sequence cannot be used as an argument
 `count` gives values, not output; use `for` or list.collect()
 `count` gives values, not output; use `for` or list.collect()

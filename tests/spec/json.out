@@ -14,15 +14,15 @@
 "q\"uote\ttab 😀" 1.5 null 7
 😀 [1, 2] -5.0
 true
-invalid JSON at line 1, column 7: unexpected character
-invalid JSON at line 1, column 4: unexpected character
-invalid JSON at line 1, column 3: leading zero in number
-invalid JSON at line 1, column 5: unterminated string
-invalid JSON at line 1, column 6: expected ':'
-invalid JSON at line 1, column 5: unexpected data after the value
-invalid JSON at line 1, column 1: unexpected end of input
-invalid JSON at line 1, column 8: unpaired surrogate
-invalid JSON at line 1, column 2: expected a string key
-invalid JSON at line 1, column 1: invalid literal
-cannot convert fn to JSON
-cannot convert nan or inf to JSON
+json.parse: invalid JSON at line 1, column 7: unexpected character
+json.parse: invalid JSON at line 1, column 4: unexpected character
+json.parse: invalid JSON at line 1, column 3: leading zero in number
+json.parse: invalid JSON at line 1, column 5: unterminated string
+json.parse: invalid JSON at line 1, column 6: expected ':'
+json.parse: invalid JSON at line 1, column 5: unexpected data after the value
+json.parse: invalid JSON at line 1, column 1: unexpected end of input
+json.parse: invalid JSON at line 1, column 8: unpaired surrogate
+json.parse: invalid JSON at line 1, column 2: expected a string key
+json.parse: invalid JSON at line 1, column 1: invalid literal
+json.stringify: cannot convert fn to JSON
+json.stringify: cannot convert nan or inf to JSON

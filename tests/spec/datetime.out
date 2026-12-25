@@ -8,10 +8,10 @@ true true true
 on 2026-02-28
 2026-02-28
 {"when":"2026-02-28"}
-not a date or time: "2026-13-01"
+time.parse: not a date or time: "2026-13-01"
 a date moves by whole days (multiples of 86400 seconds)
 a time of day has no date to move
 cannot compare a time of day with a date
 a datetime has no `nope`
 cannot subtract a datetime from a number
-the time is outside the years 0 to 9999
+time.at: the time is outside the years 0 to 9999

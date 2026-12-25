@@ -1,5 +1,5 @@
-ERR  invalid JSON at line 1, column 31: an integer too large for dksh (it holds -9223372036854775808 to 9223372036854775807); write it as a float, 1.5e30, or as a string 
+ERR  json.parse: invalid JSON at line 1, column 31: an integer too large for dksh (it holds -9223372036854775808 to 9223372036854775807); write it as a float, 1.5e30, or as a string 
 9223372036854775807 
-ERR  invalid JSON at line 1, column 21: an integer too large for dksh (it holds -9223372036854775808 to 9223372036854775807); write it as a float, 1.5e30, or as a string 
+ERR  json.parse: invalid JSON at line 1, column 21: an integer too large for dksh (it holds -9223372036854775808 to 9223372036854775807); write it as a float, 1.5e30, or as a string 
 1500000000000000000000000000000.0 
 [1, 2.5, 100.0] 

@@ -277,8 +277,24 @@ pub const Interp = struct {
         return out.items;
     }
 
+    /// `message` led by the builtin that raised it ("text.upper: ..."), unless it names it already, or is
+    /// the script's own text (`error`, `assert`, `exit`) a message for the person who runs it (`sys.requires`) or a time that ran out (`flow.timeout`).
+    fn namedBy(who: []const u8, message: []const u8) []const u8 {
+        const own = [_][]const u8{ "error", "assert", "exit", "sys.requires", "flow.timeout" };
+        for (own) |o| if (std.mem.eql(u8, who, o)) return message;
+        const short = if (std.mem.lastIndexOfScalar(u8, who, '.')) |d| who[d + 1 ..] else who;
+        // already led by a name: "file.read: ...", "int(): ...", "from(\"csv\"): ..."
+        var i: usize = 0;
+        while (i < message.len and (std.ascii.isAlphanumeric(message[i]) or message[i] == '.' or message[i] == '_')) i += 1;
+        if (i > 0 and i < message.len and (message[i] == ':' or (message[i] == '(' and i + 1 < message.len))) return message;
+        if (std.mem.indexOf(u8, message, short) != null) return message;
+        return mem.print("{s}: {s}", .{ who, message });
+    }
+
     pub fn raise(ip: *Interp, span: Span, comptime fmt: []const u8, args: anytype) Error {
-        ip.err = .{ .message = printable(mem.print(fmt, args)), .span = span, .stack = ip.stackNow() };
+        var message = printable(mem.print(fmt, args));
+        if (coro.native_name) |who| message = namedBy(who, message);
+        ip.err = .{ .message = message, .span = span, .stack = ip.stackNow() };
         // "X needs Y, got Z" in any of its forms gets its code and conversion hint.
         if (hints.typeMismatch(ip.err.message)) |h| {
             ip.err.code = h.code;
@@ -2180,6 +2196,9 @@ pub const Interp = struct {
                 if (args.len < n.min_args or args.len > n.max_args) {
                     return ip.raiseHint(.argument_count, usageHint(n.name), span, "{s}() takes {s} argument(s), got {d}", .{ n.name, arityText(n.min_args, n.max_args), args.len });
                 }
+                const outer = coro.native_name;
+                coro.native_name = n.name;
+                defer coro.native_name = outer;
                 return n.call(ip, args, span);
             },
             .bound => |b| {
@@ -2189,6 +2208,9 @@ pub const Interp = struct {
                 if (args.len < b.native.min_args - 1 or args.len > b.native.max_args - 1) {
                     return ip.raiseHint(.argument_count, "", span, "{s}() takes {s} argument(s), got {d}", .{ b.native.name, arityText(b.native.min_args - 1, b.native.max_args - 1), args.len });
                 }
+                const outer = coro.native_name;
+                coro.native_name = if (b.recv == .regex) mem.print("re.{s}", .{b.native.name}) else b.native.name;
+                defer coro.native_name = outer;
                 return b.native.call(ip, full, span);
             },
             .class => |c| return ip.instantiate(c, args, span),
@@ -2293,6 +2315,9 @@ pub const Interp = struct {
     fn callBody(ip: *Interp, f: *value.Func, self_obj: ?*value.Object, args: []const Value, span: Span) Error!Value {
         // The shell itself calls hooks with no span: point at the function.
         const at = if (span.end == 0) f.decl.span else span;
+        const outer_native = coro.native_name;
+        coro.native_name = null;
+        defer coro.native_name = outer_native;
         const named = ip.named;
         ip.named = &.{};
         const all = f.decl.params;

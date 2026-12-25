@@ -2376,7 +2376,7 @@ help: a number is not a range; to count up write `0..n`, as in `for (i in 0..5) 
 error[E0021]: cannot find module "./util"
 help: looked for `util.dksh` and `util/main.dksh` in `.`, `~/.local/share/dksh/lib`, `/usr/local/share/dksh/lib` and `/usr/share/dksh/lib`
 
-error[E0022]: invalid JSON at line 1, column 2: expected a string key
+error[E0022]: json.parse: invalid JSON at line 1, column 2: expected a string key
 help: line 1 of the text reads `{a: 1}`; JSON keys are in double quotes: `{"name": 1}`
 ```
 
@@ -4199,7 +4199,7 @@ try {
 } catch (e) {
 	print("${e.message}\n")
 }
-# invalid JSON at line 1, column 7: unexpected character
+# json.parse: invalid JSON at line 1, column 7: unexpected character
 ```
 
 ```dksh

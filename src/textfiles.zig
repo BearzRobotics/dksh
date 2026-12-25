@@ -55,7 +55,7 @@ fn onDisk(ip: *Interp, who: []const u8, path: []const u8, span: Span) Error!?[]c
 
 /// Put the name of the save in front of the error just raised.
 fn inSave(ip: *Interp, who: []const u8, e: Error) Error {
-    ip.err.message = mem.print("{s}: {s}", .{ who, ip.err.message });
+    if (!std.mem.startsWith(u8, ip.err.message, who)) ip.err.message = mem.print("{s}: {s}", .{ who, ip.err.message });
     return e;
 }
 

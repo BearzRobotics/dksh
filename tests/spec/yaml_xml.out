@@ -20,7 +20,7 @@ base: &b
   x: 2
 copy:
   x: 1
-YAML nests or repeats too much once its aliases are followed
+yaml.parse: YAML nests or repeats too much once its aliases are followed
 self reference refused
 bad yaml
 {"tag":"r","attrs":{"a":"1"},"content":[{"tag":"i","attrs":{"n":"2"},"content":["t & u"]},{"tag":"i","attrs":{},"content":[]}]}
@@ -32,7 +32,7 @@ bad yaml
 unknown entity refused
 too deep refused
 bad name refused
-an XML element has tag, attrs and content, not `extra`
+xml.stringify: an XML element has tag, attrs and content, not `extra`
 cycle refused
 cycle refused
 <?xml version="1.0" encoding="UTF-8"?>

@@ -34,7 +34,13 @@ pub fn currentFloor() usize {
     return main_floor;
 }
 
+/// The registered name of the builtin that is running (null while script code runs): `Interp.raise` puts it
+/// in front of a message that lacks it. Each coroutine has its own, so a producer's builtin does not name an
+/// error of the script that consumes it.
+pub var native_name: ?[]const u8 = null;
+
 pub const Coro = struct {
+    native: ?[]const u8 = null,
     /// Saved stack pointer while this one is not running.
     sp: usize = 0,
     /// Start of the mapping (the guard), 0 for the main stack.
@@ -180,6 +186,8 @@ pub fn enter(c: *Coro) void {
     const from = current;
     c.caller = from;
     current = c;
+    from.native = native_name;
+    native_name = c.native;
     switchRegisters(&from.sp, c.sp);
 }
 
@@ -187,6 +195,8 @@ pub fn enter(c: *Coro) void {
 pub fn leave() void {
     const c = current;
     current = c.caller;
+    c.native = native_name;
+    native_name = current.native;
     switchRegisters(&c.sp, current.sp);
 }
 

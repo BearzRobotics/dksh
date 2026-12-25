@@ -3,7 +3,7 @@ usr1 via its number: USR1
 usr1 via its number: USR1
 KILL cannot be trapped
 STOP cannot be trapped
-signal number out of range: 0
-signal number out of range: 99
-unknown signal: NOPE
-a signal is a name or a number, got float
+trap: signal number out of range: 0
+trap: signal number out of range: 99
+trap: unknown signal: NOPE
+trap: a signal is a name or a number, got float

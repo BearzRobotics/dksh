@@ -31,12 +31,12 @@ b = [1, [2, { c = 3 }]]
   "when": "2026-12-07"
 }
 {a: [1, 2], when: "2026-12-07"}
-invalid TOML in bad.toml (the file is left as it is) at line 2, column 1: expected value
+toml.save: invalid TOML in bad.toml (the file is left as it is) at line 2, column 1: expected value
 broken = [
-too deeply nested for TOML (or a value that contains itself)
-TOML has no null inside a list
-cannot convert fn to TOML
-a TOML document is a map, got int
+toml.stringify: too deeply nested for TOML (or a value that contains itself)
+toml.stringify: TOML has no null inside a list
+toml.stringify: cannot convert fn to TOML
+toml.stringify: a TOML document is a map, got int
 json.save: cannot write /dev/null: Invalid argument
 FileError nope
 .
