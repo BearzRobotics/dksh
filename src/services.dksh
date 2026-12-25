@@ -89,8 +89,9 @@ fn dinitSkip(name) {
 }
 
 # The directories dinit reads service descriptions from, in its order (dinit(8)): the first one holding a name wins.
-# /usr/lib/dinit.d is /lib/dinit.d on a system whose /lib is a link, and a directory of its own on one whose is not.
-var dinitDirs = ["/etc/dinit.d", "/run/dinit.d", "/usr/local/lib/dinit.d", "/lib/dinit.d", "/usr/lib/dinit.d"]
+# Only these: on a system that is not usr-merged, /usr/lib/dinit.d is not one of them. Where /lib is a link to usr/lib
+# (FenrirOS) /lib/dinit.d is that directory.
+var dinitDirs = ["/etc/dinit.d", "/run/dinit.d", "/usr/local/lib/dinit.d", "/lib/dinit.d"]
 
 fn dinitEnabled(name) {
 	for (dir in dinitDirs) {
