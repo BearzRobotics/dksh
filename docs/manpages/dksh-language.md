@@ -3018,6 +3018,26 @@ print("${regex(',').split("a,b,c", 2)}\n")                       # ["a", "b,c"]
 
 An unmatched optional group is `null` in the match map.
 
+Named groups, no match, and what `matchAll` and a bad pattern give back:
+
+```dksh
+const seq = regex('^(?<base>.+)\.(?<seq>[0-9A-F]{3})$')     # a name and a 3-digit hex suffix
+var m = seq.match("kernel.0A1")
+print("${m}\n")           # {0: "kernel.0A1", 1: "kernel", 2: "0A1", base: "kernel", seq: "0A1", start: 0, end: 10}
+print("${m.base} ${m.seq} ${seq.match("kernel")}\n")         # kernel 0A1 null
+print("${regex('\d+').matchAll("a1 b22")}\n")                # [{0: "1", start: 1, end: 2}, {0: "22", start: 4, end: 6}]
+print("${regex('\d+').matchAll("none")}\n")                  # []
+try {
+	regex('(')
+} catch (e) {
+	print("${e.message}\n")      # invalid regex: unterminated group
+}
+```
+
+A group counts both ways: `m[1]` is the first group, `m.base` the one named
+`base`. `start` and `end` are positions in characters, `end` being one past the
+last. `match` finds only the first match; use `matchAll` for every one.
+
 ## Syntax
 
 The pieces you will use most:
@@ -3412,6 +3432,42 @@ print("${len(list.unique(people, "age"))}\n")                    # 2
 print("${list.chunk(list.range(1, 8), 3)}\n")                   # [[1, 2, 3], [4, 5, 6], [7]]
 ```
 
+Which calls change the list you give them, and what comes back:
+
+| Call | Changes its argument? | Returns |
+|---|---|---|
+| `list.push(a, v)`, `list.insert(a, i, v)` | yes | `null` (`insert` puts `v` before position `i`; `i` equal to the length appends) |
+| `list.pop(a)`, `list.remove(a, i)` | yes | the item taken out |
+| `list.remove(m, key)` | yes | the value taken out; `null`, and no error, when the key is not there |
+| `list.reverse(a)`, `list.shuffle(a)`, `list.merge(m, ...)` | no | a new list or map; the original stays as it was |
+| `list.find(a, f)` | no | the first item for which `f` is true, or `null` |
+| `list.sample(a, n)` | no | `n` items from different positions, in random order; an error when `n` is more than the list holds |
+| `list.repeat(v, n)` | no | `n` separate copies of `v`; changing one (say, pushing onto an inner list) leaves the others alone |
+| `list.sum(a)` | no | the total; `0` for an empty list; an error when an item is not a number |
+
+```dksh
+var a = [10, 20, 30]
+var taken = list.remove(a, 1)
+list.insert(a, 0, "first")
+print("${taken} ${a}\n")                                   # 20 ["first", 10, 30]
+var r = list.reverse(a)
+print("${r} ${a}\n")                                       # [30, 10, "first"] ["first", 10, 30]
+var m = {k: 1, z: 2}
+print("${list.remove(m, "k")} ${list.remove(m, "nope")} ${m}\n")   # 1 null {z: 2}
+print("${list.merge({a: 1, b: 2}, {b: 3, c: 4})}\n")       # {a: 1, b: 3, c: 4}
+print("${list.find([3, 1, 2], fn(x) { return x > 9 })}\n")  # null
+try {
+	list.remove([1, 2, 3], 9)
+} catch (e) {
+	print("${e.message}\n")                                 # index 9 out of range (length 3)
+}
+```
+
+`list.flatten(items)` goes one level down, so `[1, [2, [3]]]` becomes
+`[1, 2, [3]]`. Its extra arguments are field names, not a depth: given records
+whose `n` field is a list, `list.flatten(items, "n")` gives one record per
+element, such as `{n: 1}`, `{n: 2}`, `{n: 3}`.
+
 The four new `text` functions:
 
 | Call | Result | Use it for |
@@ -3425,6 +3481,49 @@ The four new `text` functions:
 print("[${text.padLeft("7", 3, "0")}] [${text.padLeft("é", 3)}] ${text.title("hello wORLD")}\n")   # [007] [  é] Hello World
 print("${text.reverse("abc")} ${text.count("banana", "an")} ${text.count("aaaa", "aa")}\n")        # cba 2 2
 ```
+
+Cutting, searching and trimming. Positions count characters from 0:
+
+| Call | Result | Use it for |
+|---|---|---|
+| `text.slice("kernel.0A1", 7, 3)` | `0A1` | a piece by start and length |
+| `text.cut("kernel.0A1", ".")` | `["kernel", "0A1"]` | splitting at the **first** separator into an array of two; `null` when the separator is not there |
+| `text.indexOf("kernel.0A1", ".")` | `6` | where a part starts; `null` when it is not there |
+| `text.contains("kernel", "ern")` | `true` | a yes or no |
+| `text.trimPrefix("/var/log/apt", "/var/log/")` | `apt` | taking a known start off (nothing happens if it is not there) |
+| `text.trimSuffix("kernel.0A1", ".0A1")` | `kernel` | taking a known end off |
+| `text.trimStart("000A", "0")` | `A` | taking any of the given characters off the start |
+| `text.trimEnd("a.log..", ".")` | `a.log` | the same at the end |
+| `text.padRight("ab", 5, ".")` | `ab...` | the other side of `padLeft` |
+| `text.center("ab", 6, "*")` | `**ab**` | centring in a width |
+| `text.repeat("ab", 3)` | `ababab` | a line of dashes, a fill |
+| `text.ord("A")`, `text.chr(66)` | `65`, `B` | a character and its code |
+| `text.lines("a\nb\n")` | `["a", "b"]` | the lines of a text (one final newline does not add an empty last item) |
+| `text.chars("hé")` | `["h", "é"]` | the characters, not the bytes |
+| `text.regexEscape("a.b")` | `a\.b` | text that is to match itself inside a pattern |
+| `text.width("hé")` | `2` | terminal columns the text takes |
+
+```dksh
+print("${text.cut("kernel.0A1", ".")} ${text.slice("kernel.0A1", 7, 3)}\n")            # ["kernel", "0A1"] 0A1
+print("${text.indexOf("kernel.0A1", ".")} ${text.indexOf("kernel", "z")}\n")           # 6 null
+print("${text.trimPrefix("/var/log/apt", "/var/log/")} ${text.trimSuffix("kernel.0A1", ".0A1")}\n")   # apt kernel
+print("${text.trimStart("000A", "0")} ${text.trimEnd("a.log..", ".")}\n")              # A a.log
+print("${text.padRight("ab", 5, ".")}|${text.center("ab", 6, "*")}\n")                 # ab...|**ab**
+```
+
+Fitting, encoding and quoting. `text.fit` cuts without an ellipsis unless you
+give one, and the ellipsis counts toward the width:
+
+```dksh
+print("${text.fit("hello world", 8)}|${text.fit("hello world", 8, {ellipsis: "…"})}\n")   # hello wo|hello w…
+print("${text.fit("hi", 8, {align: "right"})}|${text.fit("hi", 8, {align: "center", fill: "."})}\n")   #       hi|...hi...
+print("${bytes.hex(text.encode("é", "latin1"))} ${bytes.hex(text.encode("é", "utf-8"))}\n")   # e9 c3a9
+print("${text.decode(bytes.fromHex("e9"), "latin1")}\n")                  # é
+print("${text.shellQuote("it's a b")} ${text.shellQuote("plain")}\n")      # 'it'\''s a b' plain
+```
+
+`text.shellQuote` makes a word that is safe to put in a command line: text that
+needs no quoting comes back as it is, anything else is wrapped in single quotes.
 
 Mistakes and what you see:
 

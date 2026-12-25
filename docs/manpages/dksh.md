@@ -499,6 +499,9 @@ DKSH_ERROR_STYLE
 DKSH_TABLES
 : `off`: a program with a description file prints its own text, not a table.
 
+DKSH_DESCRIPTIONS
+: `off`: no program has a description. `|>` gets the program's own text, and nothing is shown as a table. `DKSH_TABLES=off` is narrower: it stops the tables at the prompt only, and records for `|>` stay.
+
 DKSH_COMPLETE_HELP
 : `off`: Tab never runs a program's `--help` to complete its options.
 

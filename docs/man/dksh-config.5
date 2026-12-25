@@ -272,7 +272,13 @@ and job control is limited.
 .TP
 \fBDKSH_TABLES\fR
 \fBoff\fR: a program with a description file (\fBls\fR, \fBdf\fR, \fBdu\fR, ...) prints its own
-text at the prompt, not a table. See \fBdksh\-descriptions\fR(5).
+text at the prompt, not a table. Records for \fB|>\fR are not affected. See
+\fBdksh\-descriptions\fR(5).
+.TP
+\fBDKSH_DESCRIPTIONS\fR
+\fBoff\fR: no program has a description, so \fB|>\fR gets each program's own text and
+nothing is shown as a table. Use it in a script or a test that must not depend
+on which description files the system has installed. See \fBdksh\-descriptions\fR(5).
 .TP
 \fBDKSH_COMPLETE_HELP\fR
 \fBoff\fR: Tab never runs a program's \fB\-\-help\fR to complete its options.
@@ -404,7 +410,7 @@ color.
 \fBDKSH_SYSCONFDIR\fR
 The system startup files' directory, instead of \fB/etc/dksh\fR.
 .TP
-\fBDKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL\fR
+\fBDKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_DESCRIPTIONS, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL\fR
 As described above.
 .TP
 \fBDKSH_LOG_LEVEL\fR

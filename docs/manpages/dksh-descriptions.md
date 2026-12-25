@@ -149,6 +149,9 @@ XDG_DATA_HOME, XDG_DATA_DIRS
 DKSH_TABLES
 : `off` turns the tables at the prompt off. Records for `|>` are not affected.
 
+DKSH_DESCRIPTIONS
+: `off` turns every description off, dksh's own and the files on disk: `|>` gets the program's own text and nothing is shown as a table. Set it in a script or test that must give the same result on a system with different description files installed (`env.DKSH_DESCRIPTIONS = "off"`). `0`, `no` and `false` mean the same.
+
 # EXAMPLES
 
 A program that prints text, and JSON when given `--json`:
@@ -211,7 +214,7 @@ dksh: ignoring FILE: MESSAGE
 : The file is not valid, so it is skipped. The message says which key is wrong. Example: `dksh: ignoring .../fruit.json: "version" must be the number 1 (the only format this dksh reads)`. Fix the key and run the command again; nothing else is affected.
 
 `error[E0012]: string has no members` after `program |> ...`
-: The program has no usable description, so `|>` got plain text. Check, in order: the file is named `NAME.json` and sits in `$XDG_DATA_HOME/structured/` (default `~/.local/share/structured/`); its `command` is the program's name; `identify` texts really occur in the output of `NAME --help`; no `no_json_options` option is on your command line. Dksh prints the "ignoring" line above when the file itself is wrong.
+: The program has no usable description, so `|>` got plain text. Check, in order: `DKSH_DESCRIPTIONS` is not `off`; the file is named `NAME.json` and sits in `$XDG_DATA_HOME/structured/` (default `~/.local/share/structured/`); its `command` is the program's name; `identify` texts really occur in the output of `NAME --help`; no `no_json_options` option is on your command line. Dksh prints the "ignoring" line above when the file itself is wrong.
 
 `error: a record has no `path` to say which file it is; nothing was run`
 : The records were handed to something that works on files, and they have no field naming the file (`path`, or the field `path_key` names). Nothing ran. Give it records that come from a listing, such as `ls`.

@@ -187,7 +187,13 @@ full report with the source box.
 
 `DKSH_TABLES`
 : `off`: a program with a description file (`ls`, `df`, `du`, ...) prints its own
-  text at the prompt, not a table. See **dksh-descriptions**(5).
+  text at the prompt, not a table. Records for `|>` are not affected. See
+  **dksh-descriptions**(5).
+
+`DKSH_DESCRIPTIONS`
+: `off`: no program has a description, so `|>` gets each program's own text and
+  nothing is shown as a table. Use it in a script or a test that must not depend
+  on which description files the system has installed. See **dksh-descriptions**(5).
 
 `DKSH_COMPLETE_HELP`
 : `off`: Tab never runs a program's `--help` to complete its options.
@@ -234,7 +240,7 @@ DKSH_COLORS, NO_COLOR, TERM, COLORTERM
 DKSH_SYSCONFDIR
 : The system startup files' directory, instead of `/etc/dksh`.
 
-DKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL
+DKSH_ERROR_STYLE, DKSH_HISTORY_WARNING, DKSH_JOB_WARNING, DKSH_TABLES, DKSH_DESCRIPTIONS, DKSH_COMPLETE_HELP, DKSH_TERM_LEVEL
 : As described above.
 
 DKSH_LOG_LEVEL

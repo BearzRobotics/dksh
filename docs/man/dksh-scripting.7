@@ -728,12 +728,84 @@ files ever goes into a directory (\fBfile.walk\fR only lists): that is what stop
 typo from deleting a tree. \fBfile.copy\fR will not
 write through a link that points at nothing.
 .PP
+\fBfile.walk\fR gives an array of strings, so \fBlen\fR, \fBfor\fR and the \fBlist.*\fR
+functions work on it. Each string is the directory you passed, a \fB/\fR, and the
+path below it (\fB"logs/apt/history.log"\fR); \fBfile.walk(".")\fR leaves off the \fB./\fR.
+Without \fBtype\fR it lists folders as well as files. Keep the root off a path with
+\fBtext.trimPrefix\fR when you want the part below it.
+.PP
+.RS 4
+.nf
+file.mkdir("logs/apt")
+file.write("logs/syslog", "a\en")
+file.write("logs/apt/history.log", "b\en")
+var all = file.walk("logs")
+print("${type(all)}, ${len(all)} paths\en")
+for (p in file.walk("logs", {type: "file"})) {
+	print("${p}\en")
+}
+print("${file.walk("logs", {type: "file", depth: 1})}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+array, 3 paths
+logs/apt/history.log
+logs/syslog
+["logs/syslog"]
+.fi
+.RE
+.PP
 \fBfile.chmod("run.sh", 0o755)\fR sets permission bits (the number is written in
 octal), \fBfile.chown(p, uid, gid)\fR sets the owner (\fBnull\fR leaves one as it is),
 \fBfile.symlink("real.txt", "alias.txt")\fR makes a symbolic link and
 \fBfile.readLink("alias.txt")\fR says where it points, and \fBfile.touch(p)\fR makes an
 empty file or sets the time of one that is there (\fBfile.touch(p, 86400)\fR sets
 it to a moment you give).
+.PP
+.RS 4
+.nf
+file.write("notes.cfg", "hello\en")
+file.append("notes.cfg", "world\en")                 # added at the end; the file is made if it is not there
+print("${file.read("notes.cfg")}")
+print("[${file.readAt("notes.cfg", 6, 5)}] [${file.readAt("notes.cfg", 100, 5)}]\en")   # start, then length; past the end is ""
+file.chmod("notes.cfg", 0o640)
+print("${$(stat \-c %a notes.cfg)}\en")
+file.symlink("notes.cfg", "notes.lnk")             # the target, then the link to make
+print("${file.readLink("notes.lnk")} ${isLink("notes.lnk")}\en")
+try {
+	file.readLink("notes.cfg")                       # not a link
+} catch (e) {
+	print("${e.message}\en")
+}
+file.touch("blank.cfg")                              # an empty file, or a new time for one that is there
+file.touch("notes.cfg", 86400)                       # seconds since 1970
+print("${isFile("blank.cfg")} ${$(stat \-c %Y notes.cfg)}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+hello
+world
+[world] []
+640
+notes.cfg true
+file.readLink: cannot read notes.cfg: Invalid argument
+true 86400
+.fi
+.RE
+.PP
+The ones that change something (\fBappend\fR, \fBchmod\fR, \fBsymlink\fR, \fBtouch\fR) return
+\fBnull\fR. Every one raises an error that names the file when it fails (a missing
+directory, a name already taken for \fBfile.symlink\fR).
+\fBfile.chown\fR needs the right to change the owner, so it is not shown here:
+\fBfile.chown(p, null, null)\fR changes nothing and is a safe way to test a call.
 .SS "Run a command and use its output"
 .PP
 A \fBcommand\fR runs a program. \fB$(command)\fR runs it and gives what it printed,
@@ -1705,6 +1777,41 @@ Output:
 .nf
 true
 true
+.fi
+.RE
+.PP
+Random results change on every run, so the example below prints what is always
+true of them: \fBshuffle\fR returns a new list and leaves the old one alone, \fBsample\fR
+gives different items, the same seed gives the same order, a UUID is 36
+characters with four dashes, and \fBbytes.random(8)\fR is 8 bytes (16 hex digits).
+.PP
+.RS 4
+.nf
+var cards = [1, 2, 3, 4, 5]
+var mixed = list.shuffle(cards)
+print("${cards} ${list.sort(mixed)}\en")           # cards is unchanged; mixed holds the same items
+var three = list.sample(cards, 3)
+print("${len(three)} ${len(list.unique(three))}\en")   # 3 items, all different
+math.seed(7)
+var first = list.shuffle(cards)
+math.seed(7)
+print("${first == list.shuffle(cards)}\en")        # the same seed repeats the order
+var id = sys.uuid()
+print("${len(id)} ${id != sys.uuid()} ${text.count(id, "\-")}\en")
+var salt = bytes.random(8)
+print("${bytes.len(salt)} ${len(bytes.hex(salt))}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+[1, 2, 3, 4, 5] [1, 2, 3, 4, 5]
+3 3
+true
+36 true 4
+8 16
 .fi
 .RE
 .SS "Set the exit status"
@@ -4512,7 +4619,9 @@ table. For the program's own text, run \fBcommand ls\fR or put it in a pipe
 (\fBls | cat\fR). To turn the tables off, run \fBdksh config set tables off\fR (kept for
 every shell), write \fBenv.DKSH_TABLES = "off"\fR (this shell), or start dksh with
 \fBDKSH_TABLES=off\fR; \fB"on"\fR turns them back on. Records for \fB|>\fR do not depend on
-it.
+it. To get a program's own text from \fB|>\fR as well, set \fBDKSH_DESCRIPTIONS\fR to
+\fB"off"\fR: no program has a description then, so a script or a test gives the same
+result whichever description files the system has installed.
 .SS "Coming from Python"
 .PP
 This section is for people who know Python. Most of the language will feel

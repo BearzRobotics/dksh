@@ -287,6 +287,9 @@ Where to look.
 .TP
 \fBDKSH_TABLES\fR
 \fBoff\fR turns the tables at the prompt off. Records for \fB|>\fR are not affected.
+.TP
+\fBDKSH_DESCRIPTIONS\fR
+\fBoff\fR turns every description off, dksh's own and the files on disk: \fB|>\fR gets the program's own text and nothing is shown as a table. Set it in a script or test that must give the same result on a system with different description files installed (\fBenv.DKSH_DESCRIPTIONS = "off"\fR). \fB0\fR, \fBno\fR and \fBfalse\fR mean the same.
 .SH "EXAMPLES"
 .PP
 A program that prints text, and JSON when given \fB\-\-json\fR:
@@ -358,7 +361,7 @@ A program whose list is inside an object:
 The file is not valid, so it is skipped. The message says which key is wrong. Example: \fBdksh: ignoring .../fruit.json: "version" must be the number 1 (the only format this dksh reads)\fR. Fix the key and run the command again; nothing else is affected.
 .TP
 \fBerror[E0012]: string has no members after program |> ...\fR
-The program has no usable description, so \fB|>\fR got plain text. Check, in order: the file is named \fBNAME.json\fR and sits in \fB$XDG_DATA_HOME/structured/\fR (default \fB~/.local/share/structured/\fR); its \fBcommand\fR is the program's name; \fBidentify\fR texts really occur in the output of \fBNAME \-\-help\fR; no \fBno_json_options\fR option is on your command line. Dksh prints the "ignoring" line above when the file itself is wrong.
+The program has no usable description, so \fB|>\fR got plain text. Check, in order: \fBDKSH_DESCRIPTIONS\fR is not \fBoff\fR; the file is named \fBNAME.json\fR and sits in \fB$XDG_DATA_HOME/structured/\fR (default \fB~/.local/share/structured/\fR); its \fBcommand\fR is the program's name; \fBidentify\fR texts really occur in the output of \fBNAME \-\-help\fR; no \fBno_json_options\fR option is on your command line. Dksh prints the "ignoring" line above when the file itself is wrong.
 .TP
 \fBerror: a record has no path to say which file it is; nothing was run\fR
 The records were handed to something that works on files, and they have no field naming the file (\fBpath\fR, or the field \fBpath_key\fR names). Nothing ran. Give it records that come from a listing, such as \fBls\fR.

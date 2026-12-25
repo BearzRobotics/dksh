@@ -393,8 +393,17 @@ fn readFile(file: []const u8) ?[]const u8 {
     return buf[0..n];
 }
 
-/// The description for the program `path`, run as `argv`, if one applies.
+/// Whether a setting such as `DKSH_TABLES` or `DKSH_DESCRIPTIONS` says no.
+fn saysOff(setting: []const u8) bool {
+    for ([_][]const u8{ "off", "0", "no", "false" }) |no| if (std.mem.eql(u8, setting, no)) return true;
+    return false;
+}
+
+/// The description for the program `path`, run as `argv`, if one applies. `DKSH_DESCRIPTIONS=off` turns every
+/// description off: `|>` then gets the program's own text, and nothing is shown as a table. (`DKSH_TABLES=off` is
+/// narrower: it only stops the tables at the prompt, and records for `|>` stay.)
 pub fn describe(ip: *Interp, argv: []const []const u8, path: []const u8) ?Description {
+    if (saysOff(envText(ip, "DKSH_DESCRIPTIONS"))) return null;
     const word = argv[0];
     // A program named relative to the current directory gets no description.
     if (!std.fs.path.isAbsolute(path)) return null;
@@ -1715,8 +1724,7 @@ fn tableArguments(name: []const u8, d: Description, args: []const []const u8) ?[
 pub const Shown = struct { desc: Description, argv: []const []const u8 };
 
 pub fn promptDescription(ip: *Interp, argv: []const []const u8, path: []const u8) ?Shown {
-    const setting = envText(ip, "DKSH_TABLES");
-    for ([_][]const u8{ "off", "0", "no", "false" }) |no| if (std.mem.eql(u8, setting, no)) return null;
+    if (saysOff(envText(ip, "DKSH_TABLES"))) return null;
     const name = argv[0];
     if (std.mem.indexOfScalar(u8, name, '/') != null) return null;
     const d = describe(ip, argv, path) orelse return null;

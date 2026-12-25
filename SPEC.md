@@ -338,7 +338,8 @@ bytes.
 - At the prompt, a described program that is a whole statement shows a table
   when standard input and output are terminals. Everything else, an option not
   known to suit a table included, gives the program's own output, decided before
-  it runs. `DKSH_TABLES=off` turns this off.
+  it runs. `DKSH_TABLES=off` turns this off. `DKSH_DESCRIPTIONS=off` turns off every
+  description: `|>` then gets each program's own text as well (records do not depend on `DKSH_TABLES`).
 
 ### 5.7 Functions
 

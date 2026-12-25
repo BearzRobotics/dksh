@@ -641,12 +641,76 @@ files ever goes into a directory (`file.walk` only lists): that is what stops a
 typo from deleting a tree. `file.copy` will not
 write through a link that points at nothing.
 
+`file.walk` gives an array of strings, so `len`, `for` and the `list.*`
+functions work on it. Each string is the directory you passed, a `/`, and the
+path below it (`"logs/apt/history.log"`); `file.walk(".")` leaves off the `./`.
+Without `type` it lists folders as well as files. Keep the root off a path with
+`text.trimPrefix` when you want the part below it.
+
+```dksh
+file.mkdir("logs/apt")
+file.write("logs/syslog", "a\n")
+file.write("logs/apt/history.log", "b\n")
+var all = file.walk("logs")
+print("${type(all)}, ${len(all)} paths\n")
+for (p in file.walk("logs", {type: "file"})) {
+	print("${p}\n")
+}
+print("${file.walk("logs", {type: "file", depth: 1})}\n")
+```
+
+Output:
+
+```output
+array, 3 paths
+logs/apt/history.log
+logs/syslog
+["logs/syslog"]
+```
+
 `file.chmod("run.sh", 0o755)` sets permission bits (the number is written in
 octal), `file.chown(p, uid, gid)` sets the owner (`null` leaves one as it is),
 `file.symlink("real.txt", "alias.txt")` makes a symbolic link and
 `file.readLink("alias.txt")` says where it points, and `file.touch(p)` makes an
 empty file or sets the time of one that is there (`file.touch(p, 86400)` sets
 it to a moment you give).
+
+```dksh
+file.write("notes.cfg", "hello\n")
+file.append("notes.cfg", "world\n")                 # added at the end; the file is made if it is not there
+print("${file.read("notes.cfg")}")
+print("[${file.readAt("notes.cfg", 6, 5)}] [${file.readAt("notes.cfg", 100, 5)}]\n")   # start, then length; past the end is ""
+file.chmod("notes.cfg", 0o640)
+print("${$(stat -c %a notes.cfg)}\n")
+file.symlink("notes.cfg", "notes.lnk")             # the target, then the link to make
+print("${file.readLink("notes.lnk")} ${isLink("notes.lnk")}\n")
+try {
+	file.readLink("notes.cfg")                       # not a link
+} catch (e) {
+	print("${e.message}\n")
+}
+file.touch("blank.cfg")                              # an empty file, or a new time for one that is there
+file.touch("notes.cfg", 86400)                       # seconds since 1970
+print("${isFile("blank.cfg")} ${$(stat -c %Y notes.cfg)}\n")
+```
+
+Output:
+
+```output
+hello
+world
+[world] []
+640
+notes.cfg true
+file.readLink: cannot read notes.cfg: Invalid argument
+true 86400
+```
+
+The ones that change something (`append`, `chmod`, `symlink`, `touch`) return
+`null`. Every one raises an error that names the file when it fails (a missing
+directory, a name already taken for `file.symlink`).
+`file.chown` needs the right to change the owner, so it is not shown here:
+`file.chown(p, null, null)` changes nothing and is a safe way to test a call.
 
 ## Run a command and use its output
 
@@ -1519,6 +1583,37 @@ Output:
 ```output
 true
 true
+```
+
+Random results change on every run, so the example below prints what is always
+true of them: `shuffle` returns a new list and leaves the old one alone, `sample`
+gives different items, the same seed gives the same order, a UUID is 36
+characters with four dashes, and `bytes.random(8)` is 8 bytes (16 hex digits).
+
+```dksh
+var cards = [1, 2, 3, 4, 5]
+var mixed = list.shuffle(cards)
+print("${cards} ${list.sort(mixed)}\n")           # cards is unchanged; mixed holds the same items
+var three = list.sample(cards, 3)
+print("${len(three)} ${len(list.unique(three))}\n")   # 3 items, all different
+math.seed(7)
+var first = list.shuffle(cards)
+math.seed(7)
+print("${first == list.shuffle(cards)}\n")        # the same seed repeats the order
+var id = sys.uuid()
+print("${len(id)} ${id != sys.uuid()} ${text.count(id, "-")}\n")
+var salt = bytes.random(8)
+print("${bytes.len(salt)} ${len(bytes.hex(salt))}\n")
+```
+
+Output:
+
+```output
+[1, 2, 3, 4, 5] [1, 2, 3, 4, 5]
+3 3
+true
+36 true 4
+8 16
 ```
 
 ## Set the exit status
@@ -3561,7 +3656,9 @@ table. For the program's own text, run `command ls` or put it in a pipe
 (`ls | cat`). To turn the tables off, run `dksh config set tables off` (kept for
 every shell), write `env.DKSH_TABLES = "off"` (this shell), or start dksh with
 `DKSH_TABLES=off`; `"on"` turns them back on. Records for `|>` do not depend on
-it.
+it. To get a program's own text from `|>` as well, set `DKSH_DESCRIPTIONS` to
+`"off"`: no program has a description then, so a script or a test gives the same
+result whichever description files the system has installed.
 
 ## Coming from Python
 

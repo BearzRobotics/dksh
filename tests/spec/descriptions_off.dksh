@@ -1,0 +1,25 @@
+# DKSH_DESCRIPTIONS=off: no program has a description, so `|>` gets the program's own text.
+# DKSH_TABLES=off is narrower: it leaves the records for `|>` alone.
+const here = cwd() + "/descriptions_off.d"
+file.mkdir(here + "/data/structured")
+file.write(here + "/data/structured/pet.json", '{"version": 1, "command": "pet", "json_args": ["--json"]}')
+file.write(here + "/pet", '#!/bin/sh
+if [ "$1" = "--json" ]; then echo "{\"name\": \"Rex\"}"; else echo plain; fi
+')
+chmod +x descriptions_off.d/pet
+env.PATH = here + ":" + env.PATH
+env.XDG_DATA_HOME = here + "/data"
+env.XDG_DATA_DIRS = "/nonexistent"
+
+pet |> each(x => print("records:      ${type(x)}\n"))
+env.DKSH_TABLES = "off"
+pet |> each(x => print("tables off:   ${type(x)}\n"))
+env.DKSH_DESCRIPTIONS = "off"
+pet |> each(x => print("descriptions: ${type(x)} ${x}\n"))
+env.DKSH_DESCRIPTIONS = "on"
+pet |> each(x => print("back on:      ${type(x)}\n"))
+file.remove(here + "/data/structured/pet.json")
+file.remove(here + "/data/structured")
+file.remove(here + "/data")
+file.remove(here + "/pet")
+file.remove(here)

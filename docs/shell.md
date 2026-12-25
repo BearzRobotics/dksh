@@ -2631,7 +2631,8 @@ dksh reads these. Anything else is for the programs it starts.
 | `NO_COLOR` | no colors anywhere, when it is not empty; an empty value counts as unset |
 | `DKSH_COLORS` | colors, as `name=SGR:name=SGR`; a leading `+` adds to the ones set |
 | `DKSH_SYSCONFDIR` | where the system files are, instead of the built-in directory (`/etc/dksh` on Linux; see above) |
-| `DKSH_TABLES` | `off`: no tables at the prompt |
+| `DKSH_TABLES` | `off`: no tables at the prompt (records for `|>` stay) |
+| `DKSH_DESCRIPTIONS` | `off`: no program has a description: `|>` gets plain text and there are no tables |
 | `DKSH_TRACE_FILE` | a file that `-x` and `--trace` append to, instead of standard error |
 | `DKSH_TERM_LEVEL` | `screen` or `text`: lower the terminal level |
 | `DKSH_COMPLETE_HELP` | `off`: Tab never runs a program's `--help` |
@@ -2970,7 +2971,8 @@ the program's own text, run `command ls` or put it in a pipe (`ls | cat`). To
 turn the tables off, run `dksh config set tables off` (kept for every shell),
 write `env.DKSH_TABLES = "off"` (this shell only), or start dksh with
 `DKSH_TABLES=off` in its environment; `on` turns them back on. Records for `|>`
-do not depend on it (`help tables`).
+do not depend on it (`help tables`). `DKSH_DESCRIPTIONS=off` is the switch for those: no
+program has a description then, so `|>` gets each program's own text too.
 
 ## Coming from zsh
 

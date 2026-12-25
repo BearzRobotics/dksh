@@ -5551,6 +5551,28 @@ print("${regex(',').split("a,b,c", 2)}\en")                       # ["a", "b,c"]
 .RE
 .PP
 An unmatched optional group is \fBnull\fR in the match map.
+.PP
+Named groups, no match, and what \fBmatchAll\fR and a bad pattern give back:
+.PP
+.RS 4
+.nf
+const seq = regex('^(?<base>.+)\e.(?<seq>[0\-9A\-F]{3})$')     # a name and a 3\-digit hex suffix
+var m = seq.match("kernel.0A1")
+print("${m}\en")           # {0: "kernel.0A1", 1: "kernel", 2: "0A1", base: "kernel", seq: "0A1", start: 0, end: 10}
+print("${m.base} ${m.seq} ${seq.match("kernel")}\en")         # kernel 0A1 null
+print("${regex('\ed+').matchAll("a1 b22")}\en")                # [{0: "1", start: 1, end: 2}, {0: "22", start: 4, end: 6}]
+print("${regex('\ed+').matchAll("none")}\en")                  # []
+try {
+	regex('(')
+} catch (e) {
+	print("${e.message}\en")      # invalid regex: unterminated group
+}
+.fi
+.RE
+.PP
+A group counts both ways: \fBm[1]\fR is the first group, \fBm.base\fR the one named
+\fBbase\fR. \fBstart\fR and \fBend\fR are positions in characters, \fBend\fR being one past the
+last. \fBmatch\fR finds only the first match; use \fBmatchAll\fR for every one.
 .SS "Syntax"
 .PP
 The pieces you will use most:
@@ -6711,6 +6733,128 @@ print("${list.chunk(list.range(1, 8), 3)}\en")                   # [[1, 2, 3], [
 .fi
 .RE
 .PP
+Which calls change the list you give them, and what comes back:
+.PP
+.TS
+allbox;
+lw(24n) lx lx.
+T{
+.ad l
+\fBCall\fR
+T}	T{
+.ad l
+\fBChanges its argument?\fR
+T}	T{
+.ad l
+\fBReturns\fR
+T}
+T{
+.ad l
+\fBlist.push(a, v)\fR, \fBlist.insert(a, i, v)\fR
+T}	T{
+.ad l
+yes
+T}	T{
+.ad l
+\fBnull\fR (\fBinsert\fR puts \fBv\fR before position \fBi\fR; \fBi\fR equal to the length appends)
+T}
+T{
+.ad l
+\fBlist.pop(a)\fR, \fBlist.remove(a, i)\fR
+T}	T{
+.ad l
+yes
+T}	T{
+.ad l
+the item taken out
+T}
+T{
+.ad l
+\fBlist.remove(m, key)\fR
+T}	T{
+.ad l
+yes
+T}	T{
+.ad l
+the value taken out; \fBnull\fR, and no error, when the key is not there
+T}
+T{
+.ad l
+\fBlist.reverse(a)\fR, \fBlist.shuffle(a)\fR, \fBlist.merge(m, ...)\fR
+T}	T{
+.ad l
+no
+T}	T{
+.ad l
+a new list or map; the original stays as it was
+T}
+T{
+.ad l
+\fBlist.find(a, f)\fR
+T}	T{
+.ad l
+no
+T}	T{
+.ad l
+the first item for which \fBf\fR is true, or \fBnull\fR
+T}
+T{
+.ad l
+\fBlist.sample(a, n)\fR
+T}	T{
+.ad l
+no
+T}	T{
+.ad l
+\fBn\fR items from different positions, in random order; an error when \fBn\fR is more than the list holds
+T}
+T{
+.ad l
+\fBlist.repeat(v, n)\fR
+T}	T{
+.ad l
+no
+T}	T{
+.ad l
+\fBn\fR separate copies of \fBv\fR; changing one (say, pushing onto an inner list) leaves the others alone
+T}
+T{
+.ad l
+\fBlist.sum(a)\fR
+T}	T{
+.ad l
+no
+T}	T{
+.ad l
+the total; \fB0\fR for an empty list; an error when an item is not a number
+T}
+.TE
+.PP
+.RS 4
+.nf
+var a = [10, 20, 30]
+var taken = list.remove(a, 1)
+list.insert(a, 0, "first")
+print("${taken} ${a}\en")                                   # 20 ["first", 10, 30]
+var r = list.reverse(a)
+print("${r} ${a}\en")                                       # [30, 10, "first"] ["first", 10, 30]
+var m = {k: 1, z: 2}
+print("${list.remove(m, "k")} ${list.remove(m, "nope")} ${m}\en")   # 1 null {z: 2}
+print("${list.merge({a: 1, b: 2}, {b: 3, c: 4})}\en")       # {a: 1, b: 3, c: 4}
+print("${list.find([3, 1, 2], fn(x) { return x > 9 })}\en")  # null
+try {
+	list.remove([1, 2, 3], 9)
+} catch (e) {
+	print("${e.message}\en")                                 # index 9 out of range (length 3)
+}
+.fi
+.RE
+.PP
+\fBlist.flatten(items)\fR goes one level down, so \fB[1, [2, [3]]]\fR becomes
+\fB[1, 2, [3]]\fR. Its extra arguments are field names, not a depth: given records
+whose \fBn\fR field is a list, \fBlist.flatten(items, "n")\fR gives one record per
+element, such as \fB{n: 1}\fR, \fB{n: 2}\fR, \fB{n: 3}\fR.
+.PP
 The four new \fBtext\fR functions:
 .PP
 .TS
@@ -6774,6 +6918,209 @@ print("[${text.padLeft("7", 3, "0")}] [${text.padLeft("é", 3)}] ${text.title("h
 print("${text.reverse("abc")} ${text.count("banana", "an")} ${text.count("aaaa", "aa")}\en")        # cba 2 2
 .fi
 .RE
+.PP
+Cutting, searching and trimming. Positions count characters from 0:
+.PP
+.TS
+allbox;
+lw(35n) lx lx.
+T{
+.ad l
+\fBCall\fR
+T}	T{
+.ad l
+\fBResult\fR
+T}	T{
+.ad l
+\fBUse it for\fR
+T}
+T{
+.ad l
+\fBtext.slice("kernel.0A1", 7, 3)\fR
+T}	T{
+.ad l
+\fB0A1\fR
+T}	T{
+.ad l
+a piece by start and length
+T}
+T{
+.ad l
+\fBtext.cut("kernel.0A1", ".")\fR
+T}	T{
+.ad l
+\fB["kernel", "0A1"]\fR
+T}	T{
+.ad l
+splitting at the \fBfirst\fR separator into an array of two; \fBnull\fR when the separator is not there
+T}
+T{
+.ad l
+\fBtext.indexOf("kernel.0A1", ".")\fR
+T}	T{
+.ad l
+\fB6\fR
+T}	T{
+.ad l
+where a part starts; \fBnull\fR when it is not there
+T}
+T{
+.ad l
+\fBtext.contains("kernel", "ern")\fR
+T}	T{
+.ad l
+\fBtrue\fR
+T}	T{
+.ad l
+a yes or no
+T}
+T{
+.ad l
+\fBtext.trimPrefix("/var/log/apt", "/var/log/")\fR
+T}	T{
+.ad l
+\fBapt\fR
+T}	T{
+.ad l
+taking a known start off (nothing happens if it is not there)
+T}
+T{
+.ad l
+\fBtext.trimSuffix("kernel.0A1", ".0A1")\fR
+T}	T{
+.ad l
+\fBkernel\fR
+T}	T{
+.ad l
+taking a known end off
+T}
+T{
+.ad l
+\fBtext.trimStart("000A", "0")\fR
+T}	T{
+.ad l
+\fBA\fR
+T}	T{
+.ad l
+taking any of the given characters off the start
+T}
+T{
+.ad l
+\fBtext.trimEnd("a.log..", ".")\fR
+T}	T{
+.ad l
+\fBa.log\fR
+T}	T{
+.ad l
+the same at the end
+T}
+T{
+.ad l
+\fBtext.padRight("ab", 5, ".")\fR
+T}	T{
+.ad l
+\fBab...\&\fR
+T}	T{
+.ad l
+the other side of \fBpadLeft\fR
+T}
+T{
+.ad l
+\fBtext.center("ab", 6, "*")\fR
+T}	T{
+.ad l
+\fB**ab**\fR
+T}	T{
+.ad l
+centring in a width
+T}
+T{
+.ad l
+\fBtext.repeat("ab", 3)\fR
+T}	T{
+.ad l
+\fBababab\fR
+T}	T{
+.ad l
+a line of dashes, a fill
+T}
+T{
+.ad l
+\fBtext.ord("A")\fR, \fBtext.chr(66)\fR
+T}	T{
+.ad l
+\fB65\fR, \fBB\fR
+T}	T{
+.ad l
+a character and its code
+T}
+T{
+.ad l
+\fBtext.lines("a\enb\en")\fR
+T}	T{
+.ad l
+\fB["a", "b"]\fR
+T}	T{
+.ad l
+the lines of a text (one final newline does not add an empty last item)
+T}
+T{
+.ad l
+\fBtext.chars("hé")\fR
+T}	T{
+.ad l
+\fB["h", "é"]\fR
+T}	T{
+.ad l
+the characters, not the bytes
+T}
+T{
+.ad l
+\fBtext.regexEscape("a.b")\fR
+T}	T{
+.ad l
+\fBa\e.b\fR
+T}	T{
+.ad l
+text that is to match itself inside a pattern
+T}
+T{
+.ad l
+\fBtext.width("hé")\fR
+T}	T{
+.ad l
+\fB2\fR
+T}	T{
+.ad l
+terminal columns the text takes
+T}
+.TE
+.PP
+.RS 4
+.nf
+print("${text.cut("kernel.0A1", ".")} ${text.slice("kernel.0A1", 7, 3)}\en")            # ["kernel", "0A1"] 0A1
+print("${text.indexOf("kernel.0A1", ".")} ${text.indexOf("kernel", "z")}\en")           # 6 null
+print("${text.trimPrefix("/var/log/apt", "/var/log/")} ${text.trimSuffix("kernel.0A1", ".0A1")}\en")   # apt kernel
+print("${text.trimStart("000A", "0")} ${text.trimEnd("a.log..", ".")}\en")              # A a.log
+print("${text.padRight("ab", 5, ".")}|${text.center("ab", 6, "*")}\en")                 # ab...|**ab**
+.fi
+.RE
+.PP
+Fitting, encoding and quoting. \fBtext.fit\fR cuts without an ellipsis unless you
+give one, and the ellipsis counts toward the width:
+.PP
+.RS 4
+.nf
+print("${text.fit("hello world", 8)}|${text.fit("hello world", 8, {ellipsis: "…"})}\en")   # hello wo|hello w…
+print("${text.fit("hi", 8, {align: "right"})}|${text.fit("hi", 8, {align: "center", fill: "."})}\en")   #       hi|...hi...
+print("${bytes.hex(text.encode("é", "latin1"))} ${bytes.hex(text.encode("é", "utf\-8"))}\en")   # e9 c3a9
+print("${text.decode(bytes.fromHex("e9"), "latin1")}\en")                  # é
+print("${text.shellQuote("it's a b")} ${text.shellQuote("plain")}\en")      # 'it'\e''s a b' plain
+.fi
+.RE
+.PP
+\fBtext.shellQuote\fR makes a word that is safe to put in a command line: text that
+needs no quoting comes back as it is, anything else is wrapped in single quotes.
 .PP
 Mistakes and what you see:
 .PP

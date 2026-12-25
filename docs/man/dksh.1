@@ -2028,6 +2028,9 @@ full: a failed command at the prompt prints the full report with the source box,
 \fBDKSH_TABLES\fR
 off: a program with a description file prints its own text at the prompt, not a table.
 .TP
+\fBDKSH_DESCRIPTIONS\fR
+off: no program has a description. \fB|>\fR gets the program's own text, and nothing is shown as a table. \fBDKSH_TABLES\fR=off is narrower: it stops the tables at the prompt only, and records for \fB|>\fR stay.
+.TP
 \fBDKSH_COMPLETE_HELP\fR
 off: Tab never runs a program's \-\-help to complete its options.
 .TP

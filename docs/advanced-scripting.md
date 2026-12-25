@@ -3363,7 +3363,9 @@ table. For the program's own text, run `command ls` or put it in a pipe
 (`ls | cat`). To turn the tables off, run `dksh config set tables off` (kept for
 every shell), write `env.DKSH_TABLES = "off"` (this shell), or start dksh with
 `DKSH_TABLES=off`; `"on"` turns them back on. Records for `|>` do not depend on
-it.
+it. To get a program's own text from `|>` as well, set `DKSH_DESCRIPTIONS` to
+`"off"`: no program has a description then, so a script or a test gives the same
+result whichever description files the system has installed.
 
 ### Coming from Python
 
