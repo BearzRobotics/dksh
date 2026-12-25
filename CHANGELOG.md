@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (0.16.0-alpha.9)
+## 0.16.0-alpha.9 (2026-12-25)
+
+A note on the words below. **Breaking** is kept for a change that stops a working script from parsing or running. **Changed** is a mistake that used to pass silently and is now an error: a script that was relying on the bug sees it. Checked against every dksh script on the maintainer's system (about 110, including `dkreport`, the `dkde-*` scripts and the `dkbuild` ones): the only one that did any of these was `examples/tetris`, which declared a function twice, and it is fixed.
 
 - Fixed: under `ulimit -v` (or `LimitAS=` in a service) the heap was a quarter of what the limit allows: the size was halved to a power of two and then halved again, so a 1 GiB limit gave a 256 MiB heap and 250 MB of live strings ended the script with `dksh: out of memory`. The heap is now two thirds of the largest size that fits. Without a limit nothing changes (16 GiB of address space, used as needed).
 - Fixed: with the heap nearly full the collector ran again after almost every allocation, each time marking all the live data and freeing nothing: `file.walk("/")` under a 1 GiB limit took 26 s, against 2.4 s for a third of the paths. A collection forced by a full heap now waits until a sixteenth of the live data has been allocated since the last one; otherwise the allocation fails as it does when a script has used all its memory. The same walk now ends in 9 s with 1.1 million paths. (`file.walk` collects once before it raises its out-of-memory error, so the error can still be made.)
@@ -9,10 +11,10 @@
   - `trap("INT", fn)` ran only in a loop; when the line was one program, Ctrl-C ended the program and the handler never ran, against `docs/shell.md`. It runs once, after the program.
   - A paste kept the body of an escape sequence (`ESC [ 31 m` left `[31m` in the line); it is dropped whole now. Alt-Left and Alt-Right move by word, as Ctrl-Left and Ctrl-Right do.
   - `cd` and `rmdir` complete directories only, not plain files.
-  - `time.format`: no `+` before `%U %W %V %y %C %D %x`; `%Y` and `%F` write four digits (`0005-01-02`). **Breaking:** a code it does not know (`%Q`, `%f`, `%L`) is an error that names it, where it was printed as it stood.
-  - **Breaking:** `int("_1")`, `int("1_")` and `int("1__0")` are errors (they gave 1, 1 and 10); an underscore stands between two digits, as in `int("1_000")`.
+  - `time.format`: no `+` before `%U %W %V %y %C %D %x`; `%Y` and `%F` write four digits (`0005-01-02`). **Changed:** a code it does not know (`%Q`, `%f`, `%L`) is an error that names it, where it was printed as it stood.
+  - **Changed:** `int("_1")`, `int("1_")` and `int("1__0")` are errors (they gave 1, 1 and 10); an underscore stands between two digits, as in `int("1_000")`.
   - **Breaking:** a function declared twice in one scope is an error, as a `var` is. The second used to replace the first without a word. A file that does this fails to parse and names the line; `examples/tetris/tetris.dksh` did it, and is fixed.
-  - **Breaking, in a corner:** `==` between an int and a float is exact. `9007199254740993 == 9007199254740992.0` was true (the int was turned into a double); it is false now, as in Python and JavaScript. `1 == 1.0` is still true.
+  - **Changed, in a corner:** `==` between an int and a float is exact. `9007199254740993 == 9007199254740992.0` was true (the int was turned into a double); it is false now, as in Python and JavaScript. `1 == 1.0` is still true.
   - Security: Ctrl-X Ctrl-E wrote the line to `/tmp/dksh-edit-PID.dksh`, a name another user could guess and make a link to a file of yours, which the line would then overwrite. It now makes a directory of its own (random name, mode 0700) and removes it after. `dksh fmt FILE` writes the file by way of a temporary one and a rename, as `.save` does; a full disk or a kill no longer leaves the source cut short.
   - A script that started many background jobs (`cmd &` in a loop) kept every finished one as a zombie until `wait` or exit, and could run out of process numbers. Finished jobs are collected as each new one starts. (Found by the robustness audit.)
   - The history file is cut to its last 8 MiB when it passes 16 MiB (a 200 MB file took 10 seconds to load at each start). `text.replace` refuses a result over 1 GiB, as `text.repeat` does, instead of running out of memory. The `dksh-ffi` helper answers a negative or tiny pointer with an error instead of dying of a signal.

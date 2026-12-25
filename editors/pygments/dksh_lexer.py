@@ -127,7 +127,7 @@ MODULES = {
     'ini': ['parse', 'stringify', 'load', 'save'],
     'table': ['parse'],
     'bytes': ['len', 'random', 'slice', 'formatSize', 'get', 'toInts', 'fromInts', 'hex', 'fromHex', 'unpack', 'u8', 'u16', 'u32', 'u64', 'pack'],
-    'term': ['readPassword', 'expandPrompt', 'isTerminal', 'size', 'write', 'style', 'moveTo', 'clear', 'cursor', 'screen', 'readKey', 'readBytes', 'writeRaw', 'level', 'info', 'hasGraphics', 'image', 'placeImage', 'deleteImage', 'deleteImages', 'placeholder', 'addFrame', 'animate', 'composeFrames', 'mouse'],
+    'term': ['readPassword', 'expandPrompt', 'isTerminal', 'size', 'write', 'style', 'moveTo', 'bind', 'unbind', 'bindings', 'clear', 'cursor', 'screen', 'readKey', 'readBytes', 'writeRaw', 'level', 'info', 'hasGraphics', 'image', 'placeImage', 'deleteImage', 'deleteImages', 'placeholder', 'addFrame', 'animate', 'composeFrames', 'mouse'],
     'ui': ['box', 'label', 'text', 'list', 'status', 'progress', 'hit', 'rowAt', 'clicks', 'drag', 'animation', 'advance', 'frameOf', 'spinner', 'menu', 'confirm', 'input', 'view', 'drawBox', 'drawLabel', 'drawText', 'drawList', 'drawStatus', 'drawProgress', 'plain', 'wrap', 'textLevel', 'active', 'caps', 'level', 'canvas', 'layer', 'dropLayer', 'clearLayer', 'put', 'fill', 'sprite', 'putSprite', 'flush', 'redraw', 'fit', 'lines', 'stats', 'frame', 'split', 'center', 'margin', 'run'],
     'std': [],
     'ffi': ['open', 'fn', 'alloc', 'free', 'read', 'write', 'errno', 'close'],
