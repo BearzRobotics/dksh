@@ -573,6 +573,43 @@ fn readPaste() Key {
     return .paste;
 }
 
+/// Index of the last byte of the escape sequence that starts at `raw[at]` (an ESC): `ESC [ ... final` (CSI), `ESC ] ... BEL`
+/// or `ESC \\` (a string command: the title, a hyperlink, the clipboard), or ESC and one more byte.
+fn endOfEscape(raw: []const u8, at: usize) usize {
+    if (at + 1 >= raw.len) return at;
+    var i = at + 1;
+    switch (raw[i]) {
+        '[' => {
+            i += 1;
+            while (i < raw.len and !(raw[i] >= 0x40 and raw[i] <= 0x7e)) i += 1;
+            return @min(i, raw.len - 1);
+        },
+        ']', 'P', '_', '^', 'X' => {
+            i += 1;
+            while (i < raw.len) : (i += 1) {
+                if (raw[i] == 0x07) return i;
+                if (raw[i] == 0x1b and i + 1 < raw.len and raw[i + 1] == '\\') return i + 1;
+            }
+            return raw.len - 1;
+        },
+        // SS3 (F1 to F4, and the arrows of an application keypad): ESC O and one more byte.
+        'O' => return @min(i + 1, raw.len - 1),
+        else => return i,
+    }
+}
+
+test "a paste loses its escape sequences whole" {
+    const t = std.testing;
+    try t.expectEqualStrings("echo red x", cleanPaste("echo \x1b[31mred\x1b[0m x"));
+    try t.expectEqualStrings("a b", cleanPaste("a \x1b]0;a title\x07b"));
+    try t.expectEqualStrings("a b", cleanPaste("a \x1b]8;;http://x\x1b\\b"));
+    try t.expectEqualStrings("ab", cleanPaste("a\x1bOPb"));
+    try t.expectEqualStrings("ab", cleanPaste("a\x1b[Ab"));
+    try t.expectEqualStrings("a", cleanPaste("a\x1b"));
+    try t.expectEqualStrings("a", cleanPaste("a\x1b[31"));
+    try t.expectEqualStrings("one\ntwo\tx", cleanPaste("one\r\ntwo\tx"));
+}
+
 /// What a paste puts into the line: its text with every line end as a newline, a tab as a tab, and no other control
 /// character (an escape sequence in a paste must not reach the screen or the program), and only valid UTF-8.
 fn cleanPaste(raw: []const u8) []const u8 {
@@ -585,6 +622,8 @@ fn cleanPaste(raw: []const u8) []const u8 {
             out.append(mem.gpa, '\n') catch break;
         } else if (c == '\n' or c == '\t') {
             out.append(mem.gpa, c) catch break;
+        } else if (c == 0x1b) {
+            i = endOfEscape(raw, i);
         } else if (c < 0x20 or c == 0x7f) {
             continue;
         } else if (c < 0x80) {
@@ -636,8 +675,9 @@ fn usualEscape() Key {
             switch (c) {
                 'A' => return .up,
                 'B' => return .down,
-                'C' => return if (std.mem.eql(u8, p, "1;5")) .ctrl_right else .right,
-                'D' => return if (std.mem.eql(u8, p, "1;5")) .ctrl_left else .left,
+                // Ctrl (;5) and Alt (;3, as macOS Terminal and some xterms send it) with an arrow: a word.
+                'C' => return if (std.mem.eql(u8, p, "1;5") or std.mem.eql(u8, p, "1;3")) .ctrl_right else .right,
+                'D' => return if (std.mem.eql(u8, p, "1;5") or std.mem.eql(u8, p, "1;3")) .ctrl_left else .left,
                 'H' => return .home,
                 'F' => return .end,
                 'Z' => return .back_tab,

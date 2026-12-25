@@ -78,7 +78,9 @@ def wait_for(cond, seconds=5.0):
 
 
 def session():
-    s = Session([DKSH], env={"PS1": "> "})
+    # $PAGER and the host's cat are not part of what is tested: a cat that pages on a terminal (util-core's does, and
+    # ignores Ctrl-C while it does) is why the fed program here is `sed -n p`.
+    s = Session([DKSH], env={"PS1": "> ", "PAGER": "cat", "BAT_PAGER": "cat"})
     s.read(1.0)
     CURRENT.append(s)
     return s
@@ -110,9 +112,9 @@ def interrupt_case(name, command, marks):
 
 
 interrupt_case("feeder producer ^C", "command yes ZZMARK1 |> command sleep 7341", ["ZZMARK1", "sleep 7341"])
-interrupt_case("silent producer ^C", "command sleep 7342 |> command cat", ["sleep 7342"])
+interrupt_case("silent producer ^C", "command sleep 7342 |> command sed -n p", ["sleep 7342"])
 interrupt_case("count ^C", "command sleep 7343 |> count", ["sleep 7343"])
-interrupt_case("endless to program ^C", "command yes ZZMARK2 |> command cat |> count", ["ZZMARK2"])
+interrupt_case("endless to program ^C", "command yes ZZMARK2 |> command sed -n p |> count", ["ZZMARK2"])
 
 # Ctrl-Z, jobs, fg, ^C
 s = session()
@@ -180,7 +182,7 @@ s.close()
 
 # a quiet source after a fed program started: the shell waits on the source, and Ctrl-C and Ctrl-Z reach the program
 s = session()
-s.send("command sh -c 'echo x; exec sleep 7347' |> command cat\n")
+s.send("command sh -c 'echo x; exec sleep 7347' |> command sed -n p\n")
 wait_for(lambda: len(procs("sleep 7347")) > 0)
 s.read(0.5)
 s.send("\x03")
@@ -189,7 +191,7 @@ s.read(0.5)
 check("quiet source, fed program: Ctrl-C ends both and gives the prompt back", gone and alive(s, "d"), (procs("sleep 7347"), s.text()[-200:], ps_dump()))
 killall("sleep 7347")
 s.clear()
-s.send("command sh -c 'echo x; exec sleep 7348' |> command cat\n")
+s.send("command sh -c 'echo x; exec sleep 7348' |> command sed -n p\n")
 wait_for(lambda: len(procs("sleep 7348")) > 0)
 s.read(0.5)
 s.clear()

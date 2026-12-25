@@ -67,6 +67,14 @@ out = run(s, "echo a\x16\tb\r")
 check("Ctrl-V Tab puts in a Tab", "a\tb" in out, out)
 s.close()
 
+# ---------------------------------------------------------------- Alt-arrows are word moves, as Ctrl-arrows
+s, _ = session()
+out = run(s, "echo one two" + "\x1b[1;3D" + "\x1b[1;3D" + "X" + "\x1b[1;3C" + "Y" + "\r")
+check("Alt-Left and Alt-Right move by word", "\nXoneY two\n" in out, out)
+out = run(s, "echo one two" + "\x1b[1;5D" + "X\r")
+check("as Ctrl-Left does", "\none Xtwo\n" in out, out)
+s.close()
+
 # ---------------------------------------------------------------- Ctrl-X Ctrl-E
 s, home = session(extra=None)
 s.close()

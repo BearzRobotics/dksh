@@ -213,7 +213,8 @@ fn raiseMissing(ip: *Interp, st: Stage) Error {
 /// A missing command whose failure is looked at: say so and go on.
 fn sayMissing(ip: *Interp, st: Stage) void {
     var saved: [3]sys.fd_t = .{ -1, -1, -1 };
-    for (1..3) |i| saved[i] = sys.dup(@intCast(i)) catch -1;
+    // Standard input too: `nosuch < file` and `nosuch <<< text` redirect it, and the shell reads its commands from it.
+    for (0..3) |i| saved[i] = sys.dup(@intCast(i)) catch -1;
     defer unredirect(saved);
     if (applyRedirs(st.redirs)) saySo(ip, st.missing.?);
 }

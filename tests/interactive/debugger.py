@@ -224,7 +224,8 @@ fn work(n) {
 work(41)
 print("data ${data}\\n")
 """)
-    write("piped.sh", f'echo piped-input | "{DKSH}" b.dksh > out.txt\necho "status=$?"\ncat out.txt\n')
+    # `sed -n p`, not cat: a cat that decorates its output on a terminal (util-core's does) would change what is shown.
+    write("piped.sh", f'echo piped-input | "{DKSH}" b.dksh > out.txt\necho "status=$?"\nsed -n p out.txt\n')
     s = start("piped.sh", program="/bin/sh")
     out = s.text()
     check("debug.breakpoint() stops, on the terminal", "debug.breakpoint(): work() at b.dksh:4" in out, out)
