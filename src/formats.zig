@@ -713,7 +713,7 @@ pub fn yamlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     var back = try parseYaml(ip, text, span, " as it would be written");
     defer back.deinit();
     if (!try sameYaml(ip, back.root, args[1], span)) {
-        return ip.raiseFile(span, path, "cannot change {s} without losing something; write it anew with writeFile and yaml.stringify", .{path});
+        return ip.raiseFile(span, path, "yaml.save: cannot change {s} without losing something; write it anew with writeFile and yaml.stringify", .{path});
     }
     try writeText(ip, "yaml.save", path, text, span);
     return .null_;

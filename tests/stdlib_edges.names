@@ -14,7 +14,6 @@ json.save 9
 json.stringify 9
 list.remove 22
 map 6
-math.abs 1
 math.bin 18
 math.ceil 1
 math.floor 1

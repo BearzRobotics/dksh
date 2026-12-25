@@ -170,7 +170,7 @@ pub fn max(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 pub fn abs(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return switch (args[0]) {
-        .int => |i| if (i == std.math.minInt(i64)) ip.raise(span, "integer overflow", .{}) else .{ .int = if (i < 0) -i else i },
+        .int => |i| if (i == std.math.minInt(i64)) ip.raise(span, "math.abs: integer overflow", .{}) else .{ .int = if (i < 0) -i else i },
         .float => |f| .{ .float = @abs(f) },
         else => ip.raise(span, "math.abs() needs a number, got {s}", .{args[0].typeName()}),
     };
@@ -311,7 +311,7 @@ pub fn uuid(ip: *Interp, args: []const Value, span: Span) Error!Value {
     while (at < b.len) {
         const rc = linux.getrandom(b[at..].ptr, b.len - at, 0);
         if (linux.errno(rc) == .INTR) continue;
-        if (linux.errno(rc) != .SUCCESS or rc == 0) return ip.raise(span, "cannot get random bytes", .{});
+        if (linux.errno(rc) != .SUCCESS or rc == 0) return ip.raise(span, "sys.uuid: cannot get random bytes", .{});
         at += rc;
     }
     b[6] = (b[6] & 0x0f) | 0x40; // version 4
@@ -401,7 +401,7 @@ pub fn user(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
     var ids: [1024]linux.gid_t = undefined;
     const rc = linux.getgroups(ids.len, &ids);
-    if (linux.errno(rc) != .SUCCESS) return ip.raise(span, "cannot read the group list", .{});
+    if (linux.errno(rc) != .SUCCESS) return ip.raise(span, "sys.user: cannot read the group list", .{});
     const groups = Value.newArray();
     var seen_own = false;
     for (ids[0..rc], 0..) |g, at| {
