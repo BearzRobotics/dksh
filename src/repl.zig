@@ -440,8 +440,12 @@ fn editInEditor(ip: *Interp, text: []const u8) void {
         cmd.print(mem.gpa, "'{s}' ", .{w}) catch return;
     }
     cmd.print(mem.gpa, "'{s}'", .{path}) catch return;
-    _ = jobs.runLine(ip, "<edit>", cmd.items);
-    const back = sys.readFile(mem.gpa, path) catch return;
+    const st = jobs.runLine(ip, "<edit>", cmd.items);
+    if (st != 0) sys.write(2, mem.print("dksh: Ctrl-X Ctrl-E: the editor ended with status {d}; the line is as it was in the file\n", .{st}));
+    const back = sys.readFile(mem.gpa, path) catch {
+        sys.write(2, mem.print("dksh: Ctrl-X Ctrl-E: cannot read {s} back: {s}\n", .{ path, sys.errnoText() }));
+        return;
+    };
     editor.setPending(std.mem.trimEnd(u8, back, "\n"));
 }
 
