@@ -76,12 +76,12 @@ fn macos() {
 fn serviceList() {
 	var os = sys.platform().os
 	if (os == "linux") {
-		if (sys.which("systemctl") == null) { return error("no service manager known: systemctl is not installed") }
+		if (sys.which("systemctl") == null) { return error("sys.services: no service manager known: systemctl is not installed") }
 		return systemd()
 	}
 	if (os == "openbsd") { return openbsd() }
 	if (os == "freebsd" || os == "dragonfly") { return freebsd() }
 	if (os == "netbsd") { return netbsd() }
 	if (os == "macos") { return macos() }
-	return error("no service manager known for ${os}")
+	return error("sys.services: no service manager known for ${os}")
 }

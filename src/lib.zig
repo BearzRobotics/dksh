@@ -278,7 +278,7 @@ pub fn listShuffle(ip: *Interp, args: []const Value, span: Span) Error!Value {
 /// `list.sample(items, n)`: `n` different items of the list, in random order; the list is not changed.
 pub fn listSample(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args[0] != .array) return ip.raise(span, "list.sample needs a list, got {s}", .{args[0].typeName()});
-    const n = try needInt(ip, args[1], span, "how many");
+    const n = try needInt(ip, args[1], span, "list.sample: how many");
     const have = args[0].array.items.items.len;
     if (n < 0 or n > have) return ip.raise(span, "list.sample: cannot take {d} items out of {d}", .{ n, have });
     const copy = mem.gpa.dupe(Value, args[0].array.items.items) catch @panic("out of memory");
@@ -290,7 +290,7 @@ pub fn listSample(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 /// `bytes.random(n)`: `n` bytes from the system's random source (never from `math.seed`), as a binary string.
 pub fn bytesRandom(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const n = try needInt(ip, args[0], span, "how many bytes");
+    const n = try needInt(ip, args[0], span, "bytes.random: how many bytes");
     if (n < 0 or n > 1_048_576) return ip.raise(span, "bytes.random: 0 to 1048576 bytes, got {d}", .{n});
     const out = mem.gpa.alloc(u8, @intCast(n)) catch @panic("out of memory");
     var at: usize = 0;

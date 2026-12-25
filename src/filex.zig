@@ -99,6 +99,14 @@ const Walk = struct {
     out: *value.Array,
 };
 
+/// A tree too big for the memory left is an error a script can catch, not the end of the shell: this is the one
+/// call that can be asked for an unbounded answer (`file.walk("/")`).
+fn walkOutOfMemory(ip: *Interp, span: Span, w: *Walk) Error {
+    const found = w.out.items.items.len;
+    w.out.items = .empty; // let the half-made answer go before the message is made
+    return ip.raise(span, "file.walk: out of memory after {d} paths; walk a smaller directory, or narrow it with `type`, `depth` or `hidden`", .{found});
+}
+
 fn walkDir(ip: *Interp, span: Span, w: *Walk, shown: []const u8, real: []const u8, level: usize) Error!void {
     const names = sys.listDir(mem.gpa, real) catch {
         // The top directory must be readable; one deeper down that is not is skipped, as find goes on.
@@ -108,10 +116,10 @@ fn walkDir(ip: *Interp, span: Span, w: *Walk, shown: []const u8, real: []const u
     std.mem.sort([]u8, names, {}, lessThan);
     for (names) |name| {
         if (!w.hidden and name.len > 0 and name[0] == '.') continue;
-        const child = if (shown.len == 0) name else std.fmt.allocPrint(mem.gpa, "{s}{s}{s}", .{ shown, if (std.mem.endsWith(u8, shown, "/")) "" else "/", name }) catch @panic("out of memory");
-        const real_child = std.fmt.allocPrint(mem.gpa, "{s}{s}{s}", .{ real, if (std.mem.endsWith(u8, real, "/")) "" else "/", name }) catch @panic("out of memory");
+        const child = if (shown.len == 0) name else std.fmt.allocPrint(mem.gpa, "{s}{s}{s}", .{ shown, if (std.mem.endsWith(u8, shown, "/")) "" else "/", name }) catch return walkOutOfMemory(ip, span, w);
+        const real_child = std.fmt.allocPrint(mem.gpa, "{s}{s}{s}", .{ real, if (std.mem.endsWith(u8, real, "/")) "" else "/", name }) catch return walkOutOfMemory(ip, span, w);
         const kind = (sys.typeOf(mem.gpa, real_child) catch null) orelse continue;
-        if (w.want == null or std.mem.eql(u8, w.want.?, kind)) w.out.items.append(mem.gpa, .{ .str = child }) catch @panic("out of memory");
+        if (w.want == null or std.mem.eql(u8, w.want.?, kind)) w.out.items.append(mem.gpa, .{ .str = child }) catch return walkOutOfMemory(ip, span, w);
         if (std.mem.eql(u8, kind, "dir") and level < w.depth) try walkDir(ip, span, w, child, real_child, level + 1);
     }
 }

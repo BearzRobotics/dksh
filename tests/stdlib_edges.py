@@ -68,6 +68,8 @@ def skipped(name):
 
 # As root, a call that names "/" would really move or copy into it; those are left out then.
 ROOT_UNSAFE = {"file.copy", "file.move", "file.remove", "file.mkdir"}
+# Calls that list a whole tree: with "/" the answer is every path on the machine, and takes as long as that is big.
+BIG_TREE = {"file.walk"}
 
 
 def calls(name, lo, hi):
@@ -89,6 +91,9 @@ def calls(name, lo, hi):
                     t[pos] = v
                     seen.add(tuple(t))
     if name in ROOT_UNSAFE and os.geteuid() == 0:
+        seen = {c for c in seen if '"/"' not in c}
+    # The whole file system is as big as the machine; walk_memory() below checks what a tree too big for memory does.
+    if name in BIG_TREE:
         seen = {c for c in seen if '"/"' not in c}
     return sorted(seen)
 
@@ -138,6 +143,27 @@ def run_one(name, lo, hi, cwd):
     return cs, p, problem, unnamed
 
 
+def walk_memory():
+    """A tree too big for the memory left is an error the script can catch, and the script goes on."""
+    script = ('try { var r = file.walk("/"); print("walked\\n") } '
+              'catch (e) { print("E ", e.message, "\\n") }\nprint("after\\n")\n')
+    def small():
+        which = getattr(resource, "RLIMIT_AS", None) or resource.RLIMIT_DATA
+        resource.setrlimit(which, (128 << 20, 128 << 20))
+        os.setsid()
+    try:
+        p = subprocess.run([DKSH, "-c", script], capture_output=True, timeout=60, preexec_fn=small, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return "hang (60 s) walking a tree larger than memory"
+    out = p.stdout.decode("utf-8", "replace")
+    if "after" not in out or p.returncode != 0:
+        return "a tree larger than memory ended the script (status %d): %s" % (p.returncode, (p.stderr.decode("utf-8", "replace").strip().splitlines() or [""])[0][:120])
+    # On a machine whose whole tree fits in 128 MiB the walk succeeds, which is fine too.
+    if "walked" not in out and "file.walk: out of memory" not in out:
+        return "unexpected answer: " + out.strip()[:120]
+    return None
+
+
 def main():
     fns = functions()
     failures, counts, unnamed_all = [], {}, {}
@@ -158,6 +184,11 @@ def main():
             print("FAIL %s: %s" % (name, problem))
         counts[name] = len(set(unnamed))
         unnamed_all[name] = sorted(set(unnamed))
+    if not ONLY or ONLY == "file.walk":
+        problem = walk_memory()
+        if problem:
+            failures.append(("file.walk", problem))
+            print("FAIL file.walk: %s" % problem)
     total_unnamed = sum(counts.values())
     print("\n%d functions called with awkward arguments, %d skipped" % (ran, sum(1 for n in fns if skipped(n))))
     # error messages that do not name their function
