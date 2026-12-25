@@ -1,5 +1,5 @@
-writeFile: cannot write /dev/full: No space left on device
-appendFile: cannot append to /dev/full: No space left on device
+writeFile: file.write: cannot write /dev/full: No space left on device
+appendFile: file.append: cannot append to /dev/full: No space left on device
 1 true
 1 true
 1 true

@@ -2367,7 +2367,7 @@ An error says what happened, where, and (in the `help:` line) what to try. A few
 examples of the kinds you will meet:
 
 ```
-error[E0020]: cannot read reprot.txt: No such file or directory
+error[E0020]: file.read: cannot read reprot.txt: No such file or directory
 help: there is no `reprot.txt` in `.`; there is a similar name: `report.txt`
 
 error[E0019]: cannot iterate over int

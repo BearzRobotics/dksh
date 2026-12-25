@@ -1858,7 +1858,7 @@ fn nPathType(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const p = try needStr(ip, args[0], span, "path");
     // A zero byte would cut the name short.
     if (std.mem.indexOfScalar(u8, p, 0) != null) return .null_;
-    const kind = sys.typeOf(mem.gpa, p) catch return ip.raiseFile(span, p, "cannot look at {s}: {s}", .{ p, sys.errnoText() });
+    const kind = sys.typeOf(mem.gpa, p) catch return ip.raiseFile(span, p, "path.type: cannot look at {s}: {s}", .{ p, sys.errnoText() });
     return if (kind) |k| .{ .str = k } else .null_;
 }
 
@@ -1870,7 +1870,7 @@ fn nIsLink(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn nReadFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const p = try needStr(ip, args[0], span, "path");
-    const data = sys.readFile(mem.gpa, p) catch return ip.raiseFile(span, p, "cannot read {s}: {s}", .{ p, sys.errnoText() });
+    const data = sys.readFile(mem.gpa, p) catch return ip.raiseFile(span, p, "file.read: cannot read {s}: {s}", .{ p, sys.errnoText() });
     return .{ .str = data };
 }
 
@@ -1888,14 +1888,14 @@ fn nReadAt(ip: *Interp, args: []const Value, span: Span) Error!Value {
 fn nWriteFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const p = try needStr(ip, args[0], span, "path");
     const d = try needStr(ip, args[1], span, "contents");
-    sys.writeFile(mem.gpa, p, d, false) catch return ip.raiseFile(span, p, "cannot write {s}: {s}", .{ p, sys.errnoText() });
+    sys.writeFile(mem.gpa, p, d, false) catch return ip.raiseFile(span, p, "file.write: cannot write {s}: {s}", .{ p, sys.errnoText() });
     return .null_;
 }
 
 fn nAppendFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const p = try needStr(ip, args[0], span, "path");
     const d = try needStr(ip, args[1], span, "contents");
-    sys.writeFile(mem.gpa, p, d, true) catch return ip.raiseFile(span, p, "cannot append to {s}: {s}", .{ p, sys.errnoText() });
+    sys.writeFile(mem.gpa, p, d, true) catch return ip.raiseFile(span, p, "file.append: cannot append to {s}: {s}", .{ p, sys.errnoText() });
     return .null_;
 }
 
@@ -2107,17 +2107,17 @@ fn splitLines(text: []const u8) Value {
 /// readLines(path): the lines of a file ("-" or no argument: standard input).
 fn nReadLines(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len == 0 or (args[0] == .str and std.mem.eql(u8, args[0].str, "-"))) {
-        const data = sys.readAll(mem.gpa, 0) catch return ip.raise(span, "cannot read standard input: {s}", .{sys.errnoText()});
+        const data = sys.readAll(mem.gpa, 0) catch return ip.raise(span, "file.lines: cannot read standard input: {s}", .{sys.errnoText()});
         return splitLines(data);
     }
     const p = try needStr(ip, args[0], span, "path");
-    const data = sys.readFile(mem.gpa, p) catch return ip.raiseFile(span, p, "cannot read {s}: {s}", .{ p, sys.errnoText() });
+    const data = sys.readFile(mem.gpa, p) catch return ip.raiseFile(span, p, "file.lines: cannot read {s}: {s}", .{ p, sys.errnoText() });
     return splitLines(data);
 }
 
 fn nReadStdin(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
-    return .{ .str = sys.readAll(mem.gpa, 0) catch return ip.raise(span, "cannot read standard input: {s}", .{sys.errnoText()}) };
+    return .{ .str = sys.readAll(mem.gpa, 0) catch return ip.raise(span, "readStdin: cannot read standard input: {s}", .{sys.errnoText()}) };
 }
 
 // ----------------------------------------------------------------- quoting

@@ -1937,7 +1937,7 @@ load("/nonexistent")
 ```
 
 ```output
-error: cannot load /nonexistent: cannot read /nonexistent: No such file or directory
+error: cannot load /nonexistent: file.read: cannot read /nonexistent: No such file or directory
  --> _example.dksh:5:3
   |
 5 |         error("cannot load ${name}: ${e.message}")
