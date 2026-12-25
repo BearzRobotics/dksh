@@ -157,12 +157,12 @@ fn algo(comptime H: type, comptime who: []const u8, comptime file: bool) value.N
                 return digest(&h);
             }
             const fd = sys.open(mem.gpa, s, .{ .CLOEXEC = true }, 0) catch
-                return ip.raiseFile(span, s, "cannot read {s}: {s}", .{ s, sys.errnoText() });
+                return ip.raiseFile(span, s, "{s}: cannot read {s}: {s}", .{ who, s, sys.errnoText() });
             defer sys.close(fd);
             const buf = mem.gpa.alloc(u8, 65536) catch @panic("out of memory");
             defer mem.gpa.free(buf);
             while (true) {
-                const n = sys.read(fd, buf) catch return ip.raiseFile(span, s, "cannot read {s}: {s}", .{ s, sys.errnoText() });
+                const n = sys.read(fd, buf) catch return ip.raiseFile(span, s, "{s}: cannot read {s}: {s}", .{ who, s, sys.errnoText() });
                 if (n == 0) break;
                 h.update(buf[0..n]);
             }

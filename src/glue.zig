@@ -325,13 +325,13 @@ pub fn sha256(ip: *Interp, args: []const Value, span: Span) Error!Value {
 pub fn sha256File(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "hash.sha256File", "the path");
     const fd = sys.open(mem.gpa, path, .{ .CLOEXEC = true }, 0) catch
-        return ip.raiseFile(span, path, "cannot read {s}: {s}", .{ path, sys.errnoText() });
+        return ip.raiseFile(span, path, "hash.sha256File: cannot read {s}: {s}", .{ path, sys.errnoText() });
     defer sys.close(fd);
     var h = Sha256.init(.{});
     const buf = mem.gpa.alloc(u8, 65536) catch @panic("out of memory");
     defer mem.gpa.free(buf);
     while (true) {
-        const n = sys.read(fd, buf) catch return ip.raiseFile(span, path, "cannot read {s}: {s}", .{ path, sys.errnoText() });
+        const n = sys.read(fd, buf) catch return ip.raiseFile(span, path, "hash.sha256File: cannot read {s}: {s}", .{ path, sys.errnoText() });
         if (n == 0) break;
         h.update(buf[0..n]);
     }

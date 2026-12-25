@@ -38,12 +38,12 @@ fn oom() noreturn {
     @panic("out of memory");
 }
 
-fn readText(ip: *Interp, path: []const u8, span: Span) Error![]const u8 {
-    return sys.readFile(mem.gpa, path) catch ip.raiseFile(span, path, "cannot read {s}: {s}", .{ path, sys.errnoText() });
+fn readText(ip: *Interp, who: []const u8, path: []const u8, span: Span) Error![]const u8 {
+    return sys.readFile(mem.gpa, path) catch ip.raiseFile(span, path, "{s}: cannot read {s}: {s}", .{ who, path, sys.errnoText() });
 }
 
-fn writeText(ip: *Interp, path: []const u8, data: []const u8, span: Span) Error!void {
-    sys.writeAtomic(mem.gpa, path, data) catch return ip.raiseFile(span, path, "cannot write {s}: {s}", .{ path, sys.errnoText() });
+fn writeText(ip: *Interp, who: []const u8, path: []const u8, data: []const u8, span: Span) Error!void {
+    sys.writeAtomic(mem.gpa, path, data) catch return ip.raiseFile(span, path, "{s}: cannot write {s}: {s}", .{ who, path, sys.errnoText() });
 }
 
 // -------------------------------------------------------------------- JSON
@@ -85,15 +85,15 @@ pub fn jsonStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 pub fn jsonLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
-    return fromJson(ip, try readText(ip, path, span), span, mem.print(" in {s}", .{path}));
+    const path = try needStr(ip, args[0], span, "json.load: the path");
+    return fromJson(ip, try readText(ip, "json.load", path, span), span, mem.print(" in {s}", .{path}));
 }
 
 /// json.save(path, v, indent = 2): the file is replaced as a whole.
 pub fn jsonSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
+    const path = try needStr(ip, args[0], span, "json.save: the path");
     const text = try toJson(ip, args[1], try indentArg(ip, args, 2, 2, span), span);
-    try writeText(ip, path, mem.print("{s}\n", .{text}), span);
+    try writeText(ip, "json.save", path, mem.print("{s}\n", .{text}), span);
     return .null_;
 }
 
@@ -140,15 +140,15 @@ pub fn ziggyStringify(ip: *Interp, args: []const Value, span: Span) Error!Value 
 }
 
 pub fn ziggyLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
-    return fromZiggy(ip, try readText(ip, path, span), span, mem.print(" in {s}", .{path}));
+    const path = try needStr(ip, args[0], span, "ziggy.load: the path");
+    return fromZiggy(ip, try readText(ip, "ziggy.load", path, span), span, mem.print(" in {s}", .{path}));
 }
 
 /// ziggy.save(path, v, {structs: false}): the file is replaced as a whole.
 pub fn ziggySave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
+    const path = try needStr(ip, args[0], span, "ziggy.save: the path");
     const text = try toZiggy(ip, args[1], try ziggyOptions(ip, args, 2, "ziggy.save", span), span);
-    try writeText(ip, path, mem.print("{s}\n", .{text}), span);
+    try writeText(ip, "ziggy.save", path, mem.print("{s}\n", .{text}), span);
     return .null_;
 }
 
@@ -372,8 +372,8 @@ pub fn tomlStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 pub fn tomlLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
-    var doc = try parseDocument(ip, try readText(ip, path, span), span, mem.print(" in {s}", .{path}));
+    const path = try needStr(ip, args[0], span, "toml.load: the path");
+    var doc = try parseDocument(ip, try readText(ip, "toml.load", path, span), span, mem.print(" in {s}", .{path}));
     defer doc.deinit();
     return fromTable(doc.root);
 }
@@ -438,9 +438,9 @@ fn topComments(root: *toml.Table) TopComments {
 /// from nothing: its comments stay, and with no differences it is left alone.
 /// A file that is not valid TOML is not overwritten.
 pub fn tomlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
+    const path = try needStr(ip, args[0], span, "toml.save: the path");
     const m = try needTable(ip, args[1], span);
-    const existing: ?[]const u8 = if (sys.kindOf(mem.gpa, path) == .none) null else try readText(ip, path, span);
+    const existing: ?[]const u8 = if (sys.kindOf(mem.gpa, path) == .none) null else try readText(ip, "toml.save", path, span);
     var doc = if (existing) |text|
         try parseDocument(ip, text, span, mem.print(" in {s} (the file is left as it is)", .{path}))
     else
@@ -450,7 +450,7 @@ pub fn tomlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const top = topComments(doc.root);
     const changed = try w.apply(doc.root, m, 0);
     try top.keep(w, doc.root);
-    if (changed or existing == null) try writeText(ip, path, try render(ip, &doc, span), span);
+    if (changed or existing == null) try writeText(ip, "toml.save", path, try render(ip, &doc, span), span);
     return .null_;
 }
 
@@ -681,8 +681,8 @@ pub fn yamlTrimmed(ip: *Interp, v: Value, span: Span) Error!Value {
 }
 
 pub fn yamlLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
-    var doc = try parseYaml(ip, try readText(ip, path, span), span, mem.print(" in {s}", .{path}));
+    const path = try needStr(ip, args[0], span, "yaml.load: the path");
+    var doc = try parseYaml(ip, try readText(ip, "yaml.load", path, span), span, mem.print(" in {s}", .{path}));
     defer doc.deinit();
     return fromYaml(ip, doc.root, span);
 }
@@ -692,8 +692,8 @@ pub fn yamlLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
 /// full. The result is read back before it replaces
 /// the file, and refused if it would not say what was asked.
 pub fn yamlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
-    const existing: ?[]const u8 = if (sys.kindOf(mem.gpa, path) == .none) null else try readText(ip, path, span);
+    const path = try needStr(ip, args[0], span, "yaml.save: the path");
+    const existing: ?[]const u8 = if (sys.kindOf(mem.gpa, path) == .none) null else try readText(ip, "yaml.save", path, span);
     var doc = if (existing) |text|
         try parseYaml(ip, text, span, mem.print(" in {s} (the file is left as it is)", .{path}))
     else
@@ -715,7 +715,7 @@ pub fn yamlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (!try sameYaml(ip, back.root, args[1], span)) {
         return ip.raiseFile(span, path, "cannot change {s} without losing something; write it anew with writeFile and yaml.stringify", .{path});
     }
-    try writeText(ip, path, text, span);
+    try writeText(ip, "yaml.save", path, text, span);
     return .null_;
 }
 
@@ -832,16 +832,16 @@ pub fn xmlStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 pub fn xmlLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
-    return fromXml(ip, try readText(ip, path, span), span, mem.print(" in {s}", .{path}));
+    const path = try needStr(ip, args[0], span, "xml.load: the path");
+    return fromXml(ip, try readText(ip, "xml.load", path, span), span, mem.print(" in {s}", .{path}));
 }
 
 /// xml.save(path, element, indent = 2): the file is replaced as a whole.
 /// Comments and a DOCTYPE in the old file are not kept.
 pub fn xmlSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
+    const path = try needStr(ip, args[0], span, "xml.save: the path");
     const text = try toXml(ip, args[1], try indentArg(ip, args, 2, 2, span), span);
-    try writeText(ip, path, mem.print("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{s}\n", .{text}), span);
+    try writeText(ip, "xml.save", path, mem.print("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{s}\n", .{text}), span);
     return .null_;
 }
 
@@ -936,19 +936,19 @@ pub fn zsvStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 pub fn zsvLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
+    const path = try needStr(ip, args[0], span, "zsv.load: the path");
     return .{ .array = try zsv.load(ip, path, try readOptions(ip, args, 1, span), span) };
 }
 
 /// zsv.save(path, records, options): the file is replaced as a whole.
 pub fn zsvSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const path = try needStr(ip, args[0], span, "path");
-    try writeText(ip, path, try zsvText(ip, args[1], args, 2, span), span);
+    const path = try needStr(ip, args[0], span, "zsv.save: the path");
+    try writeText(ip, "zsv.save", path, try zsvText(ip, args[1], args, 2, span), span);
     return .null_;
 }
 
 pub fn zsvSchema(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return zsv.schema(ip, try needStr(ip, args[0], span, "path"), span);
+    return zsv.schema(ip, try needStr(ip, args[0], span, "zsv.schema: the path"), span);
 }
 
 // ---------------------------------------------------------------- csv and tsv
@@ -979,19 +979,19 @@ pub fn tsvStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 pub fn csvLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "the path");
-    return tableParse(ip, "csv", try readText(ip, path, span), args, span);
+    return tableParse(ip, "csv", try readText(ip, "csv.load", path, span), args, span);
 }
 pub fn tsvLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "the path");
-    return tableParse(ip, "tsv", try readText(ip, path, span), args, span);
+    return tableParse(ip, "tsv", try readText(ip, "tsv.load", path, span), args, span);
 }
 pub fn csvSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "the path");
-    try writeText(ip, path, try tableText(ip, "csv", args[1], span), span);
+    try writeText(ip, "csv.save", path, try tableText(ip, "csv", args[1], span), span);
     return .null_;
 }
 pub fn tsvSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "the path");
-    try writeText(ip, path, try tableText(ip, "tsv", args[1], span), span);
+    try writeText(ip, "tsv.save", path, try tableText(ip, "tsv", args[1], span), span);
     return .null_;
 }

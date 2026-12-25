@@ -625,7 +625,7 @@ fn parseObj(text: []const u8) ?Mesh {
 fn loadObj(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args[0] != .str) return ip.raise(span, "gfx.loadObj: the path must be a string", .{});
     const data = sys.readFile(mem.gpa, args[0].str) catch
-        return ip.raiseFile(span, args[0].str, "cannot read {s}: {s}", .{ args[0].str, sys.errnoText() });
+        return ip.raiseFile(span, args[0].str, "gfx.loadObj: cannot read {s}: {s}", .{ args[0].str, sys.errnoText() });
     defer mem.gpa.free(data);
     const m = parseObj(data) orelse return ip.raise(span, "gfx.loadObj: {s} is not an OBJ file dksh can read (v and f lines, at least one face)", .{args[0].str});
     return storeMesh(m);

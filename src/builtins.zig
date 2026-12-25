@@ -1557,7 +1557,7 @@ fn nInt(ip: *Interp, args: []const Value, span: Span) Error!Value {
         // int(s, base): digits only, with no `0x`-style prefix.
         const s = try needStr(ip, args[0], span, "text");
         const base = try needInt(ip, args[1], span, "base");
-        if (base < 2 or base > 36) return ip.raise(span, "base {d} is not between 2 and 36", .{base});
+        if (base < 2 or base > 36) return ip.raise(span, "int(): base {d} is not between 2 and 36", .{base});
         const t = std.mem.trim(u8, s, " \t\n");
         const clean = std.mem.replaceOwned(u8, mem.gpa, t, "_", "") catch @panic("out of memory");
         const v = std.fmt.parseInt(i64, clean, @intCast(base)) catch return ip.raiseHint(.conversion, "", span, "cannot convert \"{s}\" to int in base {d}", .{ s, base });
@@ -1843,19 +1843,19 @@ fn nLower(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // ------------------------------------------------------------------- files
 
 fn nExists(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .bool_ = sys.kindOf(mem.gpa, try needStr(ip, args[0], span, "path")) != .none };
+    return .{ .bool_ = sys.kindOf(mem.gpa, try needStr(ip, args[0], span, "exists: the path")) != .none };
 }
 
 fn nIsFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .bool_ = sys.kindOf(mem.gpa, try needStr(ip, args[0], span, "path")) == .file };
+    return .{ .bool_ = sys.kindOf(mem.gpa, try needStr(ip, args[0], span, "isFile: the path")) == .file };
 }
 
 fn nIsDir(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .bool_ = sys.kindOf(mem.gpa, try needStr(ip, args[0], span, "path")) == .dir };
+    return .{ .bool_ = sys.kindOf(mem.gpa, try needStr(ip, args[0], span, "isDir: the path")) == .dir };
 }
 
 fn nPathType(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const p = try needStr(ip, args[0], span, "path");
+    const p = try needStr(ip, args[0], span, "path.type: the path");
     // A zero byte would cut the name short.
     if (std.mem.indexOfScalar(u8, p, 0) != null) return .null_;
     const kind = sys.typeOf(mem.gpa, p) catch return ip.raiseFile(span, p, "path.type: cannot look at {s}: {s}", .{ p, sys.errnoText() });
@@ -1863,13 +1863,13 @@ fn nPathType(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nIsLink(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const p = try needStr(ip, args[0], span, "path");
+    const p = try needStr(ip, args[0], span, "isLink: the path");
     const kind = sys.typeOf(mem.gpa, p) catch return .{ .bool_ = false };
     return .{ .bool_ = if (kind) |k| std.mem.eql(u8, k, "link") else false };
 }
 
 fn nReadFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const p = try needStr(ip, args[0], span, "path");
+    const p = try needStr(ip, args[0], span, "file.read: the path");
     const data = sys.readFile(mem.gpa, p) catch return ip.raiseFile(span, p, "file.read: cannot read {s}: {s}", .{ p, sys.errnoText() });
     return .{ .str = data };
 }
@@ -1886,21 +1886,21 @@ fn nReadAt(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nWriteFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const p = try needStr(ip, args[0], span, "path");
-    const d = try needStr(ip, args[1], span, "contents");
+    const p = try needStr(ip, args[0], span, "file.write: the path");
+    const d = try needStr(ip, args[1], span, "file.write: the contents");
     sys.writeFile(mem.gpa, p, d, false) catch return ip.raiseFile(span, p, "file.write: cannot write {s}: {s}", .{ p, sys.errnoText() });
     return .null_;
 }
 
 fn nAppendFile(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const p = try needStr(ip, args[0], span, "path");
-    const d = try needStr(ip, args[1], span, "contents");
+    const p = try needStr(ip, args[0], span, "file.append: the path");
+    const d = try needStr(ip, args[1], span, "file.append: the contents");
     sys.writeFile(mem.gpa, p, d, true) catch return ip.raiseFile(span, p, "file.append: cannot append to {s}: {s}", .{ p, sys.errnoText() });
     return .null_;
 }
 
 fn nBaseName(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    var p = try needStr(ip, args[0], span, "path");
+    var p = try needStr(ip, args[0], span, "path.base: the path");
     while (p.len > 1 and p[p.len - 1] == '/') p = p[0 .. p.len - 1];
     if (std.mem.eql(u8, p, "/")) return .{ .str = "/" };
     const i = std.mem.lastIndexOfScalar(u8, p, '/');
@@ -1908,7 +1908,7 @@ fn nBaseName(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nDirName(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    var p = try needStr(ip, args[0], span, "path");
+    var p = try needStr(ip, args[0], span, "path.dir: the path");
     while (p.len > 1 and p[p.len - 1] == '/') p = p[0 .. p.len - 1];
     const i = std.mem.lastIndexOfScalar(u8, p, '/') orelse return .{ .str = "." };
     if (i == 0) return .{ .str = "/" };
@@ -1916,7 +1916,7 @@ fn nDirName(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nGlob(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const pat = try needStr(ip, args[0], span, "pattern");
+    const pat = try needStr(ip, args[0], span, "glob: the pattern");
     const matches = glob.expand(pat) catch return ip.raise(span, "glob failed: {s}", .{sys.errnoText()});
     const out = Value.newArray();
     for (matches) |m| out.items.append(mem.gpa, .{ .str = m }) catch @panic("out of memory");
@@ -1929,12 +1929,12 @@ fn nCwd(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
     // the logical name (links kept) while PWD still names this directory
     const pwd: ?[]const u8 = if (ip.env_map.get("PWD")) |v| (if (v == .str) v.str else null) else null;
-    return .{ .str = cdpath.logical(mem.gpa, pwd) catch return ip.raise(span, "cannot read the current directory: {s}", .{sys.errnoText()}) };
+    return .{ .str = cdpath.logical(mem.gpa, pwd) catch return ip.raise(span, "cwd: cannot read the current directory: {s}", .{sys.errnoText()}) };
 }
 
 fn nHostName(ip: *Interp, args: []const Value, span: Span) Error!Value {
     _ = args;
-    return .{ .str = sys.hostName(mem.gpa) catch return ip.raise(span, "cannot read the host name", .{}) };
+    return .{ .str = sys.hostName(mem.gpa) catch return ip.raise(span, "sys.hostName: cannot read the host name", .{}) };
 }
 
 fn nPid(ip: *Interp, args: []const Value, span: Span) Error!Value {
@@ -1945,7 +1945,7 @@ fn nPid(ip: *Interp, args: []const Value, span: Span) Error!Value {
 }
 
 fn nShortPath(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const p = try needStr(ip, args[0], span, "path");
+    const p = try needStr(ip, args[0], span, "path.short: the path");
     if (ip.env_map.get("HOME")) |h| {
         if (h == .str and h.str.len > 1 and std.mem.startsWith(u8, p, h.str) and (p.len == h.str.len or p[h.str.len] == '/')) {
             return .{ .str = mem.print("~{s}", .{p[h.str.len..]}) };
@@ -2110,7 +2110,7 @@ fn nReadLines(ip: *Interp, args: []const Value, span: Span) Error!Value {
         const data = sys.readAll(mem.gpa, 0) catch return ip.raise(span, "file.lines: cannot read standard input: {s}", .{sys.errnoText()});
         return splitLines(data);
     }
-    const p = try needStr(ip, args[0], span, "path");
+    const p = try needStr(ip, args[0], span, "file.lines: the path");
     const data = sys.readFile(mem.gpa, p) catch return ip.raiseFile(span, p, "file.lines: cannot read {s}: {s}", .{ p, sys.errnoText() });
     return splitLines(data);
 }
@@ -2149,7 +2149,7 @@ pub fn regexTest(re: *regex.Regex, s: []const u8) bool {
 }
 
 fn nRegex(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const pat = try needStr(ip, args[0], span, "pattern");
+    const pat = try needStr(ip, args[0], span, "regex: the pattern");
     const flags = if (args.len > 1) try needStr(ip, args[1], span, "flags") else "";
     const re = regex.compile(pat, flags) catch return ip.raise(span, "invalid regex: {s}", .{regex.last_error});
     return .{ .regex = re };

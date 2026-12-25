@@ -434,11 +434,11 @@ pub fn parse(ip: *Interp, text: []const u8, opts: ReadOptions, span: Span) Error
 
 /// Read bytes `[from, to)` of an open file; to the end when `to` is null.
 fn readRange(ip: *Interp, fd: sys.fd_t, path: []const u8, from: u64, to: ?u64, out: *Out, span: Span) Error!void {
-    sys.seek(fd, from) catch return ip.raiseFile(span, path, "cannot seek in {s}: {s}", .{ path, sys.errnoText() });
+    sys.seek(fd, from) catch return ip.raiseFile(span, path, "zsv.load: cannot seek in {s}: {s}", .{ path, sys.errnoText() });
     var left: u64 = if (to) |t| t - from else std.math.maxInt(u64);
     var buf: [65536]u8 = undefined;
     while (left > 0) {
-        const n = sys.read(fd, buf[0..@intCast(@min(left, buf.len))]) catch return ip.raiseFile(span, path, "cannot read {s}: {s}", .{ path, sys.errnoText() });
+        const n = sys.read(fd, buf[0..@intCast(@min(left, buf.len))]) catch return ip.raiseFile(span, path, "zsv.load: cannot read {s}: {s}", .{ path, sys.errnoText() });
         if (n == 0) break;
         out.appendSlice(mem.gpa, buf[0..n]) catch oom();
         left -= n;
@@ -446,13 +446,13 @@ fn readRange(ip: *Interp, fd: sys.fd_t, path: []const u8, from: u64, to: ?u64, o
 }
 
 /// The bytes of the header row, reading no more of the file than needed.
-fn readHeader(ip: *Interp, fd: sys.fd_t, path: []const u8, span: Span) Error![]const u8 {
+fn readHeader(ip: *Interp, fd: sys.fd_t, who: []const u8, path: []const u8, span: Span) Error![]const u8 {
     var seen: Out = .empty;
     var quoted = false;
     var checked: usize = 0;
     var buf: [65536]u8 = undefined;
     while (true) {
-        const n = sys.read(fd, &buf) catch return ip.raiseFile(span, path, "cannot read {s}: {s}", .{ path, sys.errnoText() });
+        const n = sys.read(fd, &buf) catch return ip.raiseFile(span, path, "{s}: cannot read {s}: {s}", .{ who, path, sys.errnoText() });
         if (n == 0) return seen.items;
         seen.appendSlice(mem.gpa, buf[0..n]) catch oom();
         while (checked < seen.items.len) : (checked += 1) {
@@ -477,14 +477,14 @@ fn skipBom(s: []const u8) []const u8 {
 
 /// Load a file. With `partition`, only its header and those blocks are read.
 pub fn load(ip: *Interp, path: []const u8, opts: ReadOptions, span: Span) Error!*value.Array {
-    const fd = sys.open(mem.gpa, path, .{ .CLOEXEC = true }, 0) catch return ip.raiseFile(span, path, "cannot read {s}: {s}", .{ path, sys.errnoText() });
+    const fd = sys.open(mem.gpa, path, .{ .CLOEXEC = true }, 0) catch return ip.raiseFile(span, path, "zsv.load: cannot read {s}: {s}", .{ path, sys.errnoText() });
     defer sys.close(fd);
     const wanted = opts.partition;
     if (wanted == null or opts.check) {
-        const text = sys.readAll(mem.gpa, fd) catch return ip.raiseFile(span, path, "cannot read {s}: {s}", .{ path, sys.errnoText() });
+        const text = sys.readAll(mem.gpa, fd) catch return ip.raiseFile(span, path, "zsv.load: cannot read {s}: {s}", .{ path, sys.errnoText() });
         return parse(ip, text, opts, span);
     }
-    const head = try readHeader(ip, fd, path, span);
+    const head = try readHeader(ip, fd, "zsv.load", path, span);
     const h = try header(ip, skipBom(head), span);
     var chosen: Out = .empty;
     for (try ranges(ip, h, wanted.?, span)) |r| {
@@ -496,9 +496,9 @@ pub fn load(ip: *Interp, path: []const u8, opts: ReadOptions, span: Span) Error!
 
 /// What the header of a file says, as a record.
 pub fn schema(ip: *Interp, path: []const u8, span: Span) Error!Value {
-    const fd = sys.open(mem.gpa, path, .{ .CLOEXEC = true }, 0) catch return ip.raiseFile(span, path, "cannot read {s}: {s}", .{ path, sys.errnoText() });
+    const fd = sys.open(mem.gpa, path, .{ .CLOEXEC = true }, 0) catch return ip.raiseFile(span, path, "zsv.schema: cannot read {s}: {s}", .{ path, sys.errnoText() });
     defer sys.close(fd);
-    const h = try header(ip, skipBom(try readHeader(ip, fd, path, span)), span);
+    const h = try header(ip, skipBom(try readHeader(ip, fd, "zsv.schema", path, span)), span);
     const columns = Value.newArray();
     for (h.columns) |c| {
         const m = Value.newMap();
