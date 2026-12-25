@@ -353,6 +353,10 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
             sys.write(1, "exit\n");
             return ip.last_status;
         };
+        if (editor.takeEdit()) |text| {
+            editInEditor(ip, text);
+            continue;
+        }
         if (editor.takePick()) |typed| {
             const query = std.mem.trim(u8, typed, " \t\n");
             _ = historypick.run(ip, editor.parseRequest(if (query.len > 0) &.{query} else &.{}), .{}) catch {};
@@ -379,4 +383,43 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         warnHistory(ip);
         if (ip.exit_code != 0 or ip.exit_requested) return ip.exit_code;
     }
+}
+
+/// Ctrl-X Ctrl-E: the line goes to a file, $VISUAL or $EDITOR edits it, and the next prompt holds what comes
+/// back (it does not run: press Enter once it reads right). With no editor named, or a failed one, the line
+/// comes back as it was.
+fn editInEditor(ip: *Interp, text: []const u8) void {
+    editor.setPending(text);
+    const named = for ([_][]const u8{ "VISUAL", "EDITOR" }) |name| {
+        const v = ip.env_map.get(name) orelse continue;
+        if (v == .str and std.mem.trim(u8, v.str, " \t").len > 0) break v.str;
+    } else {
+        sys.write(2, "dksh: Ctrl-X Ctrl-E: set VISUAL or EDITOR to the editor to use\n");
+        return;
+    };
+    const path = mem.print("{s}/dksh-edit-{d}.dksh", .{ std.mem.trimEnd(u8, tempDir(ip), "/"), sys.getpid() });
+    sys.writeFile(mem.gpa, path, text, false) catch {
+        sys.write(2, mem.print("dksh: Ctrl-X Ctrl-E: cannot write {s}\n", .{path}));
+        return;
+    };
+    defer sys.unlinkFile(mem.gpa, path);
+    // Each word of the editor's name, and the path, single-quoted: a space or a `$` in either stays as it is.
+    var cmd: std.ArrayList(u8) = .empty;
+    var words = std.mem.tokenizeAny(u8, named, " \t");
+    while (words.next()) |w| {
+        if (std.mem.indexOfScalar(u8, w, '\'') != null) {
+            sys.write(2, "dksh: Ctrl-X Ctrl-E: a quote in the editor's name is not supported\n");
+            return;
+        }
+        cmd.print(mem.gpa, "'{s}' ", .{w}) catch return;
+    }
+    cmd.print(mem.gpa, "'{s}'", .{path}) catch return;
+    _ = jobs.runLine(ip, "<edit>", cmd.items);
+    const back = sys.readFile(mem.gpa, path) catch return;
+    editor.setPending(std.mem.trimEnd(u8, back, "\n"));
+}
+
+fn tempDir(ip: *Interp) []const u8 {
+    if (ip.env_map.get("TMPDIR")) |v| if (v == .str and v.str.len > 0) return v.str;
+    return "/tmp";
 }

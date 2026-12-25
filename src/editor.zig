@@ -13,6 +13,7 @@ const sys = @import("sys.zig");
 const signals = @import("signals.zig");
 const term = @import("term.zig");
 const widths = @import("width.zig");
+const case = @import("case.zig");
 
 // ============================================================ completions
 
@@ -513,6 +514,7 @@ fn readKey() Key {
             127, 8 => return .backspace,
             27 => return readEscape(),
             1...7, 11...12, 14...26 => return .{ .ctrl = b + 'a' - 1 },
+            31 => return .{ .ctrl = '_' },
             else => {
                 if (b < 0x80) return .{ .char = b };
                 const n = std.unicode.utf8ByteSequenceLength(b) catch continue;
@@ -693,7 +695,97 @@ const State = struct {
     /// Grey completion from history, drawn after the cursor; Right/End accepts it.
     ghost: []const u8 = "",
     show_ghost: bool = true,
+    /// Earlier states of the line, for Ctrl-_ (undo); a run of typing is one step.
+    undo: std.ArrayList(Snap) = .empty,
+    typing: bool = false,
+    /// What the last Ctrl-Y or Alt-. put in, so that Alt-Y and a second Alt-. can swap it.
+    yank: ?Put = null,
+    lastarg: ?Put = null,
 };
+
+const Snap = struct { text: []const u8, cursor: usize };
+/// A piece of text put into the line: where, how long, and which kill or history line it came from.
+const Put = struct { start: usize, len: usize, idx: usize };
+
+/// Longest line whose earlier states are kept (a bigger one, a paste of a file, is not copied per key).
+const undo_limit = 64 * 1024;
+const undo_depth = 200;
+
+fn recordUndo(st: *State, before: ?[]const u8, cursor: usize, key: Key) void {
+    if (key != .char) st.typing = false;
+    const text = before orelse {
+        st.undo.clearRetainingCapacity();
+        return;
+    };
+    if (std.mem.eql(u8, text, st.buf.items)) return;
+    if (key == .char and st.typing) return; // goes on with a run of typing: its first state is kept
+    st.typing = key == .char;
+    if (st.undo.items.len >= undo_depth) _ = st.undo.orderedRemove(0);
+    st.undo.append(mem.gpa, .{ .text = text, .cursor = cursor }) catch {};
+}
+
+fn undoLast(st: *State) void {
+    const snap = st.undo.pop() orelse return;
+    setBuffer(st, snap.text);
+    st.cursor = @min(snap.cursor, st.buf.items.len);
+    st.typing = false;
+    st.hist_idx = history.items.len;
+}
+
+/// Replace `put`'s text with `text`, leaving the cursor after it.
+fn swapPut(st: *State, put: Put, text: []const u8) Put {
+    const end = @min(put.start + put.len, st.buf.items.len);
+    st.buf.replaceRange(mem.gpa, put.start, end - put.start, text) catch return put;
+    st.cursor = put.start + text.len;
+    return .{ .start = put.start, .len = text.len, .idx = put.idx };
+}
+
+/// The last word of the history line `back` lines from the end (0 is the latest).
+fn lastWordOf(back: usize) ?[]const u8 {
+    if (back >= history.items.len) return null;
+    const line = std.mem.trimEnd(u8, history.items[history.items.len - 1 - back], " \t\r\n");
+    const at = std.mem.lastIndexOfAny(u8, line, " \t\n");
+    const word = if (at) |a| line[a + 1 ..] else line;
+    return if (word.len == 0) null else word;
+}
+
+fn isLetter(b: u8) bool {
+    return b >= 0x80 or std.ascii.isAlphanumeric(b);
+}
+
+/// Alt-U, Alt-L, Alt-C: the word at the cursor (or the next one) in upper case, lower case, or capitalized.
+fn changeCase(st: *State, mode: u8) void {
+    const s = st.buf.items;
+    const end = wordRight(s, st.cursor);
+    if (end <= st.cursor) return;
+    var from = st.cursor;
+    while (from < end and !isLetter(s[from])) from += 1;
+    if (from >= end) return;
+    const part = s[from..end];
+    const lang: case.Lang = .default;
+    const out: []const u8 = switch (mode) {
+        'u' => case.upper(mem.gpa, part, lang) catch return,
+        'l' => case.lower(mem.gpa, part, lang) catch return,
+        else => blk: {
+            const first = nextBoundary(part, 0);
+            const head = case.upper(mem.gpa, part[0..first], lang) catch return;
+            const tail = case.lower(mem.gpa, part[first..], lang) catch return;
+            break :blk mem.print("{s}{s}", .{ head, tail });
+        },
+    };
+    st.buf.replaceRange(mem.gpa, from, part.len, out) catch return;
+    st.cursor = from + out.len;
+}
+
+/// Set by Ctrl-X Ctrl-E: the line is to be edited in $VISUAL or $EDITOR.
+var edit_wanted: ?[]const u8 = null;
+
+/// The line Ctrl-X Ctrl-E was pressed on, once.
+pub fn takeEdit() ?[]const u8 {
+    const q = edit_wanted;
+    edit_wanted = null;
+    return q;
+}
 
 /// `s` without escape sequences and readline-style invisible markers.
 fn visibleText(s: []const u8) []const u8 {
@@ -935,6 +1027,13 @@ fn deleteRange(st: *State, from: usize, to: usize) void {
 
 /// The text last killed or copied: kept for the whole session, so Ctrl-Y brings back what an earlier line killed.
 var kill_ring: []const u8 = "";
+/// The last kills, oldest first: Alt-Y after Ctrl-Y goes back through them.
+var kills: std.ArrayList([]const u8) = .empty;
+
+fn keepKill(text: []const u8) void {
+    if (kills.items.len >= 60) _ = kills.orderedRemove(0);
+    kills.append(mem.gpa, text) catch {};
+}
 
 /// Offer `text` to the terminal's clipboard (OSC 52): most terminals take it, and tmux does with `set-clipboard on`;
 /// one that does not just ignores it. Only to a terminal, and at most 100 KB (some refuse more).
@@ -952,6 +1051,7 @@ fn copyToClipboard(text: []const u8) void {
 fn killRange(st: *State, from: usize, to: usize) void {
     if (from >= to) return;
     kill_ring = mem.dupe(st.buf.items[from..to]);
+    keepKill(kill_ring);
     deleteRange(st, from, to);
 }
 
@@ -992,6 +1092,40 @@ fn repeats() []const bool {
 fn offered(st: *State, i: usize) bool {
     if (i < st.hist_repeats.len and st.hist_repeats[i]) return false;
     return st.hist_prefix == null or std.mem.startsWith(u8, history.items[i], st.hist_prefix.?);
+}
+
+/// Characters between `from` and `to` (a column, counted in characters, not bytes).
+fn columnOf(s: []const u8, from: usize, to: usize) usize {
+    var n: usize = 0;
+    var p = from;
+    while (p < to) : (p = nextBoundary(s, p)) n += 1;
+    return n;
+}
+
+/// Where column `col` is on the line that starts at `start` (its end if the line is shorter).
+fn atColumn(s: []const u8, start: usize, col: usize) usize {
+    var p = start;
+    var n: usize = 0;
+    while (p < s.len and s[p] != '\n' and n < col) : (n += 1) p = nextBoundary(s, p);
+    return p;
+}
+
+/// Up: a line higher in a command of several lines, the history only from its first line.
+fn lineUp(st: *State) void {
+    const start = lineStart(st);
+    if (start == 0) return historyUp(st);
+    const col = columnOf(st.buf.items, start, st.cursor);
+    var above = start - 1;
+    while (above > 0 and st.buf.items[above - 1] != '\n') above -= 1;
+    st.cursor = atColumn(st.buf.items, above, col);
+}
+
+/// Down: a line lower, the history only from the last line.
+fn lineDown(st: *State) void {
+    const end = lineEnd(st);
+    if (end >= st.buf.items.len) return historyDown(st);
+    const col = columnOf(st.buf.items, lineStart(st), st.cursor);
+    st.cursor = atColumn(st.buf.items, end + 1, col);
 }
 
 fn historyUp(st: *State) void {
@@ -1465,6 +1599,16 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
         pending = null;
         st.show_ghost = true;
         var tab = false;
+        const before: ?[]const u8 = if (st.buf.items.len <= undo_limit) mem.dupe(st.buf.items) else null;
+        const before_cursor = st.cursor;
+        var undone = false;
+        var kept_yank = false;
+        var kept_arg = false;
+        defer {
+            if (!undone) recordUndo(&st, before, before_cursor, key);
+            if (!kept_yank) st.yank = null;
+            if (!kept_arg) st.lastarg = null;
+        }
         switch (key) {
             .eof => return null,
             .enter => {
@@ -1513,13 +1657,46 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
             .ctrl_left => st.cursor = wordLeft(st.buf.items, st.cursor),
             .ctrl_right => st.cursor = wordRight(st.buf.items, st.cursor),
             .back_tab => {},
-            .up => historyUp(&st),
-            .down => historyDown(&st),
+            .up => lineUp(&st),
+            .down => lineDown(&st),
             .tab => {
                 tab = true;
                 pending = doComplete(&st);
             },
             .alt => |c| switch (c) {
+                // Alt-Enter: a new line at the cursor, though what is there is a whole command.
+                '\r', '\n' => {
+                    insertText(&st, "\n");
+                    resetHistoryNav(&st);
+                },
+                'u', 'l', 'c' => changeCase(&st, @intCast(c)),
+                // Alt-Y after Ctrl-Y: the kill before the one just put back.
+                'y' => if (st.yank) |y| {
+                    if (kills.items.len > 1) {
+                        const idx = if (y.idx == 0) kills.items.len - 1 else y.idx - 1;
+                        var next = swapPut(&st, y, kills.items[idx]);
+                        next.idx = idx;
+                        st.yank = next;
+                        kept_yank = true;
+                    }
+                },
+                // Alt-.: the last word of the previous command; again, of the one before.
+                '.' => {
+                    const prior: ?Put = st.lastarg;
+                    const idx = if (prior) |p| p.idx + 1 else 0;
+                    if (lastWordOf(idx)) |word| {
+                        if (prior) |p| {
+                            var next = swapPut(&st, p, word);
+                            next.idx = idx;
+                            st.lastarg = next;
+                        } else {
+                            const at = st.cursor;
+                            insertText(&st, word);
+                            st.lastarg = .{ .start = at, .len = word.len, .idx = idx };
+                        }
+                        kept_arg = true;
+                    } else if (prior != null) kept_arg = true;
+                },
                 'b' => st.cursor = wordLeft(st.buf.items, st.cursor),
                 'f' => st.cursor = wordRight(st.buf.items, st.cursor),
                 'd' => killRange(&st, st.cursor, wordRight(st.buf.items, st.cursor)),
@@ -1527,6 +1704,7 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
                 // Copy the whole line, as it is, to Ctrl-Y and to the terminal's clipboard.
                 'w' => {
                     kill_ring = mem.dupe(st.buf.items);
+                    keepKill(kill_ring);
                     copyToClipboard(st.buf.items);
                 },
                 // The history picker: the shell opens it, and the next
@@ -1562,14 +1740,50 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
                 'k' => killRange(&st, st.cursor, if (st.cursor < st.buf.items.len and st.buf.items[st.cursor] == '\n') st.cursor + 1 else lineEnd(&st)),
                 'u' => killRange(&st, lineStart(&st), st.cursor),
                 'w' => killRange(&st, wordLeft(st.buf.items, st.cursor), st.cursor),
-                'y' => insertText(&st, kill_ring),
+                'y' => {
+                    const at = st.cursor;
+                    insertText(&st, kill_ring);
+                    if (kills.items.len > 0) st.yank = .{ .start = at, .len = kill_ring.len, .idx = kills.items.len - 1 };
+                    kept_yank = true;
+                },
+                '_' => {
+                    undoLast(&st);
+                    undone = true;
+                },
+                'v', 'q' => switch (readKey()) {
+                    .tab => insertText(&st, "\t"),
+                    .char => |cp| if (cp != 0) {
+                        var b: [4]u8 = undefined;
+                        const n = std.unicode.utf8Encode(cp, &b) catch 0;
+                        insertText(&st, b[0..n]);
+                    },
+                    else => {},
+                },
+                'x' => switch (readKey()) {
+                    .ctrl => |c2| switch (c2) {
+                        'u', '_' => {
+                            undoLast(&st);
+                            undone = true;
+                        },
+                        'e' => {
+                            edit_wanted = mem.dupe(st.buf.items);
+                            st.cursor = st.buf.items.len;
+                            st.show_ghost = false;
+                            refresh(&st);
+                            sys.write(1, "\r\n");
+                            return "";
+                        },
+                        else => {},
+                    },
+                    else => {},
+                },
                 't' => transpose(&st),
                 'l' => {
                     sys.write(1, terminfo.clear());
                     st.rows_above_cursor = 0;
                 },
-                'p' => historyUp(&st),
-                'n' => historyDown(&st),
+                'p' => lineUp(&st),
+                'n' => lineDown(&st),
                 'r' => {
                     pending = reverseSearch(&st);
                     if (pending == null) {

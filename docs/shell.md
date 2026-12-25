@@ -803,12 +803,25 @@ column, which all current ones do.
 | Ctrl-Y | bring back the last killed or copied text (it lasts for the whole session, across lines) |
 | Alt-W | copy the whole line: to Ctrl-Y, and to the terminal's clipboard |
 | Ctrl-T | swap the characters around the cursor |
+| Ctrl-_ (also Ctrl-/ on most terminals), Ctrl-X Ctrl-U | undo: back to the line as it was before the last change; a run of typing is one step; again goes further back |
+| Alt-Y | right after Ctrl-Y: replace what it brought back with the kill before it; again goes further back |
+| Alt-. | the last word of the previous command; again, of the one before |
+| Alt-U / Alt-L / Alt-C | upper-case / lower-case / capitalize the word at the cursor, and move past it |
+| Ctrl-V (or Ctrl-Q), then Tab | put in a Tab instead of completing |
+| Ctrl-X Ctrl-E | edit the line in `$VISUAL` or `$EDITOR` (a file of the line, opened in it); what you save comes back to the prompt, **not run**: check it, then Enter. With neither set, it says so and leaves the line |
 | Ctrl-L | clear the screen |
 | Ctrl-C | cancel the current line |
-| Up / Down, Ctrl-P / Ctrl-N | previous / next history entry; with text already typed, only entries that **start with it**; each command once |
+| Up / Down, Ctrl-P / Ctrl-N | in a command of several lines, the line above / below; from its first / last line (or in one line), the previous / next history entry; with text already typed, only entries that **start with it**; each command once |
 | Ctrl-R | search the history (see [History](#history)) |
 | Tab | complete; again to choose from a list |
 | Enter | run the line; if a brace, quote or parenthesis is unclosed, continue on the next line |
+| Alt-Enter | a new line at the cursor, even when the command is whole: type a command of several lines, or split one you recalled |
+
+**Not in the editor.** Keys cannot be rebound yet (planned). There is no vi mode
+(`set -o vi`): the editor is Emacs-style only, and a vi mode would be welcome from someone
+who uses vi and can test it properly. The key handling is in `src/editor.zig`, and the
+interactive suites in `tests/interactive/` (`multiline.py` and `editing.py` show how a key
+is tested) are where it would be checked.
 
 ### Copy and paste
 
@@ -839,7 +852,11 @@ clipboard (the escape sequence OSC 52, which most terminals take; tmux needs
 `set -g set-clipboard on`) and to Ctrl-Y. Ctrl-K, Ctrl-U, Ctrl-W and Alt-D kill text
 to Ctrl-Y; it stays available on the lines after, until dksh ends.
 
-Multi-line input just works:
+Multi-line input: Enter continues the command while a brace, quote or parenthesis is unclosed;
+**Alt-Enter** starts a new line wherever the cursor is, for a command that is already whole.
+Up and Down move between the lines of the command (the history only from its first or last
+line), so a command recalled from the history can be edited in the middle, and Enter runs
+the whole of it:
 
 ```
 u@host ~ > if (true) {
