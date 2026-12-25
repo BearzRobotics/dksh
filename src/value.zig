@@ -541,17 +541,24 @@ pub fn toDisplayString(v: Value) []const u8 {
     return buf.items;
 }
 
+/// An int and a float are equal when the float is that whole number, exactly: past 2^53 a float cannot tell
+/// neighbouring ints apart, and converting the int would call them all equal.
+fn intEqualsFloat(i: i64, f: f64) bool {
+    if (f != @floor(f) or !(f >= -0x1p63 and f < 0x1p63)) return false; // a fraction, NaN, infinity, or out of int64
+    return i == @as(i64, @intFromFloat(f));
+}
+
 pub fn equal(a: Value, b: Value) bool {
     switch (a) {
         .null_ => return b == .null_,
         .bool_ => |x| return b == .bool_ and b.bool_ == x,
         .int => |x| return switch (b) {
             .int => |y| x == y,
-            .float => |y| @as(f64, @floatFromInt(x)) == y,
+            .float => |y| intEqualsFloat(x, y),
             else => false,
         },
         .float => |x| return switch (b) {
-            .int => |y| x == @as(f64, @floatFromInt(y)),
+            .int => |y| intEqualsFloat(y, x),
             .float => |y| x == y,
             else => false,
         },

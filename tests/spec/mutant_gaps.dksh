@@ -63,3 +63,8 @@ echo -e '[\x41\x4a|\xg|\u00e9|\U0001F600|\0101|\x]'
 # hash -d needs a name
 try { hash -d } catch (e) { print("hash -d: ", e.message, "\n") }
 print("hash -d NAME: ", status(hash -d nosuchname), "\n")
+
+# int and float equality is exact: past 2^53 neighbouring ints are not the same float
+print(9007199254740993 == 9007199254740992.0, 9007199254740992 == 9007199254740992.0, 9007199254740993.0 == 9007199254740993, "\n")
+print(1 == 1.0, 0 == -0.0, 3 == 3.5, -9223372036854775808 == -9223372036854775808.0, 9223372036854775807 == 9223372036854775808.0, "\n")
+print(1 != 1.0, 2 != 2.5, "\n")

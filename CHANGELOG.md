@@ -12,6 +12,7 @@
   - `time.format`: no `+` before `%U %W %V %y %C %D %x`; `%Y` and `%F` write four digits (`0005-01-02`). **Breaking:** a code it does not know (`%Q`, `%f`, `%L`) is an error that names it, where it was printed as it stood.
   - **Breaking:** `int("_1")`, `int("1_")` and `int("1__0")` are errors (they gave 1, 1 and 10); an underscore stands between two digits, as in `int("1_000")`.
   - **Breaking:** a function declared twice in one scope is an error, as a `var` is. The second used to replace the first without a word. A file that does this fails to parse and names the line; `examples/tetris/tetris.dksh` did it, and is fixed.
+  - **Breaking, in a corner:** `==` between an int and a float is exact. `9007199254740993 == 9007199254740992.0` was true (the int was turned into a double); it is false now, as in Python and JavaScript. `1 == 1.0` is still true.
   - `text.split(s, null, limit)`: null for the separator is the default (white space), so a limit can be given with it.
   - `yaml.parse` of several documents says `yaml.parse: invalid YAML: ...` and names what dksh cannot hold (a merge key, a tag).
   - `!!`, `!$` and `time cmd` get a `help:` line (`Up`, `Alt-.`, `time.measure(fn)`); the hint for `bind` no longer points at a `help keys` that is not about the editor.
