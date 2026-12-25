@@ -2,6 +2,7 @@
 //! The interactive loop: prompt, read, run (SPEC 6).
 
 const std = @import("std");
+const os_shim = @import("os.zig").linux; // not std.os.linux: that is the Linux system call numbers, wrong on the BSDs and macOS
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const cdpath = @import("cdpath.zig");
@@ -408,7 +409,7 @@ fn editInEditor(ip: *Interp, text: []const u8) void {
     var tries: usize = 0;
     while (tries < 20) : (tries += 1) {
         var random: [6]u8 = undefined;
-        if (std.os.linux.errno(std.os.linux.getrandom(&random, random.len, 0)) != .SUCCESS) break;
+        if (os_shim.errno(os_shim.getrandom(&random, random.len, 0)) != .SUCCESS) break;
         const hex = std.fmt.bytesToHex(random, .lower);
         const cand = mem.print("{s}/dksh-edit-{s}", .{ std.mem.trimEnd(u8, tempDir(ip), "/"), &hex });
         sys.mkdir(mem.gpa, cand, 0o700) catch {
