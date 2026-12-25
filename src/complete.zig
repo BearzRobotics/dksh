@@ -221,7 +221,7 @@ fn addCommands(ip: *Interp, c: *Collector, prefix: []const u8) void {
     }
 }
 
-fn addFiles(ip: *Interp, c: *Collector, word: []const u8, quote: u8) void {
+fn addFiles(ip: *Interp, c: *Collector, word: []const u8, quote: u8, dirs_only: bool) void {
     const slash = std.mem.lastIndexOfScalar(u8, word, '/');
     const dir_part = if (slash) |s| word[0 .. s + 1] else "";
     const base = if (slash) |s| word[s + 1 ..] else word;
@@ -236,6 +236,7 @@ fn addFiles(ip: *Interp, c: *Collector, word: []const u8, quote: u8) void {
         if (n[0] == '.' and !std.mem.startsWith(u8, base, ".")) continue;
         const full = std.fs.path.join(mem.gpa, &.{ list_dir, n }) catch continue;
         const is_dir = sys.kindOf(mem.gpa, full) == .dir;
+        if (dirs_only and !is_dir) continue;
         // The directory part is kept as typed (escaped), tilde included.
         const text = mem.print("{s}{s}", .{ escapeWordKeepTilde(dir_part, quote), escapeWord(n, quote) });
         const shown = if (is_dir) mem.print("{s}/", .{n}) else n;
@@ -401,7 +402,11 @@ pub fn complete(ip: *Interp, text: []const u8, cursor: usize) ?editor.Completion
     if (info.command_position and std.mem.indexOfScalar(u8, word, '/') == null and !std.mem.startsWith(u8, word, "~")) {
         addCommands(ip, &c, word);
     } else {
-        addFiles(ip, &c, word, info.quote);
+        // `cd` and `rmdir` take a directory: a file is not offered.
+        var head = std.mem.tokenizeAny(u8, text[info.cmd_start..@max(info.cmd_start, info.start)], " \t\n");
+        const first = head.next() orelse "";
+        const dirs_only = !info.command_position and (std.mem.eql(u8, first, "cd") or std.mem.eql(u8, first, "rmdir"));
+        addFiles(ip, &c, word, info.quote, dirs_only);
     }
     std.mem.sort(Item, c.items.items, {}, lessItem);
     return .{ .start = info.start, .end = cursor, .items = c.items.items };

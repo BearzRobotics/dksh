@@ -294,10 +294,22 @@ pub const Parser = struct {
             if (p.eof()) break;
             if (p.peekc() == '}') return p.fail(p.pos, "unmatched '}}'", .{});
             const st = try p.parseStmt();
+            try p.noSecondFn(list.items, st);
             list.append(mem.gpa, st) catch oom();
             try p.afterStmt(st);
         }
         return list.items;
+    }
+
+    /// A function declared twice in one list of statements: the second would silently replace the first (a `var`
+    /// declared twice is an error, E0005).
+    fn noSecondFn(p: *Parser, before: []const Stmt, st: Stmt) ParseError!void {
+        if (st.kind != .fn_decl) return;
+        for (before) |b| {
+            if (b.kind == .fn_decl and std.mem.eql(u8, b.kind.fn_decl.name, st.kind.fn_decl.name)) {
+                return p.fail(st.span.start, "`{s}` is already declared in this scope (the function above would be replaced)", .{st.kind.fn_decl.name});
+            }
+        }
     }
 
     /// Statements that end in `}` need no separator before the next one.
@@ -451,6 +463,7 @@ pub const Parser = struct {
                 return list.items;
             }
             const st = try p.parseStmt();
+            try p.noSecondFn(list.items, st);
             list.append(mem.gpa, st) catch oom();
             try p.afterStmt(st);
         }

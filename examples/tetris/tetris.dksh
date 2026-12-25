@@ -277,12 +277,6 @@ fn nextCells(g) {
 	return cells
 }
 
-fn repeat(s, n) {
-	var out = []
-	for (i in 0..n) { list.push(out, s) }
-	return out
-}
-
 # One game's screen: a canvas with a layer for each part of it.
 fn newView() {
 	var c = ui.canvas({level: ui.level(opts.level)})

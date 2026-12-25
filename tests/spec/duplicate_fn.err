@@ -1,0 +1,5 @@
+error: `twice` is already declared in this scope (the function above would be replaced)
+ --> duplicate_fn.dksh:3:1
+  |
+3 | fn twice() { return 2 }
+  | ^

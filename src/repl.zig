@@ -372,6 +372,9 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         signals.clearInterrupt();
         ip.interrupting = false;
         const st = jobs.runLine(ip, "<stdin>", mem.dupe(line));
+        // A program that ended the line was killed by Ctrl-C: a `trap("INT", ...)` is to take it, though no statement
+        // is left to run it between.
+        if (signals.interruptPending() and ip.traps.contains(@backingInt(@import("os.zig").linux.SIG.INT))) ip.runTraps() catch {};
         if (ip.interrupting) {
             // After the `^C` the terminal echoed.
             sys.write(2, "\n");

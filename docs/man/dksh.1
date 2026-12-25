@@ -1701,7 +1701,7 @@ Start or end of line. At the end of the line they accept the history suggestion.
 \fBCtrl\-B, Ctrl\-F, Left, Right\fR
 One character. Right at the end accepts the suggestion.
 .TP
-\fBAlt\-B, Alt\-F, Ctrl\-Left, Ctrl\-Right\fR
+\fBAlt\-B, Alt\-F, Ctrl\-Left, Ctrl\-Right, Alt\-Left, Alt\-Right\fR
 One word.
 .TP
 \fBCtrl\-D\fR
@@ -1723,7 +1723,7 @@ Bring back the last killed or copied text (kept for the whole session); swap the
 Clear the screen; cancel the line.
 .TP
 \fBUp, Down, Ctrl\-P, Ctrl\-N\fR
-History, each command once. With text already typed, only entries that start with it.
+In a command of several lines, the line above or below; from its first or last line (or in one line), the previous or next history entry, each command once. With text already typed, only entries that start with it.
 .TP
 \fBCtrl\-R\fR
 List matching history, newest first, each command once. Words match in any order, also as scattered letters. Up, Down and Ctrl\-R choose; Enter runs; Tab edits; Ctrl\-D, Ctrl\-S and Ctrl\-O keep this folder, this session or what succeeded; Esc or Ctrl\-G cancels.
@@ -1733,6 +1733,27 @@ Complete; press again to choose from a list.
 .TP
 \fBEnter\fR
 Run the line. If a brace, quote or parenthesis is unclosed, continue on the next line.
+.TP
+\fBAlt\-Enter\fR
+A new line at the cursor, even when the command is whole: type a command of several lines, or split one recalled from the history.
+.TP
+\fBCtrl\-_, Ctrl\-X Ctrl\-U\fR
+Undo, back to the line as it was before the last change (Ctrl\-/ sends Ctrl\-_ on most terminals). A run of typing is one step.
+.TP
+\fBAlt\-Y\fR
+Right after Ctrl\-Y: replace what it brought back with the kill before it.
+.TP
+\fBAlt\-.\fR
+The last word of the previous command; again, of the one before.
+.TP
+\fBAlt\-U, Alt\-L, Alt\-C\fR
+Upper case, lower case or capitalize the word at the cursor, and move past it.
+.TP
+\fBCtrl\-V, Ctrl\-Q\fR
+Then Tab: put in a Tab instead of completing.
+.TP
+\fBCtrl\-X Ctrl\-E\fR
+Edit the line in $VISUAL or $EDITOR; what you save comes back to the prompt and is not run.
 .SS Completion
 At the start of a command: keywords, builtins, functions, variables, library functions and executables in PATH. In arguments: files and directories, quoted correctly when they contain spaces. After $ or ${: variable names. After a dot on a variable: fields and methods. For a command named deploy, a user function complete_deploy(words, word) may return an array of candidate strings (words are the command's words so far, word the one being completed); returning null falls back to file names.
 .PP

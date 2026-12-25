@@ -135,13 +135,31 @@ pub fn split(ip: *Interp, args: []const Value, span: Span) Error!Value {
         while (it.next()) |piece| out.items.append(mem.gpa, .{ .str = piece }) catch @panic("out of memory");
         return .{ .array = out };
     }
-    const sep = try needStr(ip, args[1], span, "text.split", "the separator");
     var limit: usize = std.math.maxInt(usize);
     if (args.len > 2) {
         const n = try needInt(ip, args[2], span, "text.split", "the limit");
         if (n < 1) return ip.raise(span, "text.split: the limit is the most pieces to make, 1 or more, got {d}", .{n});
         limit = @intCast(n);
     }
+    // null for the separator is the default: split at white space (to give a limit as well).
+    if (args[1] == .null_) {
+        const space = " \t\n\r\x0b\x0c";
+        var i: usize = 0;
+        while (true) {
+            while (i < s.len and std.mem.indexOfScalar(u8, space, s[i]) != null) i += 1;
+            if (i >= s.len) break;
+            if (out.items.items.len + 1 == limit) {
+                out.items.append(mem.gpa, .{ .str = s[i..] }) catch @panic("out of memory");
+                break;
+            }
+            var j = i;
+            while (j < s.len and std.mem.indexOfScalar(u8, space, s[j]) == null) j += 1;
+            out.items.append(mem.gpa, .{ .str = s[i..j] }) catch @panic("out of memory");
+            i = j;
+        }
+        return .{ .array = out };
+    }
+    const sep = try needStr(ip, args[1], span, "text.split", "the separator");
     if (sep.len == 0) {
         var i: usize = 0;
         while (i < s.len) {

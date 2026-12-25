@@ -22,3 +22,9 @@ say(() => int("_f", 16))
 
 # yaml: the message says what it cannot hold
 say(() => yaml.parse("a: 1\n---\nb: 2"))
+
+# text.split: null for the separator is the default (white space), so that a limit can follow
+say(() => text.split("a b  c", null))
+say(() => text.split("  a b  c d ", null, 2))
+say(() => text.split("", null))
+say(() => text.split("a,b", ",", 1))

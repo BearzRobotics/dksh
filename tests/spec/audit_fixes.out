@@ -13,3 +13,7 @@ error:  cannot convert "-_1" to int
 255 
 error:  cannot convert "_f" to int in base 16 
 error:  yaml.parse: invalid YAML: several documents (`---` twice), or a form dksh cannot hold, such as a merge key or a tag 
+["a", "b", "c"] 
+["a", "b  c d "] 
+[] 
+["a,b"] 

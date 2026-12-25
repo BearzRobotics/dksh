@@ -1,0 +1,13 @@
+# The same name in an inner scope is not a duplicate: it hides the outer one there.
+fn once() { return 1 }
+if (true) {
+	fn once() { return 2 }
+	print("inner ", once(), "\n")
+}
+print("outer ", once(), "\n")
+fn other() { return 3 }
+fn deploy() {
+	fn other() { return 4 }
+	return other()
+}
+print(deploy(), " ", other(), "\n")

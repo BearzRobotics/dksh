@@ -1,0 +1,4 @@
+# A function declared twice in one scope is an error, as a var is: the second used to replace the first without a word.
+fn twice() { return 1 }
+fn twice() { return 2 }
+print("not reached\n")

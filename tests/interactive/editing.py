@@ -75,6 +75,16 @@ out = run(s, "echo one two" + "\x1b[1;5D" + "X\r")
 check("as Ctrl-Left does", "\none Xtwo\n" in out, out)
 s.close()
 
+# ---------------------------------------------------------------- cd completes directories only
+s, home = session()
+open(home + "/prog.sh", "w").write("x"); os.mkdir(home + "/projdir"); os.mkdir(home + "/projects")
+out = run(s, "cd pro\t\t", 1.2)
+check("cd offers directories", "projdir/" in out and "projects/" in out, out)
+check("and not a plain file", "prog.sh" not in out, out)
+out = run(s, "\x15ls pro\t\t", 1.2)
+check("ls still offers both", "prog.sh" in out and "projdir/" in out, out)
+s.close()
+
 # ---------------------------------------------------------------- Ctrl-X Ctrl-E
 s, home = session(extra=None)
 s.close()
