@@ -686,6 +686,26 @@ fn collect() void {
     }
 }
 
+/// The command number at which the shell last said that jobs are stopped and it did not exit (-10: never).
+var exit_warned: i64 = -10;
+
+/// bash's rule: leaving with a job stopped by Ctrl-Z would end it, so the first `exit` or Ctrl-D says so and the
+/// next one, with no command between, leaves. `command` is the number of the line that asked (Ctrl-D has none,
+/// and is the same number as the last line). Gives true when the shell should stay.
+pub fn exitWarning(command: i64, by_line: bool) bool {
+    collect(); // a job that was just killed may have died since the prompt
+    var n: usize = 0;
+    for (table.items) |j| {
+        if (j.state == .stopped) n += 1;
+    }
+    if (n == 0) return false;
+    const again = if (by_line) exit_warned == command - 1 else exit_warned == command;
+    if (again) return false;
+    exit_warned = command;
+    sys.write(2, mem.print("dksh: {d} stopped job{s}; `jobs` lists them. `exit` again to leave and end them\n", .{ n, if (n == 1) "" else "s" }));
+    return true;
+}
+
 /// Collect state changes of background jobs; call before showing each prompt.
 pub fn reapAndReport() void {
     // Whatever left the terminal with a command of a `|>` chain, the prompt is the shell's.

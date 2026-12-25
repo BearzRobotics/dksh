@@ -817,7 +817,27 @@ column, which all current ones do.
 | Enter | run the line; if a brace, quote or parenthesis is unclosed, continue on the next line |
 | Alt-Enter | a new line at the cursor, even when the command is whole: type a command of several lines, or split one you recalled |
 
-**Not in the editor.** Keys cannot be rebound yet (planned). There is no vi mode
+**Changing a key.** A key can be made to do what another key does: in
+`~/.config/dksh/config.toml`,
+
+```toml
+[keys]
+"ctrl-o" = "ctrl-k"     # Ctrl-O kills to the end of the line, as Ctrl-K does
+"alt-j"  = "ctrl-u"
+"ctrl-t" = "none"       # Ctrl-T does nothing
+```
+
+or, from `dkshrc.dksh` (or at the prompt, for this session), `term.bind("ctrl-o", "ctrl-k")`;
+`term.unbind(key)` undoes it and `term.bindings()` lists them. A key is written
+`ctrl-LETTER`, `alt-KEY` (`alt-enter`, `alt-f`), `up`, `down`, `left`, `right`, `home`,
+`end`, `delete`, `backspace`, `tab`, `shift-tab`, `ctrl-left`, `ctrl-right`, `enter`, or `none`
+for no work. The right-hand side is the key that does the work *now*, so there is no table
+of action names to learn: look the key up above. A key is not bound to a key that is itself
+bound. Enter, Ctrl-C, Ctrl-D, Ctrl-Z and Ctrl-J cannot be moved (the terminal or the end of the line
+needs them). A bad line in `[keys]` is said at the start and the rest stand. The keys after
+Ctrl-X (Ctrl-X Ctrl-E, Ctrl-X Ctrl-U) are not rebindable.
+
+**Not in the editor.** There is no vi mode
 (`set -o vi`): the editor is Emacs-style only, and a vi mode would be welcome from someone
 who uses vi and can test it properly. The key handling is in `src/editor.zig`, and the
 interactive suites in `tests/interactive/` (`multiline.py` and `editing.py` show how a key
@@ -852,7 +872,7 @@ clipboard (the escape sequence OSC 52, which most terminals take; tmux needs
 `set -g set-clipboard on`) and to Ctrl-Y. Ctrl-K, Ctrl-U, Ctrl-W and Alt-D kill text
 to Ctrl-Y; it stays available on the lines after, until dksh ends.
 
-Multi-line input: Enter continues the command while a brace, quote or parenthesis is unclosed;
+Multi-line input: Enter continues the command while a brace, quote or parenthesis is unclosed, or the line ends with a backslash (`./configure \` and the next line, as in bash; in a script too);
 **Alt-Enter** starts a new line wherever the cursor is, for a command that is already whole.
 Up and Down move between the lines of the command (the history only from its first or last
 line), so a command recalled from the history can be edited in the middle, and Enter runs
@@ -1123,6 +1143,10 @@ fg %1            # bring job 1 to the foreground
   and any loop or function around it. `defer` and `finally` still run, `catch`
   does not take it, and the status is 130. A `trap("INT", ...)` takes it
   instead.
+- **Leaving with a stopped job.** `exit` or Ctrl-D with a job stopped by Ctrl-Z
+  says `dksh: 1 stopped job; ...` and stays, because leaving ends the job. The next
+  `exit` or Ctrl-D, with no command between, leaves; so does one after `fg`, `bg` or
+  `kill %N` has dealt with the job. A script's `exit` is never held back.
 - **Ctrl-Z** stops the foreground job. When the program was the whole line,
   only it stops, and `fg` or `bg` goes on with it. When it ran inside a loop, a
   function or a list of commands (`for (...) { ... }`, `f()`, `a; b`), the

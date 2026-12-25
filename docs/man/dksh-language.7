@@ -8168,7 +8168,7 @@ if (term.level() == "text") {
 Functions not used above: \fBterm.size()\fR gives the terminal's size,
 \fBterm.style(text, style)\fR wraps text in colors, \fBterm.clear()\fR empties the
 screen, \fBterm.cursor(visible)\fR shows or hides the cursor, \fBterm.moveTo(column,
-row)\fR puts it somewhere. \fBui.text(settings)\fR draws scrollable text,
+row)\fR puts it somewhere. \fBterm.bind(key, as)\fR makes a key of the line editor do what another key does (\fBterm.unbind(key)\fR undoes it, \fBterm.bindings()\fR lists them; see \fBdocs/shell.md\fR). \fBui.text(settings)\fR draws scrollable text,
 \fBui.list(settings)\fR a list with one item marked, \fBui.status(text)\fR a bar on the
 bottom line, \fBui.input(prompt)\fR asks for a line, \fBui.view(text)\fR shows text
 until q, \fBui.progress(settings)\fR draws a progress bar and \fBui.confirm(question)\fR

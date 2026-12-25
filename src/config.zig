@@ -9,6 +9,7 @@ const toml = @import("toml_zig");
 const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const Interp = @import("interp.zig").Interp;
+const editor = @import("editor.zig");
 
 pub const Setting = struct {
     name: []const u8,
@@ -274,6 +275,28 @@ pub fn run(args: []const []const u8, environ: []const [*:0]const u8) u8 {
 
 // ------------------------------------------------------------- at startup
 
+/// The `[keys]` table of the file: each key bound to the key whose work it does (`"ctrl-o" = "ctrl-k"`), as
+/// `term.bind` does. One that is wrong is said and left out; the others stand.
+fn applyKeys(path: []const u8, text: []const u8) void {
+    if (text.len == 0) return;
+    var diag: toml.Diagnostic = .{};
+    const doc = toml.Document.parse(mem.gpa, text, .{}, &diag) catch return;
+    const section = doc.root.entries.get("keys") orelse return;
+    if (section != .table) {
+        sys.write(2, mem.print("dksh: {s}: keys must be a table of \"key\" = \"key\" lines\n", .{path}));
+        return;
+    }
+    for (section.table.entries.keys(), section.table.entries.values()) |k, v| {
+        const from = editor.parseKey(k);
+        const to = if (v == .string) editor.parseKey(v.string) else null;
+        if (from == null or to == null or editor.isReserved(from.?)) {
+            sys.write(2, mem.print("dksh: {s}: [keys] \"{s}\" is not used: both sides are keys such as \"ctrl-o\" or \"alt-f\", and Enter, Ctrl-C, Ctrl-D and Ctrl-Z stay as they are\n", .{ path, k }));
+            continue;
+        }
+        editor.bindKey(from.?, to.?);
+    }
+}
+
 /// The settings that are variables, applied before the startup files so that
 /// those can follow them. Returns whether the folder-only prompt was asked for.
 pub fn apply(ip: *Interp, config_dir: []const u8) bool {
@@ -283,6 +306,7 @@ pub fn apply(ip: *Interp, config_dir: []const u8) bool {
         sys.write(2, mem.print("dksh: {s} is not used: {s}\n", .{ path, why }));
         return false;
     };
+    applyKeys(path, file.text);
     var dir_prompt = false;
     for (settings, file.values) |s, set| {
         const v = set orelse continue;

@@ -469,6 +469,7 @@ fn cmdExit(ip: *Interp, argv: []const []const u8, span: Span) Error!u8 {
         const n = std.fmt.parseInt(i64, a, 10) catch return ip.raiseHint(.bad_number, "the status is a whole number from 0 to 255, such as `exit 3`; 0 means success", span, "exit: numeric argument required, got `{s}`", .{argv[1]});
         code = @truncate(@as(u64, @bitCast(n)));
     }
+    if (ip.interactive and jobs.exitWarning(@intCast(ip.cmd_number), true)) return 1;
     ip.exit_code = code;
     return error.Exit;
 }
@@ -1275,6 +1276,9 @@ const group_defs = [_]GroupDef{
         native("term.writeRaw", 1, 1, screen.writeRaw),
         native("term.style", 2, 2, screen.style),
         native("term.moveTo", 2, 2, screen.moveTo),
+        native("term.bind", 2, 2, screen.bind),
+        native("term.unbind", 1, 1, screen.unbind),
+        native("term.bindings", 0, 0, screen.bindings),
         native("term.clear", 0, 0, screen.clear),
         native("term.cursor", 1, 1, screen.cursor),
         native("term.screen", 1, 1, screen.screenOf),

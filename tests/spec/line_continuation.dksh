@@ -1,0 +1,14 @@
+# A backslash at the end of a line continues the command on the next, as in bash: in a command, in an expression,
+# in a double-quoted string; in a comment it does nothing.
+echo one \
+  two \
+  three
+printf '%s\n' a \
+   b
+var x = 1 + \
+  2
+print(x, "\n")
+echo "quoted \
+continued"
+echo ok # trailing \
+echo after

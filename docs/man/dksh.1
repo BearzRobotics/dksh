@@ -1754,6 +1754,12 @@ Then Tab: put in a Tab instead of completing.
 .TP
 \fBCtrl\-X Ctrl\-E\fR
 Edit the line in $VISUAL or $EDITOR; what you save comes back to the prompt and is not run.
+.SS Changing a key
+A key can be made to do what another key does: a \fB[keys]\fR table in \fIconfig.toml\fR
+(\fB"ctrl\-o" = "ctrl\-k"\fR), or \fBterm.bind("ctrl\-o", "ctrl\-k")\fR in \fIdkshrc.dksh\fR.
+\fBterm.unbind(key)\fR undoes it and \fBterm.bindings()\fR lists them. The right side is the key that does the work now;
+\fBnone\fR makes a key do nothing. Enter, Ctrl\-C, Ctrl\-D, Ctrl\-Z and Ctrl\-J cannot be moved.
+There is no vi mode; it would be welcome from someone who uses it and can test it.
 .SS Completion
 At the start of a command: keywords, builtins, functions, variables, library functions and executables in PATH. In arguments: files and directories, quoted correctly when they contain spaces. After $ or ${: variable names. After a dot on a variable: fields and methods. For a command named deploy, a user function complete_deploy(words, word) may return an array of candidate strings (words are the command's words so far, word the one being completed); returning null falls back to file names.
 .PP

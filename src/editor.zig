@@ -435,7 +435,7 @@ fn markUnfinishedLine() void {
     sys.write(1, out.items);
 }
 
-const Key = union(enum) {
+pub const Key = union(enum) {
     char: u21,
     ctrl: u8, // letter, lower case
     alt: u21,
@@ -456,6 +456,122 @@ const Key = union(enum) {
     paste,
     eof,
 };
+
+// ---------------------------------------------------------------- rebinding
+
+/// One key made to do what another does. There is no table of actions to name: a key is bound to the key that
+/// has the action now (`term.bind("ctrl-o", "ctrl-k")` makes Ctrl-O kill to the end of the line).
+const Remap = struct { from: Key, to: Key };
+var remaps: std.ArrayList(Remap) = .empty;
+
+const named_keys = [_]struct { name: []const u8, key: Key }{
+    .{ .name = "up", .key = .up },           .{ .name = "down", .key = .down },
+    .{ .name = "left", .key = .left },       .{ .name = "right", .key = .right },
+    .{ .name = "home", .key = .home },       .{ .name = "end", .key = .end },
+    .{ .name = "delete", .key = .delete },   .{ .name = "backspace", .key = .backspace },
+    .{ .name = "enter", .key = .enter },     .{ .name = "tab", .key = .tab },
+    .{ .name = "shift-tab", .key = .back_tab }, .{ .name = "ctrl-left", .key = .ctrl_left },
+    .{ .name = "ctrl-right", .key = .ctrl_right },
+};
+
+/// Keys that are not for a script to take: Enter (a line could not be ended), and Ctrl-C, Ctrl-Z and Ctrl-D, which the
+/// terminal or the end of the input are about.
+pub fn isReserved(k: Key) bool {
+    return switch (k) {
+        .enter => true,
+        .ctrl => |c| c == 'c' or c == 'z' or c == 'd' or c == 'j' or c == 'm',
+        else => false,
+    };
+}
+
+/// A key as a script writes it: `ctrl-o`, `alt-f`, `alt-enter`, `up`, `ctrl-left`, `shift-tab`; "none" is a key that
+/// does nothing. Null when it is not one dksh knows.
+pub fn parseKey(text: []const u8) ?Key {
+    var buf: [32]u8 = undefined;
+    if (text.len == 0 or text.len > buf.len) return null;
+    const low = std.ascii.lowerString(&buf, text);
+    if (std.mem.eql(u8, low, "none")) return .{ .char = 0 };
+    for (named_keys) |n| if (std.mem.eql(u8, n.name, low)) return n.key;
+    if (std.mem.startsWith(u8, low, "ctrl-") and low.len == 6) {
+        const c = low[5];
+        if (std.ascii.isAlphabetic(c) or c == '_') return .{ .ctrl = c };
+        return null;
+    }
+    if (std.mem.eql(u8, low, "alt-enter")) return .{ .alt = '\r' };
+    if (std.mem.startsWith(u8, low, "alt-") and low.len > 4) {
+        const rest = text[4..]; // the case of the letter counts for alt-
+        const len = std.unicode.utf8ByteSequenceLength(rest[0]) catch return null;
+        if (len != rest.len) return null;
+        const cp = std.unicode.utf8Decode(rest) catch return null;
+        return .{ .alt = cp };
+    }
+    return null;
+}
+
+fn sameKey(a: Key, b: Key) bool {
+    return std.meta.eql(a, b);
+}
+
+/// Make `from` do the work of `to` (nothing, for a `to` of "none").
+pub fn bindKey(from: Key, to: Key) void {
+    for (remaps.items) |*r| if (sameKey(r.from, from)) {
+        r.to = to;
+        return;
+    };
+    remaps.append(mem.gpa, .{ .from = from, .to = to }) catch @panic("out of memory");
+}
+
+/// Back to what the key does by itself.
+pub fn unbindKey(from: Key) bool {
+    for (remaps.items, 0..) |r, i| if (sameKey(r.from, from)) {
+        _ = remaps.orderedRemove(i);
+        return true;
+    };
+    return false;
+}
+
+/// The key as `parseKey` reads it.
+pub fn keyName(k: Key, out: *std.ArrayList(u8)) void {
+    switch (k) {
+        .char => |c| if (c == 0) out.appendSlice(mem.gpa, "none") catch {} else {
+            var b: [4]u8 = undefined;
+            const n = std.unicode.utf8Encode(c, &b) catch 0;
+            out.appendSlice(mem.gpa, b[0..n]) catch {};
+        },
+        .ctrl => |c| out.print(mem.gpa, "ctrl-{c}", .{c}) catch {},
+        .alt => |c| {
+            if (c == '\r') {
+                out.appendSlice(mem.gpa, "alt-enter") catch {};
+                return;
+            }
+            var b: [4]u8 = undefined;
+            const n = std.unicode.utf8Encode(c, &b) catch 0;
+            out.print(mem.gpa, "alt-{s}", .{b[0..n]}) catch {};
+        },
+        else => for (named_keys) |n| if (sameKey(n.key, k)) {
+            out.appendSlice(mem.gpa, n.name) catch {};
+            return;
+        },
+    }
+}
+
+/// Each remapping as {from, to} names.
+pub fn bindings(gpa: std.mem.Allocator) [][2][]const u8 {
+    const out = gpa.alloc([2][]const u8, remaps.items.len) catch @panic("out of memory");
+    for (remaps.items, out) |r, *o| {
+        var a: std.ArrayList(u8) = .empty;
+        var b: std.ArrayList(u8) = .empty;
+        keyName(r.from, &a);
+        keyName(r.to, &b);
+        o.* = .{ a.items, b.items };
+    }
+    return out;
+}
+
+fn remapped(k: Key) Key {
+    for (remaps.items) |r| if (sameKey(r.from, k)) return r.to;
+    return k;
+}
 
 /// The text of the last `.paste`, as the terminal sent it.
 var pasted: []const u8 = "";
@@ -1646,7 +1762,7 @@ pub fn readLine(prompt: []const u8, cont_prompt: []const u8, hooks: Hooks) ?[]co
             last_draw = monoMs();
             owed = false;
         }
-        const key = pending orelse readKey();
+        const key = remapped(pending orelse readKey());
         pending = null;
         st.show_ghost = true;
         var tab = false;

@@ -322,7 +322,7 @@ const bash_commands = [_][2][]const u8{
     .{ "complete", "completion comes from the program or its description file; see `help completion`" },
     .{ "compgen", "dksh has no compgen; Tab completes at the prompt" },
     .{ "compopt", "dksh has no compopt; Tab completes at the prompt" },
-    .{ "bind", "dksh's editing keys cannot be changed; the list is under \"Editing keys\" in `man dksh`" },
+    .{ "bind", "make a key do what another does with term.bind(\"ctrl-o\", \"ctrl-k\"), or a [keys] table in config.toml; the keys are under \"Editing keys\" in `man dksh`" },
     .{ "!!", "dksh has no history expansion: Up (or Ctrl-P) brings back the last command, Alt-. its last word, Ctrl-R searches" },
     .{ "!$", "dksh has no history expansion: Alt-. puts the last word of the previous command on the line" },
     .{ "time", "time a piece of work with `time.measure(fn)`: `var secs = time.measure(() => { sleep 1 })`" },

@@ -4027,7 +4027,7 @@ if (term.level() == "text") {
 Functions not used above: `term.size()` gives the terminal's size,
 `term.style(text, style)` wraps text in colors, `term.clear()` empties the
 screen, `term.cursor(visible)` shows or hides the cursor, `term.moveTo(column,
-row)` puts it somewhere. `ui.text(settings)` draws scrollable text,
+row)` puts it somewhere. `term.bind(key, as)` makes a key of the line editor do what another key does (`term.unbind(key)` undoes it, `term.bindings()` lists them; see `docs/shell.md`). `ui.text(settings)` draws scrollable text,
 `ui.list(settings)` a list with one item marked, `ui.status(text)` a bar on the
 bottom line, `ui.input(prompt)` asks for a line, `ui.view(text)` shows text
 until q, `ui.progress(settings)` draws a progress bar and `ui.confirm(question)`

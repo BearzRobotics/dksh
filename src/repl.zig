@@ -352,6 +352,7 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         const cont: []const u8 = if (prompts.template(ip, "PS2")) |t| prompts.render(ip, t) else "... ";
         const line = editor.readLine(prompt, cont, hooks) orelse {
             sys.write(1, "exit\n");
+            if (jobs.exitWarning(@intCast(ip.cmd_number), false)) continue;
             return ip.last_status;
         };
         if (editor.takeEdit()) |text| {

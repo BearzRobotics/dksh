@@ -5,6 +5,7 @@
 const std = @import("std");
 const ast = @import("ast.zig");
 const mem = @import("mem.zig");
+const editor = @import("editor.zig");
 const sys = @import("sys.zig");
 const value = @import("value.zig");
 const term = @import("term.zig");
@@ -986,4 +987,36 @@ test "a bullet goes on under its words" {
     try std.testing.expectEqual(@as(usize, 7), hangOf("  -L   an option"));
     try std.testing.expectEqual(@as(usize, 4), hangOf("    indented code here"));
     try std.testing.expectEqual(@as(usize, 0), hangOf("flush text"));
+}
+
+// ---------------------------------------------------------------- editing keys
+
+fn needKey(ip: *Interp, v: Value, span: Span, who: []const u8, what: []const u8) Error!editor.Key {
+    if (v != .str) return ip.raise(span, "{s}: {s} is a key written as text, such as \"ctrl-o\", got {s}", .{ who, what, v.typeName() });
+    return editor.parseKey(v.str) orelse ip.raise(span, "{s}: \"{s}\" is not a key; write ctrl-LETTER, alt-KEY (alt-enter), up, down, left, right, home, end, delete, backspace, enter, tab, shift-tab, ctrl-left or ctrl-right ({s})", .{ who, v.str, what });
+}
+
+/// `term.bind(key, as)`: the line editor makes `key` do what the key `as` does (or nothing, with "none").
+pub fn bind(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const from = try needKey(ip, args[0], span, "term.bind", "the key");
+    const to = try needKey(ip, args[1], span, "term.bind", "what it becomes");
+    if (editor.isReserved(from)) return ip.raise(span, "term.bind: \"{s}\" cannot be rebound; the terminal or the editor itself uses it", .{args[0].str});
+    editor.bindKey(from, to);
+    return .null_;
+}
+
+/// `term.unbind(key)`: the key does what it does by itself again; true if it had been bound.
+pub fn unbind(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const from = try needKey(ip, args[0], span, "term.unbind", "the key");
+    return .{ .bool_ = editor.unbindKey(from) };
+}
+
+/// `term.bindings()`: a map of the keys bound, each to the key it does the work of.
+pub fn bindings(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = ip;
+    _ = args;
+    _ = span;
+    const m = Value.newMap();
+    for (editor.bindings(mem.gpa)) |b| m.put(b[0], str(b[1]));
+    return .{ .map = m };
 }

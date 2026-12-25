@@ -830,7 +830,7 @@ name hides it (`-n` warns).
 | `cli` | `parse` |
 | `testing` | `passed`, `failed`, `section`, `eq`, `ne`, `throws`, `approx`, `matches`, `skip`, `tempDir`, `tempFile`, `env`, `snapshot`, `bench`, `gc`, `noLeak`, `gcStress` |
 | `bytes` | `len`, `slice`, `get`, `toInts`, `fromInts`, `hex`, `fromHex`, `pack`, `unpack`, `formatSize` |
-| `term` | `isTerminal`, `level`, `size`, `write`, `style`, `moveTo`, `clear`, `cursor`, `screen`, `readKey`, `mouse`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
+| `term` | `isTerminal`, `level`, `size`, `write`, `style`, `moveTo`, `bind`, `unbind`, `bindings`, `clear`, `cursor`, `screen`, `readKey`, `mouse`, `hasGraphics`, `image`, `placeImage`, `deleteImage`, `deleteImages`, `placeholder`, `addFrame`, `animate`, `composeFrames`, `readPassword`, `expandPrompt` |
 | `ui` | `box`, `label`, `text`, `list`, `status`, `progress`, `menu`, `confirm`, `input`, `view`, `drawBox`, `drawLabel`, `drawText`, `drawList`, `drawStatus`, `drawProgress`, `plain`, `wrap`, `textLevel`, `active`, `caps`, `level`, `split`, `center`, `margin`, `canvas`, `layer`, `dropLayer`, `clearLayer`, `put`, `fill`, `frame`, `sprite`, `putSprite`, `flush`, `redraw`, `fit`, `lines`, `stats`, `run`, `hit`, `rowAt`, `clicks`, `drag`, `animation`, `advance`, `frameOf`, `spinner` |
 
 The `datetime` type is described in `docs/decisions/0002-date-time.md`, the XML
@@ -857,6 +857,7 @@ keep these promises:
 - `term.readBytes` gives the bytes typed, undecoded; `term.writeRaw` writes bytes unchanged and
   is unsafe for untrusted text. Both are one `read` or `write` with no buffer of dksh's, so
   `print`, `term.write`, the `term` drawing calls and `term.writeRaw` arrive in the order called.
+- `term.bind(key, as)` makes a key of the line editor do the work of another (`"none"`: nothing); `term.unbind(key)` undoes it, `term.bindings()` lists them. A `[keys]` table of `config.toml` does the same at start. Enter, Ctrl-C, Ctrl-D, Ctrl-Z and Ctrl-J cannot be bound.
 - `term.hasGraphics` waits at most a second and keeps keys typed meanwhile.
 - A graphics command the terminal refuses is an error (unless `check: false`).
 - dksh never has the terminal delete a file a script named: the temporary

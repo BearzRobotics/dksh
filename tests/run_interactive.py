@@ -15,6 +15,8 @@ The golden tests have the same convention in a NAME.only file (tests/run_spec.sh
 Exit status: 0 when every suite that ran passed."""
 import os, platform, re, subprocess, sys, time
 import resource
+# One line per suite as it ends, even when the output goes to a file or a pipe: a run takes minutes.
+sys.stdout.reconfigure(line_buffering=True)
 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # SIGQUIT tests must not leave core files (258 MB on OpenBSD)
 
 here = os.path.dirname(os.path.abspath(__file__))

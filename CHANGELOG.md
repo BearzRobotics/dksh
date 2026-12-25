@@ -17,6 +17,8 @@
   - A script that started many background jobs (`cmd &` in a loop) kept every finished one as a zombie until `wait` or exit, and could run out of process numbers. Finished jobs are collected as each new one starts. (Found by the robustness audit.)
   - The history file is cut to its last 8 MiB when it passes 16 MiB (a 200 MB file took 10 seconds to load at each start). `text.replace` refuses a result over 1 GiB, as `text.repeat` does, instead of running out of memory. The `dksh-ffi` helper answers a negative or tiny pointer with an error instead of dying of a signal.
   - A script stopped by SIGTERM (a `kill`, a `timeout`, a service stop) takes the programs it is running with it (they get SIGTERM); before, a pipeline was left behind. A background job (`cmd &`) goes on, as before.
+  - `exit` and Ctrl-D with a job stopped by Ctrl-Z say so and stay; the next one leaves, as in bash. Before, the job was ended without a word.
+  - New: the line editor's keys can be changed. A `[keys]` table in `config.toml` (`"ctrl-o" = "ctrl-k"`) or `term.bind(key, as)` makes a key do the work of another; `term.unbind(key)` and `term.bindings()`. `"none"` turns a key off. Enter, Ctrl-C, Ctrl-D, Ctrl-Z and Ctrl-J stay. There is still no vi mode; see `docs/shell.md`.
   - `text.split(s, null, limit)`: null for the separator is the default (white space), so a limit can be given with it.
   - `yaml.parse` of several documents says `yaml.parse: invalid YAML: ...` and names what dksh cannot hold (a merge key, a tag).
   - `!!`, `!$` and `time cmd` get a `help:` line (`Up`, `Alt-.`, `time.measure(fn)`); the hint for `bind` no longer points at a `help keys` that is not about the editor.
