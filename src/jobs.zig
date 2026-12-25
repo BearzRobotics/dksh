@@ -249,6 +249,7 @@ fn newJob(pids: []const sys.pid_t, pgid: sys.pid_t, cmd: []const u8, state: Stat
         .state = state,
     };
     @memset(j.done, false);
+    if (shell_pgid == 0) collect(); // no prompt to do it: a loop of `cmd &` would leave a zombie for each
     table.append(mem.gpa, j) catch @panic("out of memory");
     return j;
 }
@@ -653,13 +654,9 @@ pub fn waitAny(ip: *Interp) u8 {
     }
 }
 
-/// Collect state changes of background jobs; call before showing each prompt.
-pub fn reapAndReport() void {
-    // Whatever left the terminal with a command of a `|>` chain, the prompt is the shell's.
-    if (shell_pgid != 0) {
-        source_groups.clearRetainingCapacity();
-        giveTerminal(shell_pgid);
-    }
+/// Take the state of every child that has changed (without waiting): a finished background job is not left as a
+/// zombie. A script has no prompt to do it before, so it is done as each new background job starts.
+fn collect() void {
     while (true) {
         const r = sys.waitpid(-1, linux.W.NOHANG | linux.W.UNTRACED | linux.W.CONTINUED) catch break;
         if (r.pid == 0) break;
@@ -687,6 +684,16 @@ pub fn reapAndReport() void {
             }
         }
     }
+}
+
+/// Collect state changes of background jobs; call before showing each prompt.
+pub fn reapAndReport() void {
+    // Whatever left the terminal with a command of a `|>` chain, the prompt is the shell's.
+    if (shell_pgid != 0) {
+        source_groups.clearRetainingCapacity();
+        giveTerminal(shell_pgid);
+    }
+    collect();
     var i: usize = 0;
     while (i < table.items.len) {
         const j = table.items[i];

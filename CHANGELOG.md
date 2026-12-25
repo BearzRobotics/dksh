@@ -14,6 +14,7 @@
   - **Breaking:** a function declared twice in one scope is an error, as a `var` is. The second used to replace the first without a word. A file that does this fails to parse and names the line; `examples/tetris/tetris.dksh` did it, and is fixed.
   - **Breaking, in a corner:** `==` between an int and a float is exact. `9007199254740993 == 9007199254740992.0` was true (the int was turned into a double); it is false now, as in Python and JavaScript. `1 == 1.0` is still true.
   - Security: Ctrl-X Ctrl-E wrote the line to `/tmp/dksh-edit-PID.dksh`, a name another user could guess and make a link to a file of yours, which the line would then overwrite. It now makes a directory of its own (random name, mode 0700) and removes it after. `dksh fmt FILE` writes the file by way of a temporary one and a rename, as `.save` does; a full disk or a kill no longer leaves the source cut short.
+  - A script that started many background jobs (`cmd &` in a loop) kept every finished one as a zombie until `wait` or exit, and could run out of process numbers. Finished jobs are collected as each new one starts. (Found by the robustness audit.)
   - `text.split(s, null, limit)`: null for the separator is the default (white space), so a limit can be given with it.
   - `yaml.parse` of several documents says `yaml.parse: invalid YAML: ...` and names what dksh cannot hold (a merge key, a tag).
   - `!!`, `!$` and `time cmd` get a `help:` line (`Up`, `Alt-.`, `time.measure(fn)`); the hint for `bind` no longer points at a `help keys` that is not about the editor.
