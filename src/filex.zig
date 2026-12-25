@@ -104,6 +104,7 @@ const Walk = struct {
 fn walkOutOfMemory(ip: *Interp, span: Span, w: *Walk) Error {
     const found = w.out.items.items.len;
     w.out.items = .empty; // let the half-made answer go before the message is made
+    @import("gc.zig").collect(); // the heap is full: reclaim it now, or the message below could not be made
     return ip.raise(span, "file.walk: out of memory after {d} paths; walk a smaller directory, or narrow it with `type`, `depth` or `hidden`", .{found});
 }
 

@@ -79,15 +79,18 @@ pub fn init(top_of_stack: usize) void {
 }
 
 /// Reserve address space for the heap. 16 GiB costs nothing until it is used,
-/// but `ulimit -v` may allow far less: then take half of the largest size that
-/// fits, leaving the other half for tables, stacks and everything else.
+/// but `ulimit -v` may allow far less: then find, in steps of an eighth, the
+/// largest size that fits and take two thirds of it, leaving the rest for the
+/// tables, the producers' stacks (10 MiB each) and everything else. (It used to
+/// halve down to a power of two and then halve again: under a 1 GiB limit the
+/// heap was 256 MiB, a quarter of what the limit allows.)
 fn reserveHeap() void {
     var reserve: usize = 16 << 30;
-    while (reserve >= (8 << 20)) : (reserve /= 2) {
+    while (reserve >= (8 << 20)) : (reserve -= reserve / 8) {
         var p = mmapRaw(reserve) orelse continue;
         if (reserve < (16 << 30)) {
             _ = linux.munmap(p, reserve);
-            reserve /= 2;
+            reserve = reserve / 3 * 2;
             p = mmapRaw(reserve) orelse return;
         }
         // Align the base to a page boundary.
@@ -204,6 +207,16 @@ fn newSmallPage(cls: usize) bool {
     return true;
 }
 
+/// A collection that finds the heap still full and is followed at once by another one frees nothing the second
+/// time and costs a whole mark of the live data: near the end of the heap that was a collection for almost every
+/// allocation (65 of them, 26 s, to walk a tree that took 2.4 s with room to spare). After a collection, the next
+/// one forced by a full heap waits until at least a sixteenth of the live data (and 1 MiB) has been allocated
+/// since: until then the heap is really full, and the allocation fails, as it does for a script that has used
+/// all its memory. `collect()` itself is always allowed (a trigger by size, `debug.gc`).
+fn worthCollectingFull() bool {
+    return collections == 0 or bytes_since_gc >= @max(1 << 20, live_bytes / 16);
+}
+
 fn maybeCollect() void {
     if (collecting) return;
     if (stress != 0) {
@@ -227,6 +240,7 @@ fn allocImpl(len: usize, alignment: Alignment) ?[*]u8 {
         if (align_bytes > 16) size = std.math.ceilPowerOfTwo(usize, size) catch return null;
         const cls = classFor(size);
         if (free_heads[cls] == 0 and !newSmallPage(cls)) {
+            if (!worthCollectingFull()) return null;
             collect();
             if (free_heads[cls] == 0 and !newSmallPage(cls)) return null;
         }
@@ -242,7 +256,7 @@ fn allocImpl(len: usize, alignment: Alignment) ?[*]u8 {
     }
     const n = (size + page_size - 1) >> page_shift;
     var start = takePages(n);
-    if (start == null) {
+    if (start == null and worthCollectingFull()) {
         collect();
         start = takePages(n);
     }

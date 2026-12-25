@@ -165,6 +165,26 @@ def walk_memory():
     return None
 
 
+def heap_size():
+    """Under `ulimit -v` of 1 GiB the heap holds what a quarter of it could not: the heap was 256 MiB there
+    (a power of two, halved), and is now two thirds of what the limit leaves. 250 MB of live strings: an
+    out-of-memory exit before, and 1 s now."""
+    script = ('var keep = []\nvar chunk = text.repeat("x", 100000)\n'
+              'for (i in 0..2500) { list.push(keep, chunk + str(i)) }\nprint("held " + str(len(keep)) + "\\n")\n')
+    def one_gib():
+        which = getattr(resource, "RLIMIT_AS", None) or resource.RLIMIT_DATA
+        resource.setrlimit(which, (1 << 30, 1 << 30))
+        os.setsid()
+    try:
+        p = subprocess.run([DKSH, "-c", script], capture_output=True, timeout=60, preexec_fn=one_gib, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return "hang (60 s) holding 250 MB under a 1 GiB limit"
+    out = p.stdout.decode("utf-8", "replace")
+    if p.returncode != 0 or "held 2500" not in out:
+        return "250 MB of live strings did not fit under a 1 GiB limit (status %d): %s" % (p.returncode, (p.stderr.decode("utf-8", "replace").strip().splitlines() or [""])[0][:100])
+    return None
+
+
 def main():
     fns = functions()
     failures, counts, unnamed_all = [], {}, {}
@@ -190,6 +210,11 @@ def main():
             print("FAIL %s: %s" % (name, problem))
         counts[name] = len(set(unnamed))
         unnamed_all[name] = sorted(set(unnamed))
+    if not ONLY:
+        problem = heap_size()
+        if problem:
+            failures.append(("gc heap", problem))
+            print("FAIL gc heap: %s" % problem)
     if not ONLY or ONLY == "file.walk":
         problem = walk_memory()
         if problem:
