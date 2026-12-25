@@ -2,6 +2,7 @@
 const here = cwd() + "/structured.d"
 env.PATH = here + "/bin:" + env.PATH
 env.XDG_DATA_HOME = here + "/data"
+env.XDG_DATA_DIRS = "/nonexistent"   # the host's own description files (/usr/share/structured) must not change what this test sees
 
 echo "-- stages"
 dkt-recs |> where(.type == "file") |> sortBy(.size) |> select(.name, .size)

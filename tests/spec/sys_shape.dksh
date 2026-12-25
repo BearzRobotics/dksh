@@ -1,7 +1,7 @@
 # The facts about the machine have the same shape on every system: the same fields, of the same types,
 # in values that make sense. This file has one expected output for Linux, the BSDs and macOS.
-# fields that a system may leave out are null there, and written `string?` here
-var optional = ["codename", "gecos", "home", "shell"]
+# fields that a system may leave out are null there, and written `string?` here (a rolling release has no VERSION in os-release)
+var optional = ["codename", "gecos", "home", "shell", "version", "versionId"]
 fn shape(v) {
 	var t = type(v)
 	if (t == "map") {

@@ -37,7 +37,7 @@ def run(code, timeout=10):
     """(status, stdout, stderr, seconds); status None when the time limit ended it."""
     t0 = time.time()
     p = subprocess.Popen([DKSH, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
-                         preexec_fn=limits, env=dict(os.environ, NO_COLOR="1", LC_ALL="C"))
+                         preexec_fn=limits, env=dict(os.environ, NO_COLOR="1", LC_ALL="C", XDG_DATA_DIRS="/nonexistent"))
     try:
         out, err = p.communicate(timeout=timeout)
         return p.returncode, out.decode(errors="replace"), err.decode(errors="replace"), time.time() - t0

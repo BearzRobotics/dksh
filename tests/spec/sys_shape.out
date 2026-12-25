@@ -1,6 +1,6 @@
 user       {name: string, uid: int, gid: int, home: string?, groups: array} 
 platform   {os: string, arch: string, abi: string, libc: bool} 
-os         {id: string, name: string, like: array, version: string, versionId: string, pretty: string, codename: string?} 
+os         {id: string, name: string, like: array, version: string?, versionId: string?, pretty: string, codename: string?} 
 memory     {total: int, free: int, available: int, swapTotal: int, swapFree: int} 
 loadavg    {one: float, five: float, fifteen: float} 
 mounts     [{device: string, mountpoint: string, type: string, options: string}] 
