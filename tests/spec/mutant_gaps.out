@@ -42,3 +42,7 @@ hash -d NAME:  1
 false true false 
 true true false true false 
 false true 
+error:  text.replace: the result is too large 
+bb-bb-bb 
+-- 
+1000 

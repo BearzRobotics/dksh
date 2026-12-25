@@ -122,11 +122,22 @@ fn keep(command: []const u8, m: Meta) void {
     };
 }
 
+/// The size at which the history file is cut back, to half of it.
+const history_cap: usize = 16 << 20;
+
 /// Load the history file; later `addHistory` calls append to it.
 pub fn loadHistory(path: []const u8) void {
     history_path = path;
     defer session_start = history.items.len;
-    const data = sys.readFile(mem.gpa, path) catch return;
+    var data = sys.readFile(mem.gpa, path) catch return;
+    // The file only grows; past 16 MiB it keeps its last 8 MiB (from the start of a line), so that a start does
+    // not read years of commands. The cut is written back by way of a temporary file.
+    if (data.len > history_cap) {
+        var from = data.len - history_cap / 2;
+        while (from < data.len and data[from - 1] != '\n') from += 1;
+        data = data[from..];
+        sys.writeAtomic(mem.gpa, path, data) catch {};
+    }
     var keys: std.StringHashMapUnmanaged(usize) = .empty;
     var it = std.mem.splitScalar(u8, data, '\n');
     while (it.next()) |l| {

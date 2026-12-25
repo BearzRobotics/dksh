@@ -22,6 +22,11 @@ else
 	echo "ffi: the real-helper test is skipped (no dksh-ffi beside dksh, or no libc.so.6 to open)"
 fi
 
+if [ -n "$real" ] && command -v python3 > /dev/null; then
+	if out="$(python3 -I tests/ffi_requests.py "$real" 2>&1)"; then echo "ok   ffi: requests with a bad pointer are answered with an error"
+	else echo "FAIL ffi: bad requests"; echo "$out" | grep FAIL | head -5; fail=1; fi
+fi
+
 fake="$PWD/tests/ffi_safety/fake_helper.py"
 case_() { # mode, text the output must contain
 	local mode="$1" want="$2" out

@@ -72,6 +72,13 @@ fn fail(fd: c_int, comptime fmt: []const u8, args: anytype) bool {
     return reply(fd, out.items);
 }
 
+/// A pointer from a request as an address: not negative, and not in the first page, which no object is in
+/// (a null or a small number is a mistake in the script, and would kill this process with a signal).
+fn address(p: i64) ?usize {
+    const a = std.math.cast(usize, p) orelse return null;
+    return if (a < 4096) null else a;
+}
+
 fn okInt(fd: c_int, key: []const u8, v: i64) bool {
     const text = std.fmt.allocPrint(gpa, "{{\"ok\":true,\"{s}\":{d}}}", .{ key, v }) catch return false;
     defer gpa.free(text);
@@ -179,14 +186,17 @@ fn handle(fd: c_int, obj: std.json.ObjectMap) bool {
     }
     if (std.mem.eql(u8, op, "free")) {
         const p = asInt(field(obj, "ptr") orelse .null) orelse 0;
-        c.free(@ptrFromInt(@as(usize, @intCast(p))));
+        if (p == 0) return reply(fd, "{\"ok\":true}"); // free(NULL) does nothing
+        const addr = address(p) orelse return fail(fd, "free takes a pointer that alloc gave", .{});
+        c.free(@ptrFromInt(addr));
         return reply(fd, "{\"ok\":true}");
     }
     if (std.mem.eql(u8, op, "read")) {
         const p = asInt(field(obj, "ptr") orelse .null) orelse 0;
         const n = asInt(field(obj, "size") orelse .null) orelse -1;
-        if (p == 0 or n < 0 or n > (1 << 26)) return fail(fd, "read takes a pointer and a size up to 64 MiB", .{});
-        const src: [*]const u8 = @ptrFromInt(@as(usize, @intCast(p)));
+        const addr = address(p) orelse return fail(fd, "read takes a pointer and a size up to 64 MiB", .{});
+        if (n < 0 or n > (1 << 26)) return fail(fd, "read takes a pointer and a size up to 64 MiB", .{});
+        const src: [*]const u8 = @ptrFromInt(addr);
         var out: std.ArrayList(u8) = .empty;
         defer out.deinit(gpa);
         out.appendSlice(gpa, "{\"ok\":true,\"hex\":\"") catch return fail(fd, "out of memory", .{});
@@ -200,8 +210,9 @@ fn handle(fd: c_int, obj: std.json.ObjectMap) bool {
     if (std.mem.eql(u8, op, "write")) {
         const p = asInt(field(obj, "ptr") orelse .null) orelse 0;
         const hex = if (field(obj, "hex")) |h| (if (h == .string) h.string else "") else "";
-        if (p == 0 or hex.len % 2 != 0) return fail(fd, "write takes a pointer and bytes", .{});
-        const dst: [*]u8 = @ptrFromInt(@as(usize, @intCast(p)));
+        const addr = address(p) orelse return fail(fd, "write takes a pointer and bytes", .{});
+        if (hex.len % 2 != 0) return fail(fd, "write takes a pointer and bytes", .{});
+        const dst: [*]u8 = @ptrFromInt(addr);
         var i: usize = 0;
         while (i < hex.len) : (i += 2) {
             dst[i / 2] = std.fmt.parseInt(u8, hex[i .. i + 2], 16) catch return fail(fd, "bad hex", .{});

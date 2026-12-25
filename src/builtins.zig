@@ -1811,7 +1811,19 @@ fn nReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const old = try needStr(ip, args[1], span, "text.replace: the old text");
     const new = try needStr(ip, args[2], span, "text.replace: the new text");
     if (old.len == 0) return ip.raise(span, "text.replace(): the text to replace must not be empty", .{});
-    if (args.len < 4) return .{ .str = std.mem.replaceOwned(u8, mem.gpa, s, old, new) catch @panic("out of memory") };
+    if (args.len < 4) {
+        // The size first, as text.repeat does: many matches and a long replacement make a result that cannot be held.
+        if (new.len > old.len) {
+            const extra = new.len - old.len;
+            var at: usize = 0;
+            var total: usize = s.len;
+            while (std.mem.indexOfPos(u8, s, at, old)) |i| : (at = i + old.len) {
+                total +|= extra;
+                if (total > 1 << 30) return ip.raise(span, "text.replace: the result is too large", .{});
+            }
+        }
+        return .{ .str = std.mem.replaceOwned(u8, mem.gpa, s, old, new) catch @panic("out of memory") };
+    }
     // text.replace(s, old, new, count): the first `count` only
     if (args[3] != .int or args[3].int < 0) return ip.raise(span, "text.replace(): the count is the most replacements, 0 or more, got {s}", .{value.toDisplayString(args[3])});
     var out: std.ArrayList(u8) = .empty;
