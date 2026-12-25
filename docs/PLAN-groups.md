@@ -127,7 +127,7 @@ designed against what the systems differ in, not against Linux:
   `sys.mounts()` may be empty. `path` functions work on text and do not assume `/dev`, `/proc` or `/sys`; a function that
   needs one says so in its help and returns `null` or an error that names the missing system.
 - **Services, packages and network are questions with several managers.** `sys.services()` already asks the system's own
-  manager (systemctl, rcctl, service, `/etc/rc.d`, launchctl; Redox would read its TOML units). Anything like it in the
+  manager (systemctl, dinitctl, rcctl, service, `/etc/rc.d`, launchctl; Redox would read its TOML units). Anything like it in the
   new groups (`sys.packages()`, `sys.network()`) takes the same shape: a record with `manager` in it and `null` for what
   that manager cannot say.
 - **A system's missing call is a documented gap, not a hidden one.** Redox has no `waitid`, `accept4`, `memfd_create` or

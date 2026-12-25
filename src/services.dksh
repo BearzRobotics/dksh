@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # `sys.services()`: the services of this system as {name, enabled, running, manager}, from the program
-# that manages them: systemctl, rcctl (OpenBSD), service (FreeBSD), /etc/rc.d (NetBSD), launchctl (macOS).
+# that manages them: systemctl, dinitctl (dinit, FenrirOS), rcctl (OpenBSD), service (FreeBSD), /etc/rc.d (NetBSD),
+# launchctl (macOS).
 # `enabled` and `running` are true, false, or null where that manager cannot say it cheaply.
 # It is run by services.zig, which calls `serviceList`.
 
@@ -62,6 +63,55 @@ fn netbsd() {
 	return out
 }
 
+# dinit: `dinitctl list` says which services run, but only to a user the control socket lets in (root, or the group
+# the system gave it): without that the names come from the service directories and `running` is null. A service is
+# enabled when /etc/dinit.d/boot.d has a link of its name, which is what `dinitctl enable` makes.
+# A line of `dinitctl list` is `[[+]     ] name (pid: 12)` for a started service, `[{+}     ] name` for one that is
+# starting, `[     {-}] name` for one that is stopping and `[     [-]] name` for one that is stopped: the first
+# three characters after the bracket hold the "started" side.
+fn dinitRunning(text) {
+	var out = {}
+	for (l in lines(text)) {
+		if (std.text.slice(l, 0, 1) != "[" || len(l) < 11) { continue }
+		var name = std.text.trim(std.text.slice(l, 10))
+		var paren = std.text.indexOf(name, " (")
+		if (paren != null) { name = std.text.slice(name, 0, paren) }
+		if (name != "") { out[name] = "+" in std.text.slice(l, 1, 3) }
+	}
+	return out
+}
+
+fn dinitSkip(name) {
+	for (end in [".sh", ".md", ".apk-new", ".disabled", ".bak", "~"]) {
+		if (std.text.endsWith(name, end)) { return true }
+	}
+	return false
+}
+
+fn dinit() {
+	var state = {}
+	var q = capture(dinitctl --system list)
+	if (q.status == 0) { state = dinitRunning(q.out) }
+	var names = []
+	var seen = {}
+	for (dir in ["/etc/dinit.d", "/usr/lib/dinit.d", "/usr/local/lib/dinit.d", "/etc/dinit.d/boot.d"]) {
+		if (!isDir(dir)) { continue }
+		for (n in file.list(dir)) {
+			if (n in seen || dinitSkip(n) || isDir("${dir}/${n}")) { continue }
+			seen[n] = true
+			list.push(names, n)
+		}
+	}
+	for (n in list.keys(state)) {
+		if (!(n in seen)) { seen[n] = true; list.push(names, n) }
+	}
+	var out = []
+	for (n in names) {
+		list.push(out, {name: n, enabled: exists("/etc/dinit.d/boot.d/${n}"), running: n in state ? state[n] : null, manager: "dinit"})
+	}
+	return out
+}
+
 # macOS: `launchctl list` gives PID, status and label; a PID of "-" is a job that is not running.
 fn macos() {
 	var out = []
@@ -76,8 +126,9 @@ fn macos() {
 fn serviceList() {
 	var os = sys.platform().os
 	if (os == "linux") {
-		if (sys.which("systemctl") == null) { return error("sys.services: no service manager known: systemctl is not installed") }
-		return systemd()
+		if (sys.which("systemctl") != null) { return systemd() }
+		if (sys.which("dinitctl") != null) { return dinit() }
+		return error("sys.services: no service manager known: neither systemctl (systemd) nor dinitctl (dinit) is installed; OpenRC, runit, s6 and sysvinit are not supported yet (a patch from someone who runs one is welcome: src/services.dksh)")
 	}
 	if (os == "openbsd") { return openbsd() }
 	if (os == "freebsd" || os == "dragonfly") { return freebsd() }

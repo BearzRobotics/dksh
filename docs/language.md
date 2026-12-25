@@ -3758,7 +3758,7 @@ number the system gives each running program.
 | `sys.mounts()` | array of `{device, mountpoint, type, options}` |
 | `sys.users()` | array of `{name, uid, gid, gecos, home, shell}`, from `/etc/passwd` |
 | `sys.groups()` | array of `{name, gid, members}`, from `/etc/group` |
-| `sys.services()` | array of `{name, enabled, running, manager}` from the system's own manager (systemctl, rcctl, service, `/etc/rc.d`, launchctl); `enabled` and `running` are `null` where it cannot say |
+| `sys.services()` | array of `{name, enabled, running, manager}` from the system's own manager (systemctl, dinitctl, rcctl, service, `/etc/rc.d`, launchctl); `enabled` and `running` are `null` where it cannot say (dinit says what runs to root only) |
 | `sys.ppid()` | the parent process id |
 
 About `complete.kind`: folders end in `/`, and `file` and `dir` take a word
@@ -3803,6 +3803,9 @@ fn packageTool(os) {
 			}
 			"arch" => {
 				return "pacman"
+			}
+			"alpine", "fenriros" => {
+				return "apk"
 			}
 			else => {
 			}

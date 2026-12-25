@@ -1,0 +1,7 @@
+# sys.services on dinit: the lines of `dinitctl list` (what a started, a starting, a stopping and a stopped service
+# look like) are read into running or not. The parser is in src/services.dksh; this reads it as a script.
+source "../../src/services.dksh"
+var sample = "[[+]     ] boot\n[[+]     ] sshd (pid: 412)\n[{+}     ] chronyd\n[     {-}] dbus\n[     [-]] cupsd\n\n  not a service line\n[[+]     ] name-with.dot (pid: 9)\n"
+var r = dinitRunning(sample)
+for (n in list.keys(r)) { print(n, ": ", r[n], "\n") }
+print(dinitSkip("x.sh"), dinitSkip("README.md"), dinitSkip("sshd"), dinitSkip("sshd.apk-new"), "\n")

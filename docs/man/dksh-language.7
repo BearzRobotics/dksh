@@ -7815,7 +7815,7 @@ T{
 \fBsys.services()\fR
 T}	T{
 .ad l
-array of \fB{name, enabled, running, manager}\fR from the system's own manager (systemctl, rcctl, service, \fB/etc/rc.d\fR, launchctl); \fBenabled\fR and \fBrunning\fR are \fBnull\fR where it cannot say
+array of \fB{name, enabled, running, manager}\fR from the system's own manager (systemctl, dinitctl, rcctl, service, \fB/etc/rc.d\fR, launchctl); \fBenabled\fR and \fBrunning\fR are \fBnull\fR where it cannot say (dinit says what runs to root only)
 T}
 T{
 .ad l
@@ -7871,6 +7871,9 @@ fn packageTool(os) {
 			}
 			"arch" => {
 				return "pacman"
+			}
+			"alpine", "fenriros" => {
+				return "apk"
 			}
 			else => {
 			}

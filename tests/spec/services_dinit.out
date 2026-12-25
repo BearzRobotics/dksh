@@ -1,0 +1,7 @@
+boot :  true 
+sshd :  true 
+chronyd :  true 
+dbus :  false 
+cupsd :  false 
+name-with.dot :  true 
+true true false true 
