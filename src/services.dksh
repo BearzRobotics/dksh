@@ -65,7 +65,7 @@ fn netbsd() {
 
 # dinit: `dinitctl list` says which services run, but only to a user the control socket lets in (root, or the group
 # the system gave it): without that the names come from the service directories and `running` is null. A service is
-# enabled when /etc/dinit.d/boot.d has a link of its name, which is what `dinitctl enable` makes.
+# enabled when a boot.d of one of those directories has a link of its name, which is what `dinitctl enable` makes.
 # A line of `dinitctl list` is `[[+]     ] name (pid: 12)` for a started service, `[{+}     ] name` for one that is
 # starting, `[     {-}] name` for one that is stopping and `[     [-]] name` for one that is stopped: the first
 # three characters after the bracket hold the "started" side.
@@ -88,13 +88,24 @@ fn dinitSkip(name) {
 	return false
 }
 
+# The directories dinit reads service descriptions from, in its order (dinit(8)): the first one holding a name wins.
+# /usr/lib/dinit.d is /lib/dinit.d on a system whose /lib is a link, and a directory of its own on one whose is not.
+var dinitDirs = ["/etc/dinit.d", "/run/dinit.d", "/usr/local/lib/dinit.d", "/lib/dinit.d", "/usr/lib/dinit.d"]
+
+fn dinitEnabled(name) {
+	for (dir in dinitDirs) {
+		if (exists("${dir}/boot.d/${name}")) { return true }
+	}
+	return false
+}
+
 fn dinit() {
 	var state = {}
 	var q = capture(dinitctl --system list)
 	if (q.status == 0) { state = dinitRunning(q.out) }
 	var names = []
 	var seen = {}
-	for (dir in ["/etc/dinit.d", "/usr/lib/dinit.d", "/usr/local/lib/dinit.d", "/etc/dinit.d/boot.d"]) {
+	for (dir in dinitDirs) {
 		if (!isDir(dir)) { continue }
 		for (n in file.list(dir)) {
 			if (n in seen || dinitSkip(n) || isDir("${dir}/${n}")) { continue }
@@ -107,7 +118,7 @@ fn dinit() {
 	}
 	var out = []
 	for (n in names) {
-		list.push(out, {name: n, enabled: exists("/etc/dinit.d/boot.d/${n}"), running: n in state ? state[n] : null, manager: "dinit"})
+		list.push(out, {name: n, enabled: dinitEnabled(n), running: n in state ? state[n] : null, manager: "dinit"})
 	}
 	return out
 }
