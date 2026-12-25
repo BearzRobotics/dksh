@@ -15,7 +15,8 @@ version="$(sed -n 's/.*\.version = "\([^"]*\)".*/\1/p' build.zig.zon)"
 [ -n "$version" ] || { echo "cannot read the version from build.zig.zon" >&2; exit 1; }
 
 fail=0
-grep -q "^## $version\$" CHANGELOG.md || { echo "CHANGELOG.md has no '## $version' section" >&2; fail=1; }
+# The heading is the version and the date: `## 0.16.0-alpha.9 (2026-12-25)` (decisions/0009-version.md).
+grep -Eq "^## $(printf '%s' "$version" | sed 's/[.]/[.]/g')( \(.*\))?\$" CHANGELOG.md || { echo "CHANGELOG.md has no '## $version' section" >&2; fail=1; }
 grep -q "dksh $version" docs/man/dksh.1    || { echo "docs/man/dksh.1 .TH line does not say 'dksh $version'" >&2; fail=1; }
 [ -z "$(git status --porcelain)" ]     || { echo "the working tree is not clean; commit first" >&2; fail=1; }
 # The generated manual pages (dksh-language(7), dksh-scripting(7) and the roff pages) must be what their sources give.
