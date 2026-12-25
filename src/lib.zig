@@ -12,6 +12,7 @@ const chars = @import("text.zig");
 const columns_of = @import("width.zig");
 const value = @import("value.zig");
 const datetime = @import("datetime.zig");
+const time_mod = @import("time.zig");
 const builtins = @import("builtins.zig");
 const Interp = @import("interp.zig").Interp;
 
@@ -492,6 +493,7 @@ pub fn timeParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 pub fn timeFormat(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const fmt = if (args.len > 0) try needStr(ip, args[0], span, "format") else "%Y-%m-%d %H:%M:%S";
+    if (time_mod.unknownCode(fmt)) |code| return ip.raise(span, "time.format: unknown code {s}; the codes are Y y C m d e H I k l M S p P A a B b h j u w U W V G Z z s F T R D c x X n t and %", .{code});
     const d = if (args.len > 1) try momentOf(ip, args[1], span) else datetime.now(tzOf(ip));
     return str(datetime.strftime(fmt, d, tzOf(ip)));
 }

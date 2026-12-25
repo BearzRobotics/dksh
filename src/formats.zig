@@ -462,7 +462,7 @@ const yaml_budget = 1_000_000;
 fn parseYaml(ip: *Interp, text: []const u8, span: Span, what: []const u8) Error!yaml.Document {
     var diag: yaml.Diagnostic = .{};
     return yaml.Document.parse(mem.gpa, text, .{}, &diag) catch |e| switch (e) {
-        error.Unsupported => ip.raise(span, "YAML{s}: several documents or a form dksh cannot hold", .{what}),
+        error.Unsupported => ip.raise(span, "invalid YAML{s}: several documents (`---` twice), or a form dksh cannot hold, such as a merge key or a tag", .{what}),
         else => ip.raiseHint(.bad_data, hints.dataHint("YAML", text, diag.line, diag.column, diag.message), span, "invalid YAML{s} at line {d}, column {d}: {s}", .{ what, diag.line, diag.column, diag.message }),
     };
 }

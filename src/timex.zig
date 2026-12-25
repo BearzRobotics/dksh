@@ -75,6 +75,7 @@ pub fn at(ip: *Interp, args: []const Value, span: Span) Error!Value {
 pub fn format(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len < 3) return lib.timeFormat(ip, args, span);
     const fmt = try needStr(ip, args[0], span, "time.format", "the format");
+    if (time.unknownCode(fmt)) |code| return ip.raise(span, "time.format: unknown code {s}; the codes are Y y C m d e H I k l M S p P A a B b h j u w U W V G Z z s F T R D c x X n t and %", .{code});
     const zone = try needStr(ip, args[2], span, "time.format", "the zone");
     const d = try inZone(ip, args[1], zone, span, "time.format");
     const saved = time.useZone(zone);

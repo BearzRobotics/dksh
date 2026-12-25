@@ -410,6 +410,36 @@ fn isoWeek(c: Civil) struct { year: i64, week: i64 } {
     return .{ .year = year, .week = week };
 }
 
+/// A signed number printed as it is: Zig puts a `+` before a signed one when it is padded.
+fn unsigned(v: anytype) u64 {
+    return @intCast(@max(v, 0));
+}
+
+/// The year as ISO 8601 writes it: four digits at least (`0005`), a `-` before a negative one.
+fn printYear(out: *std.ArrayList(u8), year: anytype) void {
+    if (year < 0) out.append(mem.gpa, '-') catch {};
+    out.print(mem.gpa, "{d:0>4}", .{@abs(year)}) catch {};
+}
+
+/// The conversions `strftime` knows (after the optional `-`).
+pub fn knownCode(conv: u8) bool {
+    return std.mem.indexOfScalar(u8, "YyCmdeHIklMSpPAaBbhjuwUWVGZzsFTRDcxXnt%", conv) != null;
+}
+
+/// The first `%` code of `fmt` that `strftime` would print as it is, or null.
+pub fn unknownCode(fmt: []const u8) ?[]const u8 {
+    var i: usize = 0;
+    while (i < fmt.len) : (i += 1) {
+        if (fmt[i] != '%') continue;
+        var at = i + 1;
+        if (at >= fmt.len) return fmt[i..];
+        if (fmt[at] == '-' and at + 1 < fmt.len) at += 1;
+        if (!knownCode(fmt[at])) return fmt[i .. at + 1];
+        i = at;
+    }
+    return null;
+}
+
 pub fn strftime(fmt: []const u8, c: Civil, ts: i64) []const u8 {
     var out: std.ArrayList(u8) = .empty;
     var i: usize = 0;
@@ -429,9 +459,9 @@ pub fn strftime(fmt: []const u8, c: Civil, ts: i64) []const u8 {
         }
         const h12: u8 = if (c.hour % 12 == 0) 12 else c.hour % 12;
         switch (conv) {
-            'Y' => out.print(mem.gpa, "{d}", .{c.year}) catch {},
-            'y' => out.print(mem.gpa, "{d:0>2}", .{@mod(c.year, 100)}) catch {},
-            'C' => out.print(mem.gpa, "{d:0>2}", .{@divFloor(c.year, 100)}) catch {},
+            'Y' => printYear(&out, c.year),
+            'y' => out.print(mem.gpa, "{d:0>2}", .{unsigned(@mod(c.year, 100))}) catch {},
+            'C' => out.print(mem.gpa, "{d:0>2}", .{unsigned(@divFloor(c.year, 100))}) catch {},
             'm' => if (no_pad) out.print(mem.gpa, "{d}", .{c.month}) catch {} else out.print(mem.gpa, "{d:0>2}", .{c.month}) catch {},
             'd' => if (no_pad) out.print(mem.gpa, "{d}", .{c.day}) catch {} else out.print(mem.gpa, "{d:0>2}", .{c.day}) catch {},
             'e' => out.print(mem.gpa, "{d: >2}", .{c.day}) catch {},
@@ -450,9 +480,9 @@ pub fn strftime(fmt: []const u8, c: Civil, ts: i64) []const u8 {
             'j' => out.print(mem.gpa, "{d:0>3}", .{c.yday + 1}) catch {},
             'u' => out.print(mem.gpa, "{d}", .{if (c.wday == 0) 7 else c.wday}) catch {},
             'w' => out.print(mem.gpa, "{d}", .{c.wday}) catch {},
-            'U' => out.print(mem.gpa, "{d:0>2}", .{@divFloor(@as(i64, c.yday) + 7 - c.wday, 7)}) catch {},
-            'W' => out.print(mem.gpa, "{d:0>2}", .{@divFloor(@as(i64, c.yday) + 7 - @mod(@as(i64, c.wday) + 6, 7), 7)}) catch {},
-            'V' => out.print(mem.gpa, "{d:0>2}", .{isoWeek(c).week}) catch {},
+            'U' => out.print(mem.gpa, "{d:0>2}", .{unsigned(@divFloor(@as(i64, c.yday) + 7 - c.wday, 7))}) catch {},
+            'W' => out.print(mem.gpa, "{d:0>2}", .{unsigned(@divFloor(@as(i64, c.yday) + 7 - @mod(@as(i64, c.wday) + 6, 7), 7))}) catch {},
+            'V' => out.print(mem.gpa, "{d:0>2}", .{unsigned(isoWeek(c).week)}) catch {},
             'G' => out.print(mem.gpa, "{d}", .{isoWeek(c).year}) catch {},
             'Z' => out.appendSlice(mem.gpa, c.abbr) catch {},
             'z' => {
@@ -461,12 +491,15 @@ pub fn strftime(fmt: []const u8, c: Civil, ts: i64) []const u8 {
                 out.print(mem.gpa, "{c}{d:0>2}{d:0>2}", .{ @as(u8, if (o < 0) '-' else '+'), a / 3600, (a % 3600) / 60 }) catch {};
             },
             's' => out.print(mem.gpa, "{d}", .{ts}) catch {},
-            'F' => out.print(mem.gpa, "{d}-{d:0>2}-{d:0>2}", .{ c.year, c.month, c.day }) catch {},
+            'F' => {
+                printYear(&out, c.year);
+                out.print(mem.gpa, "-{d:0>2}-{d:0>2}", .{ c.month, c.day }) catch {};
+            },
             'T' => out.print(mem.gpa, "{d:0>2}:{d:0>2}:{d:0>2}", .{ c.hour, c.min, c.sec }) catch {},
             'R' => out.print(mem.gpa, "{d:0>2}:{d:0>2}", .{ c.hour, c.min }) catch {},
-            'D' => out.print(mem.gpa, "{d:0>2}/{d:0>2}/{d:0>2}", .{ c.month, c.day, @mod(c.year, 100) }) catch {},
+            'D' => out.print(mem.gpa, "{d:0>2}/{d:0>2}/{d:0>2}", .{ c.month, c.day, unsigned(@mod(c.year, 100)) }) catch {},
             'c' => out.print(mem.gpa, "{s} {s} {d: >2} {d:0>2}:{d:0>2}:{d:0>2} {d}", .{ weekdays[c.wday][0..3], months[c.month - 1][0..3], c.day, c.hour, c.min, c.sec, c.year }) catch {},
-            'x' => out.print(mem.gpa, "{d:0>2}/{d:0>2}/{d:0>2}", .{ c.month, c.day, @mod(c.year, 100) }) catch {},
+            'x' => out.print(mem.gpa, "{d:0>2}/{d:0>2}/{d:0>2}", .{ c.month, c.day, unsigned(@mod(c.year, 100)) }) catch {},
             'X' => out.print(mem.gpa, "{d:0>2}:{d:0>2}:{d:0>2}", .{ c.hour, c.min, c.sec }) catch {},
             'n' => out.append(mem.gpa, '\n') catch {},
             't' => out.append(mem.gpa, '\t') catch {},

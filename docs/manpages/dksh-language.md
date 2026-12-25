@@ -4134,7 +4134,9 @@ A few rules:
   space, or none. A date needs the year, the month and the day. Day names (`%a`,
   `%A`) are read but not checked. `%I` needs `%p`.
 - `time.add`: `years` and `months` must be whole numbers. The other units are
-  added to the time as it is written, and the offset stays. A time of day
+  added to the time as it is written, and the offset stays: across a daylight-saving
+  change the offset shown is the old one (the instant is right; for the zone's own
+  offset use `time.at(t.unix + 3600)`). A time of day
   without a date cannot be moved. A unit that does not exist, such as `weeks`,
   is an error.
 - `time.format` shows a date without a time of day as 00:00.

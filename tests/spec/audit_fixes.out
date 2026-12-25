@@ -1,0 +1,15 @@
+46 46 46 23 20 11/14/23 11/14/23 
+0005|0005-01-02 
+2026|2026-12-07 
+error:  time.format: unknown code %Q; the codes are Y y C m d e H I k l M S p P A a B b h j u w U W V G Z z s F T R D c x X n t and % 
+error:  time.format: unknown code %; the codes are Y y C m d e H I k l M S p P A a B b h j u w U W V G Z z s F T R D c x X n t and % 
+14/11 % 
+1000 
+error:  cannot convert "_1" to int 
+error:  cannot convert "1_" to int 
+error:  cannot convert "1__0" to int 
+error:  cannot convert "-_1" to int 
+255 
+255 
+error:  cannot convert "_f" to int in base 16 
+error:  yaml.parse: invalid YAML: several documents (`---` twice), or a form dksh cannot hold, such as a merge key or a tag 

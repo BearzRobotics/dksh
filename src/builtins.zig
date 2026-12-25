@@ -1552,6 +1552,17 @@ fn nType(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .str = args[0].typeName() };
 }
 
+/// `1_000` is a number, `_1`, `1_` and `1__0` are not: an underscore stands between two digits.
+fn underscoresOk(t: []const u8) bool {
+    for (t, 0..) |c, i| {
+        if (c != '_') continue;
+        const before = i > 0 and std.ascii.isAlphanumeric(t[i - 1]);
+        const after = i + 1 < t.len and std.ascii.isAlphanumeric(t[i + 1]);
+        if (!before or !after) return false;
+    }
+    return true;
+}
+
 fn nInt(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len == 2) {
         // int(s, base): digits only, with no `0x`-style prefix.
@@ -1560,7 +1571,7 @@ fn nInt(ip: *Interp, args: []const Value, span: Span) Error!Value {
         if (base < 2 or base > 36) return ip.raise(span, "int(): base {d} is not between 2 and 36", .{base});
         const t = std.mem.trim(u8, s, " \t\n");
         const clean = std.mem.replaceOwned(u8, mem.gpa, t, "_", "") catch @panic("out of memory");
-        const v = std.fmt.parseInt(i64, clean, @intCast(base)) catch return ip.raiseHint(.conversion, "", span, "cannot convert \"{s}\" to int in base {d}", .{ s, base });
+        const v = (if (underscoresOk(t)) std.fmt.parseInt(i64, clean, @intCast(base)) else error.InvalidCharacter) catch return ip.raiseHint(.conversion, "", span, "cannot convert \"{s}\" to int in base {d}", .{ s, base });
         return .{ .int = v };
     }
     switch (args[0]) {
@@ -1573,7 +1584,7 @@ fn nInt(ip: *Interp, args: []const Value, span: Span) Error!Value {
         .str => |s| {
             const t = std.mem.trim(u8, s, " \t\n");
             const clean = std.mem.replaceOwned(u8, mem.gpa, t, "_", "") catch @panic("out of memory");
-            const v = std.fmt.parseInt(i64, clean, 0) catch return ip.raiseHint(.conversion, "", span, "cannot convert \"{s}\" to int", .{s});
+            const v = (if (underscoresOk(t)) std.fmt.parseInt(i64, clean, 0) else error.InvalidCharacter) catch return ip.raiseHint(.conversion, "", span, "cannot convert \"{s}\" to int", .{s});
             return .{ .int = v };
         },
         else => return ip.raiseHint(.conversion, "", span, "cannot convert {s} to int", .{args[0].typeName()}),

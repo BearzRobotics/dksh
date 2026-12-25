@@ -8511,7 +8511,9 @@ space, or none. A date needs the year, the month and the day. Day names (\fB%a\f
 \fB%A\fR) are read but not checked. \fB%I\fR needs \fB%p\fR.
 .IP \(bu 2
 \fBtime.add\fR: \fByears\fR and \fBmonths\fR must be whole numbers. The other units are
-added to the time as it is written, and the offset stays. A time of day
+added to the time as it is written, and the offset stays: across a daylight\-saving
+change the offset shown is the old one (the instant is right; for the zone's own
+offset use \fBtime.at(t.unix + 3600)\fR). A time of day
 without a date cannot be moved. A unit that does not exist, such as \fBweeks\fR,
 is an error.
 .IP \(bu 2

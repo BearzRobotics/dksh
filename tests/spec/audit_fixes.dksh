@@ -1,0 +1,24 @@
+# Found by the audit of December 2026: each line was wrong before.
+fn say(f) { try { print(f(), "\n") } catch (e) { print("error: ", e.message, "\n") } }
+
+# time.format: no "+" before the unsigned codes, a year of four digits, an unknown code is an error
+var t = time.at(1700000000, "UTC")
+say(() => time.format("%U %W %V %y %C %D %x", t))
+say(() => time.format("%Y|%F", time.parse("0005-01-02", "%Y-%m-%d")))
+say(() => time.format("%Y|%F", time.parse("2026-12-07", "%Y-%m-%d")))
+say(() => time.format("%Q", t))
+say(() => time.format("%Y%", t))
+say(() => time.format("%-d/%-m %%", t))
+
+# int(): an underscore stands between two digits
+say(() => int("1_000"))
+say(() => int("_1"))
+say(() => int("1_"))
+say(() => int("1__0"))
+say(() => int("-_1"))
+say(() => int("ff", 16))
+say(() => int("f_f", 16))
+say(() => int("_f", 16))
+
+# yaml: the message says what it cannot hold
+say(() => yaml.parse("a: 1\n---\nb: 2"))
