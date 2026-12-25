@@ -11,7 +11,7 @@ import glob, os, re, subprocess, sys, tempfile
 import xml.dom.minidom
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-dksh = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh"))
+dksh = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "zig-out/usr/bin/dksh"))
 failed = 0
 
 

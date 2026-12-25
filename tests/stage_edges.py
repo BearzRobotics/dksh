@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 argv = sys.argv[1:]
 ONLY = argv[argv.index("--only") + 1] if "--only" in argv else None
 args = [a for i, a in enumerate(argv) if not a.startswith("--") and not (i > 0 and argv[i - 1] == "--only")]
-DKSH = os.path.abspath(args[0]) if args else os.path.join(ROOT, "zig-out/bin/dksh")
+DKSH = os.path.abspath(args[0]) if args else os.path.join(ROOT, "zig-out/usr/bin/dksh")
 
 STAGES = ["where", "first", "select", "sortBy", "map", "from", "to", "last", "skip", "drop", "takeWhile", "skipWhile",
           "chunks", "window", "upsert", "transpose", "join", "items", "find", "union", "intersect", "except", "uniq",

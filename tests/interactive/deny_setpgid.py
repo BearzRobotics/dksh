@@ -35,7 +35,7 @@ if len(sys.argv) > 2 and sys.argv[1] == "--launch":
 if platform.machine() != "x86_64":
     print("skip: x86-64 only"); sys.exit(0)
 from ptylib import Session
-DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/usr/bin/dksh")
 failures = []
 def check(name, cond, detail=""):
     print(("ok   " if cond else "FAIL ") + name + ("" if cond else f"  {detail!r}"))

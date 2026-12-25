@@ -3,11 +3,11 @@
 # opens when used, the exit switch ends the level, the pistol kills what it hits, and
 # the SDL window path (through ffi, with SDL's dummy video driver) draws what dksh drew.
 # Skipped when there is no Doom WAD (DOOM_WAD names one) or, for the window, no SDL2.
-dksh="$(readlink -f "${1:-zig-out/bin/dksh}")"
+dksh="$(readlink -f "${1:-zig-out/usr/bin/dksh}")"
 cd "$(dirname "$0")/.." || exit 1
 doom="examples/doom/doom.dksh"
 # The window test needs the dksh-ffi helper, which `zig build` installs beside the installed dksh, not beside the one in the build cache.
-[ -z "${DKSH_FFI:-}" ] && [ -x zig-out/bin/dksh-ffi ] && export DKSH_FFI="$PWD/zig-out/bin/dksh-ffi"
+[ -z "${DKSH_FFI:-}" ] && [ -x zig-out/usr/bin/dksh-ffi ] && export DKSH_FFI="$PWD/zig-out/usr/bin/dksh-ffi"
 wadarg="${DOOM_WAD:-}"
 if ! "$dksh" "$doom" --list $wadarg >/dev/null 2>&1; then echo "doom: skipped (no Doom WAD found; DOOM_WAD names one)"; exit 0; fi
 fail=0

@@ -9,7 +9,7 @@
      the screen of a terminal that replays the bytes (glyph, colors, bold, dim,
      underline, reverse of every cell) is compared with what was drawn.
 
-    python3 tests/interactive/ui_redraw.py ./zig-out/bin/dksh [--table]
+    python3 tests/interactive/ui_redraw.py ./zig-out/usr/bin/dksh [--table]
 """
 import json, os, random, sys, tempfile, time
 
@@ -19,7 +19,7 @@ import vterm
 from vterm import Terminal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "zig-out/usr/bin/dksh")
 HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-redraw-"))
 ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",
        "XDG_STATE_HOME": HOME + "/state", "DKSH_SYSCONFDIR": HOME + "/no-system-config", "XDG_CONFIG_HOME": HOME + "/config"}

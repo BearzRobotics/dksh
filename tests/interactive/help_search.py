@@ -2,7 +2,7 @@
 """The search box at the top of the help browser's list: typing narrows the list
 at once, Backspace, Ctrl-W and Ctrl-U widen it, Esc clears it and then leaves.
 
-    python3 tests/interactive/help_search.py ./zig-out/bin/dksh
+    python3 tests/interactive/help_search.py ./zig-out/usr/bin/dksh
 """
 import os, sys, tempfile
 
@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vterm import Terminal
 
-DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/usr/bin/dksh")
 HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-helpsearch-"))
 ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-256color", "LANG": "C.UTF-8", "DKSH_TERM_LEVEL": "screen",
        "XDG_STATE_HOME": HOME + "/state", "DKSH_SYSCONFDIR": HOME + "/no-system-config",

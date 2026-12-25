@@ -4,7 +4,7 @@ line, that the file read is never changed and nothing is written, that `show` pr
 through a pseudo-terminal. Usage: migrate.py [path of dksh]"""
 import json, os, re, signal, subprocess, sys, tempfile, shutil, time
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/usr/bin/dksh")
 MOD = os.path.join(root, "modules/migrate/migrate")
 failed = []; checks = 0
 def check(name, ok, got=None):

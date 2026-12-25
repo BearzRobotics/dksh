@@ -13,7 +13,7 @@ installed with dksh, so it is always the one of the installed version:
     claude mcp add dksh -- /usr/bin/dksh /usr/share/dksh/tools/mcp/server.dksh
 
 Then `/mcp` in Claude Code lists it. With a build that is not installed, give
-the full paths of `zig-out/bin/dksh` and `tools/mcp/server.dksh`. The server runs scripts with the
+the full paths of `zig-out/usr/bin/dksh` and `tools/mcp/server.dksh`. The server runs scripts with the
 same dksh that runs it.
 
 ## The tool
@@ -35,4 +35,4 @@ every script: a client's rules for single shell commands do not look inside it.
 
 ## Test
 
-`tools/mcp/test.py zig-out/bin/dksh`, also part of `zig build spec`.
+`tools/mcp/test.py zig-out/usr/bin/dksh`, also part of `zig build spec`.

@@ -27,7 +27,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 BLESS = "--bless" in sys.argv
-DKSH = os.path.abspath(args[0]) if args else os.path.join(ROOT, "zig-out/bin/dksh")
+DKSH = os.path.abspath(args[0]) if args else os.path.join(ROOT, "zig-out/usr/bin/dksh")
 failures = []
 
 

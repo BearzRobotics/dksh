@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-language.md. Do not edit.
-.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.9" "dksh language"
+.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.10" "dksh language"
 .ad l
 .SH "NAME"
 .PP
@@ -5426,7 +5426,7 @@ rules say, so the current directory never becomes a library directory by acciden
 When nothing is found the error (E0021, \fBhelp E0021\fR) lists the directories it
 looked in. To try a source tree's modules without installing them, set
 \fBXDG_DATA_DIRS\fR to the \fBshare\fR directory of its build (\fBzig build\fR leaves it in
-\fBzig\-out/share\fR).
+\fBzig\-out/usr/share\fR).
 .SS "Shipped modules, and help for your own"
 .PP
 A module that dksh ships is a \fB.dksh\fR file in \fBshare/dksh/lib\fR (\fB/usr/share/dksh/lib\fR), and a drop\-in in

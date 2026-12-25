@@ -32,12 +32,12 @@ machine you cannot recover. See [CHANGELOG.md](CHANGELOG.md) and
 After the build in the next section, run the dksh you just made (use `dksh` if you installed it):
 
 ```
-$ zig-out/bin/dksh -c 'var n = 3; print("n times two is ${n * 2}\n")'
+$ zig-out/usr/bin/dksh -c 'var n = 3; print("n times two is ${n * 2}\n")'
 n times two is 6
-$ zig-out/bin/dksh examples/hello.dksh Ada
+$ zig-out/usr/bin/dksh examples/hello.dksh Ada
 Hello, Ada!
 called with 1 argument
-$ zig-out/bin/dksh                    # the interactive shell; leave with exit or Ctrl-D
+$ zig-out/usr/bin/dksh                    # the interactive shell; leave with exit or Ctrl-D
 ```
 
 Where to read next:
@@ -60,19 +60,19 @@ Needs Zig 0.17.1. The five Zig libraries it uses,
 first build and linked statically.
 
 ```
-zig build -Doptimize=ReleaseSafe                 # zig-out/bin/dksh (about 14 MB, static)
-sudo install -m 755 zig-out/bin/dksh /usr/bin/dksh
-sudo install -m 644 zig-out/share/man/man1/dksh.1 /usr/share/man/man1/dksh.1
+zig build -Doptimize=ReleaseSafe                 # zig-out/usr/bin/dksh (about 14 MB, static)
+sudo install -m 755 zig-out/usr/bin/dksh /usr/bin/dksh
+sudo install -m 644 zig-out/usr/share/man/man1/dksh.1 /usr/share/man/man1/dksh.1
 ```
 
 `zig build` also installs the manual pages, each in two forms: roff for
 `man`, and the same text as Markdown (`NAME.SECTION.md`) for `dkman`. They are
 `dksh(1)`, `dksh-language(7)` (the language reference), `dksh-scripting(7)`
 (writing real programs), `dksh-config(5)`, `dksh-terminal(7)` and
-`dksh-descriptions(5)`, all under `zig-out/share/man/`. A system whose man
+`dksh-descriptions(5)`, all under `zig-out/usr/share/man/`. A system whose man
 program is `dkman` needs only the `.md` files; see `docs/PACKAGING.md`. The guides (the
 language, the shell, advanced scripting, the style, the UI toolkit, the grammar,
-this README and the changelog) under `zig-out/share/doc/dksh/`. The system startup
+this README and the changelog) under `zig-out/usr/share/doc/dksh/`. The system startup
 files (the defaults) go to `zig-out/etc/dksh/`, including the `dkshrc.d/`
 directory; copy that `etc/` tree to `/etc`. Drop your own `*.dksh` files into
 `/etc/dksh/dkshrc.d/` to extend them.
@@ -152,20 +152,20 @@ b.installArtifact(dksh.artifact("dksh"));
 zig build test                 # unit tests (parser, regex, glob, time, GC)
 zig build spec                 # golden tests, help examples, documents, hints, flowcharts, language server, formatter
 zig build cli                  # command-line option tests
-python3 tests/interactive/run.py zig-out/bin/dksh       # line editor and job control through a pty
-python3 tests/interactive/config.py zig-out/bin/dksh       # dksh config, its menu and the welcome
-python3 tests/interactive/debugger.py zig-out/bin/dksh  # the debugger
-python3 tests/debug_batch.py zig-out/bin/dksh           # the debugger without a terminal (also run by zig build spec)
-python3 tests/dap.py zig-out/bin/dksh                   # the Debug Adapter Protocol server
-python3 tests/tracing.py zig-out/bin/dksh               # --trace, --coverage, --profile
-python3 tests/ziggy.py zig-out/bin/dksh                 # Ziggy: parser, writer, stages, fuzz
-python3 tests/interactive/terminal.py zig-out/bin/dksh  # term, ui, help screen, history search
-python3 tests/fuzz_parser.py zig-out/bin/dksh 2000   # parser fuzzing
-python3 tests/lsp.py zig-out/bin/dksh --fuzz 500       # language server fuzzing
+python3 tests/interactive/run.py zig-out/usr/bin/dksh       # line editor and job control through a pty
+python3 tests/interactive/config.py zig-out/usr/bin/dksh       # dksh config, its menu and the welcome
+python3 tests/interactive/debugger.py zig-out/usr/bin/dksh  # the debugger
+python3 tests/debug_batch.py zig-out/usr/bin/dksh           # the debugger without a terminal (also run by zig build spec)
+python3 tests/dap.py zig-out/usr/bin/dksh                   # the Debug Adapter Protocol server
+python3 tests/tracing.py zig-out/usr/bin/dksh               # --trace, --coverage, --profile
+python3 tests/ziggy.py zig-out/usr/bin/dksh                 # Ziggy: parser, writer, stages, fuzz
+python3 tests/interactive/terminal.py zig-out/usr/bin/dksh  # term, ui, help screen, history search
+python3 tests/fuzz_parser.py zig-out/usr/bin/dksh 2000   # parser fuzzing
+python3 tests/lsp.py zig-out/usr/bin/dksh --fuzz 500       # language server fuzzing
 python3 tests/vim.py                                    # the Vim syntax file, against the language (needs vim or nvim)
-python3 tests/toolsync.py zig-out/bin/dksh              # fmt, docs, Vim, Edit, tree-sitter and the language server against the compiler's lists
+python3 tests/toolsync.py zig-out/usr/bin/dksh              # fmt, docs, Vim, Edit, tree-sitter and the language server against the compiler's lists
 python3 tests/treesitter.py                             # the tree-sitter grammar, generated and run in Neovim (needs tree-sitter and nvim)
-DKSH_GC_STRESS=3 tests/run_spec.sh zig-out/bin/dksh   # golden tests with a GC every 3 allocations
+DKSH_GC_STRESS=3 tests/run_spec.sh zig-out/usr/bin/dksh   # golden tests with a GC every 3 allocations
 ```
 
 ## Use

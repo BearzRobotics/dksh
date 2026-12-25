@@ -2,7 +2,7 @@
 # Command-line option tests (SPEC 4.1).
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
-d="$(readlink -f "${1:-$root/zig-out/bin/dksh}")"
+d="$(readlink -f "${1:-$root/zig-out/usr/bin/dksh}")"
 fail=0
 check() { # name expected actual
     if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$2] got [$3]"; fail=1; fi

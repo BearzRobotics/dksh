@@ -6,7 +6,7 @@ import os, re, subprocess, sys
 if sys.platform != "linux":
     print("skip: the journal module is Linux's (systemd) and is not installed elsewhere"); sys.exit(0)
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/usr/bin/dksh")
 MOD = os.path.join(root, "modules/journal/jctl")
 JOURNAL = os.path.join(root, "modules/journal")
 failed = []; checks = 0
@@ -20,7 +20,7 @@ def jctl(*argv):
     # main ends with the status of the CommandError it raises, which is how the script ends
     code = 'import "%s" as jctl\njctl.main(%s)' % (MOD, json_list(argv))
     return subprocess.run([DKSH, "-c", code], capture_output=True, text=True, timeout=60,
-                          env=dict(os.environ, XDG_DATA_HOME=os.path.join(root, "zig-out/share")))
+                          env=dict(os.environ, XDG_DATA_HOME=os.path.join(root, "zig-out/usr/share")))
 def json_list(a): return "[" + ", ".join('"%s"' % x.replace("\\", "\\\\").replace('"', '\\"') for x in a) + "]"
 
 for flag in ("-h", "--help"):

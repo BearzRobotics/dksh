@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Changed: `zig-out` is laid out like a root file system: the program, the helper, the manual pages, the documents, the modules, the examples and the editor files are under `zig-out/usr/{bin,lib,share}`, and the system configuration under `zig-out/etc`. Before, `bin`, `lib` and `share` sat beside `etc` at the top. A packager copies `zig-out/` over `/` (or `usr/` and `etc/` each to its place); the tests, the README and the guides use the new paths (`zig-out/usr/bin/dksh`, `XDG_DATA_DIRS=$PWD/zig-out/usr/share`).
+
 ## 0.16.0-alpha.9 (2026-12-25)
 
 A note on the words below. **Breaking** is kept for a change that stops a working script from parsing or running. **Changed** is a mistake that used to pass silently and is now an error: a script that was relying on the bug sees it. Checked against every dksh script on the maintainer's system (about 110, including `dkreport`, the `dkde-*` scripts and the `dkbuild` ones): the only one that did any of these was `examples/tetris`, which declared a function twice, and it is fixed.

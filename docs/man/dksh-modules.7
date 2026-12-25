@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-modules.md. Do not edit.
-.TH DKSH\-MODULES 7 "" "dksh 0.16.0-alpha.9" "dksh shipped modules"
+.TH DKSH\-MODULES 7 "" "dksh 0.16.0-alpha.10" "dksh shipped modules"
 .ad l
 .SH "NAME"
 .PP
@@ -94,7 +94,7 @@ The other modules work the same way: import, call a function, get a list or a ma
 If it does not work:
 .TP
 \fBerror[E0021]: cannot find module "journal"\fR
-The module files are not where dksh looks. Check that \fBshare/dksh/lib/journal.dksh\fR exists under a directory of \fBXDG_DATA_DIRS\fR (default \fB/usr/local/share:/usr/share\fR) or in \fB~/.local/share/dksh/lib\fR. For a build in the source tree, set \fBXDG_DATA_DIRS=$PWD/zig\-out/share\fR.
+The module files are not where dksh looks. Check that \fBshare/dksh/lib/journal.dksh\fR exists under a directory of \fBXDG_DATA_DIRS\fR (default \fB/usr/local/share:/usr/share\fR) or in \fB~/.local/share/dksh/lib\fR. For a build in the source tree, set \fBXDG_DATA_DIRS=$PWD/zig\-out/usr/share\fR.
 .TP
 \fBjournal.read: no option "bogus"; there are n, unit, priority, match, boot, since, until, grep\fR
 An option name is misspelled. The message lists the names that exist; an unknown option is always an error, never ignored.
@@ -128,7 +128,7 @@ prefix puts the files under that prefix's \fBshare/dksh/lib\fR and its
 \fBetc/dksh/dkshrc.d\fR (see dksh\-config(5)), and either adds \fBPREFIX/share\fR to
 \fBXDG_DATA_DIRS\fR or lets dksh be built for it. To try the modules of a source tree
 without installing them, run \fBzig build\fR and set
-\fBXDG_DATA_DIRS=$PWD/zig\-out/share\fR; an absolute path (\fBimport "/path/to/file"\fR)
+\fBXDG_DATA_DIRS=$PWD/zig\-out/usr/share\fR; an absolute path (\fBimport "/path/to/file"\fR)
 also works. Relative entries in either variable are ignored.
 .PP
 To leave a module out, rename its drop\-in to end in \fB.disabled\fR

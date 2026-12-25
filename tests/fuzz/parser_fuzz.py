@@ -10,7 +10,7 @@ and never a hang (a 10 s limit). Every failing input is written to tests/fuzz/cr
 then copied into tests/fuzz/corpus/, which this script replays first on every run (the regression corpus)."""
 import glob, os, random, subprocess, sys, tempfile, time
 
-dksh = sys.argv[1] if len(sys.argv) > 1 else "./zig-out/bin/dksh"
+dksh = sys.argv[1] if len(sys.argv) > 1 else "./zig-out/usr/bin/dksh"
 budget = float(sys.argv[2]) if len(sys.argv) > 2 else 60
 seed = int(sys.argv[3]) if len(sys.argv) > 3 else int(time.time())
 here = os.path.dirname(os.path.abspath(__file__))

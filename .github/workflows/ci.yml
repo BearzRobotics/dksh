@@ -57,12 +57,12 @@ jobs:
         run: zig build test -Dffi=false
 
       - name: Spec tests
-        run: tests/run_spec.sh zig-out/bin/dksh
+        run: tests/run_spec.sh zig-out/usr/bin/dksh
 
       - name: Interactive tests
         env:
           SUITES: ${{ inputs.suites }}
-        run: python3 tests/run_interactive.py zig-out/bin/dksh $SUITES
+        run: python3 tests/run_interactive.py zig-out/usr/bin/dksh $SUITES
 
   macos:
     name: macOS (${{ matrix.os }})
@@ -87,9 +87,9 @@ jobs:
 
       - name: What was built
         run: |
-          file zig-out/bin/dksh
-          ./zig-out/bin/dksh --version
-          ./zig-out/bin/dksh -c 'print(sys.platform())'
+          file zig-out/usr/bin/dksh
+          ./zig-out/usr/bin/dksh --version
+          ./zig-out/usr/bin/dksh -c 'print(sys.platform())'
 
       - name: Unit tests
         run: zig build test -Dtarget=native -Dffi=false
@@ -97,17 +97,17 @@ jobs:
       # Golden tests. Tests of GNU programs and Linux facts carry a NAME.only file and are skipped here;
       # results that differ on purpose are NAME.darwin.out.
       - name: Spec tests
-        run: tests/run_spec.sh zig-out/bin/dksh
+        run: tests/run_spec.sh zig-out/usr/bin/dksh
 
       # The suites that drive the shell through a pseudo-terminal: the editor, job control, completion, help, the
       # terminal toolkit. A suite for other systems says so (`# only:` in its first lines) and is reported as skipped.
       - name: Interactive tests
         env:
           SUITES: ${{ inputs.suites }}
-        run: python3 tests/run_interactive.py zig-out/bin/dksh $SUITES
+        run: python3 tests/run_interactive.py zig-out/usr/bin/dksh $SUITES
 
       # Accounts: sys.users() and sys.groups() against what the directory service lists.
       - name: Accounts against dscl
         run: |
-          ./zig-out/bin/dksh -c 'print(len(sys.users()), len(sys.groups()), "\n")'
+          ./zig-out/usr/bin/dksh -c 'print(len(sys.users()), len(sys.groups()), "\n")'
           dscl . -list /Users | head -5

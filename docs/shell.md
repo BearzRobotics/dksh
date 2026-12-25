@@ -2812,7 +2812,7 @@ shell even when `/usr/lib` is damaged. To try it safely:
 
 ```sh
 # 1. install the binary and the default startup files
-sudo install -m 755 zig-out/bin/dksh /usr/bin/dksh
+sudo install -m 755 zig-out/usr/bin/dksh /usr/bin/dksh
 sudo cp -r zig-out/etc/dksh /etc/     # profile, dkshrc and dkshrc.d, the defaults
 sudo cp -r zig-out/etc/skel/. /etc/skel/   # starter files for new users
 

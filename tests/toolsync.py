@@ -99,7 +99,7 @@ check("dksh --help names the fmt command", "dksh fmt" in help_text and "dksh fmt
 for old in REMOVED:
     for label, text in (("docs/language.md", lang), ("docs/shell.md", shell), ("the man pages", man_all)):
         check(f"{label} does not document the removed {old}( )", not re.search(r"(?<![\w.])" + old + r"\(", text), None)
-for stale in ("share/dksh/profile", "zig-out/share/dksh/dkshrc", "share/dksh/dkshrc"):
+for stale in ("share/dksh/profile", "zig-out/usr/share/dksh/dkshrc", "share/dksh/dkshrc"):
     check(f"no document mentions the old path {stale}", stale not in lang + shell + man_all + readme + design)
 check("the removed edit builtin is not documented as a command",
       not re.search(r"^\| `edit\b", lang + shell, re.M) and "\\fBedit\\fR" not in man_roff, None)

@@ -6,7 +6,7 @@
 # Not part of `zig build test`, since it needs a kernel image you can read:
 #   tests/qemu_init.sh [dksh] [kernel]     (DKSH_KERNEL names the kernel too)
 # It needs qemu-system-x86_64, a static busybox, cpio, and /dev/kvm (or it is slow).
-dksh="$(readlink -f "${1:-zig-out/bin/dksh}")"
+dksh="$(readlink -f "${1:-zig-out/usr/bin/dksh}")"
 kernel="${2:-${DKSH_KERNEL:-}}"
 [ -n "$kernel" ] && [ -r "$kernel" ] || { echo "qemu init: skipped (give a readable kernel image)"; exit 0; }
 for c in qemu-system-x86_64 busybox cpio; do command -v $c >/dev/null || { echo "qemu init: skipped ($c missing)"; exit 0; }; done

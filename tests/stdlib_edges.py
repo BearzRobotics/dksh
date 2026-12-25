@@ -28,7 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 argv = sys.argv[1:]
 ONLY = argv[argv.index("--only") + 1] if "--only" in argv else None
 args = [a for i, a in enumerate(argv) if not a.startswith("--") and not (i > 0 and argv[i - 1] == "--only")]
-DKSH = os.path.abspath(args[0]) if args else os.path.join(ROOT, "zig-out/bin/dksh")
+DKSH = os.path.abspath(args[0]) if args else os.path.join(ROOT, "zig-out/usr/bin/dksh")
 SHOW_NAMES = "--names" in sys.argv
 BLESS = "--bless-names" in sys.argv
 NAMES_FILE = os.path.join(ROOT, "tests/stdlib_edges.names")

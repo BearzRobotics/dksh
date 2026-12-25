@@ -3,7 +3,7 @@
 text levels (with a terminal and with piped input), the canvas, resize, Ctrl-C,
 and the number of bytes a frame costs.
 
-    python3 tests/interactive/ui.py ./zig-out/bin/dksh
+    python3 tests/interactive/ui.py ./zig-out/usr/bin/dksh
 """
 import os, re, shutil, subprocess, sys, tempfile, time
 
@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vterm import Terminal
 
-DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/usr/bin/dksh")
 HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-ui-"))
 ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",
        "XDG_STATE_HOME": HOME + "/state", "DKSH_SYSCONFDIR": HOME + "/no-system-config", "XDG_CONFIG_HOME": HOME + "/config"}

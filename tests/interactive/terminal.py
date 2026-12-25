@@ -2,7 +2,7 @@
 """The terminal features (term, ui, graphics, full-screen help, history search)
 driven through a pty with a small fake terminal.
 
-    python3 tests/interactive/terminal.py ./zig-out/bin/dksh
+    python3 tests/interactive/terminal.py ./zig-out/usr/bin/dksh
 """
 import resource
 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # SIGQUIT tests must not leave core files (258 MB on OpenBSD)
@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vterm import Terminal, QUERY
 
-DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/usr/bin/dksh")
 HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-term-"))
 ENV = {
     "PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",

@@ -22,7 +22,7 @@ resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # SIGQUIT tests must not leave
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(here)
 args = sys.argv[1:]
-dksh = os.path.abspath(args.pop(0)) if args and (os.path.sep in args[0] or args[0].endswith("dksh")) else os.path.join(root, "zig-out/bin/dksh")
+dksh = os.path.abspath(args.pop(0)) if args and (os.path.sep in args[0] or args[0].endswith("dksh")) else os.path.join(root, "zig-out/usr/bin/dksh")
 wanted = set(args)
 system = platform.system().lower()
 HELPERS = {"ptylib", "vterm"}  # libraries of the suites, not suites

@@ -3,12 +3,12 @@
 For each module: it checks clean with dksh -n; every built-in group.function it calls exists (dksh -n cannot know,
 that is how `list.reverse` once got in); every `pub fn` has a module.help registration and every registration names a
 real function or the module's group; build.zig installs it and its drop-in under data/dkshrc.d; it has a README and
-is named in docs/language.md; and from an install prefix (XDG_DATA_HOME=zig-out/share) the drop-in loads it and
+is named in docs/language.md; and from an install prefix (XDG_DATA_HOME=zig-out/usr/share) the drop-in loads it and
 `help MODULE` and `help MODULE.FUNCTION` answer. Usage: modules.py [path of dksh]"""
 import glob, os, re, shutil, subprocess, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(root)
-DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/usr/bin/dksh")
 failed = []; checks = 0
 def check(name, ok, got=None):
     global checks
@@ -68,9 +68,9 @@ for d in modules:
 
     # from an installed prefix
     if dropin and name != "journal" or (name == "journal" and sys.platform.startswith("linux")):
-        env = {"XDG_DATA_HOME": os.path.join(root, "zig-out/share")}
-        if not os.path.isfile(os.path.join(root, "zig-out/share/dksh/lib/%s.dksh" % name)):
-            check(name + ": installed under zig-out/share/dksh/lib (run zig build)", False)
+        env = {"XDG_DATA_HOME": os.path.join(root, "zig-out/usr/share")}
+        if not os.path.isfile(os.path.join(root, "zig-out/usr/share/dksh/lib/%s.dksh" % name)):
+            check(name + ": installed under zig-out/usr/share/dksh/lib (run zig build)", False)
             continue
         script = 'source %s\nprint(len(std.str.find if false else "") )\n' % dropin[0]
         r = run(["-c", "source %s\nhelp %s" % (dropin[0], name)], env)

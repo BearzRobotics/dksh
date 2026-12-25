@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 argv = sys.argv[1:]
 STEPS = int(argv[argv.index("--steps") + 1]) if "--steps" in argv else 40
 args = [a for i, a in enumerate(argv) if not a.startswith("--") and not (i > 0 and argv[i - 1] == "--steps")]
-DKSH = os.path.abspath(args[0]) if args else os.path.join(ROOT, "zig-out/bin/dksh")
+DKSH = os.path.abspath(args[0]) if args else os.path.join(ROOT, "zig-out/usr/bin/dksh")
 
 # scripts whose output depends on timing, the process, or a stopped program
 SKIP = {

@@ -11,7 +11,7 @@ what it shows, the command to run it and what you should see.
 From the top of a source checkout, after `zig build`:
 
 ```
-zig-out/bin/dksh examples/hello.dksh Ada
+zig-out/usr/bin/dksh examples/hello.dksh Ada
 ```
 
 prints

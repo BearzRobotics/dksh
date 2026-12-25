@@ -101,7 +101,7 @@ def guide():
             lib.write(module)
             lib.flush()
             # The binary and the files are bound again: /tmp and /home are hidden.
-            helper = os.path.join(ROOT, "zig-out/bin/dksh-ffi")
+            helper = os.path.join(ROOT, "zig-out/usr/bin/dksh-ffi")
             more = ["--ro-bind", helper, "/tmp/bin/dksh-ffi"] if os.path.exists(helper) else []
             command = box + more + ["--ro-bind", DKSH, "/tmp/bin/dksh",
                              "--ro-bind", source.name, "/tmp/w/ex.dksh",
@@ -167,7 +167,7 @@ def blocks(text):
 
 
 def boxed(box, work, argv, timeout=30):
-    helper = os.path.join(ROOT, "zig-out/bin/dksh-ffi")
+    helper = os.path.join(ROOT, "zig-out/usr/bin/dksh-ffi")
     more = ["--ro-bind", helper, "/tmp/bin/dksh-ffi"] if os.path.exists(helper) else []
     command = box + more + ["--ro-bind", DKSH, "/tmp/bin/dksh", "--bind", work, "/tmp/w",
                      "--setenv", "PATH", "/tmp/w/bin:/tmp/bin:/usr/bin:/bin",

@@ -4,7 +4,7 @@ file, in the encodings Windows uses (UTF-16 either way, UTF-8 with a mark, Latin
 for; wrong or missing files give errors that name the file. Usage: winfiles.py [path of dksh]"""
 import json, os, shutil, subprocess, sys, tempfile
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/usr/bin/dksh")
 MODULE = os.path.join(root, "modules/winfiles/winfiles")
 failed = []; checks = 0
 def check(name, ok, got=None):

@@ -5,7 +5,7 @@ Each case types something awkward at the prompt (a huge paste, a paste of severa
 wide and combining characters, bytes that are not UTF-8, a storm of control keys, resizing while typing, a Tab storm, a
 Ctrl-R search that finds nothing) and then a command whose output shows the shell is still there.
 
-    python3 tests/interactive/odd_input.py ./zig-out/bin/dksh
+    python3 tests/interactive/odd_input.py ./zig-out/usr/bin/dksh
 """
 import fcntl, os, random, re, select, signal, struct, sys, tempfile, termios, time
 
@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ptylib import Session
 
-DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/usr/bin/dksh")
 HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-odd-"))
 ENV = {"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": HOME, "TERM": "xterm-256color", "LANG": "C.UTF-8",
        "XDG_STATE_HOME": HOME + "/state", "XDG_CONFIG_HOME": HOME + "/config", "NO_COLOR": "1"}

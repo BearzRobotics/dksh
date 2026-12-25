@@ -3,15 +3,15 @@
 # what happens to them when the helper is closed, stops or starts again (tests/ffi_safety/real.dksh).
 # With a stand-in that misbehaves: a helper of another protocol, a handshake that is not one, a helper
 # that goes away in the middle of a call. Every case must end, quickly, with a message.
-# Usage: ffi_safety.sh [path of dksh]. The real-helper part is skipped when there is no dksh-ffi (beside dksh or in zig-out/bin).
+# Usage: ffi_safety.sh [path of dksh]. The real-helper part is skipped when there is no dksh-ffi (beside dksh or in zig-out/usr/bin).
 cd "$(dirname "$0")/.." || exit 2
-dksh="${1:-zig-out/bin/dksh}"
+dksh="${1:-zig-out/usr/bin/dksh}"
 dksh="$(cd "$(dirname "$dksh")" && pwd)/$(basename "$dksh")"
 fail=0
 
 # in a build run dksh is in the cache, away from the helper that zig-out holds
 real=""
-for h in "$(dirname "$dksh")/dksh-ffi" "$PWD/zig-out/bin/dksh-ffi"; do [ -x "$h" ] && { real="$h"; break; }; done
+for h in "$(dirname "$dksh")/dksh-ffi" "$PWD/zig-out/usr/bin/dksh-ffi"; do [ -x "$h" ] && { real="$h"; break; }; done
 if [ -n "$real" ] && [ -e /lib/x86_64-linux-gnu/libc.so.6 -o -e /usr/lib/libc.so.6 -o -e /lib64/libc.so.6 -o -e /lib/libc.so.6 ]; then
 	out="$(DKSH_FFI="$real" timeout 60 "$dksh" tests/ffi_safety/real.dksh 2>&1)"
 	if [ "$out" == "$(cat tests/ffi_safety/real.out)" ]; then echo "ok   ffi: pointers, libraries, views, closing, crashing"

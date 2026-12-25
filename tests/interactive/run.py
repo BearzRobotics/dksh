@@ -16,7 +16,7 @@ from ptylib import Session
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # The tests say themselves when NO_COLOR is set; one the build runner (or a developer) exports must not leak in.
 os.environ.pop("NO_COLOR", None)
-DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/usr/bin/dksh")
 failures = []
 
 def check(name, cond, detail=""):

@@ -16,7 +16,7 @@ import sys
 import tempfile
 
 dksh = os.path.abspath(sys.argv[1])
-FFI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zig-out/bin/dksh-ffi")
+FFI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zig-out/usr/bin/dksh-ffi")
 listing = subprocess.run([dksh, "-c", "help --json"], capture_output=True, text=True, check=True)
 entries = [json.loads(line) for line in listing.stdout.splitlines()]
 failed = ran = 0

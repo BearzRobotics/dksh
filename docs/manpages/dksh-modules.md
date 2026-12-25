@@ -82,7 +82,7 @@ The other modules work the same way: import, call a function, get a list or a ma
 If it does not work:
 
 `error[E0021]: cannot find module "journal"`
-: The module files are not where dksh looks. Check that `share/dksh/lib/journal.dksh` exists under a directory of `XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`) or in `~/.local/share/dksh/lib`. For a build in the source tree, set `XDG_DATA_DIRS=$PWD/zig-out/share`.
+: The module files are not where dksh looks. Check that `share/dksh/lib/journal.dksh` exists under a directory of `XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`) or in `~/.local/share/dksh/lib`. For a build in the source tree, set `XDG_DATA_DIRS=$PWD/zig-out/usr/share`.
 
 `journal.read: no option "bogus"; there are n, unit, priority, match, boot, since, until, grep`
 : An option name is misspelled. The message lists the names that exist; an unknown option is always an error, never ignored.
@@ -113,7 +113,7 @@ prefix puts the files under that prefix's `share/dksh/lib` and its
 `etc/dksh/dkshrc.d` (see dksh-config(5)), and either adds `PREFIX/share` to
 `XDG_DATA_DIRS` or lets dksh be built for it. To try the modules of a source tree
 without installing them, run `zig build` and set
-`XDG_DATA_DIRS=$PWD/zig-out/share`; an absolute path (`import "/path/to/file"`)
+`XDG_DATA_DIRS=$PWD/zig-out/usr/share`; an absolute path (`import "/path/to/file"`)
 also works. Relative entries in either variable are ignored.
 
 To leave a module out, rename its drop-in to end in `.disabled`

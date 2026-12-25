@@ -6,7 +6,7 @@ import glob, os, random, subprocess, sys
 import xml.dom.minidom
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-dksh = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
+dksh = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "zig-out/usr/bin/dksh")
 iters = int(sys.argv[2]) if len(sys.argv) > 2 else 2000
 seed = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(1 << 30)
 rnd = random.Random(seed)

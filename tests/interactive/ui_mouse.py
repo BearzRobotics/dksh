@@ -4,7 +4,7 @@ terminal at the graphics and screen levels: the reports term.readKey decodes,
 garbled and cut-short ones, the mouse given back however a screen ends, the
 widgets and programs that use it, and the animation that moves by itself.
 
-    python3 tests/interactive/ui_mouse.py ./zig-out/bin/dksh
+    python3 tests/interactive/ui_mouse.py ./zig-out/usr/bin/dksh
 """
 import os, re, shutil, signal, subprocess, sys, tempfile, time
 
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vterm import Terminal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "zig-out/usr/bin/dksh")
 HOME = os.path.realpath(tempfile.mkdtemp(prefix="dksh-mouse-"))
 ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "TERM": "xterm-kitty", "LANG": "C.UTF-8",
        "XDG_STATE_HOME": HOME + "/state", "DKSH_SYSCONFDIR": HOME + "/no-system-config",

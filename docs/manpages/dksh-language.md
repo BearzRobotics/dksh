@@ -2940,7 +2940,7 @@ print("${d.name}\n")                                    # sda
 - When nothing is found the error (E0021, `help E0021`) lists the directories it
   looked in. To try a source tree's modules without installing them, set
   `XDG_DATA_DIRS` to the `share` directory of its build (`zig build` leaves it in
-  `zig-out/share`).
+  `zig-out/usr/share`).
 
 ## Shipped modules, and help for your own
 

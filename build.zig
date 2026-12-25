@@ -58,18 +58,18 @@ pub fn build(b: *std.Build) void {
     mod.addOptions("build_options", options);
 
     const exe = b.addExecutable(.{ .name = "dksh", .root_module = mod });
-    b.installArtifact(exe);
-    // The system configuration goes to PREFIX/etc/dksh (zig-out/etc/dksh): the
+    b.getInstallStep().dependOn(&b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = .{ .custom = "usr/bin" } } }).step);
+    // zig-out is laid out like a root file system: usr/{bin,lib,share} and etc/. The configuration goes to etc/dksh: the
     // defaults. A distribution copies that etc/ tree to /etc and adds
     // /usr/bin/dksh to /etc/shells. The manual pages follow.
     b.installFile("data/profile.dksh", "etc/dksh/profile.dksh");
     b.installFile("data/dkshrc.dksh", "etc/dksh/dkshrc.dksh");
     b.installFile("data/dkshrc.d/README", "etc/dksh/dkshrc.d/README");
     b.installFile("data/dkshrc.d/example.dksh.disabled", "etc/dksh/dkshrc.d/example.dksh.disabled");
-    // The drop-in directories of the profile: the packages' (PREFIX/lib/profile.d, /usr/lib/profile.d under
+    // The drop-in directories of the profile: the packages' (usr/lib/profile.d under
     // /usr) and this machine's (etc/profile.d). A README and two disabled examples each, so that the
     // directories exist and say what goes in them.
-    for ([_][]const u8{ "lib/profile.d", "etc/profile.d" }) |dir| {
+    for ([_][]const u8{ "usr/lib/profile.d", "etc/profile.d" }) |dir| {
         for ([_][]const u8{ "README", "example.dksh.disabled", "example.sh.disabled" }) |name| {
             b.installFile(b.fmt("data/profile.d/{s}", .{name}), b.fmt("{s}/{s}", .{ dir, name }));
         }
@@ -77,29 +77,29 @@ pub fn build(b: *std.Build) void {
     // What useradd copies into a new account's home.
     b.installFile("data/skel/profile.dksh", "etc/skel/.config/dksh/profile.dksh");
     b.installFile("data/skel/dkshrc.dksh", "etc/skel/.config/dksh/dkshrc.dksh");
-    b.installFile("docs/man/dksh.1", "share/man/man1/dksh.1");
+    b.installFile("docs/man/dksh.1", "usr/share/man/man1/dksh.1");
     // The same pages in Markdown, named NAME.SECTION.md (what dkman reads).
     const md_pages = [_][3][]const u8{
-        .{ "docs/manpages/dksh.md", "share/man/man1", "dksh.1.md" },
-        .{ "docs/manpages/jctl.md", "share/man/man1", "jctl.1.md" },
-        .{ "docs/manpages/dksh-language.md", "share/man/man7", "dksh-language.7.md" },
-        .{ "docs/manpages/dksh-scripting.md", "share/man/man7", "dksh-scripting.7.md" },
-        .{ "docs/manpages/dksh-config.md", "share/man/man5", "dksh-config.5.md" },
-        .{ "docs/manpages/dksh-terminal.md", "share/man/man7", "dksh-terminal.7.md" },
-        .{ "docs/manpages/dksh-descriptions.md", "share/man/man5", "dksh-descriptions.5.md" },
-        .{ "docs/manpages/dksh-modules.md", "share/man/man7", "dksh-modules.7.md" },
+        .{ "docs/manpages/dksh.md", "usr/share/man/man1", "dksh.1.md" },
+        .{ "docs/manpages/jctl.md", "usr/share/man/man1", "jctl.1.md" },
+        .{ "docs/manpages/dksh-language.md", "usr/share/man/man7", "dksh-language.7.md" },
+        .{ "docs/manpages/dksh-scripting.md", "usr/share/man/man7", "dksh-scripting.7.md" },
+        .{ "docs/manpages/dksh-config.md", "usr/share/man/man5", "dksh-config.5.md" },
+        .{ "docs/manpages/dksh-terminal.md", "usr/share/man/man7", "dksh-terminal.7.md" },
+        .{ "docs/manpages/dksh-descriptions.md", "usr/share/man/man5", "dksh-descriptions.5.md" },
+        .{ "docs/manpages/dksh-modules.md", "usr/share/man/man7", "dksh-modules.7.md" },
     };
     // And in roff, for man(1): made from the Markdown by tools/mkroff.dksh and
     // kept in docs/man. A system whose man program reads the Markdown pages
     // (dkman) does not need these.
     const roff_pages = [_][2][]const u8{
-        .{ "jctl.1", "share/man/man1" },
-        .{ "dksh-language.7", "share/man/man7" },
-        .{ "dksh-scripting.7", "share/man/man7" },
-        .{ "dksh-terminal.7", "share/man/man7" },
-        .{ "dksh-config.5", "share/man/man5" },
-        .{ "dksh-descriptions.5", "share/man/man5" },
-        .{ "dksh-modules.7", "share/man/man7" },
+        .{ "jctl.1", "usr/share/man/man1" },
+        .{ "dksh-language.7", "usr/share/man/man7" },
+        .{ "dksh-scripting.7", "usr/share/man/man7" },
+        .{ "dksh-terminal.7", "usr/share/man/man7" },
+        .{ "dksh-config.5", "usr/share/man/man5" },
+        .{ "dksh-descriptions.5", "usr/share/man/man5" },
+        .{ "dksh-modules.7", "usr/share/man/man7" },
     };
     for (roff_pages) |pg| {
         b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(b.fmt("docs/man/{s}", .{pg[0]})), .{ .custom = pg[1] }, pg[0]).step);
@@ -122,21 +122,21 @@ pub fn build(b: *std.Build) void {
         .{ "CHANGELOG.md", "CHANGELOG.md" },
     };
     for (guides) |g| {
-        b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(g[0]), .{ .custom = "share/doc/dksh" }, g[1]).step);
+        b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(g[0]), .{ .custom = "usr/share/doc/dksh" }, g[1]).step);
     }
     // Vim and Neovim: the runtime files go where distributions put system-wide ones.
     for ([_][]const u8{ "syntax", "ftdetect", "ftplugin", "indent" }) |dir| {
-        b.installFile(b.fmt("editors/vim/{s}/dksh.vim", .{dir}), b.fmt("share/vim/vimfiles/{s}/dksh.vim", .{dir}));
+        b.installFile(b.fmt("editors/vim/{s}/dksh.vim", .{dir}), b.fmt("usr/share/vim/vimfiles/{s}/dksh.vim", .{dir}));
     }
     // The Pygments lexer, for documentation tools that colour code (pygmentize -l dksh_lexer.py:DkshLexer -x).
-    b.installFile("editors/pygments/dksh_lexer.py", "share/dksh/syntax/dksh_lexer.py");
+    b.installFile("editors/pygments/dksh_lexer.py", "usr/share/dksh/syntax/dksh_lexer.py");
     // The MCP server, so that a release has the one that goes with its dksh (its test stays in the tree).
-    b.installFile("tools/mcp/server.dksh", "share/dksh/tools/mcp/server.dksh");
-    b.installFile("tools/mcp/README.md", "share/dksh/tools/mcp/README.md");
-    b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/tetris" });
-    b.installDirectory(.{ .source_dir = b.path("examples/doom"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/doom" });
-    b.installDirectory(.{ .source_dir = b.path("examples/pacman"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/pacman" });
-    b.installDirectory(.{ .source_dir = b.path("examples/ui-mouse"), .install_dir = .prefix, .install_subdir = "share/dksh/examples/ui-mouse" });
+    b.installFile("tools/mcp/server.dksh", "usr/share/dksh/tools/mcp/server.dksh");
+    b.installFile("tools/mcp/README.md", "usr/share/dksh/tools/mcp/README.md");
+    b.installDirectory(.{ .source_dir = b.path("examples/tetris"), .install_dir = .prefix, .install_subdir = "usr/share/dksh/examples/tetris" });
+    b.installDirectory(.{ .source_dir = b.path("examples/doom"), .install_dir = .prefix, .install_subdir = "usr/share/dksh/examples/doom" });
+    b.installDirectory(.{ .source_dir = b.path("examples/pacman"), .install_dir = .prefix, .install_subdir = "usr/share/dksh/examples/pacman" });
+    b.installDirectory(.{ .source_dir = b.path("examples/ui-mouse"), .install_dir = .prefix, .install_subdir = "usr/share/dksh/examples/ui-mouse" });
 
     // dksh-ffi: the helper that calls C libraries (docs/ffi.md says why it is a
     // separate program). It is linked to the C library and libffi, so it is built
@@ -145,20 +145,20 @@ pub fn build(b: *std.Build) void {
     const want_ffi = b.option(bool, "ffi", "Build the dksh-ffi helper (needs libffi, built from source)") orelse true;
     // Shipped modules (modules/NAME): written in dksh, installed where `import` looks (share/dksh/lib),
     // switched on for every shell by a drop-in in etc/dksh/dkshrc.d. The journal needs ffi, and systemd is Linux's.
-    b.installFile("modules/evtx/evtx.dksh", "share/dksh/lib/evtx.dksh");
-    b.installFile("modules/winfiles/winfiles.dksh", "share/dksh/lib/winfiles.dksh");
+    b.installFile("modules/evtx/evtx.dksh", "usr/share/dksh/lib/evtx.dksh");
+    b.installFile("modules/winfiles/winfiles.dksh", "usr/share/dksh/lib/winfiles.dksh");
     b.installFile("data/dkshrc.d/55-winfiles.dksh", "etc/dksh/dkshrc.d/55-winfiles.dksh");
     b.installFile("data/dkshrc.d/50-evtx.dksh", "etc/dksh/dkshrc.d/50-evtx.dksh");
-    b.installFile("modules/registry/registry.dksh", "share/dksh/lib/registry.dksh");
+    b.installFile("modules/registry/registry.dksh", "usr/share/dksh/lib/registry.dksh");
     b.installFile("data/dkshrc.d/45-registry.dksh", "etc/dksh/dkshrc.d/45-registry.dksh");
-    b.installFile("modules/migrate/migrate.dksh", "share/dksh/lib/migrate.dksh");
+    b.installFile("modules/migrate/migrate.dksh", "usr/share/dksh/lib/migrate.dksh");
     b.installFile("data/dkshrc.d/60-migrate.dksh", "etc/dksh/dkshrc.d/60-migrate.dksh");
-    b.installFile("modules/disk/disk.dksh", "share/dksh/lib/disk.dksh");
+    b.installFile("modules/disk/disk.dksh", "usr/share/dksh/lib/disk.dksh");
     b.installFile("data/dkshrc.d/40-disk.dksh", "etc/dksh/dkshrc.d/40-disk.dksh");
     if (want_ffi and target.result.os.tag == .linux) {
-        b.installFile("modules/journal/journal.dksh", "share/dksh/lib/journal.dksh");
+        b.installFile("modules/journal/journal.dksh", "usr/share/dksh/lib/journal.dksh");
         b.installFile("data/dkshrc.d/30-journal.dksh", "etc/dksh/dkshrc.d/30-journal.dksh");
-        b.installFile("modules/journal/jctl.dksh", "share/dksh/lib/jctl.dksh");
+        b.installFile("modules/journal/jctl.dksh", "usr/share/dksh/lib/jctl.dksh");
     }
     if (want_ffi) {
         // dksh's own target has no C ABI; a build for this machine uses the
@@ -181,7 +181,7 @@ pub fn build(b: *std.Build) void {
             hmod.addOptions("build_options", options);
             hmod.linkLibrary(ffi_lib);
             const helper = b.addExecutable(.{ .name = "dksh-ffi", .root_module = hmod, .linkage = .dynamic });
-            b.installArtifact(helper);
+            b.getInstallStep().dependOn(&b.addInstallArtifact(helper, .{ .dest_dir = .{ .override = .{ .custom = "usr/bin" } } }).step);
         }
     }
 

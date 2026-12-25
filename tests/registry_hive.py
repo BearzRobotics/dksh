@@ -8,7 +8,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(here, "registry"))
 import hivebuilder as hb
 root = os.path.dirname(here)
-DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/bin/dksh")
+DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(root, "zig-out/usr/bin/dksh")
 MODULE = os.path.join(root, "modules/registry/registry")
 failed = []; checks = 0
 def check(name, ok, got=None):

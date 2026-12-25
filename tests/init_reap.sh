@@ -1,7 +1,7 @@
 #!/bin/bash
 # dksh as process 1 (in a PID namespace) collects orphans (grep finds no Z, status 1) and still hands its own
 # children's statuses to wait. Skipped where unprivileged namespaces are refused.
-dksh="$(readlink -f "${1:-zig-out/bin/dksh}")"
+dksh="$(readlink -f "${1:-zig-out/usr/bin/dksh}")"
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 cat >"$dir/t.dksh" <<'SCRIPT'

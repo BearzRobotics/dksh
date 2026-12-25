@@ -100,9 +100,9 @@ with tempfile.TemporaryDirectory() as tmp:
     open(hdr, "wb").write(b"IWAD\x02\x09\x00\x00")
     r = run([script("Binary file header"), hdr])
     check("Binary file header reads a file", r.returncode == 0 and r.stdout == "IWAD 2306\n", r.stdout + r.stderr)
-    if sys.platform == "linux" and os.path.exists(os.path.join(root, "zig-out", "bin", "dksh-ffi")):  # the template loads libm.so.6
+    if sys.platform == "linux" and os.path.exists(os.path.join(root, "zig-out", "usr", "bin", "dksh-ffi")):  # the template loads libm.so.6
         r = subprocess.run([dksh, script("C library")], capture_output=True, text=True, timeout=30,
-                           env=dict(os.environ, DKSH_FFI=os.path.join(root, "zig-out", "bin", "dksh-ffi")))
+                           env=dict(os.environ, DKSH_FFI=os.path.join(root, "zig-out", "usr", "bin", "dksh-ffi")))
         check("C library calls pow", r.returncode == 0 and r.stdout == "1024.0\n", r.stdout + r.stderr)
 
     r = run([script("Class")])

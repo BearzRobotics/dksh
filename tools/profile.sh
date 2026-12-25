@@ -26,7 +26,7 @@ mkdir -p "$OUT"
 
 build() {
 	zig build -Doptimize=ReleaseFast --prefix zig-out-profile >/dev/null
-	DKSH=$PWD/zig-out-profile/bin/dksh
+	DKSH=$PWD/zig-out-profile/usr/bin/dksh
 }
 
 profile() { # script [offcpu]
