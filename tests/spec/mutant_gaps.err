@@ -1,0 +1,4 @@
+hash: missing argument
+hash: usage: hash [-r | -d NAME... | NAME...]
+hash: `help hash` lists the options
+hash: nosuchname: not remembered

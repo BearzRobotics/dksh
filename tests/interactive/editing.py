@@ -85,6 +85,18 @@ out = run(s, "\x15ls pro\t\t", 1.2)
 check("ls still offers both", "prog.sh" in out and "projdir/" in out, out)
 s.close()
 
+# ---------------------------------------------------------------- keys at the ends of the line change nothing and do not crash
+s, _ = session(["echo aaa", "echo bbb ccc"])
+keys = ("\x1b[3~" + "\x04" + "\x06" + "\x1b[C" + "\x1bf" + "\x1bd" + "\x0b" + "\x14" + "\x19"  # Delete, Ctrl-D, Ctrl-F, Right, Alt-F, Alt-D, Ctrl-K, Ctrl-T, Ctrl-Y
+        + "\x01" + "\x1b[D" + "\x02" + "\x1bb" + "\x7f" + "\x08" + "\x17" + "\x15")                          # Ctrl-A, Left, Ctrl-B, Alt-B, Backspace, Ctrl-H, Ctrl-W, Ctrl-U at the start
+out = run(s, "echo edge" + keys + "\x01\x0b" + "echo fine\r")  # then the line is cleared and a new one typed
+check("keys at either end of the line do nothing, and the shell goes on", "\nfine\n" in out, out)
+out = run(s, "echo " + "\x1b." * 12 + "\r")
+check("Alt-. past the start of the history stops there", "\n" in out and "PS>" in out, out)
+out = run(s, "echo x\r")
+check("and the shell is still there", "\nx\n" in out, out)
+s.close()
+
 # ---------------------------------------------------------------- Ctrl-X Ctrl-E
 s, home = session(extra=None)
 s.close()

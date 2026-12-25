@@ -1,0 +1,41 @@
+[1, -1, 0, 0, 0, 1, -1] 
+cannot convert 
+error:  cannot convert inf to int 
+error:  cannot convert -inf to int 
+error:  cannot convert 9300000000000000000 to int 
+error:  cannot convert -9300000000000000000 to int 
+9200000000000000000 
+-9200000000000000000 
+arith  2 
+and  8 
+or  13 
+xor  14 
+shl  112 
+shr  28 
+== is not an assignment:  true 
+1.5   float 
+100000.0   float 
+100000.0   float 
+0.5   float 
+1.0   float 
+01.5   string 
++1.5   string 
+1.2.3   string 
+abc   string 
+0.25   float 
+12   int 
+-3.5   float 
+007   string 
+a� 
+a�� 
+aé 
+� 
+éA 
+[9223372036854776000.0, 1.0] 
+[-9223372036854776000.0, -9223372036854775808, 2.5] 
+{count: 3, sum: 6, min: 1, max: 3, avg: 2.0} 
+{count: 2, sum: 10, min: 4, max: 6, avg: 5.0} 
+{count: 2, sum: 20, min: 8, max: 12, avg: 10.0} 
+[AJ|\xg|é|😀|A|\x]
+hash -d:  command failed with status 2: hash -d 
+hash -d NAME:  1 

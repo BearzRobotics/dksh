@@ -1,0 +1,65 @@
+# Each block below was missed by every test when a deliberate bug was put in the line it covers (a mutation run
+# on the comparison operators and constants of the core modules, December 2026).
+fn say(f) { try { print(f(), "\n") } catch (e) { print("error: ", e.message, "\n") } }
+
+# math.sign: zero is zero, not -1 (the survivor changed `x < 0` to `x <= 0`)
+say(() => [math.sign(5), math.sign(-5), math.sign(0), math.sign(0.0), math.sign(-0.0), math.sign(0.5), math.sign(-0.5)])
+
+# int() of a float: NaN, infinity and a float beyond int64 are errors, and the largest float below the limit is not
+try { int(0.0 / 0.0) } catch (e) { print(text.slice(e.message, 0, 14), "\n") }
+say(() => int(1.0 / 0.0))
+say(() => int(-1.0 / 0.0))
+say(() => int(9.3e18))
+say(() => int(-9.3e18))
+say(() => int(9.2e18))
+say(() => int(-9.2e18))
+
+# the compound assignments, each on its own (a mutation made `|=` match too much)
+var n = 10
+n += 5
+n -= 3
+n *= 2
+n /= 4
+n %= 4
+print("arith ", n, "\n")
+var b = 12
+b &= 10
+print("and ", b, "\n")
+b |= 5
+print("or ", b, "\n")
+b ^= 3
+print("xor ", b, "\n")
+b <<= 3
+print("shl ", b, "\n")
+b >>= 2
+print("shr ", b, "\n")
+var same = 3
+same = same == 3
+print("== is not an assignment: ", same, "\n")
+
+# table.parse with types: a number with a point or an exponent is a float, other text stays text
+var rows = table.parse("n\n1.5\n1e5\n1E5\n.5\n1.\n01.5\n+1.5\n1.2.3\nabc\n0.25\n12\n-3.5\n007\n", {types: true})
+for (r in rows) { print(r.n, " ", type(r.n), "\n") }
+
+# text.decode: a multibyte sequence cut off at the end is one replacement character, a whole one is the character
+say(() => text.decode(bytes.fromInts([0x61, 0xc3]), "utf-8"))
+say(() => text.decode(bytes.fromInts([0x61, 0xe2, 0x82]), "utf-8"))
+say(() => text.decode(bytes.fromInts([0x61, 0xc3, 0xa9]), "utf-8"))
+say(() => text.decode(bytes.fromInts([0xc3]), "utf-8"))
+say(() => text.decode(bytes.fromInts([0xe9, 0x41]), "latin1"))
+
+# uniq: a float that is a whole number at the edge of int64 does not break it (a mutation made it convert 2^63)
+say(() => [9223372036854775808.0, 9223372036854775808.0, 1.0, 1] |> uniq() |> list.collect())
+say(() => [-9223372036854775808.0, -9223372036854775808, 2.5, 2.5] |> uniq() |> list.collect())
+
+# measure: no argument, a function, a field
+say(() => [1, 2, 3] |> measure())
+say(() => [{n: 4}, {n: 6}] |> measure(.n))
+say(() => [{n: 4}, {n: 6}] |> measure(x => x.n * 2))
+
+# echo -e: \x takes one or two hex digits, \u four, \U eight, \0 up to three octal digits; a bad one stays as written
+echo -e '[\x41\x4a|\xg|\u00e9|\U0001F600|\0101|\x]'
+
+# hash -d needs a name
+try { hash -d } catch (e) { print("hash -d: ", e.message, "\n") }
+print("hash -d NAME: ", status(hash -d nosuchname), "\n")

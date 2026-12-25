@@ -917,7 +917,17 @@ fn runForked(ip: *Interp, stages: []const Stage, span: Span, handled: bool) Erro
     if (ip.interactive) {
         // Foreground job owns the terminal while it runs.
         const r = jobs.waitForeground(ip, pids, pgid, stages[0].span.join(stages[stages.len - 1].span), codes);
-        return .{ .status = r, .span = fail_span, .stage = stages[stages.len - 1] };
+        // The report names the stage that failed (the last one that did), as the branch below does.
+        var failed = stages.len - 1;
+        var k = stages.len;
+        while (k > 0) {
+            k -= 1;
+            if (codes[k] != 0 and !(codes[k] == 141 and k + 1 < stages.len)) {
+                failed = k;
+                break;
+            }
+        }
+        return .{ .status = r, .span = stages[failed].span, .stage = stages[failed] };
     }
     var fail_stage = stages[stages.len - 1];
     for (pids, 0..) |pid, i| {
