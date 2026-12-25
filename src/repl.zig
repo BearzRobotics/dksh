@@ -400,7 +400,28 @@ fn editInEditor(ip: *Interp, text: []const u8) void {
         sys.write(2, "dksh: Ctrl-X Ctrl-E: set VISUAL or EDITOR to the editor to use\n");
         return;
     };
-    const path = mem.print("{s}/dksh-edit-{d}.dksh", .{ std.mem.trimEnd(u8, tempDir(ip), "/"), sys.getpid() });
+    // A directory of its own, made here with a name nobody can guess and mode 0700: a file with a name known
+    // in advance in a shared /tmp could be a link planted to have this line written over another file.
+    var dir: []const u8 = "";
+    var tries: usize = 0;
+    while (tries < 20) : (tries += 1) {
+        var random: [6]u8 = undefined;
+        if (std.os.linux.errno(std.os.linux.getrandom(&random, random.len, 0)) != .SUCCESS) break;
+        const hex = std.fmt.bytesToHex(random, .lower);
+        const cand = mem.print("{s}/dksh-edit-{s}", .{ std.mem.trimEnd(u8, tempDir(ip), "/"), &hex });
+        sys.mkdir(mem.gpa, cand, 0o700) catch {
+            if (sys.last_errno == .EXIST) continue;
+            break;
+        };
+        dir = cand;
+        break;
+    }
+    if (dir.len == 0) {
+        sys.write(2, "dksh: Ctrl-X Ctrl-E: cannot make a private directory in the temporary directory\n");
+        return;
+    }
+    const path = mem.print("{s}/line.dksh", .{dir});
+    defer sys.removeDir(mem.gpa, dir);
     sys.writeFile(mem.gpa, path, text, false) catch {
         sys.write(2, mem.print("dksh: Ctrl-X Ctrl-E: cannot write {s}\n", .{path}));
         return;

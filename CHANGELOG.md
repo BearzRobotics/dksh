@@ -13,6 +13,7 @@
   - **Breaking:** `int("_1")`, `int("1_")` and `int("1__0")` are errors (they gave 1, 1 and 10); an underscore stands between two digits, as in `int("1_000")`.
   - **Breaking:** a function declared twice in one scope is an error, as a `var` is. The second used to replace the first without a word. A file that does this fails to parse and names the line; `examples/tetris/tetris.dksh` did it, and is fixed.
   - **Breaking, in a corner:** `==` between an int and a float is exact. `9007199254740993 == 9007199254740992.0` was true (the int was turned into a double); it is false now, as in Python and JavaScript. `1 == 1.0` is still true.
+  - Security: Ctrl-X Ctrl-E wrote the line to `/tmp/dksh-edit-PID.dksh`, a name another user could guess and make a link to a file of yours, which the line would then overwrite. It now makes a directory of its own (random name, mode 0700) and removes it after. `dksh fmt FILE` writes the file by way of a temporary one and a rename, as `.save` does; a full disk or a kill no longer leaves the source cut short.
   - `text.split(s, null, limit)`: null for the separator is the default (white space), so a limit can be given with it.
   - `yaml.parse` of several documents says `yaml.parse: invalid YAML: ...` and names what dksh cannot hold (a merge key, a tag).
   - `!!`, `!$` and `time cmd` get a `help:` line (`Up`, `Alt-.`, `time.measure(fn)`); the hint for `bind` no longer points at a `help keys` that is not about the editor.

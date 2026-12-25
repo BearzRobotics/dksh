@@ -623,6 +623,13 @@ pub fn unlinkFile(gpa: std.mem.Allocator, path: []const u8) void {
     _ = linux.unlink(z.ptr);
 }
 
+/// Remove the empty directory `path`; nothing when it is not there.
+pub fn removeDir(gpa: std.mem.Allocator, path: []const u8) void {
+    const z = dupeZ(gpa, path) catch return;
+    defer gpa.free(z);
+    _ = linux.rmdir(z.ptr);
+}
+
 /// Who owns the directory `path` and with what permission bits, a link not followed; null when it is not a directory.
 pub fn dirOwner(gpa: std.mem.Allocator, path: []const u8) ?struct { uid: u32, mode: u32 } {
     const z = dupeZ(gpa, path) catch return null;

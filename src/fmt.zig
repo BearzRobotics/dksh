@@ -964,7 +964,7 @@ pub fn run(args: []const []const u8) u8 {
         } else if (diff) {
             sys.write(1, unifiedDiff(path, text, result));
         } else {
-            sys.writeFile(mem.gpa, path, result, false) catch {
+            sys.writeAtomic(mem.gpa, path, result) catch {
                 sys.write(2, mem.print("dksh fmt: {s}: cannot write: {s}\n", .{ path, sys.errnoText() }));
                 status = 2;
             };
