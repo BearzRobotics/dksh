@@ -224,10 +224,25 @@ pub var partial_line = false;
 /// sends SIGKILL to a child whose parent ends. Elsewhere there is no such call, and the adapter ends them itself.
 pub var die_with_parent = false;
 
+/// A script (not the interactive shell) asks its children to end with it: `kill $pid` of a script, or a `timeout`
+/// that stops it, would leave a running pipeline behind. SIGTERM, so that a program can tidy up. A background job
+/// (`cmd &`) is meant to go on, and `keepAfterParent` takes it off in the job's own process.
+pub var term_with_parent = false;
+
 fn dieWithParent() void {
     if (comptime builtin.os.tag != .linux) return;
-    if (!die_with_parent) return;
-    _ = linux.prctl(@intFromEnum(linux.PR.SET_PDEATHSIG), 9, 0, 0, 0);
+    if (die_with_parent) {
+        _ = linux.prctl(@intFromEnum(linux.PR.SET_PDEATHSIG), 9, 0, 0, 0);
+    } else if (term_with_parent) {
+        _ = linux.prctl(@intFromEnum(linux.PR.SET_PDEATHSIG), 15, 0, 0, 0);
+    }
+}
+
+/// In a background job: it is not stopped when the shell that started it ends.
+pub fn keepAfterParent() void {
+    if (comptime builtin.os.tag != .linux) return;
+    if (die_with_parent) return;
+    _ = linux.prctl(@intFromEnum(linux.PR.SET_PDEATHSIG), 0, 0, 0, 0);
 }
 
 pub fn fork() Error!pid_t {

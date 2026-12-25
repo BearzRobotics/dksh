@@ -1225,6 +1225,7 @@ fn commandText(span: Span) []const u8 {
 fn runBackground(ip: *Interp, cl: *const ast.CommandList, env: *Env) Error!u8 {
     const pid = sys.fork() catch return ip.raise(cl.span, "cannot fork: {s}", .{sys.errnoText()});
     if (pid == 0) {
+        sys.keepAfterParent();
         ip.in_child = true;
         jobs.childSetup(0, ip.interactive, false);
         if (!ip.interactive) jobs.ignoreInterrupts();

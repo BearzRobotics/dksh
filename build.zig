@@ -265,6 +265,10 @@ pub fn build(b: *std.Build) void {
     const shell_tests = b.addSystemCommand(&.{"tests/shell_semantics.py"});
     shell_tests.addArtifactArg(exe);
     shell_tests.has_side_effects = true;
+    // A script stopped by SIGTERM takes its running programs with it; a background job it started goes on.
+    const signals_script = b.addSystemCommand(&.{"tests/signals_script.py"});
+    signals_script.addArtifactArg(exe);
+    signals_script.has_side_effects = true;
     // Running under the debugger changes nothing a script does.
     const debug_diff = b.addSystemCommand(&.{"tests/debug_differential.py"});
     debug_diff.addArtifactArg(exe);
@@ -382,6 +386,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&fuzz_servers.step);
     spec_step.dependOn(&fuzz_text_time.step);
     spec_step.dependOn(&stage_stream.step);
+    spec_step.dependOn(&signals_script.step);
     spec_step.dependOn(&manpage_tests.step);
     // Before a release, and on every push: the generated manual pages are current, and the examples in the
     // documents and in `help` print what they say. It checks and never writes, so that a package holds

@@ -118,6 +118,7 @@ fn fillStandardStreams() void {
 }
 
 pub fn main(init: std.process.Init.Minimal) u8 {
+    sys.term_with_parent = true; // a script's programs end with it; the interactive shell turns this off
     @import("jobs.zig").noteInherited();
     @import("gc.zig").init(@frameAddress());
     @import("coro.zig").setMainFloor(@frameAddress());

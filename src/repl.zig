@@ -302,6 +302,7 @@ pub fn run(ip: *Interp, login: bool, force: bool) u8 {
         const text = sys.readAll(mem.gpa, 0) catch return 1;
         return ip.runSource("<stdin>", text, ip.globals);
     }
+    sys.term_with_parent = false; // the interactive shell leaves its children to the terminal and to `hup`
     ip.interactive = true;
     ip.errexit = false;
     jobs.initInteractive();
