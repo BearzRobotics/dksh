@@ -121,6 +121,7 @@ try:
     spec = os.path.join(tmp, "tests", "spec")
     shutil.copytree(os.path.join(ROOT, "tests/spec"), spec)
     shutil.copytree(os.path.join(ROOT, "modules"), os.path.join(tmp, "modules"))
+    os.makedirs(os.path.join(tmp, "src")); shutil.copy(os.path.join(ROOT, "src/services.dksh"), os.path.join(tmp, "src/services.dksh"))  # tests/spec/services_dinit.dksh sources it
     todo = [f for f in sorted(glob.glob(spec + "/*.dksh"))]
     # in place, many files in one run; the ones that are wrong on purpose exit 2 and stay
     r = subprocess.run([DKSH, "fmt", *todo], capture_output=True, text=True, timeout=300)

@@ -256,7 +256,7 @@ def fail(what, text, r):
 for bad, code, names, good in CASES:
     # FreeBSD has /usr/bin/cd, type, read, alias and so on: there the line runs that program and there is nothing to hint.
     first = bad.split()[0]
-    if code in ("E0109", "E0119") and first in ("type", "read", "while", "alias") and shutil.which("read"):
+    if code in ("E0109", "E0119") and (first in ("type", "read", "while", "alias") and shutil.which("read") or first == "time" and shutil.which("time")):
         print(f"skip {bad.splitlines()[0]}: this system has a program of that name")
         continue
     r = run(bad)

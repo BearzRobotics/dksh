@@ -150,7 +150,7 @@ file.write("e.ziggy", ".a = 1,\\n.b = ,\\n")
 try { ziggy.load("e.ziggy") } catch (e) { print("${e.message}\\n") }
 try { ziggy.load("missing.ziggy") } catch (e) { print("${type(e)}\\n") }
 """, cwd=d)
-    check("save and load", r.returncode == 0 and r.stdout == '.name = "dksh",\n.ports = [80, 443],\n\ntrue\n[1, 2]\n\ninvalid Ziggy in e.ziggy at line 2, column 6: a value is missing before this\nFileError\n', (r.returncode, r.stdout, r.stderr[:300]))
+    check("save and load", r.returncode == 0 and r.stdout == '.name = "dksh",\n.ports = [80, 443],\n\ntrue\n[1, 2]\n\nziggy.load: invalid Ziggy in e.ziggy at line 2, column 6: a value is missing before this\nFileError\n', (r.returncode, r.stdout, r.stderr[:300]))
 r = run("""
 print("${".a = 1,\\n.b = [2, 3],\\n" |> from("ziggy") |> get(.b)}\\n")
 print("${{a: 1, b: "x"} |> to("ziggy", {structs: true})}\\n")
@@ -247,7 +247,7 @@ for (t in texts) {
         var text = ziggy.stringify(v)
         if (ziggy.stringify(ziggy.parse(text)) != text) { print("unstable ${json.stringify(t)}\\n") }
     } catch (e) {
-        if (!text.startsWith(e.message, "invalid Ziggy")) { print("odd error: ${e.message}\\n") }
+        if (!text.startsWith(e.message, "ziggy.parse: invalid Ziggy")) { print("odd error: ${e.message}\\n") }
         refused += 1
     }
 }

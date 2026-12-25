@@ -5,6 +5,8 @@ import os, signal, subprocess, sys, tempfile, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DKSH = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(ROOT, "zig-out/bin/dksh")
 failures = 0
+if sys.platform != "linux":
+    print("signals_script: skipped (a script's programs end with it through PR_SET_PDEATHSIG, a Linux call; docs/PORTING.md)"); sys.exit(0)
 def alive(tag):
     out = subprocess.run(["pgrep", "-f", tag], capture_output=True, text=True).stdout.split()
     return len(out)
