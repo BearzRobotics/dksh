@@ -320,8 +320,8 @@ File \fBask.dksh\fR:
 .PP
 .RS 4
 .nf
-var name = input("Name? ")
-var age = int(input("Age? "))
+var name = input("Name?\& ")
+var age = int(input("Age?\& "))
 print("hello $name, next year you will be ${age + 1}\en")
 .fi
 .RE
@@ -338,7 +338,7 @@ Output:
 .PP
 .RS 4
 .nf
-Name? Age? hello Sam, next year you will be 31
+Name?\& Age?\& hello Sam, next year you will be 31
 .fi
 .RE
 .PP
@@ -353,7 +353,7 @@ File \fBdefault.dksh\fR:
 .PP
 .RS 4
 .nf
-var name = input("Name? ") orelse "nobody"
+var name = input("Name?\& ") orelse "nobody"
 print("hello $name\en")
 .fi
 .RE
@@ -370,7 +370,7 @@ Output:
 .PP
 .RS 4
 .nf
-Name? hello nobody
+Name?\& hello nobody
 .fi
 .RE
 .PP
@@ -393,7 +393,7 @@ if (secret == null) {
 .SS "Make a menu that works everywhere"
 .PP
 These functions ask the person questions and show them progress. The names that
-start with \fBui.\fR belong to the user interface group.
+start with \fBui.\&\fR belong to the user interface group.
 .PP
 \fBui.menu\fR, \fBui.confirm\fR, \fBui.input\fR, \fBui.progress\fR and \fBui.view\fR work at every
 terminal level: a full\-screen list on a terminal, and plain lines (a numbered
@@ -441,7 +441,7 @@ fn draw(full) {
 
 fn mouse(event) {
 	if (event.action == "press" && event.button == "left" && ui.hit(button, event.x, event.y)) {
-		count += clicks.feed(event) == 2 ? 10 : 1      # a double click counts ten
+		count += clicks.feed(event) == 2 ?\& 10 : 1      # a double click counts ten
 	}
 }
 
@@ -717,11 +717,23 @@ refused: file.remove: cannot remove site: Directory not empty
 .fi
 .RE
 .PP
-\fBfile.list\fR gives sorted names (hidden ones too), never \fB.\fR or \fB..\fR.
+\fBfile.list\fR gives sorted names (hidden ones too), never \fB.\&\fR or \fB..\&\fR.
+\fBfile.walk(dir)\fR gives every path below a directory, at any depth, in order, a
+folder before what it holds. \fBfile.walk("site", {type: "file", depth: 2})\fR keeps
+the files of the top two levels, and \fBhidden: false\fR leaves out names that start
+with a dot. It never follows a link, and it only lists: nothing is changed.
 \fBfile.copy\fR and \fBfile.move\fR replace a file already at the new name, so check
-with \fBexists\fR first when that would hurt. Nothing here ever walks into a
-directory: that is what stops a typo from deleting a tree. \fBfile.copy\fR will not
+with \fBexists\fR first when that would hurt. Nothing here that changes
+files ever goes into a directory (\fBfile.walk\fR only lists): that is what stops a
+typo from deleting a tree. \fBfile.copy\fR will not
 write through a link that points at nothing.
+.PP
+\fBfile.chmod("run.sh", 0o755)\fR sets permission bits (the number is written in
+octal), \fBfile.chown(p, uid, gid)\fR sets the owner (\fBnull\fR leaves one as it is),
+\fBfile.symlink("real.txt", "alias.txt")\fR makes a symbolic link and
+\fBfile.readLink("alias.txt")\fR says where it points, and \fBfile.touch(p)\fR makes an
+empty file or sets the time of one that is there (\fBfile.touch(p, 86400)\fR sets
+it to a moment you give).
 .SS "Run a command and use its output"
 .PP
 A \fBcommand\fR runs a program. \fB$(command)\fR runs it and gives what it printed,
@@ -765,25 +777,25 @@ script goes on:
 .PP
 .RS 4
 .nf
-# 1. || runs the right side when the left one fails
+# 1.\& || runs the right side when the left one fails
 false || echo "false failed"
 nosuchprogram 2>/dev/null || echo "no such program"
 
-# 2. an if tests the command: no parentheses around a command
+# 2.\& an if tests the command: no parentheses around a command
 if grep \-q needle /dev/null {
 	echo "found"
 } else {
 	echo "not found"
 }
 
-# 3. try and catch give you the details
+# 3.\& try and catch give you the details
 try {
 	sh \-c 'exit 4'
 } catch (e: CommandError) {
 	print("status ${e.status}\en")
 }
 
-# 4. calls work after || too
+# 4.\& calls work after || too
 false || print("handled with a call\en")
 .fi
 .RE
@@ -949,7 +961,7 @@ two.log
 \fBbreak\fR and \fBcontinue\fR work in any loop; they are an error outside one.
 .SS "Work with text"
 .PP
-A piece of text is called a \fBstring\fR. The functions that start with \fBtext.\fR
+A piece of text is called a \fBstring\fR. The functions that start with \fBtext.\&\fR
 take the string first: \fBtext.trim\fR removes the spaces at both ends,
 \fBtext.split(s, ",")\fR cuts \fBs\fR into a list at each comma, \fBtext.join\fR puts a
 list back together, and \fBtext.replace(s, old, new)\fR swaps one piece for
@@ -1040,7 +1052,7 @@ Output:
 Cafe \-\- "naive" EUR5 1/2 ss
 false true
 first non\-ASCII character: line 1 column 4 is é
-?? ? __ _ 12
+??\& ?\& __ _ 12
 .fi
 .RE
 .PP
@@ -1388,7 +1400,7 @@ time or both.
 .SS "Time how long something takes"
 .PP
 \fBtime.measure\fR is given a function, runs it, and gives back the seconds it
-took. \fBfn() { ... }\fR is a function with no name, written where it is needed.
+took. \fBfn() { ...\& }\fR is a function with no name, written where it is needed.
 .PP
 .RS 4
 .nf
@@ -1418,11 +1430,15 @@ The words typed after a script's name are its \fBarguments\fR: in
 starts with a dash is an \fBoption\fR, which changes how the script behaves.
 .PP
 \fBcli.parse\fR reads them for you. You list each option your script accepts, with
-\fBdefault\fR (the value when it is not typed), \fBshort\fR (a one\-letter name) and
+\fBdefault\fR (the value when it is not typed), \fBshort\fR (a short name of one or two characters) and
 \fBhelp\fR (a line explaining it). It gives back a value, here \fBopts\fR: each option
 is in it under its own name, and everything else is in \fBopts.args\fR. Anyone
 running the script can type \fB\-\-help\fR to see the options. \fBhelp cli.parse\fR, and
-"Script arguments" in the language manual, explain every part.
+"Script arguments" in the language manual, explain every part: switches that
+count (\fBtype: "count"\fR, so \fB\-vvv\fR gives 3), \fB\-\-no\-NAME\fR to turn a switch off,
+values read from an environment variable (\fBenv: "APP_DIR"\fR), words typed
+\fBname=value\fR as \fBdd\fR takes them (\fBnamed: true\fR), and subcommands such as
+\fBtool add FILE\fR (\fBcommands\fR).
 .PP
 Save this as \fBgreet.dksh\fR, then run it as shown below:
 .PP
@@ -1444,7 +1460,7 @@ if (len(opts.args) == 0) {
 for (name in opts.args) {
 	for (i in 0..opts.times) {
 		var line = "hello $name"
-		print("${opts.shout ? text.upper(line) : line}\en")
+		print("${opts.shout ?\& text.upper(line) : line}\en")
 	}
 }
 .fi
@@ -1518,7 +1534,7 @@ welcome, Bob
 .RE
 .PP
 An arrow function \fBx => expression\fR is a short function with one expression.
-With braces, \fBx => { return ... }\fR, it holds statements, and a block gives a
+With braces, \fBx => { return ...\& }\fR, it holds statements, and a block gives a
 value only through \fBreturn\fR.
 .SS "Group data with classes, structs and enums"
 .PP
@@ -1668,7 +1684,11 @@ bring a stopped job to the front or let it run behind.
 .SS "Choose a random number"
 .PP
 \fBmath.random(a, b)\fR gives a whole number from \fBa\fR up to, but not including,
-\fBb\fR.
+\fBb\fR. \fBlist.shuffle(items)\fR gives a new list in random order,
+\fBlist.sample(items, 3)\fR three different items, and \fBsys.uuid()\fR a random
+identifier such as \fB3f2b8c1e\-9d4a\-4f6b\-8a1c\-5e7d2b9f0a34\fR. \fBmath.seed(n)\fR makes
+\fBmath.random\fR, \fBlist.shuffle\fR and \fBlist.sample\fR repeat, which helps in tests;
+\fBsys.uuid()\fR and \fBbytes.random(n)\fR never repeat.
 .PP
 .RS 4
 .nf
@@ -1719,7 +1739,7 @@ env.PS1 = '\e[\ee[1;36m\e]\eu@\eh\e[\ee[0m\e] \ew \e$ '
 .fi
 .RE
 .PP
-That makes \fBdakota@host\fR bold cyan. \fB\e[ ... \e]\fR marks the color codes, so the
+That makes \fBdakota@host\fR bold cyan. \fB\e[ ...\& \e]\fR marks the color codes, so the
 cursor stays in the right place. For a prompt you compute, define \fBfn prompt()\fR
 and return the text. Whichever of \fBPS1\fR and \fBprompt()\fR you set last wins, so
 yours always beats the system's. The shell guide (\fBdksh\fR(1)) lists
@@ -1950,7 +1970,7 @@ handle it. That includes a command that cannot be found.
 stops the script, wherever it happens.
 .IP \(bu 2
 \fBA command whose failure you look at\fR does not stop it. You look at it by
-using it as a condition, or with \fB||\fR, \fB&&\fR, \fB!\fR, \fBstatus()\fR or \fBcapture()\fR.
+using it as a condition, or with \fB||\fR, \fB&&\fR, \fB!\&\fR, \fBstatus()\fR or \fBcapture()\fR.
 .PP
 The default is on purpose. A script that carries on after a failed \fBcd\fR or
 \fBmkdir\fR does the next thing in the wrong place.
@@ -1980,27 +2000,27 @@ The five ways to look at a failure:
 .PP
 .RS 4
 .nf
-# 1. as a condition (grep \-q looks for the word and prints nothing)
+# 1.\& as a condition (grep \-q looks for the word and prints nothing)
 if grep \-q needle /etc/hostname {
 	print("found\en")
 } else {
 	print("not found\en")
 }
 
-# 2. with || and &&
+# 2.\& with || and &&
 test \-d /nowhere || echo "no such folder"
 test \-d / && echo "a folder"
 
-# 3. negated
-if ! test \-e /nowhere {
+# 3.\& negated
+if !\& test \-e /nowhere {
 	print("missing\en")
 }
 
-# 4. as a number
+# 4.\& as a number
 var rc = status(sh \-c "exit 4")
 print("status ${rc}\en")
 
-# 5. with all of it
+# 5.\& with all of it
 var r = capture(sh \-c 'echo out; echo err >&2; exit 3')
 print("${r.status} ${r.out} ${r.err}\en")
 .fi
@@ -2127,7 +2147,7 @@ fn install() {
 }
 
 install || echo "install failed"
-if ! install {
+if !\& install {
 	print("still going\en")
 }
 print("${status(install)}\en")
@@ -2196,7 +2216,7 @@ T{
 to do something else when it fails
 T}	T{
 .ad l
-\fBcmd || echo "..."\fR or \fBif ! cmd { }\fR
+\fBcmd || echo "..."\fR or \fBif !\& cmd { }\fR
 T}
 T{
 .ad l
@@ -2982,7 +3002,7 @@ while (true) {
 .PP
 A \fBlock file\fR is a file that says "a copy of this is running". The script is
 started in the background, sent TERM, and waited for. In these lines of the
-shell, \fB$!\fR is the process id (the number of a running program) of what was just
+shell, \fB$!\&\fR is the process id (the number of a running program) of what was just
 started:
 .PP
 Run:
@@ -3107,7 +3127,7 @@ signal number, 15. Look at that status as you would any command's:
 .RS 4
 .nf
 sh \-c 'exit 3' &
-if ! wait %1 {
+if !\& wait %1 {
 	echo "stopped"
 }
 .fi
@@ -4245,10 +4265,10 @@ T}	T{
 T}
 T{
 .ad l
-\fBcase $x in ... esac\fR
+\fBcase $x in ...\& esac\fR
 T}	T{
 .ad l
-\fBswitch (x) { ... }\fR
+\fBswitch (x) { ...\& }\fR
 T}
 T{
 .ad l
@@ -4297,14 +4317,14 @@ T{
 \fBfor f in *.txt; do ...; done\fR
 T}	T{
 .ad l
-\fBfor (f in glob("*.txt")) { ... }\fR or \fBfor (f in @(ls *.txt)) { ... }\fR
+\fBfor (f in glob("*.txt")) { ...\& }\fR or \fBfor (f in @(ls *.txt)) { ...\& }\fR
 T}
 T{
 .ad l
 \fBif [ \-f x ]; then ...; fi\fR
 T}	T{
 .ad l
-\fBif (isFile("x")) { ... }\fR
+\fBif (isFile("x")) { ...\& }\fR
 T}
 T{
 .ad l
@@ -4318,14 +4338,14 @@ T{
 \fB[[ $s =~ ^a ]]\fR
 T}	T{
 .ad l
-\fBif (s =~ '^a') { ... }\fR
+\fBif (s =~ '^a') { ...\& }\fR
 T}
 T{
 .ad l
 \fB[[ $s == *abc* ]]\fR (does \fBs\fR contain \fBabc\fR)
 T}	T{
 .ad l
-\fBif ("abc" in s) { ... }\fR (\fBtext.contains(s, "abc")\fR is the same test)
+\fBif ("abc" in s) { ...\& }\fR (\fBtext.contains(s, "abc")\fR is the same test)
 T}
 T{
 .ad l
@@ -4343,7 +4363,7 @@ T}	T{
 T}
 T{
 .ad l
-\fBcmd; echo $?\fR
+\fBcmd; echo $?\&\fR
 T}	T{
 .ad l
 \fBcmd\fR then \fBstatus\fR (a number), or \fBvar rc = status(cmd)\fR
@@ -4360,14 +4380,14 @@ T{
 \fBcmd || true\fR
 T}	T{
 .ad l
-\fBcmd || true\fR (a failed command is handled by \fB||\fR, \fBif\fR, \fB!\fR, \fBstatus(cmd)\fR)
+\fBcmd || true\fR (a failed command is handled by \fB||\fR, \fBif\fR, \fB!\&\fR, \fBstatus(cmd)\fR)
 T}
 T{
 .ad l
-\fBread \-p "Name? " n\fR
+\fBread \-p "Name?\& " n\fR
 T}	T{
 .ad l
-\fBvar n = input("Name? ")\fR
+\fBvar n = input("Name?\& ")\fR
 T}
 T{
 .ad l
@@ -4392,10 +4412,10 @@ T}	T{
 T}
 T{
 .ad l
-\fBif ! cmd; then\fR
+\fBif !\& cmd; then\fR
 T}	T{
 .ad l
-\fBif ! cmd { ... }\fR
+\fBif !\& cmd { ...\& }\fR
 T}
 T{
 .ad l
@@ -4427,7 +4447,7 @@ T}	T{
 T}
 T{
 .ad l
-\fBcat <<EOF ... EOF\fR
+\fBcat <<EOF ...\& EOF\fR
 T}	T{
 .ad l
 \fBcat <<< "..."\fR with a multi\-line string (a here\-document is an error, \fBE0107\fR)
@@ -4455,7 +4475,7 @@ T}	T{
 T}
 T{
 .ad l
-\fB$RANDOM\fR, \fB$$\fR, \fB$?\fR
+\fB$RANDOM\fR, \fB$$\fR, \fB$?\&\fR
 T}	T{
 .ad l
 \fBmath.random(n)\fR, \fBsys.pid()\fR, \fBstatus\fR or \fBstatus(cmd)\fR
@@ -4524,10 +4544,10 @@ T}	T{
 T}
 T{
 .ad l
-\fBinput("Name? ")\fR
+\fBinput("Name?\& ")\fR
 T}	T{
 .ad l
-\fBinput("Name? ")\fR (gives \fBnull\fR at the end of input)
+\fBinput("Name?\& ")\fR (gives \fBnull\fR at the end of input)
 T}
 T{
 .ad l
@@ -4548,7 +4568,7 @@ T{
 \fBand\fR, \fBor\fR, \fBnot\fR
 T}	T{
 .ad l
-\fB&&\fR, \fB||\fR, \fB!\fR
+\fB&&\fR, \fB||\fR, \fB!\&\fR
 T}
 T{
 .ad l
@@ -4622,7 +4642,7 @@ T}	T{
 T}
 T{
 .ad l
-\fBtry: ... except E as e:\fR
+\fBtry: ...\& except E as e:\fR
 T}	T{
 .ad l
 \fBtry { } catch (e: E) { }\fR
@@ -5100,7 +5120,7 @@ error[E0010]: an array cannot be used as one argument; use @name to splice it
 \-\-\-
 error[E0001]: undefined variable `ls`
 \-\-\-
-error[E0116]: `var` cannot follow `&&` or `||`, which join commands and calls; write `if ! false { ... }`
+error[E0116]: `var` cannot follow `&&` or `||`, which join commands and calls; write `if !\& false { ...\& }`
 .fi
 .RE
 .PP
@@ -5175,7 +5195,7 @@ T}	T{
 an assignment cannot follow \fB||\fR (E0116)
 T}	T{
 .ad l
-\fBif ! make { ok = false }\fR
+\fBif !\& make { ok = false }\fR
 T}
 T{
 .ad l
@@ -5209,7 +5229,7 @@ T}	T{
 T}
 T{
 .ad l
-\fB$?\fR, \fB$1\fR, \fB$@\fR
+\fB$?\&\fR, \fB$1\fR, \fB$@\fR
 T}	T{
 .ad l
 not in dksh

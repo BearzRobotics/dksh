@@ -19,7 +19,7 @@ a plain\-text format that names each value, which programs can read. A
 \fBrecord\fR is one such set of named values, like one row of a table. The
 \fB|>\fR sign (a \fBpipe\fR) hands what a program printed to the next step of the line.
 .PP
-In one sentence: a description tells dksh "this program can print JSON if you pass it \fB\-\-json\fR", so that \fBprogram |> ...\fR gives you records you can sort and filter instead of text you have to cut apart.
+In one sentence: a description tells dksh "this program can print JSON if you pass it \fB\-\-json\fR", so that \fBprogram |> ...\&\fR gives you records you can sort and filter instead of text you have to cut apart.
 .PP
 The smallest case. A program \fBfruit\fR prints \fBapple 1.5\fR, or \fB{"name":"apple","kg":1.5}\fR with \fB\-\-json\fR. With this file saved as \fB~/.local/share/structured/fruit.json\fR:
 .PP

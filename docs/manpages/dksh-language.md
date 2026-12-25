@@ -3266,6 +3266,7 @@ item at a time; a *lazy* one does no work until it is read. In the calls below
 | `list.repeat(v, n)` | a list of `n` copies of `v`; an array or map is copied for each place, so they are not shared |
 | `list.find(items, cond)` | the first item that passes, or `null` |
 | `list.merge(map, more...)` | a new map with the keys of them all; a later value wins |
+| `list.shuffle(items)`, `list.sample(items, n)` | a new list in random order; `n` different items picked at random (an `n` larger than the list is an error). They use `math.random`'s numbers, so `math.seed(n)` repeats them; the list given is not changed |
 | `list.sum(items)`, `list.any(items, cond)`, `list.contains(items, x)` | `math.sum`; the stage `any`; the operator `x in items` (also for a map's keys) |
 | `list.sort(items, by...)`, `list.reverse(items)`, `list.unique(items, by...)`, `list.flatten(items, by...)`, `list.zip(items, other)`, `list.chunk(items, n)` | the stages `sortBy`, `reverse`, `uniq`, `flatten`, `zip` and `chunks`, called with the list first; they run the same code, so there is one behaviour. Added for those who look for these names in the group (they duplicate the stages) |
 | `list.range(start, end, step = 1)` | the ints from `start` up to, not including, `end` (a negative `step` counts down); `for (i in 0..n)` counts without making the list; more than ten million numbers is an error |
@@ -3310,11 +3311,14 @@ that library, the function's name in it, the type it returns (`"f64"`, a
 | `text.chars(s)` | array of the characters |
 | `text.width(s)` | columns the string takes on a terminal |
 | `bytes.len(s)`, `bytes.slice(s, start, length = the rest)` | like `len` and a slice, counting bytes |
+| `bytes.random(n)` | `n` bytes (0 to 1048576) from the system's random numbers, never from `math.seed`, as a binary string; show them with `bytes.hex` |
 | `bytes.u8(s, at)`, `bytes.u16(s, at, {big})`, `bytes.u32(s, at, {big})`, `bytes.u64(s, at, {big})` | one unsigned number of 1, 2, 4 or 8 bytes at an offset; little endian, big endian with `big: true`; an offset out of range is an error (a `u64` above 2^63 is the signed number of the same bits, as `bytes.unpack` gives `Q`) |
 | `bytes.get`, `bytes.toInts`, `bytes.fromInts`, `bytes.hex`, `bytes.fromHex`, `bytes.pack`, `bytes.unpack` | bytes to and from numbers, hex text and fixed layouts |
 | `text.split(s, sep, limit)` | array of pieces; `sep = ""` splits into characters; without `sep`, at runs of white space with no empty pieces; `limit` is the most pieces, the last holding the rest |
 | `text.contains(s, part)`, `text.indexOf(s, part)`, `text.count(s, part)` | `part in s`; the character position of the first `part`, or `null` (as `list.indexOf`); how many times `part` is in `s`, not overlapping (an empty `part` is an error) |
 | `text.padLeft(s, width, fill = " ")` | `fill` in front up to `width` terminal columns (as `text.width` counts them); text that wide already is not cut |
+| `text.padRight(s, width, fill = " ")` | `fill` after `s` up to `width` terminal columns; never cuts |
+| `text.center(s, width, fill = " ")` | `fill` on both sides up to `width` columns; an odd rest goes after the text; never cuts |
 | `text.title(s)`, `text.reverse(s)`, `text.lines(s)` | each word capitalised (rest lower case); the characters last first; the stage `lines` |
 | `text.cut(s, sep)` | `[before, after]` at the first `sep`, or `null` |
 | `text.join(arr, sep)` | pieces joined with `sep` (elements converted to text) |
@@ -3450,6 +3454,11 @@ one. A *symbolic link* is a file that only points to another path.
 | `file.copy(src, dst)`, `file.move(src, dst)` | copy a file, or rename (a file at `dst` is replaced); `dst` may be a directory; `file.copy` refuses a `dst` that is a link to nothing; a file crossing file systems is copied and removed, a directory cannot cross; never a directory tree (`cp -r` is the program) |
 | `file.remove(p)` | a file, a link (not its target) or an empty directory; never what a directory holds (`rm -r` is the program) |
 | `file.list(dir)` | sorted names in a directory, without `.` and `..`, hidden ones included |
+| `file.walk(dir, {type, depth, hidden})` | every path under `dir` at any depth, a folder before what it holds, names in byte order; `type` is `"file"`, `"dir"` or `"link"`, `depth` the levels to go down, `hidden: false` skips dot names and folders. Links are listed, never followed; a folder below the top that cannot be read is skipped. `"."` gives paths without `./` |
+| `file.chmod(p, mode)` | set the permission bits to `mode`, a number from 0 to `0o7777` (`0o644`); a link is followed |
+| `file.chown(p, uid, gid)` | set the owner and group by number; `null` leaves one alone; only root may give a file away |
+| `file.symlink(target, link)`, `file.readLink(p)` | make a symbolic link holding the text `target` (not checked); the text a link holds (an error for anything else) |
+| `file.touch(p, time = null)` | make the file when missing, and set its modification and access time to `time` (a datetime or seconds since 1970), or to now |
 | `file.lock(p, fn, {timeout, shared})` | run `fn` while holding a lock on `p`, so scripts take turns; see "Taking turns" |
 | `glob(pattern)` | sorted array of matching paths (empty if none; no error) |
 | `cwd()` | current directory |
@@ -3630,6 +3639,7 @@ number the system gives each running program.
 | `status(cmd)`, `capture(cmd)` | (special forms) run a command; see Capturing output and status |
 | `complete.kind(kind, word = "")` | the things a kind of argument stands for that start with `word` (`file`, `dir`, `user`, `group`, `host`, `signal`, `job`, `pid`, `env`, `device`, `mountpoint`, `filesystem`, `unit`, `branch`, `iface`, `none`), the kinds a completion file uses, for a `complete_NAME` function |
 | `sys.hostName()`, `sys.pid()` | host name, process id of the shell |
+| `sys.uuid()` | a random version 4 UUID as text (36 characters), from the system's random numbers, never from `math.seed` |
 | `sys.user()` | map with `name`, `uid`, `gid`, `home` and `groups` (names) |
 | `sys.uid()`, `sys.isRoot()` | the user id of the process; whether it is 0 (root, or a program started with `sudo`) |
 | `sys.scriptDir()` | absolute directory of the file the call is written in; `null` at the prompt and in `-c` |

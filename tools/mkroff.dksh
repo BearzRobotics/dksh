@@ -58,7 +58,7 @@ fn inline(s) {
 		return std.text.startsWith(m[2], "http") ? m[1] + " (" + m[2] + ")" : m[1]
 	})
 	body = regex('\*\*(.+?)\*\*').replace(body, fn(m) { return "\\fB" + m[1] + "\\fR" })
-	return regex('\x01(\d+)\x01').replace(body, fn(m) { return "\\fB" + spans[int(m[1])] + "\\fR" })
+	return regex('\x01(\d+)\x01').replace(body, fn(m) { return "\\fB" + spanStop(spans[int(m[1])]) + "\\fR" })
 }
 
 # Roff text of several lines, each made safe to start a line with.
@@ -125,9 +125,21 @@ fn table(rows) {
 	return out
 }
 
+# A full stop, ? or ! followed by a space ends a sentence to groff, which warns
+# when that is not at the end of a line: a zero-width \& after it says it is not.
+fn stop(s) {
+	return std.text.replace(std.text.replace(std.text.replace(s, ". ", ".\\& "), "? ", "?\\& "), "! ", "!\\& ")
+}
+
+# The same for a span that ends the text of a font change: groff looks past it.
+fn spanStop(s) {
+	var t = stop(s + " ")
+	return std.text.slice(t, 0, len(t) - 1)
+}
+
 fn code(lines) {
 	var out = [".PP", ".RS 4", ".nf"]
-	for (l in lines) { list.push(out, safe(esc(l))) }
+	for (l in lines) { list.push(out, safe(stop(esc(l)))) }
 	list.push(out, ".fi")
 	list.push(out, ".RE")
 	return out

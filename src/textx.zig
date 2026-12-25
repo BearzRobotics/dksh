@@ -598,3 +598,45 @@ pub fn textPadLeft(ip: *Interp, args: []const Value, span: Span) Error!Value {
     out.appendSlice(mem.gpa, s) catch @panic("out of memory");
     return .{ .str = out.items };
 }
+
+/// The fill of `text.padRight` and `text.center`: one character that takes one column, a space when not given.
+fn fillOf(ip: *Interp, args: []const Value, span: Span, who: []const u8) Error![]const u8 {
+    if (args.len <= 2) return " ";
+    const fill = try needStr(ip, args[2], span, who, "the fill");
+    if (fill.len == 0 or width.of(fill) != 1 or chars.count(fill) != 1) return ip.raise(span, "{s}: the fill is one character that takes one column, got \"{s}\"", .{ who, fill });
+    return fill;
+}
+
+/// `text.padRight(s, width, fill = " ")`: `s` with `fill` after it up to `width` terminal columns.
+/// Text that is as wide already is returned as it is; it is never cut (`text.fit` cuts).
+pub fn textPadRight(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "text.padRight", "the text");
+    const want = try needInt(ip, args[1], span, "text.padRight", "the width");
+    if (want < 0 or want > 100_000) return ip.raise(span, "text.padRight: the width is 0 to 100000, got {d}", .{want});
+    const fill = try fillOf(ip, args, span, "text.padRight");
+    const have = width.of(s);
+    const w: usize = @intCast(want);
+    if (have >= w) return .{ .str = s };
+    var out: std.ArrayList(u8) = .empty;
+    out.appendSlice(mem.gpa, s) catch @panic("out of memory");
+    for (0..w - have) |_| out.appendSlice(mem.gpa, fill) catch @panic("out of memory");
+    return .{ .str = out.items };
+}
+
+/// `text.center(s, width, fill = " ")`: `s` with `fill` on both sides up to `width` terminal columns;
+/// when the padding is odd the extra one goes after the text. Never cuts.
+pub fn textCenter(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const s = try needStr(ip, args[0], span, "text.center", "the text");
+    const want = try needInt(ip, args[1], span, "text.center", "the width");
+    if (want < 0 or want > 100_000) return ip.raise(span, "text.center: the width is 0 to 100000, got {d}", .{want});
+    const fill = try fillOf(ip, args, span, "text.center");
+    const have = width.of(s);
+    const w: usize = @intCast(want);
+    if (have >= w) return .{ .str = s };
+    const left = (w - have) / 2;
+    var out: std.ArrayList(u8) = .empty;
+    for (0..left) |_| out.appendSlice(mem.gpa, fill) catch @panic("out of memory");
+    out.appendSlice(mem.gpa, s) catch @panic("out of memory");
+    for (0..w - have - left) |_| out.appendSlice(mem.gpa, fill) catch @panic("out of memory");
+    return .{ .str = out.items };
+}

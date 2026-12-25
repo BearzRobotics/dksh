@@ -362,7 +362,7 @@ T{
 \fB**/*.zig\fR
 T}	T{
 .ad l
-\fBglob\fR goes one folder down at most: use \fB@(find . \-name '*.zig')\fR
+\fBglob\fR goes one folder down at most: use \fBfile.walk(".", {type: "file"})\fR and keep the names that end in \fB.zig\fR, or \fB@(find .\& \-name '*.zig')\fR
 T}
 T{
 .ad l

@@ -1071,7 +1071,7 @@ Print the commands you have run, or only the lines holding every word. A \fIrang
 .RS 4
 history 15                       # the last 15
 history 20..30                   # entries 20 to 30
-history 100..                    # from 100 to the end
+history 100..\&                    # from 100 to the end
 history ..10                     # the first ten
 history \-n 20..30 > cmd.txt      # no numbers, saved in a file
 history git push                 # lines holding both words
@@ -1391,7 +1391,7 @@ Array of strings.
 .SS Syntax
 .TP
 \fBLiterals and escapes\fR
-a  \e.  \en \et \er \ef \ev \ea \ee  \ex41  \ex{41}  \eu{263A}
+a  \e.\&  \en \et \er \ef \ev \ea \ee  \ex41  \ex{41}  \eu{263A}
 .TP
 \fBAny character\fR
 \&. (not newline unless flag s)

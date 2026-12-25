@@ -535,7 +535,7 @@ nothing back.
 .PP
 \fB\fBui.spinner(text, settings)\fR\fR turns about ten times a second. \fB{done: true}\fR
 ends it with a check mark, and \fB{done: "text"}\fR with that message. At the text
-level it writes \fBtext...\fR once, then \fBtext: done\fR. In a full screen use
+level it writes \fBtext...\&\fR once, then \fBtext: done\fR. In a full screen use
 \fBui.animation\fR.
 .PP
 \fB\fBui.animation(frames, settings)\fR\fR takes \fBfps\fR (default 8) and \fBloop\fR (default
@@ -578,7 +578,7 @@ Kitty graphics. Without a terminal it is \fBfalse\fR and writes nothing.
 .PP
 Unless \fBcheck: false\fR is given, a function waits for the terminal's answer, and
 what the terminal refuses is an error such as
-\fBterm.placeImage: the terminal refused: ENOENT:...\fR. Not every terminal answers
+\fBterm.placeImage: the terminal refused: ENOENT:...\&\fR. Not every terminal answers
 every mistake, and one that lacks a feature may answer that all is well.
 .SS "Showing"
 .PP

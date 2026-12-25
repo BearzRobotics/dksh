@@ -210,6 +210,15 @@ pub fn access(path: [*:0]const u8, mode: u32) usize {
 pub fn readlink(path: [*:0]const u8, buf: [*]u8, len: usize) usize {
     return ret(c.readlink(path, buf, len));
 }
+pub fn symlink(existing: [*:0]const u8, new: [*:0]const u8) usize {
+    return ret(c.symlink(existing, new));
+}
+pub fn chown(path: [*:0]const u8, owner: uid_t, group: gid_t) usize {
+    return ret(c.fchownat(c.AT.FDCWD, path, owner, group, 0));
+}
+pub fn utimensat(dirfd: fd_t, path: ?[*:0]const u8, times: ?*const [2]timespec, flags: u32) usize {
+    return ret(c.utimensat(dirfd, path.?, times, flags));
+}
 pub fn getcwd(buf: [*]u8, len: usize) usize {
     _ = c.getcwd(buf, len) orelse return ret(@as(isize, -1));
     return std.mem.len(@as([*:0]const u8, @ptrCast(buf))) + 1; // like Linux: the length with the NUL

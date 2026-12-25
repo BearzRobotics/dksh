@@ -257,6 +257,80 @@ pub fn random(ip: *Interp, args: []const Value, span: Span) Error!Value {
     return .{ .int = low +% @as(i64, @bitCast(r % n)) };
 }
 
+/// A number from 0 up to but not including `n`, from the same source as `math.random`
+/// (so `math.seed` repeats it), without favoring the small ones.
+fn below(ip: *Interp, span: Span, n: u64) Error!u64 {
+    const limit = std.math.maxInt(u64) - (std.math.maxInt(u64) % n);
+    var r = try randomBits(ip, span);
+    while (r >= limit) r = try randomBits(ip, span);
+    return r % n;
+}
+
+/// `list.shuffle(items)`: a new list with the same items in a random order. The list given is not changed.
+pub fn listShuffle(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .array) return ip.raise(span, "list.shuffle needs a list, got {s}", .{args[0].typeName()});
+    const copy = mem.gpa.dupe(Value, args[0].array.items.items) catch @panic("out of memory");
+    var i = copy.len;
+    while (i > 1) : (i -= 1) std.mem.swap(Value, &copy[i - 1], &copy[try below(ip, span, i)]);
+    return value.arrayOf(copy);
+}
+
+/// `list.sample(items, n)`: `n` different items of the list, in random order; the list is not changed.
+pub fn listSample(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    if (args[0] != .array) return ip.raise(span, "list.sample needs a list, got {s}", .{args[0].typeName()});
+    const n = try needInt(ip, args[1], span, "how many");
+    const have = args[0].array.items.items.len;
+    if (n < 0 or n > have) return ip.raise(span, "list.sample: cannot take {d} items out of {d}", .{ n, have });
+    const copy = mem.gpa.dupe(Value, args[0].array.items.items) catch @panic("out of memory");
+    const take: usize = @intCast(n);
+    // The first `take` places of a Fisher-Yates shuffle are a sample.
+    for (0..take) |k| std.mem.swap(Value, &copy[k], &copy[k + try below(ip, span, copy.len - k)]);
+    return value.arrayOf(copy[0..take]);
+}
+
+/// `bytes.random(n)`: `n` bytes from the system's random source (never from `math.seed`), as a binary string.
+pub fn bytesRandom(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const n = try needInt(ip, args[0], span, "how many bytes");
+    if (n < 0 or n > 1_048_576) return ip.raise(span, "bytes.random: 0 to 1048576 bytes, got {d}", .{n});
+    const out = mem.gpa.alloc(u8, @intCast(n)) catch @panic("out of memory");
+    var at: usize = 0;
+    while (at < out.len) {
+        const rc = linux.getrandom(out[at..].ptr, out.len - at, 0);
+        if (linux.errno(rc) == .INTR) continue;
+        if (linux.errno(rc) != .SUCCESS or rc == 0) return ip.raise(span, "cannot get random bytes", .{});
+        at += rc;
+    }
+    return .{ .str = out };
+}
+
+/// `sys.uuid()`: a random (version 4) UUID such as `3f2b8c1e-9d4a-4f6b-8a1c-5e7d2b9f0a34`, from the system's random source.
+pub fn uuid(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    _ = args;
+    var b: [16]u8 = undefined;
+    var at: usize = 0;
+    while (at < b.len) {
+        const rc = linux.getrandom(b[at..].ptr, b.len - at, 0);
+        if (linux.errno(rc) == .INTR) continue;
+        if (linux.errno(rc) != .SUCCESS or rc == 0) return ip.raise(span, "cannot get random bytes", .{});
+        at += rc;
+    }
+    b[6] = (b[6] & 0x0f) | 0x40; // version 4
+    b[8] = (b[8] & 0x3f) | 0x80; // variant 10
+    const digits = "0123456789abcdef";
+    var out: [36]u8 = undefined;
+    var o: usize = 0;
+    for (b, 0..) |byte, i| {
+        if (i == 4 or i == 6 or i == 8 or i == 10) {
+            out[o] = '-';
+            o += 1;
+        }
+        out[o] = digits[byte >> 4];
+        out[o + 1] = digits[byte & 15];
+        o += 2;
+    }
+    return .{ .str = mem.gpa.dupe(u8, &out) catch @panic("out of memory") };
+}
+
 /// `0x..`, `0o..`, `0b..`. With a width in bits the digits are padded and a
 /// negative number is shown in two's complement.
 fn inBase(ip: *Interp, args: []const Value, span: Span, comptime base: u8) Error!Value {

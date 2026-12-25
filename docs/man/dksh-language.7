@@ -251,7 +251,7 @@ passes a list through two steps with \fB|>\fR, each step feeding the next.
 .PP
 Line by line, the less obvious parts:
 .IP \(bu 2
-\fBfor (i in 0..times) { ... }\fR runs the lines in the braces once for each
+\fBfor (i in 0..times) { ...\& }\fR runs the lines in the braces once for each
 number from 0 up to, but not including, \fBtimes\fR.
 .IP \(bu 2
 \fBtext.split("a,b,c", ",")\fR cuts the first argument at every \fB,\fR and gives a
@@ -296,7 +296,7 @@ Things to notice:
 \fBfn backup(src, dest = backupRoot)\fR defines a function with two inputs.
 \fBsrc\fR must be given; \fBdest\fR is optional and is \fBbackupRoot\fR when left out.
 .IP \(bu 2
-\fBisDir(src)\fR asks whether \fBsrc\fR is a directory, \fB!\fR means "not", and
+\fBisDir(src)\fR asks whether \fBsrc\fR is a directory, \fB!\&\fR means "not", and
 \fBerror(...)\fR stops with your message.
 .IP \(bu 2
 \fB@(ls ...)\fR runs a command and gives a list with one item for each line it
@@ -309,7 +309,7 @@ no parentheses. \fBprint("...")\fR and \fBbackup(d)\fR are \fBfunction calls\fR.
 .IP \(bu 2
 If \fBtar\fR fails, the script \fBstops\fR with an error pointing at that line.
 .IP \(bu 2
-\fBif (...)\fR takes an expression, \fBif grep ... {\fR takes a command.
+\fBif (...)\fR takes an expression, \fBif grep ...\& {\fR takes a command.
 .SH "RUNNING DKSH"
 .PP
 There are three ways to start dksh:
@@ -443,7 +443,7 @@ that construct
 T}
 T{
 .ad l
-a declared name followed by \fB=\fR, \fB+=\fR, \fB\-=\fR, \fB*=\fR, \fB/=\fR, \fB%=\fR, \fB&=\fR, \fB|=\fR, \fB^=\fR, \fB<<=\fR, \fB>>=\fR, \fB++\fR or \fB\-\-\fR (or \fB.\fR / \fB[\fR right after the name)
+a declared name followed by \fB=\fR, \fB+=\fR, \fB\-=\fR, \fB*=\fR, \fB/=\fR, \fB%=\fR, \fB&=\fR, \fB|=\fR, \fB^=\fR, \fB<<=\fR, \fB>>=\fR, \fB++\fR or \fB\-\-\fR (or \fB.\&\fR / \fB[\fR right after the name)
 T}	T{
 .ad l
 an assignment
@@ -704,7 +704,7 @@ not available
 T}
 T{
 .ad l
-\fB! a\fR
+\fB!\& a\fR
 T}	T{
 .ad l
 succeed when \fBa\fR fails
@@ -815,7 +815,7 @@ T}	T{
 error: an assignment cannot follow \fB||\fR
 T}	T{
 .ad l
-\fBif ! make { ok = false }\fR
+\fBif !\& make { ok = false }\fR
 T}
 T{
 .ad l
@@ -1059,7 +1059,7 @@ for the rest of that scope. At the top of a file this is warned about on every
 run, because the group is gone for the whole file; inside a function it is said
 only by \fBdksh \-n\fR. The group is still there as \fBstd.NAME\fR, so \fBstd.path.join(a,
 b)\fR works while \fBpath\fR is a string. \fBpath.join\fR stays the normal way to write
-it; \fBstd.\fR is only for the case where you hid the name. New groups can take a
+it; \fBstd.\&\fR is only for the case where you hid the name. New groups can take a
 name a script already uses, so each is announced in the release notes.
 .PP
 .RS 4
@@ -1158,7 +1158,7 @@ T{
 \fBvar x = 1\fR twice in one block
 T}	T{
 .ad l
-\fBerror[E0005]: ... is already declared in this scope\fR (given when that line runs; \fBdksh \-n\fR does not find it)
+\fBerror[E0005]: ...\& is already declared in this scope\fR (given when that line runs; \fBdksh \-n\fR does not find it)
 T}	T{
 .ad l
 drop the second \fBvar\fR: \fBx = 2\fR
@@ -1208,7 +1208,7 @@ T{
 \fBp.y\fR on an object with no field \fBy\fR
 T}	T{
 .ad l
-\fBerror[E0011]: P has no field or method ...\fR
+\fBerror[E0011]: P has no field or method ...\&\fR
 T}	T{
 .ad l
 fields are fixed by the class
@@ -1290,7 +1290,7 @@ a variable or a file. \fB\exHH\fR also works inside double quotes, for ASCII val
 .nf
 var name = "world"
 var n = 3
-print("hello ${name}! ${n * 2} $name\en")      # hello world! 6 world
+print("hello ${name}!\& ${n * 2} $name\en")      # hello world!\& 6 world
 print("${'literal $name ${n}'}\en")                  # literal $name ${n}
 print("tab:\et|  quote:\e"  dollar:\e$  smile:\eu{263A}\en")
 print("${"a" + "b"} ${"abc"[1]} ${len("héllo")}\en")     # ab b 5
@@ -1427,14 +1427,14 @@ T}	T{
 T}
 T{
 .ad l
-\fB()\fR call, \fB[]\fR index, \fB.\fR member
+\fB()\fR call, \fB[]\fR index, \fB.\&\fR member
 T}	T{
 .ad l
 left
 T}
 T{
 .ad l
-\fB!\fR, \fB~\fR, unary \fB\-\fR
+\fB!\&\fR, \fB~\fR, unary \fB\-\fR
 T}	T{
 .ad l
 right
@@ -1497,7 +1497,7 @@ left
 T}
 T{
 .ad l
-\fB? :\fR
+\fB?\& :\fR
 T}	T{
 .ad l
 right
@@ -1508,16 +1508,16 @@ T}
 .nf
 print("${1 + 2 * 3} ${(1 + 2) * 3} ${10 \- 4 \- 3} ${2 * 3 % 4}\en")    # 7 9 3 2
 print("${true && false || true} ${!true} ${!(1 == 2)}\en")            # true false true
-print("${1 < 2 ? "yes" : "no"}\en")                                # yes
+print("${1 < 2 ?\& "yes" : "no"}\en")                                # yes
 print("${"a" + "b"} ${[1] + [2]}\en")                                # ab [1, 2]
 print("${7 / 2} ${\-7 / 2} ${\-7 % 3} ${7.5 / 2}\en")                      # 3 \-3 \-1 3.75
 print("${"x" in ["x", "y"]} ${"k" in {k: 1}} ${"ell" in "hello"}\en")  # true true true
 .fi
 .RE
 .PP
-The less familiar signs: \fB!\fR is "not", \fB&&\fR is "and", \fB||\fR is "or", \fB==\fR is
+The less familiar signs: \fB!\&\fR is "not", \fB&&\fR is "and", \fB||\fR is "or", \fB==\fR is
 "equals", \fB!=\fR is "differs from", \fB%\fR is the remainder of a division, and
-\fBa ? b : c\fR means "\fBb\fR if \fBa\fR is true, else \fBc\fR".
+\fBa ?\& b : c\fR means "\fBb\fR if \fBa\fR is true, else \fBc\fR".
 .IP \(bu 2
 \fB+\fR joins strings and arrays, and adds numbers.
 .IP \(bu 2
@@ -1679,15 +1679,15 @@ if grep \-q root /etc/passwd {
 if test \-f /etc/hostname && test \-s /etc/hostname {
 	print("non\-empty\en")
 }
-if ! ping \-c1 \-W1 example.invalid >/dev/null 2>&1 {
+if !\& ping \-c1 \-W1 example.invalid >/dev/null 2>&1 {
 	print("offline\en")
 }
 .fi
 .RE
 .PP
-\fB! cmd\fR negates a command's status, so \fBif ! grep \-q x file { ... }\fR runs the
+\fB!\& cmd\fR negates a command's status, so \fBif !\& grep \-q x file { ...\& }\fR runs the
 block when \fBgrep\fR fails. A negated pipeline is a test, not a failure: it never
-stops the script. The negation applies to the whole pipeline (\fB! a | b\fR negates
+stops the script. The negation applies to the whole pipeline (\fB!\& a | b\fR negates
 the pipeline's status).
 .PP
 A command that cannot be found fails with status 127 (126 when the file cannot
@@ -1948,7 +1948,7 @@ var label = n => {
 label. A block gives a value only with \fBreturn\fR; without it the arrow gives
 \fBnull\fR, and a lone \fBx + 1\fR in a block is an error that says to write
 \fBreturn x + 1\fR. To be sure of a block, or for an empty one, write
-\fBfn(x) { ... }\fR; to be sure of a map, put it in parentheses: \fBx => ({name: x})\fR.
+\fBfn(x) { ...\& }\fR; to be sure of a map, put it in parentheses: \fBx => ({name: x})\fR.
 Inside a block, \fBbreak\fR and \fBcontinue\fR belong to loops inside it, and \fBreturn\fR
 leaves the arrow.
 .SS "Closures"
@@ -2317,7 +2317,7 @@ an error: bash's current and previous directory are \fBcwd()\fR and \fBenv.OLDPW
 T}
 T{
 .ad l
-\fB*  ?  [abc]  [a\-z]  [!x]\fR
+\fB*  ?\&  [abc]  [a\-z]  [!x]\fR
 T}	T{
 .ad l
 glob characters (unquoted only)
@@ -2466,8 +2466,8 @@ $big |> map(.name) |> command wc \-l             # a variable starts with $
 .RE
 .IP \(bu 2
 At the start of a line a bare word is always a command and a variable is
-written \fB$name\fR. \fBls |> ...\fR runs the program \fBls\fR even if you have a
-function \fBls\fR; \fBls() |> ...\fR starts from the function's result.
+written \fB$name\fR. \fBls |> ...\&\fR runs the program \fBls\fR even if you have a
+function \fBls\fR; \fBls() |> ...\&\fR starts from the function's result.
 .IP \(bu 2
 \fB$( )\fR containing stages gives the value itself (a list for records), not a
 string. Without stages or a program after \fB|>\fR, \fB$( )\fR is unchanged.
@@ -3032,9 +3032,9 @@ A program may follow \fB|>\fR, written as you would type it:
 .PP
 .RS 4
 .nf
-find . \-name '*.o' |> rm
+find .\& \-name '*.o' |> rm
 ls |> where(.size == 0) |> rm
-find . \-name '*.jpg' |> cp \-t ~/backup
+find .\& \-name '*.jpg' |> cp \-t ~/backup
 $names |> less
 .fi
 .RE
@@ -3114,7 +3114,7 @@ string, take it with \fB$( )\fR: \fB$(echo hi | cat) |> text.upper()\fR.
 \fB\fB|\fR after a stage is an error\fR, `\fBa \fR|>\fB chain cannot continue with \fR|\fB \fR\fB.
 To send the values to a program, make that program the next step with \fR|>\fB
 (see Giving items to a program), as in
-\fR|> tr a\-z A\-Z\fB above. Its output becomes items again before another \fR|>`.
+\fR|> tr a\-z A\-Z\fB above.\& Its output becomes items again before another \fR|>`.
 .IP \(bu 2
 \fB\fB|\fR after a program is part of that program's command.\fR After \fB|>\fR there
 is either a stage (\fBmap\fR, \fBfirst\fR, \fBcount\fR, ...) or a program, and a program
@@ -3124,7 +3124,7 @@ because \fBfirst\fR is a stage. The rule has no other exception: a \fB|\fR can
 follow only what is a program.
 .SS "Shell state"
 .PP
-\fBjobs\fR, \fBhistory\fR and \fBwhich name...\fR give records before \fB|>\fR:
+\fBjobs\fR, \fBhistory\fR and \fBwhich name...\&\fR give records before \fB|>\fR:
 .PP
 .RS 4
 .nf
@@ -3164,7 +3164,7 @@ in scripts, pipes, redirections, \fB$( )\fR, \fB@( )\fR, blocks, \fB&&\fR, \fB||
 with \fBcommand ls\fR, or a path such as \fB/bin/ls\fR;
 .IP \(bu 2
 with an option that is not known to make sense for a table (\fBls \-1\fR,
-\fBls \-\-color\fR, \fBfind . \-name x\fR). This is decided before the program runs; it
+\fBls \-\-color\fR, \fBfind .\& \-name x\fR). This is decided before the program runs; it
 is never run twice;
 .IP \(bu 2
 after \fBenv.DKSH_TABLES = "off"\fR (put it in \fBdkshrc.dksh\fR).
@@ -3198,7 +3198,7 @@ A description tells dksh how to get JSON out of a program. It is a file
 \fBstructured/NAME.json\fR under \fB$XDG_DATA_HOME\fR (default \fB~/.local/share\fR) or a
 directory of \fB$XDG_DATA_DIRS\fR (default \fB/usr/local/share:/usr/share\fR). They
 come with the programs they describe, or you write them, and dksh has some for
-common system tools (below). Without one for \fBls\fR, for example, \fBls |> ...\fR
+common system tools (below). Without one for \fBls\fR, for example, \fBls |> ...\&\fR
 gives lines of text, and the examples above that use \fB.size\fR need it.
 .PP
 .RS 4
@@ -3706,7 +3706,7 @@ are syntax errors, found before any file is opened (to pass the number as a
 word, write a space: \fBecho 3 > f\fR). \fB>|\fR and \fB<>\fR do not exist either.
 Redirection targets are expanded like any word and must produce exactly one
 argument. If the file cannot be opened, the command does not run and has failed
-with status 1: \fB||\fR, \fBif\fR, \fB!\fR, \fBstatus()\fR and \fBset +e\fR treat it like any failed
+with status 1: \fB||\fR, \fBif\fR, \fB!\&\fR, \fBstatus()\fR and \fBset +e\fR treat it like any failed
 command, after the message is printed; otherwise the script stops, and
 \fBcatch (e: FileError)\fR can take it. The message is:
 .PP
@@ -3741,7 +3741,7 @@ print("${status(no\-such\-command\-xyz)}\en")           # 127   (status() never 
 .RE
 .PP
 A bare \fBstatus\fR (a command) or \fBstatus()\fR (in an expression) is the exit status
-of the last command, as \fB$?\fR is in bash. Reading it does not change it. After
+of the last command, as \fB$?\&\fR is in bash. Reading it does not change it. After
 a pipeline it is the pipeline's status; \fBdebug.pipeStatus()\fR has each step.
 .PP
 .RS 4
@@ -3782,7 +3782,7 @@ an error.
 Every builtin takes \fB\-\-help\fR (and a lone \fB\-h\fR, where \fB\-h\fR is not an option), which
 prints the page \fBhelp NAME\fR prints and runs nothing, even in a pipeline. An option a
 builtin does not have is one error for all of them, status 2:
-\fBNAME: \-x: invalid option\fR, then \fBNAME: usage: ...\fR from the same text \fBhelp\fR
+\fBNAME: \-x: invalid option\fR, then \fBNAME: usage: ...\&\fR from the same text \fBhelp\fR
 shows, then a line pointing at \fBhelp NAME\fR. Too many or too few operands read
 the same way (\fBNAME: too many arguments\fR). \fB\-\-\fR ends the options of a builtin
 that takes operands. \fBecho\fR and \fBkill\fR read what follows them as words and
@@ -3790,7 +3790,7 @@ signals, so only \fB\-\-help\fR is special there. In the shell, \fBcd \-<Tab>\fR
 the options of \fBcd\fR, taken from the same text.
 .PP
 In the first column, square brackets mean "optional" (do not type them), \fB|\fR
-means "one of these", and \fB...\fR means "any number of". A *job* is a command line
+means "one of these", and \fB...\&\fR means "any number of". A *job* is a command line
 you started that is still running or stopped; \fB%1\fR is job number 1. A *signal*
 is a short message sent to a running program, such as \fBTERM\fR for "please stop".
 .PP
@@ -3862,14 +3862,14 @@ job control: \fBjobs \-l\fR adds process ids, \fB\-p\fR prints only them; \fBwai
 T}
 T{
 .ad l
-\fBkill [\-s sig | \-sig] pid|%n...\fR, \fBkill \-l [n]\fR
+\fBkill [\-s sig | \-sig] pid|%n...\&\fR, \fBkill \-l [n]\fR
 T}	T{
 .ad l
 send a signal (\fBTERM\fR unless given) to processes or jobs; \fB\-0\fR only asks whether it is there
 T}
 T{
 .ad l
-\fBexec cmd args...\fR
+\fBexec cmd args...\&\fR
 T}	T{
 .ad l
 replace the shell with \fBcmd\fR
@@ -3879,18 +3879,18 @@ T{
 \fBhistory [\-n] [\-c] [RANGE] [WORD...]\fR, \fBhistory \-\-pick\fR
 T}	T{
 .ad l
-\fB\-c\fR forgets the history this shell holds (the file stays); print the command history, a range of it (\fB20..30\fR, \fB100..\fR, \fB..10\fR, or a count for the last N) without numbers with \fB\-n\fR; \fB\-\-pick\fR opens the full screen picker (records before \fB|>\fR, with time, folder and status)
+\fB\-c\fR forgets the history this shell holds (the file stays); print the command history, a range of it (\fB20..30\fR, \fB100..\&\fR, \fB..10\fR, or a count for the last N) without numbers with \fB\-n\fR; \fB\-\-pick\fR opens the full screen picker (records before \fB|>\fR, with time, folder and status)
 T}
 T{
 .ad l
-\fBwhich [\-a] name...\fR
+\fBwhich [\-a] name...\&\fR
 T}	T{
 .ad l
 say where each name comes from: a function, a builtin or a program on \fBPATH\fR; \fB\-a\fR lists every match; status 0 only when all were found. (\fBtype(x)\fR is the type of a value; there is no \fBtype name\fR)
 T}
 T{
 .ad l
-\fBcommand name args...\fR
+\fBcommand name args...\&\fR
 T}	T{
 .ad l
 run the built\-in or program, skipping functions; \fBcommand \-v name\fR prints what would run (status 1 if nothing), \fB\-V\fR describes it
@@ -4077,7 +4077,7 @@ echo done                  # done
 .fi
 .RE
 .PP
-What \fBsource\fR reads becomes part of the script, as with \fB. .\efile\fR in pwsh:
+What \fBsource\fR reads becomes part of the script, as with \fB.\& .\efile\fR in pwsh:
 its functions, variables and classes can be used afterwards.
 .PP
 .RS 4
@@ -4133,21 +4133,21 @@ T{
 act on a failure
 T}	T{
 .ad l
-\fBif ! cmd { ... }\fR
+\fBif !\& cmd { ...\& }\fR
 T}
 T{
 .ad l
 get the details (message, status, place)
 T}	T{
 .ad l
-\fBtry { ... } catch (e) { ... }\fR
+\fBtry { ...\& } catch (e) { ...\& }\fR
 T}
 T{
 .ad l
 run cleanup however the block ends
 T}	T{
 .ad l
-\fBdefer cmd\fR or \fBfinally { ... }\fR
+\fBdefer cmd\fR or \fBfinally { ...\& }\fR
 T}
 T{
 .ad l
@@ -4189,7 +4189,7 @@ a command that \fBexits non\-zero raises an error\fR, which stops the script
 unless it is caught;
 .IP \(bu 2
 except when the command is the condition of \fBif\fR or \fBwhile\fR, the left side
-of \fB&&\fR or \fB||\fR, negated with \fB!\fR, or wrapped in \fBstatus(...)\fR or
+of \fB&&\fR or \fB||\fR, negated with \fB!\&\fR, or wrapped in \fBstatus(...)\fR or
 \fBcapture(...)\fR;
 .IP \(bu 2
 a pipeline fails if any command in it fails;
@@ -4229,7 +4229,7 @@ fn install() {
 install || echo "install failed"
 # cleaning up
 # install failed
-if ! install {
+if !\& install {
 	print("still going\en")
 }
 # cleaning up
@@ -4285,14 +4285,14 @@ T{
 \fBif [ \-f x ]; then ...; fi\fR
 T}	T{
 .ad l
-\fBif [ \-f x ] { ... }\fR
+\fBif [ \-f x ] { ...\& }\fR
 T}
 T{
 .ad l
 \fBfor f in a b; do ...; done\fR
 T}	T{
 .ad l
-\fBfor (f in ["a", "b"]) { ... }\fR
+\fBfor (f in ["a", "b"]) { ...\& }\fR
 T}
 T{
 .ad l
@@ -4303,10 +4303,10 @@ T}	T{
 T}
 T{
 .ad l
-\fBcase $x in ... esac\fR
+\fBcase $x in ...\& esac\fR
 T}	T{
 .ad l
-\fBswitch (x) { ... }\fR
+\fBswitch (x) { ...\& }\fR
 T}
 T{
 .ad l
@@ -4980,7 +4980,7 @@ An uncaught failed command ends it with \fBthat command's status\fR.
 Any other uncaught error ends it with status 1 (syntax and name errors: 2).
 .IP \(bu 2
 A command that cannot be found fails with status 127; a file that cannot
-be run (no execute permission, a directory, a \fB#!\fR interpreter that is
+be run (no execute permission, a directory, a \fB#!\&\fR interpreter that is
 missing) fails with 126 and says which (E0126). Both are ordinary failed
 commands.
 .PP
@@ -5048,7 +5048,7 @@ group. The command \fBkill\fR also takes job numbers:
 .nf
 sleep 10 &
 kill %1
-if ! wait %1 {   # stopped it; plain `wait` is always 0
+if !\& wait %1 {   # stopped it; plain `wait` is always 0
 	print("stopped it\en")
 }
 kill \-l 143                            # TERM
@@ -5555,7 +5555,7 @@ An unmatched optional group is \fBnull\fR in the match map.
 .PP
 The pieces you will use most:
 .IP \(bu 2
-\fBa\fR matches the letter a. \fB\e.\fR matches a real dot, because a bare \fB.\fR means
+\fBa\fR matches the letter a. \fB\e.\&\fR matches a real dot, because a bare \fB.\&\fR means
 "any one character".
 .IP \(bu 2
 \fB[abc]\fR matches one of a, b or c; \fB[^a\-z]\fR one character that is *not* a
@@ -5564,9 +5564,9 @@ tab; the capital (\fB\eD\fR) means the opposite.
 .IP \(bu 2
 \fB^\fR and \fB$\fR mean the start and the end of the text (they *anchor* the match).
 .IP \(bu 2
-\fB*\fR means "the thing before, any number of times", \fB+\fR "at least once", \fB?\fR
+\fB*\fR means "the thing before, any number of times", \fB+\fR "at least once", \fB?\&\fR
 "once or not at all", \fB{2,4}\fR "two to four times". They take as much as they
-can; with a \fB?\fR after them (*lazy*) as little as they can.
+can; with a \fB?\&\fR after them (*lazy*) as little as they can.
 .IP \(bu 2
 \fB( )\fR makes a *group* whose text you can read afterwards; \fB(?<name> )\fR gives
 it a name; \fBa|b\fR means a or b.
@@ -5588,14 +5588,14 @@ T{
 Literals, escapes
 T}	T{
 .ad l
-\fBa\fR  \fB\e.\fR  \fB\en \et \er \ef \ev \ea \ee\fR  \fB\ex41\fR  \fB\ex{41}\fR  \fB\eu{263A}\fR
+\fBa\fR  \fB\e.\&\fR  \fB\en \et \er \ef \ev \ea \ee\fR  \fB\ex41\fR  \fB\ex{41}\fR  \fB\eu{263A}\fR
 T}
 T{
 .ad l
 Any character
 T}	T{
 .ad l
-\fB.\fR (not newline unless flag \fBs\fR)
+\fB.\&\fR (not newline unless flag \fBs\fR)
 T}
 T{
 .ad l
@@ -5616,7 +5616,7 @@ T{
 Quantifiers
 T}	T{
 .ad l
-\fB*  +  ?  {n}  {n,}  {n,m}\fR, lazy: \fB*?  +?  ??  {n,m}?\fR
+\fB*  +  ?\&  {n}  {n,}  {n,m}\fR, lazy: \fB*?\&  +?\&  ??\&  {n,m}?\&\fR
 T}
 T{
 .ad l
@@ -5663,7 +5663,7 @@ T{
 \fBs\fR
 T}	T{
 .ad l
-\fB.\fR matches newline
+\fB.\&\fR matches newline
 T}
 T{
 .ad l
@@ -5682,9 +5682,9 @@ T}
 .TE
 .PP
 POSIX classes and escapes are ASCII unless the \fBu\fR flag is set. Matching
-always works on whole UTF\-8 characters: \fB.\fR matches \fBé\fR as one character. A
+always works on whole UTF\-8 characters: \fB.\&\fR matches \fBé\fR as one character. A
 byte that is not valid UTF\-8 (a file name can hold one) matches as one U+FFFD
-character, so \fB.\fR and \fB[^x]\fR cover it.
+character, so \fB.\&\fR and \fB[^x]\fR cover it.
 .PP
 The syntax is that of the Rust \fBregex\fR crate. Take care with these:
 .IP \(bu 2
@@ -5798,7 +5798,7 @@ the least width, in terminal columns, as \fBtext.width()\fR counts
 T}
 T{
 .ad l
-\fB.\fR and a number
+\fB.\&\fR and a number
 T}	T{
 .ad l
 digits after the point (\fBf\fR, \fBe\fR), significant digits (\fBg\fR), or the most characters of text
@@ -5821,7 +5821,7 @@ script runs when the value is written there (\fB${"x":d}\fR), else when it runs.
 Widths are at most 1000. There is no \fB*\fR for a width held in a variable.
 .PP
 The expression comes first and keeps its own colons, so
-\fB${ok ? 1 : 2:03}\fR formats the chosen number.
+\fB${ok ?\& 1 : 2:03}\fR formats the chosen number.
 .SS "If you know Python f\-strings"
 .PP
 .TS
@@ -5987,10 +5987,10 @@ T}	T{
 T}
 T{
 .ad l
-\fBread \-p "Name? " name\fR
+\fBread \-p "Name?\& " name\fR
 T}	T{
 .ad l
-\fBvar name = input("Name? ")\fR
+\fBvar name = input("Name?\& ")\fR
 T}
 T{
 .ad l
@@ -6001,10 +6001,10 @@ T}	T{
 T}
 T{
 .ad l
-\fBwhile read line; do ... done\fR
+\fBwhile read line; do ...\& done\fR
 T}	T{
 .ad l
-\fBfor (line in file.lines()) { ... }\fR
+\fBfor (line in file.lines()) { ...\& }\fR
 T}
 T{
 .ad l
@@ -6017,12 +6017,12 @@ T}
 .PP
 .RS 4
 .nf
-var name = input("Name? ")             # null if the input has ended
+var name = input("Name?\& ")             # null if the input has ended
 if (name != null) {
 	print("hello ${name}\en")
 }
 
-for (line in file.lines()) {            # e.g. ls | dksh script.dksh
+for (line in file.lines()) {            # e.g.\& ls | dksh script.dksh
 	print("got ${line}\en")
 }
 .fi
@@ -6219,6 +6219,13 @@ a new map with the keys of them all; a later value wins
 T}
 T{
 .ad l
+\fBlist.shuffle(items)\fR, \fBlist.sample(items, n)\fR
+T}	T{
+.ad l
+a new list in random order; \fBn\fR different items picked at random (an \fBn\fR larger than the list is an error). They use \fBmath.random\fR's numbers, so \fBmath.seed(n)\fR repeats them; the list given is not changed
+T}
+T{
+.ad l
 \fBlist.sum(items)\fR, \fBlist.any(items, cond)\fR, \fBlist.contains(items, x)\fR
 T}	T{
 .ad l
@@ -6355,6 +6362,13 @@ like \fBlen\fR and a slice, counting bytes
 T}
 T{
 .ad l
+\fBbytes.random(n)\fR
+T}	T{
+.ad l
+\fBn\fR bytes (0 to 1048576) from the system's random numbers, never from \fBmath.seed\fR, as a binary string; show them with \fBbytes.hex\fR
+T}
+T{
+.ad l
 \fBbytes.u8(s, at)\fR, \fBbytes.u16(s, at, {big})\fR, \fBbytes.u32(s, at, {big})\fR, \fBbytes.u64(s, at, {big})\fR
 T}	T{
 .ad l
@@ -6387,6 +6401,20 @@ T{
 T}	T{
 .ad l
 \fBfill\fR in front up to \fBwidth\fR terminal columns (as \fBtext.width\fR counts them); text that wide already is not cut
+T}
+T{
+.ad l
+\fBtext.padRight(s, width, fill = " ")\fR
+T}	T{
+.ad l
+\fBfill\fR after \fBs\fR up to \fBwidth\fR terminal columns; never cuts
+T}
+T{
+.ad l
+\fBtext.center(s, width, fill = " ")\fR
+T}	T{
+.ad l
+\fBfill\fR on both sides up to \fBwidth\fR columns; an odd rest goes after the text; never cuts
 T}
 T{
 .ad l
@@ -6885,7 +6913,42 @@ T{
 \fBfile.list(dir)\fR
 T}	T{
 .ad l
-sorted names in a directory, without \fB.\fR and \fB..\fR, hidden ones included
+sorted names in a directory, without \fB.\&\fR and \fB..\&\fR, hidden ones included
+T}
+T{
+.ad l
+\fBfile.walk(dir, {type, depth, hidden})\fR
+T}	T{
+.ad l
+every path under \fBdir\fR at any depth, a folder before what it holds, names in byte order; \fBtype\fR is \fB"file"\fR, \fB"dir"\fR or \fB"link"\fR, \fBdepth\fR the levels to go down, \fBhidden: false\fR skips dot names and folders. Links are listed, never followed; a folder below the top that cannot be read is skipped. \fB"."\fR gives paths without \fB./\fR
+T}
+T{
+.ad l
+\fBfile.chmod(p, mode)\fR
+T}	T{
+.ad l
+set the permission bits to \fBmode\fR, a number from 0 to \fB0o7777\fR (\fB0o644\fR); a link is followed
+T}
+T{
+.ad l
+\fBfile.chown(p, uid, gid)\fR
+T}	T{
+.ad l
+set the owner and group by number; \fBnull\fR leaves one alone; only root may give a file away
+T}
+T{
+.ad l
+\fBfile.symlink(target, link)\fR, \fBfile.readLink(p)\fR
+T}	T{
+.ad l
+make a symbolic link holding the text \fBtarget\fR (not checked); the text a link holds (an error for anything else)
+T}
+T{
+.ad l
+\fBfile.touch(p, time = null)\fR
+T}	T{
+.ad l
+make the file when missing, and set its modification and access time to \fBtime\fR (a datetime or seconds since 1970), or to now
 T}
 T{
 .ad l
@@ -6934,7 +6997,7 @@ T{
 \fBpath.match(name, pattern)\fR
 T}	T{
 .ad l
-does the string fit a wildcard pattern (\fB*\fR, \fB?\fR, \fB[abc]\fR)? \fBpath.match("a.c", "*.c")\fR is \fBtrue\fR; \fB*\fR also matches \fB/\fR
+does the string fit a wildcard pattern (\fB*\fR, \fB?\&\fR, \fB[abc]\fR)? \fBpath.match("a.c", "*.c")\fR is \fBtrue\fR; \fB*\fR also matches \fB/\fR
 T}
 T{
 .ad l
@@ -6948,21 +7011,21 @@ T{
 \fBpath.clean(p)\fR
 T}	T{
 .ad l
-\fB.\fR, repeated slashes and what \fB..\fR cancels removed, not made absolute (\fB..\fR it cannot cancel stays); \fB.\fR for nothing
+\fB.\&\fR, repeated slashes and what \fB..\&\fR cancels removed, not made absolute (\fB..\&\fR it cannot cancel stays); \fB.\&\fR for nothing
 T}
 T{
 .ad l
 \fBpath.relative(p, base)\fR
 T}	T{
 .ad l
-how to get to \fBp\fR from the directory \fBbase\fR (both made absolute first; \fB.\fR for the same place)
+how to get to \fBp\fR from the directory \fBbase\fR (both made absolute first; \fB.\&\fR for the same place)
 T}
 T{
 .ad l
 \fBpath.abs(p)\fR
 T}	T{
 .ad l
-absolute and tidy, from the current directory; \fB.\fR, \fB..\fR and repeated slashes go, links are not followed, the path need not exist
+absolute and tidy, from the current directory; \fB.\&\fR, \fB..\&\fR and repeated slashes go, links are not followed, the path need not exist
 T}
 T{
 .ad l
@@ -7008,7 +7071,7 @@ The loop prints \fBa.txt: file\fR and then \fBlogs: dir\fR.
 What to know:
 .IP \(bu 2
 \fBfile.list\fR gives names, not paths, sorted, hidden ones included (\fB.git\fR is
-there), without \fB.\fR and \fB..\fR. Join with \fBpath.join(dir, name)\fR. \fBglob\fR is the
+there), without \fB.\&\fR and \fB..\&\fR. Join with \fBpath.join(dir, name)\fR. \fBglob\fR is the
 one that skips hidden names.
 .IP \(bu 2
 \fBfile.mkdir\fR on a directory that is there does nothing, so it is safe to call
@@ -7154,7 +7217,7 @@ file, and gives back what the function returns.
 .RS 4
 .nf
 var count = file.lock("counter.lock", fn() {
-	var n = exists("counter") ? int(file.read("counter")) : 0
+	var n = exists("counter") ?\& int(file.read("counter")) : 0
 	file.write("counter", str(n + 1))
 	return n + 1
 })
@@ -7287,6 +7350,13 @@ T{
 T}	T{
 .ad l
 host name, process id of the shell
+T}
+T{
+.ad l
+\fBsys.uuid()\fR
+T}	T{
+.ad l
+a random version 4 UUID as text (36 characters), from the system's random numbers, never from \fBmath.seed\fR
 T}
 T{
 .ad l
@@ -7661,7 +7731,7 @@ if (i != null && ui.confirm("Really?")) {
 .PP
 The menu is a full\-screen list on a terminal and a numbered list that reads a
 number or the start of a name at the text level; \fBconfirm\fR is Yes/No or
-\fBReally? [y/N]\fR. With no input to read, they give \fBnull\fR and \fBfalse\fR and say
+\fBReally?\& [y/N]\fR. With no input to read, they give \fBnull\fR and \fBfalse\fR and say
 so on standard error.
 .PP
 A program that draws a scene (a game, a dashboard) uses a canvas of layers and
@@ -8382,7 +8452,7 @@ map of strings; \fBenvfile.stringify(map)\fR and \fBenvfile.save(path, map)\fR w
 .IP \(bu 2
 A line is \fBKEY=value\fR, with \fBexport \fR allowed before the name. Blank lines and \fB#\fR comments are skipped.
 .IP \(bu 2
-\fB'single quotes'\fR are literal. \fB"double quotes"\fR read \fB\e"\fR, \fB\e\e\fR, \fB\en\fR, \fB\e$\fR and `\fB\e\fR `\fB. An unquoted value runs to the end of the line, and a \fR #` after it starts a comment.
+\fB'single quotes'\fR are literal. \fB"double quotes"\fR read \fB\e"\fR, \fB\e\e\fR, \fB\en\fR, \fB\e$\fR and `\fB\e\fR `\fB.\& An unquoted value runs to the end of the line, and a \fR #` after it starts a comment.
 .IP \(bu 2
 Nothing is expanded: \fBPATH=$HOME/bin\fR gives the text \fB$HOME/bin\fR.
 .IP \(bu 2
@@ -8752,7 +8822,7 @@ to find out, and \fBzsv.save\fR the records again to rebuild them.
 .SS "Waiting, trying again and time limits"
 .PP
 Three global functions for scripts that run unattended. Each takes a function:
-the work to do, written as \fBfn() { ... }\fR.
+the work to do, written as \fBfn() { ...\& }\fR.
 .PP
 .TS
 allbox;
@@ -8991,7 +9061,7 @@ Output:
                           \-==###\-
                 =*%#+:   .:=#@@@@@+\-
                +#%@@@%:  :::::*@@%%#+
-               \-+*###*. .::::::====:
+               \-+*###*.\& .::::::====:
                 .:\-\-:     ::::\-==\-.
                            .:\-\-:.
 
@@ -9183,7 +9253,7 @@ T{
 \fBtesting.snapshot(name, value)\fR
 T}	T{
 .ad l
-compare with \fBsnapshots/NAME.snap\fR next to the file: a string as it is, anything else as indented JSON; a missing snapshot is written; a different one fails with a line diff, or is replaced when \fBDKSH_UPDATE\fR is set. The name is a plain file name (no \fB/\fR or \fB..\fR), the folder is next to the script that calls it, and writing a snapshot prints a \fBNOTE\fR line
+compare with \fBsnapshots/NAME.snap\fR next to the file: a string as it is, anything else as indented JSON; a missing snapshot is written; a different one fails with a line diff, or is replaced when \fBDKSH_UPDATE\fR is set. The name is a plain file name (no \fB/\fR or \fB..\&\fR), the folder is next to the script that calls it, and writing a snapshot prints a \fBNOTE\fR line
 T}
 T{
 .ad l
@@ -9732,7 +9802,7 @@ if (len(args) < 1) {
 }
 
 const logDir = args[0]
-const days = len(args) > 1 ? int(args[1]) : 7
+const days = len(args) > 1 ?\& int(args[1]) : 7
 const lock = "/tmp/rotate.lock"
 
 if (exists(lock)) {
@@ -9815,7 +9885,7 @@ A trap handler runs between statements; it cannot interrupt a command that
 is already running.
 .IP \(bu 2
 \fBfile.lines\fR reads the whole input before giving the first line. To read as
-lines arrive, start a chain with a command (\fBtail \-f log |> ...\fR).
+lines arrive, start a chain with a command (\fBtail \-f log |> ...\&\fR).
 .IP \(bu 2
 There are no aliases; use functions.
 .IP \(bu 2

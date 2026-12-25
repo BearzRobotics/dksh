@@ -379,7 +379,7 @@ binary as hex, lists of text); \fBvalues\fR the fields without a name.
 The text of an event's message is in the provider's DLL on the Windows disk, not
 in the log, so the module gives the provider, the id and the data, not the
 sentence that the Event Viewer shows. A log damaged in its middle gives the
-events that can be read, and an error \fBevtx: FILE: ...\fR naming what could not.
+events that can be read, and an error \fBevtx: FILE: ...\&\fR naming what could not.
 .SH "PLAIN WINDOWS FILES: winfiles"
 .PP
 Reads the text and XML files of a Windows installation. Windows writes text as
@@ -445,7 +445,7 @@ export NAME=value          env.NAME = "value"
 NAME=value                 the same, only when NAME is already in the environment
 export PATH="$PATH:~/x"    env.PATH = "${env.PATH}:${env.HOME}/x"
 alias ll='ls \-l'           fn ll(...rest) { ls \-l @rest }
-\&. "$HOME/.cargo/env"       env.PATH = "${env.HOME}/.cargo/bin:${env.PATH}"
+\&.\& "$HOME/.cargo/env"       env.PATH = "${env.HOME}/.cargo/bin:${env.PATH}"
 .fi
 .RE
 .PP

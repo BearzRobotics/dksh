@@ -10,6 +10,7 @@ const mem = @import("mem.zig");
 const sys = @import("sys.zig");
 const value = @import("value.zig");
 const Interp = @import("interp.zig").Interp;
+const lib = @import("lib.zig");
 
 const Value = value.Value;
 const Span = ast.Span;
@@ -88,6 +89,120 @@ pub fn list(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const out = Value.newArray();
     for (names) |n| out.items.append(mem.gpa, .{ .str = n }) catch @panic("out of memory");
     return .{ .array = out };
+}
+
+/// What `file.walk` was asked for.
+const Walk = struct {
+    want: ?[]const u8 = null, // "file", "dir" or "link"; null for everything
+    depth: usize = std.math.maxInt(usize),
+    hidden: bool = true,
+    out: *value.Array,
+};
+
+fn walkDir(ip: *Interp, span: Span, w: *Walk, shown: []const u8, real: []const u8, level: usize) Error!void {
+    const names = sys.listDir(mem.gpa, real) catch {
+        // The top directory must be readable; one deeper down that is not is skipped, as find goes on.
+        if (level == 1) return ip.raiseFile(span, real, "file.walk: cannot read {s}: {s}", .{ real, sys.errnoText() });
+        return;
+    };
+    std.mem.sort([]u8, names, {}, lessThan);
+    for (names) |name| {
+        if (!w.hidden and name.len > 0 and name[0] == '.') continue;
+        const child = if (shown.len == 0) name else std.fmt.allocPrint(mem.gpa, "{s}{s}{s}", .{ shown, if (std.mem.endsWith(u8, shown, "/")) "" else "/", name }) catch @panic("out of memory");
+        const real_child = std.fmt.allocPrint(mem.gpa, "{s}{s}{s}", .{ real, if (std.mem.endsWith(u8, real, "/")) "" else "/", name }) catch @panic("out of memory");
+        const kind = (sys.typeOf(mem.gpa, real_child) catch null) orelse continue;
+        if (w.want == null or std.mem.eql(u8, w.want.?, kind)) w.out.items.append(mem.gpa, .{ .str = child }) catch @panic("out of memory");
+        if (std.mem.eql(u8, kind, "dir") and level < w.depth) try walkDir(ip, span, w, child, real_child, level + 1);
+    }
+}
+
+/// `file.walk(dir, settings = {})`: every path under `dir`, at any depth, as `dir/sub/name`, a directory
+/// before what it holds and the names of each directory in byte order. Links are listed, never followed.
+/// Settings: `type` ("file", "dir" or "link"), `depth` (how many levels, 1 or more) and `hidden` (false leaves out
+/// names that start with a dot, and does not go into such directories).
+pub fn walk(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const dir = try path(ip, args[0], span, "file.walk", "the directory");
+    var w: Walk = .{ .out = Value.newArray() };
+    if (args.len > 1) {
+        if (args[1] != .map) return ip.raise(span, "file.walk: the settings must be a map, got {s}", .{args[1].typeName()});
+        var it = args[1].map.m.iterator();
+        while (it.next()) |e| {
+            const k = e.key_ptr.*;
+            const v = e.value_ptr.*;
+            if (std.mem.eql(u8, k, "type")) {
+                if (v == .null_) continue;
+                if (v != .str or !(std.mem.eql(u8, v.str, "file") or std.mem.eql(u8, v.str, "dir") or std.mem.eql(u8, v.str, "link") or std.mem.eql(u8, v.str, "any"))) return ip.raise(span, "file.walk: `type` is \"file\", \"dir\", \"link\" or \"any\"", .{});
+                if (!std.mem.eql(u8, v.str, "any")) w.want = v.str;
+            } else if (std.mem.eql(u8, k, "depth")) {
+                if (v == .null_) continue;
+                if (v != .int or v.int < 1) return ip.raise(span, "file.walk: `depth` is a whole number of 1 or more", .{});
+                w.depth = @intCast(v.int);
+            } else if (std.mem.eql(u8, k, "hidden")) {
+                if (v != .bool_) return ip.raise(span, "file.walk: `hidden` must be true or false", .{});
+                w.hidden = v.bool_;
+            } else return ip.raise(span, "file.walk: unknown setting `{s}` (type, depth or hidden)", .{k});
+        }
+    }
+    // "." is the directory you are in: its paths start at the name, as `glob` gives them.
+    const shown: []const u8 = if (std.mem.eql(u8, dir, ".")) "" else dir;
+    try walkDir(ip, span, &w, shown, dir, 1);
+    return .{ .array = w.out };
+}
+
+fn modeArg(ip: *Interp, v: Value, span: Span) Error!u32 {
+    if (v != .int or v.int < 0 or v.int > 0o7777) return ip.raise(span, "file.chmod: the mode is a whole number from 0 to 0o7777 (such as 0o644), got {s}", .{if (v == .int) mem.print("{d}", .{v.int}) else v.typeName()});
+    return @intCast(v.int);
+}
+
+/// `file.chmod(path, mode)`: the permission bits (`0o644`); a link is followed.
+pub fn chmod(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const p = try path(ip, args[0], span, "file.chmod", "the path");
+    const mode = try modeArg(ip, args[1], span);
+    sys.chmodPath(mem.gpa, p, mode) catch return ip.raiseFile(span, p, "file.chmod: cannot change {s}: {s}", .{ p, sys.errnoText() });
+    return .null_;
+}
+
+fn idArg(ip: *Interp, v: Value, span: Span, what: []const u8) Error!u32 {
+    if (v == .null_) return sys.unchanged;
+    if (v != .int or v.int < 0 or v.int >= sys.unchanged) return ip.raise(span, "file.chown: {s} is a whole number (a user or group id) or null, got {s}", .{ what, if (v == .int) mem.print("{d}", .{v.int}) else v.typeName() });
+    return @intCast(v.int);
+}
+
+/// `file.chown(path, uid, gid)`: the owner and group; null leaves one as it is; a link is followed.
+pub fn chown(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const p = try path(ip, args[0], span, "file.chown", "the path");
+    const uid = try idArg(ip, args[1], span, "the user");
+    const gid = try idArg(ip, args[2], span, "the group");
+    sys.chownPath(mem.gpa, p, uid, gid) catch return ip.raiseFile(span, p, "file.chown: cannot change {s}: {s}", .{ p, sys.errnoText() });
+    return .null_;
+}
+
+/// `file.symlink(target, link)`: make `link` a symbolic link that holds the text `target` (not checked).
+pub fn symlink(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const target = try path(ip, args[0], span, "file.symlink", "the target");
+    const link = try path(ip, args[1], span, "file.symlink", "the link");
+    sys.symlinkPath(mem.gpa, target, link) catch return ip.raiseFile(span, link, "file.symlink: cannot make {s}: {s}", .{ link, sys.errnoText() });
+    return .null_;
+}
+
+/// `file.readLink(path)`: the text a symbolic link holds; an error when `path` is not a link.
+pub fn readLink(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const p = try path(ip, args[0], span, "file.readLink", "the path");
+    const text = sys.readLinkPath(mem.gpa, p) catch return ip.raiseFile(span, p, "file.readLink: cannot read {s}: {s}", .{ p, sys.errnoText() });
+    return .{ .str = text };
+}
+
+/// `file.touch(path, time = null)`: make the file when it is not there, and set its modification and access
+/// times to `time` (a datetime or seconds since 1970), or to now.
+pub fn touch(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    const p = try path(ip, args[0], span, "file.touch", "the path");
+    var seconds: ?i64 = null;
+    if (args.len > 1 and args[1] != .null_) {
+        const moment = try lib.momentOfNamed(ip, args[1], span, "file.touch: ");
+        seconds = moment.unix(lib.tzOf(ip)) orelse return ip.raise(span, "file.touch: the time needs a date", .{});
+    }
+    sys.touchPath(mem.gpa, p, seconds) catch return ip.raiseFile(span, p, "file.touch: cannot touch {s}: {s}", .{ p, sys.errnoText() });
+    return .null_;
 }
 
 // ------------------------------------------------------------------ file.lock

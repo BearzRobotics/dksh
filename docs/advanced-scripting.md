@@ -568,10 +568,22 @@ refused: file.remove: cannot remove site: Directory not empty
 ```
 
 `file.list` gives sorted names (hidden ones too), never `.` or `..`.
+`file.walk(dir)` gives every path below a directory, at any depth, in order, a
+folder before what it holds. `file.walk("site", {type: "file", depth: 2})` keeps
+the files of the top two levels, and `hidden: false` leaves out names that start
+with a dot. It never follows a link, and it only lists: nothing is changed.
 `file.copy` and `file.move` replace a file already at the new name, so check
-with `exists` first when that would hurt. Nothing here ever walks into a
-directory: that is what stops a typo from deleting a tree. `file.copy` will not
+with `exists` first when that would hurt. Nothing here that changes
+files ever goes into a directory (`file.walk` only lists): that is what stops a
+typo from deleting a tree. `file.copy` will not
 write through a link that points at nothing.
+
+`file.chmod("run.sh", 0o755)` sets permission bits (the number is written in
+octal), `file.chown(p, uid, gid)` sets the owner (`null` leaves one as it is),
+`file.symlink("real.txt", "alias.txt")` makes a symbolic link and
+`file.readLink("alias.txt")` says where it points, and `file.touch(p)` makes an
+empty file or sets the time of one that is there (`file.touch(p, 86400)` sets
+it to a moment you give).
 
 ### Run a command and use its output
 
@@ -1148,11 +1160,15 @@ The words typed after a script's name are its **arguments**: in
 starts with a dash is an **option**, which changes how the script behaves.
 
 `cli.parse` reads them for you. You list each option your script accepts, with
-`default` (the value when it is not typed), `short` (a one-letter name) and
+`default` (the value when it is not typed), `short` (a short name of one or two characters) and
 `help` (a line explaining it). It gives back a value, here `opts`: each option
 is in it under its own name, and everything else is in `opts.args`. Anyone
 running the script can type `--help` to see the options. `help cli.parse`, and
-"Script arguments" in the language manual, explain every part.
+"Script arguments" in the language manual, explain every part: switches that
+count (`type: "count"`, so `-vvv` gives 3), `--no-NAME` to turn a switch off,
+values read from an environment variable (`env: "APP_DIR"`), words typed
+`name=value` as `dd` takes them (`named: true`), and subcommands such as
+`tool add FILE` (`commands`).
 
 Save this as `greet.dksh`, then run it as shown below:
 
@@ -1358,7 +1374,11 @@ bring a stopped job to the front or let it run behind.
 ### Choose a random number
 
 `math.random(a, b)` gives a whole number from `a` up to, but not including,
-`b`.
+`b`. `list.shuffle(items)` gives a new list in random order,
+`list.sample(items, 3)` three different items, and `sys.uuid()` a random
+identifier such as `3f2b8c1e-9d4a-4f6b-8a1c-5e7d2b9f0a34`. `math.seed(n)` makes
+`math.random`, `list.shuffle` and `list.sample` repeat, which helps in tests;
+`sys.uuid()` and `bytes.random(n)` never repeat.
 
 ```dksh run
 var roll = math.random(1, 7)        # 1 to 6: the end is not included

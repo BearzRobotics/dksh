@@ -561,6 +561,61 @@ pub fn mkfifo(gpa: std.mem.Allocator, path: []const u8, mode: linux.mode_t) Erro
     }
 }
 
+/// `chmod`: the permission bits of `path` (what a link points to, as chmod(1) does).
+pub fn chmodPath(gpa: std.mem.Allocator, path: []const u8, mode: u32) Error!void {
+    const z = dupeZ(gpa, path) catch return error.SysError;
+    defer gpa.free(z);
+    _ = try check(linux.chmod(z.ptr, @intCast(mode)));
+}
+
+/// `chown`: the owner and group of `path`; `unchanged` (all bits set) leaves one alone.
+pub const unchanged: u32 = std.math.maxInt(u32);
+pub fn chownPath(gpa: std.mem.Allocator, path: []const u8, uid: u32, gid: u32) Error!void {
+    const z = dupeZ(gpa, path) catch return error.SysError;
+    defer gpa.free(z);
+    _ = try check(linux.chown(z.ptr, uid, gid));
+}
+
+/// Make the symbolic link `link`, which holds the text `target`.
+pub fn symlinkPath(gpa: std.mem.Allocator, target: []const u8, link: []const u8) Error!void {
+    const zt = dupeZ(gpa, target) catch return error.SysError;
+    defer gpa.free(zt);
+    const zl = dupeZ(gpa, link) catch return error.SysError;
+    defer gpa.free(zl);
+    _ = try check(linux.symlink(zt.ptr, zl.ptr));
+}
+
+/// What the symbolic link `path` holds (not followed).
+pub fn readLinkPath(gpa: std.mem.Allocator, path: []const u8) Error![]u8 {
+    const z = dupeZ(gpa, path) catch return error.SysError;
+    defer gpa.free(z);
+    var buf: [4096]u8 = undefined;
+    const n = try check(linux.readlink(z.ptr, &buf, buf.len));
+    if (n == buf.len) {
+        last_errno = .NAMETOOLONG;
+        return error.SysError;
+    }
+    return gpa.dupe(u8, buf[0..n]) catch {
+        last_errno = .NOMEM;
+        return error.SysError;
+    };
+}
+
+/// `touch`: make the file `path` when it is not there, and set its access and modification times
+/// to `seconds` since 1970, or to now when that is null.
+pub fn touchPath(gpa: std.mem.Allocator, path: []const u8, seconds: ?i64) Error!void {
+    const z = dupeZ(gpa, path) catch return error.SysError;
+    defer gpa.free(z);
+    const fd = open(gpa, path, .{ .ACCMODE = .WRONLY, .CREAT = true, .NOCTTY = true, .CLOEXEC = true }, 0o666) catch return error.SysError;
+    close(fd);
+    if (seconds) |sec| {
+        const both = [2]linux.timespec{ .{ .sec = sec, .nsec = 0 }, .{ .sec = sec, .nsec = 0 } };
+        _ = try check(linux.utimensat(linux.AT.FDCWD, z.ptr, &both, 0));
+    } else {
+        _ = try check(linux.utimensat(linux.AT.FDCWD, z.ptr, null, 0));
+    }
+}
+
 /// Remove the file `path` (a link or a named pipe too); nothing when it is not there.
 pub fn unlinkFile(gpa: std.mem.Allocator, path: []const u8) void {
     const z = dupeZ(gpa, path) catch return;

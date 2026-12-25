@@ -211,7 +211,7 @@ is particular to zsh:
 | `${(s:,:)s}` | `text.split(s, ",")` |
 | `$path` (an array) | `env.PATH` is one string: `text.split(env.PATH, ":")` |
 | `*(.)`, `*(/)` (glob qualifiers) | `glob("*")`, then `isFile(f)`, `isDir(f)` or `path.type(f)` |
-| `**/*.zig` | `glob` goes one folder down at most: use `@(find . -name '*.zig')` |
+| `**/*.zig` | `glob` goes one folder down at most: use `file.walk(".", {type: "file"})` and keep the names that end in `.zig`, or `@(find . -name '*.zig')` |
 | `PROMPT`, `RPROMPT` | `fn prompt()` in `dkshrc.dksh` returns the prompt |
 | `compinit`, `compdef` | completion is built in; there is no setup |
 | syntax highlighting and autosuggestion plugins | built in |

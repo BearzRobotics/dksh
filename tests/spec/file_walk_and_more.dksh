@@ -1,0 +1,76 @@
+# file.walk, chmod, chown, symlink, readLink, touch; list.shuffle and sample; text.padRight and center.
+var dir = file.tempDir()
+var old = cwd()
+cd $dir
+file.mkdir("t/a/b")
+file.mkdir("t/.hid/x")
+for (f in ["t/top", "t/a/f1", "t/a/b/f2", "t/.hid/x/f3"]) { file.write(f, "") }
+file.symlink("a", "t/ln")
+print("${file.walk("t")}\n")
+print("${file.walk("t", {type: "file"})}\n")
+print("${file.walk("t", {type: "dir", hidden: false})}\n")
+print("${file.walk("t", {depth: 1})}\n")
+print("${file.walk("t", {type: "link"})}\n")
+cd t
+print("${file.walk(".", {depth: 2, type: "file"})}\n")
+cd ..
+for (bad in [{type: "x"}, {depth: 0}, {hidden: 1}, {nope: 1}]) {
+	try {
+		file.walk("t", bad)
+	} catch (e) {
+		print("${e.message}\n")
+	}
+}
+try { file.walk("t/missing") } catch (e) { print("${e.message}\n") }
+
+file.chmod("t/top", 0o640)
+print("${path.stat("t/top").perms}\n")
+file.chmod("t/a", 0o750)
+print("${path.stat("t/a").perms}\n")
+for (bad in [-1, 0o10000, "644", 1.5]) {
+	try { file.chmod("t/top", bad) } catch (e) { print("${e.message}\n") }
+}
+file.chown("t/top", sys.uid(), null)
+file.chown("t/top", null, null)
+try { file.chown("t/top", "me", null) } catch (e) { print("${e.message}\n") }
+
+print("${file.readLink("t/ln")} ${path.type("t/ln")}\n")
+try { file.readLink("t/top") } catch (e) { print("${e.message}\n") }
+try { file.symlink("x", "t/ln") } catch (e) { print("${e.message}\n") }
+file.symlink("/no/such/place", "t/dangling")
+print("${file.readLink("t/dangling")}\n")
+
+file.touch("t/new")
+print("${exists("t/new")} ${file.read("t/new") == ""}\n")
+file.touch("t/new", 86400)
+print("${path.stat("t/new").mtime == time.at(86400)}\n")
+file.touch("t/new", time.at(172800))
+print("${path.stat("t/new").mtime == time.at(172800)}\n")
+file.write("t/keep", "data")
+file.touch("t/keep")
+print("${file.read("t/keep")}\n")
+
+math.seed(3)
+var a = list.shuffle([1, 2, 3, 4, 5, 6])
+math.seed(3)
+var b = list.shuffle([1, 2, 3, 4, 5, 6])
+print("${a == b} ${list.sort(a)}\n")
+var orig = [1, 2, 3]
+list.shuffle(orig)
+print("${orig} ${list.shuffle([])} ${list.shuffle([9])}\n")
+var s = list.sample(["a", "b", "c", "d"], 3)
+print("${len(s)} ${len(list.unique(s))} ${list.sample([1, 2], 0)}\n")
+for (bad in [() => list.sample([1], 2), () => list.sample([1], -1), () => list.sample(5, 1), () => list.shuffle("x")]) {
+	try { bad() } catch (e) { print("${e.message}\n") }
+}
+print("${len(sys.uuid())} ${sys.uuid() != sys.uuid()} ${regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$").test(sys.uuid())}\n")
+print("${bytes.len(bytes.random(0))} ${bytes.len(bytes.random(33))}\n")
+try { bytes.random(-1) } catch (e) { print("${e.message}\n") }
+
+print("[${text.padRight("ab", 5)}] [${text.padRight("ab", 5, ".")}] [${text.padRight("日本", 6, "-")}] [${text.padRight("abcdef", 3)}] [${text.padRight("", 2)}]\n")
+print("[${text.center("ab", 7, "*")}] [${text.center("ab", 5)}] [${text.center("abcdef", 3)}] [${text.center("日", 4, ".")}]\n")
+for (bad in [() => text.padRight("a", -1), () => text.padRight("a", 3, "ab"), () => text.center("a", 3, ""), () => text.center(5, 3)]) {
+	try { bad() } catch (e) { print("${e.message}\n") }
+}
+cd $old
+rm -rf $dir

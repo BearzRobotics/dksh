@@ -84,7 +84,7 @@ parts.
 |------|------------------|------|
 | `ui.box({title})` | a frame | a line `-- title --` |
 | `ui.label({text})` | one line at a position | the line |
-| `ui.text({text})` | wrapped, scrollable text | the text |
+| `ui.text({text, select})` | wrapped, scrollable text; `select` marks a mouse selection and hands its text back as `selection` | the text |
 | `ui.list({items, selected})` | a list with the choice marked | `> item` lines |
 | `ui.status(text)` | the bottom row | the line |
 | `ui.progress({value, label})` | a bar (one updating line outside a screen) | `label: 40%`, about every tenth |

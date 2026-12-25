@@ -48,7 +48,7 @@ three results, three forms.
 | write a file | `file.write(p, text)` | `cmd > p` for what a command prints |
 | take turns on a file with other scripts | `file.lock(p, fn)` | the program `flock` for a whole command line; `file.lock` guards several statements |
 | make, copy, move or remove one file or directory | `file.mkdir(p)`, `file.copy(a, b)`, `file.move(a, b)`, `file.remove(p)` | the programs `mkdir`, `cp`, `mv` and `rm` for whole trees (`cp -r`) and for their options |
-| list a directory | `file.list(dir)` for the names, `glob("dir/*")` for matching paths | `ls` shows them to a person; `ls \|> where(...)` gives records |
+| list a directory | `file.list(dir)` for the names, `glob("dir/*")` for matching paths, `file.walk(dir)` for everything below it | `ls` shows them to a person; `ls \|> where(...)` gives records |
 | sort a list | `sortBy(items)` | `list.sort(items)` runs the same code (likewise `list.reverse`, `list.unique`, `list.flatten`, `list.zip`, `list.chunk` and the stages of those names) |
 | read data in text you hold | `json.parse(s)` | `s \|> from("json")` in a chain |
 | read data from a file | `json.load(p)` | `file.read(p) \|> from("json")` |

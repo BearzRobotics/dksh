@@ -1,0 +1,42 @@
+["t/.hid", "t/.hid/x", "t/.hid/x/f3", "t/a", "t/a/b", "t/a/b/f2", "t/a/f1", "t/ln", "t/top"]
+["t/.hid/x/f3", "t/a/b/f2", "t/a/f1", "t/top"]
+["t/a", "t/a/b"]
+["t/.hid", "t/a", "t/ln", "t/top"]
+["t/ln"]
+["a/f1", "top"]
+file.walk: `type` is "file", "dir", "link" or "any"
+file.walk: `depth` is a whole number of 1 or more
+file.walk: `hidden` must be true or false
+file.walk: unknown setting `nope` (type, depth or hidden)
+file.walk: cannot read t/missing: No such file or directory
+0640
+0750
+file.chmod: the mode is a whole number from 0 to 0o7777 (such as 0o644), got -1
+file.chmod: the mode is a whole number from 0 to 0o7777 (such as 0o644), got 4096
+file.chmod: the mode is a whole number from 0 to 0o7777 (such as 0o644), got string
+file.chmod: the mode is a whole number from 0 to 0o7777 (such as 0o644), got float
+file.chown: the user is a whole number (a user or group id) or null, got string
+a link
+file.readLink: cannot read t/top: Invalid argument
+file.symlink: cannot make t/ln: File exists
+/no/such/place
+true true
+true
+true
+data
+true [1, 2, 3, 4, 5, 6]
+[1, 2, 3] [] [9]
+3 3 []
+list.sample: cannot take 2 items out of 1
+list.sample: cannot take -1 items out of 1
+list.sample needs a list, got int
+list.shuffle needs a list, got string
+36 true true
+0 33
+bytes.random: 0 to 1048576 bytes, got -1
+[ab   ] [ab...] [日本--] [abcdef] [  ]
+[**ab***] [ ab  ] [abcdef] [.日.]
+text.padRight: the width is 0 to 100000, got -1
+text.padRight: the fill is one character that takes one column, got "ab"
+text.center: the fill is one character that takes one column, got ""
+text.center: the text must be a string, got int
