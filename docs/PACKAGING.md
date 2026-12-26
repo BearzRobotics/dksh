@@ -62,6 +62,15 @@ page from the Markdown ones (`tools/mkroff.dksh`). Commit what it wrote.
 page is stale, and `scripts/release.sh` runs it, so a source archive is never
 made from a commit with a stale page.
 
+`scripts/release.sh` makes the source tarball (`dist/dksh-VERSION.tar.gz`). It is
+`git archive` of `HEAD` plus `zig-pkg/`, the fetched dependencies, which are not in git
+(`.gitignore`) but must be in the release so that it builds offline. Run `zig build` once
+before it, so that `zig-pkg/` is there. The script then runs `scripts/check-tarball.sh`,
+which fails the release when a package that `build.zig.zon` names, or that one of those
+names, is missing from `zig-pkg/`. Run it by hand on any tarball:
+`scripts/check-tarball.sh dist/dksh-VERSION.tar.gz`. The Zig hash `zig fetch` prints is the
+same with or without `zig-pkg/`, since `.paths` in `build.zig.zon` leaves it out.
+
 Pack an archive with `tar --mode=go-w --owner=0 --group=0`: a checkout may be
 group-writable, and unpacking over `/` must not loosen `/etc` or `/usr`.
 
