@@ -9929,6 +9929,11 @@ status 2
 .fi
 .RE
 .PP
+\fB\-\-help\fR shows each option's default after its help text, as \fB(default: 1)\fR. A switch
+(\fBdefault: false\fR), an option with no default, an empty list and an empty text
+(\fBdefault: ""\fR) show none: an empty default means "work it out", and printing
+\fB(default: )\fR would tell the reader nothing.
+.PP
 \fBKinds of option.\fR The \fBdefault\fR decides what an option takes. \fBtype\fR says it
 outright: \fB"bool"\fR, \fB"int"\fR, \fB"float"\fR, \fB"string"\fR, \fB"list"\fR, \fB"datetime"\fR or \fB"count"\fR.
 .PP

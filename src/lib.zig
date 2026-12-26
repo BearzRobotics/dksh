@@ -718,7 +718,10 @@ fn notes(o: Option) []const u8 {
     }
     if (o.required) {
         out.appendSlice(mem.gpa, " (required)") catch {};
-    } else if (!switchy(o) and o.default != .null_ and !(o.default == .array and o.default.array.items.items.len == 0)) {
+    } else if (!switchy(o) and o.default != .null_ and !(o.default == .array and o.default.array.items.items.len == 0) and
+        !(o.default == .str and o.default.str.len == 0))
+    {
+        // A default is worth showing only when it says something: none, an empty list and an empty text do not (issue #2).
         out.print(mem.gpa, " (default: {s})", .{value.toDisplayString(o.default)}) catch {};
     }
     if (o.kind == .list and !o.positional) out.appendSlice(mem.gpa, " (may be repeated)") catch {};

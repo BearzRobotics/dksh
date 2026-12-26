@@ -1,0 +1,13 @@
+Usage: demo [options] [args...]
+
+Show the help of an empty default.
+
+Options:
+      --output VALUE  write to FILE instead of standard output
+      --name VALUE    who to greet (default: world)
+      --times NUMBER  how many times (default: 1)
+      --zero NUMBER   a count that starts at zero (default: 0)
+      --loud          use capital letters
+      --skip VALUE    names to skip (may be repeated)
+  -h, --help          show this help and exit
+  -d, --debug         turn on debug output

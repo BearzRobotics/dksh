@@ -4927,6 +4927,11 @@ Try 'greet --help' for more information.
 status 2
 ```
 
+`--help` shows each option's default after its help text, as `(default: 1)`. A switch
+(`default: false`), an option with no default, an empty list and an empty text
+(`default: ""`) show none: an empty default means "work it out", and printing
+`(default: )` would tell the reader nothing.
+
 **Kinds of option.** The `default` decides what an option takes. `type` says it
 outright: `"bool"`, `"int"`, `"float"`, `"string"`, `"list"`, `"datetime"` or `"count"`.
 

@@ -1,0 +1,10 @@
+# An option whose default is the empty text has no default worth showing, as a switch (false) and an empty
+# list have none; a default with something in it is still shown (issue #2).
+cli.parse({
+	output: {default: "", help: "write to FILE instead of standard output"},
+	name: {default: "world", help: "who to greet"},
+	times: {default: 1, help: "how many times"},
+	zero: {default: 0, help: "a count that starts at zero"},
+	loud: {default: false, help: "use capital letters"},
+	skip: {type: "list", help: "names to skip"},
+}, {args: ["-h"], name: "demo", about: "Show the help of an empty default."})
