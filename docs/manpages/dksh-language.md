@@ -888,6 +888,11 @@ block when `grep` fails. A negated pipeline is a test, not a failure: it never
 stops the script. The negation applies to the whole pipeline (`! a | b` negates
 the pipeline's status).
 
+The `!` of a command needs a space after it. Written against the word, `if !done`
+is read as a command called `!done` and fails ("command not found"), and
+`if !(n > 3)` is a syntax error. To negate a true-or-false value, use parentheses
+and put the `!` inside: `if (!done)`, `if (!(n > 3))`.
+
 A command that cannot be found fails with status 127 (126 when the file cannot
 be run), and is handled like any other failure: here the condition is false.
 Its message is still written to standard error, so a typo is not silent:

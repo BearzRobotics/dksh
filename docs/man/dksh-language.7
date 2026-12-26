@@ -1690,6 +1690,11 @@ block when \fBgrep\fR fails. A negated pipeline is a test, not a failure: it nev
 stops the script. The negation applies to the whole pipeline (\fB!\& a | b\fR negates
 the pipeline's status).
 .PP
+The \fB!\&\fR of a command needs a space after it. Written against the word, \fBif !done\fR
+is read as a command called \fB!done\fR and fails ("command not found"), and
+\fBif !(n > 3)\fR is a syntax error. To negate a true\-or\-false value, use parentheses
+and put the \fB!\&\fR inside: \fBif (!done)\fR, \fBif (!(n > 3))\fR.
+.PP
 A command that cannot be found fails with status 127 (126 when the file cannot
 be run), and is handled like any other failure: here the condition is false.
 Its message is still written to standard error, so a typo is not silent:
