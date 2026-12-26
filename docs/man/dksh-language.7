@@ -359,14 +359,14 @@ error or import name is error E0121, found before anything runs. The words \fBel
 pub test orelse\fR are special only where the grammar expects them, so they
 are allowed as names.
 .IP \(bu 2
-A *keyword* is a word the language has taken for itself. A *literal* is a
+A \fIkeyword\fR is a word the language has taken for itself. A \fIliteral\fR is a
 value written out, such as \fB42\fR, \fB"text"\fR or \fBtrue\fR.
 .IP \(bu 2
 Source is UTF\-8 (the usual text encoding). A NUL byte (a byte of value 0) in
 a script is an error.
 .SH "COMMANDS AND EXPRESSIONS"
 .PP
-\fBIn short:\fR a line is either a *command* (\fBecho $n\fR) or *code* (\fBprint(n + 1)\fR).
+\fBIn short:\fR a line is either a \fIcommand\fR (\fBecho $n\fR) or \fIcode\fR (\fBprint(n + 1)\fR).
 The same character can mean different things in each: \fB>\fR writes to a file in a
 command and compares two numbers in code. dksh decides by fixed rules, listed
 below, so you never have to guess.
@@ -413,8 +413,8 @@ inside \fB[...]\fR array literals and \fB{...}\fR map literals
 \fBCommand mode\fR is used everywhere else.
 .PP
 dksh looks at the first words of a statement to decide what kind it is. In the
-table, a *declaration* creates a new name (\fBvar\fR, \fBfn\fR and the like), an
-*assignment* changes the value of one that exists, and a *label* is a name
+table, a \fIdeclaration\fR creates a new name (\fBvar\fR, \fBfn\fR and the like), an
+\fIassignment\fR changes the value of one that exists, and a \fIlabel\fR is a name
 followed by \fB:\fR in front of a loop (see for).
 .PP
 .TS
@@ -593,10 +593,10 @@ echo $n ${n + 1}                          # 5 6
 The same symbol means different things in the two modes. The mode is always
 decided by the rules above, never by what the values turn out to be.
 .PP
-In the table, an *int* is a whole number and a *bool* is \fBtrue\fR or \fBfalse\fR.
-To *redirect* is to send a program's output to a file, or to read its input
-from one. A program in the *background* runs while you go on typing. *Bit or*
-and *bit and* combine the binary digits of two numbers; most scripts never
+In the table, an \fIint\fR is a whole number and a \fIbool\fR is \fBtrue\fR or \fBfalse\fR.
+To \fIredirect\fR is to send a program's output to a file, or to read its input
+from one. A program in the \fIbackground\fR runs while you go on typing. \fIBit or\fR
+and \fIbit and\fR combine the binary digits of two numbers; most scripts never
 need them.
 .PP
 .TS
@@ -1036,9 +1036,9 @@ print("${a}\en")             # [1, 2, 3]
 .RE
 .SH "VARIABLES AND SCOPE"
 .PP
-A *variable* is a name for a value. \fBvar\fR declares one you may change later
-(*mutable*), \fBconst\fR one that stays as it is (*immutable*). Both need a value
-at the start. *Scope* is the part of the script where a name can be used.
+A \fIvariable\fR is a name for a value. \fBvar\fR declares one you may change later
+(\fImutable\fR), \fBconst\fR one that stays as it is (\fIimmutable\fR). Both need a value
+at the start. \fIScope\fR is the part of the script where a name can be used.
 .PP
 .RS 4
 .nf
@@ -1092,9 +1092,9 @@ print("${x}\en")                 # outer
 .RE
 .SS "Shell variables are not environment variables"
 .PP
-The *environment* is a set of named texts that every program receives from the
+The \fIenvironment\fR is a set of named texts that every program receives from the
 one that started it, such as \fBHOME\fR and \fBPATH\fR. In dksh it is the \fBenv\fR map.
-Assigning to \fBenv.NAME\fR *exports* the value: commands started afterwards see it.
+Assigning to \fBenv.NAME\fR \fIexports\fR the value: commands started afterwards see it.
 .PP
 .RS 4
 .nf
@@ -1271,8 +1271,8 @@ yes; multi\-line, common indentation removed
 T}
 .TE
 .PP
-*Interpolating* means putting values into the text: in double quotes, \fB$name\fR
-and \fB${...}\fR are replaced. An *escape* is a backslash and a letter that stands
+\fIInterpolating\fR means putting values into the text: in double quotes, \fB$name\fR
+and \fB${...}\fR are replaced. An \fIescape\fR is a backslash and a letter that stands
 for a character you cannot type easily: \fB\en\fR is a new line, \fB\et\fR a tab.
 .PP
 Escapes in double quotes: \fB\en \et \er \e0 \ee \e\e \e" \e$ \ex41 \eu{263A}\fR. \fB\exHH\fR takes exactly two hex digits and gives an ASCII character (00 to 7F); a byte above 7F is not text by itself, so \fB\exE9\fR is an error (E0127) and \fB\eu{e9}\fR is the way to write é.
@@ -1408,9 +1408,9 @@ new value, so assigning into one (\fBa[0..2][0] = 1\fR) is rejected. String slic
 count characters, as indexing does.
 .SH "OPERATORS"
 .PP
-An *operator* is a sign such as \fB+\fR or \fB==\fR that works on values.
-*Precedence* says which operator goes first: \fB1 + 2 * 3\fR is 7, because \fB*\fR is
-higher in the table than \fB+\fR. *Associativity* says which goes first between two
+An \fIoperator\fR is a sign such as \fB+\fR or \fB==\fR that works on values.
+\fIPrecedence\fR says which operator goes first: \fB1 + 2 * 3\fR is 7, because \fB*\fR is
+higher in the table than \fB+\fR. \fIAssociativity\fR says which goes first between two
 of the same level: "left" means \fB10 \- 4 \- 3\fR is \fB(10 \- 4) \- 3\fR.
 .PP
 From highest to lowest precedence:
@@ -1525,7 +1525,7 @@ The less familiar signs: \fB!\&\fR is "not", \fB&&\fR is "and", \fB||\fR is "or"
 zero are errors. With a float, dividing by zero gives \fBinf\fR, \fB\-inf\fR or \fBnan\fR.
 \fB%\fR is the remainder with the sign of the left side.
 .IP \(bu 2
-\fB&&\fR and \fB||\fR need bools. They *short\-circuit*: the right side is not worked
+\fB&&\fR and \fB||\fR need bools. They \fIshort\-circuit\fR: the right side is not worked
 out when the left side already gives the answer.
 .IP \(bu 2
 \fBin\fR tests membership in an array, a key in a map, a substring in a string.
@@ -1594,7 +1594,7 @@ print("${[1, 2] + [3]} ${2 in [1, 2]}\en")                             # [1, 2, 
 .RE
 .PP
 \fBlist.push(a, 4)\fR takes the list first and then the value to add. The number in
-\fBa[0]\fR is the *index*, the position counted from 0. A *comparator*, the function
+\fBa[0]\fR is the \fIindex\fR, the position counted from 0. A \fIcomparator\fR, the function
 given to \fBsortBy\fR, takes two items and says which comes first: a negative number
 for the first, a positive one for the second, zero for either.
 .PP
@@ -1616,7 +1616,7 @@ print("${counts}\en")                           # {a: 1}
 .fi
 .RE
 .PP
-In a map each value is stored under a *key*, its name. Maps keep insertion
+In a map each value is stored under a \fIkey\fR, its name. Maps keep insertion
 order. Bare keys are strings; any string expression works
 in \fB[ ]\fR:
 .PP
@@ -1813,7 +1813,7 @@ var size = switch (4096) {
 .RE
 .PP
 \fBswitch\fR compares one value with several cases and runs the one that fits. Each
-line inside it is an *arm*: what to look for, then \fB=>\fR, then what to do.
+line inside it is an \fIarm\fR: what to look for, then \fB=>\fR, then what to do.
 .IP \(bu 2
 Arms are \fBpatterns => expression\fR or \fBpatterns => { block }\fR, separated by a
 comma or a new line. There is no fall\-through.
@@ -1832,10 +1832,69 @@ A \fB{\fR after \fB=>\fR starts a block; wrap a map in parentheses: \fB1 => ({a:
 (a bare \fB{a: 1}\fR there is E0124). An empty \fB{ }\fR is a block that does nothing.
 .SS "Enums"
 .PP
-An *enum* is a type with a fixed set of values that you name yourself, so a
-misspelt one is an error. \fBenum Name { a, b }\fR lists names. A member is written \fBName.a\fR, compares equal
-only to itself, prints as \fBName.a\fR, and has \fB.name\fR (\fB"a"\fR). \fBfor (m in Name)\fR
-visits the members in order. \fBjson.stringify\fR writes the name.
+An \fIenum\fR is a type with a fixed set of values that you name yourself, so a
+misspelt one is an error. Use one where a value is "one of these few things": a
+state, a mode, a kind. A string would do, but \fB"dwon"\fR is just another string;
+\fBState.dwon\fR stops the script.
+.PP
+.RS 4
+.nf
+enum State { up, down, failed }
+
+fn label(s) {
+	return switch (s) {
+		.up => "ok",
+		.down, .failed => "bad",
+	}
+}
+
+print("${State.up} ${State.up.name} ${type(State.up)}\en")
+for (s in State) {
+	print("${s}: ${label(s)}\en")
+}
+print("${State.up == State.up} ${State.up == State.down}\en")
+.fi
+.RE
+.PP
+Output:
+.PP
+.RS 4
+.nf
+State.up up State
+State.up: ok
+State.down: bad
+State.failed: bad
+true false
+.fi
+.RE
+.IP \(bu 2
+\fBenum Name { a, b }\fR lists the members, separated by commas. A member is
+written \fBName.a\fR. It prints as \fBName.a\fR, \fB.name\fR gives the text (\fB"a"\fR), and
+\fBtype()\fR gives the enum's name.
+.IP \(bu 2
+A member is equal only to itself. Comparing it with a value of another type
+(\fBState.up == 0\fR) is \fBfalse\fR, not an error.
+.IP \(bu 2
+\fBfor (m in Name)\fR visits the members in the order they were written.
+.IP \(bu 2
+Naming a member that does not exist is an error: `\fBState has no member \fRdwon\fB \fR`.
+.IP \(bu 2
+\fB\fBswitch\fR.\fR The arms of a switch on an enum are \fB.name\fR, the member (see
+switch). The switch must name every member or have \fBelse\fR, so a
+member added later is not forgotten: the script stops and names the one that is
+missing (`\fBthis switch on State does not handle \fR.failed\fB \fR\fB).\& \fRdksh \-n` checks
+this where it can tell which enum is switched on; where it cannot (the value is
+a function's parameter, say), the error comes when the switch runs.
+.IP \(bu 2
+\fBAn enum is not a number.\fR \fBint(State.up)\fR is an error (\fBcannot convert State
+to int\fR), and so is \fBState.up < State.down\fR (\fBcannot compare State and State\fR):
+a member has no order and no number, so it cannot be mixed up with one. It
+cannot be a map key (\fBmap keys must be strings\fR): use \fBState.up.name\fR. \fBlen(State)\fR
+is an error too; count the members with a \fBfor\fR loop.
+.IP \(bu 2
+To write a member to a file or hand it to another program, use its \fB.name\fR
+(\fBjson.stringify\fR does this for you). A field of a \fBstruct\fR can have an enum
+as its type (see Structs).
 .SS "defer"
 .PP
 \fBdefer\fR is for cleanup: write it right after making the thing that must be
@@ -1868,10 +1927,10 @@ const [first, _, third] = [1, 2, 3]        # _ skips an item
 The array must have exactly as many items as there are names.
 .SH "FUNCTIONS"
 .PP
-A *function* is a piece of script with a name. You write it once with \fBfn\fR and
-*call* it by writing its name and parentheses. The names in the parentheses of
-the \fBfn\fR line are its *parameters*; the values you pass in a call are the
-*arguments*. \fBreturn\fR ends the function and hands a value back to the caller.
+A \fIfunction\fR is a piece of script with a name. You write it once with \fBfn\fR and
+\fIcall\fR it by writing its name and parentheses. The names in the parentheses of
+the \fBfn\fR line are its \fIparameters\fR; the values you pass in a call are the
+\fIarguments\fR. \fBreturn\fR ends the function and hands a value back to the caller.
 .PP
 .RS 4
 .nf
@@ -1955,7 +2014,7 @@ leaves the arrow.
 .PP
 A function made inside another one may use the outer function's variables, and
 keeps them alive after the outer one has returned. Such a function is a
-*closure*. Closures capture variables \fBby reference\fR: they see the variable
+\fIclosure\fR. Closures capture variables \fBby reference\fR: they see the variable
 itself, not a copy of its value.
 .PP
 .RS 4
@@ -2228,8 +2287,8 @@ for (line in lines("/etc/hostname")) {
 .SS "Words, quoting and expansion"
 .PP
 A command is words separated by spaces. Each word may contain pieces that
-dksh *expands*, that is, replaces with something else before the program sees
-it. A *glob* is a pattern such as \fB*.txt\fR that stands for the matching file
+dksh \fIexpands\fR, that is, replaces with something else before the program sees
+it. A \fIglob\fR is a pattern such as \fB*.txt\fR that stands for the matching file
 names. There are three rules that fix bash:
 .IP 1. 3
 \fBNo word splitting.\fR \fB$file\fR is always exactly one argument.
@@ -2382,7 +2441,7 @@ sleep 10 &                       # run in the background
 .fi
 .RE
 .PP
-A *pipeline* is several programs in a row, joined by \fB|\fR, where each one reads
+A \fIpipeline\fR is several programs in a row, joined by \fB|\fR, where each one reads
 what the one before it writes.
 .IP \(bu 2
 \fBa | b | c\fR connects standard output to standard input. The pipeline
@@ -2405,7 +2464,7 @@ A standalone \fB}\fR word always ends a command; quote it to pass a brace: \fBec
 next, so you can filter, sort and reshape data without parsing text. Use it
 when you would reach for \fBgrep\fR, \fBsort\fR and \fBawk\fR on structured data.
 .PP
-\fB|\fR connects processes with bytes. \fB|>\fR passes a *value* along, in the shell,
+\fB|\fR connects processes with bytes. \fB|>\fR passes a \fIvalue\fR along, in the shell,
 so arrays, maps and objects stay intact. \fBx |> f(a)\fR is \fBf(x, a)\fR, and \fBx |> f\fR
 is \fBf(x)\fR. A chain may continue on the next line when it starts with \fB|>\fR.
 Start with a list of records (maps with the same keys):
@@ -3213,9 +3272,9 @@ gives lines of text, and the examples above that use \fB.size\fR need it.
 .fi
 .RE
 .PP
-*JSON* is a common text format for data: \fB{"name": "a", "size": 3}\fR. The file
+\fIJSON\fR is a common text format for data: \fB{"name": "a", "size": 3}\fR. The file
 above says: the program is \fBip\fR, add \fB\-json\fR to its arguments to get JSON, and
-show these three columns. Each *key* in the table below is a name you may write
+show these three columns. Each \fIkey\fR in the table below is a name you may write
 in such a file; "the arguments" are written as a list, as \fB["\-json"]\fR.
 .PP
 .TS
@@ -3503,7 +3562,7 @@ yes
 T}
 T{
 .ad l
-\fBhostnamectl\fR, \fBresolvectl\fR, \fBudevadm info\fR, \fBsystemd\-analyze plot\fR, \fBnetworkctl\fR*, \fBbootctl list\fR*, \fBcoredumpctl\fR*
+\fBhostnamectl\fR, \fBresolvectl\fR, \fBudevadm info\fR, \fBsystemd\-analyze plot\fR, \fBnetworkctl\fR\fI, \fBbootctl list\fR\fR, \fBcoredumpctl\fR*
 T}	T{
 .ad l
 status and lists
@@ -3583,7 +3642,7 @@ no
 T}
 T{
 .ad l
-\fBlvs\fR*, \fBpvs\fR*, \fBvgs\fR*, \fBbtrfs device stats\fR*, \fBlshw\fR*, \fBnft list\fR*, \fBsmartctl\fR*, \fBnvme list\fR*, \fBpodman\fR*, \fBkubectl get\fR*
+\fBlvs\fR\fI, \fBpvs\fR\fR, \fBvgs\fR\fI, \fBbtrfs device stats\fR\fR, \fBlshw\fR\fI, \fBnft list\fR\fR, \fBsmartctl\fR\fI, \fBnvme list\fR\fR, \fBpodman\fR\fI, \fBkubectl get\fR\fR
 T}	T{
 .ad l
 listing
@@ -3618,7 +3677,7 @@ gets records; \fB|\fR, \fB$( )\fR and \fB@( )\fR see the program's text as befor
 .PP
 Redirection connects a command to a file. A program has three streams: standard
 input (\fBstdin\fR, number 0), standard output (\fBstdout\fR, 1) and standard error
-(\fBstderr\fR, 2). *Truncate* means the file is emptied first; *append* means new
+(\fBstderr\fR, 2). \fITruncate\fR means the file is emptied first; \fIappend\fR means new
 text goes after what is there. The \fB2\fR in \fB2> file\fR is the number of the error
 stream.
 .PP
@@ -3721,7 +3780,7 @@ error: cannot open /nonexistent/file for writing: No such file or directory
 .RE
 .SS "Capturing output and status"
 .PP
-To *capture* is to keep what a command says in a variable instead of letting it
+To \fIcapture\fR is to keep what a command says in a variable instead of letting it
 reach the screen. \fB$(...)\fR gives its output as one string, \fB@(...)\fR as a list of
 lines, and \fBstatus(...)\fR gives only the exit status.
 .PP
@@ -3790,8 +3849,8 @@ signals, so only \fB\-\-help\fR is special there. In the shell, \fBcd \-<Tab>\fR
 the options of \fBcd\fR, taken from the same text.
 .PP
 In the first column, square brackets mean "optional" (do not type them), \fB|\fR
-means "one of these", and \fB...\&\fR means "any number of". A *job* is a command line
-you started that is still running or stopped; \fB%1\fR is job number 1. A *signal*
+means "one of these", and \fB...\&\fR means "any number of". A \fIjob\fR is a command line
+you started that is still running or stopped; \fB%1\fR is job number 1. A \fIsignal\fR
 is a short message sent to a running program, such as \fBTERM\fR for "please stop".
 .PP
 .TS
@@ -4790,7 +4849,7 @@ try {
 the \fBcatch\fR block, where \fBe\fR describes what happened. You read its parts with a
 dot: \fBe.message\fR is the text, \fBe.line\fR the line number.
 .PP
-\fBe\fR is an object of one of these classes (a *class* is a kind of object; see
+\fBe\fR is an object of one of these classes (a \fIclass\fR is a kind of object; see
 Classes):
 .PP
 .TS
@@ -4992,8 +5051,8 @@ exit(0)                       # explicit success
 .SH "SIGNALS, CLEANUP AND SUBSHELLS"
 .SS "trap"
 .PP
-A *signal* is a message the system sends to a running program: \fBINT\fR when you
-press Ctrl\-C, \fBTERM\fR when something asks it to stop. To *trap* a signal is to
+A \fIsignal\fR is a message the system sends to a running program: \fBINT\fR when you
+press Ctrl\-C, \fBTERM\fR when something asks it to stop. To \fItrap\fR a signal is to
 say which function runs when it arrives. The first argument is the signal's
 name, the second the function.
 .PP
@@ -5068,8 +5127,8 @@ print("${time.now().unix > 1700000000}\en")        # true
 .RE
 .SS "subshell"
 .PP
-\fBsubshell\fR runs a block in a *child*: a copy of the shell that runs on its own
-and then ends (*forked* is the system's word for making that copy). \fBcd\fR, variable changes,
+\fBsubshell\fR runs a block in a \fIchild\fR: a copy of the shell that runs on its own
+and then ends (\fIforked\fR is the system's word for making that copy). \fBcd\fR, variable changes,
 \fBenv\fR changes and \fBexit\fR stay inside; the parent continues unchanged.
 .PP
 .RS 4
@@ -5115,9 +5174,9 @@ there something else, or run one with an empty environment using
 .SH "CLASSES"
 .PP
 Classes are optional: a script that never uses \fBclass\fR pays nothing for them.
-A *class* describes a kind of thing: the data each one holds (its *fields*) and
-the functions that act on that data (its *methods*). One thing made from a class
-is an *object*, or *instance*.
+A \fIclass\fR describes a kind of thing: the data each one holds (its \fIfields\fR) and
+the functions that act on that data (its \fImethods\fR). One thing made from a class
+is an \fIobject\fR, or \fIinstance\fR.
 .PP
 .RS 4
 .nf
@@ -5169,8 +5228,8 @@ inside a list or a map is shown as \fB<Mount object>\fR: use
 \fBitems |> map(str)\fR to turn them into text first.
 .SS "Inheritance"
 .PP
-A class can build on another: the new *child* class has everything the *parent*
-has, and may add or replace things. That is *inheritance*. A class has at most
+A class can build on another: the new \fIchild\fR class has everything the \fIparent\fR
+has, and may add or replace things. That is \fIinheritance\fR. A class has at most
 one parent. \fBextends\fR names the parent and \fBsuper\fR means "the parent's version":
 .PP
 .RS 4
@@ -5365,7 +5424,7 @@ something with identity or behaviour that others share: a connection, a window,
 an error.
 .SH "MODULES"
 .PP
-A *module* is a script file that other scripts use for its functions. The file
+A \fImodule\fR is a script file that other scripts use for its functions. The file
 marks what it offers with \fBpub\fR (public). Another script brings it in with
 \fBimport "file" as name\fR and then writes \fBname.thing\fR. Below, the first block is
 the module and the second a script that uses it.
@@ -5456,7 +5515,7 @@ module.help({name: "journal.read", usage: "journal.read({n, unit})", summary: "E
 .RE
 .SH "REGULAR EXPRESSIONS"
 .PP
-A *regular expression* (*regex*) is a pattern that describes text, such as "some
+A \fIregular expression\fR (\fIregex\fR) is a pattern that describes text, such as "some
 digits, a dash, some digits". In it most characters stand for themselves and a
 few have a special meaning (see Syntax). dksh uses regex\-zig <https://github.com/BearzRobotics/regex\-zig>. Each search
 is \fBguaranteed linear time\fR in the length of the input, so a bad pattern can never hang the shell on a big file. The
@@ -5580,17 +5639,17 @@ The pieces you will use most:
 \fBa\fR matches the letter a. \fB\e.\&\fR matches a real dot, because a bare \fB.\&\fR means
 "any one character".
 .IP \(bu 2
-\fB[abc]\fR matches one of a, b or c; \fB[^a\-z]\fR one character that is *not* a
+\fB[abc]\fR matches one of a, b or c; \fB[^a\-z]\fR one character that is \fInot\fR a
 small letter. \fB\ed\fR is a digit, \fB\ew\fR a letter, digit or \fB_\fR, \fB\es\fR a space or
 tab; the capital (\fB\eD\fR) means the opposite.
 .IP \(bu 2
-\fB^\fR and \fB$\fR mean the start and the end of the text (they *anchor* the match).
+\fB^\fR and \fB$\fR mean the start and the end of the text (they \fIanchor\fR the match).
 .IP \(bu 2
 \fB*\fR means "the thing before, any number of times", \fB+\fR "at least once", \fB?\&\fR
 "once or not at all", \fB{2,4}\fR "two to four times". They take as much as they
-can; with a \fB?\&\fR after them (*lazy*) as little as they can.
+can; with a \fB?\&\fR after them (\fIlazy\fR) as little as they can.
 .IP \(bu 2
-\fB( )\fR makes a *group* whose text you can read afterwards; \fB(?<name> )\fR gives
+\fB( )\fR makes a \fIgroup\fR whose text you can read afterwards; \fB(?<name> )\fR gives
 it a name; \fBa|b\fR means a or b.
 .PP
 The same in a table:
@@ -5754,7 +5813,7 @@ prompt.
 .PP
 Values are formatted where they stand, inside the string: \fB${value:spec}\fR,
 with printf's codes after the \fB:\fR. It works in strings and in a command's words.
-The *spec* says how the value should look. In \fB${price:8.2f}\fR, \fB8\fR is the least
+The \fIspec\fR says how the value should look. In \fB${price:8.2f}\fR, \fB8\fR is the least
 width (spaces fill it up), \fB.2\fR asks for two digits after the point, and \fBf\fR
 says it is a number with a fraction.
 .PP
@@ -6127,8 +6186,8 @@ T}
 .TE
 .SS "Collections"
 .PP
-A *collection* holds several items: an array or a map. A *sequence* is read one
-item at a time; a *lazy* one does no work until it is read. In the calls below
+A \fIcollection\fR holds several items: an array or a map. A \fIsequence\fR is read one
+item at a time; a \fIlazy\fR one does no work until it is read. In the calls below
 \fBarr\fR is an array, \fBv\fR a value, \fBi\fR a position and \fBfn\fR a function of yours.
 .PP
 .TS
@@ -6270,7 +6329,7 @@ T}
 .TE
 .SS "C libraries: ffi"
 .PP
-A *shared library* is a file of ready\-made functions that programs load, mostly
+A \fIshared library\fR is a file of ready\-made functions that programs load, mostly
 written in the C language. \fBffi\fR calls such functions. dksh has no C library of its own, so a
 helper program, \fBdksh\-ffi\fR, does the calls; a crash in a C library kills only the
 helper. The whole story, with the reason for the separate program, is in
@@ -7179,8 +7238,8 @@ T}
 .TE
 .SS "Files and paths"
 .PP
-A *path* names a file or directory, such as \fB/etc/hosts\fR; \fBp\fR in the table is
-one. A *symbolic link* is a file that only points to another path.
+A \fIpath\fR names a file or directory, such as \fB/etc/hosts\fR; \fBp\fR in the table is
+one. A \fIsymbolic link\fR is a file that only points to another path.
 .PP
 .TS
 allbox;
@@ -7615,7 +7674,7 @@ try {
 .RE
 .SS "System and control"
 .PP
-These ask about the computer and the running script. A *process id* is the
+These ask about the computer and the running script. A \fIprocess id\fR is the
 number the system gives each running program.
 .PP
 .TS
@@ -8604,7 +8663,7 @@ flags to drop padding.
 .SS "JSON, TOML, YAML, XML and Ziggy"
 .PP
 These are text formats for storing data, mostly in configuration files. To
-*parse* is to read text into values (maps, lists, numbers); to *stringify* is
+\fIparse\fR is to read text into values (maps, lists, numbers); to \fIstringify\fR is
 the opposite; \fBload\fR and \fBsave\fR do the same with a file. The five groups work the
 same way.
 .PP
@@ -9246,7 +9305,7 @@ timed out after 0.1 seconds
 .RE
 .SS "Encodings and more checksums"
 .PP
-An *encoding* rewrites data using only characters that are safe in a certain
+An \fIencoding\fR rewrites data using only characters that are safe in a certain
 place, such as a web address. \fBbase64.encode(s, {url, pad})\fR and \fBbase64.decode(text)\fR convert between bytes
 and base64 text; \fBurl: true\fR uses the URL\-safe alphabet and \fBpad: false\fR leaves
 off the \fB=\fR. Decoding reads either alphabet, with or without padding.
@@ -9273,7 +9332,7 @@ aGVsbG8sIHdvcmxk a%20b%26c
 .RE
 .SS "Checksums: hash"
 .PP
-A *checksum* (or *hash*) is a short fingerprint of some data: the same data
+A \fIchecksum\fR (or \fIhash\fR) is a short fingerprint of some data: the same data
 always gives the same one, and a changed byte gives a different one.
 \fBhash.sha256(text)\fR and \fBhash.sha256File(path)\fR give the SHA\-256 as 64
 lowercase hexadecimal digits; the file is read in pieces. The other kinds are
@@ -10226,7 +10285,7 @@ Functions used as commands run in\-process; inside a pipeline or as a
 background job they run in a forked child, so their variable changes do not
 persist.
 .IP \(bu 2
-You never free memory yourself. A *collector* finds what nothing refers to
+You never free memory yourself. A \fIcollector\fR finds what nothing refers to
 any more (it is a conservative tracing collector, not reference counting, so
 values that refer to each other in a circle are collected too).
 .IP \(bu 2

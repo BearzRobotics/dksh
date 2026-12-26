@@ -518,7 +518,7 @@ def facts():
             fail(f"docs/language.md and docs/shell.md do not mention {option}")
 
     if shutil.which("groff"):
-        r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/man/dksh.1")],
+        r = subprocess.run(["groff", "-t", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/man/dksh.1")],
                            capture_output=True, text=True)
         if r.stderr:
             fail(f"docs/man/dksh.1: groff: {r.stderr}")
@@ -560,23 +560,15 @@ def facts():
         if heading not in titles:
             fail(f"docs/advanced-scripting.md: the task '{heading}' is not in src/tasks.zig, so `help search` cannot find it")
 
-    # The roff page and the Markdown page describe the same options, exit
-    # statuses and startup files.
-    roff = read("docs/man/dksh.1").replace("\\-", "-")
+    # dksh(1) is made from the Markdown page (tools/mkroff.dksh), so the checks are on the Markdown: the
+    # exit statuses and startup files are there. (The options are checked against `dksh --help` above.)
     md = read("docs/manpages/dksh.md")
-    for opt in re.findall(r"^-(?:-[a-z-]+|[a-z])", md, re.M) + re.findall(r"^(--[a-z-]+)", md, re.M):
-        if opt not in roff:
-            fail(f"docs/man/dksh.1 does not mention the option {opt} that dksh.md has")
-    roff_options = roff[roff.index(".SH OPTIONS"):roff.index(".SH SHEBANG")]
-    for opt in re.findall(r"(?<![\w-])(--[a-z][a-z-]+)", roff_options):
-        if opt not in md and opt not in ("--help",):
-            fail(f"docs/manpages/dksh.md does not mention the option {opt} that dksh.1 has")
     for status in ("126, 127", "130"):
-        if status not in roff or status not in md:
-            fail(f"exit status {status} must be in both dksh.1 and dksh.md")
+        if status not in md:
+            fail(f"exit status {status} must be in dksh.md")
     for path in ("/etc/dksh/profile.dksh", "/etc/dksh/dkshrc.dksh", "/etc/dksh/dkshrc.d/*.dksh", "history", "DKSH_SYSCONFDIR"):
-        if path not in roff or path not in md:
-            fail(f"{path} must be in both dksh.1 and dksh.md")
+        if path not in md:
+            fail(f"{path} must be in dksh.md")
     for name in ("dksh", "dksh-language", "dksh-scripting", "dksh-config", "dksh-terminal", "dksh-descriptions", "dksh-modules"):
         if not os.path.exists(f"docs/manpages/{name}.md"):
             fail(f"docs/manpages/{name}.md is missing")

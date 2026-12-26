@@ -1020,9 +1020,56 @@ line inside it is an *arm*: what to look for, then `=>`, then what to do.
 ### Enums
 
 An *enum* is a type with a fixed set of values that you name yourself, so a
-misspelt one is an error. `enum Name { a, b }` lists names. A member is written `Name.a`, compares equal
-only to itself, prints as `Name.a`, and has `.name` (`"a"`). `for (m in Name)`
-visits the members in order. `json.stringify` writes the name.
+misspelt one is an error. Use one where a value is "one of these few things": a
+state, a mode, a kind. A string would do, but `"dwon"` is just another string;
+`State.dwon` stops the script.
+
+```dksh
+enum State { up, down, failed }
+
+fn label(s) {
+	return switch (s) {
+		.up => "ok",
+		.down, .failed => "bad",
+	}
+}
+
+print("${State.up} ${State.up.name} ${type(State.up)}\n")
+for (s in State) {
+	print("${s}: ${label(s)}\n")
+}
+print("${State.up == State.up} ${State.up == State.down}\n")
+```
+
+```output
+State.up up State
+State.up: ok
+State.down: bad
+State.failed: bad
+true false
+```
+
+- `enum Name { a, b }` lists the members, separated by commas. A member is
+  written `Name.a`. It prints as `Name.a`, `.name` gives the text (`"a"`), and
+  `type()` gives the enum's name.
+- A member is equal only to itself. Comparing it with a value of another type
+  (`State.up == 0`) is `false`, not an error.
+- `for (m in Name)` visits the members in the order they were written.
+- Naming a member that does not exist is an error: ``State has no member `dwon` ``.
+- **`switch`.** The arms of a switch on an enum are `.name`, the member (see
+  [switch](#switch)). The switch must name every member or have `else`, so a
+  member added later is not forgotten: the script stops and names the one that is
+  missing (``this switch on State does not handle `.failed` ``). `dksh -n` checks
+  this where it can tell which enum is switched on; where it cannot (the value is
+  a function's parameter, say), the error comes when the switch runs.
+- **An enum is not a number.** `int(State.up)` is an error (`cannot convert State
+  to int`), and so is `State.up < State.down` (`cannot compare State and State`):
+  a member has no order and no number, so it cannot be mixed up with one. It
+  cannot be a map key (`map keys must be strings`): use `State.up.name`. `len(State)`
+  is an error too; count the members with a `for` loop.
+- To write a member to a file or hand it to another program, use its `.name`
+  (`json.stringify` does this for you). A field of a `struct` can have an enum
+  as its type (see [Structs](#structs)).
 
 ### defer
 

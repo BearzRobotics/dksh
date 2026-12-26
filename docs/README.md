@@ -27,8 +27,8 @@ documents, in the order most people need them.
 | [style.md](style.md) | the dksh style and `dksh fmt`, the formatter |
 | [PORTING.md](PORTING.md) | the platforms, and what a port to another Unix-like system touches |
 | [PACKAGING.md](PACKAGING.md) | what a package of dksh holds; which manual pages to ship |
-| [man/dksh.1](man/dksh.1) | the manual page: `man dksh` (roff) |
-| [manpages/dksh.md](manpages/dksh.md) | the same page in Markdown (`dksh.1.md`), for `dkman` |
+| [manpages/dksh.md](manpages/dksh.md) | the manual page `dksh(1)` in Markdown (`dksh.1.md`), for `dkman`; the source of the roff page |
+| [man/dksh.1](man/dksh.1) | the same page in roff, for `man dksh`; made from the Markdown by `zig build manpages`, never edited |
 | [manpages/dksh-language.md](manpages/dksh-language.md) | the language on one page: `man dksh-language` |
 | [manpages/dksh-scripting.md](manpages/dksh-scripting.md) | how to do common things, condensed from the "Common tasks" chapter: `man dksh-scripting` |
 | [manpages/dksh-config.md](manpages/dksh-config.md) | startup files, `dkshrc.d`, the prompt, `DKSH_COLORS`, history: `man dksh-config` |

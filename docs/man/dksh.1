@@ -1,89 +1,97 @@
-.TH DKSH 1 "2026-12-25" "dksh 0.16.0-alpha.10" "User Commands"
-.SH NAME
+.\" Written by tools/mkroff.dksh from docs/manpages/dksh.md. Do not edit.
+.TH DKSH 1 "" "dksh 0.16.0-alpha.10" "dksh"
+.ad l
+.SH "NAME"
+.PP
 dksh \- a Unix shell with a C\-style scripting language
-.SH SYNOPSIS
-.B dksh
-[\fIoptions\fR] [\fIscript\fR [\fIargs\fR...]]
-.br
-.B dksh
-[\fIoptions\fR] \fB\-c\fR \fIsource\fR [\fIargs\fR...]
-.br
-.B dksh fmt
-[\fB\-\-indent=\fIN\fR] [\fB\-\-check\fR | \fB\-\-diff\fR] \fIfile\fR...
-.br
-.B dksh fmt \-
-.SH DESCRIPTION
-dksh is two things. It is a \fIshell\fR, the program that reads the commands you type and runs them: it has pipelines, redirection, job control, tab completion, history and a programmable prompt. It is also a \fIscripting language\fR, for keeping commands and logic in a file. That language reads like C instead of sh (the older shell language that bash follows): declared variables, real types, braces, functions, classes, regular expressions, and errors that stop the script instead of being ignored.
+.SH "SYNOPSIS"
 .PP
-It is one static binary (a single file) with no runtime dependencies: it needs nothing else installed. It does not run sh or bash syntax. A script whose first line names another interpreter (for example #!/usr/bin/bash) is handed to that interpreter.
+.RS 4
+.nf
+dksh [options] [script [args...]]
+dksh [options] \-c source [args...]
+dksh fmt [\-\-indent=N] [\-\-check | \-\-diff] file...
+dksh fmt \-
+.fi
+.RE
+.SH "DESCRIPTION"
 .PP
-This page is a reference. The full guide, with more examples, is docs/language.md in the source tree, and the exact grammar is docs/grammar.ebnf.
-.SH FIRST STEPS
+dksh is two things. It is a \fIshell\fR, the program that reads the commands you type and runs them: it has pipelines, redirection, job control, tab completion, history and a programmable prompt. It is also a \fIscripting language\fR, for keeping commands and logic in a file. That language reads like C instead of \fBsh\fR (the older shell language that bash follows): declared variables, real types, braces, functions, classes, regular expressions, and errors that stop the script instead of being ignored.
+.PP
+It is one static binary (a single file) with no runtime dependencies: it needs nothing else installed. It does not run sh or bash syntax. A script whose first line names another interpreter (for example \fB#!/usr/bin/bash\fR) is handed to that interpreter.
+.PP
+This page is the short reference. The language is in \fBdksh\-language\fR(7), a
+guide with common tasks is in \fBdksh\-scripting\fR(7), startup files and the
+prompt are in \fBdksh\-config\fR(5). The full guides are \fBdocs/language.md\fR,
+\fBdocs/advanced\-scripting.md\fR and \fBdocs/shell.md\fR in the source. Inside the
+shell, \fBhelp NAME\fR explains one thing, \fBhelp categories\fR lists the groups of
+the topic list (\fBhelp CATEGORY\fR shows one) and \fBhelp search WORD\fR finds it.
+.SH "FIRST STEPS"
+.PP
 A \fIshell\fR is the program that reads what you type and runs it. A \fIscript\fR is a file of the same kind of lines, so that you can run them again. You never need to have written one before.
 .PP
-Start dksh by typing dksh\&. It shows a \fIprompt\fR and waits. Type commands and press Enter after each:
+Start dksh by typing \fBdksh\fR. It shows a \fIprompt\fR and waits. Type commands and press Enter after each:
 .PP
-.nf
 .RS 4
+.nf
 ls \-l                    # list the files here
 cd /tmp                  # go to the folder /tmp
 grep hello notes.txt     # show the lines of a file that hold hello
-.RE
 .fi
+.RE
 .PP
-A \fIvariable\fR is a name that holds a value. Make one with var\&. To put its value into a piece of text, write ${name}\&. \en means "start a new line":
+A \fIvariable\fR is a name that holds a value. Make one with \fBvar\fR. To put its value into a piece of text, write \fB${name}\fR. \fB\en\fR means "start a new line":
 .PP
-.nf
 .RS 4
+.nf
 var name = "world"
 print("hello ${name}\en")
-.RE
 .fi
+.RE
 .PP
-That prints hello world\&.
+That prints \fBhello world\fR.
 .PP
-To make a script, put those two lines in a file called hello.dksh and run it:
+To make a script, put those two lines in a file called \fBhello.dksh\fR and run it:
 .PP
-.nf
 .RS 4
+.nf
 dksh hello.dksh
-.RE
 .fi
+.RE
 .PP
-Words you type after the file name are the script's \fIarguments\fR. Inside the script they are the list args, so dksh hello.dksh a b gives args the value ["a", "b"]\&.
+Words you type after the file name are the script's \fIarguments\fR. Inside the script they are the list \fBargs\fR, so \fBdksh hello.dksh a b\fR gives \fBargs\fR the value \fB["a", "b"]\fR.
 .PP
 Check a script for mistakes without running it. No output means none were found:
 .PP
-.nf
 .RS 4
+.nf
 dksh \-n hello.dksh
-.RE
 .fi
+.RE
 .PP
-When something is unclear, type help (a full\-screen guide), help NAME for one thing, or help search WORD\&. Code written for bash, the shell most Linux systems use, will not run unchanged; the BUGS section lists what dksh leaves out on purpose.
-.SH OPTIONS
-An \fIoption\fR is a word that starts with a dash and changes how dksh behaves. Options come before the script name; everything after the name goes to the script, in the args list. Short options may be combined: \-nx is \-n and \-x\&. A leading + turns an option off, as in +e\&.
+When something is unclear, type \fBhelp\fR (a full\-screen guide), \fBhelp NAME\fR for one thing, or \fBhelp search WORD\fR. Code written for bash, the shell most Linux systems use, will not run unchanged; the BUGS section lists what dksh leaves out on purpose.
+.SH "OPTIONS"
 .PP
-The ones used most are \-c (run one line), \-n (check a script) and \-x (show what runs).
+An \fIoption\fR is a word that starts with a dash and changes how dksh behaves. Options come before the script name; everything after the name goes to the script, in the \fBargs\fR list. Short options may be combined: \fB\-nx\fR is \fB\-n\fR and \fB\-x\fR. A leading \fB+\fR turns an option off, as in \fB+e\fR.
+.PP
+The ones used most are \fB\-c\fR (run one line), \fB\-n\fR (check a script) and \fB\-x\fR (show what runs).
 .TP
 \fB\-c source\fR
-Run the text source as a program, without making a file:
-.sp
-.RS
-.nf
+Run the text \fBsource\fR as a program, without making a file:
+.PP
 .RS 4
-dksh \-c 'print("${1 + 2}\en")'     # prints 3
-.RE
+.nf
+  dksh \-c 'print("${1 + 2}\en")'     # prints 3
 .fi
 .RE
-.IP
-source is the first word after \-c that is not an option (\-c \-\- cmd, \-c \-e cmd). Words after it become args\&. When the text is only one program with its arguments, dksh turns into that program (as bash \-c does) instead of waiting for it.
+.PP
+\fBsource\fR is the first word after \fB\-c\fR that is not an option (\fB\-c \-\- cmd\fR, \fB\-c \-e cmd\fR). Words after it become \fBargs\fR. When the text is only one program with its arguments, dksh turns into that program (as \fBbash \-c\fR does) instead of waiting for it.
 .TP
 \fB\-s\fR
-Read the program from \fIstandard input\fR (what is typed or piped in), all of it before it runs. Words after \-s become args\&.
+Read the program from \fIstandard input\fR (what is typed or piped in), all of it before it runs. Words after \fB\-s\fR become \fBargs\fR.
 .TP
 \fB\-\-profile\-d\-group\-write\fR
-With \-l, let the login profile load profile.d files that any group of users can write (see \fBdksh\-config\fR(5)).
+With \fB\-l\fR, let the login profile load \fBprofile.d\fR files that any group of users can write (see \fBdksh\-config\fR(5)).
 .TP
 \fB\-l\fR
 Act as a \fIlogin shell\fR, the kind you get when you log in: read the login profile (a settings file) first. This is implied when the name dksh was started under (argv[0]) starts with a dash.
@@ -93,205 +101,160 @@ Be \fIinteractive\fR (show a prompt, take typed commands) even if standard input
 .TP
 \fB\-n\fR
 Check, do not run. dksh reads the script and looks up its names ("parse and resolve"), then reports errors and warnings. Nothing runs, also when the script comes from standard input.
-.IP
+.PP
 You can name several files. The status is the worst of them (127 when a file cannot be read), so one call checks a whole folder:
-.sp
-.RS
-.nf
+.PP
 .RS 4
-dksh \-n examples/*.dksh
-.RE
+.nf
+  dksh \-n examples/*.dksh
 .fi
 .RE
 .TP
 \fB\-x\fR
-Trace: before each command runs, print it to \fIstandard error\fR (the stream for messages) as + file:line function: cmd, with variables already filled in:
-.sp
-.RS
-.nf
+Trace: before each command runs, print it to \fIstandard error\fR (the stream for messages) as \fB+ file:line function: cmd\fR, with variables already filled in:
+.PP
 .RS 4
-$ dksh \-x \-c 'echo hi'
-+ \-c:1: echo hi
-hi
-.RE
+.nf
+  $ dksh \-x \-c 'echo hi'
+  + \-c:1: echo hi
+  hi
 .fi
 .RE
 .TP
 \fB\-\-trace=format\fR
-Trace in another form than \-x\&. format is one of:
-.RS 7
-.IP \(bu 3
-text: the same as \-x\&.
-.RE
-.RS 7
-.IP \(bu 3
-calls: \-x, plus a line when a function is called (> file:line name(args)) and when it returns (< name returned value (time)).
-.RE
-.RS 7
-.IP \(bu 3
-json: one JSON object a line, for programs to read: each command when it has finished (file, line, function, command with variables filled in, env, kind, time, duration, status), and each call and return of a function with its arguments and value.
-.RE
-.IP
-The trace goes to standard error, or to the file that the variable DKSH_TRACE_FILE names.
+Trace in another form than \fB\-x\fR. \fBformat\fR is one of:
+.PP
+\- \fBtext\fR: the same as \fB\-x\fR.
+\- \fBcalls\fR: \fB\-x\fR, plus a line when a function is called (\fB> file:line name(args)\fR) and when it returns (\fB< name returned value (time)\fR).
+\- \fBjson\fR: one JSON object a line, for programs to read: each command when it has finished (\fBfile\fR, \fBline\fR, \fBfunction\fR, \fBcommand\fR with variables filled in, \fBenv\fR, \fBkind\fR, \fBtime\fR, \fBduration\fR, \fBstatus\fR), and each call and return of a function with its arguments and value.
+.PP
+The trace goes to standard error, or to the file that the variable \fBDKSH_TRACE_FILE\fR names.
 .TP
 \fB\-\-coverage[=file]\fR
-Run the script, then report which lines ran, in the script and in the files it imports: a summary on standard error, or JSON in file\&. A line counts if a statement starts on it. With \-\-test, the tests are run, so the lines that did not run are what the tests leave untested.
+Run the script, then report which lines ran, in the script and in the files it imports: a summary on standard error, or JSON in \fBfile\fR. A line counts if a statement starts on it. With \fB\-\-test\fR, the tests are run, so the lines that did not run are what the tests leave untested.
 .TP
 \fB\-\-profile[=file]\fR
-Run the script, then report where the time went: for each function, the number of calls, the total time and its own time (without the functions it called), and the same for each program it ran. A table on standard error, or JSON in file\&.
+Run the script, then report where the time went: for each function, the number of calls, the total time and its own time (without the functions it called), and the same for each program it ran. A table on standard error, or JSON in \fBfile\fR.
 .TP
 \fB\-e, +e\fR
-\-e: a command that fails stops the script (this is the default). +e: go on.
+\fB\-e\fR: a command that fails stops the script (this is the default). \fB+e\fR: go on.
 .TP
 \fB\-\-dump\-ast\fR
 Instead of running, print how dksh read the script (the \fIsyntax tree\fR) as nested parentheses (S\-expressions) with line:column.
 .TP
 \fB\-\-tree\fR
-Like \-\-dump\-ast, but drawn as a tree of ASCII characters.
+Like \fB\-\-dump\-ast\fR, but drawn as a tree of ASCII characters.
 .TP
 \fB\-\-flowchart[=format]\fR
-Instead of running, draw the order things can happen in: one chart for the top level and one for each function, method and test block. format is:
-.RS 7
-.IP \(bu 3
-ascii (the default): drawn with text characters.
-.RE
-.RS 7
-.IP \(bu 3
-svg: one picture, on standard output. It also draws a line from every call to the start of the function it calls.
-.RE
-.RS 7
-.IP \(bu 3
-edges: the same graph as text, for programs.
-.RE
-.IP
-In the ascii drawing, [ ] is a step, < > a choice, ( ) a start or end, and { } a boundary such as try\&. A | leads on to the next box. A line on the right is a jump to the v< where it arrives, and ^ marks one that goes back up.
+Instead of running, draw the order things can happen in: one chart for the top level and one for each function, method and test block. \fBformat\fR is:
+.PP
+\- \fBascii\fR (the default): drawn with text characters.
+\- \fBsvg\fR: one picture, on standard output. It also draws a line from every call to the start of the function it calls.
+\- \fBedges\fR: the same graph as text, for programs.
+.PP
+In the \fBascii\fR drawing, \fB[ ]\fR is a step, \fB< >\fR a choice, \fB( )\fR a start or end, and \fB{ }\fR a boundary such as \fBtry\fR. A \fB|\fR leads on to the next box. A line on the right is a jump to the \fBv<\fR where it arrives, and \fB^\fR marks one that goes back up.
 .TP
 \fB\-\-function=name\fR
-With \-\-flowchart, draw only that function or Class.method\&.
+With \fB\-\-flowchart\fR, draw only that function or \fBClass.method\fR.
 .TP
 \fB\-\-ratio=W:H\fR
-With \-\-flowchart=svg, arrange the functions in columns so that the picture has this shape: 16:9, 4:3, 1:1, a decimal such as 1.6:1, slide (16:9) or paper (A4 across). Without it the functions are in one column.
+With \fB\-\-flowchart=svg\fR, arrange the functions in columns so that the picture has this shape: \fB16:9\fR, \fB4:3\fR, \fB1:1\fR, a decimal such as \fB1.6:1\fR, \fBslide\fR (16:9) or \fBpaper\fR (A4 across). Without it the functions are in one column.
 .TP
 \fB\-\-columns=N\fR
-With \-\-flowchart=svg, put the functions in at most N columns instead.
+With \fB\-\-flowchart=svg\fR, put the functions in at most N columns instead.
 .TP
 \fB\-\-calls=on|off|numbers\fR
-With \-\-flowchart=svg or edges, show which function calls which. on (the default) draws a line from each call to the start of the function called; off draws none; numbers numbers the lines in the order a run first meets them.
+With \fB\-\-flowchart=svg\fR or \fBedges\fR, show which function calls which. \fBon\fR (the default) draws a line from each call to the start of the function called; \fBoff\fR draws none; \fBnumbers\fR numbers the lines in the order a run first meets them.
 .TP
 \fB\-\-lsp\fR
-Help a text editor while you write. dksh then speaks the Language Server Protocol, the common language editors use for this. You do not run it yourself: you tell your editor to start dksh \-\-lsp (setup files are in editors/ in the source). Nothing in your file is run; the files it imports are only read.
-.IP
-The editor can then show errors and warnings as you type (those of \-n, up to 20 syntax errors, and checks of imports and of the number of arguments of calls), help on hover, go to a definition, references and highlights, a list of symbols, completion, help on the arguments of functions and methods, formatting and quick fixes.
-.IP
-The quick fixes rewrite names dksh does not have: $? to status, filter to where, contains to the operator in, and substr to a slice (s[1..3]). Formatting is that of dksh fmt\&.
-.IP
-If the server does not start, check that dksh is on the editor's PATH (the folders it searches for programs), which can differ from your shell's. The editor's language server log shows the reason. dksh \-\-lsp run by hand waits silently for input; Ctrl\-D ends it.
-.IP
-For editor authors: JSON\-RPC with Content\-Length framing on standard input and output; no other option or file is allowed. A file with a syntax error is repaired in memory so the features keep working. An unclosed bracket is reported where it opens. At most 1024 documents of at most 4 MiB each are followed; beyond that the user gets a warning, once on screen and in the document's diagnostics. A request before initialize gets error \-32002; a second initialize or a request after shutdown gets \-32600. Exit status 0 after shutdown and exit, 1 when the input ends or exit comes without shutdown\&. See the Editors section of the guide (docs/shell.md).
+Help a text editor while you write. dksh then speaks the Language Server Protocol, the common language editors use for this. You do not run it yourself: you tell your editor to start \fBdksh \-\-lsp\fR (setup files are in \fBeditors/\fR in the source). Nothing in your file is run; the files it imports are only read.
+.PP
+The editor can then show errors and warnings as you type (those of \fB\-n\fR, up to 20 syntax errors, and checks of imports and of the number of arguments of calls), help on hover, go to a definition, references and highlights, a list of symbols, completion, help on the arguments of functions and methods, formatting and quick fixes.
+.PP
+The quick fixes rewrite names dksh does not have: \fB$?\&\fR to \fBstatus\fR, \fBfilter\fR to \fBwhere\fR, \fBcontains\fR to the operator \fBin\fR, and \fBsubstr\fR to a slice (\fBs[1..3]\fR). Formatting is that of \fBdksh fmt\fR.
+.PP
+If the server does not start, check that \fBdksh\fR is on the editor's \fBPATH\fR (the folders it searches for programs), which can differ from your shell's. The editor's language server log shows the reason. \fBdksh \-\-lsp\fR run by hand waits silently for input; Ctrl\-D ends it.
+.PP
+For editor authors: JSON\-RPC with \fBContent\-Length\fR framing on standard input and output; no other option or file is allowed. A file with a syntax error is repaired in memory so the features keep working. An unclosed bracket is reported where it opens. At most 1024 documents of at most 4 MiB each are followed; beyond that the user gets a warning, once on screen and in the document's diagnostics. A request before \fBinitialize\fR gets error \-32002; a second \fBinitialize\fR or a request after \fBshutdown\fR gets \-32600. Exit status 0 after \fBshutdown\fR and \fBexit\fR, 1 when the input ends or \fBexit\fR comes without \fBshutdown\fR. See the Editors section of the guide (\fBdocs/shell.md\fR).
 .TP
 \fB\-\-test\fR
-Run the script's test blocks (see the guide). The status is 1 if any failed. A test that calls testing.skip is reported as skipped, which is not a failure.
+Run the script's \fBtest\fR blocks (see the guide). The status is 1 if any failed. A test that calls \fBtesting.skip\fR is reported as skipped, which is not a failure.
 .TP
 \fB\-\-filter=text\fR
-With \-\-test, run only the tests whose name holds \fItext\fR.
+With \fB\-\-test\fR, run only the tests whose name holds \fItext\fR.
 .TP
 \fB\-\-times\fR
-With \-\-test, add the time each test took to its line.
+With \fB\-\-test\fR, add the time each test took to its line.
 .TP
 \fB\-\-memory\fR
-With \-\-test, add the change in live memory of each test to its line.
+With \fB\-\-test\fR, add the change in live memory of each test to its line.
 .TP
 \fB\-\-gc\-stress=n\fR
-With \-\-test, free unused memory ("collect garbage") every \fIn\fR allocations while the tests run. This finds faults in dksh itself.
+With \fB\-\-test\fR, free unused memory ("collect garbage") every \fIn\fR allocations while the tests run. This finds faults in dksh itself.
 .TP
 \fB\-\-debug\fR
-Run the script, or the \-c text, under the \fIdebugger\fR, which stops it so that you can look at its variables and run it line by line:
-.sp
-.RS
-.nf
+Run the script, or the \fB\-c\fR text, under the \fIdebugger\fR, which stops it so that you can look at its variables and run it line by line:
+.PP
 .RS 4
-dksh \-\-debug script.dksh
-.RE
+.nf
+  dksh \-\-debug script.dksh
 .fi
 .RE
 .TP
 \fB\-\-ex command\fR
-With \-\-debug or \-\-postmortem, a debugger command to run. Repeat the option for more:
-.sp
-.RS
-.nf
+With \fB\-\-debug\fR or \fB\-\-postmortem\fR, a debugger command to run. Repeat the option for more:
+.PP
 .RS 4
-dksh \-\-debug \-\-ex c \-\-ex bt script.dksh
-.RE
+.nf
+  dksh \-\-debug \-\-ex c \-\-ex bt script.dksh
 .fi
 .RE
-.IP
-No terminal is needed: the debugger talks on standard error. The commands are used one at a time over all the stops. When they run out while the script is stopped, the script ends as the command q ends it (status 1).
+.PP
+No terminal is needed: the debugger talks on standard error. The commands are used one at a time over all the stops. When they run out while the script is stopped, the script ends as the command \fBq\fR ends it (status 1).
 .TP
 \fB\-\-json\fR
-With \-\-debug or \-\-postmortem, the debugger writes one JSON object on each line, for programs to read. Each has an event: start, stop, frame, backtrace, locals, value, breakpoint, watchpoint, breakpoints, trace, output, note, prompt or exit\&.
-.IP
-With \-\-test, the results are one JSON document: {tests: [{name, status, seconds, error?, reason?}], passed, failed, skipped}\&. The tests' own output then goes to standard error.
+With \fB\-\-debug\fR or \fB\-\-postmortem\fR, the debugger writes one JSON object on each line, for programs to read. Each has an \fBevent\fR: \fBstart\fR, \fBstop\fR, \fBframe\fR, \fBbacktrace\fR, \fBlocals\fR, \fBvalue\fR, \fBbreakpoint\fR, \fBwatchpoint\fR, \fBbreakpoints\fR, \fBtrace\fR, \fBoutput\fR, \fBnote\fR, \fBprompt\fR or \fBexit\fR.
+.PP
+With \fB\-\-test\fR, the results are one JSON document: \fB{tests: [{name, status, seconds, error?, reason?}], passed, failed, skipped}\fR. The tests' own output then goes to standard error.
 .TP
 \fB\-\-dap\fR
-Let an editor run the debugger, with the Debug Adapter Protocol on standard input and output. You do not run it yourself: the editor starts it, and you set breakpoints by clicking in the editor. It takes no script: the editor's launch request names it, with its arguments, directory and environment. Setup is in editors/README.md, and the details are in the debugger section of docs/shell.md\&.
-.RS 7
-.IP \(bu 3
-The script runs in its own folder unless the request gives cwd\&. args must be a list and stopOnEntry true or false, or the launch is refused.
-.RE
-.RS 7
-.IP \(bu 3
-The script's standard input is empty (input() gives null, $(cat) an empty string), so use the editor's Run command for a script that reads input. Its output reaches the editor as output events.
-.RE
-.RS 7
-.IP \(bu 3
-disconnect, terminate, the editor closing standard input, and the signals SIGTERM, SIGINT or SIGHUP end the script's programs (SIGTERM, then SIGKILL), even while it waits in sleep or a program. pause there is answered and takes effect at the next statement.
-.RE
-.RS 7
-.IP \(bu 3
-Hit\-count breakpoints are not supported. A breakpoint may be shown as verified before its file is loaded; a later breakpoint event corrects it.
-.RE
-.RS 7
-.IP \(bu 3
-A $( ), a pipeline step, a subshell or a & job that reaches a breakpoint or a step gets a debug session of its own when the editor can start sessions (supportsStartDebuggingRequest). The launch setting "followChildren": false turns that off, and the child then runs on without stopping.
-.RE
-.RS 7
-.IP \(bu 3
-It starts a script; it cannot attach to one that is already running.
-.RE
+Let an editor run the debugger, with the Debug Adapter Protocol on standard input and output. You do not run it yourself: the editor starts it, and you set breakpoints by clicking in the editor. It takes no script: the editor's launch request names it, with its arguments, directory and environment. Setup is in \fBeditors/README.md\fR, and the details are in the debugger section of \fBdocs/shell.md\fR.
+.PP
+\- The script runs in its own folder unless the request gives \fBcwd\fR. \fBargs\fR must be a list and \fBstopOnEntry\fR true or false, or the launch is refused.
+\- The script's standard input is empty (\fBinput()\fR gives null, \fB$(cat)\fR an empty string), so use the editor's Run command for a script that reads input. Its output reaches the editor as output events.
+\- \fBdisconnect\fR, \fBterminate\fR, the editor closing standard input, and the signals SIGTERM, SIGINT or SIGHUP end the script's programs (SIGTERM, then SIGKILL), even while it waits in \fBsleep\fR or a program. \fBpause\fR there is answered and takes effect at the next statement.
+\- Hit\-count breakpoints are not supported. A breakpoint may be shown as verified before its file is loaded; a later \fBbreakpoint\fR event corrects it.
+\- A \fB$( )\fR, a pipeline step, a \fBsubshell\fR or a \fB&\fR job that reaches a breakpoint or a step gets a debug session of its own when the editor can start sessions (\fBsupportsStartDebuggingRequest\fR). The launch setting \fB"followChildren": false\fR turns that off, and the child then runs on without stopping.
+\- It starts a script; it cannot attach to one that is already running.
 .TP
 \fB\-\-dump\-on\-error=file\fR
-When an error that nothing catches ends the script, write the error, the calls with their variables, and the source files to file as JSON. This is a \fIcrash dump\fR, to look at later.
+When an error that nothing catches ends the script, write the error, the calls with their variables, and the source files to \fBfile\fR as JSON. This is a \fIcrash dump\fR, to look at later.
 .TP
 \fB\-\-postmortem file\fR
-Look at a crash dump with the debugger's commands (bt, frame, up, down, p, info locals, list). Nothing runs:
-.sp
-.RS
-.nf
+Look at a crash dump with the debugger's commands (\fBbt\fR, \fBframe\fR, \fBup\fR, \fBdown\fR, \fBp\fR, \fBinfo locals\fR, \fBlist\fR). Nothing runs:
+.PP
 .RS 4
-dksh \-\-dump\-on\-error=crash.json deploy.dksh
-dksh \-\-postmortem crash.json
-.RE
+.nf
+  dksh \-\-dump\-on\-error=crash.json deploy.dksh
+  dksh \-\-postmortem crash.json
 .fi
 .RE
-.IP
-\-\-ex and \-\-json work as with \-\-debug\&. step, next, finish, shell and changing a variable are refused, a function held in a variable comes back as its text, and c or q leaves. The dump holds the values of variables, so it may hold secrets.
+.PP
+\fB\-\-ex\fR and \fB\-\-json\fR work as with \fB\-\-debug\fR. \fBstep\fR, \fBnext\fR, \fBfinish\fR, \fBshell\fR and changing a variable are refused, a function held in a variable comes back as its text, and \fBc\fR or \fBq\fR leaves. The dump holds the values of variables, so it may hold secrets.
 .TP
 \fB\-\-explain code [\-\-no\-color]\fR
 Explain an error code such as E0001: the cause, an example that fails and the fixed one:
-.sp
-.RS
-.nf
+.PP
 .RS 4
-dksh \-\-explain E0001
-.RE
+.nf
+  dksh \-\-explain E0001
 .fi
 .RE
-.IP
-The code in it is colored like the prompt when the output is a terminal. \-\-no\-color, a non\-empty NO_COLOR, TERM=dumb and a pipe turn that off.
+.PP
+The code in it is colored like the prompt when the output is a terminal. \fB\-\-no\-color\fR, a non\-empty \fBNO_COLOR\fR, \fBTERM=dumb\fR and a pipe turn that off.
 .TP
 \fB\-\-welcome\fR
-Print the welcome a new user gets: how |> and | work together, and how to turn a program's records off and on.
+Print the welcome a new user gets: how \fB|>\fR and \fB|\fR work together, and how to turn a program's records off and on.
 .TP
 \fB\-v, \-\-version\fR
 Print the version.
@@ -301,8 +264,9 @@ Print usage.
 .TP
 \fB\-\-\fR
 End of options.
-.SH COMING FROM BASH
-dksh reads like C, not like sh: variables are declared, blocks use braces, and a variable never splits into words. Typing a bash habit at the prompt gets an error that names the dksh way. Left is bash, right is dksh; the same tables are in \fIdocs/shell.md\fR and, for one habit at a time, \fBhelp bash\fR in the shell.
+.SH "COMING FROM BASH"
+.PP
+dksh reads like C, not like sh: variables are declared, blocks use braces, and a variable never splits into words. Typing a bash habit at the prompt gets an error that names the dksh way. Left is bash, right is dksh; the same tables are in \fBdocs/shell.md\fR and, for one habit at a time, \fBhelp bash\fR in the shell.
 .TP
 \fBx=5\fR
 var x = 5
@@ -505,7 +469,7 @@ none: dksh has one behavior
 \fBshopt \-s globstar, **/*.c\fR
 file.walk(".", {type: "file"})
 .TP
-\fB\&. file\fR
+\fB. file\fR
 source file
 .TP
 \fB cmd \fR
@@ -533,56 +497,48 @@ none
 the same
 .PP
 Not supported, and not planned: sh and bash syntax of any kind, here\-documents, eval, aliases, brace expansion, process substitution, and descriptors other than 0, 1 and 2.
-.SH SETTINGS
-.B dksh config list
-[\fB\-\-json\fR] |
-.B get
-NAME |
-.B set
-NAME VALUE |
-.B reset
-NAME |
-.B check
-[\fB\-\-fix\fR] |
-.B tui
+.SH "SETTINGS"
+.PP
+.RS 4
+.nf
+dksh config list [\-\-json] | get NAME | set NAME VALUE | reset NAME | check [\-\-fix] | tui
+.fi
+.RE
 .PP
 These are the settings most people change. The menu is the easiest way:
 .PP
-.nf
 .RS 4
+.nf
 dksh config tui                  # a menu; needs a terminal
 dksh config list                 # each value, and where it is from
 dksh config set tables off       # change one
 dksh config reset tables         # back to the default
-.RE
 .fi
+.RE
 .PP
-The settings are \fBprompt\fR (full, dir), \fBcolor\fR, \fBtables\fR, \fBeditor\fR, \fBerror\-style\fR (short, full) and \fBcomplete\-help\fR.
-They are kept in
-.IR $XDG_CONFIG_HOME/dksh/config.toml ,
-which a new interactive shell reads before the user's dkshrc.dksh, so what is set there wins. Setting a value that is already in effect writes nothing, and a file that is not valid TOML is left as it is.
+The settings are \fBprompt\fR (full, dir), \fBcolor\fR, \fBtables\fR, \fBeditor\fR, \fBerror\-style\fR (short, full) and \fBcomplete\-help\fR. They are kept in \fB$XDG_CONFIG_HOME/dksh/config.toml\fR, which a new interactive shell reads before the user's dkshrc.dksh, so what is set there wins. Setting a value that is already in effect writes nothing, and a file that is not valid TOML is left as it is.
 .PP
-.B check
-reads the files a new shell loads (the system's and the user's profile.dksh, config.toml, the system's and the user's dkshrc.dksh, and the files in the profile.d and dkshrc.d folders beside them) and runs none of them. It reports files that do not parse, errors and warnings as \fBdksh \-n\fR gives them, a setting that is not allowed, and a file that others can change. It exits 1 when a file has an error. \fB\-\-fix\fR renames functions that moved into groups, keeps the old file as NAME.bak, and takes the write permission from everybody; nothing else is changed.
-.SH FORMATTING SCRIPTS
+\fBcheck\fR reads the files a new shell loads (the system's and the user's profile.dksh, config.toml, the system's and the user's dkshrc.dksh, and the files in the profile.d and dkshrc.d folders beside them) and runs none of them. It reports files that do not parse, errors and warnings as \fBdksh \-n\fR gives them, a setting that is not allowed, and a file that others can change. It exits 1 when a file has an error. \fB\-\-fix\fR renames functions that moved into groups, keeps the old file as NAME.bak, and takes the write permission from everybody; nothing else is changed.
+.SH "FORMATTING SCRIPTS"
+.PP
 \fIFormatting\fR a script means tidying its layout so that it is easy to read:
 .PP
-.nf
 .RS 4
+.nf
 dksh fmt deploy.dksh
-.RE
 .fi
+.RE
 .PP
 The file is rewritten with:
-.IP \(bu 3
-one tab for each level of { };
-.IP \(bu 3
+.IP \(bu 2
+one tab for each level of \fB{ }\fR;
+.IP \(bu 2
 the opening brace on the line of what opens it;
-.IP \(bu 3
-one space around operators such as == and +;
-.IP \(bu 3
+.IP \(bu 2
+one space around operators such as \fB==\fR and \fB+\fR;
+.IP \(bu 2
 no spaces at the ends of lines;
-.IP \(bu 3
+.IP \(bu 2
 at most one blank line in a row.
 .PP
 It changes layout only. Commands (their words, pipes, redirections, quoting and spacing), strings and comments are left as written, and so are your line breaks.
@@ -594,1338 +550,233 @@ Rewrite each file in place. Prints nothing.
 Read standard input and write the result to standard output.
 .TP
 \fB\-\-indent=N\fR
-With fmt, indent with N spaces per level (1 to 8) instead of one tab. Without it fmt reads the file's .editorconfig (indent_style, indent_size, tab_width), the file that also tells editors how to indent.
+With \fBfmt\fR, indent with N spaces per level (1 to 8) instead of one tab. Without it \fBfmt\fR reads the file's \fB.editorconfig\fR (\fBindent_style\fR, \fBindent_size\fR, \fBtab_width\fR), the file that also tells editors how to indent.
 .TP
 \fB\-\-check\fR
-With fmt, change nothing. Print the name of each file that would change, and exit 1 if there is one.
+With \fBfmt\fR, change nothing. Print the name of each file that would change, and exit 1 if there is one.
 .TP
 \fB\-\-diff\fR
-With fmt, change nothing. Print what would change, old lines marked \- and new ones + (a unified diff).
+With \fBfmt\fR, change nothing. Print what would change, old lines marked \fB\-\fR and new ones \fB+\fR (a unified diff).
 .PP
-Status 2 is a syntax error (reported as \-n reports it; the file is not changed) or a file that cannot be read or written. Status 3 means the result would not have the same meaning, which is a bug in dksh fmt; the file is not changed. A script that is itself named fmt is run as dksh ./fmt\&. The style is described in docs/style.md; \fBdksh \-\-lsp\fR also formats a document.
-.SH SHEBANG
-You can run a script like a program. Its first line, often called the \fIshebang\fR, says which program reads it. The system reads that line and starts dksh; dksh treats the line as a comment. Put this in a file called hello:
+Status 2 is a syntax error (reported as \fB\-n\fR reports it; the file is not changed) or a file that cannot be read or written. Status 3 means the result would not have the same meaning, which is a bug in \fBdksh fmt\fR; the file is not changed. A script that is itself named \fBfmt\fR is run as \fBdksh ./fmt\fR. The style is described in \fBdocs/style.md\fR; \fBdksh \-\-lsp\fR also formats a document.
+.SH "SHEBANG"
 .PP
-.nf
+You can run a script like a program. Its first line, often called the \fBshebang\fR, says which program reads it. The system reads that line and starts dksh; dksh treats the line as a comment. Put this in a file called hello:
+.PP
 .RS 4
+.nf
 #!/usr/bin/dksh
 print("hello from ${args}\en")
-.RE
 .fi
+.RE
 .PP
 Then mark the file as runnable, once, and run it (./ means "in this folder"):
 .PP
-.nf
 .RS 4
+.nf
 chmod +x hello
 \&./hello
-.RE
 .fi
+.RE
 .PP
-#!/usr/bin/env dksh also works. One group of options may follow on the line (#!/usr/bin/dksh \-x), because Linux passes everything after the interpreter as a single argument.
+\fB#!/usr/bin/env dksh\fR also works. One group of options may follow on the line (\fB#!/usr/bin/dksh \-x\fR), because Linux passes everything after the interpreter as a single argument.
 .PP
 If the interpreter on the first line is not dksh, then "dksh file" runs that interpreter on the file with the same arguments instead of trying to parse it. This is how bash, sh and python scripts keep working. With \-n, \-\-dump\-ast, \-\-tree or \-\-flowchart such a file is refused with status 2 and never run. A missing interpreter gives status 127.
 .PP
-.nf
 .RS 4
+.nf
 $ cat backup.sh
 #!/usr/bin/bash
 files=(a b c); echo "${#files[@]} files"
 $ dksh backup.sh
 3 files
-.RE
 .fi
+.RE
 .PP
 Executing a script as a command (./backup.sh, or by name from PATH) is the same: dksh asks the kernel to run it, so #!/usr/bin/bash scripts always run under bash.
-.SH LANGUAGE OVERVIEW
-.SS Commands and expressions
-A line is read in one of two ways, with fixed rules. In \fIcommand mode\fR the words are a command to run, as in ls \-l. In \fIexpression mode\fR they are a calculation that gives a value, as in x + 1. Expression mode is used inside the parentheses of if, while and for; after = in var, const and assignments and after return; inside ${...}; inside the parentheses of a function call; and inside [...] and {...} literals. Command mode is used everywhere else.
+.SH "BUILTIN COMMANDS"
 .PP
-What a line is depends on how it starts:
-.IP \(bu 3
-A keyword (var const if while for fn class enum switch defer return yield break continue try import subshell, pub before a declaration, a label before a loop, or test "name" {) starts that construct.
-.IP \(bu 3
-A declared name followed by = += \-= *= /= %= &= |= ^= <<= >>= ++ or \-\- (or a . or [ right after it) is an assignment: it gives the variable a new value.
-.IP \(bu 3
-A name immediately followed by ( is a function call.
-.IP \(bu 3
-Anything else is a command.
+A \fIbuiltin\fR is a command that dksh runs itself, inside the shell, instead of starting a program, because it changes the shell's own state (which folder you are in, for example). The first word of a command is looked up as a function of yours, then a builtin, then a program in \fBPATH\fR (the list of folders that hold programs), or at the path given if it contains a slash.
 .PP
-Assigning to a name that was never declared is an error, never a command.
+Every builtin takes \fB\-\-help\fR (and a lone \fB\-h\fR where \fB\-h\fR is not an option): it prints what \fBhelp NAME\fR prints and runs nothing:
 .PP
-.nf
 .RS 4
-var x = 5               # declaration
-x += 1                  # assignment
-print("${x}\en")                # function call \-> 6
-echo $x                 # command; $x becomes 6
-ls \-l > /dev/null       # '>' is a redirection
-if (x > 3) {            # '>' is "greater than"
-    echo big
-}
-.RE
-.fi
-.PP
-A condition without parentheses is a command, true when the command works.
-A condition in parentheses is an expression:
-.PP
 .nf
-.RS 4
-if grep \-q x file {
-    echo found
-}
-if (n > 3) {
-    echo big
-}
-.RE
-.fi
-.PP
-Inside an expression, $(cmd) is a command's output, @(cmd) its lines,
-status(cmd) its status (the number it ends with; 0 means it worked) and
-capture(cmd) all of them. A bare status (or status() in an expression) is the
-status of the last command, as $? is in bash.
-.SS The same symbols in the two modes
-.TP
-\fB|\fR
-command: send one command's output to the next. expression: bit or.
-.TP
-\fB||\fR
-command: run the next only if this one failed. expression: either bool is true.
-.TP
-\fB&&\fR
-command: run the next only if this one succeeded. expression: both bools are true.
-.TP
-\fB&\fR
-command: at the end, run in the background. expression: bit and.
-.TP
-\fB> >> <\fR
-command: redirect to or from a file. expression: greater than, shift right, less than.
-.TP
-\fB!\fR
-command: succeed when the command fails. expression: not.
-.TP
-\fB|>\fR
-both: give what is on the left to the stage or function on the right.
-.PP
-Common mistakes:
-.IP \(bu 3
-if n > 3 { } runs a command named n and writes a file named 3 (dksh warns). Write if (n > 3) { }.
-.IP \(bu 3
-if (test \-d x) { } is an error. Write if test \-d x { }.
-.IP \(bu 3
-var d = a || "vi" is an error. Write var d = a orelse "vi".
-.IP \(bu 3
-print (x), with a space, runs a command named print. Write print(x).
-.SS Source text
-A comment runs from # to the end of the line. Statements end at a newline or ;. A backslash at the end of a line continues it, and newlines are ignored inside (), [] and {}. A statement that ends in } needs no separator before the next one.
-.PP
-Reserved words: var const if else while for in fn class extends return break continue try catch finally import as subshell yield enum switch defer true false null.
-.SH VALUES
-.TP
-\fBnull, bool\fR
-null; true and false.
-.TP
-\fBint\fR
-64\-bit signed: 42, 0x1f, 0o755, 0b101, 1_000. Overflow is an error.
-.TP
-\fBfloat\fR
-64\-bit: 3.14, 1e\-3. Printed as the shortest text that reads back identically, keeping .0 (3.0).
-.TP
-\fBstring\fR
-Bytes, expected to be UTF\-8, immutable. Counted in characters (Unicode code points; each byte of invalid UTF\-8 is one): len, s[i], slices, format widths and regex match positions. bytes.len and bytes.slice count bytes.
-.TP
-\fBarray\fR
-[1, 2, 3]. Ordered and growable. Negative indexes count from the end.
-.TP
-\fBmap\fR
-{name: "x", "two words": 2}. Insertion ordered; bare keys are strings; a missing key is null.
-.TP
-\fBfn\fR
-fn(x) { return x }. First class; closures capture variables by reference.
-.TP
-\fBregex\fR
-regex('^\d+$'). A compiled regular expression.
-.TP
-\fBenum value\fR
-State.running: one of the names of an enum.
-.TP
-\fBobject\fR
-An instance of a class.
-.PP
-There is no implicit conversion except into strings (interpolation and command arguments): "5" + 1 is an error; use int("5") + 1. Conditions, !, && and || need real bools. == compares numbers by value (1 == 1.0), strings by content, arrays and maps structurally, objects and functions by identity. Arrays, maps and objects are reference values.
-.SH VARIABLES AND SCOPE
-var declares a mutable variable and const an immutable one; both need an initial value. Scope is lexical and block based, and shadowing an outer variable is allowed (\-n warns). Shell variables are not environment variables: the environment is the env map, and assigning to env.NAME exports it to commands started afterwards. In command mode $name looks up a variable first, then env. args is the array of script arguments.
-.PP
-.nf
-.RS 4
-const limit = 10
-var n = 0
-env.GREETING = "hello"
-sh \-c 'echo $GREETING'      # hello
-print("${env.HOME} ${env["PATH"]}\en")
-.RE
-.fi
-.SH STRINGS
-.TP
-\fB"double"\fR
-Interpolates $name and ${expression}. Escapes: \en \et \er \e0 \ee \e\e \e" \e$ \exHH \eu{263A}. \exHH takes exactly two hex digits and gives an ASCII character (00 to 7F); a byte above 7F is not text by itself, so \exE9 is an error (E0127) and \eu{e9} is the way to write that character.
-.TP
-\fB'single'\fR
-Literal; no escapes and no interpolation.
-.TP
-\fB"""triple"""\fR
-Multi\-line, interpolates, drops the newline after the opening quotes, a closing\-quotes\-only last line, and the common leading indentation.
-.PP
-.nf
-.RS 4
-var name = "world"
-print("hello ${name}! ${1 + 2} $name\en")   # hello world! 3 world
-print("${'no $interpolation here'}\en")
-print("${"""
-    indented
-      more
-    """}\en")                                # indented\en  more
-.RE
-.fi
-.SH OPERATORS
-From highest to lowest precedence:
-.TP
-\fB() [] .\fR
-call, index, member (left)
-.TP
-\fB! ~ unary\-\fR
-right
-.TP
-\fB* / %\fR
-left. / on two ints is integer division; division by zero is an error.
-.TP
-\fB+ \-\fR
-left. + also joins strings and arrays.
-.TP
-\fB<< >>\fR
-left. Shift an int by 0 to 63.
-.TP
-\fB& ^ | orelse\fR
-one level, left to right, as in Zig: 4 | 1 & 3 is (4 | 1) & 3, which is 1.
-a orelse b is b only when a is null.
-.TP
-\fB< <= > >= in\fR
-left. in tests an array element, a map key or a substring.
-.TP
-\fB== != =~ !~\fR
-left. =~ matches a string against a regex or string pattern.
-.TP
-\fB&&\fR
-left, short\-circuit, bools only
-.TP
-\fB||\fR
-left, short\-circuit, bools only
-.TP
-\fB? :\fR
-right
-.PP
-Assignment operators: = += \-= *= /= %= &= |= ^= <<= >>= ++ \-\-.
-.PP
-.nf
-.RS 4
-print("${1 + 2 * 3} ${7 / 2} ${\-7 % 3}\en")           # 7 3 \-1
-print("${1 < 2 ? "yes" : "no"}\en")              # yes
-print("${"a" in ["a", "b"]} ${"k" in {k: 1}}\en")  # true true
-if (line =~ '^\es*#') {
-    print("comment\en")
-}
-.RE
-.fi
-.PP
-\fB& | ^ ~ << >>\fR work on the bits of ints and bind tighter than comparisons.
-.SH CONTROL FLOW
-if, else if, else, while and for. The condition is either ( expression ) or a command, which is true when it exits with status 0 and whose failure does not stop the script. ! before a command negates its status. break and continue work in all loops.
-.PP
-.nf
-.RS 4
-# one of three branches
-if (n < 5) {
-    print("small\en")
-} else if (n < 10) {
-    print("medium\en")
-} else {
-    print("large\en")
-}
-
-# the condition is a command
-if grep \-q root /etc/passwd {
-    print("root exists\en")
-}
-if ! test \-f /etc/motd {
-    print("no motd\en")
-}
-
-# repeat while true; continue skips to the next round
-while (i < 10) {
-    i += 1
-    if (i == 3) {
-        continue
-    }
-}
-
-# each item of a list
-for (item in ["a", "b"]) {
-    print("${item}\en")
-}
-
-# count 0, 1, 2
-for (var i = 0; i < 3; i++) {
-    print("${i}\en")
-}
-
-# each key of a map
-for (key in someMap) {
-    print("${key}\en")
-}
-
-# the numbers 0 to 9
-for (i in 0..10) {
-    print("${i}\en")
-}
-.RE
-.fi
-.PP
-A loop may be labelled and left from inside another:
-\fBouter: for ... { break :outer }\fR, \fBcontinue :outer\fR.
-.SS switch and enum
-An \fIenum\fR is a type with a fixed set of names. A \fIswitch\fR picks one branch by the value.
-.PP
-.nf
-.RS 4
-enum State {
-    running,
-    stopped,
-}
-var s = State.running
-switch (s) {
-    .running => print("up\en"),
-    .stopped => {
-        print("down\en")
-    },
-}
-
-var n = 10
-var size = switch (n) {
-    0 => "empty",
-    1..1024 => "small",
-    else => "large",
-}
-.RE
-.fi
-.PP
-No fall\-through. Patterns are values, number ranges (end excluded) and
-\fB.name\fR for enum members. An enum switch names every member or has
-\fBelse\fR (checked by \fB\-n\fR where the enum is known, and when it runs);
-other switches need \fBelse\fR. A member is written \fBState.running\fR and has
-\fB.name\fR; \fBfor (m in State)\fR visits them all.
-.SS defer and unpacking
-\fIdefer\fR sets a command to run when the block is left, however it is left. Unpacking gives several variables their values at once.
-.PP
-.nf
-.RS 4
-defer rm \-rf $work
-var [host, port] = text.split(line, ":")
-.RE
-.fi
-.SS Slices
-x[a..b], x[a..] and x[..b] copy part of an array or string. The end is not included, negative bounds count from the end, and a bound outside the value is an error. x[a..][0..n] takes n items from a. Assigning into a slice is an error. String slices count characters.
-.SH FUNCTIONS
-fn name(params) { ... }. A last parameter written ...name collects the remaining arguments into an array. x => expr and (a, b) => expr are short anonymous functions that return the expression; x => { ... } has a block as its body and gives a value with return (after => a { is a map when it is empty or starts with a key and a colon). Parameters may have defaults, which can use earlier parameters. A wrong number of arguments is an error. A function without return returns null. Functions are values, are hoisted within their block, and close over their variables by reference. Calls nested deeper than 600 raise a stack overflow error.
-.SS Producers
-A function containing yield is a producer: calling it returns a sequence, and the body runs only as items are asked for. A sequence is read once, with for or list.collect(); map and where on a sequence stay lazy. Leaving the loop early stops the producer and runs its finally blocks. A producer may return only without a value, and cannot be run as a command.
-.PP
-.nf
-.RS 4
-fn numbers() {
-    var i = 0
-    while (true) {
-        yield i
-        i++
-    }
-}
-
-# prints 0, 1, 2
-for (n in numbers()) {
-    if (n == 3) {
-        break
-    }
-    print("${n}\en")
-}
-.RE
-.fi
-.PP
-A function can be called as an expression, or as a command: then every argument is a string, its output is whatever it prints, and its status is 0 unless it raises an error. This lets functions sit in pipelines; inside a pipeline or a background job a function runs in a forked child, so its variable changes do not persist.
-.PP
-.nf
-.RS 4
-fn greet(name, greeting = "Hello") {
-    return "${greeting}, ${name}!"
-}
-print("${greet("Dakota")}\en")                 # Hello, Dakota!
-
-# called as a command, so it can feed a pipe
-fn show(a, b = "dflt") {
-    print("show: ${a} ${b}\en")
-}
-show one two | tr a\-z A\-Z              # SHOW: ONE TWO
-
-# a function that returns a function, which remembers c
-fn counter() {
-    var c = 0
-    return fn() {
-        c += 1
-        return c
-    }
-}
-.RE
-.fi
-.SH RUNNING COMMANDS
-.SS Words
-Three rules fix the worst of bash. There is no word splitting: $file is always exactly one argument. Splicing is explicit: @list expands an array into one argument per element, and $list on an array is an error. A glob that matches nothing is an error, not a literal; quoted words are never globbed.
-.TP
-\fB$name, $name.field\fR
-Variable, then env. .field applies only if the value is a map or object, so cp $f $f.bak works.
-.TP
-\fB${expr}\fR
-Any expression, converted to a string.
-.TP
-\fB$(cmd)\fR
-Output of cmd as a string, one trailing newline removed.
-.TP
-\fB@(cmd)\fR
-Output of cmd as an array of lines, spliced as separate arguments (whole word only).
-.TP
-\fB@name\fR
-Splice an array (whole word only).
-.TP
-\fB~, ~user\fR
-Home directory (start of a word only).
-.TP
-\fB* ? [abc] [a\-z] [!x]\fR
-Glob characters (unquoted only). Results are sorted; names starting with . need a leading . in the pattern. There is no brace expansion and no **.
-.PP
-.nf
-.RS 4
-const f = "a file.txt"
-printf '[%s]\en' $f             # [a file.txt]  one argument
-var words = ["one two", "three"]
-printf '[%s]\en' @words         # [one two] [three]
-var lines = @(ls /etc)
-echo *.txt  "*.txt"            # expanded; literal
-.RE
-.fi
-.SS Pipelines and lists
-a | b connects standard output to standard input; the pipeline fails if any command in it fails (an upstream command killed by SIGPIPE, as in yes | head, does not count). a && b runs b only if a succeeded and a || b only if it failed. cmd & runs in the background. A standalone } word always ends a command.
-.PP
-\fBdebug.pipeStatus()\fR gives the status of each step of the last \fB|\fR pipeline.
-\fBNAME=value command\fR sets an environment variable for that command only, and
-\fBenv.NAME = null\fR removes one.
-.SS Redirection
-.TP
-\fB> file, >> file\fR
-Standard output to a file (truncate / append).
-.TP
-\fB< file\fR
-Standard input from a file.
-.TP
-\fB2> file, 2>> file\fR
-Standard error to a file.
-.TP
-\fB&> file\fR
-Standard output and standard error to a file.
-.TP
-\fB2>&1\fR
-Standard error to wherever standard output goes.
-.TP
-\fB<<< word\fR
-Send a string as standard input (a newline is added).
-.PP
-.nf
-.RS 4
-sort < in.txt > out.txt 2> err.log
-make &> build.log
-cat <<< "here string"
-cmd > /nonexistent/file     # one error pointing at the file
-.RE
-.fi
-.PP
-There are no here\-documents; use a multi\-line string with <<<.
-.SS Value pipe
-x |> f(a) is f(x, a). A command or | pipeline before |> hands over its output
-item by item: records when a description file applies (see
-.BR "Description files" ),
-lines of text otherwise. At the start of a line a bare word is a command and a
-variable is written $name; write f() for a function's result. $( ) around a
-chain gives its value.
-.PP
-.nf
-ls /etc |> where(.size > 4096) |> sortBy(.size) |> select(.name, .size)
-var big = $(ls \-l |> where(.size > 1024))
-.fi
-.PP
-The stages are where, first, last, skip, uniq, any, all, compact, select,
-reject, get, columns, sortBy, groupBy, reverse, map, each, insert, update,
-rename, default, flatten, enumerate, append, prepend, merge, zip, count,
-measure, reduce, schema, tap, from, to, lines, table and list;
-.B help NAME
-describes each. from and to know json, jsonl, csv, tsv, zsv, toml, yaml, xml and ziggy. from reads a csv or tsv field that looks like a number or a boolean as one; from("csv", {types: false}) keeps text. In their
-arguments .name is a field of the current item, and a field that no record has
-is an error. A function of your own with a stage's name wins.
-.PP
-A program may follow |>, as in
-.BR "find . \-name '*.o' |> rm" .
-Records are given to it as the files they name (path_key, else path), through
-its description's json_in_args or as arguments after \-\-. Every record is
-checked before anything runs. cp, mv, ln and install need \-t DIR. Other items
-arrive as lines on standard input. With no items it is not run. At the end of a
-statement its output is left alone; elsewhere it becomes items. A lone name
-that is a function is called instead; |> command NAME runs the program.
-.PP
-Before |>, jobs, history and which give records. history has index, command,
-time, dir and status.
-.PP
-A chain used as a statement writes its result: on a terminal as a table, with
-control characters escaped; elsewhere one JSON object per line.
-> and >> may end it. A failing command, or output that is not the promised
-JSON, is an error. When a stage has had enough, the command is stopped.
-.SS Tables
-At the prompt, a described program typed by itself shows a table when standard
-output is a terminal. Scripts, pipes, redirections, $( ), blocks, lists,
-.BR "command NAME" ,
-paths and options not known to suit a table give the program's own output; the
-program is never run twice. ls, du and df keep the table with their usual
-options; others only without options, unless the description lists
-table_options or table_drop_options. Setting
-.B DKSH_TABLES
-to off turns this off, and
-.B NO_COLOR
-turns color off. A narrow terminal loses the rightmost columns or shows one
-field a line.
-.SS Description files
-A description file says how to get JSON from a program. For a program NAME it
-is structured/NAME.json under $XDG_DATA_HOME (default ~/.local/share) or one
-of $XDG_DATA_DIRS (default /usr/local/share:/usr/share). Only absolute
-directories are used. To add one, write for example
-~/.local/share/structured/ip.json:
-.PP
-.nf
-{"version": 1, "command": "ip",
- "identify": ["\-json"], "json_args": ["\-json"],
- "columns": ["ifname", "operstate", "mtu"]}
-.fi
-.PP
-version is 1. command is the program's name. identify lists text that
-NAME \-\-help must contain before the options are used; the check runs once per
-session and again if the program or the file changes. json_args are added
-after the program name, or after all arguments with "json_args_at": "end".
-json_in_args make it take records on standard input, with the options listed in
-json_in_needs. path_key names the field that says which file a record is about.
-"shape": "map" means the output is one record.
-columns orders the fields shown. types marks fields as bytes, epoch_seconds or
-percent. table_options lists the options that still give a table at the prompt
-("\-a", or "\-x=" and "\-\-name=" when they take a value).
-table_drop_options lists those, written the same way, that also keep the table
-but are left off the command line. table_operands keeps the table when
-things are named, and "prompt": false never makes one. records_key is the key
-of an object output that holds the list (also a path such as report.0.lv, or * for the only list). only_options lists the only options with which JSON is asked for. subcommands is an object of entries
-named by subcommand words ("list-units", "volume ls", "" for none), whose keys
-replace the outer ones; value_options lists options whose value is the next
-word; with one of no_json_options the program is left alone. A file that
-identifies the program but gives no json_args, json_in_args or subcommands
-turns description off. Other keys are ignored. The program
-must write one JSON object per line or one array, or an object holding it.
-.PP
-dksh has descriptions for bootctl, bridge, btrfs, busctl, cargo, coredumpctl,
-dcb, devlink, dmesg, docker, ethtool, ffprobe, fincore, findmnt, gh,
-hostnamectl, iostat, ip, journalctl, kubectl, loginctl, losetup, lsblk,
-lsclocks, lscpu, lsfd, lshw, lsipc, lsirq, lslocks, lsmem, lsns, lvs, mpstat,
-networkctl, nft, npm, nstat, nvme, pip, pip3, podman, pvs, rdma, resolvectl,
-rfkill, sensors, smartctl, systemctl, systemd\-analyze, tc, udevadm, vgs,
-wipefs. A file on disk comes first.
-.SS Capturing output and status
-.nf
-.RS 4
-var host = $(hostname)                 # string
-var lines = @(printf 'a\enb\en')          # ["a", "b"]
-print("${status(false)} ${status(sh \-c 'exit 7')}\en")   # 1 7
-print("${status(no\-such\-command)}\en")          # 127
-.RE
-.fi
-.PP
-status(cmd) runs a command and returns its exit status as an int without raising an error.
-.SH BUILTIN COMMANDS
-A \fIbuiltin\fR is a command that dksh runs itself, inside the shell, instead of starting a program, because it changes the shell's own state (which folder you are in, for example). The first word of a command is looked up as a function of yours, then a builtin, then a program in PATH (the list of folders that hold programs), or at the path given if it contains a slash.
-.PP
-Every builtin takes \-\-help (and a lone \-h where \-h is not an option): it prints what help NAME prints and runs nothing:
-.PP
-.nf
-.RS 4
 cd \-\-help
-.RE
 .fi
+.RE
 .PP
-An option a builtin does not have gives NAME: \-x: invalid option, its usage line and a hint, with status 2; the wrong number of words is reported the same way. \-\- ends the options of a builtin that takes words. In the forms below, [ ] means a part you may leave out, | means "or", and ... means more may follow.
+An option a builtin does not have gives \fBNAME: \-x: invalid option\fR, its usage line and a hint, with status 2; the wrong number of words is reported the same way. \fB\-\-\fR ends the options of a builtin that takes words. In the forms below, \fB[ ]\fR means a part you may leave out, \fB|\fR means "or", and \fB...\&\fR means more may follow.
 .TP
 \fBecho [\-neE] [word...]\fR
 Print the words with one space between them, then start a new line:
-.sp
-.RS
-.nf
+.PP
 .RS 4
-echo hello world
-.RE
+.nf
+  echo hello world
 .fi
 .RE
-.RS 7
-.IP \(bu 3
-\-n: do not start a new line.
-.RE
-.RS 7
-.IP \(bu 3
-\-e: read backslash escapes in the words (\en \et \ee \exHH \euHHHH \e0NNN, and \ec to stop).
-.RE
-.RS 7
-.IP \(bu 3
-\-E (the default): print backslashes as they are.
-.RE
-.IP
-Quoting is done before echo sees the words. \-\- is printed like any word. print(...) is the dksh way to print values.
+.PP
+\- \fB\-n\fR: do not start a new line.
+\- \fB\-e\fR: read backslash escapes in the words (\fB\en \et \ee \exHH \euHHHH \e0NNN\fR, and \fB\ec\fR to stop).
+\- \fB\-E\fR (the default): print backslashes as they are.
+.PP
+Quoting is done before echo sees the words. \fB\-\-\fR is printed like any word. \fBprint(...)\fR is the dksh way to print values.
 .TP
 \fBcd [\-L|\-P [\-e]] [dir]\fR
 Change the folder you are in (the \fIworking directory\fR):
-.sp
-.RS
-.nf
+.PP
 .RS 4
-cd /tmp       # go to /tmp
-cd            # go to your home folder
-cd \-          # go back to the previous folder
-.RE
+.nf
+  cd /tmp       # go to /tmp
+  cd            # go to your home folder
+  cd \-          # go back to the previous folder
 .fi
 .RE
-.IP
-It sets env.PWD and env.OLDPWD\&. A missing folder, or a file, is an error that offers a similar name if there is one. \-\- ends the options, for a name that starts with a dash (cd \-\- \-name, or cd ./\-name).
-.IP
-A \fIsymbolic link\fR is a file that points to another folder. \-L (the default) keeps the link's name: after cd link, cwd() and the prompt say link, and cd .. goes back to where the link is. \-P follows the link first, so cd .. goes to the real parent. With \-e as well, cd fails when the real folder cannot be read. The last of \-L and \-P wins.
-.IP
-CDPATH is a list of folders separated by colons. A name that does not start with /, ./ or ../ (and is not . or ..) is looked up in each of them; an empty entry is the current folder. cd prints the folder when CDPATH is what found it.
+.PP
+It sets \fBenv.PWD\fR and \fBenv.OLDPWD\fR. A missing folder, or a file, is an error that offers a similar name if there is one. \fB\-\-\fR ends the options, for a name that starts with a dash (\fBcd \-\- \-name\fR, or \fBcd ./\-name\fR).
+.PP
+A \fIsymbolic link\fR is a file that points to another folder. \fB\-L\fR (the default) keeps the link's name: after \fBcd link\fR, \fBcwd()\fR and the prompt say \fBlink\fR, and \fBcd ..\&\fR goes back to where the link is. \fB\-P\fR follows the link first, so \fBcd ..\&\fR goes to the real parent. With \fB\-e\fR as well, \fBcd\fR fails when the real folder cannot be read. The last of \fB\-L\fR and \fB\-P\fR wins.
+.PP
+\fBCDPATH\fR is a list of folders separated by colons. A name that does not start with \fB/\fR, \fB./\fR or \fB../\fR (and is not \fB.\&\fR or \fB..\&\fR) is looked up in each of them; an empty entry is the current folder. \fBcd\fR prints the folder when \fBCDPATH\fR is what found it.
 .TP
 \fBpwd [\-L|\-P]\fR
-Print the folder you are in: with links kept (the default, \-L) or resolved (\-P). It takes nothing else. In a script, cwd() gives the same text as a value.
+Print the folder you are in: with links kept (the default, \fB\-L\fR) or resolved (\fB\-P\fR). It takes nothing else. In a script, \fBcwd()\fR gives the same text as a value.
 .TP
 \fBexit [n]\fR
 Leave the shell, or end the script, with \fIstatus\fR n (a number that says how it went; 0 means success). Without n it is the status of the last command. Background jobs keep running.
 .TP
 \fBset \-e, set +e, set \-x, set +x, set \-h, set +h\fR
-Switch a behavior of the shell on (\-) or off (+):
-.RS 7
-.IP \(bu 3
-\-e (the default): stop at a failed command; +e: go on.
-.RE
-.RS 7
-.IP \(bu 3
-\-x: print each command to standard error before it runs; +x: stop.
-.RE
-.RS 7
-.IP \(bu 3
-\-h (the default): remember where programs were found on PATH; +h: look every time.
-.RE
-.IP
-It holds for the whole shell from that point, including the parts that run as separate processes. error() and mistakes in the code still stop a script after set +e\&. set does not make variables; use var x = 5\&.
+Switch a behavior of the shell on (\fB\-\fR) or off (\fB+\fR):
+.PP
+\- \fB\-e\fR (the default): stop at a failed command; \fB+e\fR: go on.
+\- \fB\-x\fR: print each command to standard error before it runs; \fB+x\fR: stop.
+\- \fB\-h\fR (the default): remember where programs were found on \fBPATH\fR; \fB+h\fR: look every time.
+.PP
+It holds for the whole shell from that point, including the parts that run as separate processes. \fBerror()\fR and mistakes in the code still stop a script after \fBset +e\fR. \fBset\fR does not make variables; use \fBvar x = 5\fR.
 .TP
 \fBsource file\fR
-Run a file inside the current shell (the \fIglobal scope\fR), so that its functions, variables and classes can be used afterwards. . file is the same. The check made before a script runs cannot see them, so after a source, and in the functions of a script that has one, an undeclared name is reported only when it runs.
+Run a file inside the current shell (the \fIglobal scope\fR), so that its functions, variables and classes can be used afterwards. \fB.\& file\fR is the same. The check made before a script runs cannot see them, so after a \fBsource\fR, and in the functions of a script that has one, an undeclared name is reported only when it runs.
 .TP
 \fBjobs [\-lp], fg [%n], bg [%n], wait [\-n | %n | pid], disown [%n]\fR
-\fIJob control\fR. A \fIjob\fR is a command line you started. End a line with & to run it in the background, so you get the prompt back at once. %n means job number n.
-.sp
-.RS
-.nf
+\fIJob control\fR. A \fIjob\fR is a command line you started. End a line with \fB&\fR to run it in the background, so you get the prompt back at once. \fB%n\fR means job number n.
+.PP
 .RS 4
-sleep 100 &      # start a job
-jobs             # list the jobs
-fg %1            # wait for job 1 in the foreground
-.RE
+.nf
+  sleep 100 &      # start a job
+  jobs             # list the jobs
+  fg %1            # wait for job 1 in the foreground
 .fi
 .RE
-.RS 7
-.IP \(bu 3
-jobs: list the jobs; \-l adds process ids (the system's numbers for running programs), \-p prints only those.
-.RE
-.RS 7
-.IP \(bu 3
-fg, bg: resume a job in the foreground or the background.
-.RE
-.RS 7
-.IP \(bu 3
-wait: wait for every job; its status is 0 however they ended. wait %n waits for one and gives its status, so a failed job stops a script unless you write status(wait %1)\&. wait pid takes a process id as jobs \-p prints it (127 when it is no job of this shell), and %+ names the newest job.
-.RE
-.RS 7
-.IP \(bu 3
-wait \-n: wait for whichever job ends first, and give its status (127 when there is none).
-.RE
-.RS 7
-.IP \(bu 3
-disown: make the shell forget a job.
-.RE
-.IP
-Ctrl\-Z pauses (stops) the foreground job. When it ran inside a loop, a function or a list of commands (f(), a; b), the whole line stops with it and is listed as one job; fg goes on where it stopped, kill %n ends it as Ctrl\-C would (its defer blocks, code set to run on the way out, still run), and bg refuses it with an error, because the rest of the line would wait for the program. The same holds for a |> chain whose source or program is an external command (sleep 60 |> count): the programs stop and the statement waits with them as one job. Ctrl\-C ends the whole chain (status 130), and no program that was still to start is started. A stage that is only dksh (seq 1 3 |> each(f)) has no process to stop, so Ctrl\-Z does nothing to it.
-.IP
-A finished job is reported as Done, Exit n, or the signal that ended it. In a script or \-c string, background jobs ignore the INT and QUIT signals. INT and QUIT that were ignored when dksh started stay ignored in the programs it runs; PIPE is always at its default in them. bg and disown with no job, or a job number that does not exist, are errors.
+.PP
+\- \fBjobs\fR: list the jobs; \fB\-l\fR adds process ids (the system's numbers for running programs), \fB\-p\fR prints only those.
+\- \fBfg\fR, \fBbg\fR: resume a job in the foreground or the background.
+\- \fBwait\fR: wait for every job; its status is 0 however they ended. \fBwait %n\fR waits for one and gives its status, so a failed job stops a script unless you write \fBstatus(wait %1)\fR. \fBwait pid\fR takes a process id as \fBjobs \-p\fR prints it (127 when it is no job of this shell), and \fB%+\fR names the newest job.
+\- \fBwait \-n\fR: wait for whichever job ends first, and give its status (127 when there is none).
+\- \fBdisown\fR: make the shell forget a job.
+.PP
+Ctrl\-Z pauses (stops) the foreground job. When it ran inside a loop, a function or a list of commands (\fBf()\fR, \fBa; b\fR), the whole line stops with it and is listed as one job; \fBfg\fR goes on where it stopped, \fBkill %n\fR ends it as Ctrl\-C would (its \fBdefer\fR blocks, code set to run on the way out, still run), and \fBbg\fR refuses it with an error, because the rest of the line would wait for the program. The same holds for a \fB|>\fR chain whose source or program is an external command (\fBsleep 60 |> count\fR): the programs stop and the statement waits with them as one job. Ctrl\-C ends the whole chain (status 130), and no program that was still to start is started. A stage that is only dksh (\fBseq 1 3 |> each(f)\fR) has no process to stop, so Ctrl\-Z does nothing to it.
+.PP
+A finished job is reported as \fBDone\fR, \fBExit n\fR, or the signal that ended it. In a script or \fB\-c\fR string, background jobs ignore the INT and QUIT signals. INT and QUIT that were ignored when dksh started stay ignored in the programs it runs; PIPE is always at its default in them. \fBbg\fR and \fBdisown\fR with no job, or a job number that does not exist, are errors.
 .TP
 \fBkill [\-s sig | \-sig] pid|%n..., kill \-l [n]\fR
-Send a \fIsignal\fR (a short message such as "end now") to processes or jobs. The signal is TERM, a request to end, unless you give another. %% is the current job.
-.sp
-.RS
-.nf
+Send a \fIsignal\fR (a short message such as "end now") to processes or jobs. The signal is TERM, a request to end, unless you give another. \fB%%\fR is the current job.
+.PP
 .RS 4
-kill %1          # ask job 1 to end
-kill \-9 4021     # force process 4021 to end
-.RE
+.nf
+  kill %1          # ask job 1 to end
+  kill \-9 4021     # force process 4021 to end
 .fi
 .RE
-.IP
-\-0 only asks whether the process is there, and \-l lists the signal names.
+.PP
+\fB\-0\fR only asks whether the process is there, and \fB\-l\fR lists the signal names.
 .TP
 \fBexec cmd [arg...]\fR
-Replace the shell with the program cmd\&. When that program ends, there is no shell to come back to.
+Replace the shell with the program \fBcmd\fR. When that program ends, there is no shell to come back to.
 .TP
 \fBhistory [\-n] [\-c] [\-\-pick] [range] [word...]\fR
 Print the commands you have run, or only the lines holding every word. A \fIrange\fR picks part of the list, by the numbers the list shows:
-.sp
-.RS
-.nf
+.PP
 .RS 4
-history 15                       # the last 15
-history 20..30                   # entries 20 to 30
-history 100..\&                    # from 100 to the end
-history ..10                     # the first ten
-history \-n 20..30 > cmd.txt      # no numbers, saved in a file
-history git push                 # lines holding both words
-.RE
+.nf
+  history 15                       # the last 15
+  history 20..30                   # entries 20 to 30
+  history 100..\&                    # from 100 to the end
+  history ..10                     # the first ten
+  history \-n 20..30 > cmd.txt      # no numbers, saved in a file
+  history git push                 # lines holding both words
 .fi
 .RE
-.IP
-Words may match in any order, and a word in lower case also matches capital letters. \-n (\-\-no\-numbers) drops the numbers. Put \-\- before a word that starts with a dash. \-c forgets the history this shell holds; the file stays, and a new shell reads it again. A script has no typed commands, so history prints nothing there. Each command is saved with its time, folder and exit status.
-.IP
-\-\-pick, or Alt\-R at the prompt, opens a full\-screen list with search as you type: Ctrl\-D keeps only the commands run in this folder, Ctrl\-O only those that succeeded, and Enter puts the command on the prompt without running it.
-.IP
+.PP
+Words may match in any order, and a word in lower case also matches capital letters. \fB\-n\fR (\fB\-\-no\-numbers\fR) drops the numbers. Put \fB\-\-\fR before a word that starts with a dash. \fB\-c\fR forgets the history this shell holds; the file stays, and a new shell reads it again. A script has no typed commands, so \fBhistory\fR prints nothing there. Each command is saved with its time, folder and exit status.
+.PP
+\fB\-\-pick\fR, or Alt\-R at the prompt, opens a full\-screen list with search as you type: Ctrl\-D keeps only the commands run in this folder, Ctrl\-O only those that succeeded, and Enter puts the command on the prompt without running it.
+.PP
 Ctrl\-R at the prompt is a smaller list: Enter runs the line, Tab puts it on the prompt to edit, Ctrl\-D is this folder, Ctrl\-S this session, Ctrl\-O only successes, and Esc cancels.
 .TP
 \fBhash [\-r | \-d name... | name...]\fR
-dksh remembers where it found each program on PATH, to be quick. hash shows that list, with how often each ran. \-r forgets all, a name looks it up now, and \-d forgets one. The list is cleared when PATH changes, and set +h turns it off. hash NAME fails when there is no such program, and hash \-d NAME when it was not remembered.
+dksh remembers where it found each program on \fBPATH\fR, to be quick. \fBhash\fR shows that list, with how often each ran. \fB\-r\fR forgets all, a name looks it up now, and \fB\-d\fR forgets one. The list is cleared when \fBPATH\fR changes, and \fBset +h\fR turns it off. \fBhash NAME\fR fails when there is no such program, and \fBhash \-d NAME\fR when it was not remembered.
 .TP
 \fBwhich [\-a] name...\fR
 Say where a name comes from: a function, a builtin or a program:
-.sp
-.RS
-.nf
+.PP
 .RS 4
-which ls
-.RE
+.nf
+  which ls
 .fi
 .RE
-.IP
-Without \-a the first match is shown; \-a lists every match (function, builtin, then every program on PATH). The status is 0 only when every name was found. Before |> it gives records (rows with named parts). type(x) is the kind of a value.
+.PP
+Without \fB\-a\fR the first match is shown; \fB\-a\fR lists every match (function, builtin, then every program on \fBPATH\fR). The status is 0 only when every name was found. Before \fB|>\fR it gives records (rows with named parts). \fBtype(x)\fR is the kind of a value.
 .TP
 \fBcommand name args... | command \-v|\-V name\fR
-Run the builtin or program name, skipping your functions of that name. \-v prints what would run and fails if nothing would; \-V describes it.
+Run the builtin or program \fBname\fR, skipping your functions of that name. \fB\-v\fR prints what would run and fails if nothing would; \fB\-V\fR describes it.
 .TP
 \fBstatus | status() | status(command)\fR
-The status of the last command (0 means it worked). Type status alone to see it; write status() inside an expression. With a command, run it and give its status, without an error when it fails:
-.sp
-.RS
-.nf
+The status of the last command (0 means it worked). Type \fBstatus\fR alone to see it; write \fBstatus()\fR inside an expression. With a command, run it and give its status, without an error when it fails:
+.PP
 .RS 4
-var rc = status(grep hello notes.txt)
-.RE
+.nf
+  var rc = status(grep hello notes.txt)
 .fi
 .RE
 .TP
 \fBumask [\-S] [mode]\fR
-Show or set the \fIfile creation mask\fR: the permissions that new files do not get. It is written in octal (digits 0 to 7); \-S shows it as u=rwx,g=rx,o=rx\&. A new mask is given in octal only (u=rwx is not accepted). It applies to the programs the shell starts too.
+Show or set the \fIfile creation mask\fR: the permissions that new files do not get. It is written in octal (digits 0 to 7); \fB\-S\fR shows it as \fBu=rwx,g=rx,o=rx\fR. A new mask is given in octal only (\fBu=rwx\fR is not accepted). It applies to the programs the shell starts too.
 .TP
 \fBulimit [\-HS] [\-a] [\-cdflmnstuv] [n|unlimited]\fR
-Show or set \fIresource limits\fR, the most a process may use of something. \-a lists all, and unlimited removes a limit. The letters:
-.RS 7
-.IP \(bu 3
-\-c: core dump size (blocks of 512 bytes); \-d: data (kB);
-.RE
-.RS 7
-.IP \(bu 3
-\-f: size of a file written (blocks of 512 bytes; this is the default);
-.RE
-.RS 7
-.IP \(bu 3
-\-l: locked memory (kB); \-m: resident memory (kB);
-.RE
-.RS 7
-.IP \(bu 3
-\-n: open files; \-s: stack (kB); \-t: CPU seconds;
-.RE
-.RS 7
-.IP \(bu 3
-\-u: processes; \-v: virtual memory (kB).
-.RE
-.IP
-The \fIsoft\fR limit (\-S) is the one enforced; the \fIhard\fR limit (\-H) is its ceiling. With neither \-H nor \-S, both are set, and showing gives the soft one. Only root (the administrator) can raise a hard limit, and asking for more than is allowed is an error.
+Show or set \fIresource limits\fR, the most a process may use of something. \fB\-a\fR lists all, and \fBunlimited\fR removes a limit. The letters:
+.PP
+\- \fB\-c\fR: core dump size (blocks of 512 bytes); \fB\-d\fR: data (kB);
+\- \fB\-f\fR: size of a file written (blocks of 512 bytes; this is the default);
+\- \fB\-l\fR: locked memory (kB); \fB\-m\fR: resident memory (kB);
+\- \fB\-n\fR: open files; \fB\-s\fR: stack (kB); \fB\-t\fR: CPU seconds;
+\- \fB\-u\fR: processes; \fB\-v\fR: virtual memory (kB).
+.PP
+The \fIsoft\fR limit (\fB\-S\fR) is the one enforced; the \fIhard\fR limit (\fB\-H\fR) is its ceiling. With neither \fB\-H\fR nor \fB\-S\fR, both are set, and showing gives the soft one. Only root (the administrator) can raise a hard limit, and asking for more than is allowed is an error.
 .TP
 \fBhelp [\-\-text] [\-\-no\-color | \-\-json | \-\-example] [name... | category | categories | search word...]\fR
 Show the documentation of builtins, functions, methods and language topics:
-.sp
-.RS
-.nf
+.PP
 .RS 4
-help                     # browse everything
-help cd                  # one thing
-help categories          # the groups of topics
-help files\-and\-paths     # one group
-help search symlink      # everything that mentions a word
-help E0004               # explain an error code
-.RE
-.fi
-.RE
-.IP
-On a terminal that can place the cursor (the graphics and screen levels), help and help NAME open a full screen: arrows choose, Enter reads, / searches the topics, q or Esc quits, and [ and ] go to the previous and the next category. In a page, the keys of the pager less scroll it (j k space b d u g G), / and ? search it, and n and N go to the next and the previous match. In a search line every character is text; Enter searches, Esc, Ctrl\-G or Ctrl\-C cancel it.
-.IP
-With \-\-text, at the text level (TERM=dumb, DKSH_TERM_LEVEL=text) and when output is not a terminal, help prints plain text, in color only on a terminal, through less \-R when it is long and less is installed. NO_COLOR, TERM=dumb and \-\-no\-color turn colors off.
-.IP
-help CATEGORY ignores case, a dash stands for a space, and a unique start of three letters is enough; an entry of the same name wins. help \-\-json prints every entry as JSON lines, each with its category. help \-\-example name prints only the example code of each entry named, in plain text with no heading, colors or pager, so it can be copied or redirected to a file (help \-\-example cli\&.parse > try\&.dksh); it exits 1 for a name with no entry or no example. help myFunction shows the comment written above a function of yours. In the full screen the terminal sends the mouse to dksh (the wheel scrolls, a click picks a topic), so a plain drag does not select text: press c in a page for a copy view with only the page and no mouse capture, or hold Shift (some terminals use Alt or Option) while you drag, or use help \-\-text or help \-\-example.
-.SH TESTING
-test "name" { ... } at the top level of a file runs only under \fBdksh \-\-test\fR. assert(cond, message) raises an error when cond is false, anywhere. test followed by anything else is the program test(1).
-.SH ERRORS
-In a script, a command that fails (ends with a status that is not zero) raises an error, which stops the script unless it is caught. A failure does not stop the script when the command is:
-.IP \(bu 3
-the condition of if or while;
-.IP \(bu 3
-on the left of && or ||;
-.IP \(bu 3
-negated with !;
-.IP \(bu 3
-inside status(...) or capture(...).
-.PP
-In those places a function or sourced file run as a command ends at its first failing command and has that status, running defer and finally; error() and mistakes still stop the script. A command that cannot be found fails with status 127 (126 when it cannot be run) like any other; its message goes to its standard error even when the failure is handled.
-.PP
-At the interactive prompt, errors are reported and the prompt returns; the shell never exits because a command failed. With set \-e at the prompt (failures stop) a failed command is reported in one line, since the program has said what went wrong:
-.PP
 .nf
-.RS 4
-> cat nosuchfile
-status 1: cat nosuchfile
-> f
-status 2: ls /nosuch (in f())
+  help                     # browse everything
+  help cd                  # one thing
+  help categories          # the groups of topics
+  help files\-and\-paths     # one group
+  help search symlink      # everything that mentions a word
+  help E0004               # explain an error code
+.fi
 .RE
-.fi
 .PP
-The second is from inside a function you typed. The line says what the status usually means for 126, 127, 130, 134, 137, 139, 141 and 143. A script, a \-c string and a file you source keep the full report; DKSH_ERROR_STYLE=full gives it at the prompt too.
+On a terminal that can place the cursor (the graphics and screen levels), \fBhelp\fR and \fBhelp NAME\fR open a full screen: arrows choose, Enter reads, \fB/\fR searches the topics, \fBq\fR or Esc quits, and \fB[\fR and \fB]\fR go to the previous and the next category. In a page, the keys of the pager \fBless\fR scroll it (\fBj k space b d u g G\fR), \fB/\fR and \fB?\&\fR search it, and \fBn\fR and \fBN\fR go to the next and the previous match. In a search line every character is text; Enter searches, Esc, Ctrl\-G or Ctrl\-C cancel it.
 .PP
-Every full error shows the file, line, column and the source line, then the calls that led there, innermost first. A failed command is shown as it ran, after expansion, so variable values (secrets included) appear in the message. Errors and warnings are colored on a terminal, unless NO_COLOR is set and not empty or TERM is dumb. Control characters are shown as escapes. For example:
+With \fB\-\-text\fR, at the text level (\fBTERM=dumb\fR, \fBDKSH_TERM_LEVEL=text\fR) and when output is not a terminal, \fBhelp\fR prints plain text, in color only on a terminal, through \fBless \-R\fR when it is long and \fBless\fR is installed. \fBNO_COLOR\fR, \fBTERM=dumb\fR and \fB\-\-no\-color\fR turn colors off.
 .PP
-.nf
-.RS 4
-error: command failed with status 2: ls /nope
- \-\-> backup.dksh:2:5
-  |
-2 |     ls $dir
-  |     ^^^^^^^
-  in backup()   called at backup.dksh:4   backup("/nope")
-.RE
-.fi
-.SS try, catch, finally
-To deal with an error instead of stopping, put the commands in try. catch runs if one fails, and finally runs in every case. In the handler e is an error object (see Error classes below); its stack field lists the active calls, innermost first, each with function, file, line and column. finally runs however the body ends: success, a caught or uncaught error, return, break or continue. Either clause may be left out, but not both. An error raised inside finally replaces the pending one. error("message") raises an error from script code.
+\fBhelp CATEGORY\fR ignores case, a dash stands for a space, and a unique start of three letters is enough; an entry of the same name wins. \fBhelp \-\-json\fR prints every entry as JSON lines, each with its category. \fBhelp \-\-example name\fR prints only the example code of each entry named, in plain text with no heading, colors or pager, so it can be copied or redirected to a file (\fBhelp \-\-example cli.parse > try.dksh\fR); it exits 1 for a name with no entry or no example. \fBhelp myFunction\fR shows the comment written above a function of yours. In the full screen the terminal sends the mouse to dksh (the wheel scrolls, a click picks a topic), so a plain drag does not select text: press \fBc\fR in a page for a copy view with only the page and no mouse capture, or hold Shift (some terminals use Alt or Option) while you drag, or use \fBhelp \-\-text\fR or \fBhelp \-\-example\fR.
+.SH "INTERACTIVE USE"
 .PP
-.nf
-.RS 4
-try {
-    mount $dev /mnt
-    backup("/mnt")
-} catch (e) {
-    printErr("failed: ${e.message} (${e.file}:${e.line})\en")
-} finally {
-    umount /mnt
-}
-.RE
-.fi
-.SS Error classes
-A \fBcatch\fR gets an object, not a map: \fBError\fR (message, file, line,
-column, stack), \fBCommandError\fR (also status, argv) or \fBFileError\fR (also
-path). \fBcatch (e: Type)\fR takes that class and its subclasses; several may
-follow one another, and a \fBcatch (e)\fR comes last. Scripts extend
-\fBError\fR and raise their own with \fBerror(obj)\fR.
-.SS Signals and subshells
-A \fIsignal\fR is a short message to a process, such as INT (Ctrl\-C). trap(signal, fn) registers a function that runs between statements when the signal arrives (a running foreground command finishes first); it receives the signal name. trap("EXIT", fn) runs when the shell exits, including after an error. trap(signal) or trap(signal, null) restores the default. Signals: HUP INT QUIT USR1 USR2 PIPE ALRM TERM CHLD CONT TSTP WINCH, by name with or without SIG, or by number. KILL and STOP cannot be trapped.
-.PP
-subshell { ... } runs the block in a forked child, so cd, variable changes, env changes and exit stay inside it. A non\-zero status raises an error. Used as a value, as in var r = subshell { return x }, it gives what return gave, or null. Only data can come back: null, booleans, numbers, strings, lists, maps, datetimes and members of an enum declared outside the block.
-.PP
-.nf
-.RS 4
-trap("EXIT", fn(sig) {
-    rm \-f $lockfile
-})
-trap("INT", fn(sig) {
-    print("interrupted\en")
-    exit(130)
-})
-subshell {
-    cd /tmp
-    print("${cwd()}\en")
-}
-# here you are still in the folder you were in
-.RE
-.fi
-.PP
-Common mistakes carry a code, shown as error[E0004], followed by a help: line when the fix is likely to be right and by the command that explains it (dksh \-\-explain E0004, or help E0004). A caught error has the code in errorCode, which is null for errors without one. Codes from E0101 are habits from other shells, such as export, then and fi, $(( )) or here\-documents; those that do not stop a script, such as backticks or $1, are warnings. Codes run from E0001 to E0127: E0001 to E0023, E0126 and E0127 are mistakes in the code or the files it uses (names, arguments, types, data, files, string escapes); E0101 to E0125 are habits from other shells. A code never changes its meaning.
-.SH DEBUGGER
-.B dksh \-\-debug script.dksh
-starts the debugger. It stops before the first statement, so that you can look at the variables and go on line by line. A place where it stops is a \fIbreakpoint\fR; a call to
-.B debug.breakpoint()
-in a script stops at its line. The commands are those of the debuggers gdb and lldb. An empty line repeats the last one. A first session is usually: b NAME to stop in a function, c to run to it, p EXPR to look at a value, n to run one line.
-.TP
-\fBs, step [N]\fR
-Run to the next line, going into calls.
-.TP
-\fBn, next [N]\fR
-Run to the next line, stepping over calls.
-.TP
-\fBuntil [LINE]\fR
-Like next, but a loop that turns back is not run again; with a line, run to it or until the call returns.
-.TP
-\fBfinish\fR
-Run until the current function has returned.
-.TP
-\fBc, continue\fR
-Run until a breakpoint.
-.TP
-\fBb, break LINE | FILE:LINE | NAME | Class.method\fR [\fBif\fR \fICOND\fR] [\fBdo\fR \fIEXPR\fR]
-Set a breakpoint. With if it stops only when COND is true; a condition that raises an error stops there and says why. With do it is a trace point: it shows EXPR and goes on.
-.TP
-\fBtbreak WHERE\fR
-A breakpoint that is deleted when it is hit.
-.TP
-\fBwatch NAME\fR
-Stop when the variable NAME of the chosen call changes, showing the old and the new value. It stops at the statement after the change and ends with the call.
-.TP
-\fBd, delete [N]\fR; \fBinfo breakpoints\fR
-Delete or list breakpoints and watches.
-.TP
-\fBdisplay EXPR\fR; \fBundisplay [N]\fR; \fBinfo display\fR
-Show EXPR at every stop; stop showing it; list the displays.
-.TP
-\fBset follow-fork child|parent\fR
-Stop in the processes that $( ), the steps of a | pipeline, subshell and & start (child), or not (parent, the default).
-.TP
-\fBbt, backtrace\fR; \fBf, frame N\fR; \fBup\fR; \fBdown\fR
-Show the calls that led here, and choose one.
-.TP
-\fBp, print EXPR\fR
-Show a value in the chosen call. An assignment changes the variable. An array of records is shown as a table.
-.TP
-\fBinfo locals\fR (or \fBframe variable\fR); \fBl, list [LINE | NAME]\fR
-Variables and source.
-.TP
-\fBshell CMD\fR
-Run a command.
-.TP
-\fBh, help\fR
-List the commands.
-.TP
-\fBq, quit\fR
-End the script at once: no defer, finally or trap runs. At the shell prompt, abandon the command only.
-.PP
-Under \-\-debug an error that nothing catches stops before dksh exits, with its variables still readable. Ctrl\-C stops a running script. The debugger uses the terminal, not the script's input and output; without a terminal \-\-debug is an error unless it is given its commands with \-\-ex, and debug.breakpoint() does nothing.
-.PP
-$( ), the steps of a | pipeline, subshell and & run in separate processes, where the debugger does not stop unless set follow\-fork child; the prompt then names the process, and processes that stop together take turns at the terminal.
-.PP
-Without a terminal, \-\-ex gives the commands, one for each option:
-.PP
-.nf
-.RS 4
-dksh \-\-debug \-\-ex 'b total' \-\-ex c \-\-ex 'p numbers' average.dksh
-.RE
-.fi
-.PP
-They are used over all the stops in order, and shown after the prompt on standard error, so standard output stays the script's. When they are used up while the script is stopped, the script is ended as q ends it (status 1). Finish with c to let the script run to its end. (\-ex is not the spelling: \-e and \-x are options of their own.)
-.PP
-With \-\-json every line the debugger writes is one JSON object with an event: start, stop (with reason, file, line, function, source, frames, locals and displays), frame, backtrace, locals, value, breakpoint, watchpoint, breakpoints, trace, output, note, prompt and exit. The reason of a stop is step, breakpoint, call, interrupt, watch or error. A value is JSON; an object is a map with its class and fields, and what JSON cannot hold, such as a function, is its text. The full list is in docs/shell.md.
-.PP
-\-\-dump\-on\-error=FILE writes, when an uncaught error ends the script, a JSON file with the error, the calls with their variables and the text of the source files. \-\-postmortem FILE opens it: bt, frame, up, down, p, info locals and list work. Nothing runs, so step, next, finish, shell and assignments are refused. \-\-ex and \-\-json work as with \-\-debug, a function held in a variable comes back as its text, and c or q leaves. The dump holds the values of variables, so it may hold secrets.
-.PP
-\-\-dap makes the debugger a server for editors (the Debug Adapter Protocol). The editor starts it and you use its buttons; see the \-\-dap option above and the debugger section of docs/shell.md.
-.SH CLASSES
-Classes are optional. A \fIclass\fR describes a kind of thing that keeps its own values and functions. It has fields (var name = default) and methods (fn). self is the instance inside methods. Calling the class name constructs an instance and runs init with the arguments. Fields not declared in the class cannot be added; reading or assigning an unknown field is an error. Objects compare by identity, and str(obj) calls toString() if defined. Inheritance is single: class Child extends Base; a method with the same name overrides the parent's, super.name(...) calls the parent's, and a child init must call super.init(...) if the parent has one (checked before the script runs). Redeclaring a parent's field is an error. isInstance(obj, Class) is true for the class and its subclasses.
-.PP
-.nf
-.RS 4
-class Mount {
-    var device = ""
-
-    fn init(device) {
-        self.device = device
-    }
-
-    fn describe() {
-        return "mount of ${self.device}"
-    }
-}
-class UsbMount extends Mount {
-    var label = ""
-
-    fn init(device, label) {
-        super.init(device)
-        self.label = label
-    }
-
-    fn describe() {
-        return super.describe() + " (${self.label})"
-    }
-}
-
-var u = UsbMount("/dev/sdb1", "STICK")
-print("${u.describe()}\en")                    # mount of /dev/sdb1 (STICK)
-print("${isInstance(u, Mount)}\en")            # true
-.RE
-.fi
-.SH MODULES
-import "path" as name runs a file once and binds its pub declarations under name. pub goes before a top\-level const, fn, class or enum; there is no pub var, and everything else is private. The file looked for is path, path.dksh, then path/main.dksh. A path containing a slash is relative to the importing file. A bare name is searched in $XDG_DATA_HOME/dksh/lib (default ~/.local/share/dksh/lib), /usr/local/share/dksh/lib and /usr/share/dksh/lib.
-.PP
-.nf
-.RS 4
-import "lib/disks" as disks
-print("${disks.version} ${disks.listDevices()}\en")
-.RE
-.fi
-.SH REGULAR EXPRESSIONS
-dksh uses the regex\-zig library and accepts only patterns guaranteed to run in time linear in the length of the input, so a bad pattern cannot hang the shell. Backreferences and lookaround are rejected when the pattern is compiled, with an error pointing at the offending part. Use single quotes for patterns so backslashes need no doubling.
-.SS Methods
-.TP
-\fBregex(pattern, flags = "")\fR
-A compiled regex; an invalid pattern is an error.
-.TP
-\fBre.test(s)\fR
-bool.
-.TP
-\fBre.match(s)\fR
-null, or a map: key 0 (m[0]) is the whole match, 1... are groups, named groups by name, plus start and end in characters. An unmatched optional group is null.
-.TP
-\fBre.matchAll(s)\fR
-Array of match maps.
-.TP
-\fBre.replace(s, replacement, count = 0)\fR
-String. $1, ${name} and $$ in the replacement refer to groups; a function receives the match map. count 0 means all.
-.TP
-\fBre.split(s, limit = 0)\fR
-Array of strings.
-.SS Syntax
-.TP
-\fBLiterals and escapes\fR
-a  \e.\&  \en \et \er \ef \ev \ea \ee  \ex41  \ex{41}  \eu{263A}
-.TP
-\fBAny character\fR
-\&. (not newline unless flag s)
-.TP
-\fBClasses\fR
-[abc] [^a\-z]  \ed \eD \ew \eW \es \eS  [[:alpha:]] [[:^digit:]]
-.TP
-\fBAnchors\fR
-^ $ (per line with flag m), \eA \ez, \eb \eB
-.TP
-\fBQuantifiers\fR
-* + ? {n} {n,} {n,m}; lazy forms *? +? ?? {n,m}?
-.TP
-\fBGroups\fR
-( ) capturing, (?: ) non\-capturing, (?<name> ) named
-.TP
-\fBAlternation\fR
-a|b. The leftmost alternative that matches wins.
-.SS Flags
-.TP
-\fBi\fR
-case insensitive
-.TP
-\fBm\fR
-^ and $ match at line boundaries
-.TP
-\fBs\fR
-\&. matches newline
-.TP
-\fBx\fR
-extended: whitespace and # comments in the pattern are ignored
-.TP
-\fBu\fR
-Unicode: \ew \ed \es \eb follow Unicode, i uses Unicode case folding, and \ep{...} / \eP{...} match general categories (\ep{L}, \ep{Lu}) and scripts (\ep{Greek}). The tables come from Unicode 18.0. The syntax is that of the Rust regex crate: inside a class &&, \-\- and ~~ combine sets and [ opens a nested class, \e< and \e> are word boundaries, and a literal { is written \e{. A byte that is not valid UTF\-8 matches as one U+FFFD character.
-.PP
-.nf
-.RS 4
-const kv = regex('^(?<key>\ew+)\es*=\es*(?<value>.*)$', "m")
-var m = kv.match("name = dakota")
-print("${m.key} ${m.value} ${m[0]} ${m.start}\en")        # name dakota name = dakota 0
-if (env.HOME =~ '^/root') {
-    print("root\en")
-}
-print("${regex('(\ew)(\ed)').replace("a1 b2", '$2$1')}\en")   # 1a 2b
-print("${regex('^\ep{Lu}', "u").test("\eu{c4}")}\en")       # true
-.RE
-.fi
-.SH FORMATTED OUTPUT
-print(a, b, ...) writes its arguments separated by spaces. It adds no newline, so end a line with \en. printErr writes to standard error. A value is formatted where it stands: ${value:spec}, in strings and command words, with printf's codes: flags \- + space # 0; a width in terminal columns; .precision; and a type d i u o x X b (binary) f F e E g G a A c s, which may be left out when the value's type settles it. A spec that does not fit the value is an error, found before the script runs when the value is a literal. The functions printf and sprintf do not exist; printf(1) is an ordinary program.
-.PP
-.nf
-.RS 4
-print("[${42:5}][${42:\-5}][${42:05}][${42:+}]\en")
-print("${3.14159:.2f} ${255:#x} ${5:b} [${"ab":\-4}]\en")
-.RE
-.fi
-.SH BUILTIN FUNCTIONS
-Names are camelCase. They are callable from expressions.
-.SS Input and output
-.TP
-\fBprint, printErr\fR
-See FORMATTED OUTPUT.
-.TP
-\fBinput(prompt = "")\fR
-Read a line from standard input; null at end of input.
-.TP
-\fBterm.readPassword(prompt = "")\fR
-Like input with terminal echo off.
-.TP
-\fBfile.lines(path = "\-")\fR
-The lines of a file, or of standard input for "\-" or no argument. Handles \er\en.
-.TP
-\fBreadStdin()\fR
-All of standard input as a string.
-.SS Types
-.TP
-\fBtype(v)\fR
-"null", "bool", "int", "float", "string", "array", "map", "fn", "regex", "class", "enum", "datetime", "group", "module", or the class or enum name.
-.TP
-\fBint(v), float(v)\fR
-Conversions. int accepts floats (truncating), bools and strings ("42", "0x1f", "1_000"). int(text, base) reads digits in base 2 to 36 without a prefix.
-.TP
-\fBstr(v)\fR
-Text form; calls toString() on objects.
-.TP
-\fBbool(v)\fR
-False for null, false, 0, 0.0, "", [] and {}.
-.TP
-\fBisInstance(obj, Class)\fR
-True for the class and its subclasses.
-.SS Collections
-.TP
-\fBlen(v)\fR
-Length of a string (characters), array or map.
-.TP
-\fBlist.push(arr, v), list.pop(arr)\fR
-Append; remove and return the last element.
-.TP
-\fBlist.keys(map), list.values(map)\fR
-Arrays, in order.
-.TP
-\fBsortBy(arr, cmp = null)\fR
-A new sorted array. With no argument the items themselves are sorted; a function of two parameters is a comparator returning a negative, zero or positive int; a .field sorts records by that field. The same words work in a chain after |>.
-.TP
-\fBmap(arr, fn), where(arr, fn)\fR
-New arrays. where keeps the items for which a function or a .field test is true; the same words work in a chain after |>.
-.TP
-\fBlist.insert(arr, i, v), list.remove(arr, i), list.remove(map, key)\fR
-Put in or take out an item; remove returns it.
-.TP
-\fBlist.indexOf(v, x)\fR
-Position of x in an array or string, or null.
-.TP
-\fBtext.chars(s)\fR
-Array of the characters.
-.SS Strings
-.TP
-\fBtext.width(s)\fR
-Terminal columns the string takes: wide characters two, combining marks none.
-.TP
-\fBs[from..to]\fR
-The characters from from up to to; a negative index counts from the end. substr is gone: this is the one way.
-.TP
-\fBbytes.len(s), bytes.slice(s, start, length)\fR
-The length in bytes, and length bytes from start.
-.TP
-\fBtext.split(s, sep), text.join(arr, sep)\fR
-split with "" gives characters.
-.TP
-\fBtext.trim(s)\fR
-Strip whitespace at both ends.
-.TP
-\fBtext.startsWith(s, p), text.endsWith(s, p)\fR
-Tests. To ask whether text, a list or a map holds x, write x in s.
-.TP
-\fBtext.replace(s, old, new)\fR
-Replace every occurrence.
-.TP
-\fBtext.upper(s), text.lower(s)\fR
-ASCII case conversion.
-.TP
-\fBtext.shellQuote(s)\fR
-s as one word that sh and dksh read back unchanged.
-.SS Files and paths
-.TP
-\fBexists(p), isFile(p), isDir(p)\fR
-Tests. They follow a symbolic link, so a broken link does not exist.
-.TP
-\fBisLink(p)\fR
-Is p itself a symbolic link.
-.TP
-\fBpath.type(p)\fR
-What p itself is: "file", "dir", "link", "blockDevice", "charDevice", "pipe" or "socket", and null when there is nothing there.
-.TP
-\fBpath.ext(p), path.stem(p)\fR
-The extension with its dot and the name without it. A leading dot is part of the name: .bashrc has no extension.
-.TP
-\fBpath.abs(p), path.expand(p)\fR
-Absolute and tidy from the current directory, by looking at the text only; a leading ~ or ~user replaced by a home directory.
-.TP
-\fBpath.stat(p, {follow: true})\fR
-Map with size, mode, perms, uid, gid, owner, group, mtime, atime, ctime, type and links; null when there is nothing there.
-.TP
-\fBfile.read(p), file.write(p, s), file.append(p, s)\fR
-Read, write or append a whole file.
-.TP
-\fBglob(pattern)\fR
-Sorted array of matching paths, empty if none.
-.TP
-\fBcwd()\fR
-Current directory.
-.TP
-\fBpath.base(p), path.dir(p), path.short(p)\fR
-Last part, the rest, and the path with the home directory written as ~.
-.TP
-\fBpath.join(a, b, ...)\fR
-Parts joined with one slash.
-.SS System, processes and control
-.TP
-\fBexit(status = 0)\fR
-End the script.
-.TP
-\fBerror(message), error(obj)\fR
-Raise an error.
-.TP
-\fBdebug.pipeStatus()\fR
-Status of each step of the last pipeline.
-.TP
-\fBassert(cond, message = null), debug.breakpoint()\fR
-See TESTING and DEBUGGER.
-.TP
-\fBstatus\fR, \fBstatus()\fR
-The exit status of the last command (what $? is in bash).
-.TP
-\fBstatus(cmd)\fR
-Run a command and return its exit status.
-.TP
-\fBcapture(cmd)\fR
-Run a command and return a map with out, err and status. A failure is not an error.
-.TP
-\fBkill(pid, sig = "TERM"), sleep(seconds), trap(sig, fn)\fR
-Signals and waiting.
-.TP
-\fBsys.hostName(), sys.pid(), sys.user(), sys.uid(), sys.isRoot(), sys.scriptDir()\fR
-Host name; process id; map with name, uid, gid, home and groups; directory of the file the call is in (null for \-c and the prompt).
-.TP
-\fBsys.os(), sys.which(name), sys.arch(), sys.kernel()\fR
-The system from /etc/os-release (map of id, name, like, version, versionId, pretty, codename); the full path of a program on PATH or null; machine type; kernel release.
-.TP
-\fBsys.cpuCount(), sys.memory(), sys.uptime(), sys.loadavg(), sys.mounts(), sys.ppid()\fR
-Processors online; map of total, free, available, swapTotal and swapFree in bytes; seconds since boot; map of one, five and fifteen; array of {device, mountpoint, type, options}; parent process id.
-.TP
-\fBterm.expandPrompt(template)\fR
-What PS1 would show for a template.
-.SS Math
-.TP
-\fBmath.min(...), math.max(...), math.abs(n)\fR
-Of the arguments, or of one array.
-.TP
-\fBmath.floor(x), math.ceil(x), math.round(x)\fR
-Whole numbers.
-.TP
-\fBmath.random(), math.random(n), math.random(a, b)\fR
-A float below 1, or an int below n, or from a up to b.
-.TP
-\fBmath.hex(n, bits), math.oct, math.bin\fR
-Text with a prefix. With a width in bits, padded and in two\(aqs complement.
-.SS Dates and times
-.TP
-\fBtime.now(), time.at(seconds), time.parse(text)\fR
-A datetime: with an offset, local, a date or a time of day.
-.TP
-\fBtime.format(format = "%Y\-%m\-%d %H:%M:%S", when)\fR
-Text by strftime conversions.
-.TP
-\fBtime.measure(fn)\fR
-Seconds fn() takes.
-.TP
-\fBtime.duration(text), time.since(t)\fR
-Seconds for text such as 1h30m or 250ms; seconds from a datetime (or seconds since 1970) to now.
-.PP
-Fields: year month day hour minute second nanosecond offset weekday unix. Datetimes compare, subtract to seconds, and move by adding or subtracting seconds (a date by whole days only).
-.SS JSON, TOML, YAML and XML
-.TP
-\fBjson.parse(s), toml.parse(s)\fR
-Text to values.
-.TP
-\fBjson.stringify(v, indent = 0), toml.stringify(map)\fR
-Values to text.
-.TP
-\fBjson.load(path), toml.load(path)\fR
-Read a file.
-.TP
-\fBjson.save(path, v, indent = 2), toml.save(path, map)\fR
-Write a file by replacing it whole. toml.save keeps the comments of an existing file (not those inside arrays and inline tables) and does not touch it when nothing differs.
-.PP
-.nf
-var cfg = json.parse('{"name": "dksh", "port": 8080}')
-cfg.port += 1
-print("${json.stringify(cfg)}\en")              # {"name":"dksh","port":8081}
-.fi
-.PP
-envfile and ini have parse, stringify, load and save, for KEY=value files and INI files (every value is a string; save replaces the file whole). table.parse(text, options) reads the columns of ps, df and ss into an array of maps; its options are columns, skip, separator, fixed, types and header.
-.PP
-yaml, xml and ziggy have the same four functions. yaml.save keeps comments, as
-toml.save does. An XML element is {tag, attrs, content}; comments and the
-DOCTYPE are dropped and external entities are never read.
-An alias loads as a copy, so yaml.save writes out in full an alias that would
-otherwise change along with what it names.
-.PP
-Ziggy (ziggy-lang.io) structs and dictionaries are maps, text is a string, an enum .name is the string "name" and a union .name(v) the map {name: v}. ziggy.stringify(v, {structs: true}) writes structs and the document without braces; by default maps are dictionaries. ziggy.save replaces the file whole and drops its comments.
-.PP
-zsv is CSV whose header row says what each column holds. zsv.load(path, options) and zsv.parse(text, options) give records with numbers, booleans and null where the header says so; options are partition, dense and check. zsv.save(path, records, options) and zsv.stringify(records, options) choose the types from the values; options are types, index, partition, detect, rpl, ts, md5 and sep. zsv.schema(path) gives what the header says.
-.SS Terminal and widgets
-term.isTerminal, level, size, write, style, moveTo, clear, cursor, screen, readKey,
-hasGraphics, image, placeImage, deleteImage, deleteImages, placeholder,
-addFrame, animate and composeFrames;
-ui.box, label, text, list, status, progress, menu, confirm, input and view.
-term.screen(fn) runs fn on the alternate screen and restores the terminal
-however fn ends, including Ctrl\-C, signals and suspension. Strings drawn by
-widgets cannot send escape sequences. Pictures use the Kitty graphics protocol;
-test term.hasGraphics() first. The functions cover the whole protocol: the
-media direct, file, tempFile and sharedMemory, image numbers, relative and
-virtual placements, every way of deleting, and animation. What the terminal
-refuses is an error. For tempFile and sharedMemory dksh makes the file the
-terminal deletes, so no file a script names is removed. Ghostty 1.3.1 lacks
-animation and relative placements, refuses part of a file, and deletes more
-than named by cursor, cell and id range. Under tmux, allow\-passthrough must be
-on. See help term, help ui.
-.PP
-term.level() is "graphics", "screen" or "text". Cursor movement, the alternate
-screen, the number of colors and keys come from the compiled terminfo database
-for TERM; without one the usual xterm sequences are used. At the text level (a
-terminal that cannot place the cursor, such as dumb, or DKSH_TERM_LEVEL=text)
-no screens are drawn and the prompt uses the terminal's own line editing.
-terminfo cannot describe pictures; the terminal is asked about those.
-.SS Script arguments
-.B cli.parse(options, settings)
-reads args. options maps a name to a map with short, default, help, required and type (bool, int, float, string, list, datetime). The result holds each name, debug, and args (what is left). \-h, \-\-help and \-d, \-\-debug are always provided. A mistake on the command line exits with status 2.
-.SH INTERACTIVE USE
 Run dksh on a terminal. The line editor, history and completion are built in.
-.SS Editing keys
+.SS "Editing keys"
 .TP
 \fBCtrl\-A, Ctrl\-E, Home, End\fR
 Start or end of line. At the end of the line they accept the history suggestion.
@@ -1986,87 +837,82 @@ Then Tab: put in a Tab instead of completing.
 .TP
 \fBCtrl\-X Ctrl\-E\fR
 Edit the line in $VISUAL or $EDITOR; what you save comes back to the prompt and is not run.
-.SS Changing a key
-A key can be made to do what another key does: a \fB[keys]\fR table in \fIconfig.toml\fR
-(\fB"ctrl\-o" = "ctrl\-k"\fR), or \fBterm.bind("ctrl\-o", "ctrl\-k")\fR in \fIdkshrc.dksh\fR.
-\fBterm.unbind(key)\fR undoes it and \fBterm.bindings()\fR lists them. The right side is the key that does the work now;
-\fBnone\fR makes a key do nothing. Enter, Ctrl\-C, Ctrl\-D, Ctrl\-Z and Ctrl\-J cannot be moved.
-There is no vi mode; it would be welcome from someone who uses it and can test it.
-.SS Completion
+.SS "Changing a key"
+.PP
+A key can be made to do what another key does: a \fB[keys]\fR table in \fBconfig.toml\fR (\fB"ctrl\-o" = "ctrl\-k"\fR), or \fBterm.bind("ctrl\-o", "ctrl\-k")\fR in \fBdkshrc.dksh\fR. \fBterm.unbind(key)\fR undoes it and \fBterm.bindings()\fR lists them. The right side is the key that does the work now; \fBnone\fR makes a key do nothing. Enter, Ctrl\-C, Ctrl\-D, Ctrl\-Z and Ctrl\-J cannot be moved. There is no vi mode; it would be welcome from someone who uses it and can test it.
+.SS "Completion"
+.PP
 At the start of a command: keywords, builtins, functions, variables, library functions and executables in PATH. In arguments: files and directories, quoted correctly when they contain spaces. After $ or ${: variable names. After a dot on a variable: fields and methods. For a command named deploy, a user function complete_deploy(words, word) may return an array of candidate strings (words are the command's words so far, word the one being completed); returning null falls back to file names.
 .PP
-mount, umount, systemctl, kill, ssh and git also complete their own arguments,
-and other programs their options and subcommands from \-\-help. For that the
-program is run, so only a compiled program in a system folder that root alone
-can change is asked (and pip and npm), with no input or terminal, for a second.
-DKSH_COMPLETE_HELP=off turns it off. In the list a second Tab opens, Tab and the
-arrows move, Enter takes the marked choice and Esc leaves the line.
+mount, umount, systemctl, kill, ssh and git also complete their own arguments, and other programs their options and subcommands from \-\-help. For that the program is run, so only a compiled program in a system folder that root alone can change is asked (and pip and npm), with no input or terminal, for a second. DKSH_COMPLETE_HELP=off turns it off. In the list a second Tab opens, Tab and the arrows move, Enter takes the marked choice and Esc leaves the line.
 .PP
-.nf
 .RS 4
+.nf
 fn complete_deploy(words, word) {
     if (len(words) == 1) {
         return ["staging", "production"]
     }
     return null
 }
-.RE
 .fi
-.SS Suggestions and colors
+.RE
+.SS "Suggestions and colors"
+.PP
 A grey suggestion from history follows the cursor. Command words are green when they resolve to a function, builtin or executable and red when they do not; stages after |> are magenta; keywords are blue, quoted text yellow, $variables cyan and comments grey. Both are off when NO_COLOR is set or TERM is dumb. DKSH_COLORS changes the colors; a value that starts with + changes or adds only the entries named.
-.SS The prompt
+.SS "The prompt"
+.PP
 There are two ways to set the prompt, and they can be mixed. Whichever of a function named \fBprompt\fR and \fBPS1\fR was set last wins, so a system file sets a baseline and the user's own file overrides it; if neither is set otherwise the default is user@host dir > (# instead of > for root).
 .PP
 \fBPS1\fR and \fBPS2\fR are read from a global variable or from env, so a PS1 exported by a parent shell is honored. PS2 is the continuation prompt shown while a brace, quote or parenthesis is open (default "... "). Use single quotes so backslashes and $ reach the prompt code unchanged. Backslash escapes are expanded first, as in bash:
 .TP
-.B \eu
+\fB\eu\fR
 user name
 .TP
-.B \eh, \eH
+\fB\eh, \eH\fR
 host name up to the first dot; the full host name
 .TP
-.B \ew, \eW
+\fB\ew, \eW\fR
 working directory with the home directory as ~ (trimmed by \fBPROMPT_DIRTRIM\fR); its basename
 .TP
-.B \e$
+\fB\e$\fR
 # for root, $ otherwise
 .TP
-.B \et, \eT, \e@, \eA
+\fB\et, \eT, \e@, \eA\fR
 time as HH:MM:SS (24 hour), HH:MM:SS (12 hour), HH:MM AM/PM, HH:MM
 .TP
-.B \ed, \eD{format}
+\fB\ed, \eD{format}\fR
 date like "Sat Oct 31"; time with any time.format() format (empty braces: %H:%M:%S)
 .TP
-.B \ej, \e!, \e#
+\fB\ej, \e!, \e#\fR
 number of jobs; history number; command number in this session
 .TP
-.B \e?
+\fB\e?\fR
 (dksh extension) exit status of the previous command
 .TP
-.B \es, \ev, \eV, \el
+\fB\es, \ev, \eV, \el\fR
 "dksh"; the version as major.minor; the full version; terminal device name
 .TP
-.B \en, \er, \ea, \ee, \ennn, \e\e
+\fB\en, \er, \ea, \ee, \ennn, \e\e\fR
 newline, carriage return, bell, escape, the character with octal code nnn, a backslash
 .TP
-.B \e[, \e]
+\fB\e[, \e]\fR
 begin and end a run of non\-printing characters (colors); they take no width on the line
 .PP
 Then dksh string interpolation runs on the result: ${expression}, $name and $(command) work as in any double\-quoted string. If the template cannot be evaluated, one error is printed and the template is shown as it is.
 .PP
-.nf
 .RS 4
+.nf
 env.PS1 = '\e[\ee[32m\e]\eu@\eh\e[\ee[0m\e]:\ew\e$ '
 env.PS2 = '> '
 env.PROMPT_DIRTRIM = "3"
 env.PS1 = '[\e?] ${env.USER}@\eh $(git branch \-\-show\-current 2>/dev/null) > '
-.RE
 .fi
+.RE
 .PP
 \fBterm.expandPrompt(template)\fR returns what PS1 would show for a template; use it inside a prompt function or to preview a prompt. A function named \fBprecmd\fR, if defined, runs before every prompt, like bash's PROMPT_COMMAND; so do all functions named precmd_... in name order (precmd_10_title, precmd_50_timer), which lets a system file and the user each have one. A function with the same name replaces the earlier one. preexec_... likewise. A function named \fBpreexec\fR(cmd), if defined, runs right after Enter and before the command starts, with the exact line typed (a multi\-line command is one string); it does not run for empty lines or for commands run inside scripts or functions, and an error in it is reported without stopping the command. Together they can time commands:
 .PP
-.nf
 .RS 4
+.nf
 fn prompt() {
     var branch = $(git branch \-\-show\-current 2>/dev/null)
     var tag = ""
@@ -2080,11 +926,11 @@ fn prompt() {
 fn precmd() {
     print("\ee]0;${path.short(cwd())}\ee\e\e")
 }
-.RE
 .fi
+.RE
 .PP
-.nf
 .RS 4
+.nf
 var started = null
 fn preexec(cmd) {
     started = time.now()
@@ -2099,9 +945,9 @@ fn precmd() {
         started = null
     }
 }
-.RE
 .fi
-.SS Startup files
+.RE
+.SS "Startup files"
 .TP
 \fB/etc/dksh/profile.dksh, $XDG_CONFIG_HOME/dksh/profile.dksh\fR
 Read by login shells.
@@ -2111,18 +957,19 @@ Read by interactive shells.
 .PP
 The order is the system's profile and the user's profile (login shells), then /etc/dksh/dkshrc.dksh, every *.dksh file in /etc/dksh/dkshrc.d/ in name order (a file with a mistake is reported and skipped), and the user's dkshrc.dksh, so the user's settings win. DKSH_SYSCONFDIR names another directory in place of /etc/dksh. Scripts read none of these. dksh never reads /etc/profile, which is sh syntax. XDG_CONFIG_HOME defaults to ~/.config. There are no aliases; define functions instead:
 .PP
-.nf
 .RS 4
+.nf
 fn ll(dir = ".") {
     ls \-la $dir
 }
-.RE
 .fi
-.SH JOB CONTROL
+.RE
+.SH "JOB CONTROL"
+.PP
 Every pipeline runs in its own process group and the foreground job owns the terminal. Ctrl\-C ends the command typed at the prompt, with any loop or function around the running program, not the shell; defer and finally run, catch does not take it, and a trap on INT takes it instead. Ctrl\-Z stops the foreground job; inside a loop, a function or a list of commands the whole line stops with it as one job, which fg continues and bg refuses. jobs lists jobs, fg and bg resume one (the most recent, or %n), wait waits, disown forgets one, and kill %n signals one. When a background job finishes the shell reports it before the next prompt. A \fB|>\fR chain whose source or program is an external command runs those programs in a group of their own: Ctrl\-C ends the whole statement (status 130), and Ctrl\-Z stops it as one job that fg continues (bg refuses it). A stage that is only dksh has no process to stop. In scripts job control is off: Ctrl\-C ends the script, and & just runs in the background.
 .PP
-.nf
 .RS 4
+.nf
 > sleep 100
 ^Z
 [1]+  Stopped    sleep 100
@@ -2130,247 +977,547 @@ Every pipeline runs in its own process group and the foreground job owns the ter
 [1]+  Running    sleep 100
 > fg
 sleep 100
-.RE
 .fi
-.SH LOGIN SHELL
-dksh can be a login shell: add it to /etc/shells and use chsh(1). It is a login shell when started with \fB\-l\fR or when argv[0] starts with a dash, which is what login(1), su \- and sudo \-i do. A \fIlogin shell\fR is the one you get when you log in. It reads the profile files first, then runs whatever it was asked to run: the prompt, a command (\fB\-c\fR, as in "su \- user \-c cmd") or a script. A plain "\fBdksh \-c\fR cmd", as used by ssh for remote commands, scp, rsync and sftp, reads no startup file. dksh never reads /etc/profile or ~/.profile, because they are sh syntax; put PATH, umask, ulimit and similar settings in /etc/dksh/profile.dksh or $XDG_CONFIG_HOME/dksh/profile.dksh. Checks (\fB\-n\fR, \fB\-\-tree\fR, \fB\-\-flowchart\fR) never execute a profile.
+.RE
+.SH "DEBUGGER"
+.PP
+\fBdksh \-\-debug script.dksh\fR starts the debugger. It stops before the first statement, so that you can look at the variables and go on line by line. A place where it stops is a \fBbreakpoint\fR; a call to \fBdebug.breakpoint()\fR in a script stops at its line. The commands are those of the debuggers gdb and lldb. An empty line repeats the last one. A first session is usually: b NAME to stop in a function, c to run to it, p EXPR to look at a value, n to run one line.
+.TP
+\fBs, step [N]\fR
+Run to the next line, going into calls.
+.TP
+\fBn, next [N]\fR
+Run to the next line, stepping over calls.
+.TP
+\fBuntil [LINE]\fR
+Like next, but a loop that turns back is not run again; with a line, run to it or until the call returns.
+.TP
+\fBfinish\fR
+Run until the current function has returned.
+.TP
+\fBc, continue\fR
+Run until a breakpoint.
+.TP
+\fBb, break LINE | FILE:LINE | NAME | Class.method [if COND] [do EXPR]\fR
+Set a breakpoint. With if it stops only when COND is true; a condition that raises an error stops there and says why. With do it is a trace point: it shows EXPR and goes on.
+.TP
+\fBtbreak WHERE\fR
+A breakpoint that is deleted when it is hit.
+.TP
+\fBwatch NAME\fR
+Stop when the variable NAME of the chosen call changes, showing the old and the new value. It stops at the statement after the change and ends with the call.
+.TP
+\fBd, delete [N]; info breakpoints\fR
+Delete or list breakpoints and watches.
+.TP
+\fBdisplay EXPR; undisplay [N]; info display\fR
+Show EXPR at every stop; stop showing it; list the displays.
+.TP
+\fBset follow\-fork child|parent\fR
+Stop in the processes that $( ), the steps of a | pipeline, subshell and & start (child), or not (parent, the default).
+.TP
+\fBbt, backtrace; f, frame N; up; down\fR
+Show the calls that led here, and choose one.
+.TP
+\fBp, print EXPR\fR
+Show a value in the chosen call. An assignment changes the variable. An array of records is shown as a table.
+.TP
+\fBinfo locals (or frame variable); l, list [LINE | NAME]\fR
+Variables and source.
+.TP
+\fBshell CMD\fR
+Run a command.
+.TP
+\fBh, help\fR
+List the commands.
+.TP
+\fBq, quit\fR
+End the script at once: no defer, finally or trap runs. At the shell prompt, abandon the command only.
+.PP
+Under \-\-debug an error that nothing catches stops before dksh exits, with its variables still readable. Ctrl\-C stops a running script. The debugger uses the terminal, not the script's input and output; without a terminal \-\-debug is an error unless it is given its commands with \-\-ex, and debug.breakpoint() does nothing.
+.PP
+$( ), the steps of a | pipeline, subshell and & run in separate processes, where the debugger does not stop unless set follow\-fork child; the prompt then names the process, and processes that stop together take turns at the terminal.
+.PP
+Without a terminal, \-\-ex gives the commands, one for each option:
+.PP
+.RS 4
+.nf
+dksh \-\-debug \-\-ex 'b total' \-\-ex c \-\-ex 'p numbers' average.dksh
+.fi
+.RE
+.PP
+They are used over all the stops in order, and shown after the prompt on standard error, so standard output stays the script's. When they are used up while the script is stopped, the script is ended as q ends it (status 1). Finish with c to let the script run to its end. (\-ex is not the spelling: \-e and \-x are options of their own.)
+.PP
+With \-\-json every line the debugger writes is one JSON object with an event: start, stop (with reason, file, line, function, source, frames, locals and displays), frame, backtrace, locals, value, breakpoint, watchpoint, breakpoints, trace, output, note, prompt and exit. The reason of a stop is step, breakpoint, call, interrupt, watch or error. A value is JSON; an object is a map with its class and fields, and what JSON cannot hold, such as a function, is its text. The full list is in docs/shell.md.
+.PP
+\-\-dump\-on\-error=FILE writes, when an uncaught error ends the script, a JSON file with the error, the calls with their variables and the text of the source files. \-\-postmortem FILE opens it: bt, frame, up, down, p, info locals and list work. Nothing runs, so step, next, finish, shell and assignments are refused. \-\-ex and \-\-json work as with \-\-debug, a function held in a variable comes back as its text, and c or q leaves. The dump holds the values of variables, so it may hold secrets.
+.PP
+\-\-dap makes the debugger a server for editors (the Debug Adapter Protocol). The editor starts it and you use its buttons; see the \-\-dap option above and the debugger section of docs/shell.md.
+.SH "LOGIN SHELL"
+.PP
+dksh can be a login shell: add it to /etc/shells and use chsh(1). It is a login shell when started with \fB\-l\fR or when argv[0] starts with a dash, which is what login(1), su \- and sudo \-i do. A \fBlogin shell\fR is the one you get when you log in. It reads the profile files first, then runs whatever it was asked to run: the prompt, a command (\fB\-c\fR, as in "su \- user \-c cmd") or a script. A plain "\fBdksh \-c\fR cmd", as used by ssh for remote commands, scp, rsync and sftp, reads no startup file. dksh never reads /etc/profile or ~/.profile, because they are sh syntax; put PATH, umask, ulimit and similar settings in /etc/dksh/profile.dksh or $XDG_CONFIG_HOME/dksh/profile.dksh. Checks (\fB\-n\fR, \fB\-\-tree\fR, \fB\-\-flowchart\fR) never execute a profile.
 .PP
 When the terminal hangs up, dksh sends SIGHUP to its jobs and exits with status 129.
 .PP
 Test with a throwaway user before changing your own shell, and keep a second root session open:
 .PP
-.nf
 .RS 4
+.nf
 sudo install \-m 755 dksh /usr/bin/dksh
 echo /usr/bin/dksh | sudo tee \-a /etc/shells
 sudo useradd \-m \-s /usr/bin/dksh dkshtest
 sudo su \- dkshtest \-c 'echo $PATH'
-.RE
 .fi
+.RE
 .PP
 Tools that send POSIX shell syntax to $SHELL \-c will fail on the parts that are not dksh syntax: export, >&2, $((...)), ${var:\-default}, [[ ]], and the if/fi and for/done forms. Plain commands, &&, ;, |, $(...), 2>&1, ~, $HOME, NAME=value cmd and [ ] work. Scripts starting with #!/usr/bin/bash always run under bash.
-.SH COMING FROM FISH
-Like fish, dksh never splits a variable on spaces, and has syntax highlighting and suggestions from history built in. fish on the left, dksh on the right:
-.TP
+.SH "COMING FROM FISH"
+.PP
+Like fish, dksh never splits a variable on spaces, and has syntax highlighting
+and suggestions from history built in. The habits:
+.PP
+.TS
+allbox;
+lw(32n) lx.
+T{
+.ad l
+\fBfish\fR
+T}	T{
+.ad l
+\fBdksh\fR
+T}
+T{
+.ad l
 \fBset x 5\fR
-var x = 5
-.TP
+T}	T{
+.ad l
+\fBvar x = 5\fR
+T}
+T{
+.ad l
 \fBset \-x X 1\fR
-env.X = "1"
-.TP
+T}	T{
+.ad l
+\fBenv.X = "1"\fR
+T}
+T{
+.ad l
 \fBset \-e X\fR
-env.X = null
-.TP
+T}	T{
+.ad l
+\fBenv.X = null\fR
+T}
+T{
+.ad l
 \fBset x (cmd)\fR
-var x = $(cmd)
-.TP
+T}	T{
+.ad l
+\fBvar x = $(cmd)\fR
+T}
+T{
+.ad l
 \fB$argv\fR
-args
-.TP
+T}	T{
+.ad l
+\fBargs\fR
+T}
+T{
+.ad l
 \fB$status\fR
-status
-.TP
+T}	T{
+.ad l
+\fBstatus\fR
+T}
+T{
+.ad l
 \fBfunction f; ...; end\fR
-fn f(a) { ... }
-.TP
+T}	T{
+.ad l
+\fBfn f(a) { ...\& }\fR
+T}
+T{
+.ad l
 \fBalias ll 'ls \-l'\fR
-fn ll(...rest) { ls \-l @rest }
-.TP
+T}	T{
+.ad l
+\fBfn ll(...rest) { ls \-l @rest }\fR
+T}
+T{
+.ad l
 \fBabbr \-a gco 'git checkout'\fR
-fn gco(...rest) { git checkout @rest }
-.TP
+T}	T{
+.ad l
+\fBfn gco(...rest) { git checkout @rest }\fR
+T}
+T{
+.ad l
 \fBif test \-f x; ...; end\fR
-if (isFile("x")) { ... }
-.TP
+T}	T{
+.ad l
+\fBif (isFile("x")) { ...\& }\fR
+T}
+T{
+.ad l
 \fBcmd1; and cmd2\fR
-cmd1 && cmd2
-.TP
+T}	T{
+.ad l
+\fBcmd1 && cmd2\fR
+T}
+T{
+.ad l
 \fBcmd1; or cmd2\fR
-cmd1 || cmd2
-.TP
+T}	T{
+.ad l
+\fBcmd1 || cmd2\fR
+T}
+T{
+.ad l
 \fBfor i in (seq 3)\fR
-for (i in 1..4) { ... } (the end is not included)
-.TP
+T}	T{
+.ad l
+\fBfor (i in 1..4) { ...\& }\fR (the end is not included)
+T}
+T{
+.ad l
 \fBstring upper $s\fR
-text.upper(s)
-.TP
+T}	T{
+.ad l
+\fBtext.upper(s)\fR
+T}
+T{
+.ad l
 \fBstring split , $s\fR
-text.split(s, ",")
-.TP
+T}	T{
+.ad l
+\fBtext.split(s, ",")\fR
+T}
+T{
+.ad l
 \fBstring match \-r '^a' $s\fR
-s =~ '^a'
-.TP
+T}	T{
+.ad l
+\fBs =~ '^a'\fR
+T}
+T{
+.ad l
 \fBmath 1 + 2\fR
-1 + 2, in an expression
-.TP
-\fB$PATH (a list)\fR
-env.PATH is one string: text.split(env.PATH, ":")
-.TP
-\fBset \-U (universal variables)\fR
-none: put the setting in dkshrc.dksh, or in dksh config
-.TP
+T}	T{
+.ad l
+\fB1 + 2\fR, in an expression
+T}
+T{
+.ad l
+\fB$PATH\fR (a list)
+T}	T{
+.ad l
+\fBenv.PATH\fR is one string: \fBtext.split(env.PATH, ":")\fR
+T}
+T{
+.ad l
+\fBset \-U\fR (universal variables)
+T}	T{
+.ad l
+none: put the setting in \fBdkshrc.dksh\fR, or in \fBdksh config\fR
+T}
+T{
+.ad l
 \fBfish_prompt\fR
-fn prompt()
+T}	T{
+.ad l
+\fBfn prompt()\fR
+T}
+.TE
 .PP
-The syntax is not fish's: an expression is in parentheses and blocks use braces, not end.
+The syntax is not fish's: an expression is in parentheses and blocks use braces, not \fBend\fR.
 .PP
-At the prompt ls, df and other programs with a description file print a table. command ls gives the program's own text. To turn tables off, run dksh config set tables off, or write env.DKSH_TABLES = "off". For bash and Python see dksh\-scripting(7), for zsh dksh\-config(5).
-.SH EXIT STATUS
-.TP
-\fB0\fR
+At the prompt \fBls\fR, \fBdf\fR and other programs with a description file print a
+table. \fBcommand ls\fR gives the program's own text. To turn tables off, run
+\fBdksh config set tables off\fR, or write \fBenv.DKSH_TABLES = "off"\fR.
+.PP
+For bash and Python see \fBdksh\-scripting\fR(7), for zsh \fBdksh\-config\fR(5).
+.SH "EXIT STATUS"
+.PP
+A command ends with a number, its \fIstatus\fR: 0 means it worked, and anything else
+says how it failed. Type \fBstatus\fR to see the last one.
+.PP
+.TS
+allbox;
+lw(12n) lx.
+T{
+.ad l
+\fBStatus\fR
+T}	T{
+.ad l
+\fBMeaning\fR
+T}
+T{
+.ad l
+0
+T}	T{
+.ad l
 Success.
-.TP
-\fB1\fR
+T}
+T{
+.ad l
+1
+T}	T{
+.ad l
 A runtime error other than a failed command.
-.TP
-\fB2\fR
-A syntax or name error, a bad option, or a non\-dksh script given to \-n.
-.TP
-\fB126, 127\fR
+T}
+T{
+.ad l
+2
+T}	T{
+.ad l
+A syntax or name error, a bad option, or a non\-dksh script given to \fB\-n\fR.
+T}
+T{
+.ad l
+126, 127
+T}	T{
+.ad l
 A file could not be executed; a command or script interpreter was not found.
-.TP
-\fB130\fR
+T}
+T{
+.ad l
+130
+T}	T{
+.ad l
 Ended by Ctrl\-C.
+T}
+.TE
 .PP
-exit(n) and exit n end a script with status n. An uncaught failed command ends it with that command's status; other uncaught errors end it with 1. A command killed by a signal has status 128 plus the signal number.
-.SH FILES
+\fBexit(n)\fR ends a script with status \fBn\fR. An uncaught failed command ends it
+with that command's status. A command killed by a signal has status 128 plus
+the signal number.
+.SH "ENVIRONMENT"
+.PP
+The variables the shell itself reads or sets (inside the shell, \fBhelp
+environment\fR lists them from the same table):
 .TP
-\fB/etc/dksh/profile.dksh, $XDG_CONFIG_HOME/dksh/profile.dksh\fR
-Login startup files.
-.TP
-\fB/etc/dksh/dkshrc.dksh, $XDG_CONFIG_HOME/dksh/dkshrc.dksh\fR
-Interactive startup files.
-.TP
-\fB/etc/dksh/dkshrc.d/*.dksh\fR
-Run in name order by /etc/dksh/dkshrc.dksh, before the user's own file.
-.TP
-\fB$XDG_STATE_HOME/dksh/history\fR
-Command history, shared between sessions (default ~/.local/state/dksh/history).
-.TP
-\fB$XDG_DATA_HOME/dksh/lib, /usr/local/share/dksh/lib, /usr/share/dksh/lib\fR
-Module search path for bare import names.
-.TP
-\fB$XDG_DATA_HOME/structured, $XDG_DATA_DIRS/structured\fR
-Description files for the value pipe.
-.SH ENVIRONMENT
-.TP
-\fBHOME, PATH, PWD, OLDPWD, USER, TZ\fR
-Used as usual. They live in the env map.
+\fBHOME, PATH, PWD, OLDPWD, USER, TZ, CDPATH\fR
+Used as usual. \fBcd\fR sets PWD and OLDPWD; CDPATH is searched by \fBcd\fR; TZ is the
+time zone of local times.
 .TP
 \fBXDG_CONFIG_HOME, XDG_STATE_HOME, XDG_DATA_HOME, XDG_DATA_DIRS\fR
-Locations of the files above.
+Locations of the files below.
 .TP
 \fBPS1, PS2, PROMPT_DIRTRIM\fR
-The prompt templates and the number of directories \ew keeps; see The prompt.
+The prompt templates. See \fBdksh\-config\fR(5).
 .TP
-\fBNO_COLOR, TERM\fR
-Colors are disabled everywhere (the prompt line, messages, tables) if NO_COLOR is set and not empty, or if TERM is dumb; an empty NO_COLOR counts as unset. Colors in error messages are also disabled if standard error is not a terminal.
+\fBNO_COLOR, TERM, COLORTERM\fR
+Colors are off if NO_COLOR is set and not empty, or TERM is \fBdumb\fR.
+COLORTERM \fBtruecolor\fR or \fB24bit\fR says the terminal has 24\-bit color.
+.TP
+\fBCOLUMNS, LINES\fR
+The size, when there is no terminal to ask.
+.TP
+\fBLANG, LC_ALL, LC_CTYPE\fR
+Whether the terminal speaks UTF\-8, for the width of characters.
+.TP
+\fBTERMINFO, TERMINFO_DIRS, TMUX\fR
+Where terminfo entries are; set inside tmux, so pictures pass through it.
 .TP
 \fBDKSH_COLORS\fR
-Colors to use, like LS_COLORS: name=numbers items separated by colons, such as command=32:stage=35:error=1;31. Names: command, stage, missing, keyword, string, variable, comment, suggestion, error, warning, location, heading, directory, link, size, date, border. Only digits and ; are accepted; an empty value means no color. A value that starts with + keeps the entries already set and changes or adds the ones named (env.DKSH_COLORS = "+command=33"); any other value replaces them. NO_COLOR turns all of it off.
+Colors of the prompt line and messages. See \fBdksh\-config\fR(5).
 .TP
 \fBDKSH_PROFILE_D_GROUP_WRITE\fR
-1: the login profile loads profile.d files and directories that any group can write, not only group root (world\-writable and other users' files are still refused). See dksh\-config(5).
+\fB1\fR: the login profile loads \fBprofile.d\fR files and directories that any group
+can write, not only group root. See \fBdksh\-config\fR(5).
 .TP
 \fBDKSH_SYSCONFDIR\fR
-The directory of the system startup files, instead of /etc/dksh.
+The directory of the system startup files, instead of \fB/etc/dksh\fR.
 .TP
 \fBDKSH_TRACE_FILE\fR
 Where \fB\-x\fR and \fB\-\-trace\fR write, instead of standard error. Lines are appended.
 .TP
 \fBDKSH_TERM_LEVEL\fR
-graphics, screen or text: do no more than that with the terminal.
+\fBgraphics\fR, \fBscreen\fR or \fBtext\fR: do no more than that with the terminal.
 .TP
 \fBDKSH_ERROR_STYLE\fR
-full: a failed command at the prompt prints the full report with the source box, as scripts do. The default is one line.
+\fBfull\fR: a failed command at the prompt prints the full report with the source
+box. The default is one line.
 .TP
 \fBDKSH_TABLES\fR
-off: a program with a description file prints its own text at the prompt, not a table.
+\fBoff\fR: a program with a description file prints its own text, not a table.
 .TP
 \fBDKSH_DESCRIPTIONS\fR
-off: no program has a description. \fB|>\fR gets the program's own text, and nothing is shown as a table. \fBDKSH_TABLES\fR=off is narrower: it stops the tables at the prompt only, and records for \fB|>\fR stay.
+\fBoff\fR: no program has a description. \fB|>\fR gets the program's own text, and nothing is shown as a table. \fBDKSH_TABLES=off\fR is narrower: it stops the tables at the prompt only, and records for \fB|>\fR stay.
 .TP
 \fBDKSH_COMPLETE_HELP\fR
-off: Tab never runs a program's \-\-help to complete its options.
+\fBoff\fR: Tab never runs a program's \fB\-\-help\fR to complete its options.
 .TP
 \fBDKSH_FFI\fR
-The path of the dksh\-ffi helper (the ffi group), when it is not beside dksh.
+The path of the \fBdksh\-ffi\fR helper (the \fBffi\fR group), when it is not beside \fBdksh\fR.
 .TP
-\fBDKSH_HISTORY_WARNING\fR
-off: no one\-time warning when the history file cannot be written.
-.TP
-\fBDKSH_JOB_WARNING\fR
-off: no one\-time warning when the system refuses setpgid and job control is limited.
-.TP
-\fBCDPATH\fR
-Directories cd searches for a relative name.
-.TP
-\fBCOLORTERM\fR
-truecolor or 24bit: the terminal has 24\-bit color.
-.TP
-\fBCOLUMNS, LINES\fR
-The size, when there is no terminal to ask: the width of tables, and what term.size() gives (80 and 24 if unset).
-.TP
-\fBLANG, LC_ALL, LC_CTYPE\fR
-Whether the terminal speaks UTF\-8, for the width of characters (LC_ALL wins over LC_CTYPE, which wins over LANG).
-.TP
-\fBTMUX\fR
-Set inside tmux: pictures then pass through it.
-.TP
-\fBEDITOR, LESS\fR
-Set by the startup files that come with dksh (vi, and \-R so that less shows colors), and only when they are not set already.
-.TP
-\fBTERMINFO, TERMINFO_DIRS\fR
-Where to look for terminfo entries, before the system's folders; ~/.terminfo is searched too.
+\fBDKSH_HISTORY_WARNING, DKSH_JOB_WARNING\fR
+\fBoff\fR: no one\-time warning when the history file cannot be written, or when
+the system refuses \fBsetpgid\fR and job control is limited.
 .TP
 \fBDKSH_LOG_LEVEL\fR
-debug, info, warn, error or off: the first level of the log group, until a script sets another.
+\fBdebug\fR, \fBinfo\fR, \fBwarn\fR, \fBerror\fR or \fBoff\fR: the level of a script's \fBlog\fR lines
+until it sets another (default \fBinfo\fR).
 .TP
 \fBDKSH_GC_STRESS, DKSH_FMT_UNCHECKED\fR
-For testing: run the garbage collector every N allocations; make dksh fmt skip its own check of the result.
+For testing: run the garbage collector every N allocations; make \fBdksh fmt\fR
+skip its own check of the result.
 .TP
 \fBDKSH_UPDATE\fR
-For testing: when not empty, testing.snapshot replaces a snapshot whose text differs, instead of failing.
-.SH EXAMPLES
-Back up each directory and report failures without stopping:
+For testing: when not empty, \fBtesting.snapshot\fR replaces a snapshot whose
+text differs, instead of failing.
+.TP
+\fBEDITOR, LESS\fR
+Set by the startup files that come with dksh (\fBvi\fR, and \fB\-R\fR so that \fBless\fR
+shows colors), and only when they are not set already.
+.SH "ERRORS"
 .PP
-.nf
+An error stops a script and shows the file, line, column and source line, then
+the calls that led there.
+.PP
+At the prompt a failure never ends the shell. With \fBset \-e\fR at the prompt, a
+failed command is reported in one line:
+.PP
 .RS 4
-#!/usr/bin/dksh
-var failed = []
-
-for (d in glob("/home/*")) {
-    try {
-        tar \-czf "/mnt/backup/${path.base(d)}.tar.gz" $d
-    } catch (e) {
-        list.push(failed, d)
-    }
-}
-if (len(failed) > 0) {
-    printErr("failed: ${text.join(failed, ", ")}\en")
-    exit(1)
-}
-.RE
-.fi
-.PP
-Read JSON from a pipe and print one field:
-.PP
 .nf
-.RS 4
-$ curl \-s https://example.org/api | dksh \-c 'print("${json.parse(readStdin()).version}\en")'
-.RE
+status 1: cat nosuchfile
 .fi
+.RE
 .PP
-See what a script really runs:
+The line also says what the status usually means for 126, 127, 130, 134, 137,
+139, 141 and 143. Scripts, \fB\-c\fR strings and sourced files keep the full report,
+and \fBDKSH_ERROR_STYLE=full\fR gives it at the prompt too.
 .PP
+Common mistakes carry a code, shown as \fBerror[E0004]\fR: \fBdksh \-\-explain E0004\fR
+(or \fBhelp E0004\fR) gives the cause and a failing example with the fix. Codes run
+from E0001 to E0127. E0001 to E0023, E0126 and E0127 are mistakes in the code or
+the files it uses; E0101 to E0125 are habits from other shells. A code never
+changes its meaning.
+.SH "FILES"
+.TP
+\fB/etc/dksh/profile.dksh, $XDG_CONFIG_HOME/dksh/profile.dksh\fR
+Login startup files.
+.TP
+\fB/etc/dksh/dkshrc.dksh, $XDG_CONFIG_HOME/dksh/dkshrc.dksh\fR
+Interactive startup files. The user's file is read after the system's.
+.TP
+\fB/etc/dksh/dkshrc.d/*.dksh\fR
+Run in name order by \fB/etc/dksh/dkshrc.dksh\fR, before the user's own file.
+.TP
+\fB$XDG_STATE_HOME/dksh/history\fR
+Command history (default \fB~/.local/state/dksh/history\fR).
+.TP
+\fB$XDG_DATA_HOME/dksh/lib, /usr/local/share/dksh/lib, /usr/share/dksh/lib\fR
+Module search path for bare import names.
+.TP
+\fB$XDG_DATA_HOME/structured, $XDG_DATA_DIRS/structured\fR
+Description files for the value pipe. See \fBdksh\-descriptions\fR(5).
+.SH "EXAMPLES"
+.PP
+Run a script and give it arguments (inside the script, \fBargs\fR is \fB["a", "b"]\fR):
+.PP
+.RS 4
 .nf
-.RS 4
-$ dksh \-x deploy.dksh 2>&1 | grep ': rsync '
-.RE
+dksh script.dksh a b
 .fi
-.SH BUGS
-This project was written by an AI under human direction and has had little real\-world use; expect bugs, in particular in the garbage collector and the line editor. Trap handlers run only between statements. There are no aliases, here\-documents, eval, brace expansion or process substitution. file.lines() reads all of its input before returning; a chain starting with a command reads as lines arrive. Functions used as commands inside pipelines run in a forked child.
+.RE
 .PP
-Report problems at the project's source repository.
-.SH SEE ALSO
-sh(1), bash(1). In the source tree: docs/README.md (the index), docs/shell.md (using the shell), docs/language.md (the language), docs/advanced\-scripting.md, docs/manpages/dksh\-descriptions.md, docs/grammar.ebnf and SPEC.md.
+Run one line of dksh and print the result:
+.PP
+.RS 4
+.nf
+$ dksh \-c 'print("${1 + 2}\en")'
+3
+.fi
+.RE
+.PP
+Check a script without running it. Nothing is printed when it is fine (status 0). A mistake is shown with its place, and the status is 2:
+.PP
+.RS 4
+.nf
+$ dksh \-n deploy.dksh
+$ printf 'if (true {\en' > bad.dksh
+$ dksh \-n bad.dksh
+error: expected ')'
+ \-\-> bad.dksh:1:10
+  |
+1 | if (true {
+  |          ^
+.fi
+.RE
+.PP
+Record what a script ran. \fB\-x\fR prints each command, with its file and line, to standard error before it runs; function calls are shown by \fB\-\-trace=calls\fR:
+.PP
+.RS 4
+.nf
+$ dksh \-x \-c 'echo hi'
++ \-c:1: echo hi
+hi
+.fi
+.RE
+.PP
+Explain an error code from a message (\fBerror[E0003]\fR):
+.PP
+.RS 4
+.nf
+dksh \-\-explain E0003
+.fi
+.RE
+.PP
+Format a script in place, or only list the files that would change:
+.PP
+.RS 4
+.nf
+dksh fmt deploy.dksh
+dksh fmt \-\-check src/*.dksh
+.fi
+.RE
+.SH "SECURITY CONSIDERATIONS"
+.PP
+A script is a program: it runs with the permissions of whoever runs it, and a command in it is as dangerous as the same command typed at the prompt. Read a script you did not write before you run it, and do not run one as root to "see what it does".
+.PP
+The history file (see FILES) keeps \fBevery command line you type at the prompt\fR, with the time, the directory and the status it ended with. Anything typed on a command line, a password or a token included, is in it as typed. dksh creates the file readable and writable by its owner only (mode 0600); a file that already exists keeps the mode it has. To drop a line you do not want to keep, edit the file or delete it.
+.PP
+dksh does not read \fBsh\fR or bash syntax, so a script written for them cannot run by accident. A script whose first line names another interpreter (\fB#!/bin/bash\fR, \fB#!/usr/bin/python3\fR) is handed to that interpreter, with its rules and not dksh's.
+.SH "PRIVACY"
+.PP
+dksh sends nothing anywhere. It collects no statistics, reports no crashes and checks for no updates; its own code contains no network connection. What it writes to disk is the history file, the files under \fB~/.config/dksh/\fR that you or \fBdksh config\fR create, and any file a script you run writes. A program a script starts, and a library it loads with \fBffi\fR, are not dksh and may do what they like.
+.SH "SIGNALS"
+.PP
+A \fIsignal\fR is a short message the system sends a process, such as "stop" or "hang up".
+.PP
+At the prompt, Ctrl\-C ends the command you are running and not the shell (status 130), and Ctrl\-Z stops it so that \fBbg\fR or \fBfg\fR can go on with it. \fBexit\fR or Ctrl\-D with a stopped job says so and stays; the next one leaves, and ends the job. A job started with \fB&\fR goes on after the shell has gone. When the terminal itself hangs up (a dropped ssh connection), dksh sends SIGHUP to every job and exits.
+.PP
+In a script, job control is off and Ctrl\-C ends the script. A script that ends because of SIGTERM (a \fBkill\fR, a \fBtimeout\fR, a service stop) takes the programs it is running with it, so a pipeline is not left behind; a background job started with \fB&\fR goes on. This is checked on Linux only; on FreeBSD, NetBSD and OpenBSD a killed script still leaves its programs behind. A script can catch a signal with \fBtrap("TERM", fn(sig) { ...\& })\fR. A trap runs between statements, so a long foreground command finishes first. \fBtrap("EXIT", fn)\fR runs when the script ends, but not when a signal with no trap of its own ends it: to clean up then, trap that signal and call \fBexit\fR in the handler. \fBKILL\fR and \fBSTOP\fR cannot be trapped. See \fBdksh\-language(7)\fR.
+.PP
+A command that is killed by a signal ends with status 128 plus the signal number (143 for TERM, 137 for KILL).
+.PP
+Run as process 1 (\fBinit=/usr/bin/dksh\fR), dksh is only a shell and does nothing init does: the script must mount what it needs, never exit, and trap the signals it wants to handle, because the kernel gives process 1 no default action for them. dksh does collect orphaned processes there, so none is left as a zombie.
+.SH "TROUBLESHOOTING"
+.TP
+\fBerror[E0003]: x is not declared; use var x = 5\fR
+You wrote \fBx=5\fR as in bash. Declare it: \fBvar x = 5\fR. Other bash habits have codes E0101 to E0125; \fBdksh \-\-explain CODE\fR shows the dksh way.
+.TP
+\fBerror: expected '(' after for x in 1 2; do ...\fR
+dksh has no \fBdo ...\& done\fR. Write \fBfor (x in [1, 2]) { ...\& }\fR.
+.TP
+\fBerror: command failed with status 1: cat nosuchfile\fR
+A program failed and a script stops at a failed command (the default). The program's own message is printed just above. Put \fBset +e\fR before the command, or run it as \fBstatus(cat nosuchfile)\fR to get the status and go on.
+.TP
+\fBerror[E0004]: command not found: NAME\fR
+The first word is not a function, a builtin or a program in \fBPATH\fR. Check the spelling; \fBwhich NAME\fR says where a name comes from; \fBecho $PATH\fR shows where programs are looked for. For a program in the current folder write \fB./NAME\fR.
+.TP
+\fBA script ends with status 2\fR
+A syntax error. Run \fBdksh \-n script.dksh\fR to see the line and column.
+.TP
+\fBA script from bash does nothing useful\fR
+dksh does not read sh or bash syntax. A script whose first line is \fB#!/usr/bin/bash\fR is handed to bash; one without it is read as dksh and fails with a syntax error.
+.SH "SEE ALSO"
+.PP
+\fBdksh\-language\fR(7), \fBdksh\-scripting\fR(7), \fBdksh\-config\fR(5),
+\fBdksh\-terminal\fR(7), \fBdksh\-descriptions\fR(5), \fBdksh\-modules\fR(7), \fBdocs/README.md\fR in the source.
+.SH "BUGS"
+.PP
+This project was written by an AI under human direction and has had little
+real\-world use. Expect bugs, in particular in the garbage collector and the
+line editor. There are no aliases, here\-documents, eval, brace expansion or
+process substitution.

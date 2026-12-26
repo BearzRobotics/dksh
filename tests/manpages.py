@@ -5,7 +5,8 @@
 Usage: manpages.py /path/to/dksh
 
 What each page must hold, checked against the sources:
-  dksh(1), roff (docs/man/dksh.1) and Markdown (docs/manpages/dksh.md):
+  dksh(1), Markdown (docs/manpages/dksh.md) and the roff made from it (docs/man/dksh.1,
+  by tools/mkroff.dksh, which `zig build manpages-check` runs):
     every builtin command, every environment variable (src/envvars.zig, the one
     list), every option of `dksh --help`, the `dksh fmt` command, `--explain`
     and the highest error code;
@@ -184,7 +185,7 @@ if GROFF:
         r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", "-t", *utf8, os.path.join(ROOT, "docs/man", name)], capture_output=True, text=True)
         check("groff has no warnings for docs/man/" + name, r.stderr.strip() == "", r.stderr)
 if GROFF:
-    r = subprocess.run(["groff", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/man/dksh.1")], capture_output=True, text=True)
+    r = subprocess.run(["groff", "-t", "-man", "-Tutf8", "-ww", "-z", os.path.join(ROOT, "docs/man/dksh.1")], capture_output=True, text=True)
     check("groff has no warnings for docs/man/dksh.1", r.stderr.strip() == "", r.stderr)
 if shutil.which("mandoc"):
     r = subprocess.run(["mandoc", "-T", "lint", "-W", "warning", os.path.join(ROOT, "docs/man/dksh.1")], capture_output=True, text=True)
@@ -194,16 +195,15 @@ if shutil.which("mandoc"):
 # to one and not the other is found here). Each left cell must be there, as roff writes it.
 _md = read("docs/shell.md")
 _sec = _md[_md.index("## Coming from bash"):_md.index("## Coming from zsh")]
-_roff = read("docs/man/dksh.1")
+_dksh_plain = read("docs/manpages/dksh.md").replace("`", "")
 _missing = []
 for _line in _sec.split("\n"):
     if _line.startswith("|") and not _line.startswith("|---") and not _line.startswith("| bash"):
         _cells = [c.strip() for c in re.split(r"(?<!\\)\|", _line.strip().strip("|"))]
         if len(_cells) == 2:
-            _left = _cells[0].replace("\\|", "|").replace("`", "").replace("\\", "\\e").replace("-", "\\-")
-            if _left.startswith((".", "'")): _left = "\\&" + _left
-            if _left not in _roff: _missing.append(_cells[0])
-check("every row of Coming from bash in docs/shell.md is in the COMING FROM BASH of docs/man/dksh.1", not _missing, _missing[:5])
+            # The page's COMING FROM BASH is a definition list: the bash habit on a line, then `: the dksh way`.
+            if _cells[0].replace("\\|", "|").replace("`", "") + "\n: " not in _dksh_plain: _missing.append(_cells[0])
+check("every row of Coming from bash in docs/shell.md is in the COMING FROM BASH of docs/manpages/dksh.md", not _missing, _missing[:5])
 
 for f in failures:
     pass

@@ -3,14 +3,14 @@
 #
 # mkroff.dksh: write the traditional manual pages (roff) from the Markdown ones.
 #
-#     dksh tools/mkroff.dksh            rewrite docs/man/*.5 and docs/man/*.7
+#     dksh tools/mkroff.dksh            rewrite docs/man/*.1, docs/man/*.5 and docs/man/*.7
 #     dksh tools/mkroff.dksh --check    exit 1 if one differs (tests/manpages.py)
 #
 # The Markdown pages in docs/manpages are the source. They are written for dkman
 # (and the other Markdown page readers) and installed as they are. This turns the
 # same text into the form that man(1) reads, so that `man dksh-config` works on
-# a system whose man program does not know Markdown. dksh(1) is not made here: it
-# is written in roff by hand (docs/man/dksh.1).
+# a system whose man program does not know Markdown. Every roff page in docs/man
+# is made here, dksh(1) included; none is written by hand.
 #
 # It reads the part of Markdown the pages use: headings, paragraphs, indented and
 # fenced code, bullet and numbered lists, tables, definition lists (a line, then
@@ -22,6 +22,7 @@ const opts = cli.parse({
 
 const root = path.dir(sys.scriptDir())
 const pages = [
+	{name: "dksh", section: "1", title: "dksh"},
 	{name: "jctl", section: "1", title: "jctl"},
 	{name: "dksh-config", section: "5", title: "dksh configuration"},
 	{name: "dksh-descriptions", section: "5", title: "dksh structured-output descriptions"},
@@ -58,6 +59,8 @@ fn inline(s) {
 		return std.text.startsWith(m[2], "http") ? m[1] + " (" + m[2] + ")" : m[1]
 	})
 	body = regex('\*\*(.+?)\*\*').replace(body, fn(m) { return "\\fB" + m[1] + "\\fR" })
+	# *italic*: the asterisks must touch the text, so "2 * 3 * 4" is left as it is.
+	body = regex('\*([^*\s](?:[^*\n]*[^*\s])?)\*').replace(body, fn(m) { return "\\fI" + m[1] + "\\fR" })
 	return regex('\x01(\d+)\x01').replace(body, fn(m) { return "\\fB" + spanStop(spans[int(m[1])]) + "\\fR" })
 }
 

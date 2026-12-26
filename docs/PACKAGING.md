@@ -26,7 +26,7 @@ architecture.
 
 ## Manual pages: roff and Markdown
 
-Each page except `dksh(1)` is installed twice:
+Each page is installed twice:
 
 | Page | roff (for `man`) | Markdown (for `dkman`) |
 |---|---|---|
@@ -39,7 +39,9 @@ Each page except `dksh(1)` is installed twice:
 | `dksh-descriptions(5)` | `man5/dksh-descriptions.5` | `man5/dksh-descriptions.5.md` |
 
 The Markdown is the source. `docs/man/*` is made from it by
-`dksh tools/mkroff.dksh`, and a test fails when the two differ.
+`dksh tools/mkroff.dksh` (`zig build manpages` does it), `dksh(1)` included, and a test
+fails when the two differ. No roff page is written by hand: change the Markdown and run
+`zig build manpages`.
 
 **A system whose man program is `dkman` ships only the `.md` files** and leaves
 the roff out: dkman reads Markdown, and the roff would be a second copy of the
