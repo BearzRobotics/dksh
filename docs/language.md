@@ -966,6 +966,12 @@ is below 3), and the third runs after every round (`i++` adds 1 to `i`).
 if `b` is not above `a` the loop does not run. A range exists only here and in
 slices: it is not a value.
 
+`for (x in things)` goes through a list, a map (its keys, in the order they were
+added), a range or a sequence. Text is not one of them: `for (c in "abc")` is an
+error (E0019). To visit the letters write `for (c in text.chars(s))`, and for the
+lines of a file `for (line in file.lines(path))`. The loop variable, and a `var`
+in the three-part form, exist only inside the loop.
+
 `break` and `continue` work in all loops. To leave or continue an outer loop,
 label it:
 
@@ -1060,8 +1066,10 @@ true false
   [switch](#switch)). The switch must name every member or have `else`, so a
   member added later is not forgotten: the script stops and names the one that is
   missing (``this switch on State does not handle `.failed` ``). `dksh -n` checks
-  this where it can tell which enum is switched on; where it cannot (the value is
-  a function's parameter, say), the error comes when the switch runs.
+  this, and arms that name no member, where it can tell which enum is switched
+  on: the value is `State.up` itself or a variable set to a member, or an arm is
+  written `State.up` instead of `.up`. For a function's parameter or result it
+  cannot, and the error comes when the switch runs.
 - **An enum is not a number.** `int(State.up)` is an error (`cannot convert State
   to int`), and so is `State.up < State.down` (`cannot compare State and State`):
   a member has no order and no number, so it cannot be mixed up with one. It
@@ -1089,6 +1097,11 @@ fn build() {
 
 A `defer` runs with the variables as they are then. It cannot `return`, `yield`
 or `break` out of itself.
+
+It runs when its own block ends, which is the nearest `{ }` and not the whole
+function: a `defer` inside an `if` runs at the end of the `if`, and one in a
+loop body runs at the end of every round. An error raised inside a `defer`
+reaches the caller like any other.
 
 ### Unpacking
 

@@ -1773,6 +1773,12 @@ is below 3), and the third runs after every round (\fBi++\fR adds 1 to \fBi\fR).
 if \fBb\fR is not above \fBa\fR the loop does not run. A range exists only here and in
 slices: it is not a value.
 .PP
+\fBfor (x in things)\fR goes through a list, a map (its keys, in the order they were
+added), a range or a sequence. Text is not one of them: \fBfor (c in "abc")\fR is an
+error (E0019). To visit the letters write \fBfor (c in text.chars(s))\fR, and for the
+lines of a file \fBfor (line in file.lines(path))\fR. The loop variable, and a \fBvar\fR
+in the three\-part form, exist only inside the loop.
+.PP
 \fBbreak\fR and \fBcontinue\fR work in all loops. To leave or continue an outer loop,
 label it:
 .PP
@@ -1882,9 +1888,11 @@ Naming a member that does not exist is an error: `\fBState has no member \fRdwon
 \fB\fBswitch\fR.\fR The arms of a switch on an enum are \fB.name\fR, the member (see
 switch). The switch must name every member or have \fBelse\fR, so a
 member added later is not forgotten: the script stops and names the one that is
-missing (`\fBthis switch on State does not handle \fR.failed\fB \fR\fB).\& \fRdksh \-n` checks
-this where it can tell which enum is switched on; where it cannot (the value is
-a function's parameter, say), the error comes when the switch runs.
+missing (`\fBthis switch on State does not handle \fR.failed\fB \fR\fB).\& \fRdksh \-n\fB checks
+this, and arms that name no member, where it can tell which enum is switched
+on: the value is \fRState.up\fB itself or a variable set to a member, or an arm is
+written \fRState.up\fB instead of \fR.up`. For a function's parameter or result it
+cannot, and the error comes when the switch runs.
 .IP \(bu 2
 \fBAn enum is not a number.\fR \fBint(State.up)\fR is an error (\fBcannot convert State
 to int\fR), and so is \fBState.up < State.down\fR (\fBcannot compare State and State\fR):
@@ -1915,6 +1923,11 @@ fn build() {
 .PP
 A \fBdefer\fR runs with the variables as they are then. It cannot \fBreturn\fR, \fByield\fR
 or \fBbreak\fR out of itself.
+.PP
+It runs when its own block ends, which is the nearest \fB{ }\fR and not the whole
+function: a \fBdefer\fR inside an \fBif\fR runs at the end of the \fBif\fR, and one in a
+loop body runs at the end of every round. An error raised inside a \fBdefer\fR
+reaches the caller like any other.
 .SS "Unpacking"
 .PP
 .RS 4
