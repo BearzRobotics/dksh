@@ -631,7 +631,7 @@ history [-n] [-c] [--pick] [range] [word...]
   Ctrl-R at the prompt is a smaller list: Enter runs the line, Tab puts it on the prompt to edit, Ctrl-D is this folder, Ctrl-S this session, Ctrl-O only successes, and Esc cancels.
 
 hash [-r | -d name... | name...]
-: dksh remembers where it found each program on `PATH`, to be quick. `hash` shows that list, with how often each ran. `-r` forgets all, a name looks it up now, and `-d` forgets one. The list is cleared when `PATH` changes, and `set +h` turns it off. `hash NAME` fails when there is no such program, and `hash -d NAME` when it was not remembered.
+: dksh remembers where it found each program on `PATH`, to be quick. `hash` shows that list, with how often each ran. `-r` forgets all, a name looks it up now, and `-d` forgets one. The list is cleared the next time a program is looked up after `PATH` changes, and `set +h` turns it off. `hash NAME` fails when there is no such program, and `hash -d NAME` when it was not remembered.
 
 which [-a] name...
 : Say where a name comes from: a function, a builtin or a program:
@@ -982,7 +982,7 @@ and suggestions from history built in. The habits:
 | `set -e X` | `env.X = null` |
 | `set x (cmd)` | `var x = $(cmd)` |
 | `$argv` | `args` |
-| `$status` | `status` |
+| `$status` | `status` (`status()` in an expression) |
 | `function f; ...; end` | `fn f(a) { ... }` |
 | `alias ll 'ls -l'` | `fn ll(...rest) { ls -l @rest }` |
 | `abbr -a gco 'git checkout'` | `fn gco(...rest) { git checkout @rest }` |
@@ -1119,8 +1119,8 @@ and `DKSH_ERROR_STYLE=full` gives it at the prompt too.
 
 Common mistakes carry a code, shown as `error[E0004]`: `dksh --explain E0004`
 (or `help E0004`) gives the cause and a failing example with the fix. Codes run
-from E0001 to E0127. E0001 to E0023, E0126 and E0127 are mistakes in the code or
-the files it uses; E0101 to E0125 are habits from other shells. A code never
+from E0001 to E0129. E0001 to E0023, E0126 and E0127 are mistakes in the code or
+the files it uses; E0101 to E0125, E0128 and E0129 are habits from other shells. A code never
 changes its meaning.
 
 # FILES
@@ -1207,7 +1207,7 @@ Run as process 1 (`init=/usr/bin/dksh`), dksh is only a shell and does nothing i
 # TROUBLESHOOTING
 
 `error[E0003]: `x` is not declared; use `var x = 5``
-: You wrote `x=5` as in bash. Declare it: `var x = 5`. Other bash habits have codes E0101 to E0125; `dksh --explain CODE` shows the dksh way.
+: You wrote `x=5` as in bash. Declare it: `var x = 5`. Other bash habits have codes E0101 to E0125, E0128 and E0129; `dksh --explain CODE` shows the dksh way.
 
 `error: expected '('` after `for x in 1 2; do ...`
 : dksh has no `do ... done`. Write `for (x in [1, 2]) { ... }`.

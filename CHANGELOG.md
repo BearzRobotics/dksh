@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Version: the tree is 0.16.0-alpha.11 from here (0.16.0-alpha.10 is released).
+- A backtick, `` `cmd` ``, gets a `help:` line: a command's output is `$(command)`. It was the one common bash habit with a bare error.
+- Fixed: the error for a YAML text with two documents said that a merge key or a tag would also fail. They do not (a merge key stays a key named `<<`, a tag is ignored); it now says only that dksh reads one document.
+- Docs, from a pass over every function entry of `help` (about 400, run by category; each claim below was run first): `help file.touch` no longer says a folder can be touched (it is an error); `help file.copy` says a replaced file keeps its own permissions; `help redirection` says a file that cannot be opened stops the script, and that `>&2`, `3>` and redirecting a call do not exist; `help regex.replace` says `${name}` (plain `$name` is not read); `help bytes.unpack` says `Q` is signed; `help testing.throws` says a plain string is text, not a pattern; `help pty.write` is right about a program that has ended; `help file.walk` about a link given as the folder. New notes on what a newcomer trips on: a list or map given to another name is the same one (`help arrays`); `list.sort`, `list.find`, `math.pow`, `math.log`, `int`, `operators`, `fn`, `for`, `time.parse`, `time.format`, `time.duration`, `time.when`, `glob`, `path.match`, `file.chmod` (octal), `file.write`, `csv.*`, `ini.*`, `table.parse`, `xml.*`, `yaml.*`, `json.parse`, `cli.parse`, modules, `ui.label`, `ui.box`, `ui.wrap`, `ui.canvas` and others. Found by running them, so each is a thing that surprised a reader.
+- Docs: `dksh(1)` gives the right range of error codes (E0001 to E0129, with E0128 and E0129 among the habits from other shells), says the `hash` list is cleared at the next lookup after `PATH` changes, and the fish table writes `status()` for an expression. Read through line by line, and its examples run: the option, the bash, the builtin, the prompt and the debugger sections, `dksh fmt`, job control, Ctrl-R and the job messages on a terminal.
 
 ## 0.16.0-alpha.10 (2026-12-26)
 

@@ -715,7 +715,7 @@ Words may match in any order, and a word in lower case also matches capital lett
 Ctrl\-R at the prompt is a smaller list: Enter runs the line, Tab puts it on the prompt to edit, Ctrl\-D is this folder, Ctrl\-S this session, Ctrl\-O only successes, and Esc cancels.
 .TP
 \fBhash [\-r | \-d name... | name...]\fR
-dksh remembers where it found each program on \fBPATH\fR, to be quick. \fBhash\fR shows that list, with how often each ran. \fB\-r\fR forgets all, a name looks it up now, and \fB\-d\fR forgets one. The list is cleared when \fBPATH\fR changes, and \fBset +h\fR turns it off. \fBhash NAME\fR fails when there is no such program, and \fBhash \-d NAME\fR when it was not remembered.
+dksh remembers where it found each program on \fBPATH\fR, to be quick. \fBhash\fR shows that list, with how often each ran. \fB\-r\fR forgets all, a name looks it up now, and \fB\-d\fR forgets one. The list is cleared the next time a program is looked up after \fBPATH\fR changes, and \fBset +h\fR turns it off. \fBhash NAME\fR fails when there is no such program, and \fBhash \-d NAME\fR when it was not remembered.
 .TP
 \fBwhich [\-a] name...\fR
 Say where a name comes from: a function, a builtin or a program:
@@ -1126,7 +1126,7 @@ T{
 \fB$status\fR
 T}	T{
 .ad l
-\fBstatus\fR
+\fBstatus\fR (\fBstatus()\fR in an expression)
 T}
 T{
 .ad l
@@ -1389,8 +1389,8 @@ and \fBDKSH_ERROR_STYLE=full\fR gives it at the prompt too.
 .PP
 Common mistakes carry a code, shown as \fBerror[E0004]\fR: \fBdksh \-\-explain E0004\fR
 (or \fBhelp E0004\fR) gives the cause and a failing example with the fix. Codes run
-from E0001 to E0127. E0001 to E0023, E0126 and E0127 are mistakes in the code or
-the files it uses; E0101 to E0125 are habits from other shells. A code never
+from E0001 to E0129. E0001 to E0023, E0126 and E0127 are mistakes in the code or
+the files it uses; E0101 to E0125, E0128 and E0129 are habits from other shells. A code never
 changes its meaning.
 .SH "FILES"
 .TP
@@ -1495,7 +1495,7 @@ Run as process 1 (\fBinit=/usr/bin/dksh\fR), dksh is only a shell and does nothi
 .SH "TROUBLESHOOTING"
 .TP
 \fBerror[E0003]: x is not declared; use var x = 5\fR
-You wrote \fBx=5\fR as in bash. Declare it: \fBvar x = 5\fR. Other bash habits have codes E0101 to E0125; \fBdksh \-\-explain CODE\fR shows the dksh way.
+You wrote \fBx=5\fR as in bash. Declare it: \fBvar x = 5\fR. Other bash habits have codes E0101 to E0125, E0128 and E0129; \fBdksh \-\-explain CODE\fR shows the dksh way.
 .TP
 \fBerror: expected '(' after for x in 1 2; do ...\fR
 dksh has no \fBdo ...\& done\fR. Write \fBfor (x in [1, 2]) { ...\& }\fR.

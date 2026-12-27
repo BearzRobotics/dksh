@@ -23,7 +23,7 @@ The rule has three parts.
    labeled "for bash users" where it is documented, and names the native form.
    The other half of the same idea is a hint: when a bash habit has no dksh
    meaning (`export X=1`, `$?`, `$1`, `fi`), the error says what to write
-   instead (codes E0101 to E0125, `dksh --explain CODE`).
+   instead (codes E0101 to E0125, E0128 and E0129, `dksh --explain CODE`).
 3. **A new feature that overlaps an old one has to say why.** See the checklist
    at the end.
 
