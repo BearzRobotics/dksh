@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Version: the tree is 0.16.0-alpha.11 from here (0.16.0-alpha.10 is released).
+
 ## 0.16.0-alpha.10 (2026-12-26)
 
 - Docs: more of `help`, each rule run first. `help args`: everything after the script's name is an argument, even `-x`, `--help` and `--`; dksh's own options go before the name. `help records`: a record with no name is an error, not a quiet skip. `help hash`: the `hits` column, `set -h`, and a name that is not found fails with status 1. `help which`: `-a` lists the function, the builtin and every match in `PATH` order, and a missing name stops a script unless it is an `if` condition or `status(which NAME)`. `help modules`: `pub` covers functions and constants, and the two errors (a name that is not `pub`; a module not found, which lists where it looked). `help flowchart`: the script is not run, `--calls` goes with `svg` or `edges`, an unknown `--function` lists the valid ones. `help crash-dump`: no dump for a clean run or a caught error, `up` to see the caller's variables.
