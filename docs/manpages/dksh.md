@@ -207,7 +207,7 @@ The ones used most are `-c` (run one line), `-n` (check a script) and `-x` (show
   The code in it is colored like the prompt when the output is a terminal. `--no-color`, a non-empty `NO_COLOR`, `TERM=dumb` and a pipe turn that off.
 
 --welcome
-: Print the welcome a new user gets: how `|>` and `|` work together, and how to turn a program's records off and on.
+: Print the welcome a new user gets: where to start reading (`help`, `help coming`, `man dksh`, `dksh config tui`), then how `|>` and `|` work together and how to turn a program's records off and on.
 
 -v, --version
 : Print the version.

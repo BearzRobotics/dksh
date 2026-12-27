@@ -61,9 +61,17 @@ const usage =
 
 /// What a new user is told (`dkshrc.dksh` calls `--welcome`).
 const welcome =
-    \\Welcome to dksh. `help` explains the shell; `dksh config tui` changes its settings.
+    \\Welcome to dksh. Programs, pipes (`|`), `&&` and `||` work as in any Unix shell.
+    \\It is also a scripting language: `var n = 3`, `if (n > 2) { ... }`, functions.
     \\
-    \\`|` passes bytes between programs, as in any Unix shell. `|>` passes records:
+    \\    help               what there is to read; `help NAME` explains one thing
+    \\    help coming        coming from bash, zsh, fish or nushell
+    \\    man dksh           the manual (`man dksh-language` is the language)
+    \\    dksh config tui    change the settings in a menu
+    \\
+    \\An error says what went wrong and, where it can, what to write instead.
+    \\
+    \\`|` passes bytes between programs. `|>` passes records, a table of values you can pick from:
     \\
     \\    lsblk |> where(.type == "disk") |> get(.name)
     \\    ip link |> get(.ifname) |> command sort | head -n 2

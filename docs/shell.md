@@ -218,7 +218,7 @@ Every option, by what it is for. You do not need to learn them.
 | `-h`, `--help` | print usage |
 | `-v`, `--version` | print the version |
 | `--explain CODE` | explain an error code such as `E0001` |
-| `--welcome` | print the welcome a new user gets: `\|>` and `\|`, and records on or off |
+| `--welcome` | print the welcome a new user gets: where to start reading, then `\|>` and `\|`, and records on or off |
 | `--lsp` | help an editor while you write (see [Editors](#editors)) |
 | `fmt [--indent=N] [--check \| --diff] FILE...` | not an option but a command of `dksh`: tidy the layout of scripts (see [Formatting](#formatting-scripts)) |
 

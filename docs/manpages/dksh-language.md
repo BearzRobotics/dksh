@@ -2165,6 +2165,22 @@ true
 `status(cmd)` leaves the last status alone: above, `status(true)` ran `true`,
 yet `status` still says 3.
 
+In the branch of an `if` on a command, `status` is that command's own status, as
+`$?` is in bash, so the `else` can say why it was taken:
+
+```dksh
+if grep -q nosuchuser /etc/passwd {
+	print("found\n")
+} else {
+	print("grep gave ${status()}\n")     # grep gave 1
+}
+```
+
+Status 1 from `grep` means it found nothing; 2 would mean it could not read the file.
+
+A branch in which no command runs leaves the status the script had before the
+`if`, and an `if` on an expression, `if (n > 3)`, never changes it.
+
 `$( )` and `@( )` hold one command, or commands joined with `|`, `&&` or `||`.
 A `;` or a new line inside is a syntax error. If the captured command fails, the failure is an error (except inside
 `status()`, an `if`/`while` condition, or the left of `&&`/`||`).

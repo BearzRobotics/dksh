@@ -3835,6 +3835,24 @@ true
 \fBstatus(cmd)\fR leaves the last status alone: above, \fBstatus(true)\fR ran \fBtrue\fR,
 yet \fBstatus\fR still says 3.
 .PP
+In the branch of an \fBif\fR on a command, \fBstatus\fR is that command's own status, as
+\fB$?\&\fR is in bash, so the \fBelse\fR can say why it was taken:
+.PP
+.RS 4
+.nf
+if grep \-q nosuchuser /etc/passwd {
+	print("found\en")
+} else {
+	print("grep gave ${status()}\en")     # grep gave 1
+}
+.fi
+.RE
+.PP
+Status 1 from \fBgrep\fR means it found nothing; 2 would mean it could not read the file.
+.PP
+A branch in which no command runs leaves the status the script had before the
+\fBif\fR, and an \fBif\fR on an expression, \fBif (n > 3)\fR, never changes it.
+.PP
 \fB$( )\fR and \fB@( )\fR hold one command, or commands joined with \fB|\fR, \fB&&\fR or \fB||\fR.
 A \fB;\fR or a new line inside is a syntax error. If the captured command fails, the failure is an error (except inside
 \fBstatus()\fR, an \fBif\fR/\fBwhile\fR condition, or the left of \fB&&\fR/\fB||\fR).
