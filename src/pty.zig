@@ -308,6 +308,9 @@ pub fn write(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const e = try entryOf(ip, args[0], span, "pty.write");
     if (args[1] != .str) return ip.raise(span, "pty.write: the bytes to write are a string, got {s}", .{args[1].typeName()});
     if (e.master < 0) return ip.raise(span, "pty.write: the pty is closed", .{});
+    // Writing to a master whose program has gone succeeds into a buffer nobody reads; the master says so with HUP.
+    var gone = [_]linux.pollfd{.{ .fd = e.master, .events = 0, .revents = 0 }};
+    if (linux.poll(&gone, 1, 0) > 0 and gone[0].revents & linux.POLL.HUP != 0) return ip.raise(span, "pty.write: the program has hung up", .{});
     var rest = args[1].str;
     while (rest.len > 0) {
         const n = linux.write(e.master, rest.ptr, rest.len);
