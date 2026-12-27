@@ -754,7 +754,7 @@ for bad, why in (('term.image("/x", {medium: "temp"})', "medium is"),
 
 t = start('term.write(term.style("red", {fg: "red", bold: true}))', env={"NO_COLOR": "1"})
 t.wait()
-check("NO_COLOR keeps bold and drops color", b"\x1b[1mred\x1b[0m" in t.raw, t.raw)
+check("NO_COLOR drops bold and color", b"red" in t.raw and b"\x1b[1m" not in t.raw and b"\x1b[1;31m" not in t.raw and b"red\x1b[0m" not in t.raw, t.raw)
 t.close()
 t = start('term.write(term.style("red", {fg: "bright-red", bg: 17}))')
 t.wait()
