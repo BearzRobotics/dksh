@@ -1,8 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.16.0-alpha.11 (2026-12-26)
 
-- Version: the tree is 0.16.0-alpha.11 from here (0.16.0-alpha.10 is released).
 - Changed: an error from `csv.parse`, `tsv.parse`, `csv.load`, `tsv.load`, `csv.save`, `tsv.save`, `csv.stringify` and `tsv.stringify` names that function (`csv.parse: line 2: 3 fields where the first line has 2`). It said `from("csv")` or `to("csv")` for all of them, which a script that never wrote `from` could not place. The stages `from("csv")` and `to("csv")` still say their own name. The TSV error no longer tells you to use `to("csv")`.
 - Fixed: `pty.write` after the program has ended gave no error, and the text went to a buffer nobody reads. It now stops with "the program has hung up", as `help pty.write` said it would.
 - A `for (k, v in map)` (a habit from other languages) now says what to write: a loop has one name, `for (k in m)` goes over the keys, and the value is `m[k]`. It said "expression statement has no effect".
