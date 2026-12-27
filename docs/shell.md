@@ -902,7 +902,8 @@ follows the cursor in grey; Right, End or Ctrl-E accepts it.
 
 Error messages, warnings and tables are colored too. `NO_COLOR` set to a
 value that is not empty, or `TERM=dumb`, turns every color off, at the prompt
-and in messages, tables and `term.style` alike. An empty `NO_COLOR` counts as
+and in messages, tables and `term.style` alike, and with them bold, dim, underline
+and reverse in `term.style` and the `ui` calls: no escape sequence is sent. An empty `NO_COLOR` counts as
 unset, as no-color.org says. `NO_COLOR` wins over `DKSH_COLORS`.
 
 `DKSH_COLORS` changes the colors, the way `LS_COLORS` does for `ls`:

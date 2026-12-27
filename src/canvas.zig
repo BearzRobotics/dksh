@@ -157,6 +157,7 @@ fn styleFrom(ip: *Interp, c: *Canvas, name: []const u8, o: Options, span: Span) 
     if (!c.colors) {
         s.fg = -1;
         s.bg = -1;
+        s.attrs = 0;
     }
     return styleId(c, s);
 }

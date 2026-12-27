@@ -120,7 +120,7 @@ fn colorCode(o: Options, key: []const u8, base: u32, out: *Out) Error!void {
 }
 
 /// The escape sequence that turns the style on; "" where none should be sent.
-/// NO_COLOR drops the colors and keeps bold and the like.
+/// A non-empty NO_COLOR sends no sequence at all: colors, bold, dim, underline and reverse are all dropped.
 fn sgr(o: Options) Error![]const u8 {
     var codes: Out = .empty;
     if (try o.flag("bold", false)) put(&codes, ";1");
@@ -130,7 +130,8 @@ fn sgr(o: Options) Error![]const u8 {
     var color: Out = .empty;
     try colorCode(o, "fg", 30, &color);
     try colorCode(o, "bg", 40, &color);
-    if (envText(o.ip, "NO_COLOR").len == 0) put(&codes, color.items);
+    if (envText(o.ip, "NO_COLOR").len > 0) return "";
+    put(&codes, color.items);
     if (codes.items.len == 0 or !sys.isatty(1)) return "";
     if (std.mem.eql(u8, envText(o.ip, "TERM"), "dumb")) return "";
     const params = terminfo.adapt(codes.items[1..]);
@@ -443,7 +444,8 @@ fn drawBox(o: *Out, r: Rect, title: []const u8, on: []const u8) void {
     at(o, r.x, r.y + r.h - 1);
     put(o, "└");
     repeat(o, "─", inner);
-    put(o, "┘\x1b[0m");
+    put(o, "┘");
+    if (on.len > 0) put(o, "\x1b[0m");
 }
 
 pub fn box(ip: *Interp, args: []const Value, span: Span) Error!Value {
