@@ -198,6 +198,10 @@ pub fn parse(src: []const u8, pos: usize, message: []const u8) ?Hint {
         return .{ .code = .here_document, .text = "give the text as a string: `cat <<< \"one line\"`, or \"\"\"...\"\"\" for several" };
     }
     const line = lineAt(src, pos);
+    // `cmd` is bash's older form of $(cmd).
+    if (std.mem.startsWith(u8, message, "unexpected '`'")) {
+        return .{ .code = .bash_syntax, .text = "a command's output is `$(command)`, as in `var x = $(echo hi)`" };
+    }
     if (std.mem.indexOf(u8, line, "$((") != null) {
         return .{ .code = .arithmetic, .text = "arithmetic needs no special form: `${1 + 2}` in a command, `1 + 2` in an expression" };
     }

@@ -1,0 +1,2 @@
+# A backtick, bash's older form of $(cmd), gets a help: line that says what to write.
+var x = `echo hi`
