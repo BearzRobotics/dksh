@@ -511,6 +511,12 @@ fn noEntry(path: []const u8, writing: bool) []const u8 {
     return mem.print("there is no `{s}` in `{s}`; `ls {s}` shows what is there", .{ base, dir, dir });
 }
 
+/// The `help:` line for a name that is not declared and is like no name that is: a variable exists only after
+/// `var` or `const`, and a typo of a name that is declared gets the similar name instead.
+pub fn undeclared(name: []const u8) []const u8 {
+    return mem.print("a variable must be declared before it is used: `var {s} = ...`", .{name});
+}
+
 /// A `help:` line for a name another language or shell would use.
 pub fn foreignName(name: []const u8) ?[]const u8 {
     // HOME, PATH, USER: the name of an environment variable, written as in a shell.

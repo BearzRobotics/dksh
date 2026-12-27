@@ -3,4 +3,5 @@ error[E0001]: undefined variable `missing`
   |
 4 |         var x = 1 + missing
   |                     ^^^^^^^
+help: a variable must be declared before it is used: `var missing = ...`
 more: dksh --explain E0001
