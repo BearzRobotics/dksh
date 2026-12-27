@@ -779,7 +779,7 @@ fn usageText(opts: []const Option, cmds: []const Command, name: []const u8, abou
     var cmd_rows: std.ArrayList(Row) = .empty;
     for (cmds) |c| cmd_rows.append(mem.gpa, .{ .left = c.name, .right = c.help }) catch {};
     rows.append(mem.gpa, .{ .left = if (wide) "-h,  --help" else "-h, --help", .right = "show this help and exit" }) catch {};
-    rows.append(mem.gpa, .{ .left = if (wide) "-d,  --debug" else "-d, --debug", .right = "turn on debug output" }) catch {};
+    rows.append(mem.gpa, .{ .left = if (wide) "-d,  --debug" else "-d, --debug", .right = "show debug output, if the script has any" }) catch {};
     var width: usize = 0;
     for (words.items) |r| width = @max(width, r.left.len);
     for (rows.items) |r| width = @max(width, r.left.len);

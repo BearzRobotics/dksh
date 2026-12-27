@@ -201,7 +201,7 @@ Options:
   -n, --top NUMBER  how many error messages to list (default: 2)
   -j, --json        print JSON instead of text
   -h, --help        show this help and exit
-  -d, --debug       turn on debug output
+  -d, --debug       show debug output, if the script has any
 status 0
 {"levels":{"INFO":3,"WARN":1,"ERROR":3},"skipped":1}
 logsum: give one directory (see --help)
@@ -1389,7 +1389,7 @@ Options:
   -s, --shout         use capital letters
   -t, --times NUMBER  how many times (default: 1)
   -h, --help          show this help and exit
-  -d, --debug         turn on debug output
+  -d, --debug         show debug output, if the script has any
 ```
 
 ## Write functions

@@ -22,4 +22,4 @@ Options:
   -f, --format VALUE  how to print (one of: text, json) (default: text)
       --level NUMBER  (one of: 1, 2, 3)
   -h, --help          show this help and exit
-  -d, --debug         turn on debug output
+  -d, --debug         show debug output, if the script has any

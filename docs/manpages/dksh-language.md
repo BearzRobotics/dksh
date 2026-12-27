@@ -4923,7 +4923,7 @@ Options:
   -t, --times NUMBER  how many times to say it (default: 1)
       --loud          use capital letters
   -h, --help          show this help and exit
-  -d, --debug         turn on debug output
+  -d, --debug         show debug output, if the script has any
 ```
 
 A mistake ends the script with status 2 and says what was wrong:
@@ -4941,6 +4941,16 @@ Output:
 greet: --times needs a whole number, got 'lots'
 Try 'greet --help' for more information.
 status 2
+```
+
+`-d` and `--debug` come with every script, and all they do is set `opts.debug` to
+`true` (it is `false` otherwise). What debug output is, is up to the script:
+
+```dksh
+var opts = cli.parse({}, {name: "tool", args: ["-d"]})
+if (opts.debug) {
+	print("debug output is on\n")     # debug output is on
+}
 ```
 
 `--help` shows each option's default after its help text, as `(default: 1)`. A switch

@@ -23,4 +23,4 @@ Options:
   -x, --exclude VALUE  skip a name (may be repeated)
       --since DATE
   -h, --help           show this help and exit
-  -d, --debug          turn on debug output
+  -d, --debug          show debug output, if the script has any

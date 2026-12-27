@@ -9922,7 +9922,7 @@ Options:
   \-t, \-\-times NUMBER  how many times to say it (default: 1)
       \-\-loud          use capital letters
   \-h, \-\-help          show this help and exit
-  \-d, \-\-debug         turn on debug output
+  \-d, \-\-debug         show debug output, if the script has any
 .fi
 .RE
 .PP
@@ -9944,6 +9944,18 @@ Output:
 greet: \-\-times needs a whole number, got 'lots'
 Try 'greet \-\-help' for more information.
 status 2
+.fi
+.RE
+.PP
+\fB\-d\fR and \fB\-\-debug\fR come with every script, and all they do is set \fBopts.debug\fR to
+\fBtrue\fR (it is \fBfalse\fR otherwise). What debug output is, is up to the script:
+.PP
+.RS 4
+.nf
+var opts = cli.parse({}, {name: "tool", args: ["\-d"]})
+if (opts.debug) {
+	print("debug output is on\en")     # debug output is on
+}
 .fi
 .RE
 .PP

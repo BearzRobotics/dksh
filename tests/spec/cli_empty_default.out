@@ -10,4 +10,4 @@ Options:
       --loud          use capital letters
       --skip VALUE    names to skip (may be repeated)
   -h, --help          show this help and exit
-  -d, --debug         turn on debug output
+  -d, --debug         show debug output, if the script has any
