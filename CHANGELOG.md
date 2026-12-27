@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0-alpha.10 (2026-12-26)
 
 - Fixed: in the branch of an `if` on a command, `status()` is that command's own status, as `$?` is in bash. In the `else` after `grep -q x file` found nothing it was 0; it is 1 now (2 after `ls` of a missing path, 127 for a missing command). A branch in which no command runs leaves the status the script had, so a script that ends in such an `if` still exits as before. An `if` on an expression leaves the status alone.
 - An undeclared variable with no similar name now gets a `help:` line: `a variable must be declared before it is used: `var n = ...``. It had none, and `echo $n` (a shell habit) is the usual way to meet it.
