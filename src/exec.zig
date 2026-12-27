@@ -1185,7 +1185,7 @@ fn runList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool, han
         const run = if (ch.and_) status == 0 else status != 0;
         if (!run) continue;
         // `false || status` sees the status of `false`.
-        if (strict) ip.last_status = status;
+        if (strict) ip.setStatus(status);
         if (ch.stmt) |tail| {
             // A call, `break`, `continue` or `return`: it ran, so the list succeeded.
             try ip.execStmt(tail, env);
@@ -1211,7 +1211,7 @@ fn runList(ip: *Interp, cl: *const ast.CommandList, env: *Env, strict: bool, han
     }
     // Only statements update `$?`-style state; conditions and status() do not.
     // A bare `status` only reads it.
-    if (strict and !ip.status_read) ip.last_status = status;
+    if (strict and !ip.status_read) ip.setStatus(status);
     return status;
 }
 

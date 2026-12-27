@@ -1,0 +1,19 @@
+# In the branch of an `if` on a command, status() is that command's own status, as $? is in bash. A branch in
+# which no command runs does not leave it behind: the status the script had before the `if` is still there.
+set +e
+if false { } else { print("else after false: ${status()}\n") }
+if ls /nonexistent_zz_dksh 2>/dev/null { } else { print("else after ls: ${status()}\n") }
+if nosuchcmd_dksh 2>/dev/null { } else { print("else after a missing command: ${status()}\n") }
+false
+if true { print("then after an earlier failure: ${status()}\n") }
+false
+if (1 > 2) { } else { print("an expression condition leaves it: ${status()}\n") }
+true
+if false { }
+print("no branch, no else: ${status()}\n")
+if false { } else { print("no command in the else\n") }
+print("after it: ${status()}\n")
+if false { } else { ls /nonexistent_zz_dksh 2>/dev/null }
+print("a failing command in the else: ${status()}\n")
+if false { } else if ls /nonexistent_zz_dksh 2>/dev/null { } else { print("else if chain: ${status()}\n") }
+true

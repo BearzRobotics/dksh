@@ -1,0 +1,10 @@
+else after false: 1
+else after ls: 2
+else after a missing command: 127
+then after an earlier failure: 0
+an expression condition leaves it: 1
+no branch, no else: 0
+no command in the else
+after it: 0
+a failing command in the else: 2
+else if chain: 2

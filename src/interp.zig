@@ -158,6 +158,11 @@ pub const Interp = struct {
     /// The label of a `break` or `continue` on its way to its loop.
     label: ?[]const u8 = null,
     last_status: u8 = 0,
+    /// How many times a statement has recorded a status (`setStatus`). An `if` branch compares it before and after
+    /// to know whether a command ran in it.
+    status_gen: u32 = 0,
+    /// The status of the last `if` condition that was a command (0 when it was an expression).
+    cond_status: u8 = 0,
     /// Failed commands raise errors (scripts) or just set the status (prompt).
     errexit: bool = true,
     interactive: bool = false,
@@ -337,7 +342,7 @@ pub const Interp = struct {
             for (e.entries()) |v| near.add(v.name);
         }
         for (builtins.nativeNames()) |n| near.add(n.name);
-        const hint = if (near.get()) |n| mem.print("there is a similar name: `{s}`", .{n}) else "";
+        const hint = if (near.get()) |n| mem.print("there is a similar name: `{s}`", .{n}) else hints.undeclared(name);
         return ip.raiseHint(.undefined_name, hint, span, "undefined variable `{s}`", .{name});
     }
 
@@ -753,12 +758,35 @@ pub const Interp = struct {
     fn condTrue(ip: *Interp, c: ast.Cond, env: *Env) Error!bool {
         switch (c) {
             .expr => |e| {
+                ip.cond_status = 0;
                 const v = try ip.eval(e, env);
                 if (v != .bool_) return ip.notBool(e.span, v);
                 return v.bool_;
             },
-            .cmd => |cl| return (try exec.runHandled(ip, cl, env)) == 0,
+            .cmd => |cl| {
+                const st = try exec.runHandled(ip, cl, env);
+                ip.cond_status = st;
+                return st == 0;
+            },
         }
+    }
+
+    /// Record the status of a statement that ran a command.
+    pub fn setStatus(ip: *Interp, st: u8) void {
+        ip.last_status = st;
+        ip.status_gen +%= 1;
+    }
+
+    /// Run the branch of an `if` that a command condition chose. In the branch `status()` is the condition's own
+    /// status (1 in the `else` after `grep` found nothing), as `$?` is in bash; when no command ran in the branch,
+    /// that status is not left behind, so a script that ends in such an `if` keeps the status it had.
+    fn runBranch(ip: *Interp, body: []const Stmt, env: *Env, cond_status: u8, command: bool) Error!void {
+        if (!command) return ip.execBlock(body, env);
+        const before = ip.last_status;
+        const gen = ip.status_gen;
+        ip.last_status = cond_status;
+        try ip.execBlock(body, env);
+        if (ip.status_gen == gen) ip.last_status = before;
     }
 
     /// `${value:spec}`.
@@ -829,7 +857,7 @@ pub const Interp = struct {
         const st = sys.exitStatus(r.status);
         // A raised failure carries its status; one that is caught leaves none.
         if (st != 0 and ip.errexit) return ip.raiseCommand(span, st, &.{}, "subshell exited with status {d}", .{st});
-        ip.last_status = st;
+        ip.setStatus(st);
         const out = result orelse return;
         out.* = .null_;
         sys.rewind(fd.?);
@@ -937,10 +965,13 @@ pub const Interp = struct {
             },
             .assign => |a| try ip.execAssign(s, a, env),
             .if_ => |i| {
-                if (try ip.condTrue(i.cond, env)) {
-                    try ip.execBlock(i.then, env);
+                const taken = try ip.condTrue(i.cond, env);
+                const st = ip.cond_status;
+                const command = i.cond == .cmd;
+                if (taken) {
+                    try ip.runBranch(i.then, env, st, command);
                 } else if (i.else_) |els| {
-                    try ip.execBlock(els, env);
+                    try ip.runBranch(els, env, st, command);
                 }
             },
             .while_ => |w| try ip.execWhile(w, env),
@@ -979,7 +1010,7 @@ pub const Interp = struct {
             .show => |sh| try ip.execShow(sh.e, sh.redirs, env),
             .command => |cl| {
                 const st = try exec.runCommandList(ip, cl, env, true);
-                if (!ip.status_read) ip.last_status = st;
+                if (!ip.status_read) ip.setStatus(st);
             },
             .block => |b| try ip.execBlock(b, env),
         }
@@ -988,7 +1019,7 @@ pub const Interp = struct {
     /// A chain as a statement: write its result, to a file with `>`.
     fn execShow(ip: *Interp, e: *Expr, redirs: []const ast.Redirect, env: *Env) Error!void {
         // A command that fails inside the chain sets it again.
-        ip.last_status = 0;
+        ip.setStatus(0);
         var command: ?*Expr = null;
         if (e.kind == .source and e.kind.source.input != null) command = e;
         if (e.kind == .pipe_name) {

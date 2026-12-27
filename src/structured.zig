@@ -1357,7 +1357,7 @@ fn wait(ip: *Interp, p: *Proc) Error!u8 {
         jobs.releaseTerminal(r.pgid);
     }
     if (r.pids.len > 1) ip.pipe_status = codes;
-    ip.last_status = status;
+    ip.setStatus(status);
     return status;
 }
 
