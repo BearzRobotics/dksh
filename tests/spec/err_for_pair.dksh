@@ -1,0 +1,5 @@
+# for (k, v in m) is a habit from other languages: the error says what to write.
+var m = {a: 1}
+for (k, v in m) {
+	print("${k}\n")
+}

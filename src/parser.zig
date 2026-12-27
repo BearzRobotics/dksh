@@ -1084,6 +1084,20 @@ pub const Parser = struct {
             const save = p.pos;
             p.pos += id.len;
             p.skipWs();
+            if (p.peekc() == ',') {
+                // `for (k, v in m)`, from other languages: there is one name, and a map gives its keys.
+                const comma = p.pos;
+                p.pos += 1;
+                p.skipWs();
+                if (p.peekIdent()) |second| {
+                    p.pos += second.len;
+                    p.skipWs();
+                    if (p.peekIdent()) |kw2| {
+                        if (std.mem.eql(u8, kw2, "in")) return p.fail(save, "a `for` loop has one name, not `{s}, {s}`: `for ({s} in m)` goes over the keys of a map; read the value with `m[{s}]`", .{ id, second, id, id });
+                    }
+                }
+                p.pos = comma;
+            }
             if (p.peekIdent()) |kw| {
                 if (std.mem.eql(u8, kw, "in") and !isKeyword(id)) {
                     try p.checkName(save, id);

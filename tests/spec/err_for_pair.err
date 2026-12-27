@@ -1,0 +1,5 @@
+error: a `for` loop has one name, not `k, v`: `for (k in m)` goes over the keys of a map; read the value with `m[k]`
+ --> err_for_pair.dksh:3:6
+  |
+3 | for (k, v in m) {
+  |      ^
