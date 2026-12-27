@@ -1,5 +1,5 @@
 else after false: 1
-else after ls: 2
+else after exit 2: 2
 else after a missing command: 127
 then after an earlier failure: 0
 an expression condition leaves it: 1
