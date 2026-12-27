@@ -954,44 +954,52 @@ pub fn zsvSchema(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // ---------------------------------------------------------------- csv and tsv
 
 /// csv.parse(text, options), tsv.parse(text, options): the rows as records, as `from("csv")` reads them.
-fn tableParse(ip: *Interp, kind: []const u8, text: []const u8, args: []const Value, span: Span) Error!Value {
+fn tableParse(ip: *Interp, who: []const u8, kind: []const u8, text: []const u8, args: []const Value, span: Span) Error!Value {
+    stages.caller = who;
+    defer stages.caller = null;
     const stage_args: []const Value = if (args.len > 1) &.{ .{ .str = kind }, args[1] } else &.{.{ .str = kind }};
     return stages.from(ip, .{ .str = text }, stage_args, span);
 }
 
 /// Records as text, as `to("csv")` writes them, with the line break a file ends with.
-fn tableText(ip: *Interp, kind: []const u8, records: Value, span: Span) Error![]const u8 {
+fn tableText(ip: *Interp, who: []const u8, kind: []const u8, records: Value, span: Span) Error![]const u8 {
+    stages.caller = who;
+    defer stages.caller = null;
     const text = (try stages.to(ip, records, &.{.{ .str = kind }}, span)).str;
     return if (text.len == 0) text else mem.print("{s}\n", .{text});
 }
 
 pub fn csvParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return tableParse(ip, "csv", try needStr(ip, args[0], span, "csv.parse: the text"), args, span);
+    return tableParse(ip, "csv.parse", "csv", try needStr(ip, args[0], span, "csv.parse: the text"), args, span);
 }
 pub fn tsvParse(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return tableParse(ip, "tsv", try needStr(ip, args[0], span, "tsv.parse: the text"), args, span);
+    return tableParse(ip, "tsv.parse", "tsv", try needStr(ip, args[0], span, "tsv.parse: the text"), args, span);
 }
 pub fn csvStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    stages.caller = "csv.stringify";
+    defer stages.caller = null;
     return stages.to(ip, args[0], &.{.{ .str = "csv" }}, span);
 }
 pub fn tsvStringify(ip: *Interp, args: []const Value, span: Span) Error!Value {
+    stages.caller = "tsv.stringify";
+    defer stages.caller = null;
     return stages.to(ip, args[0], &.{.{ .str = "tsv" }}, span);
 }
 pub fn csvLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "csv.load: the path");
-    return tableParse(ip, "csv", try readText(ip, "csv.load", path, span), args, span);
+    return tableParse(ip, "csv.load", "csv", try readText(ip, "csv.load", path, span), args, span);
 }
 pub fn tsvLoad(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "tsv.load: the path");
-    return tableParse(ip, "tsv", try readText(ip, "tsv.load", path, span), args, span);
+    return tableParse(ip, "tsv.load", "tsv", try readText(ip, "tsv.load", path, span), args, span);
 }
 pub fn csvSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "csv.save: the path");
-    try writeText(ip, "csv.save", path, try tableText(ip, "csv", args[1], span), span);
+    try writeText(ip, "csv.save", path, try tableText(ip, "csv.save", "csv", args[1], span), span);
     return .null_;
 }
 pub fn tsvSave(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const path = try needStr(ip, args[0], span, "tsv.save: the path");
-    try writeText(ip, "tsv.save", path, try tableText(ip, "tsv", args[1], span), span);
+    try writeText(ip, "tsv.save", path, try tableText(ip, "tsv.save", "tsv", args[1], span), span);
     return .null_;
 }

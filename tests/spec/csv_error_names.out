@@ -1,0 +1,8 @@
+csv.parse: line 2: 3 fields where the first line has 2
+csv.parse: line 1: two fields are named "a"
+csv.parse: line 2: a quoted field is not closed
+tsv.parse: line 2: 3 fields where the first line has 2
+csv.parse: unknown option "nope"; there is `types`
+csv.stringify needs records, got int
+tsv.stringify: TSV cannot hold a tab or a line break; write CSV instead
+from("csv"): line 2: 3 fields where the first line has 2

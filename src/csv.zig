@@ -163,7 +163,7 @@ pub fn field(kind: Kind, out: *Out, v: Value) ?[]const u8 {
         else => return mem.print("cannot write {s}", .{v.typeName()}),
     }
     if (kind == .tsv) {
-        if (std.mem.indexOfAny(u8, text, "\t\r\n") != null) return "TSV cannot hold a tab or a line break; use to(\"csv\")";
+        if (std.mem.indexOfAny(u8, text, "\t\r\n") != null) return "TSV cannot hold a tab or a line break; write CSV instead";
         out.appendSlice(mem.gpa, text) catch oom();
         return null;
     }

@@ -450,7 +450,7 @@ fn pull(ip: *Interp, o: *Op) Error!?Value {
 fn readerLine(ip: *Interp, o: *Op, r: *Reader, quoting: bool) Error!?[]const u8 {
     const name = @tagName(r.kind);
     const first = (try pull(ip, o)) orelse return null;
-    if (first != .str) return ip.raise(o.span, "from(\"{s}\") needs lines of text, got {s}", .{ name, first.typeName() });
+    if (first != .str) return ip.raise(o.span, "{s} needs lines of text, got {s}", .{ fromLabel(name), first.typeName() });
     const start = r.line;
     r.line += 1;
     var text = first.str;
@@ -460,8 +460,8 @@ fn readerLine(ip: *Interp, o: *Op, r: *Reader, quoting: bool) Error!?[]const u8 
     var joined: std.ArrayList(u8) = .empty;
     joined.appendSlice(mem.gpa, text) catch oom();
     while (open) {
-        const more = (try pull(ip, o)) orelse return ip.raise(o.span, "from(\"{s}\"): line {d}: a quoted field is not closed", .{ name, start });
-        if (more != .str) return ip.raise(o.span, "from(\"{s}\") needs lines of text, got {s}", .{ name, more.typeName() });
+        const more = (try pull(ip, o)) orelse return ip.raise(o.span, "{s}: line {d}: a quoted field is not closed", .{ fromLabel(name), start });
+        if (more != .str) return ip.raise(o.span, "{s} needs lines of text, got {s}", .{ fromLabel(name), more.typeName() });
         r.line += 1;
         joined.append(mem.gpa, '\n') catch oom();
         joined.appendSlice(mem.gpa, more.str) catch oom();
@@ -503,10 +503,10 @@ fn readerStep(ip: *Interp, o: *Op) Error!?Value {
             var pos: usize = 0;
             var line = at;
             const cells = (csv.row(sep, quoting, text, &pos, &line, null, &failure) catch
-                return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", failure.line, 1, failure.message), o.span, "from(\"{s}\"): line {d}: {s}", .{ name, failure.line, failure.message })) orelse &[_][]const u8{""};
+                return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", failure.line, 1, failure.message), o.span, "{s}: line {d}: {s}", .{ fromLabel(name), failure.line, failure.message })) orelse &[_][]const u8{""};
             for (cells, 0..) |c, i| {
                 for (cells[0..i]) |other| if (std.mem.eql(u8, c, other))
-                    return ip.raise(o.span, "from(\"{s}\"): line 1: two fields are named \"{s}\"", .{ name, c });
+                    return ip.raise(o.span, "{s}: line 1: two fields are named \"{s}\"", .{ fromLabel(name), c });
             }
             r.names = cells;
             continue;
@@ -521,12 +521,12 @@ fn readerStep(ip: *Interp, o: *Op) Error!?Value {
             var pos: usize = 0;
             var line = at;
             fields = (csv.row(sep, quoting, text, &pos, &line, &r.quoted, &failure) catch
-                return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", failure.line, 1, failure.message), o.span, "from(\"{s}\"): line {d}: {s}", .{ name, failure.line, failure.message })) orelse &blank;
+                return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", failure.line, 1, failure.message), o.span, "{s}: line {d}: {s}", .{ fromLabel(name), failure.line, failure.message })) orelse &blank;
         }
         const quoted = r.quoted.items;
         // A blank line is no record (unless there is only one column).
         if (fields.len == 1 and fields[0].len == 0 and cols.len > 1 and (r.kind != .zsv or !quoted[0])) continue;
-        if (fields.len != cols.len) return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", at, 1, "fields"), o.span, "from(\"{s}\"): line {d}: {d} fields where the first line has {d}", .{ name, at, fields.len, cols.len });
+        if (fields.len != cols.len) return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", at, 1, "fields"), o.span, "{s}: line {d}: {d} fields where the first line has {d}", .{ fromLabel(name), at, fields.len, cols.len });
         if (r.zh) |h| return .{ .map = try zsv.record(ip, h, fields, quoted, at, false, o.span) };
         const m = Value.newMap();
         for (cols, fields, quoted) |n, f, q| m.put(n, if (r.types and !q) csv.convert(f) else .{ .str = f });
@@ -1166,12 +1166,12 @@ fn linesOf(text: []const u8) *value.Array {
 /// `from("csv", {types: false})`: whether numbers and booleans are read as such.
 fn typesOption(ip: *Interp, format: []const u8, args: []const Value, span: Span) Error!bool {
     if (args.len < 2) return true;
-    if (args[1] != .map) return ip.raise(span, "from(\"{s}\", options): options is a record such as {{types: false}}, got {s}", .{ format, args[1].typeName() });
+    if (args[1] != .map) return ip.raise(span, "{s}: options is a record such as {{types: false}}, got {s}", .{ fromLabel(format), args[1].typeName() });
     for (args[1].map.m.keys()) |k| {
-        if (!std.mem.eql(u8, k, "types")) return ip.raise(span, "from(\"{s}\"): unknown option \"{s}\"; there is `types`", .{ format, k });
+        if (!std.mem.eql(u8, k, "types")) return ip.raise(span, "{s}: unknown option \"{s}\"; there is `types`", .{ fromLabel(format), k });
     }
     const t = args[1].map.get("types") orelse return true;
-    if (t != .bool_) return ip.raise(span, "from(\"{s}\"): types must be true or false", .{format});
+    if (t != .bool_) return ip.raise(span, "{s}: types must be true or false", .{fromLabel(format)});
     return t.bool_;
 }
 
@@ -1181,6 +1181,17 @@ fn readerRows(ip: *Interp, init: Reader, source: *seq.Seq, span: Span) Error!Val
     const o = mem.gpa.create(Op) catch oom();
     o.* = .{ .kind = .csv, .source = source, .span = span, .rd = r };
     return seq.op(ip, o, span);
+}
+
+/// Who is asking: `csv.parse`, `tsv.load` and their kin name themselves in an error; the stages say `from("csv")`.
+pub var caller: ?[]const u8 = null;
+
+fn fromLabel(kind: []const u8) []const u8 {
+    return caller orelse mem.print("from(\"{s}\")", .{kind});
+}
+
+fn toLabel(kind: []const u8) []const u8 {
+    return caller orelse mem.print("to(\"{s}\")", .{kind});
 }
 
 pub fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Value {
@@ -1206,7 +1217,7 @@ pub fn from(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Va
             const text = try textOf(ip, input, "from", span);
             var failure: csv.Failure = undefined;
             const out = csv.parse(if (f == .csv) .csv else .tsv, text, types, &failure) orelse
-                return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", failure.line, 1, failure.message), span, "from(\"{s}\"): line {d}: {s}", .{ @tagName(f), failure.line, failure.message });
+                return ip.raiseHint(.bad_data, hints.dataHint("CSV", "", failure.line, 1, failure.message), span, "{s}: line {d}: {s}", .{ fromLabel(@tagName(f)), failure.line, failure.message });
             return .{ .array = out };
         },
         .zsv => {
@@ -1291,7 +1302,7 @@ pub fn to(ip: *Interp, input: Value, args: []const Value, span: Span) Error!Valu
             const one = [_]Value{v};
             const list: []const Value = if (v == .array) v.array.items.items else &one;
             for (list) |item| {
-                if (!isRecord(item)) return ip.raise(span, "to(\"{s}\") needs records, got {s}", .{ @tagName(format), item.typeName() });
+                if (!isRecord(item)) return ip.raise(span, "{s} needs records, got {s}", .{ toLabel(@tagName(format)), item.typeName() });
             }
             const head = header(v, list);
             const sep: u8 = if (kind == .csv) ',' else '\t';

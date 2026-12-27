@@ -23,5 +23,5 @@ from("csv"): line 2: 1 fields where the first line has 2
 from("csv"): line 1: two fields are named "a"
 from("csv"): line 2: a quoted field is not closed
 from("csv"): line 2: text after a closing quote
-TSV cannot hold a tab or a line break; use to("csv")
+TSV cannot hold a tab or a line break; write CSV instead
 from("jsonl"): record 1 is not valid JSON, at column 2: expected a string key

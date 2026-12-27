@@ -1,0 +1,14 @@
+# An error from csv.parse and its kin names the function that was called; the stage says from("csv") (issue: it
+# said from("csv") for every one).
+fn show(f) {
+	try { f() } catch (e) { print("${e.message}\n") }
+}
+show(fn() { csv.parse("a,b\n1,2,3\n") })
+show(fn() { csv.parse("a,a\n1,2\n") })
+show(fn() { csv.parse("a,b\n\"1,2\n") })
+show(fn() { tsv.parse("a\tb\n1\t2\t3\n") })
+show(fn() { csv.parse("a\n1\n", {nope: 1}) })
+show(fn() { csv.stringify([1, 2]) })
+show(fn() { tsv.stringify([{a: "x\ty"}]) })
+var rows = "a,b\n1,2,3\n"
+show(fn() { $rows |> from("csv") })
