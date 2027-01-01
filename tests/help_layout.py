@@ -57,6 +57,11 @@ def arguments(usage):
         usage = usage[:inner.start()] + usage[inner.end():]
 
 
+def settings(usage):
+    """The names of the {name: value} settings written in a usage line."""
+    return [k for blob in re.findall(r"\{([^{}]*:[^{}]*)\}", usage) for k in re.findall(r"(\w+)\s*:", blob)]
+
+
 def listed(name, details):
     row = r"^\s*(?:[\w.]+,\s*)*%s(?:,\s*[\w.]+)*(?:\s{2,}|,)" % re.escape(name)
     return re.search(row, details, re.M)
@@ -71,6 +76,9 @@ for e in entries:
     for word in arguments(e.get("usage") or ""):
         if not listed(word, rows):
             bad(name, f"the argument `{word}` of the usage line is not listed: add a row `{word}   what it is`")
+    for word in settings(e.get("usage") or ""):
+        if not listed(word, rows):
+            bad(name, f"the setting `{word}` of the usage line is not listed: add a row `{word}   what it does`")
     for para in details.split("\n\n"):
         prose = [l for l in para.split("\n") if l and not l.startswith(" ")]
         n = sum(len(l) for l in prose)

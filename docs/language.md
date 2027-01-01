@@ -3085,7 +3085,7 @@ Use single quotes for patterns, so backslashes need no doubling.
 
 | Call | Returns |
 |---|---|
-| `regex(pattern, flags = "")` | a compiled regex; an invalid pattern is an error |
+| `regex(expression, flags = "")` | a compiled regex; an invalid pattern is an error |
 | `pattern.test(s)` | `bool` |
 | `pattern.match(s)` | `null`, or a map: `0` is the whole match, `1`... the groups, named groups by name, plus `start` and `end` (in characters) |
 | `pattern.matchAll(s)` | array of match maps |
@@ -3159,6 +3159,9 @@ They take as much as they can; with a `?` after them (*lazy*) as little.
 or. A group's text can be read afterwards, as `m[1]`, `m[2]`; `(?<name> )`
 gives it a name.
 
+To make a whole word optional, put its space inside the group, so that the space
+goes when the word does. `(very)? good` still asks for a space before `good`.
+
 **5. Where it matches.** `^` is the start of the text and `$` the end (they
 *anchor* the match), so `^cat$` matches only `cat`. `\b` is the edge of a word.
 
@@ -3170,6 +3173,7 @@ to mean the character itself: `\.` is a real dot. Keep the brackets apart:
 ```dksh
 print("${regex('gr[ae]y').test("grey")} ${regex('^ab+c$').test("ac")}\n")        # true false
 print("${regex('^(very )?good$').test("good")}\n")                              # true
+print("${regex('^(very)? good$').test("good")}\n")                              # false
 var m = regex('(\d+)x(\d+)').match("screen 80x24")
 print("${m[1]} by ${m[2]}\n")                                                   # 80 by 24
 ```

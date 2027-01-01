@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: each `{name: value}` setting in a usage line has its own row, and the test requires it. `help regex` shows that you keep the result and call its methods, calls its argument `expression`, and says where the space goes in an optional word. `help errors` says that errors pass up through callers. `help color` lists the `DKSH_COLORS` names. The second copy of the usage line is gone.
 - Fixed: `regex.replace(...)` and the other pattern methods written on `regex` itself suggested `text.replace(regex, ...)`, which is wrong. The hint now says to make a pattern and call the method on it, and the five `help regex.*` pages begin with that.
 - Docs: every `help` entry that takes arguments lists each one and what it takes, and repeated sentences are gone. `tests/help_layout.py` fails when an argument in a usage line has no row.
 - Docs: `help pty.write` says that writing after the program has ended is an error, as it has been since alpha.11.

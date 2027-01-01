@@ -5596,7 +5596,7 @@ T}	T{
 T}
 T{
 .ad l
-\fBregex(pattern, flags = "")\fR
+\fBregex(expression, flags = "")\fR
 T}	T{
 .ad l
 a compiled regex; an invalid pattern is an error
@@ -5801,6 +5801,9 @@ They take as much as they can; with a \fB?\&\fR after them (\fIlazy\fR) as littl
 or. A group's text can be read afterwards, as \fBm[1]\fR, \fBm[2]\fR; \fB(?<name> )\fR
 gives it a name.
 .PP
+To make a whole word optional, put its space inside the group, so that the space
+goes when the word does. \fB(very)?\& good\fR still asks for a space before \fBgood\fR.
+.PP
 \fB5. Where it matches.\fR \fB^\fR is the start of the text and \fB$\fR the end (they
 \fIanchor\fR the match), so \fB^cat$\fR matches only \fBcat\fR. \fB\eb\fR is the edge of a word.
 .PP
@@ -5813,6 +5816,7 @@ to mean the character itself: \fB\e.\&\fR is a real dot. Keep the brackets apart
 .nf
 print("${regex('gr[ae]y').test("grey")} ${regex('^ab+c$').test("ac")}\en")        # true false
 print("${regex('^(very )?good$').test("good")}\en")                              # true
+print("${regex('^(very)?\& good$').test("good")}\en")                              # false
 var m = regex('(\ed+)x(\ed+)').match("screen 80x24")
 print("${m[1]} by ${m[2]}\en")                                                   # 80 by 24
 .fi
