@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: `help regex.test`, `regex.replace` and `regex.split` say what `s` and the other arguments are.
+- Docs: new `help unicode` topic (also `utf-8`, `utf-16`) and a guide section; `help regex` and the guide end their regex text with patterns for other languages.
 - Fixed: the tree-sitter grammar did not parse a `$` right before the closing quote of a double-quoted string, as in `"^a$"`, so highlighting broke there.
 
 - Docs: new `help ascii` topic and an ASCII and Latin-1 section in the language guide.

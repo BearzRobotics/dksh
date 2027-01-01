@@ -72,6 +72,7 @@ Words this page uses without stopping to explain them:
 - [Structs](#structs)
 - [Modules](#modules)
 - [Regular expressions](#regular-expressions)
+- [Unicode, UTF-8 and UTF-16](#unicode-utf-8-and-utf-16)
 - [ASCII and Latin-1](#ascii-and-latin-1)
 - [Formatted output](#formatted-output)
 - [Standard library reference](#standard-library-reference)
@@ -3217,6 +3218,34 @@ print("${phone.match("call 555-1234")[2]}\n")                                   
 `\p{L}`, `\p{Lu}`, `\p{Nd}` match general categories and `\p{Greek}`,
 `\p{Cyrillic}`, `\p{Han}` scripts (Unicode 18.0). `\P{..}` negates.
 
+### Other languages
+
+Literal text works as it is: `regex('день')`. A range such as `[A-Z]` is a run
+of code points (see [Unicode](#unicode-utf-8-and-utf-16)), so each alphabet has
+its own. Japanese has no capitals; it has two syllabaries and the kanji.
+
+| Pattern | Matches |
+|---|---|
+| `[ぁ-ゖ]` | hiragana (or `\p{Hiragana}` with the `u` flag) |
+| `[ァ-ヺー]` | katakana, with `ー`, the long vowel mark |
+| `\p{Han}` | kanji and Chinese characters (`u` flag) |
+| `[Ａ-Ｚ]`, `[０-９]` | full-width capitals and digits |
+| `[А-ЯЁ]`, `[а-яё]` | Russian capitals and small letters |
+| `[Α-Ω]` | Greek capitals |
+| `[가-힣]` | Korean syllables |
+
+```dksh
+var line = "ラーメン ひらがな 漢字"
+print("${regex('[ァ-ヺー]+').match(line)[0]}\n")        # ラーメン
+print("${regex('\p{Hiragana}+', "u").match(line)[0]}\n")  # ひらがな
+print("${regex('\p{Han}+', "u").match(line)[0]}\n")       # 漢字
+print("${regex('день', "iu").test("ДЕНЬ")}\n")         # true
+```
+
+With the `u` flag `\p{L}` is a letter of any language, `\p{Lu}` a capital, and
+`\w`, `\d`, `\s`, `\b` and `i` work beyond ASCII. `\p{Katakana}` alone does not
+match `ー`, which Unicode counts as shared between scripts.
+
 ### Errors
 
 Unsupported or invalid patterns fail with a pointer into the pattern:
@@ -3226,6 +3255,75 @@ error: invalid regex: backreferences are not supported (patterns must run in lin
   pattern: (a)\1
               ^^
 ```
+
+---
+
+## Unicode, UTF-8 and UTF-16
+
+Unicode gives every character a number, its *code point*: `A` is 65, `é` is
+233, `あ` is 12354. An *encoding* is the rule for storing those numbers as
+bytes.
+
+| Encoding | Bytes a character | Notes |
+|---|---|---|
+| UTF-8 | 1 to 4 | ASCII stays one byte. dksh text, and most files on Linux |
+| UTF-16 | 2 or 4 | common on Windows; `utf-16le` (low byte first) and `utf-16be` |
+| Latin-1 | 1 | only the first 256 code points |
+
+`len(s)`, `s[i]` and slices count characters; `bytes.len(s)` counts bytes.
+`"\u{3042}"` writes a character by its hex number, and `text.ord` and
+`text.chr` go between characters and numbers.
+
+```dksh
+var s = "café あ"
+print("${len(s)} ${bytes.len(s)}\n")        # 6 9
+var data = text.encode("day", "utf-16le")
+print("${bytes.len(data)} ${text.decode(data, "utf-16le")}\n")   # 6 day
+```
+
+### How UTF-16 works
+
+UTF-16 counts in *units* of two bytes. Most characters are one unit; those above
+U+FFFF, such as emoji, take two, called a *surrogate pair*. Which byte of a unit
+comes first is the *byte order*.
+
+| Character | Code point | `utf-16le` | `utf-16be` |
+|---|---|---|---|
+| `A` | U+0041 | `41 00` | `00 41` |
+| `あ` | U+3042 | `42 30` | `30 42` |
+| `😀` | U+1F600 | `3d d8 00 de` | `d8 3d de 00` |
+
+A file usually starts with a *byte order mark*, the character U+FEFF, which
+shows the order: bytes `ff fe` for little, `fe ff` for big.
+
+### Reading and writing Windows files
+
+The shipped `winfiles` module reads them for you:
+
+```dksh
+import "winfiles" as winfiles
+file.write("win.txt", text.encode("\u{feff}one\r\n", "utf-16le"))
+var t = winfiles.read("win.txt")
+print("${len(t)}\n")        # 5
+```
+
+`winfiles.read` looks at the byte order mark, reads UTF-16 in either order or
+UTF-8, removes the mark, and takes bytes that are not UTF-8 as Latin-1. Line
+ends are left as they are, `\r\n` on Windows.
+
+`text.decode` detects nothing: you name the encoding, and it keeps the mark.
+Remove it, or `^` and comparisons fail: `text.trimPrefix(t, "\u{feff}")`. To
+write a file that Windows takes for UTF-16, put the mark first, as above.
+
+### Searching
+
+The program `grep` reads bytes; convert a UTF-16 file first:
+`iconv -f utf-16 -t utf-8 file | grep 'day'`. For patterns in other alphabets
+see [Other languages](#other-languages).
+
+Also: `é` can be one character or `e` and a combining accent, which look the same
+and are not equal; a character such as `漢` takes two columns (`text.width`);
+and a byte that is not UTF-8 counts as one character (`text.isUtf8` checks).
 
 ---
 

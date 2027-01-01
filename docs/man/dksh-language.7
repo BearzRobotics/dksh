@@ -202,6 +202,8 @@ Modules
 .IP \(bu 2
 Regular expressions
 .IP \(bu 2
+Unicode, UTF\-8 and UTF\-16
+.IP \(bu 2
 ASCII and Latin\-1
 .IP \(bu 2
 Formatted output
@@ -5954,6 +5956,86 @@ print("${phone.match("call 555\-1234")[2]}\en")                                 
 .PP
 \fB\ep{L}\fR, \fB\ep{Lu}\fR, \fB\ep{Nd}\fR match general categories and \fB\ep{Greek}\fR,
 \fB\ep{Cyrillic}\fR, \fB\ep{Han}\fR scripts (Unicode 18.0). \fB\eP{..}\fR negates.
+.SS "Other languages"
+.PP
+Literal text works as it is: \fBregex('день')\fR. A range such as \fB[A\-Z]\fR is a run
+of code points (see Unicode), so each alphabet has
+its own. Japanese has no capitals; it has two syllabaries and the kanji.
+.PP
+.TS
+allbox;
+lw(24n) lx.
+T{
+.ad l
+\fBPattern\fR
+T}	T{
+.ad l
+\fBMatches\fR
+T}
+T{
+.ad l
+\fB[ぁ\-ゖ]\fR
+T}	T{
+.ad l
+hiragana (or \fB\ep{Hiragana}\fR with the \fBu\fR flag)
+T}
+T{
+.ad l
+\fB[ァ\-ヺー]\fR
+T}	T{
+.ad l
+katakana, with \fBー\fR, the long vowel mark
+T}
+T{
+.ad l
+\fB\ep{Han}\fR
+T}	T{
+.ad l
+kanji and Chinese characters (\fBu\fR flag)
+T}
+T{
+.ad l
+\fB[Ａ\-Ｚ]\fR, \fB[０\-９]\fR
+T}	T{
+.ad l
+full\-width capitals and digits
+T}
+T{
+.ad l
+\fB[А\-ЯЁ]\fR, \fB[а\-яё]\fR
+T}	T{
+.ad l
+Russian capitals and small letters
+T}
+T{
+.ad l
+\fB[Α\-Ω]\fR
+T}	T{
+.ad l
+Greek capitals
+T}
+T{
+.ad l
+\fB[가\-힣]\fR
+T}	T{
+.ad l
+Korean syllables
+T}
+.TE
+.PP
+.RS 4
+.nf
+var line = "ラーメン ひらがな 漢字"
+print("${regex('[ァ\-ヺー]+').match(line)[0]}\en")        # ラーメン
+print("${regex('\ep{Hiragana}+', "u").match(line)[0]}\en")  # ひらがな
+print("${regex('\ep{Han}+', "u").match(line)[0]}\en")       # 漢字
+print("${regex('день', "iu").test("ДЕНЬ")}\en")         # true
+.fi
+.RE
+.PP
+With the \fBu\fR flag \fB\ep{L}\fR is a letter of any language, \fB\ep{Lu}\fR a capital, and
+\fB\ew\fR, \fB\ed\fR, \fB\es\fR, \fB\eb\fR and \fBi\fR work beyond ASCII. \fB\ep{Katakana}\fR alone does not
+match \fBー\fR, which Unicode counts as shared between scripts.
 .SS "Errors"
 .PP
 Unsupported or invalid patterns fail with a pointer into the pattern:
@@ -5965,6 +6047,163 @@ error: invalid regex: backreferences are not supported (patterns must run in lin
               ^^
 .fi
 .RE
+.SH "UNICODE, UTF\-8 AND UTF\-16"
+.PP
+Unicode gives every character a number, its \fIcode point\fR: \fBA\fR is 65, \fBé\fR is
+233, \fBあ\fR is 12354. An \fIencoding\fR is the rule for storing those numbers as
+bytes.
+.PP
+.TS
+allbox;
+lw(12n) lx lx.
+T{
+.ad l
+\fBEncoding\fR
+T}	T{
+.ad l
+\fBBytes a character\fR
+T}	T{
+.ad l
+\fBNotes\fR
+T}
+T{
+.ad l
+UTF\-8
+T}	T{
+.ad l
+1 to 4
+T}	T{
+.ad l
+ASCII stays one byte. dksh text, and most files on Linux
+T}
+T{
+.ad l
+UTF\-16
+T}	T{
+.ad l
+2 or 4
+T}	T{
+.ad l
+common on Windows; \fButf\-16le\fR (low byte first) and \fButf\-16be\fR
+T}
+T{
+.ad l
+Latin\-1
+T}	T{
+.ad l
+1
+T}	T{
+.ad l
+only the first 256 code points
+T}
+.TE
+.PP
+\fBlen(s)\fR, \fBs[i]\fR and slices count characters; \fBbytes.len(s)\fR counts bytes.
+\fB"\eu{3042}"\fR writes a character by its hex number, and \fBtext.ord\fR and
+\fBtext.chr\fR go between characters and numbers.
+.PP
+.RS 4
+.nf
+var s = "café あ"
+print("${len(s)} ${bytes.len(s)}\en")        # 6 9
+var data = text.encode("day", "utf\-16le")
+print("${bytes.len(data)} ${text.decode(data, "utf\-16le")}\en")   # 6 day
+.fi
+.RE
+.SS "How UTF\-16 works"
+.PP
+UTF\-16 counts in \fIunits\fR of two bytes. Most characters are one unit; those above
+U+FFFF, such as emoji, take two, called a \fIsurrogate pair\fR. Which byte of a unit
+comes first is the \fIbyte order\fR.
+.PP
+.TS
+allbox;
+lw(13n) lx lx lx.
+T{
+.ad l
+\fBCharacter\fR
+T}	T{
+.ad l
+\fBCode point\fR
+T}	T{
+.ad l
+\fB\fButf\-16le\fR\fR
+T}	T{
+.ad l
+\fB\fButf\-16be\fR\fR
+T}
+T{
+.ad l
+\fBA\fR
+T}	T{
+.ad l
+U+0041
+T}	T{
+.ad l
+\fB41 00\fR
+T}	T{
+.ad l
+\fB00 41\fR
+T}
+T{
+.ad l
+\fBあ\fR
+T}	T{
+.ad l
+U+3042
+T}	T{
+.ad l
+\fB42 30\fR
+T}	T{
+.ad l
+\fB30 42\fR
+T}
+T{
+.ad l
+\fB😀\fR
+T}	T{
+.ad l
+U+1F600
+T}	T{
+.ad l
+\fB3d d8 00 de\fR
+T}	T{
+.ad l
+\fBd8 3d de 00\fR
+T}
+.TE
+.PP
+A file usually starts with a \fIbyte order mark\fR, the character U+FEFF, which
+shows the order: bytes \fBff fe\fR for little, \fBfe ff\fR for big.
+.SS "Reading and writing Windows files"
+.PP
+The shipped \fBwinfiles\fR module reads them for you:
+.PP
+.RS 4
+.nf
+import "winfiles" as winfiles
+file.write("win.txt", text.encode("\eu{feff}one\er\en", "utf\-16le"))
+var t = winfiles.read("win.txt")
+print("${len(t)}\en")        # 5
+.fi
+.RE
+.PP
+\fBwinfiles.read\fR looks at the byte order mark, reads UTF\-16 in either order or
+UTF\-8, removes the mark, and takes bytes that are not UTF\-8 as Latin\-1. Line
+ends are left as they are, \fB\er\en\fR on Windows.
+.PP
+\fBtext.decode\fR detects nothing: you name the encoding, and it keeps the mark.
+Remove it, or \fB^\fR and comparisons fail: \fBtext.trimPrefix(t, "\eu{feff}")\fR. To
+write a file that Windows takes for UTF\-16, put the mark first, as above.
+.SS "Searching"
+.PP
+The program \fBgrep\fR reads bytes; convert a UTF\-16 file first:
+\fBiconv \-f utf\-16 \-t utf\-8 file | grep 'day'\fR. For patterns in other alphabets
+see Other languages.
+.PP
+Also: \fBé\fR can be one character or \fBe\fR and a combining accent, which look the same
+and are not equal; a character such as \fB漢\fR takes two columns (\fBtext.width\fR);
+and a byte that is not UTF\-8 counts as one character (\fBtext.isUtf8\fR checks).
 .SH "ASCII AND LATIN\-1"
 .PP
 ASCII is the numbers 0 to 127 for the characters of English text. Latin\-1
