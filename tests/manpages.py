@@ -14,7 +14,8 @@ What each page must hold, checked against the sources:
   dksh-language(7): every keyword and every string escape; and with dksh-scripting(7)
     generated from the guides by tools/mkmanuals.py, which tests/docs.py runs examples of;
   dksh-terminal(7): the terminal levels and the toolkit's pointer;
-and the roff and Markdown copies agree on the list of builtins.
+and the roff and Markdown copies agree on the list of builtins;
+src/helpdata.zig's entries are what tools/mkhelp.py makes from docs/source.
 Also: no page mentions a name the language dropped, and the roff page has no
 warnings from groff or mandoc where one of them is installed.
 """
@@ -147,6 +148,10 @@ for esc in ("\\n", "\\t", "\\r", "\\0", "\\e", "\\\\", '\\"', "\\$", "\\xHH", "\
     check(f"dksh-language(7) mentions the escape {esc}", esc in language, esc)
 for topic in ("types", "operators", "slic", "modules", "classes", "errors", "functions", "modes"):
     check(f"dksh-language(7) covers {topic}", topic in language.lower())
+
+# what `help` says is written in docs/source and copied into src/helpdata.zig (tools/mkhelp.py)
+check("the help entries are made from docs/source (python3 tools/mkhelp.py)",
+      subprocess.run([sys.executable, os.path.join(ROOT, "tools/mkhelp.py"), "--check"]).returncode == 0, None)
 
 # dksh-language(7) and dksh-scripting(7) are generated from the guides (tools/mkmanuals.py)
 check("dksh-language(7) and dksh-scripting(7) are made from the guides (python3 tools/mkmanuals.py)",

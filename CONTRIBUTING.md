@@ -12,6 +12,8 @@ testing, bug reports, documentation, translations, fixes.
 - Small changes with one purpose each, with the test or the comment that shows they work. Interfaces stay stable once the public beta is out; a change to one is announced and explained.
 - Follow `AGENTS.md` and `ai/AGENTS.md`: the same standards apply to people and to agents.
 
+To fix or improve what `help` says, edit `docs/source/*.md`, then run `python3 tools/mkhelp.py`.
+
 ## Issues and replies
 
 - **A person opens the issue and a person answers it.** Using an AI to understand a problem or to write a fix is welcome; bot-written reports and automated replies are not.

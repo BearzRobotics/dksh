@@ -64,8 +64,8 @@ KEYWORDS = [
 
 # BEGIN commands
 COMMANDS = [
-    'cd', 'pwd', 'exit', 'echo', 'source', 'set', 'jobs', 'fg', 'bg', 'wait', 'disown', 'kill',
-    'exec', 'history', 'hash', 'which', 'command', 'umask', 'ulimit', 'help', 'status',
+    'help', 'cd', 'pwd', 'source', 'set', 'history', 'hash', 'which', 'command', 'echo', 'exit',
+    'jobs', 'fg', 'bg', 'wait', 'disown', 'kill', 'exec', 'umask', 'ulimit', 'status',
 ]
 # END commands
 
@@ -105,41 +105,41 @@ METHODS = [
 # BEGIN modules
 MODULES = {
     'complete': ['kind'],
+    'std': [],
+    'ffi': ['open', 'fn', 'alloc', 'free', 'read', 'write', 'errno', 'close'],
+    'math': ['min', 'max', 'abs', 'floor', 'ceil', 'round', 'random', 'hex', 'oct', 'bin', 'sqrt', 'pow', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'hypot', 'exp', 'log', 'log2', 'log10', 'sign', 'clamp', 'gcd', 'divmod', 'trunc', 'isNaN', 'sum', 'avg', 'median', 'stddev', 'seed'],
     'text': ['split', 'join', 'trim', 'trimStart', 'trimEnd', 'trimPrefix', 'trimSuffix', 'cut', 'contains', 'indexOf', 'count', 'padLeft', 'padRight', 'center', 'title', 'reverse', 'lines', 'fit', 'encode', 'decode', 'regexEscape', 'slice', 'repeat', 'dos2unix', 'unix2dos', 'ord', 'chr', 'startsWith', 'endsWith', 'replace', 'upper', 'lower', 'shellQuote', 'chars', 'width', 'toAscii', 'fromAscii', 'isAscii', 'isUtf8', 'nonAscii'],
+    'bytes': ['len', 'random', 'slice', 'formatSize', 'get', 'toInts', 'fromInts', 'hex', 'fromHex', 'unpack', 'u8', 'u16', 'u32', 'u64', 'pack'],
     'list': ['push', 'pop', 'keys', 'values', 'collect', 'repeat', 'range', 'sum', 'any', 'merge', 'find', 'contains', 'sort', 'reverse', 'unique', 'shuffle', 'sample', 'flatten', 'zip', 'chunk', 'insert', 'remove', 'indexOf'],
     'file': ['read', 'readAt', 'write', 'append', 'lines', 'mkdir', 'lock', 'copy', 'move', 'remove', 'list', 'walk', 'chmod', 'chown', 'symlink', 'readLink', 'touch', 'tempDir', 'tempFile'],
-    'debug': ['breakpoint', 'pipeStatus', 'gc', 'noLeak', 'gcStress'],
-    'flow': ['retry', 'waitFor', 'timeout'],
     'path': ['base', 'dir', 'short', 'join', 'type', 'ext', 'stem', 'match', 'abs', 'clean', 'relative', 'expand', 'stat'],
     'json': ['parse', 'stringify', 'load', 'save'],
     'yaml': ['parse', 'stringify', 'load', 'save'],
     'xml': ['parse', 'stringify', 'load', 'save'],
     'plist': ['parse', 'load'],
-    'module': ['help'],
     'ziggy': ['parse', 'stringify', 'load', 'save'],
     'csv': ['parse', 'stringify', 'load', 'save'],
     'tsv': ['parse', 'stringify', 'load', 'save'],
     'zsv': ['parse', 'stringify', 'load', 'save', 'schema'],
     'toml': ['parse', 'stringify', 'load', 'save'],
-    'time': ['now', 'at', 'parse', 'format', 'measure', 'duration', 'since', 'monotonic', 'add', 'truncate', 'when', 'fromFiletime', 'toFiletime', 'fromDos', 'toDos', 'formatDuration'],
-    'sys': ['hostName', 'pid', 'uuid', 'user', 'uid', 'isRoot', 'scriptDir', 'ppid', 'os', 'which', 'platform', 'exe', 'version', 'requires', 'arch', 'kernel', 'cpuCount', 'memory', 'uptime', 'loadavg', 'mounts', 'users', 'groups', 'services'],
     'envfile': ['parse', 'stringify', 'load', 'save'],
     'ini': ['parse', 'stringify', 'load', 'save'],
     'table': ['parse'],
-    'bytes': ['len', 'random', 'slice', 'formatSize', 'get', 'toInts', 'fromInts', 'hex', 'fromHex', 'unpack', 'u8', 'u16', 'u32', 'u64', 'pack'],
-    'term': ['readPassword', 'expandPrompt', 'isTerminal', 'size', 'write', 'style', 'moveTo', 'bind', 'unbind', 'bindings', 'clear', 'cursor', 'screen', 'readKey', 'readBytes', 'writeRaw', 'level', 'info', 'hasGraphics', 'image', 'placeImage', 'deleteImage', 'deleteImages', 'placeholder', 'addFrame', 'animate', 'composeFrames', 'mouse'],
-    'ui': ['box', 'label', 'text', 'list', 'status', 'progress', 'hit', 'rowAt', 'clicks', 'drag', 'animation', 'advance', 'frameOf', 'spinner', 'menu', 'confirm', 'input', 'view', 'drawBox', 'drawLabel', 'drawText', 'drawList', 'drawStatus', 'drawProgress', 'plain', 'wrap', 'textLevel', 'active', 'caps', 'level', 'canvas', 'layer', 'dropLayer', 'clearLayer', 'put', 'fill', 'sprite', 'putSprite', 'flush', 'redraw', 'fit', 'lines', 'stats', 'frame', 'split', 'center', 'margin', 'run'],
-    'std': [],
-    'ffi': ['open', 'fn', 'alloc', 'free', 'read', 'write', 'errno', 'close'],
-    'math': ['min', 'max', 'abs', 'floor', 'ceil', 'round', 'random', 'hex', 'oct', 'bin', 'sqrt', 'pow', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'hypot', 'exp', 'log', 'log2', 'log10', 'sign', 'clamp', 'gcd', 'divmod', 'trunc', 'isNaN', 'sum', 'avg', 'median', 'stddev', 'seed'],
-    'testing': ['passed', 'failed', 'section', 'eq', 'ne', 'throws', 'approx', 'matches', 'skip', 'env', 'snapshot', 'bench'],
-    'cli': ['parse'],
-    'log': ['debug', 'info', 'warn', 'error', 'fatal', 'setup', 'level'],
     'hash': ['sha256', 'sha256File', 'hmac', 'sha1', 'sha1File', 'sha512', 'sha512File', 'md5', 'md5File', 'crc32', 'crc32File'],
     'base64': ['encode', 'decode'],
     'url': ['encode', 'decode'],
+    'time': ['now', 'at', 'parse', 'format', 'measure', 'duration', 'since', 'monotonic', 'add', 'truncate', 'when', 'fromFiletime', 'toFiletime', 'fromDos', 'toDos', 'formatDuration'],
+    'term': ['readPassword', 'expandPrompt', 'isTerminal', 'size', 'write', 'style', 'moveTo', 'bind', 'unbind', 'bindings', 'clear', 'cursor', 'screen', 'readKey', 'readBytes', 'writeRaw', 'level', 'info', 'hasGraphics', 'image', 'placeImage', 'deleteImage', 'deleteImages', 'placeholder', 'addFrame', 'animate', 'composeFrames', 'mouse'],
+    'ui': ['box', 'label', 'text', 'list', 'status', 'progress', 'hit', 'rowAt', 'clicks', 'drag', 'animation', 'advance', 'frameOf', 'spinner', 'menu', 'confirm', 'input', 'view', 'drawBox', 'drawLabel', 'drawText', 'drawList', 'drawStatus', 'drawProgress', 'plain', 'wrap', 'textLevel', 'active', 'caps', 'level', 'canvas', 'layer', 'dropLayer', 'clearLayer', 'put', 'fill', 'sprite', 'putSprite', 'flush', 'redraw', 'fit', 'lines', 'stats', 'frame', 'split', 'center', 'margin', 'run'],
     'gfx': ['buffer', 'free', 'size', 'clear', 'pixel', 'get', 'line', 'rect', 'mesh', 'loadObj', 'freeMesh', 'render', 'checksum', 'bytes', 'text', 'blocks', 'show'],
+    'sys': ['hostName', 'pid', 'uuid', 'user', 'uid', 'isRoot', 'scriptDir', 'ppid', 'os', 'which', 'platform', 'exe', 'version', 'requires', 'arch', 'kernel', 'cpuCount', 'memory', 'uptime', 'loadavg', 'mounts', 'users', 'groups', 'services'],
     'pty': ['spawn', 'read', 'write', 'resize', 'wait', 'kill', 'close', 'ready'],
+    'debug': ['breakpoint', 'pipeStatus', 'gc', 'noLeak', 'gcStress'],
+    'flow': ['retry', 'waitFor', 'timeout'],
+    'module': ['help'],
+    'testing': ['passed', 'failed', 'section', 'eq', 'ne', 'throws', 'approx', 'matches', 'skip', 'env', 'snapshot', 'bench'],
+    'cli': ['parse'],
+    'log': ['debug', 'info', 'warn', 'error', 'fatal', 'setup', 'level'],
 }
 # END modules
 

@@ -734,6 +734,15 @@ Otherwise, and with `--text` or when output is not a terminal, they print it
 per entry. For a program it points to `man`. Tests fail when something callable
 has no entry or an example does not print what its entry says.
 
+`docs/source/*.md` is the source of these entries, one file per category of the
+topic list, in the format `tools/mkhelp.py` describes. That script writes them
+into `src/helpdata.zig`, which is committed, so building dksh needs no Python;
+`tests/manpages.py` fails when the two differ. A change to what `help` says is
+made in `docs/source`, never in the generated lines. The categories and the
+error explanations are still written in `src/helpdata.zig`. Generating the
+reference manual pages and the guides' tables from the same files is planned
+(`docs/PLAN-docs-source.md`).
+
 `test "name" { }` at the top level of a file is skipped in a normal run.
 `dksh --test file` makes the file's functions, classes, enums, imports and
 variables, skips its other statements, runs the blocks in order and exits 1 if
@@ -904,7 +913,7 @@ build.zig, build.zig.zon
 README.md, SPEC.md, CHANGELOG.md, LICENSE
 data/               default startup files, installed to share/dksh
 docs/               README.md, shell.md, language.md, advanced-scripting.md, grammar.ebnf, dksh.1, ROADMAP.md, plans,
-                    decisions/, manpages/
+                    decisions/, manpages/, source/ (what `help` says)
 editors/            editor support
 examples/           small scripts
 src/                one flat directory of .zig files, and help.dksh

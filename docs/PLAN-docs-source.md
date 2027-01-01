@@ -1,6 +1,7 @@
 # Plan: one source for the reference docs, and a `manpage` module
 
-Written 2027-01-01. Not built. For the owner to review.
+Written 2027-01-01. The owner agreed to it. Built: the source files and the
+generator for `help` (step 1 below). The rest is not built.
 
 ## The problem
 
@@ -11,7 +12,8 @@ line of Zig.
 
 ## The source
 
-One Markdown file per group, `docs/source/NAME.md`. Each entry has the same
+One Markdown file per category of the topic list, `docs/source/NAME.md` (not
+per group: many entries, such as `print` and `where`, belong to no group). Each entry has the same
 parts, in the same order:
 
     ## text.replace
@@ -36,7 +38,8 @@ building dksh needs neither Python nor an earlier dksh.
 ## Order
 
 1. Write the parser and generator, and move the entries over by script. The
-   test of the move: `help --json` gives the same bytes before and after.
+   test of the move: every `help` page is the same, byte for byte, before and
+   after. `help --json` has the same lines in a different order.
 2. Add `Returns` to every function, and check each argument and default
    against the code while writing it.
 3. Make the test require `Returns`.
