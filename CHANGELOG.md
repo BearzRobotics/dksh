@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0-alpha.12 (2027-01-01)
 
 - Fixed: the tree-sitter grammar did not parse a command whose program is a variable, such as `$me -x script.dksh`.
 - Fixed: `int()` of a number just outside the range of an int, such as `int(9.25e18)`, crashed dksh. It is a conversion error that can be caught, as other values too large are.
