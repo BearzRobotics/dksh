@@ -68,7 +68,8 @@ sudo install -m 644 zig-out/usr/share/man/man1/dksh.1 /usr/share/man/man1/dksh.1
 `zig build` also installs the manual pages, each in two forms: roff for
 `man`, and the same text as Markdown (`NAME.SECTION.md`) for `dkman`. They are
 `dksh(1)`, `dksh-language(7)` (the language reference), `dksh-scripting(7)`
-(writing real programs), `dksh-config(5)`, `dksh-terminal(7)` and
+(writing real programs), `dksh-config(5)`, `dksh-terminal(7)`, `dksh-reference(7)` (every
+builtin and function, as `help` shows them) and
 `dksh-descriptions(5)`, all under `zig-out/usr/share/man/`. A system whose man
 program is `dkman` needs only the `.md` files; see `docs/PACKAGING.md`. The guides (the
 language, the shell, advanced scripting, the style, the UI toolkit, the grammar,

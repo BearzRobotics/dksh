@@ -737,11 +737,13 @@ has no entry or an example does not print what its entry says.
 `docs/source/*.md` is the source of these entries, one file per category of the
 topic list, in the format `tools/mkhelp.py` describes. That script writes them
 into `src/helpdata.zig`, which is committed, so building dksh needs no Python;
-`tests/manpages.py` fails when the two differ. A change to what `help` says is
+`tests/manpages.py` fails when the two differ. The same script writes
+`docs/manpages/dksh-reference.md`, the manual page dksh-reference(7). A change to what `help` says is
 made in `docs/source`, never in the generated lines. The categories and the
 error explanations are still written in `src/helpdata.zig`. Generating the
-reference manual pages and the guides' tables from the same files is planned
-(`docs/PLAN-docs-source.md`).
+guides' tables from the same files is planned (`docs/PLAN-docs-source.md`).
+Every function, method and stage entry has a `Returns` section
+(`tests/help_layout.py`).
 
 `test "name" { }` at the top level of a file is skipped in a normal run.
 `dksh --test file` makes the file's functions, classes, enums, imports and

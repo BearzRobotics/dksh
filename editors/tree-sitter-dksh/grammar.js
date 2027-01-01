@@ -227,7 +227,7 @@ module.exports = grammar({
       repeat(choice($.word, $.redirect)),
     ),
 
-    command_name: $ => choice($.identifier, $.bare_text, $.string, $._keyword_word),
+    command_name: $ => choice($.identifier, $.bare_text, $.string, $._keyword_word, prec(-1, $.variable_expansion)),
     // `NAME=value` before a command (or alone): set for that command only
     assign_word: $ => choice(seq($.assign_name, prec.dynamic(2, $.word)), $.assign_name),
     assign_name: _ => token(prec(2, /[A-Za-z_][A-Za-z0-9_]*=/)),

@@ -1,0 +1,570 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# manpage: dksh's Markdown manual pages and the traditional Unix ones, each from the other.
+#
+#   import "manpage" as manpage
+#   file.write("tool.1", manpage.toRoff(file.read("tool.1.md")))
+#   var page = manpage.fromRoff(file.read("/usr/share/man/man1/tool.1"))
+#   print(page.markdown)
+#   for (u in page.unconverted) { print("line ${u.line}: ${u.text}\n") }
+#
+# `toRoff` reads the Markdown our pages use (docs/manpages/template.md): headings, paragraphs, indented and fenced
+# code, lists, tables, definition lists (a line, then `: text`), `code`, **bold**, *italic* and links. `fromRoff`
+# reads the ordinary macros of man(7) and mdoc(7). roff is a programming language: what cannot be converted is
+# listed with its line number, never dropped in silence. A shipped module (share/dksh/lib/manpage.dksh).
+
+fn nameOf(markdown) {
+	var m = regex('(?m)^# NAME\s+([A-Za-z0-9_.+-]+)').match(markdown)
+	if (m == null) { error("manpage.toRoff: no `# NAME` section; give the name, as in {name: \"tool\"}") }
+	return m[1]
+}
+
+# Text that goes into a roff line: a backslash and a hyphen are written the way
+# roff reads them literally.
+fn esc(s) {
+	return std.text.replace(std.text.replace(s, "\\", "\\e"), "-", "\\-")
+}
+
+# A line must not start with a dot or a quote, which roff reads as a request.
+fn safe(line) {
+	if (std.text.startsWith(line, ".") || std.text.startsWith(line, "'")) { return "\\&" + line }
+	return line
+}
+
+# One line of Markdown text as roff: `code` and **bold** are set in bold, a link
+# is its text (and its address when it is a web address).
+fn inline(s) {
+	var spans = []
+	var body = esc(s)
+	body = regex('`([^`]+)`').replace(body, fn(m) {
+		list.push(spans, m[1])
+		return "\x01" + str(len(spans) - 1) + "\x01"
+	})
+	body = regex('\[([^\]]+)\]\(([^)]*)\)').replace(body, fn(m) {
+		return std.text.startsWith(m[2], "http") ? m[1] + " (" + m[2] + ")" : m[1]
+	})
+	body = regex('\*\*(.+?)\*\*').replace(body, fn(m) { return "\\fB" + m[1] + "\\fR" })
+	# *italic*: the asterisks must touch the text, so "2 * 3 * 4" is left as it is.
+	body = regex('\*([^*\s](?:[^*\n]*[^*\s])?)\*').replace(body, fn(m) { return "\\fI" + m[1] + "\\fR" })
+	return regex('\x01(\d+)\x01').replace(body, fn(m) { return "\\fB" + spanStop(spans[int(m[1])]) + "\\fR" })
+}
+
+# Roff text of several lines, each made safe to start a line with.
+fn lines_of(body) {
+	var out = []
+	for (l in std.text.split(body, "\n")) { list.push(out, safe(l)) }
+	return out
+}
+
+fn plain(s) {
+	return std.text.replace(esc(std.text.replace(s, "`", "")), "\"", "\\(dq")
+}
+
+fn isBullet(line) { return regex('^(- |\d+\. )').test(line) }
+fn isFence(line) { return std.text.startsWith(line, "```") }
+fn isHeading(line) { return regex('^#{1,3} ').test(line) }
+
+# Table cells of one row of Markdown, `\|` standing for a bar inside a cell.
+fn cells(row) {
+	var t = std.text.replace(std.text.trim(row), "\\|", "\x02")
+	var parts = std.text.split(t, "|")
+	var out = []
+	for (i in 1..(len(parts) - 1)) {
+		list.push(out, std.text.replace(std.text.trim(parts[i]), "\x02", "|"))
+	}
+	return out
+}
+
+fn table(rows) {
+	var grid = []
+	for (r in rows) {
+		if (regex('^\|[\s|:-]+\|$').test(r)) { continue }
+		list.push(grid, cells(r))
+	}
+	var n = len(grid[0])
+	var cap = n == 2 ? 32 : 24
+	var format = []
+	for (c in 0..n) {
+		if (c > 0 && n > 2 || c == n - 1) {
+			list.push(format, "lx")
+			continue
+		}
+		var widest = 0
+		var longest = 0
+		for (row in grid) {
+			if (c >= len(row)) { continue }
+			widest = math.max(widest, std.text.width(row[c]))
+			for (word in std.text.split(std.text.replace(row[c], "`", ""), " ")) { longest = math.max(longest, std.text.width(word)) }
+		}
+		list.push(format, "lw(${math.max(longest + 4, math.min(widest + 4, cap))}n)")
+	}
+	var out = [".PP", ".TS", "allbox;", std.text.join(format, " ") + "."]
+	for (r in 0..len(grid)) {
+		var row = grid[r]
+		var line = []
+		for (c in 0..n) {
+			var body = c < len(row) ? inline(row[c]) : ""
+			if (r == 0) { body = "\\fB" + body + "\\fR" }
+			list.push(line, "T{\n.ad l\n" + safe(body) + "\nT}")
+		}
+		list.push(out, std.text.join(line, "\t"))
+	}
+	list.push(out, ".TE")
+	return out
+}
+
+# A full stop, ? or ! followed by a space ends a sentence to groff, which warns
+# when that is not at the end of a line: a zero-width \& after it says it is not.
+fn stop(s) {
+	return std.text.replace(std.text.replace(std.text.replace(s, ". ", ".\\& "), "? ", "?\\& "), "! ", "!\\& ")
+}
+
+# The same for a span that ends the text of a font change: groff looks past it.
+fn spanStop(s) {
+	var t = stop(s + " ")
+	return std.text.slice(t, 0, len(t) - 1)
+}
+
+fn code(lines) {
+	var out = [".PP", ".RS 4", ".nf"]
+	for (l in lines) { list.push(out, safe(stop(esc(l)))) }
+	list.push(out, ".fi")
+	list.push(out, ".RE")
+	return out
+}
+
+# Our Markdown manual page as a man(7) page. Settings: name, section, title, source (shown at the foot), comment.
+pub fn toRoff(markdown, settings = {}) {
+	var name = settings.name orelse nameOf(markdown)
+	var section_number = settings.section orelse "1"
+	var lines = std.text.split(markdown, "\n")
+	var out = [
+		".TH ${std.text.upper(std.text.replace(name, "-", "\\-"))} ${section_number} \"\" \"${settings.source orelse ""}\" \"${settings.title orelse name}\"",
+		".ad l",
+	]
+	if (settings.comment != null) { out = [".\\\" ${settings.comment}"] + out }
+	var section = ""
+	var i = 0
+	while (i < len(lines)) {
+		var line = lines[i]
+		if (std.text.trim(line) == "" || (std.text.startsWith(line, "<!--") && std.text.endsWith(line, "-->"))) {
+			i += 1
+		} else if (isHeading(line)) {
+			var m = regex('^(#+) (.*)$').match(line)
+			if (len(m[1]) == 1) {
+				section = m[2]
+				list.push(out, ".SH \"" + plain(m[2]) + "\"")
+			} else {
+				list.push(out, ".SS \"" + plain(m[2]) + "\"")
+			}
+			i += 1
+		} else if (isFence(line)) {
+			var block = []
+			i += 1
+			while (i < len(lines) && !isFence(lines[i])) {
+				list.push(block, lines[i])
+				i += 1
+			}
+			i += 1
+			out = out + code(block)
+		} else if (std.text.startsWith(line, "    ")) {
+			var block = []
+			while (i < len(lines) && (std.text.startsWith(lines[i], "    ") || std.text.trim(lines[i]) == "")) {
+				list.push(block, std.text.trim(lines[i]) == "" ? "" : lines[i][4..])
+				i += 1
+			}
+			while (len(block) > 0 && block[len(block) - 1] == "") { list.pop(block) }
+			out = out + code(block)
+		} else if (std.text.startsWith(line, "|")) {
+			var rows = []
+			while (i < len(lines) && std.text.startsWith(lines[i], "|")) {
+				list.push(rows, lines[i])
+				i += 1
+			}
+			out = out + table(rows)
+		} else if (isBullet(line)) {
+			# One list: its items may be set apart by blank lines.
+			while (i < len(lines)) {
+				if (std.text.trim(lines[i]) == "" && i + 1 < len(lines) && isBullet(lines[i + 1])) {
+					i += 1
+					continue
+				}
+				if (!isBullet(lines[i])) { break }
+				var m = regex('^(- |(\d+)\. )(.*)$').match(lines[i])
+				var item = [std.text.trim(m[3])]
+				i += 1
+				while (i < len(lines) && std.text.trim(lines[i]) != "" && !isBullet(lines[i]) && !isHeading(lines[i]) && !isFence(lines[i]) && !std.text.startsWith(lines[i], "|")) {
+					list.push(item, std.text.trim(lines[i]))
+					i += 1
+				}
+				list.push(out, m[2] == null ? ".IP \\(bu 2" : ".IP ${m[2]}. 3")
+				out = out + lines_of(inline(std.text.join(item, "\n")))
+			}
+		} else if (i + 1 < len(lines) && std.text.startsWith(lines[i + 1], ": ")) {
+			# A definition: the term, then `: text` and the lines that follow it.
+			list.push(out, ".TP")
+			list.push(out, safe("\\fB" + esc(std.text.replace(std.text.trim(line), "`", "")) + "\\fR"))
+			var body = [lines[i + 1][2..]]
+			i += 2
+			while (i < len(lines) && std.text.trim(lines[i]) != "") {
+				list.push(body, std.text.trim(lines[i]))
+				i += 1
+			}
+			out = out + lines_of(inline(std.text.join(body, "\n")))
+		} else {
+			var para = []
+			while (i < len(lines) && std.text.trim(lines[i]) != "" && !isHeading(lines[i]) && !isFence(lines[i]) && !std.text.startsWith(lines[i], "|") && !isBullet(lines[i])) {
+				if (len(para) > 0 && i + 1 < len(lines) && std.text.startsWith(lines[i + 1], ": ")) { break }
+				list.push(para, std.text.trim(lines[i]))
+				i += 1
+			}
+			list.push(out, ".PP")
+			out = out + lines_of(inline(std.text.join(para, "\n")))
+		}
+	}
+	return std.text.join(out, "\n") + "\n"
+}
+
+# ---- the other direction
+
+# Special characters roff writes as \(xx.
+const CHARS = {"bu": "•", "dq": "\"", "aq": "'", "co": "©", "em": "—", "en": "–", "lq": "“", "rq": "”", "oq": "‘", "cq": "’",
+	"rs": "\\", "ha": "^", "ti": "~", "mu": "×", "->": "→", "<-": "←", "<=": "≤", ">=": "≥", "+-": "±", "de": "°", "rg": "®", "tm": "™"}
+
+fn report(st, what) {
+	if (len(st.unconverted) > 0 && st.unconverted[len(st.unconverted) - 1].line == st.line) { return }
+	list.push(st.unconverted, {line: st.line, text: what})
+}
+
+# One line of roff text as Markdown. `fonts` false drops bold and italic (inside code).
+fn unroff(st, s, fonts = true) {
+	var t = std.text.replace(s, "\\\\", "\x01")
+	t = std.text.replace(t, "\\e", "\x01")
+	t = regex('\s*\\".*$').replace(t, "")
+	t = regex('\\\((..)|\\\[([^\]]+)\]').replace(t, fn(m) {
+		var key = m[1] orelse m[2]
+		if (key in CHARS) { return CHARS[key] }
+		report(st, s)
+		return m[0]
+	})
+	t = regex('\\[&|^%:),/]').replace(t, "")
+	t = std.text.replace(std.text.replace(std.text.replace(t, "\\-", "-"), "\\ ", " "), "\\~", " ")
+	t = std.text.replace(std.text.replace(t, "\\0", " "), "\\.", ".")
+	if (fonts) {
+		t = regex('\\f(?:B|\(CB|3)(.*?)(?:\\f[RP1]|\\f\[\]|$)').replace(t, fn(m) { return m[1] == "" ? "" : "**" + m[1] + "**" })
+		t = regex('\\f(?:I|\(CI|2)(.*?)(?:\\f[RP1]|\\f\[\]|$)').replace(t, fn(m) { return m[1] == "" ? "" : "*" + m[1] + "*" })
+	}
+	t = regex('\\f(?:\(..|\[[^\]]*\]|.)').replace(t, "")
+	t = regex('\\s[-+]?\d').replace(t, "")
+	if (regex('\\').test(t)) { report(st, s) }
+	return std.text.replace(t, "\x01", "\\")
+}
+
+# The arguments of a request: words, or "quoted text" with "" for a quote.
+fn words(s) {
+	var out = []
+	for (m in regex('"((?:[^"]|"")*)"?|(\S+)').matchAll(s)) {
+		list.push(out, m[1] != null ? std.text.replace(m[1], "\"\"", "\"") : m[2])
+	}
+	return out
+}
+
+fn wrap(mark, s) { return s == "" ? "" : mark + s + mark }
+
+# Ends the paragraph, list item or definition being collected.
+fn flush(st) {
+	if (len(st.para) > 0 || st.term != null) {
+		var body = std.text.join(st.para, "\n")
+		if (st.term != null) {
+			list.push(st.blocks, body == "" ? st.term : st.term + "\n: " + body)
+		} else if (st.item != "") {
+			list.push(st.blocks, st.item + std.text.replace(body, "\n", "\n  "))
+		} else {
+			list.push(st.blocks, body)
+		}
+	}
+	st.para = []
+	st.term = null
+	st.item = ""
+	st.wantTerm = false
+}
+
+# Text of the page: the term a .TP is waiting for, or more of the paragraph.
+fn add(st, s) {
+	if (s == "") { return }
+	if (st.wantTerm) {
+		st.term = s
+		st.wantTerm = false
+	} else {
+		list.push(st.para, s)
+	}
+}
+
+fn heading(st, marks, s) {
+	flush(st)
+	list.push(st.blocks, marks + " " + std.text.replace(s, "**", ""))
+}
+
+fn fence(st) {
+	list.push(st.blocks, "```\n" + std.text.join(st.code, "\n") + "\n```")
+	st.code = []
+}
+
+# A tbl table: the lines between .TS and .TE.
+fn tblTable(st, lines) {
+	var i = 0
+	while (i < len(lines) && !std.text.endsWith(std.text.trim(lines[i]), ".")) { i += 1 }
+	var data = []
+	for (l in lines[(i + 1)..]) {
+		if (l != "_" && l != "=") { list.push(data, l) }
+	}
+	var rows = []
+	var row = []
+	var k = 0
+	while (k < len(data)) {
+		var rest = data[k]
+		while (true) {
+			if (std.text.startsWith(rest, "T{")) {
+				var cell = []
+				k += 1
+				while (k < len(data) && !std.text.startsWith(data[k], "T}")) {
+					if (!std.text.startsWith(data[k], ".")) { list.push(cell, unroff(st, data[k])) }
+					k += 1
+				}
+				list.push(row, std.text.join(cell, " "))
+				rest = k < len(data) ? data[k][2..] : ""
+				if (!std.text.startsWith(rest, "\t")) { break }
+				rest = rest[1..]
+			} else {
+				var parts = std.text.split(rest, "\t")
+				list.push(row, unroff(st, parts[0]))
+				if (len(parts) == 1) { break }
+				rest = std.text.join(parts[1..], "\t")
+			}
+		}
+		list.push(rows, row)
+		row = []
+		k += 1
+	}
+	if (len(rows) == 0) { return }
+	var out = []
+	for (r in 0..len(rows)) {
+		var cells_of = []
+		for (c in rows[r]) { list.push(cells_of, std.text.replace(c, "|", "\\|")) }
+		list.push(out, "| " + std.text.join(cells_of, " | ") + " |")
+		if (r == 0) {
+			var rule = "|"
+			for (c in rows[0]) { rule += "---|" }
+			list.push(out, rule)
+		}
+	}
+	list.push(st.blocks, std.text.join(out, "\n"))
+}
+
+# mdoc macros that may appear among the arguments of another.
+const CALLABLE = ["Ar", "Cm", "Dq", "Em", "Ev", "Fl", "Li", "Nm", "No", "Ns", "Op", "Pa", "Pq", "Ql", "Qq", "Sq", "Sy", "Va", "Xr", "Oo", "Oc", "Brq", "Bq", "Dv", "Er", "Ic", "Ms", "Ad", "An", "Fa", "Fn", "Ft", "Vt", "In", "Lk", "Mt", "Aq", "Ap"]
+
+const AROUND = {"Op": ["[", "]"], "Dq": ["“", "”"], "Sq": ["‘", "’"], "Qq": ["\"", "\""], "Pq": ["(", ")"], "Ql": ["`", "`"], "Brq": ["{", "}"], "Bq": ["[", "]"], "Aq": ["<", ">"]}
+
+# The text of an mdoc line, from its first macro on.
+fn mdoc(st, tokens) {
+	var out = ""
+	var glue = true
+	var macro = ""
+	var i = 0
+	while (i < len(tokens)) {
+		var t = tokens[i]
+		i += 1
+		if (t in CALLABLE) {
+			macro = t
+			if (t == "Ns") { glue = true }
+			if (t in AROUND) {
+				var inner = tokens[i..]
+				var marks = ""
+				while (len(inner) > 0 && inner[len(inner) - 1] in [".", ",", ";", ":"]) {
+					marks = list.pop(inner) + marks
+				}
+				return out + (glue ? "" : " ") + AROUND[t][0] + mdoc(st, inner) + AROUND[t][1] + marks
+			}
+			if (t == "Nm" && (i >= len(tokens) || tokens[i] in CALLABLE)) {
+				out += (glue ? "" : " ") + wrap("**", st.name)
+				glue = false
+			}
+			continue
+		}
+		if (t in [".", ",", ";", ":", ")", "]"]) {
+			out += t
+			glue = false
+			continue
+		}
+		if (t == "(" || t == "[") {
+			out += (glue ? "" : " ") + t
+			glue = true
+			continue
+		}
+		var word = unroff(st, t)
+		if (macro == "Fl") {
+			word = wrap("**", "-" + word)
+		} else if (macro in ["Ar", "Em", "Va", "Fa", "Pa", "Ad"]) {
+			word = wrap("*", word)
+		} else if (macro in ["Cm", "Nm", "Sy", "Ev", "Li", "Dv", "Er", "Ic", "Fn"]) {
+			word = wrap("**", word)
+		} else if (macro == "Xr") {
+			word = wrap("**", word)
+			if (i < len(tokens) && regex('^\d\w*$').test(tokens[i])) {
+				word += "(" + tokens[i] + ")"
+				i += 1
+			}
+			macro = ""
+		}
+		out += (glue ? "" : " ") + word
+		glue = false
+	}
+	return out
+}
+
+# A man(7) or mdoc(7) page as our Markdown: {markdown, unconverted: [{line, text}]}.
+pub fn fromRoff(roff) {
+	var st = {blocks: [], para: [], code: [], unconverted: [], term: null, item: "", wantTerm: false, line: 0, name: "", url: ""}
+	var lines = std.text.split(regex('(^|[^\\])\\\n').replace(roff, '$1'), "\n")
+	var pre = false
+	var lists = []
+	var i = 0
+	while (i < len(lines)) {
+		var line = lines[i]
+		i += 1
+		st.line = i
+		var req = regex('^[.\x27]\s*(\\"|[A-Za-z][A-Za-z0-9]{0,2})?\s*(.*)$').match(line)
+		if (req == null) {
+			if (pre) {
+				list.push(st.code, unroff(st, line, false))
+			} else if (std.text.trim(line) == "") {
+				flush(st)
+			} else {
+				add(st, unroff(st, std.text.trim(line)))
+			}
+			continue
+		}
+		var name = req[1] orelse ""
+		var rest = req[2]
+		if (name == "\\\"" || (name == "" && (rest == "" || std.text.startsWith(rest, "\\\"")))) { continue }
+		var given = words(rest)
+		if (pre && name != "fi" && name != "EE" && name != "Ed") {
+			if (name in ["B", "I", "BR", "BI", "IR", "RB", "RI", "IB", "SM", "SB"]) {
+				list.push(st.code, unroff(st, std.text.join(given, name in ["B", "I", "SM", "SB"] ? " " : ""), false))
+			} else if (name in ["sp", "br", "Pp"]) {
+				list.push(st.code, "")
+			} else if (!(name in ["ft", "PP", "RS", "RE", "in", "ta", "ne"])) {
+				report(st, line)
+			}
+			continue
+		}
+		if (name == "SH" || name == "Sh") {
+			heading(st, "#", unroff(st, std.text.join(given, " ")))
+		} else if (name == "SS" || name == "Ss") {
+			heading(st, "##", unroff(st, std.text.join(given, " ")))
+		} else if (name in ["PP", "P", "LP", "Pp", "sp", "RS", "RE"]) {
+			flush(st)
+		} else if (name in ["nf", "EX", "Bd"]) {
+			flush(st)
+			pre = true
+		} else if (name in ["fi", "EE", "Ed"]) {
+			if (pre) { fence(st) }
+			pre = false
+		} else if (name == "TP" || name == "TQ") {
+			flush(st)
+			st.wantTerm = true
+		} else if (name == "IP") {
+			flush(st)
+			var tag = len(given) > 0 ? unroff(st, given[0]) : ""
+			if (tag in ["•", "-", "*", "o"]) {
+				st.item = "- "
+			} else if (regex('^\d+\.?$').test(tag)) {
+				st.item = std.text.replace(tag, ".", "") + ". "
+			} else if (tag != "") {
+				st.term = tag
+			}
+		} else if (name == "B" || name == "SB") {
+			add(st, wrap("**", unroff(st, std.text.join(given, " "), false)))
+		} else if (name == "I") {
+			add(st, wrap("*", unroff(st, std.text.join(given, " "), false)))
+		} else if (name == "SM") {
+			add(st, unroff(st, std.text.join(given, " ")))
+		} else if (name in ["BR", "BI", "IR", "RB", "RI", "IB"]) {
+			var marks = {"B": "**", "I": "*", "R": ""}
+			var s = ""
+			for (k in 0..len(given)) { s += wrap(marks[name[(k % 2)..(k % 2) + 1]], unroff(st, given[k], false)) }
+			add(st, s)
+		} else if (name == "TS") {
+			flush(st)
+			var block = []
+			while (i < len(lines) && !std.text.startsWith(lines[i], ".TE")) {
+				list.push(block, lines[i])
+				i += 1
+			}
+			i += 1
+			tblTable(st, block)
+		} else if (name == "UR" || name == "MT") {
+			st.url = len(given) > 0 ? given[0] : ""
+		} else if (name == "UE" || name == "ME") {
+			add(st, "(" + st.url + ")" + std.text.join(given, " "))
+		} else if (name == "TH" || name == "Dt") {
+			st.name = len(given) > 0 ? std.text.lower(unroff(st, given[0])) : ""
+		} else if (name == "Nm" && len(given) > 0) {
+			if (st.name == "") { st.name = given[0] }
+			add(st, mdoc(st, ["Nm"] + given))
+		} else if (name == "Nd") {
+			add(st, "- " + std.text.join(given, " "))
+		} else if (name == "Bl") {
+			flush(st)
+			list.push(lists, {kind: "-enum" in given ? "enum" : ("-tag" in given ? "tag" : "bullet"), n: 0})
+		} else if (name == "El") {
+			flush(st)
+			if (len(lists) > 0) { list.pop(lists) }
+		} else if (name == "It") {
+			flush(st)
+			if (len(lists) == 0) {
+				report(st, line)
+			} else {
+				var l = lists[len(lists) - 1]
+				l.n += 1
+				if (l.kind == "tag") {
+					st.term = mdoc(st, given)
+					# .Xo: the item's name goes on until .Xc
+					while ("Xo" in given && i < len(lines) && !std.text.startsWith(lines[i], ".Xc")) {
+						var more = words(std.text.slice(lines[i], 1, len(lines[i])))
+						st.term = std.text.trim(st.term + " " + mdoc(st, more))
+						i += 1
+					}
+				} else {
+					st.item = l.kind == "enum" ? "${l.n}. " : "- "
+					add(st, mdoc(st, given))
+				}
+			}
+		} else if (name == "Dl" || name == "D1") {
+			flush(st)
+			list.push(st.blocks, "    " + std.text.replace(mdoc(st, given), "**", ""))
+		} else if (name in ["Ux", "Bx", "Fx", "Nx", "Ox", "Dx"]) {
+			var system = {"Ux": "UNIX", "Bx": "BSD", "Fx": "FreeBSD", "Nx": "NetBSD", "Ox": "OpenBSD", "Dx": "DragonFly"}
+			add(st, system[name] + std.text.join(given, " "))
+		} else if (name in CALLABLE) {
+			add(st, mdoc(st, [name] + given))
+		} else if (name == "de" || name == "ig") {
+			report(st, line)
+			while (i < len(lines) && lines[i] != "..") { i += 1 }
+			i += 1
+		} else if (!(name in ["", "ad", "na", "hy", "nh", "br", "PD", "DT", "ne", "in", "ta", "ft", "Dd", "Os", "IX", "AT", "UC", "fam", "nr", "ds", "Sm", "Xo", "Xc", "Ek", "Bk"])) {
+			report(st, line)
+		}
+	}
+	flush(st)
+	if (len(st.code) > 0) { fence(st) }
+	return {markdown: std.text.join(st.blocks, "\n\n") + "\n", unconverted: st.unconverted}
+}
+
+module.help({name: "manpage", kind: "group", summary: "Manual pages: our Markdown and the Unix man and mdoc forms, each from the other."})
+module.help({name: "manpage.toRoff", usage: "manpage.toRoff(markdown, {name, section, title, source, comment})",
+	summary: "A Markdown manual page as a man(7) page.",
+	details: "Arguments\n    markdown   the text of the page, as dksh's own manual pages are written\nSettings, written {name: value}; all optional\n    name      the program's name (default: the first word under the NAME heading)\n    section   the manual section, as text (default \"1\")\n    title     the page's title (default: the name)\n    source    shown at the foot of the page, such as \"tool 1.2\"\n    comment   a first line, written as a roff comment\nReturns\n    the roff text, as a string; write it to a file such as tool.1"})
+module.help({name: "manpage.fromRoff", usage: "manpage.fromRoff(roff)",
+	summary: "A man or mdoc page as Markdown, with the lines it could not convert.",
+	details: "Arguments\n    roff   the text of the page (unpack a .gz page first)\nReturns\n    a map {markdown, unconverted}\n    markdown      the page as text\n    unconverted   a list of {line, text}: the line number and the roff line; empty when all was converted"})

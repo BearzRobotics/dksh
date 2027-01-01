@@ -409,6 +409,34 @@ maps. An answer file can hold passwords: \fBwinfiles.unattend\fR replaces them w
 accounts have one (\fBhas_password\fR) either way. The product key is shown. A file
 of the wrong kind is refused with an error that names it
 (\fBwinfiles.task: FILE is not a scheduled task (the root element is ...)\fR).
+.SH "MANUAL PAGES: manpage"
+.PP
+Converts manual pages between dksh's Markdown and the traditional Unix forms.
+The drop\-in \fB65\-manpage.dksh\fR imports it for every shell.
+.PP
+.RS 4
+.nf
+manpage.toRoff(markdown, {name, section, title, source, comment})
+                          the roff text of a man(7) page
+manpage.fromRoff(roff)    {markdown, unconverted: [{line, text}]}
+.fi
+.RE
+.PP
+\fBtoRoff\fR reads headings, paragraphs, indented and fenced code, lists, tables,
+definition lists, \fBcode\fR, \fBbold\fR, \fIitalic\fR and links. \fBname\fR defaults to the
+first word under \fB# NAME\fR, \fBsection\fR to \fB"1"\fR and \fBtitle\fR to the name.
+.PP
+\fBfromRoff\fR reads the ordinary macros of man(7) and mdoc(7). roff is a
+programming language: what it cannot convert, such as a macro the page defines
+for itself, is listed in \fBunconverted\fR with its line number. Unpack a
+compressed page first.
+.PP
+.RS 4
+.nf
+var page = manpage.fromRoff(capture(zcat /usr/share/man/man1/ls.1.gz).out)
+for (u in page.unconverted) { print("line ${u.line}: ${u.text}\en") }
+.fi
+.RE
 .SH "BASH AND ZSH STARTUP FILES: migrate"
 .PP
 A migration aid for someone coming from bash or zsh: it reads one startup file

@@ -84,13 +84,18 @@ Say hello.
 
 Lets people type help and the name of a function you wrote, as for dksh's own. Call it once per name, in the module or your startup file.
 
-It takes one record; name and summary are needed:
+It takes one map (a set of named values); name and summary are needed, and every value is text.
+
+### Arguments
     name      greet or journal.read (at most one dot)
     summary   one line saying what it does
     usage     how to write the call (default: the name)
-    details   a longer explanation
-    example   a short script that shows it
+    details   a longer explanation (default: none)
+    example   a short script that shows it (default: none)
     kind      "function" (default), "command" or "group"
+
+### Returns
+    Nothing (null).
 
 journal.read is listed under the journal group; a name with no group is under Custom builtin. A command or group name cannot have a dot.
 
@@ -158,7 +163,10 @@ print("${opts.times} ${opts.args}\n")
 Print a line that reports success, such as for your own test script. The line is PASSED: message on standard output (where print writes), with the label in green. It does not check anything: use testing.eq or assert for that.
 
 ### Arguments
-    message   what worked
+    message   what worked; more values may follow
+
+### Returns
+    Nothing (null).
 
 
 The label is colored only when standard output is a terminal, NO_COLOR is empty and TERM is not dumb.
@@ -180,7 +188,10 @@ PASSED: parser works
 Print a line that reports a failure. The line is FAILED: message on standard output (where print writes), with the label in red. It only prints: the script goes on and no error is raised.
 
 ### Arguments
-    message   what did not work
+    message   what did not work; more values may follow
+
+### Returns
+    Nothing (null).
 
 
 The label is colored only when standard output is a terminal, NO_COLOR is empty and TERM is not dumb.
@@ -212,10 +223,13 @@ FAILED: adding: got 4
 - usage: testing.section(title)
 - summary: Print a bold heading `== title ==` on standard output.
 
-Print a heading so that the report lines of a test script are easier to read. title is the text; the line printed is == title == on standard output, in bold only when standard output is a terminal, NO_COLOR is empty and TERM is not dumb.
+Print a heading so that the report lines of a test script are easier to read. The line printed is == title == on standard output, in bold only when standard output is a terminal, NO_COLOR is empty and TERM is not dumb.
 
 ### Arguments
-    title   the heading text
+    title   the heading text; more values may follow, joined with spaces
+
+### Returns
+    Nothing (null).
 
 ### Example
 ```dksh
@@ -234,12 +248,13 @@ PASSED: reads a number
 
 The check to use in tests: it fails unless two values are equal (==), and shows both.
 
-    testing.eq(actual, expected, message)
-
 ### Arguments
     actual     what your code gave
     expected   what it should have given
     message    optional; replaces the name testing.eq in the error
+
+### Returns
+    Nothing (null) when they are equal. When they are not, it raises an error instead.
 
 For lists and records it also says where they first differ.
 More: man dksh-language.
@@ -279,7 +294,8 @@ The opposite of testing.eq: check that two values are NOT the same. Use it when 
     other     the value it must differ from
     message   optional; replaces the name testing.ne in the error
 
-Nothing happens when they differ. When they are equal an error is raised that shows the value.
+### Returns
+    Nothing (null) when they differ. When they are equal, it raises an error that shows the value.
 
 ### Example
 ```dksh
@@ -311,9 +327,12 @@ A plain string is checked as text, not as a pattern.
 
 ### Arguments
     fn        the function with the code to try
-    pattern   text the error message must contain, or a regex(...) value that matches it (optional)
+    pattern   text the error message must contain, or a regex(...) value that matches it (default null: any message will do)
 
-It gives back the error message. The check fails when fn returns normally. An exit inside fn is not caught: it ends the whole script.
+### Returns
+    The message of the error fn raised, as text. When the check fails, it raises its own error instead.
+
+The check fails when fn returns normally. An exit inside fn is not caught: it ends the whole script.
 
 ### Example
 ```dksh
@@ -352,9 +371,12 @@ Check that two numbers are nearly equal. Numbers with a fraction are stored with
     b     the second number
     eps   how far apart they may be (default 1e-9)
 
+### Returns
+    Nothing (null) when they are close enough. Otherwise it raises an error that shows the values.
+
 The difference is the plain distance between them (absolute), not a percentage.
 
-Nothing happens when they are close enough; otherwise an error shows the values. Both must be numbers, and eps must not be negative.
+Both must be numbers, and eps must not be negative.
 
 ### Example
 ```dksh
@@ -385,9 +407,12 @@ Check that text has a certain shape, such as a version number or a date.
     s         the text to check
     pattern   a regex, or a string used as one
 
+### Returns
+    Nothing (null) when the pattern is found in s. Otherwise it raises an error that shows both.
+
 pattern is a regex (a way to describe a shape of text: ^ "at the start", \d "a digit", + "one or more"), or a string taken as one. Use single quotes, which keep the backslashes.
 
-If the pattern is not found you get an error showing both. See help regex.
+See help regex.
 
 ### Example
 ```dksh
@@ -420,6 +445,9 @@ Leave a test out on purpose, for example with no network, instead of letting it 
 ### Arguments
     reason   text saying why the test is left out
 
+### Returns
+    It never returns: the test block ends at this call. Outside a test it raises an error.
+
 It only works inside a test block run with dksh --test (help test), which prints skip name (reason) and counts the test as skipped, not failed. Anywhere else it is an error.
 
 ### Example
@@ -445,10 +473,13 @@ skip download (no network)
 Runs a function with environment variables set (named settings programs read, such as HOME), then puts them back.
 
 ### Arguments
-    map   variable names and values; null removes one
+    map   a map of variable names to values: text sets the variable, null removes it for the time being
     fn    the function to run with them
 
-A string sets a variable and null removes it for the time being. They are restored even after an error. It returns what fn returns.
+### Returns
+    What fn returns (null when fn returns nothing).
+
+The variables are restored even after an error.
 More: man dksh-language.
 
 ### Example
@@ -485,7 +516,10 @@ The value is saved as snapshots/NAME.snap beside the script (text as it is, othe
     name    a plain file name for the snapshot
     value   the value to save and compare
 
-The first run writes the file, passes and prints a NOTE. Later runs compare: a difference is an error showing the changed lines. If the change is wanted, DKSH_UPDATE=1 replaces the snapshot.
+### Returns
+    Nothing (null) when the snapshot matches, is first written or is replaced. A difference raises an error.
+
+The first run writes the file, passes and prints a NOTE. Later runs compare: a difference is an error showing the changed lines. If the change is wanted, setting the environment variable DKSH_UPDATE (to anything but empty, such as 1) replaces the snapshot.
 
 More: man dksh-language.
 
@@ -506,13 +540,19 @@ NOTE: snapshot greeting written
 Time how long a piece of code takes, by running it several times.
 
 ### Arguments
-    fn   the function to time
+    fn   the function to time; it takes no arguments
 
-The second argument is an optional record:
-    runs     how many times to run it and measure (default 10, at least 1)
-    warmup   calls made first that are not counted (default 1)
+### Settings
+    runs     how many times to run it and measure, a whole number, at least 1 (default 10)
+    warmup   calls made first that are not counted, 0 or more (default 1)
 
-It gives back a record of times in seconds: min (fastest), median (the middle one), mean (the average), max (slowest), and runs.
+### Returns
+    A map (a set of named values); the times are floats in seconds for one call:
+    min       the fastest run
+    median    the middle one
+    mean      the average
+    max       the slowest
+    runs      how many runs were measured, a whole number
 
 ### Example
 ```dksh
@@ -533,30 +573,47 @@ print("${t.runs} ${t.min <= t.median && t.median <= t.max}\n")
 - usage: cli.parse(options, settings = {})
 - summary: Read the options typed after a script's name, such as --times 3.
 
-Words typed after a script's name are its arguments, as in dksh greet.dksh --times 3 Ann. One starting with a dash is an option. You list the options you accept; cli.parse gives back what was typed.
+Words typed after a script's name are its arguments, as in dksh greet.dksh --times 3 Ann. One starting with a dash is an option. You list the options you accept, and cli.parse reads what was typed.
 
 ### Arguments
     options    a map naming each option the script accepts
-    settings   optional map: about, name, args, commands
+    settings   optional: a map of the settings below
 
-The default decides an option's kind: false is a switch, 1 a whole number, 1.5 a decimal, "x" text. type: "list" may be typed again and again. Also: help, short (one or two characters, as -t or -if), required, choices, positional: true (a word with no --name), and named: true (a word typed name=value, like dd if=a of=b). dryRun is typed --dry-run.
+### Settings
+    about      a line of text shown under the usage line (default: none)
+    name       the program name in the usage (default: the script's file name)
+    args       a list of text read instead of what was typed, to try things out (default: the script's arguments)
+    commands   subcommands, such as {add: {help: "add a file", options: {...}}}; each may have help, about and options
+
+### Returns
+    A map (a set of named values), called opts here, with one value for each option you listed, under the name you gave it:
+    a switch is true or false; "count" a whole number; a number option a number; "datetime" a date and time; text options text; "list" a list of text.
+    An option not typed has its default. With no default: a switch is false, a count 0, a list [], and the others null.
+    opts.args holds the words that are not options, as text, in order. It is [] once you declare a positional option: the words go to that.
+    opts.debug is true when -d or --debug was typed, otherwise false.
+    opts.command, only with commands, is the name of the command typed; that command's options are in the map too.
+    It does not return after --help or a mistake in the arguments: the script ends.
+
+Each option is described by a map. Its default decides its kind: false is a switch, 1 a whole number, 1.5 a decimal, "x" text. type: may name it instead: "bool", "int", "float", "string", "list" (may be typed again and again), "datetime" or "count".
+
+An option's map may also hold help, short (one or two characters, as -t or -if), required, choices, positional: true (a word with no --name), and named: true (a word typed name=value, like dd if=a of=b). dryRun is typed --dry-run.
 
 Type "count" adds up a switch typed again and again (-vvv). env: "NAME" takes the value from that environment variable when it was not typed. --no-NAME turns a switch off.
 
-opts.args holds the words that are not options, as text, in the order typed. It is what the usage line shows as [args...]. Once you declare a positional option, the words go to it instead and opts.args is empty. After a bare --, every word is a plain word, even one that starts with a dash.
+The usage line shows the words that are not options as [args...].
+
+After a bare --, every word is a plain word, even one that starts with a dash.
 
 Two options come free, and you may not declare your own help, debug or args, nor use -h or -d:
 
     -h, --help    prints the usage and the list of your options (with their help text, defaults and choices; a switch, an empty text and an empty list show no default) on standard output, then ends the script with status 0. Your script never sees it.
     -d, --debug   only sets opts.debug to true (false otherwise). It turns nothing on by itself: test it in your script, as in if (opts.debug) { print("more detail\n") }. What debug output is, is up to you.
 
-A wrong argument (an unknown option, a missing value, a value not in choices) prints a message and a hint to try --help on standard error and ends the script with status 2. The second argument can give about (a line of text shown under the usage), name (the program name in the usage, default the script's file name), and args (a list read instead of what was typed, to try things out).
+A wrong argument (an unknown option, a missing value, a value not in choices, a missing required one) prints a message and a hint to try --help on standard error and ends the script with status 2: try cannot catch it.
 
-Subcommands such as tool add FILE: commands: {add: {help: "add a file", options: {...}}}. opts.command says which one was typed; --help lists them.
+With commands, for a script typed as tool add FILE, one of the commands must be typed; --help lists them.
 
 More: man dksh-language.
-
-An option with no default and no type is a text option, and it is null when it is not typed. A mistake in the arguments (a missing required option, an unknown one) ends the script with status 2: try cannot catch it. A switch whose default is true is turned off with --no-NAME.
 
 ### Example
 ```dksh

@@ -14,6 +14,7 @@ tree) installs everything a package needs. A package of dksh holds:
 | `share/doc/dksh/` | `/usr/share/doc/dksh/` | the guides, the grammar, the README and the changelog |
 | `share/dksh/`, `share/vim/` | `/usr/share/` | the examples, the modules (`share/dksh/lib`), the editor files |
 | `share/dksh/tools/mcp/` | `/usr/share/dksh/tools/mcp/` | the MCP server, which gives a language model a `dksh` tool (see its README) |
+| `share/dksh/lib/manpage.dksh` | `/usr/share/dksh/lib/` | Markdown and roff manual pages, each from the other, imported by the drop-in `etc/dksh/dkshrc.d/65-manpage.dksh` (all systems) |
 | `share/dksh/lib/winfiles.dksh` | `/usr/share/dksh/lib/` | plain Windows files (hosts, services, tasks, answer files), imported by the drop-in `etc/dksh/dkshrc.d/55-winfiles.dksh` (all systems) |
 | `share/dksh/lib/evtx.dksh` | `/usr/share/dksh/lib/` | the event log module, imported by the drop-in `etc/dksh/dkshrc.d/50-evtx.dksh` (all systems) |
 | `share/dksh/lib/registry.dksh` | `/usr/share/dksh/lib/` | the registry module, imported by the drop-in `etc/dksh/dkshrc.d/45-registry.dksh` (all systems) |
@@ -34,6 +35,7 @@ Each page is installed twice:
 | `dksh-language(7)` | `man7/dksh-language.7` | `man7/dksh-language.7.md` |
 | `dksh-scripting(7)` | `man7/dksh-scripting.7` | `man7/dksh-scripting.7.md` |
 | `dksh-terminal(7)` | `man7/dksh-terminal.7` | `man7/dksh-terminal.7.md` |
+| `dksh-reference(7)` | `man7/dksh-reference.7` | `man7/dksh-reference.7.md` |
 | `dksh-modules(7)` | `man7/dksh-modules.7` | `man7/dksh-modules.7.md` |
 | `dksh-config(5)` | `man5/dksh-config.5` | `man5/dksh-config.5.md` |
 | `dksh-descriptions(5)` | `man5/dksh-descriptions.5` | `man5/dksh-descriptions.5.md` |

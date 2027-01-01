@@ -76,6 +76,8 @@ for e in entries:
     for word in arguments(e.get("usage") or ""):
         if not listed(word, rows):
             bad(name, f"the argument `{word}` of the usage line is not listed: add a row `{word}   what it is`")
+    if e["kind"] in ("function", "method", "form", "stage") and "Returns" not in details.split("\n"):
+        bad(name, "no `Returns` section: say what comes back")
     for word in settings(e.get("usage") or ""):
         if not listed(word, rows):
             bad(name, f"the setting `{word}` of the usage line is not listed: add a row `{word}   what it does`")

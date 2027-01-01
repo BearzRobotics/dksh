@@ -81,6 +81,10 @@ Lists things that start with what has been typed. Use it in your own Tab complet
     kind   what to list, see below
     word   what has been typed so far (default "": everything); for file and dir it may include folders, such as "photos/ca"
 
+### Returns
+    A list of text: each thing of that kind that starts with word, ready to offer as a completion.
+    [] (an empty list) when nothing matches, and for "none".
+
 The kinds:
     file, dir          files and folders, or folders (ending in /)
     user, group, host  accounts, groups, computer names
@@ -89,7 +93,7 @@ The kinds:
     device, mountpoint, filesystem, unit, branch, iface
     none               nothing
 
-The result is a list of text. An unknown kind is an error.
+An unknown kind is an error.
 
 ### Example
 ```dksh
@@ -371,7 +375,7 @@ Left is bash, right is dksh.
   for f in *.txt            for (f in glob("*.txt")) { }
   f() { echo $1; }          fn f(a) { print(a) }
   ( cd /tmp; ls )           subshell { }
-  alias ll='ls -l'          fn ll(...args) { ls -l @args }
+  alias ll='ls -l'          fn ll(...rest) { ls -l @rest }
 There is no sh syntax, here-document, eval, alias or a{1,2}. Many more habits (shift, getopts, ${x%.txt}, until, pushd, "$HOME" in quotes, set -o pipefail) are in COMING FROM BASH in `man dksh`. A #! line still runs other scripts.
 
 At the prompt ls, df and others print a table: type command ls for their own text, or dksh config set tables off.

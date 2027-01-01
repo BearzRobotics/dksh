@@ -106,7 +106,10 @@ A buffer is a picture held in memory: a grid of dots (pixels). Draw on it with t
     width    pixels across, 1 to 4096
     height   pixels down, 1 to 4096 (16 million pixels at most in all)
 
-You get a number that names the buffer. Keep it, and free it with gfx.free when done.
+### Returns
+    A whole number (1 or more) that names the buffer; pass it to the other gfx functions. A number freed with gfx.free may be given out again.
+
+Keep the number, and free the buffer with gfx.free when done.
 
 Pixels start black. x counts right and y down from (0, 0), the top left. Colors are 0xRRGGBB or [r, g, b]. A size out of range stops the script.
 
@@ -136,7 +139,10 @@ When you are finished with a picture, gfx.free releases the memory it uses. This
 
     buffer   the number gfx.buffer gave you
 
-Nothing comes back. After this the number no longer names your picture: using it stops the script with "no such buffer" (a later gfx.buffer may give the same number to a new picture).
+### Returns
+    Nothing (null): it is run for its effect.
+
+After this the number no longer names your picture: using it stops the script with "no such buffer" (a later gfx.buffer may give the same number to a new picture).
 
 ### Example
 ```dksh
@@ -157,7 +163,10 @@ Tells you how big a picture is, so you can place things relative to its edges.
 
     buffer   the number gfx.buffer gave you
 
-What comes back is a map (a set of named values): read .width and .height from it.
+### Returns
+    A map (a set of named values):
+    width    pixels across
+    height   pixels down
 
 ### Example
 ```dksh
@@ -189,6 +198,9 @@ Paints every pixel the same color, to set a background or to start over before d
 
     buffer   the number gfx.buffer gave you
     color    what to fill with (default black): 0xRRGGBB or [r, g, b]
+
+### Returns
+    Nothing (null): it is run for its effect.
 
 It also forgets how far away things were drawn (the depths that gfx.render uses to hide what is behind), so the next 3D drawing starts fresh.
 
@@ -224,7 +236,10 @@ Colors a single dot.
     y        how far from the top edge, starting at 0
     color    0xRRGGBB or [r, g, b]
 
-A place outside the picture is ignored without an error, so you do not need to check the edges yourself. Nothing comes back.
+A place outside the picture is ignored without an error, so you do not need to check the edges yourself.
+
+### Returns
+    Nothing (null): it is run for its effect.
 
 ### Example
 ```dksh
@@ -255,7 +270,9 @@ Reads back the color of a dot, for example to see what a drawing did.
     buffer   the number gfx.buffer gave you
     x, y     the place, counted from 0 at the left and top
 
-What comes back is the color as one number: 0xRRGGBB (black is 0, white is 16777215). Outside the picture it gives null, which means "no value".
+### Returns
+    The color as one whole number, 0xRRGGBB (black is 0, white is 16777215). A pixel never drawn on gives 0.
+    null, which means "no value", when the place is outside the picture.
 
 ### Example
 ```dksh
@@ -289,7 +306,10 @@ Draws from one point to another.
     x1, y1   where it ends
     color    0xRRGGBB or [r, g, b]
 
-The ends may lie outside the picture: the part that is inside is drawn and the rest is cut off (clipped). Nothing comes back.
+The ends may lie outside the picture: the part that is inside is drawn and the rest is cut off (clipped).
+
+### Returns
+    Nothing (null): it is run for its effect.
 
 ### Example
 ```dksh
@@ -322,6 +342,9 @@ Draws a solid rectangle.
     height   how many pixels down
     color    0xRRGGBB or [r, g, b]
 
+### Returns
+    Nothing (null): it is run for its effect.
+
 Any part outside the picture is cut off. A width or height of 0 or less draws nothing.
 
 ### Example
@@ -353,11 +376,16 @@ print(gfx.text(b, {width: 8}))
 A mesh is a 3D shape built from triangles. You make it once and put it in a scene for gfx.render.
 
     kind       which shape, as text: "cube", "sphere", "cone", "cylinder", "torus" (a ring like a doughnut) or "plane" (a flat floor)
-    segments   optional, written {segments: 12}: how finely a round shape is cut, 3 to 256 (default 24). More is smoother and slower.
+
+### Settings
+    segments   how finely a round shape is cut, 3 to 256 (default 24). More is smoother and slower. A cube or a plane does not change.
 
 Every shape is about one unit across and sits centered on the origin, [0, 0, 0]. Move, turn and size it in the scene.
 
-What comes back is a number that names the mesh. Many objects in a scene may share one. Free it with gfx.freeMesh.
+### Returns
+    A whole number (1 or more) that names the mesh. Mesh numbers are counted apart from buffer numbers.
+
+Many objects in a scene may share one mesh. Free it with gfx.freeMesh.
 
 A kind that is not in the list stops the script with an error.
 
@@ -377,12 +405,15 @@ true
 - usage: gfx.loadObj(path)
 - summary: Load a 3D shape from a Wavefront OBJ file.
 
-Reads a 3D model from a Wavefront OBJ file, which many 3D programs can save, and returns a number naming the mesh, to draw with gfx.render.
+Reads a 3D model from a Wavefront OBJ file, which many 3D programs can save, to draw with gfx.render.
 
 ### Arguments
     path   the OBJ file to read
 
-Textures and materials are ignored. The shape keeps its size: use scale in the scene if it is too big or small. A file that cannot be read, or has no usable face, stops the script.
+### Returns
+    A whole number (1 or more) that names the mesh, as from gfx.mesh.
+
+Textures and materials are ignored. The shape keeps its size: use scale in the scene if it is too big or small. A file that cannot be read, that has no face, or that has a broken v or f line stops the script.
 More: man dksh-language.
 
 ### Example
@@ -417,7 +448,10 @@ Releases a 3D shape you no longer draw.
 
     mesh   the number gfx.mesh or gfx.loadObj gave you
 
-Nothing comes back. Using that number afterwards stops the script with "no such mesh" (until a new shape takes the number).
+### Returns
+    Nothing (null): it is run for its effect.
+
+Using that number afterwards stops the script with "no such mesh" (until a new shape takes the number).
 
 ### Example
 ```dksh
@@ -438,10 +472,31 @@ Draws 3D shapes as a flat picture in a buffer; gfx.show puts it on the terminal.
 
 ### Arguments
     buffer    where to draw, from gfx.buffer
-    scene     a list of objects:  mesh (required), at [x, y, z],
-              rotate (radians), scale, color 0xRRGGBB
-    camera    eye [x, y, z] (required), target, fov (degrees), up
-    options   mode "wire", "flat" or "gouraud" (default); light; cull; clear
+    scene     a list of objects, one map for each shape (its parts are listed below)
+    camera    a map saying where you look from (its parts are listed below)
+    options   a map, see Settings below (default none)
+
+    Each object of the scene:
+    mesh     the shape, from gfx.mesh or gfx.loadObj (required)
+    at       where it is, [x, y, z] (default [0, 0, 0])
+    rotate   how it is turned around x, y and z, [x, y, z] in radians (default [0, 0, 0])
+    scale    one number, or [x, y, z] (default 1)
+    color    0xRRGGBB or [r, g, b] (default light grey, [200, 200, 200])
+
+    The camera:
+    eye      where you look from, [x, y, z] (required)
+    target   the point you look at (default [0, 0, 0])
+    up       which way is up (default [0, 1, 0])
+    fov      how wide the view is, in degrees, above 1 and below 170 (default 60)
+
+### Settings
+    mode    "wire" (edges only), "flat" (one shade for each triangle) or "gouraud" (smooth shading, the default)
+    light   the direction the light comes from, [x, y, z] (default [0.4, 0.8, 0.6])
+    cull    true skips the triangles that face away from the camera (default true)
+    clear   a color to fill the buffer with before drawing (default: draw over what is there)
+
+### Returns
+    Nothing (null): the shapes are drawn into the buffer.
 
 x goes right, y up; a camera at [0, 0, 3] looks at the middle.
 
@@ -467,7 +522,10 @@ Two buffers with the same pixels give the same number. Use it to test a drawing:
 
     buffer   the number gfx.buffer gave you
 
-What comes back is one large whole number. A different number means at least one pixel differs. A new buffer and one cleared to black are counted as different, because a pixel never drawn on is also see-through.
+### Returns
+    A whole number, 0 or more, worked out from the pixel bytes only. Buffers of different shapes with the same bytes, such as 4 by 1 and 2 by 2, give the same number.
+
+A different number means at least one pixel differs. A new buffer and one cleared to black are counted as different, because a pixel never drawn on is also see-through.
 
 ### Example
 ```dksh
@@ -498,6 +556,9 @@ false
 Gives the picture as bytes, to send to the terminal with term.image or to keep in a file.
 
     buffer   the number gfx.buffer gave you
+
+### Returns
+    A string of bytes, 4 for each pixel (width times height times 4 in all).
 
 Four bytes per pixel: red, green, blue, alpha (how solid), row by row from the top (called RGBA). A 2 by 2 picture is 16 bytes. A pixel never drawn on has alpha 0 (see-through).
 
@@ -532,10 +593,13 @@ this terminal cannot show pictures
 Draws the picture with ordinary characters: a space for black, then . : - = + * # % and @ for the brightest. It works anywhere, including in a file or a pipe (output sent to another program).
 
     buffer   the number gfx.buffer gave you
-    width    optional, written {width: 40}: how many characters wide, 1 to 500 (default 72)
+
+### Settings
+    width    how many characters wide, 1 to 500 (default 72)
 
 A character is about twice as tall as it is wide, so fewer rows than columns are used and the picture keeps its shape.
-What comes back is a string with one line per row, each ending in a newline. Nothing is written until you print it.
+### Returns
+    A string with one line for each row, each ending in a newline (at least one row). Nothing is written until you print it.
 
 ### Example
 ```dksh
@@ -564,9 +628,14 @@ print(gfx.text(b, {width: 8}))
 Draws the picture in full color using a character that is half filled, so each character cell shows two pixels, one above the other.
 
     buffer   the number gfx.buffer gave you
-    width    optional, written {width: 40}: how many cells wide, 1 to 500 (default the buffer's width, at most 200)
 
-What comes back is a string. It contains escape sequences (special codes that tell a terminal which color to use), so it is meant for a terminal that shows true color, not for a file. Most scripts use gfx.show, which picks this for you when it fits.
+### Settings
+    width    how many cells wide, 1 to 500 (default the buffer's width, at most 200)
+
+### Returns
+    A string with one line for each row of cells, each ending in a newline. Nothing is written until you print it.
+
+The string contains escape sequences (special codes that tell a terminal which color to use), so it is meant for a terminal that shows true color, not for a file. Most scripts use gfx.show, which picks this for you when it fits.
 
 ### Example
 ```dksh
@@ -588,17 +657,22 @@ not a terminal, nothing colored to show
 - usage: gfx.show(buffer, {width})
 - summary: Put the picture on the terminal in the best way it can, and say which way.
 
-Shows a drawing in the best way the terminal can, and returns which it used:
-    "graphics"   real pixels (Kitty graphics)
-    "screen"     colored half blocks
-    "text"       characters (also in a pipe or file)
+Shows a drawing in the best way the terminal can.
 
     gfx.show(buffer, {width: 40})
 
 ### Arguments
     buffer   the drawing, from gfx.buffer
 
-The width (1 to 500 character cells) is optional.
+### Settings
+    width   how wide, 1 to 500 character cells. Default with real pixels: the picture's own size. With half blocks: the buffer's width, at most the terminal's. As text: 72, or the terminal's width if narrower (at least 20).
+
+### Returns
+    A string saying how the picture was shown:
+    "graphics"   real pixels (Kitty graphics)
+    "screen"     colored half blocks
+    "text"       characters (also in a pipe or file)
+
 More: man dksh-language.
 
 ### Example
@@ -620,9 +694,11 @@ text
 
 Use it for passwords and other secrets: the characters typed do not appear on the screen.
 
-    prompt   optional text written before the person types, such as "Password: " (default none). The prompt goes to standard error, the channel for messages, so it is not mixed into the script's output.
+    prompt   optional string written before the person types, such as "Password: " (default none). The prompt goes to standard error, the channel for messages, so it is not mixed into the script's output.
 
-What comes back is the text typed, without the Enter. When there is nothing to read (the input has ended) it gives null, which means "no value".
+### Returns
+    A string: the text typed, without the Enter. Just Enter gives "".
+    null, which means "no value", when there is nothing to read (the input has ended).
 
 ### Example
 ```dksh
@@ -661,7 +737,11 @@ Some codes:
     \$   # for the administrator (root), otherwise $
     \n   a new line
     \t   the time
-Nothing is printed until you print the result.
+`${...}`, `$name` and `$(command)` in the template are then worked out, as in a double-quoted string, so commands written there are run. Do not pass a template you did not write.
+
+### Returns
+    A string: the template with its codes replaced. Nothing is printed until you print it.
+    If a `${...}` or `$(...)` part fails, an error is written to standard error and the result has only the backslash codes replaced.
 
 The same backslash codes as PS1 work: see the PROMPT section of man dksh.
 
@@ -681,7 +761,12 @@ hello ann
 
 Check this before doing anything that needs a person at a keyboard, such as term.screen or a full-screen menu.
 
-It takes no arguments and gives true or false. It is true when the script reads its input from a terminal and writes its output to one (standard input and standard output), and the script is not running in the background.
+It takes no arguments.
+
+### Returns
+    true or false.
+
+It is true when the script reads its input from a terminal and writes its output to one (standard input and standard output), and the script is not running in the background.
 
 ### Example
 ```dksh
@@ -709,9 +794,14 @@ no terminal: carrying on
 - usage: term.size()
 - summary: How big the terminal window is.
 
-How big the terminal window is, to fit text to it. It returns a map:
-    columns, rows     characters across and lines
-    width, height     size in pixels, 0 when unknown
+How big the terminal window is, to fit text to it. It takes no arguments.
+
+### Returns
+    A map:
+    columns   characters across
+    rows      lines down
+    width     width in pixels, 0 when unknown
+    height    height in pixels, 0 when unknown
 
 Without a terminal it uses COLUMNS and LINES, or 80 by 24.
 More: man dksh-language.
@@ -745,15 +835,24 @@ print("${line}\n")
 
 Like print, but safe for text you did not write yourself: control characters that could change the terminal are shown as �. Only colors and styles pass through. No newline is added.
 
-    text    what to write
-    style   optional map: fg, bg (red, green, ... or 0 to 255),
-            bold, dim, underline, reverse
+### Arguments
+    text    what to write; any value, so term.write(5) writes 5
+    style   optional map, see Settings below (default none)
 
-Styles are only used on a terminal; NO_COLOR drops all of them, bold and the rest too.
+### Settings
+    fg          color of the text: black, red, green, yellow, blue, magenta, cyan, white, the same with bright- in front, or 0 to 255
+    bg          color behind the text, named the same way
+    bold        true for heavier letters
+    dim         true for fainter letters
+    underline   true to draw a line under
+    reverse     true to swap the text and background colors
+
+### Returns
+    Nothing (null): the text is written to standard output.
+
+Tabs are written as spaces. Styles are only used on a terminal; NO_COLOR or TERM=dumb drops all of them, bold and the rest too.
 
 More: man dksh-terminal.
-
-The text may be a number: term.write(5) writes 5.
 
 ### Example
 ```dksh
@@ -879,19 +978,22 @@ copy failed
 - usage: term.style(text, style)
 - summary: Wrap text in colors and styles.
 
-Gives you the text back with color codes around it. Print it, or put it inside a string.
+Adds color codes around a piece of text. Print the result, or put it inside a string.
 
 ### Arguments
     text    the words to color
     style   a map of the settings you want; leave out the rest
 
-Settings
+### Settings
     fg          color of the text
     bg          color behind the text
     bold        true for heavier letters
     dim         true for fainter letters
     underline   true to draw a line under
     reverse     true to swap the text and background colors
+
+### Returns
+    A string: the text with the color codes around it, or the plain text where no color is used (see below). Nothing is written.
 
 Colors
     black   red       green   yellow
@@ -928,7 +1030,10 @@ The cursor is the spot where the next text appears. Moving it lets you write ove
     column   how far from the left edge, starting at 0
     row      how far from the top, starting at 0
 
-So (0, 0) is the top left corner. Both must be whole numbers. It does nothing unless standard output is a terminal. Nothing comes back.
+### Returns
+    Nothing (null): it is run for its effect.
+
+So (0, 0) is the top left corner. Both must be whole numbers. It does nothing unless standard output is a terminal that can move the cursor.
 
 ### Example
 ```dksh
@@ -947,9 +1052,12 @@ top left
     key   the key to change, such as "ctrl-o" or "alt-j"
     as    the key whose work it does now, such as "ctrl-k", or "none" for no work
 
+### Returns
+    Nothing (null): it is run for its effect.
+
 A key is written ctrl-LETTER, alt-KEY (alt-enter, alt-f), up, down, left, right, home, end, delete, backspace, tab, shift-tab, ctrl-left or ctrl-right. The work of `as` is the one it has without any binding, so there is no table of actions to learn: the list of keys is under "Editing keys" in `man dksh`. Enter, Ctrl-C, Ctrl-D, Ctrl-Z and Ctrl-J cannot be changed.
 
-Put it in dkshrc.dksh to keep it; term.unbind undoes it, term.bindings lists them. The same can be written in config.toml, under [keys]: "ctrl-o" = "ctrl-k". Nothing comes back.
+Put it in dkshrc.dksh to keep it; term.unbind undoes it, term.bindings lists them. The same can be written in config.toml, under [keys]: "ctrl-o" = "ctrl-k".
 
 Letters after ctrl- may be either case. escape and the function keys (f5) cannot be bound.
 
@@ -969,7 +1077,8 @@ print(term.bindings(), "\n")
 
     key   a key as term.bind writes it
 
-True when the key had been bound, false when it had not.
+### Returns
+    true when the key had been bound (it is now back to its own work), false when it had not.
 
 ### Example
 ```dksh
@@ -985,7 +1094,11 @@ true false
 - usage: term.bindings()
 - summary: The keys of the line editor that have been changed.
 
-A map of each key to the key whose work it does, such as {ctrl-o: "ctrl-k"}. Empty when nothing was changed.
+It takes no arguments.
+
+### Returns
+    A map with one entry for each changed key: the name is the key, the value is the key whose work it does now (or "none"), such as {ctrl-o: "ctrl-k"}.
+    An empty map {} when nothing was changed.
 
 ### Example
 ```dksh
@@ -1000,7 +1113,10 @@ print(term.bindings(), "\n")
 - usage: term.clear()
 - summary: Empty the screen.
 
-Wipes what is on the terminal. It takes no arguments and gives nothing back. It does nothing unless standard output is a terminal, so a log file is not spoiled.
+Wipes what is on the terminal. It takes no arguments. It does nothing unless standard output is a terminal that can move the cursor, so a log file is not spoiled.
+
+### Returns
+    Nothing (null): it is run for its effect.
 
 ### Example
 ```dksh
@@ -1018,7 +1134,10 @@ fresh start
 
     visible   true shows the cursor, false hides it
 
-A full screen (term.screen) starts with the cursor hidden. Show it when the person is typing, for example. You can only hide it inside term.screen, so that it always comes back when the screen closes; outside, false does nothing. Nothing comes back.
+A full screen (term.screen) starts with the cursor hidden. Show it when the person is typing, for example. You can only hide it inside term.screen, so that it always comes back when the screen closes; outside, false does nothing.
+
+### Returns
+    Nothing (null): it is run for its effect.
 
 ### Example
 ```dksh
@@ -1034,12 +1153,15 @@ ready
 - usage: term.screen(fn)
 - summary: Run a function with the whole terminal, then put the terminal back.
 
-For programs that draw their own screen, such as a menu or game. fn (no arguments) runs on an empty second screen, with the cursor hidden and keys read one at a time, not shown. What fn returns comes back.
+For programs that draw their own screen, such as a menu or game. fn (no arguments) runs on an empty second screen, with the cursor hidden and keys read one at a time, not shown.
 
 ### Arguments
     fn   the function that draws; it takes no arguments
 
-It needs a terminal, else it stops the script, so check term.isTerminal().
+### Returns
+    Whatever fn returns (null if it returns nothing).
+
+It needs a terminal that can draw a screen, else it stops the script, so check that term.level() is not "text".
 
 The terminal is put back when fn returns or fails, on exit, Ctrl-C, SIGTERM or SIGHUP. After Ctrl-Z it is set up again, and term.readKey gives "resize". A forced kill (SIGKILL) cannot be caught: type reset to repair the terminal.
 
@@ -1069,12 +1191,18 @@ Reads one key without waiting for Enter.
     term.readKey(seconds, {ctrlC: true})
 
 ### Arguments
-    seconds    how long to wait (default for ever)
-    settings   optional map: {ctrlC: true} gives Ctrl-C as a key
+    seconds    how long to wait, 0 or more (default null: for ever)
+    settings   optional map, see Settings below
 
-Both are optional; without seconds it waits forever. It returns a character, or a name such as enter, escape, up or ctrl-a; also "resize", "eof", a map for a mouse report, or null (time ran out, or no terminal).
+### Settings
+    ctrlC   true gives Ctrl-C as the key "ctrl-c" (default false: Ctrl-C ends the script)
 
-Ctrl-C ends the script unless ctrlC is true; then it is the key "ctrl-c".
+### Returns
+    A string: the character typed, or a key name such as enter, escape, tab, backspace, up, pageup, f1, ctrl-a or alt-x.
+    "resize" when the screen must be drawn again (the window changed size), and "eof" when the input has ended.
+    After term.mouse, a map for a mouse report: {type: "mouse", action, button, x, y, mods} (see term.mouse).
+    null when the time runs out, or when input does not come from a terminal.
+
 More: man dksh-terminal.
 
 ### Example
@@ -1093,11 +1221,18 @@ no key
 
 For programs that pass keys on to another program, such as a terminal inside your own screen (see pty). Most scripts want term.readKey, which gives key names.
 
-    seconds    optional: how long to wait. Without it, wait for as long as it takes.
-    settings   optional map:
-                 ctrlC   true gives Ctrl-C as the byte 3 instead of ending the script
+### Arguments
+    seconds    how long to wait, 0 or more (default null: for as long as it takes)
+    settings   optional map, see Settings below
 
-What comes back is one string of bytes: a letter is its own bytes, an arrow key is its escape sequence (a short code starting with the Esc byte), and whatever arrived at the same moment (up to 4096 bytes) comes together. It gives null when the time runs out, when there is no terminal, and when the input has ended.
+### Settings
+    ctrlC   true gives Ctrl-C as the byte 3 instead of ending the script (default false)
+
+### Returns
+    A string of bytes, as the terminal sent them.
+    null when the time runs out, when input does not come from a terminal, and when the input has ended.
+
+In the string a letter is its own bytes, an arrow key is its escape sequence (a short code starting with the Esc byte), and whatever arrived at the same moment (up to 4096 bytes) comes together.
 
 ### Example
 ```dksh
@@ -1116,7 +1251,10 @@ true
 Nothing is removed, replaced or added: escape sequences (codes that move the cursor, change colors, clear the screen) take effect. Give it only text you trust or have filtered. term.write is the safe choice.
 
 ### Arguments
-    bytes   the string to send to the terminal, unchanged
+    bytes   the string to send to standard output, unchanged
+
+### Returns
+    Nothing (null): the bytes are written. If they cannot be written, the script stops with an error.
 
 It writes at once, so the order of your print and term calls is the order on the screen.
 
@@ -1148,7 +1286,10 @@ careful
 - usage: term.level()
 - summary: What the terminal can do: "graphics", "screen" or "text".
 
-Says what the terminal can do:
+Says what the terminal can do. It takes no arguments.
+
+### Returns
+    A string, one of:
     "graphics"   pictures and full screens
     "screen"     full screens (term.screen, ui functions)
     "text"       plain lines: no terminal, TERM=dumb, or DKSH_TERM_LEVEL=text
@@ -1177,11 +1318,14 @@ plain lines
 
 Use it when a terminal is drawn wrongly, to check that the right description is being used.
 
-It takes no arguments. What comes back is a map:
+It takes no arguments.
+
+### Returns
+    A map:
     name     the value of TERM, the terminal type
     source   the file the description was read from, or "built-in" when there is none for TERM and the usual codes are used
     colors   how many colors the description gives (0 when unknown)
-    caps     the codes dksh draws with, listed by their terminfo names (clear, cup, smcup, setaf, kcuu1, ...), as the description holds them, with the % parameters not yet filled in
+    caps     a map from terminfo name (clear, cup, smcup, setaf, kcuu1, ...) to the code dksh draws with, % parameters not yet filled in; empty when source is "built-in"
 
 ### Example
 ```dksh
@@ -1200,7 +1344,12 @@ no-such-terminal: built-in
 
 Check it before using term.image and friends: without picture support they stop the script.
 
-True means the terminal speaks Kitty graphics. Without a terminal it is false. Inside tmux it needs the setting
+It takes no arguments.
+
+### Returns
+    true when the terminal speaks Kitty graphics (a way to show pictures), false otherwise, and always false without a terminal.
+
+Inside tmux it needs the setting
     set -g allow-passthrough on
 GNU screen is not supported.
 
@@ -1235,14 +1384,21 @@ MyProgram
 
 Show a picture on a terminal that supports Kitty graphics. Test with term.hasGraphics() first; without support this stops the script.
 
-    data       the bytes of a PNG file, such as file.read("logo.png")
-    settings   optional map
+### Arguments
+    data       the bytes of a PNG file, such as file.read("logo.png"); raw pixels with format "rgb" or "rgba"; or a file path with medium "file"
+    settings   optional map, see Settings below
 
-Common settings:
-    columns, rows     size on screen in character cells
-    format            "rgb" or "rgba" for raw pixels, with width and height in pixels
-    show              false only sends it, to place later
-You get the picture's id, a number for term.placeImage and term.deleteImage. Pictures sent inside term.screen are removed when it ends.
+### Settings
+    columns, rows   size on screen in character cells (default: the picture's own size)
+    format          "png" (default), or "rgb" or "rgba" for raw pixels
+    width, height   size in pixels; required for "rgb" and "rgba"
+    show            false only sends the picture, to place later (default true)
+    medium          "direct" (default), "file", "tempFile" or "sharedMemory": how the data reaches the terminal
+
+### Returns
+    A whole number, the picture's id, for term.placeImage, term.deleteImage and the other picture functions.
+
+Pictures sent inside term.screen are removed when it ends.
 
 More settings (id, number, medium, crop, z and others): man dksh-terminal.
 
@@ -1264,17 +1420,23 @@ done
 
 Shows again a picture that was sent with term.image, without sending it again.
 
+### Arguments
     image      the id term.image gave, or {number: n}
-    settings   optional:
-        columns, rows   size in character cells
-        crop            {x, y, width, height} in pixels
-        z               layer; negative is behind the text
-        cellX, cellY    pixel offset into the first cell
-        keepCursor      true: leave the cursor where it was
-        placement       a number; using it again moves the picture
-        virtual         true: shown by term.placeholder instead
-        relative        put it next to another placement
-        check           as for term.image
+    settings   optional map, see Settings below
+
+### Settings
+    columns, rows   size in character cells, 1 or more (default: the picture's own size)
+    crop            the part to show, {x, y, width, height} in pixels (default: all of it)
+    z               layer; negative is behind the text (default 0)
+    cellX, cellY    pixel offset into the first cell (default 0)
+    keepCursor      true leaves the cursor where it was (default false)
+    placement       a number naming this showing; using it again moves it
+    virtual         true: shown by term.placeholder instead (default false)
+    relative        put it next to another showing: {image, placement, columns, rows}, where image and placement are required
+    check           wait for the terminal's answer and stop on a refusal (default true)
+
+### Returns
+    Nothing (null): the picture is shown.
 
 It needs a terminal with picture support (term.hasGraphics()). Ghostty ignores relative.
 More: man dksh-terminal.
@@ -1300,7 +1462,10 @@ Takes a picture off the screen and frees it in the terminal.
 
     image   the id term.image gave, or {number: n}
 
-Nothing comes back. It needs a terminal with picture support (term.hasGraphics()). To remove several, or only some showings, use term.deleteImages.
+### Returns
+    Nothing (null): it is run for its effect.
+
+It needs a terminal with picture support (term.hasGraphics()). To remove several, or only some showings, use term.deleteImages.
 
 ### Example
 ```dksh
@@ -1325,10 +1490,21 @@ With no argument, removes the pictures this shell sent. It is safe anywhere.
     what   a map naming which pictures (default the ones this shell sent)
 
 With a map naming ONE thing, it may also remove other programs' pictures:
-    {all: true}      everything on screen
-    {image: id}      one picture
-    {row: n}         a row
-Others: cursor, cell, column, z, idRange, frames. Add keep: true to keep the picture for term.placeImage.
+
+### Settings
+    all: true               everything on screen
+    image: id               one picture; add placement: n for one showing of it
+    cursor: true            what is at the cursor
+    cell: [column, row]     what covers that cell, counted from 0; add z: n for one layer only
+    column: n               what covers that column, counted from 0
+    row: n                  what covers that row, counted from 0
+    z: n                    what is on that layer
+    idRange: [first, last]  the pictures with ids in that range
+    frames: id              the animation frames of a picture; add frame: n (from 1) for one
+    keep: true              keep the picture data, so term.placeImage can show it again (default false)
+
+### Returns
+    Nothing (null): the pictures are removed.
 
 Naming one needs picture support. Ghostty may remove more than named for cursor, cell and idRange.
 More: man dksh-terminal.
@@ -1351,13 +1527,19 @@ Instead of drawing a picture at a spot, this writes special characters that the 
 
 First send the picture with virtual: true and the columns and rows it should fill, then call this with the same columns and rows.
 
-    id        the id term.image gave
-    settings  a map:
-        columns, rows   how many cells wide and tall (required)
-        placement       the placement number, if you gave one
-        x, y            where to draw, counted from 0 (give both or neither)
+### Arguments
+    id         the id term.image gave (a number, not {number: n})
+    settings   a map, see Settings below (required)
 
-With x and y the cells are drawn there, otherwise at the cursor, one line per row. Nothing comes back. It needs a terminal with picture support.
+### Settings
+    columns, rows   how many cells wide and tall, 1 to 297 (both required)
+    placement       the placement number, if you gave one
+    x, y            where to draw, counted from 0 (give both or neither)
+
+### Returns
+    Nothing (null): the cells are written to standard output.
+
+With x and y the cells are drawn there, otherwise at the cursor, one line per row. It needs a terminal with picture support.
 
 ### Example
 ```dksh
@@ -1378,12 +1560,23 @@ done
 
 The picture you sent with term.image is frame 1; this adds more. Start it with term.animate.
 
-    image      the id term.image gave
-    data       the new frame's picture data
-    settings   as for term.image, plus:
-        x, y, base, edit    where it goes, which frame it uses
-        gap                 milliseconds shown; negative skips it
-        replace, background, check
+### Arguments
+    image      the id term.image gave, or {number: n}
+    data       the new frame's picture data, as for term.image
+    settings   optional map, see Settings below
+
+### Settings
+    format, width, height, medium   describe the data, as for term.image (the settings about placing, such as columns and show, are not accepted)
+    x, y          where in the frame the data goes, in pixels (default 0, 0)
+    base          number of an earlier frame to start from
+    edit          number of a frame to change instead of adding one
+    replace       true overwrites pixels instead of blending (default false)
+    background    color of a new empty frame, as a number 0xRRGGBBAA
+    gap           milliseconds the frame is shown; negative skips it
+    check         wait for the terminal's answer and stop on a refusal (default true)
+
+### Returns
+    Nothing (null): the frame is added. Frames are numbered from 1 in the order added.
 
 Ghostty has no animation and ignores this without an error.
 
@@ -1408,13 +1601,20 @@ done
 
 Control a picture that has frames (see term.addFrame).
 
+### Arguments
     image      the id term.image gave, or {number: n}
-    settings   a map:
-        state     "run", "stop" or "loading" (run, awaiting more frames)
-        current   show this frame number
-        frame     with gap, sets that frame's time
-        gap       frame time in milliseconds
-        loops     1 is for ever; n means play n - 1 times
+    settings   a map, see Settings below (required)
+
+### Settings
+    state     "run", "stop" or "loading" (run, awaiting more frames)
+    current   show this frame number
+    frame     the frame whose time gap sets
+    gap       frame time in milliseconds
+    loops     1 is for ever; n means play n - 1 times
+    check     wait for the terminal's answer and stop on a refusal (default true)
+
+### Returns
+    Nothing (null): the terminal is told what to do.
 
 It needs picture support. The Ghostty terminal has no animation and ignores this without an error. For animation everywhere, use ui.animation.
 
@@ -1438,17 +1638,23 @@ done
 
 Lets you build a frame from pieces of earlier ones, without sending the data again.
 
+### Arguments
     image      the id term.image gave, or {number: n}
     from       the frame number to copy from (the first frame is 1)
     to         the frame number to copy onto
-    settings   optional map:
-        width, height     the size of the area to copy
-        sourceX, sourceY  where to copy from
-        x, y              where to put it
-        replace           true: no blending
-        check             as for term.image
+    settings   optional map, see Settings below
 
-Nothing comes back. It needs a terminal with picture support. Ghostty has no animation and ignores this without an error.
+### Settings
+    width, height      the size in pixels of the area to copy (default: the whole frame)
+    sourceX, sourceY   where to copy from (default 0, 0)
+    x, y               where to put it (default 0, 0)
+    replace            true: no blending (default false)
+    check              wait for the terminal's answer and stop on a refusal (default true)
+
+### Returns
+    Nothing (null): the frame is changed in the terminal.
+
+It needs a terminal with picture support. Ghostty has no animation and ignores this without an error.
 
 ### Example
 ```dksh
@@ -1471,14 +1677,17 @@ done
 Draws a rectangle of line characters, to group things. The inside is emptied.
 
 ### Arguments
-    settings   a map, see below
+    settings   a map, see Settings below ({} for all the defaults)
 
-    settings:
-        x, y            top left corner, counted from 0 (default 0, 0)
-        width, height   in cells (default: to the screen edges)
-        title           written in the top edge
-        fg, bg          a color name such as red or bright-blue, or 0-255
-        bold, dim, underline, reverse    true turns the style on
+### Settings
+    x, y            top left corner, counted from 0 (default 0, 0)
+    width, height   in cells (default: to the screen edges)
+    title           written in the top edge (default none)
+    fg, bg          a color name such as red or bright-blue, or 0 to 255
+    bold, dim, underline, reverse    true turns the style on
+
+### Returns
+    Nothing (null): the box is drawn.
 
 A box under 2 cells wide or high is not drawn. Without a screen only the title is written, as -- title --.
 
@@ -1498,14 +1707,17 @@ ui.box({width: 20, height: 3, title: "Files"})
 - summary: Draw one line of text.
 
     settings   a map:
-        text            what to write; if too long it is cut and ends with an ellipsis (...)
+        text            what to write (default ""); if too long it is cut and ends with an ellipsis (…)
         align           "left" (default), "center" or "right" within the width
         x, y            the top left corner, in character cells counted from 0 (default 0, 0)
-        width, height   the size in cells (default: width to the right edge, height 1)
+        width, height   the size in cells (default width: to the right edge); only one line is drawn, whatever the height
         fg, bg          text and background color: black, red, green, yellow, blue, magenta, cyan, white, the same with bright- in front, or 0 to 255
         bold, dim, underline, reverse    true turns the style on
 
-At the text level the text is written as a line. Nothing comes back.
+### Returns
+    Nothing (null): it is run for its effect.
+
+At the text level the text is written as a line.
 
 On a terminal, outside term.screen and ui.run, it draws at the x and y you give (the top left by default), over what is there, not at the cursor. Without a terminal it writes the text whole, never cut.
 
@@ -1535,13 +1747,31 @@ Shows long text that wraps and can scroll, in an area of the screen.
     ui.text({text: "...", width: 40, height: 4})
 
 ### Arguments
-    settings   a map, see below
+    settings   a map, see Settings below
 
-Other settings: scroll (first line), wrap, styled (keep colors), find (highlight matches), line, select, x, y, fg, bg, bold, dim, underline, reverse.
+### Settings
+    text            the text to show (default "")
+    x, y            top left corner of the area, in cells from 0 (default 0, 0)
+    width, height   size of the area in cells (default: to the screen edges)
+    scroll          the first wrapped line shown, counted from 0 (default 0)
+    line            show this line of your text (from 0) at the top; wins over scroll
+    wrap            false cuts long lines instead of wrapping them (default true)
+    styled          true keeps the colors in the text (default false)
+    find            highlight matches of this regular expression; capitals in it make case count
+    select          {x1, y1, x2, y2}, two screen cells such as mouse positions: the text between them is shown in reverse video
+    fg, bg, bold, dim, underline, reverse    style, as for ui.box
 
-select is {x1, y1, x2, y2}, two screen cells (such as the x and y of mouse events): the text between them is shown in reverse video and comes back as selection, as you wrote it (without the breaks that wrapping adds).
+### Returns
+    A map:
+    scroll      the first wrapped line shown; pass it back next time
+    lines       how many lines the text takes after wrapping
+    rows        how many rows the area has
+    line        which line of your text (from 0) is at the top
+    hits        a list of the wrapped lines (from 0) where a match of find starts
+    matches     how many matches of find there are
+    selection   only when select is given: the selected text, without the breaks that wrapping adds
 
-It returns a map: scroll (pass it back next time), lines, rows, line, hits, matches and, with select, selection. At the text level the whole text is written.
+At the text level the whole text is written.
 More: man dksh-terminal.
 
 ### Example
@@ -1563,13 +1793,23 @@ bread
 Draws a list with one item marked. Your program reads the keys and changes the selection; for a ready-made chooser use ui.menu.
 
 ### Arguments
-    settings   a map, see below
+    settings   a map, see Settings below
 
-    items, selected (0 is first), scroll, focused
-    x, y, width, height    place and size in cells
-    fg, bg, bold, dim, underline, reverse
+### Settings
+    items           the list of things to show (default [])
+    selected        position of the marked item, 0 is the first (default 0)
+    scroll          position of the first item shown (default 0)
+    focused         true marks in reverse video, false in bold (default true)
+    x, y            top left corner in cells (default 0, 0)
+    width, height   size in cells (default: to the screen edges)
+    fg, bg, bold, dim, underline, reverse    style of the other items
 
-It returns {selected, scroll}, scrolled so the selection shows; pass scroll to the next call.
+### Returns
+    A map:
+    selected   the marked position, brought back inside the list if it was past the end
+    scroll     the first item shown, moved so the marked one shows; pass it to the next call
+
+At the text level every item is written, the marked one after >.
 
 More: man dksh-terminal.
 
@@ -1592,11 +1832,14 @@ A status bar, often used to show which keys do what.
 
     text       what to write
     settings   optional map:
-        y               another row instead of the bottom one (counted from 0)
+        y               the row, counted from 0 (default: the bottom one)
         fg, bg          text and background color: black, red, green, yellow, blue, magenta, cyan, white, the same with bright- in front, or 0 to 255
         bold, dim, underline, reverse    true turns the style on
 
-The bar is shown in reverse video (colors swapped) unless you give a style. At the text level the text is written as a line. Nothing comes back.
+The bar is shown in reverse video (colors swapped) unless you give a style. At the text level the text is written as a line.
+
+### Returns
+    Nothing (null): it is run for its effect.
 
 ### Example
 ```dksh
@@ -1614,12 +1857,16 @@ q quit   r reload
 Draw a bar that fills up. Call it again and again as the work goes on.
 
     settings   a map:
-        value           0 is nothing done, 1 is finished
-        label           written before the bar
+        value           0 is nothing done, 1 is finished (default 0)
+        label           written before the bar (default none)
         x, y            top left corner in cells (default 0, 0)
-        width, height   size in cells
+        width           how wide, in cells (default: to the right edge)
+        height          accepted, but the bar is always one line
         fg, bg          text and background color
         bold, dim, underline, reverse    true turns it on
+### Returns
+    Nothing (null): it is run for its effect.
+
 Outside a full screen (without x or y) it is one line that updates in place. At the plain text level a line like job: 40% is written about every tenth of the way.
 
 More: man dksh-terminal.
@@ -1639,10 +1886,13 @@ copy: 50%
 
 After this, term.readKey also reports the mouse. Use it only inside term.screen or ui.run; elsewhere it is an error.
 
-    mode   true or "drag": presses, releases, drags
+    mode   true or "drag": presses, releases, drags, wheel
            "motion": every movement too
            false: stop
-It gives back false for a terminal that cannot report the mouse, so keep a way to use your program with the keyboard.
+
+### Returns
+    true when the terminal was asked (and always for false).
+    false, with nothing sent, when TERM is empty, dumb or linux. Other terminals that cannot report the mouse still give true, so keep a way to use your program with the keyboard.
 
 A report is a map {type: "mouse", action, button, x, y, mods}:
     action   press, release, drag, move, or wheel-up/down/left/right
@@ -1675,7 +1925,8 @@ Use it with a mouse report to find what was clicked.
     rect   an area {x, y, width, height} in cells; null is the whole screen
     x, y   the cell, such as the x and y of a mouse event
 
-What comes back is true or false.
+### Returns
+    true when the cell is inside the area, false when it is not.
 
 ### Example
 ```dksh
@@ -1702,11 +1953,15 @@ true false
 
 For turning a mouse click on a list into the item clicked.
 
-    rect     the area where the list is drawn
+    rect     the area where the list is drawn, {x, y, width, height}
     scroll   the first item shown (ui.list gives it back as scroll)
     x, y     the cell clicked
 
-What comes back is the item's position counted from 0, or null when the cell is outside the area. Check that the item exists: clicking below the last item still gives a number.
+### Returns
+    The item's position, counted from 0.
+    null when the cell is outside the area.
+
+Check that the item exists: clicking below the last item still gives a number.
 
 ### Example
 ```dksh
@@ -1736,7 +1991,10 @@ print("${ui.rowAt(area, 10, 4, 4)} ${ui.rowAt(area, 10, 4, 9)}\n")
     settings   optional map:
         interval   how many seconds may pass between clicks of one series (default 0.4)
 
-What comes back is a map holding a function feed. Give it every mouse event. For a press of the left button it answers 1, 2 (a double click), 3 and so on when the same cell is pressed again within the interval; for any other event it answers null.
+### Returns
+    A map with one entry, feed: a function. Give it every mouse event.
+    feed answers a number for a press of the left button: 1, then 2 (a double click), 3 and so on while the same cell is pressed again within the interval.
+    feed answers null for any other event.
 
 ### Example
 ```dksh
@@ -1763,7 +2021,11 @@ not a click
 - usage: ui.drag()
 - summary: Follow the mouse while the left button is held down.
 
-It takes no arguments. What comes back is a map holding a function feed. Give it every mouse event. It answers null for anything that is not part of a drag, and otherwise a map:
+It takes no arguments.
+
+### Returns
+    A map with one entry, feed: a function. Give it every mouse event.
+    feed answers null for anything that is not part of a drag with the left button, and otherwise a map:
     state          "start" (button pressed), "move" (each drag report) or "end" (released)
     x, y           where the pointer is now
     fromX, fromY   where the button went down
@@ -1797,8 +2059,20 @@ Keeps track of which frame of an animation to show now.
     ui.animation(frames, {fps: 8, loop: true})
 
 ### Arguments
-    frames     a list of sprite names or text
-    settings   optional map: fps (default 8), loop (default true)
+    frames     a list with at least one frame, such as sprite names or text
+    settings   optional map, see Settings below
+
+### Settings
+    fps    frames a second, above 0 (default 8)
+    loop   false stops at the last frame (default true)
+
+### Returns
+    A map describing the animation, to pass to ui.advance and ui.frameOf:
+    frames   your list
+    fps      frames a second, as a decimal number
+    loop     whether it starts over
+    time     seconds passed, 0.0 at first
+    done     true once one that does not loop has reached its end; false at first
 
 Move time on with ui.advance and read the frame with ui.frameOf; ui.run does this for its animations list.
 More: man dksh-terminal.
@@ -1823,7 +2097,10 @@ print("${ui.frameOf(spin)}\n")
     animation   from ui.animation
     seconds     how much time went by, such as 0.1
 
-The animation is changed and also given back. A looping one starts over after the last frame; one with loop: false stops at its last frame and has done set to true. ui.run does this for you.
+### Returns
+    The same animation map, with time (and done) changed in place.
+
+A looping one starts over after the last frame; one with loop: false stops at its last frame and has done set to true. ui.run does this for you.
 
 ### Example
 ```dksh
@@ -1852,7 +2129,10 @@ a
 
     animation   from ui.animation
 
-What comes back is one item of the frames list: the one that should show at this moment. Draw it with ui.put or ui.putSprite (see ui.animation).
+### Returns
+    One item of the frames list: the one that should show at this moment.
+
+Draw it with ui.put or ui.putSprite (see ui.animation).
 
 ### Example
 ```dksh
@@ -1874,8 +2154,13 @@ tock
 A turning sign next to a message, for work of unknown length. Call it inside the working loop.
 
     text       the message, such as "Loading"
-    settings   {done: true} ends with a check mark;
-               {done: "3 files"} ends with that message
+    settings   optional map, see Settings below
+
+### Settings
+    done   true ends with a check mark; a message such as "3 files" ends with that message (default: keep going)
+
+### Returns
+    Nothing (null): the line is written.
 
 Without a screen it just writes text..., then text: done. In a full screen use ui.animation.
 
@@ -1910,11 +2195,13 @@ Let the person choose one item from a list.
     items      a list of choices, such as ["start", "stop"]
     settings   optional map:
         title      written above the choices
-        selected   which choice to start on (0 is the first)
+        selected   which choice to start on (0 is the first, the default)
 
-You get the position of the choice, counted from 0, or null (no value) when the person cancels with Escape or q. An empty list gives null.
+### Returns
+    The position of the chosen item in the list, counted from 0.
+    null (no value) when the person cancels with Escape or q, when the list is empty, or when there is no input to read.
 
-On a screen: arrows (or j, k), Enter, or the mouse. In plain text it writes a numbered list: answer with a number or the start of a name, or press Enter for the default. With no input to read it gives null and says so.
+On a screen: arrows (or j, k), Enter, or the mouse. In plain text it writes a numbered list: answer with a number or the start of a name, or press Enter for the default. With no input to read it says so.
 
 ### Example
 ```dksh
@@ -1937,8 +2224,11 @@ choice: nothing
 ### Arguments
     question   the yes-or-no question to ask
 
-It gives back true for yes, false for no. No is selected to start with and Escape means no, so nothing happens by accident. The keys y and n answer at once, and buttons can be clicked.
-Without a screen it asks question [y/N] and reads a line; just Enter means no. With no input, the answer is no.
+### Returns
+    true for yes, false for no (also when there is no input to answer with).
+
+No is selected to start with and Escape means no, so nothing happens by accident. The keys y and n answer at once, and buttons can be clicked.
+Without a screen it asks question [y/N] and reads a line; just Enter means no.
 
 ### Example
 ```dksh
@@ -1975,11 +2265,18 @@ Asks the person to type a line.
 
 ### Arguments
     prompt     the question shown
-    settings   optional map: value, secret, ctrlC
+    settings   optional map, see Settings below
 
-value is text to start with; secret shows dots (for passwords); ctrlC makes Ctrl-C cancel instead of ending the script.
+### Settings
+    value    text to start with (default "")
+    secret   true shows dots instead of what is typed, for passwords (default false)
+    ctrlC    true makes Ctrl-C cancel instead of ending the script (default false; full screen only)
 
-It returns the text, or null when cancelled (Escape or Ctrl-G) or when there is no input. At the text level, Enter alone keeps value, except when secret.
+### Returns
+    A string: the text typed ("" if nothing was).
+    null when cancelled (Escape, Ctrl-G, or Ctrl-C with ctrlC) or when there is no input.
+
+At the text level, Enter alone keeps value, except when secret.
 More: man dksh-terminal.
 
 ### Example
@@ -2003,11 +2300,14 @@ done
 
     text       what to show
     settings   optional map:
-        title   written above the text
+        title   written above the text (default none)
 
-The person scrolls with the arrow keys, PgUp, PgDn, Home, End or the mouse wheel, and leaves with q or Escape. Nothing comes back.
+The person scrolls with the arrow keys, PgUp, PgDn, Home, End or the mouse wheel, and leaves with q or Escape.
 
-At the text level the text is simply written. If it is longer than the terminal is tall, and the program less is installed, it goes through less -R, a viewer that shows one screenful at a time.
+### Returns
+    Nothing (null): it is run for its effect.
+
+At the text level the text is simply written. If it is longer than the terminal is tall, input and output are a terminal, and the program less is installed, it goes through less -R, a viewer that shows one screenful at a time.
 
 ### Example
 ```dksh
@@ -2035,12 +2335,15 @@ call Ann
 - usage: ui.drawBox(settings)
 - summary: The screen half of ui.box; draws nothing without a screen.
 
-This is the part of ui.box that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.box). Nothing comes back.
+This is the part of ui.box that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.box).
 
 ### Arguments
     settings   the same map ui.box takes
 
-At the text level (no screen) it writes nothing at all. Most scripts should use ui.box, which also prints plain lines when there is no screen.
+### Returns
+    Nothing (null): it only draws.
+
+It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.box, which also prints plain lines when there is no screen.
 
 ### Example
 ```dksh
@@ -2056,12 +2359,15 @@ no screen, so no box
 - usage: ui.drawLabel(settings)
 - summary: The screen half of ui.label; draws nothing without a screen.
 
-This is the part of ui.label that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.label). Nothing comes back.
+This is the part of ui.label that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.label).
 
 ### Arguments
     settings   the same map ui.label takes
 
-At the text level (no screen) it writes nothing at all. Most scripts should use ui.label, which also prints plain lines when there is no screen.
+### Returns
+    Nothing (null): it only draws.
+
+It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.label, which also prints plain lines when there is no screen.
 
 ### Example
 ```dksh
@@ -2077,12 +2383,22 @@ nothing was drawn
 - usage: ui.drawText(settings)
 - summary: The screen half of ui.text; draws nothing without a screen.
 
-This is the part of ui.text that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.text). It returns the same map as ui.text.
+This is the part of ui.text that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.text).
 
 ### Arguments
     settings   the same map ui.text takes
 
-At the text level (no screen) it writes nothing at all. Most scripts should use ui.text, which also prints plain lines when there is no screen.
+### Returns
+    The same map as ui.text, also when nothing is drawn:
+    scroll      the first wrapped line shown
+    lines       how many lines the text takes after wrapping
+    rows        how many rows the area has
+    line        which line of your text (from 0) is at the top
+    hits        a list of the wrapped lines (from 0) where a match of find starts
+    matches     how many matches of find there are
+    selection   only when select is given: the selected text
+
+It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.text, which also prints plain lines when there is no screen.
 
 ### Example
 ```dksh
@@ -2098,12 +2414,17 @@ print("${shown.lines}\n")
 - usage: ui.drawList(settings)
 - summary: The screen half of ui.list; draws nothing without a screen.
 
-This is the part of ui.list that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.list). It returns the same map as ui.list.
+This is the part of ui.list that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.list).
 
 ### Arguments
     settings   the same map ui.list takes
 
-At the text level (no screen) it writes nothing at all. Most scripts should use ui.list, which also prints plain lines when there is no screen.
+### Returns
+    A map, also when nothing is drawn:
+    selected   the marked position, brought back inside the list if it was past the end
+    scroll     the first item shown, moved so the marked one shows
+
+It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.list, which also prints plain lines when there is no screen.
 
 ### Example
 ```dksh
@@ -2119,13 +2440,16 @@ print("${shown.selected} ${shown.scroll}\n")
 - usage: ui.drawStatus(text, settings = {})
 - summary: The screen half of ui.status; draws nothing without a screen.
 
-This is the part of ui.status that draws on the screen. The ui functions are built from it, and it takes the same text and settings (see help ui.status). Nothing comes back.
+This is the part of ui.status that draws on the screen. The ui functions are built from it, and it takes the same text and settings (see help ui.status).
 
 ### Arguments
     text       the same text ui.status takes
     settings   optional map, as for ui.status
 
-At the text level (no screen) it writes nothing at all. Most scripts should use ui.status, which also prints plain lines when there is no screen.
+### Returns
+    Nothing (null): it only draws.
+
+It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.status, which also prints plain lines when there is no screen.
 
 ### Example
 ```dksh
@@ -2141,12 +2465,15 @@ nothing was drawn
 - usage: ui.drawProgress(settings)
 - summary: The screen half of ui.progress; draws nothing without a screen.
 
-This is the part of ui.progress that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.progress). Nothing comes back.
+This is the part of ui.progress that draws on the screen. The ui functions are built from it, and it takes the same settings map (see help ui.progress).
 
 ### Arguments
     settings   the same map ui.progress takes
 
-At the text level (no screen) it writes nothing at all. Most scripts should use ui.progress, which also prints plain lines when there is no screen.
+### Returns
+    Nothing (null): it only draws.
+
+It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.progress, which also prints plain lines when there is no screen.
 
 ### Example
 ```dksh
@@ -2167,7 +2494,8 @@ Cleans text so it can be written to any terminal. Use it on text you did not wri
     text       the text to clean
     newlines   false also replaces line breaks, so the result is one line (default true)
 
-What comes back is the cleaned text: color codes are removed, and other control characters (which could move the cursor or clear the screen) become a � mark.
+### Returns
+    A string: the cleaned text. Color codes are removed, tabs become spaces, and other control characters (which could move the cursor or clear the screen) become a � mark.
 
 ### Example
 ```dksh
@@ -2194,7 +2522,10 @@ first�second
     text    what to split
     width   the most columns (character positions) a line may take
 
-What comes back is a list of lines. Lines break at spaces where possible; a word longer than the width is cut. Wide characters, such as most Chinese characters, count as two columns.
+### Returns
+    A list of strings, one for each line. Empty text gives [""].
+
+Lines break at spaces where possible; a word longer than the width is cut. Wide characters, such as most Chinese characters, count as two columns.
 
 Wrap plain text: colour codes are not understood, and one can be split across lines. A width below 1 is treated as 1.
 
@@ -2219,7 +2550,11 @@ for (line in ui.wrap("The backup finished and all files were copied.", 20)) {
 - usage: ui.textLevel()
 - summary: Is there no screen to draw on?
 
-It takes no arguments and gives true when you are at the text level: there is no terminal, or it cannot move the cursor. Then you should write plain lines.
+It takes no arguments.
+
+### Returns
+    true when you are at the text level: there is no terminal, or it cannot move the cursor. Then you should write plain lines.
+    false when there is a screen to draw on.
 
 Unlike term.level(), it never asks the terminal whether it shows pictures, so it is quick and writes nothing.
 
@@ -2248,7 +2583,10 @@ if (ui.textLevel()) {
 - usage: ui.active()
 - summary: Is a full screen open right now?
 
-It takes no arguments. It gives true inside term.screen and ui.run, where drawing functions put things at fixed places, and false outside.
+It takes no arguments.
+
+### Returns
+    true inside term.screen and ui.run, where drawing functions put things at fixed places; false outside.
 
 ### Example
 ```dksh
@@ -2265,13 +2603,16 @@ false
 
 A program that changes how it looks depending on the terminal reads this. A program that only draws can use ui.canvas, which already adapts.
 
-It takes no arguments. What comes back is a map:
+It takes no arguments.
+
+### Returns
+    A map:
     level      "graphics", "screen" or "text"
     colors     "none", "16", "256" or "truecolor"; none for NO_COLOR, TERM=dumb and the text level
     unicode    "unicode" or "ascii", from your language settings (the locale)
     pictures   true when the terminal shows pictures
     mouse      true when the terminal reports the mouse when asked (not for TERM=dumb or linux, and the terminal's description must have a mouse key); always false at the text level
-    size       as term.size() gives
+    size       a map {columns, rows, width, height}, as term.size() gives
 
 ### Example
 ```dksh
@@ -2300,7 +2641,10 @@ Programs often accept a --level option so a person can ask for simpler output (f
 
     option   optional: "graphics", "screen" or "text". Empty (or null) means whatever the terminal can do.
 
-What comes back is the level to use: never higher than the terminal can do. An unknown name stops the script with an error.
+### Returns
+    A string, "graphics", "screen" or "text": the level to use, never higher than the terminal can do.
+
+An unknown name stops the script with an error.
 
 ### Example
 ```dksh
@@ -2329,13 +2673,23 @@ text
 
 A canvas is a grid of character cells made of layers, for games and dashboards.
 
-    settings   width, height (default the screen), level
+### Arguments
+    settings   optional map, see Settings below
 
-It returns a map with id, width, height and level. Make a layer with ui.layer, draw with ui.put, ui.fill or ui.frame, then ui.flush. Without a screen, ui.lines gives the drawing as text.
+### Settings
+    width, height   size in cells, held between 1 and 1000 (default: the screen's size)
+    level           "graphics", "screen" or "text", to draw at a lower level than the terminal can (default: what it can)
+
+### Returns
+    A map, the canvas, to pass to the other canvas functions:
+    id       its number
+    level    "graphics", "screen" or "text"
+    width    cells across
+    height   cells down
+
+Make a layer with ui.layer, draw with ui.put, ui.fill or ui.frame, then ui.flush. Without a screen, ui.lines gives the drawing as text.
 
 More: man dksh-terminal.
-
-width and height are held between 1 and 1000. A width of 0 gives 1.
 
 ### Example
 ```dksh
@@ -2362,6 +2716,11 @@ A layer is one sheet of a canvas. Where nothing is drawn on it, what is undernea
         width, height   size (default: the canvas)
         z               higher is on top; without it, later layers are on top
 
+### Returns
+    Nothing (null): it is run for its effect.
+
+For an existing layer only the settings given change; a new width or height erases what was on it.
+
 ### Example
 ```dksh
 var canvas = ui.canvas({width: 8, height: 2})
@@ -2381,7 +2740,10 @@ print("${ui.lines(canvas)}\n")
     canvas   from ui.canvas
     name     the layer's name
 
-The layer and everything on it are gone. A name that does not exist stops the script with an error. To keep the layer but empty it, use ui.clearLayer. Nothing comes back.
+The layer and everything on it are gone. A name that does not exist stops the script with an error. To keep the layer but empty it, use ui.clearLayer.
+
+### Returns
+    Nothing (null): it is run for its effect.
 
 ### Example
 ```dksh
@@ -2403,7 +2765,10 @@ print("${ui.lines(canvas)}\n")
     canvas   from ui.canvas
     name     the layer's name
 
-The layer stays, with its place and size, but is empty. Use it before drawing the next frame of something that moves. A name that does not exist stops the script with an error. Nothing comes back.
+The layer stays, with its place and size, but is empty. Use it before drawing the next frame of something that moves. A name that does not exist stops the script with an error.
+
+### Returns
+    Nothing (null): it is run for its effect.
 
 ### Example
 ```dksh
@@ -2431,7 +2796,10 @@ print("${ui.lines(canvas)}\n")
         fg, bg   colors: 0 to 255, or names such as red and bright-blue; lowered to what the terminal has
         bold, dim, underline, reverse   true turns the style on
 
-Text outside the layer is not drawn. Control characters show as a � mark. Nothing comes back, and nothing appears on the screen until ui.flush.
+### Returns
+    Nothing (null): it is run for its effect.
+
+Text outside the layer is not drawn. Control characters show as a � mark. Nothing appears on the screen until ui.flush.
 
 ### Example
 ```dksh
@@ -2458,9 +2826,11 @@ Covers an area of a canvas layer by repeating some text.
     layer    the name of the layer
     text     the text to repeat; "" is see-through
     style    optional map, as for ui.put
-    rect     optional {x, y, width, height} (default the whole layer)
+    rect     optional {x, y, width, height}; what is left out reaches from 0, or to the layer's far edge
 
-Empty text ("") makes the area see-through. style (as for ui.put) and rect {x, y, width, height} are optional; rect defaults to the whole layer.
+### Returns
+    Nothing (null): the layer is changed.
+
 More: man dksh-terminal.
 
 ### Example
@@ -2495,13 +2865,18 @@ A named little picture, such as a game character. Draw it with ui.putSprite.
 ### Arguments
     canvas     the canvas, from ui.canvas
     name       a name for the sprite
-    settings   a map, see below
+    settings   a map, see Settings below
 
-    The settings:
-        glyph           the text shown without pictures
-        columns, rows   size in cells (default 1 by 1)
-        fg, bg, bold    style of the glyph (also dim and more)
-        pixels, width, height, format    a real picture, if wanted
+### Settings
+    glyph           the text shown without pictures, one line for each row (default a blank)
+    columns, rows   size in cells (default 1 by 1)
+    fg, bg, bold, dim, underline, reverse    style of the glyph, as for ui.put
+    pixels          the bytes of a real picture, shown at the graphics level
+    width, height   size of that picture in pixels (needed for raw pixels)
+    format          "rgba" (default), "rgb" or "png"
+
+### Returns
+    Nothing (null): the sprite is stored under its name, replacing one of the same name.
 
 More: man dksh-terminal.
 
@@ -2529,7 +2904,10 @@ print("${ui.lines(canvas)}\n")
 
 With pictures (graphics level) a fraction places the sprite that far into the cell, when the terminal says how big its cells are. Otherwise it is drawn in the nearest whole cell.
 
-A picture is not shown where a higher layer has drawn over its cells. A sprite name that was never made stops the script with an error. Nothing comes back.
+A picture is not shown where a higher layer has drawn over its cells. A sprite name that was never made stops the script with an error.
+
+### Returns
+    Nothing (null): it is run for its effect.
 
 ### Example
 ```dksh
@@ -2552,7 +2930,10 @@ Nothing you draw appears until you call this. It stacks the layers and writes on
 
     canvas   from ui.canvas
 
-What comes back is how many bytes were written. At the text level it is 0, since nothing is written there (use ui.lines). ui.run calls this for you after each draw.
+### Returns
+    A whole number: how many bytes of output the changes took. 0 when nothing changed, and always 0 at the text level, where nothing is written (use ui.lines).
+
+ui.run calls this for you after each draw.
 
 ### Example
 ```dksh
@@ -2574,7 +2955,8 @@ Use it when something else has written on the screen and ui.flush, which only wr
 
     canvas   from ui.canvas
 
-Nothing comes back.
+### Returns
+    Nothing (null): it is run for its effect.
 
 ### Example
 ```dksh
@@ -2594,7 +2976,10 @@ done
 
     canvas   from ui.canvas
 
-What comes back is true when the size changed, false when it already matched. ui.run does this when the window changes size. The layers are not resized: a program that wants them to follow does that itself, in its resize function.
+### Returns
+    true when the canvas size changed, false when it already matched.
+
+ui.run does this when the window changes size. The layers are not resized: a program that wants them to follow does that itself, in its resize function.
 
 ### Example
 ```dksh
@@ -2614,7 +2999,9 @@ false
 
     canvas   from ui.canvas
 
-What comes back is a list with one string per row, the layers stacked as they would be on screen. Spaces at the end of a row are left out. This is what the text level shows of a drawing, and it is handy for testing.
+### Returns
+    A list with one string for each row of the canvas, the layers stacked as on screen. Spaces at the end of a row are left out, so an empty row is "".
+ This is what the text level shows of a drawing, and it is handy for testing.
 
 ### Example
 ```dksh
@@ -2639,7 +3026,8 @@ Useful to check that your program is not redrawing more than it needs.
 
     canvas   from ui.canvas
 
-What comes back is a map:
+### Returns
+    A map:
     flushes     how many times ui.flush was called
     bytes       all bytes written together
     lastBytes   bytes written by the last flush
@@ -2670,9 +3058,12 @@ Like ui.box, but on a canvas layer.
     title    optional text set into the top edge
     style    optional map of colors and styles, as for ui.put
 
-The inside is left as it is. A box narrower or shorter than 2 cells is not drawn. Nothing comes back.
+### Returns
+    Nothing (null): it is run for its effect.
 
-A rect needs all four of x, y, width and height; with fewer the error is "cannot compare null and int".
+The inside is left as it is. A box narrower or shorter than 2 cells is not drawn. The title is shown only on a box at least 6 cells wide, and cut to fit.
+
+A rect with any of x, y, width or height missing stops the script with an error.
 
 ### Example
 ```dksh
@@ -2700,10 +3091,12 @@ Cut a rect, an area of the screen written {x, y, width, height} in cells, into s
     direction   "rows" (top to bottom) or "columns" (side by side)
     sizes       one entry per part:
                   whole number   that many cells
-                  fraction       such as 0.25, a quarter
+                  decimal        such as 0.25, a quarter of the area (rounded down)
                   "fill"         a share of what is left
 
-You get a list of rects, one per size, to give to drawing functions.
+### Returns
+    A list of rects, one for each size and in the same order, each a map {x, y, width, height}.
+    A part that no longer fits is cut short, down to 0 cells.
 
 ### Example
 ```dksh
@@ -2726,7 +3119,8 @@ Use it to place a box or message in the middle of the screen.
     width    how wide the new area should be, in cells
     height   how tall
 
-What comes back is a rect. It is made smaller if it would not fit.
+### Returns
+    A rect, a map {x, y, width, height}, made smaller if it would not fit.
 
 ### Example
 ```dksh
@@ -2754,7 +3148,8 @@ ui.box({x: spot.x, y: spot.y, width: spot.width, height: spot.height, title: "He
     rect     the area, {x, y, width, height}; null is the whole screen
     around   how much room to leave: one number for all sides, or a list [top, right, bottom, left]
 
-What comes back is the smaller rect inside.
+### Returns
+    The smaller rect inside, a map {x, y, width, height}. Its width and height do not go below 0.
 
 ### Example
 ```dksh
@@ -2792,7 +3187,13 @@ The easiest way to write a game or dashboard. It opens the screen, calls your fu
         hover        true: mouse also hears plain movement
         animations   ui.animation(...) values, moved each tick
         text()       the program when there is no screen
-It gives back the quit value, or null. A misspelled part is an error.
+
+### Returns
+    The value from {quit: value} when key or mouse ended the program that way.
+    null when it ended with "quit" or because the input ended.
+    Without a screen: what text() returns, or null when there is no text().
+
+A misspelled part is an error.
 More: man dksh-terminal.
 
 ### Example

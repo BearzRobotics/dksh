@@ -14,7 +14,11 @@ Common answers:
 ### Arguments
     v   the value to ask about
 
-An object of a class or struct gives its name, and an enum value the enum's name. To ask where a command comes from, use `which`.
+### Returns
+    The type's name, as text, such as "int", "string" or "null".
+    An object of a class or struct gives its name, and an enum value the enum's name. Others include "regex", "module" and "group".
+
+To ask where a command comes from, use `which`.
 
 Other kinds you will meet: sequence (from a function that yields), datetime, class and enum.
 
@@ -46,15 +50,18 @@ print("${price + 1}\n")
 Turn a value into a whole number, for example text a person typed, before doing arithmetic.
 
 ### Arguments
-    v      text, float or bool to turn into a whole number
-    text   digits written in the given base
+    v      text, float or bool to turn into a whole number; a whole number stays as it is
+    text   with base: digits written in that base, without 0x, as text
     base   the base of those digits, 2 to 36
+
+### Returns
+    A whole number (int). What cannot be converted raises an error.
 
 What v may be:
     text      "42", with optional - sign, spaces around it and _ between digits; 0x1f, 0o17 and 0b101 are base 16, 8 and 2
     float     the fraction is dropped: int(-3.9) is -3
     bool      true is 1 and false is 0
-int(text, base) reads the digits in that base, 2 to 36, without 0x: int("af", 16) is 175.
+int("af", 16) is 175.
 
 Text that is not a whole number stops the script with "cannot convert ... to int". This includes "3.5": use int(float("3.5")).
 
@@ -77,6 +84,9 @@ float turns a value into a number that can have a fraction (a floating-point num
 
 ### Arguments
     v   text holding a number ("2.5", or "1e3" for 1000), a whole number or a float
+
+### Returns
+    A float (a number that can have a fraction). What cannot be converted raises an error.
 
 Spaces around the text are ignored. Anything else, such as true or "abc", stops the script with "cannot convert ... to float".
 
@@ -110,6 +120,9 @@ str turns any value into text. Use it to join a number to other text with +, whi
 ### Arguments
     v   the value to turn into text
 
+### Returns
+    The text (a string).
+
 Text stays as it is, a list looks like [1, 2], and no value looks like null. For an object of a class with a toString() method, str uses what that returns; otherwise you get <Name object>.
 Inside a string, "${count} files" needs no str.
 
@@ -131,6 +144,9 @@ bool turns a value into true or false. Use it where a condition is needed: `if` 
 
 ### Arguments
     v   the value to turn into true or false
+
+### Returns
+    true or false.
 
 These give false:
     null, false, 0, 0.0, "" (empty text), [] (empty list), {} (empty map)
@@ -168,7 +184,10 @@ A class describes a kind of thing; an instance is one made from it. isInstance(o
     obj     the value to ask about
     Class   the class, written without ()
 
-Write the class without (). A value that is not an object gives false; a second argument that is not a class stops the script.
+### Returns
+    true when obj was made from Class or from a class that extends it; otherwise false.
+
+A value that is not an object gives false; a second argument that is not a class stops the script.
 More: man dksh-language.
 
 ### Example
@@ -197,14 +216,13 @@ capture runs a command and keeps what it says, so your script can look at it. A 
 ### Arguments
     COMMAND   the command, typed as usual, without quotes around it
 
-Write COMMAND as you would type it, without quotes around it. It may use |, && or ||.
+### Returns
+    A map (a set of named values), here called r:
+    r.out       what the command printed (standard output), as text, without its last newline
+    r.err       its messages (standard error), as text, without its last newline
+    r.status    its exit status, a whole number: 0 is success, 127 a command that was not found
 
-It gives back:
-    r.out      what the command printed (standard output)
-    r.err      its messages (standard error)
-    r.status   exit status: 0 is success
-
-One newline at the end of out and err is removed. A missing command has status 127.
+The command may use |, && or ||.
 Some programs answer with status 1 (grep found nothing); capture lets you read it. For only the output use $(cmd), for only the status status(cmd).
 
 For a missing command, err holds the shell's own error message, which has several lines.
@@ -283,9 +301,12 @@ Loads a shared library so that ffi.fn can take functions from it.
 ### Arguments
     path   the library's file name or full path; "" is the C library
 
+### Returns
+    An ffi.Library, to give to ffi.fn; its fields are path (the text you gave), handle and generation (which run of the helper).
+
 path is the library's file name as the system knows it (libm.so.6, not just libm) or a full path. "" means the C library the helper already has, where common functions such as strlen live.
 
-The result is an ffi.Library. It stays good until the helper stops or ffi.close() is called; after that, open it again. A library that cannot be found stops the script with the system's message, which you can catch with try.
+The library stays good until the helper stops or ffi.close() is called; after that, open it again. A library that cannot be found stops the script with the system's message, which you can catch with try.
 
 ### Example
 ```dksh
@@ -315,20 +336,28 @@ that library is not installed
 
 Make a library function usable from your script. C does not say what a function expects, so you must, and a wrong description can crash the helper.
 
+### Arguments
     lib       from ffi.open
-    "name"    the function's name
-    ret       the type it gives back
+    "name"    the function's name, as text
+    ret       the type it gives back, as text
     args      list of the types it takes (default [], none)
-    options   {fixed: n} for a variable number of arguments: n are named, and args lists every type you will pass
+    options   a map of the setting below (default: none)
+
+### Settings
+    fixed     for a function taking a variable number of arguments: how many are the named ones; args then lists every type you will pass
 
 Types, as text:
-    void                nothing (only for ret); gives null
+    void                nothing (only for ret)
     i8 i16 i32 i64      whole numbers with a sign
     u8 u16 u32 u64      without a sign
     f32 f64             numbers with a fraction
     cstr                text
     ptr                 a memory address (ffi.Pointer), or null
 A wrong number or kind of arguments, or a missing function, is an error.
+
+### Returns
+    A function (type "fn"). Calling it takes one value for each type in args and gives what ret says:
+    a whole number for i8 to u64, a float for f32 and f64, text for cstr (null for no text), an ffi.Pointer for ptr (null for the address 0), null for void.
 
 ### Example
 ```dksh
@@ -350,9 +379,12 @@ Some C functions want a place in memory to put their answer. ffi.alloc reserves 
 ### Arguments
     n   how many bytes to reserve, up to 1 GiB
 
+### Returns
+    An ffi.Pointer to the bytes, with fields address and generation (which run of the helper). null if the helper gives no address.
+
 They start as zero. The memory is in the helper program, not in your script.
 
-The result is an ffi.Pointer with address and generation (which run of the helper). It has methods: with var pointer = ffi.alloc(8), the word before the dot is your variable.
+An ffi.Pointer has methods: with var pointer = ffi.alloc(8), the word before the dot is your variable.
     pointer.offset(n)      points n bytes further on
     pointer.read(n)        the same as ffi.read
     pointer.write(bytes)   the same as ffi.write
@@ -375,10 +407,13 @@ hi
 - usage: ffi.free(ptr)
 - summary: Free memory from ffi.alloc (null is allowed).
 
-Gives back memory that ffi.alloc reserved. null does nothing; anything that is not an ffi.Pointer is an error.
+Gives back memory that ffi.alloc reserved. Anything that is not an ffi.Pointer or null is an error.
 
 ### Arguments
     ptr   the ffi.Pointer to give back; null does nothing
+
+### Returns
+    Nothing (null).
 
 Free each pointer once and do not use it afterwards: dksh does not check this, and C code may crash the helper.
 More: man dksh-language.
@@ -419,7 +454,8 @@ Copies bytes out of the helper's memory so your script can use them.
     ptr   where to start: an ffi.Pointer
     n     how many bytes, up to 64 MiB
 
-The result is text holding exactly those bytes, zeros included.
+### Returns
+    Text (a byte string) holding exactly those n bytes, zeros included.
 
 dksh does not know how big the memory is, so do not read more than was allocated: that gives garbage or crashes the helper.
 
@@ -457,7 +493,10 @@ Copies bytes into the helper's memory, so that a C function can read them.
     ptr     the ffi.Pointer to start at
     bytes   the bytes to copy there
 
-bytes is the text (or byte string) to put there; nothing is added after it, not even the zero byte that marks the end of a C string. (Memory from ffi.alloc is already zero.) To write numbers, make the bytes with bytes.pack.
+### Returns
+    Nothing (null).
+
+bytes is the text (or byte string); nothing is added after it, not even the zero byte that marks the end of a C string. (Memory from ffi.alloc is already zero.) To write numbers, make the bytes with bytes.pack.
 
 Do not write more than was allocated: dksh does not check, and it may crash the helper.
 
@@ -477,9 +516,12 @@ hi
 - usage: ffi.errno()
 - summary: C errno after the last call.
 
-When a C function fails, it usually returns -1 or null and records why as a number called errno. ffi.errno() gives that number for the last call. Look up what it means in `man errno`.
+When a C function fails, it usually returns -1 or null and records why as a number called errno. ffi.errno() asks for that number, for the last call of a function made with ffi.fn. Look up what it means in `man errno`.
 
 Only look at it right after a call that reported failure: a call that worked may leave any value there.
+
+### Returns
+    The number, a whole number; 0 before any call.
 
 ### Example
 ```dksh
@@ -500,6 +542,9 @@ print("${result} ${ffi.errno() > 0}\n")
 Stop the helper program that does the C calls. All its libraries, functions and pointers are gone; open and declare them again if needed.
 
 Call it when you are done, or after a crash: dksh does not restart the helper by itself, and every other ffi call fails until you close. Calling it when nothing runs does no harm.
+
+### Returns
+    Nothing (null).
 
 ### Example
 ```dksh
@@ -533,15 +578,18 @@ print("${math.max(scores)} ${math.sum(scores)}\n")
 - usage: math.min(a, b, ...) | math.min(array)
 - summary: The smallest of several values.
 
-Gives the smallest of several values. Give the numbers one by one, math.min(a, b, ...), or give one list, math.min(prices). Text works too and is compared character by character. Do not mix a list with single values, or text with numbers. An empty list is an error. If any value is nan ("not a number"), so is
+Finds the smallest of several values. Give the numbers one by one, math.min(a, b, ...), or give one list, math.min(prices). Text works too and is compared character by character. Do not mix a list with single values, or text with numbers. An empty list is an error. If any value is nan ("not a number"), so is
 the answer.
 
 ### Arguments
     a       the first value
     b       the second value; more may follow
-    array   or one list of values
+    array   or, instead of a and b, one list of values
 
-Only numbers or only text. true, false, null and lists are errors.
+### Returns
+    The smallest value itself, unchanged (a whole number stays whole). With a nan among them, nan.
+
+The values are numbers, text or dates and times, not mixed. true, false, null and lists are errors.
 
 ### Example
 ```dksh
@@ -565,13 +613,16 @@ print("${math.min(prices)}\n")
 - usage: math.max(a, b, ...) | math.max(array)
 - summary: The largest of several values.
 
-Gives the largest of several values. Give the numbers one by one, math.max(a, b, ...), or give one list, math.max(scores). Text works too and is compared character by character. Do not mix a list with single values, or text with numbers. An empty list is an error. If any value is nan ("not a number"), so is
+Finds the largest of several values. Give the numbers one by one, math.max(a, b, ...), or give one list, math.max(scores). Text works too and is compared character by character. Do not mix a list with single values, or text with numbers. An empty list is an error. If any value is nan ("not a number"), so is
 the answer.
 
 ### Arguments
     a       the first value
     b       the second value; more may follow
-    array   or one list of values
+    array   or, instead of a and b, one list of values
+
+### Returns
+    The largest value itself, unchanged (a whole number stays whole). With a nan among them, nan.
 
 ### Example
 ```dksh
@@ -595,10 +646,13 @@ print("${math.max(left, 0)}\n")
 - usage: math.abs(n)
 - summary: Absolute value.
 
-The absolute value: n without its minus sign, so how far it is from zero. Handy for the difference between two numbers when you do not care which is bigger.
+The absolute value is n without its minus sign, so how far it is from zero. Handy for the difference between two numbers when you do not care which is bigger.
 
 ### Arguments
     n   a whole number or float
+
+### Returns
+    The number without its minus sign: a whole number for a whole number, a float for a float.
 
 ### Example
 ```dksh
@@ -623,10 +677,13 @@ off by 3
 - usage: math.floor(x)
 - summary: Round down to an int.
 
-Rounds down to a whole number (an int): toward the smaller number, so 2.7 gives 2 and -2.5 gives -3. A whole number stays as it is. To just cut off the fraction use math.trunc.
+Rounds down to a whole number: toward the smaller number, so 2.7 gives 2 and -2.5 gives -3. A whole number stays as it is. To just cut off the fraction use math.trunc.
 
 ### Arguments
     x   the number to round down
+
+### Returns
+    A whole number (int).
 
 A float too big for 64 bits, nan and inf are errors.
 
@@ -651,10 +708,13 @@ print("${math.floor(-2.5)}\n")
 - usage: math.ceil(x)
 - summary: Round up to an int.
 
-Rounds up to a whole number (an int): toward the larger number, so 2.2 gives 3 and -2.5 gives -2. A whole number stays as it is. Use it to ask how many boxes are needed.
+Rounds up to a whole number: toward the larger number, so 2.2 gives 3 and -2.5 gives -2. A whole number stays as it is. Use it to ask how many boxes are needed.
 
 ### Arguments
     x   the number to round up
+
+### Returns
+    A whole number (int).
 
 A float too big for 64 bits, nan and inf are errors.
 
@@ -685,12 +745,12 @@ Rounds to the nearest number. A half goes away from zero: 2.5 gives 3 and -2.5 g
 
 ### Arguments
     x        the number to round
-    digits   decimals to keep, -15 to 15 (default 0)
+    digits   decimals to keep, -15 to 15 (default 0); below 0 rounds to tens, hundreds and so on
 
-digits (default 0) says how finely:
-    0             the nearest whole number (int)
-    above 0       a float with that many decimals: math.round(3.14159, 2) is 3.14; an int stays as it is
-    below 0       an int rounded to that power of ten: math.round(1234, -2) is 1200
+### Returns
+    With digits 0: the nearest whole number (int).
+    With digits above 0: a float rounded to that many decimals, math.round(3.14159, 2) is 3.14; a whole number x stays as it is.
+    With digits below 0: a whole number rounded to that power of ten, math.round(1234, -2) is 1200.
 
 A float too big for 64 bits, nan and inf are errors.
 
@@ -715,16 +775,17 @@ print("${math.round(3.14159, 2)} ${math.round(1234, -2)}\n")
 - usage: math.random() | math.random(n) | math.random(a, b)
 - summary: A random float below 1, or an int below n or b.
 
-Gives a random number: unpredictable, different each time.
-
-    math.random()       a float from 0 up to, but not including, 1
-    math.random(n)      a whole number from 0 up to, but not including, n
-    math.random(a, b)   a whole number from a up to, but not including, b
+Picks a random number: unpredictable, different each time.
 
 ### Arguments
-    n   numbers are from 0 up to, not including, n; above 0
+    n   numbers are from 0 up to, not including, n; above 0. With no argument at all, a float below 1 is picked
     a   the lowest number that can come
     b   the number to stay below; above a
+
+### Returns
+    math.random(): a float from 0 up to, but not including, 1.
+    math.random(n): a whole number from 0 up to, but not including, n.
+    math.random(a, b): a whole number from a up to, but not including, b.
 
 So a six-sided die is math.random(1, 7). To get the same numbers again, see math.seed.
 
@@ -752,11 +813,14 @@ true
 - usage: math.hex(n, bits = null)
 - summary: A whole number written in hexadecimal.
 
-Writes a whole number in hexadecimal (base 16, digits 0-9 and a-f), as text starting with 0x.
+Writes a whole number in hexadecimal (base 16, digits 0-9 and a-f).
 
 ### Arguments
     n      the whole number to write
-    bits   width, 1 to 64: pads with zeros and shows a negative number as the computer stores it (two's complement)
+    bits   width, 1 to 64 (default null: none): pads with zeros and shows a negative number as the computer stores it (two's complement)
+
+### Returns
+    Text starting with 0x, such as "0xaf".
 
 Without bits, a negative number just gets a minus sign. A number that does not fit in bits is an error.
 
@@ -783,11 +847,14 @@ print("${math.hex(255, 16)} ${math.hex(-1, 8)}\n")
 - usage: math.oct(n, bits = null)
 - summary: A whole number written in octal.
 
-Writes a whole number in octal (base 8, digits 0-7), as text starting with 0o. File permissions are often written this way.
+Writes a whole number in octal (base 8, digits 0-7). File permissions are often written this way.
 
 ### Arguments
     n      the whole number to write
-    bits   width, 1 to 64: pads to it and shows a negative number as the computer stores it (two's complement)
+    bits   width, 1 to 64 (default null: none): pads to it and shows a negative number as the computer stores it (two's complement)
+
+### Returns
+    Text starting with 0o, such as "0o755".
 
 A number that does not fit is an error.
 
@@ -812,11 +879,14 @@ print("${math.oct(493)}\n")
 - usage: math.bin(n, bits = null)
 - summary: A whole number written in binary.
 
-Writes a whole number in binary (only 0 and 1), as text starting with 0b. Useful for looking at the individual bits.
+Writes a whole number in binary (only 0 and 1). Useful for looking at the individual bits.
 
 ### Arguments
     n      the whole number to write
-    bits   width, 1 to 64: pads to it and shows a negative number as the computer stores it (two's complement)
+    bits   width, 1 to 64 (default null: none): pads to it and shows a negative number as the computer stores it (two's complement)
+
+### Returns
+    Text starting with 0b, such as "0b101".
 
 A number that does not fit is an error.
 
@@ -841,10 +911,13 @@ print("${math.bin(5, 8)} ${math.bin(-1, 8)}\n")
 - usage: math.sqrt(x)
 - summary: The square root, as a float.
 
-The square root: the number that multiplied by itself gives x. The result is always a float. A negative x stops the script with an error (not NaN, "not a number").
+The square root: the number that multiplied by itself gives x. A negative x stops the script with an error (not NaN, "not a number").
 
 ### Arguments
     x   a number, 0 or more
+
+### Returns
+    A float.
 
 ### Example
 ```dksh
@@ -865,7 +938,10 @@ base multiplied by itself exponent times: math.pow(2, 3) is 2 * 2 * 2. dksh has 
     base       the number to multiply
     exponent   how many times
 
-If both are whole numbers and exponent is 0 or more, the result is a whole number, and one too large for 64 bits is an error. Anything else, such as a negative exponent or a fraction, gives a float.
+### Returns
+    A whole number when both are whole numbers and exponent is 0 or more (one too large for 64 bits is an error).
+    A float otherwise, such as with a negative exponent or a fraction.
+
 
 A negative base with a fraction as exponent, 0 with a negative exponent, and a result too big for a float are errors.
 
@@ -895,6 +971,9 @@ The sine of angle x, a ratio used with triangles and waves. x is in radians, not
 ### Arguments
     x   an angle in radians
 
+### Returns
+    A float from -1 to 1.
+
 ### Example
 ```dksh
 print("${math.sin(0)}\n")
@@ -921,6 +1000,9 @@ The cosine of angle x, a ratio used with triangles and circles. x is in radians,
 
 ### Arguments
     x   an angle in radians
+
+### Returns
+    A float from -1 to 1.
 
 ### Example
 ```dksh
@@ -949,6 +1031,9 @@ The tangent of angle x: the slope of a line at that angle. x is in radians, not 
 ### Arguments
     x   an angle in radians
 
+### Returns
+    A float.
+
 ### Example
 ```dksh
 print("${math.tan(0)}\n")
@@ -971,10 +1056,13 @@ print("${math.round(slope, 6)}\n")
 - usage: math.asin(x)
 - summary: The angle in radians whose sine is x (x from -1 to 1).
 
-The reverse of math.sin: the angle whose sine is x. The answer is in radians; multiply by 180 / math.pi to get degrees.
+The reverse of math.sin: the angle whose sine is x. Multiply by 180 / math.pi to get degrees.
 
 ### Arguments
     x   a number from -1 to 1; anything else is an error
+
+### Returns
+    A float: the angle in radians, from -pi / 2 to pi / 2.
 
 ### Example
 ```dksh
@@ -998,10 +1086,13 @@ print("${math.round(degrees)}\n")
 - usage: math.acos(x)
 - summary: The angle in radians whose cosine is x (x from -1 to 1).
 
-The reverse of math.cos: the angle whose cosine is x. The answer is in radians; multiply by 180 / math.pi to get degrees.
+The reverse of math.cos: the angle whose cosine is x. Multiply by 180 / math.pi to get degrees.
 
 ### Arguments
     x   a number from -1 to 1; anything else is an error
+
+### Returns
+    A float: the angle in radians, from 0 to pi.
 
 ### Example
 ```dksh
@@ -1025,10 +1116,13 @@ print("${math.round(degrees)}\n")
 - usage: math.atan(x)
 - summary: The angle in radians whose tangent is x.
 
-The reverse of math.tan: the angle whose tangent is x (the angle of a slope). The answer is in radians, between -pi / 2 and pi / 2; multiply by 180 / math.pi to get degrees. If you have the two sides (y and x), math.atan2 is better.
+The reverse of math.tan: the angle whose tangent is x (the angle of a slope). Multiply by 180 / math.pi to get degrees. If you have the two sides (y and x), math.atan2 is better.
 
 ### Arguments
     x   the tangent of the angle wanted
+
+### Returns
+    A float: the angle in radians, between -pi / 2 and pi / 2.
 
 ### Example
 ```dksh
@@ -1052,11 +1146,14 @@ print("${degrees}\n")
 - usage: math.atan2(y, x)
 - summary: The angle of the point (x, y), from -pi to pi.
 
-The direction from the point (0, 0) to the point (x, y), as an angle in radians from -pi to pi. Note the order: y comes first. It works in all four directions, where math.atan(y / x) cannot tell opposite ones apart and fails when x is 0.
+The direction from the point (0, 0) to the point (x, y), as an angle. Note the order: y comes first. It works in all four directions, where math.atan(y / x) cannot tell opposite ones apart and fails when x is 0.
 
 ### Arguments
     y   the up distance; it comes first
     x   the across distance
+
+### Returns
+    A float: the angle in radians, from -pi to pi.
 
 ### Example
 ```dksh
@@ -1086,6 +1183,9 @@ The length of the longest side of a right-angled triangle whose other sides are 
     a   one short side
     b   the other short side
 
+### Returns
+    The length, a float.
+
 ### Example
 ```dksh
 print("${math.hypot(3, 4)}\n")
@@ -1114,6 +1214,9 @@ The number e (about 2.718, see math.e) raised to the power x. It appears in grow
 ### Arguments
     x   the power to raise e to
 
+### Returns
+    A float. A result too large for a float is an error.
+
 ### Example
 ```dksh
 print("${math.exp(0)}\n")
@@ -1133,7 +1236,10 @@ The logarithm: the power you must raise the base to in order to get x. math.log(
     x      a number above 0
     base   above 0 and not 1 (default e)
 
-A base must be above 0 and not 1. Anything else is an error.
+### Returns
+    A float.
+
+An x or a base outside these limits is an error.
 
 The result can be off in the last digit: math.log(1000, 10) is 2.9999999999999996. For base 10 or 2 use math.log10 or math.log2.
 
@@ -1158,10 +1264,13 @@ print("${math.log(math.e)}\n")
 - usage: math.log2(x)
 - summary: The base 2 logarithm.
 
-The base 2 logarithm: how many times 2 must be multiplied by itself to get x. So 1024 gives 10. 
+The base 2 logarithm: how many times 2 must be multiplied by itself to get x. For 1024 that is 10.
 
 ### Arguments
     x   a number above 0
+
+### Returns
+    A float. An x of 0 or below is an error.
 
 ### Example
 ```dksh
@@ -1184,10 +1293,13 @@ print("${math.ceil(math.log2(1000))}\n")
 - usage: math.log10(x)
 - summary: The base 10 logarithm.
 
-The base 10 logarithm: how many times 10 must be multiplied by itself to get x. So 1000 gives 3. 
+The base 10 logarithm: how many times 10 must be multiplied by itself to get x. For 1000 that is 3.
 
 ### Arguments
     x   a number above 0
+
+### Returns
+    A float. An x of 0 or below is an error.
 
 ### Example
 ```dksh
@@ -1202,10 +1314,13 @@ print("${math.log10(1000)}\n")
 - usage: math.sign(x)
 - summary: -1, 0 or 1: is the number negative, zero or positive?
 
-Tells which side of zero a number is on: -1 if x is negative, 0 if it is zero, 1 if it is positive. For nan ("not a number") you get nan.
+Tells which side of zero a number is on.
 
 ### Arguments
     x   the number to look at
+
+### Returns
+    The whole number -1 if x is negative, 0 if it is zero, 1 if it is positive. For nan ("not a number"), nan.
 
 ### Example
 ```dksh
@@ -1220,15 +1335,16 @@ print("${math.sign(-3)} ${math.sign(0)} ${math.sign(2.5)}\n")
 - usage: math.clamp(x, low, high)
 - summary: x held between low and high.
 
-Keeps a number inside a range. If x is below low you get low, if it is above high you get high, otherwise x itself.
+Keeps a number inside a range.
 
 ### Arguments
     x      the number to keep in range
     low    the smallest allowed; above high is an error
     high   the largest allowed
 
-The result is a whole number when all three are whole numbers, otherwise a float. If any of the three is nan ("not a number"), so is
-the result.
+### Returns
+    low if x is below low, high if x is above high, otherwise x.
+    A whole number when all three are whole numbers, otherwise a float. nan ("not a number") when any of the three is nan.
 
 ### Example
 ```dksh
@@ -1258,6 +1374,9 @@ The greatest common divisor: the largest whole number that divides both a and b 
     a   a whole number
     b   a whole number
 
+### Returns
+    A whole number, 0 or more.
+
 Signs are ignored, so the answer is 0 or more, and math.gcd(0, 0) is 0.
 
 ### Example
@@ -1284,11 +1403,14 @@ print("${top / d}/${bottom / d}\n")
 - usage: math.divmod(a, b)
 - summary: [quotient, remainder] of two whole numbers.
 
-Divides two whole numbers and gives both answers at once, as a list: [quotient, remainder]. It is the same as [a / b, a % b].
+Divides two whole numbers and finds both answers at once. It is the same as [a / b, a % b].
 
 ### Arguments
     a   the whole number to divide
     b   the whole number to divide by, not 0
+
+### Returns
+    A list of two whole numbers: [quotient, remainder].
 
 The quotient is cut toward zero and the remainder has the sign of a, so a == quotient * b + remainder. So -7 by 2 gives [-3, -1].
 
@@ -1316,12 +1438,15 @@ print("${parts[0]} minutes ${parts[1]} seconds\n")
 - usage: math.trunc(x)
 - summary: The whole part of x as an int, toward zero.
 
-Cuts off the fraction and gives a whole number, always toward zero: -2.7 gives -2. (math.floor rounds down, giving -3, and math.round goes to the nearest.)
+Cuts off the fraction, always toward zero: for -2.7 that is -2. (math.floor rounds down, giving -3, and math.round goes to the nearest.)
 
 ### Arguments
     x   the number to cut
 
-A whole number is returned as it is. NaN (not a number), infinity, numbers too big for 64 bits, and things that are not numbers are errors.
+### Returns
+    A whole number (int); a whole number x comes back as it is.
+
+NaN (not a number), infinity, numbers too big for 64 bits, and things that are not numbers are errors.
 
 ### Example
 ```dksh
@@ -1349,6 +1474,9 @@ NaN means "not a number": a special float that comes from sums with no answer, s
 ### Arguments
     x   the number to test
 
+### Returns
+    true when x is NaN, otherwise false.
+
 A whole number is never NaN. A value that is not a number at all, such as text, is an error.
 
 ### Example
@@ -1374,10 +1502,13 @@ false false
 - usage: math.sum(list)
 - summary: The total of a list of numbers.
 
-Adds up all the numbers in a list. The result is a whole number while every item is whole, otherwise a float. An empty list gives 0.
+Adds up all the numbers in a list. 
 
 ### Arguments
     list   a list of numbers
+
+### Returns
+    A whole number when every item is whole, otherwise a float. 0 for an empty list.
 
 ### Example
 ```dksh
@@ -1401,10 +1532,13 @@ print("${math.sum(prices)}\n")
 - usage: math.avg(list)
 - summary: The average of a list of numbers, as a float.
 
-The average (mean): the total of the numbers divided by how many there are. The result is always a float. An empty list is an error.
+The average (mean): the total of the numbers divided by how many there are. An empty list is an error.
 
 ### Arguments
     list   a list of numbers, not empty
+
+### Returns
+    A float.
 
 ### Example
 ```dksh
@@ -1424,6 +1558,9 @@ The middle value once the numbers are sorted; unlike the average it is not pulle
 
 ### Arguments
     list   a list of numbers, not empty
+
+### Returns
+    A float.
 
 ### Example
 ```dksh
@@ -1449,9 +1586,12 @@ print("${math.median([1, 2, 3, 4])}\n")
 The standard deviation: how spread out the numbers are around their average. 0 means they are all the same.
 
 ### Arguments
-    list   a list of numbers, not empty
+    list   a list of numbers, not empty; an empty one is an error
 
-It treats the list as the whole set of values (it divides by n, the count, not n - 1). An empty list is an error.
+### Returns
+    A float, 0 or more.
+
+It treats the list as the whole set of values (it divides by n, the count, not n - 1).
 
 ### Example
 ```dksh
@@ -1470,7 +1610,10 @@ print("${math.stddev(values)}\n")
 ### Arguments
     n   a whole number that fixes the sequence; leave it out to be random again
 
-Normally math.random gives different numbers on every run. math.seed(n) makes the sequence repeatable: the same whole number n always gives the same numbers, so a test or a game can run the same way twice. math.seed() goes back to the system's random numbers.
+### Returns
+    Nothing (null).
+
+Normally math.random gives different numbers on every run. math.seed(n) makes the sequence repeatable: the same whole number n always gives the same numbers, so a test or a game can run the same way twice. math.seed() or math.seed(null) goes back to the system's random numbers.
 
 ### Example
 ```dksh

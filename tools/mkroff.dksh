@@ -12,9 +12,11 @@
 # a system whose man program does not know Markdown. Every roff page in docs/man
 # is made here, dksh(1) included; none is written by hand.
 #
-# It reads the part of Markdown the pages use: headings, paragraphs, indented and
+# The converter is the shipped `manpage` module (modules/manpage). It reads the part of Markdown the pages use: headings, paragraphs, indented and
 # fenced code, bullet and numbered lists, tables, definition lists (a line, then
 # `: text`), `code`, **bold** and links.
+
+import "../modules/manpage/manpage" as manpage
 
 const opts = cli.parse({
 	check: {short: "c", default: false, type: "bool", help: "write nothing; exit 1 if a page is out of date"},
@@ -28,219 +30,23 @@ const pages = [
 	{name: "dksh-descriptions", section: "5", title: "dksh structured-output descriptions"},
 	{name: "dksh-language", section: "7", title: "dksh language"},
 	{name: "dksh-modules", section: "7", title: "dksh shipped modules"},
+	{name: "dksh-reference", section: "7", title: "dksh reference"},
 	{name: "dksh-scripting", section: "7", title: "dksh scripting"},
 	{name: "dksh-terminal", section: "7", title: "dksh terminal toolkit"},
 ]
 
 const version = regex('\.version = "([^"]+)"').match(file.read(path.join(root, "build.zig.zon")))[1]
 
-# Text that goes into a roff line: a backslash and a hyphen are written the way
-# roff reads them literally.
-fn esc(s) {
-	return std.text.replace(std.text.replace(s, "\\", "\\e"), "-", "\\-")
-}
-
-# A line must not start with a dot or a quote, which roff reads as a request.
-fn safe(line) {
-	if (std.text.startsWith(line, ".") || std.text.startsWith(line, "'")) { return "\\&" + line }
-	return line
-}
-
-# One line of Markdown text as roff: `code` and **bold** are set in bold, a link
-# is its text (and its address when it is a web address).
-fn inline(s) {
-	var spans = []
-	var body = esc(s)
-	body = regex('`([^`]+)`').replace(body, fn(m) {
-		list.push(spans, m[1])
-		return "\x01" + str(len(spans) - 1) + "\x01"
-	})
-	body = regex('\[([^\]]+)\]\(([^)]*)\)').replace(body, fn(m) {
-		return std.text.startsWith(m[2], "http") ? m[1] + " (" + m[2] + ")" : m[1]
-	})
-	body = regex('\*\*(.+?)\*\*').replace(body, fn(m) { return "\\fB" + m[1] + "\\fR" })
-	# *italic*: the asterisks must touch the text, so "2 * 3 * 4" is left as it is.
-	body = regex('\*([^*\s](?:[^*\n]*[^*\s])?)\*').replace(body, fn(m) { return "\\fI" + m[1] + "\\fR" })
-	return regex('\x01(\d+)\x01').replace(body, fn(m) { return "\\fB" + spanStop(spans[int(m[1])]) + "\\fR" })
-}
-
-# Roff text of several lines, each made safe to start a line with.
-fn lines_of(body) {
-	var out = []
-	for (l in std.text.split(body, "\n")) { list.push(out, safe(l)) }
-	return out
-}
-
-fn plain(s) {
-	return std.text.replace(esc(std.text.replace(s, "`", "")), "\"", "\\(dq")
-}
-
-fn isBullet(line) { return regex('^(- |\d+\. )').test(line) }
-fn isFence(line) { return std.text.startsWith(line, "```") }
-fn isHeading(line) { return regex('^#{1,3} ').test(line) }
-
-# Table cells of one row of Markdown, `\|` standing for a bar inside a cell.
-fn cells(row) {
-	var t = std.text.replace(std.text.trim(row), "\\|", "\x02")
-	var parts = std.text.split(t, "|")
-	var out = []
-	for (i in 1..(len(parts) - 1)) {
-		list.push(out, std.text.replace(std.text.trim(parts[i]), "\x02", "|"))
-	}
-	return out
-}
-
-fn table(rows) {
-	var grid = []
-	for (r in rows) {
-		if (regex('^\|[\s|:-]+\|$').test(r)) { continue }
-		list.push(grid, cells(r))
-	}
-	var n = len(grid[0])
-	var cap = n == 2 ? 32 : 24
-	var format = []
-	for (c in 0..n) {
-		if (c > 0 && n > 2 || c == n - 1) {
-			list.push(format, "lx")
-			continue
-		}
-		var widest = 0
-		var longest = 0
-		for (row in grid) {
-			if (c >= len(row)) { continue }
-			widest = math.max(widest, std.text.width(row[c]))
-			for (word in std.text.split(std.text.replace(row[c], "`", ""), " ")) { longest = math.max(longest, std.text.width(word)) }
-		}
-		list.push(format, "lw(${math.max(longest + 4, math.min(widest + 4, cap))}n)")
-	}
-	var out = [".PP", ".TS", "allbox;", std.text.join(format, " ") + "."]
-	for (r in 0..len(grid)) {
-		var row = grid[r]
-		var line = []
-		for (c in 0..n) {
-			var body = c < len(row) ? inline(row[c]) : ""
-			if (r == 0) { body = "\\fB" + body + "\\fR" }
-			list.push(line, "T{\n.ad l\n" + safe(body) + "\nT}")
-		}
-		list.push(out, std.text.join(line, "\t"))
-	}
-	list.push(out, ".TE")
-	return out
-}
-
-# A full stop, ? or ! followed by a space ends a sentence to groff, which warns
-# when that is not at the end of a line: a zero-width \& after it says it is not.
-fn stop(s) {
-	return std.text.replace(std.text.replace(std.text.replace(s, ". ", ".\\& "), "? ", "?\\& "), "! ", "!\\& ")
-}
-
-# The same for a span that ends the text of a font change: groff looks past it.
-fn spanStop(s) {
-	var t = stop(s + " ")
-	return std.text.slice(t, 0, len(t) - 1)
-}
-
-fn code(lines) {
-	var out = [".PP", ".RS 4", ".nf"]
-	for (l in lines) { list.push(out, safe(stop(esc(l)))) }
-	list.push(out, ".fi")
-	list.push(out, ".RE")
-	return out
-}
-
-fn convert(source, page) {
-	var lines = std.text.split(source, "\n")
-	var out = [
-		".\\\" Written by tools/mkroff.dksh from docs/manpages/${page.name}.md. Do not edit.",
-		".TH ${std.text.upper(std.text.replace(page.name, "-", "\\-"))} ${page.section} \"\" \"dksh ${version}\" \"${page.title}\"",
-		".ad l",
-	]
-	var section = ""
-	var i = 0
-	while (i < len(lines)) {
-		var line = lines[i]
-		if (std.text.trim(line) == "" || (std.text.startsWith(line, "<!--") && std.text.endsWith(line, "-->"))) {
-			i += 1
-		} else if (isHeading(line)) {
-			var m = regex('^(#+) (.*)$').match(line)
-			if (len(m[1]) == 1) {
-				section = m[2]
-				list.push(out, ".SH \"" + plain(m[2]) + "\"")
-			} else {
-				list.push(out, ".SS \"" + plain(m[2]) + "\"")
-			}
-			i += 1
-		} else if (isFence(line)) {
-			var block = []
-			i += 1
-			while (i < len(lines) && !isFence(lines[i])) {
-				list.push(block, lines[i])
-				i += 1
-			}
-			i += 1
-			out = out + code(block)
-		} else if (std.text.startsWith(line, "    ")) {
-			var block = []
-			while (i < len(lines) && (std.text.startsWith(lines[i], "    ") || std.text.trim(lines[i]) == "")) {
-				list.push(block, std.text.trim(lines[i]) == "" ? "" : lines[i][4..])
-				i += 1
-			}
-			while (len(block) > 0 && block[len(block) - 1] == "") { list.pop(block) }
-			out = out + code(block)
-		} else if (std.text.startsWith(line, "|")) {
-			var rows = []
-			while (i < len(lines) && std.text.startsWith(lines[i], "|")) {
-				list.push(rows, lines[i])
-				i += 1
-			}
-			out = out + table(rows)
-		} else if (isBullet(line)) {
-			# One list: its items may be set apart by blank lines.
-			while (i < len(lines)) {
-				if (std.text.trim(lines[i]) == "" && i + 1 < len(lines) && isBullet(lines[i + 1])) {
-					i += 1
-					continue
-				}
-				if (!isBullet(lines[i])) { break }
-				var m = regex('^(- |(\d+)\. )(.*)$').match(lines[i])
-				var item = [std.text.trim(m[3])]
-				i += 1
-				while (i < len(lines) && std.text.trim(lines[i]) != "" && !isBullet(lines[i]) && !isHeading(lines[i]) && !isFence(lines[i]) && !std.text.startsWith(lines[i], "|")) {
-					list.push(item, std.text.trim(lines[i]))
-					i += 1
-				}
-				list.push(out, m[2] == null ? ".IP \\(bu 2" : ".IP ${m[2]}. 3")
-				out = out + lines_of(inline(std.text.join(item, "\n")))
-			}
-		} else if (i + 1 < len(lines) && std.text.startsWith(lines[i + 1], ": ")) {
-			# A definition: the term, then `: text` and the lines that follow it.
-			list.push(out, ".TP")
-			list.push(out, safe("\\fB" + esc(std.text.replace(std.text.trim(line), "`", "")) + "\\fR"))
-			var body = [lines[i + 1][2..]]
-			i += 2
-			while (i < len(lines) && std.text.trim(lines[i]) != "") {
-				list.push(body, std.text.trim(lines[i]))
-				i += 1
-			}
-			out = out + lines_of(inline(std.text.join(body, "\n")))
-		} else {
-			var para = []
-			while (i < len(lines) && std.text.trim(lines[i]) != "" && !isHeading(lines[i]) && !isFence(lines[i]) && !std.text.startsWith(lines[i], "|") && !isBullet(lines[i])) {
-				if (len(para) > 0 && i + 1 < len(lines) && std.text.startsWith(lines[i + 1], ": ")) { break }
-				list.push(para, std.text.trim(lines[i]))
-				i += 1
-			}
-			list.push(out, ".PP")
-			out = out + lines_of(inline(std.text.join(para, "\n")))
-		}
-	}
-	return std.text.join(out, "\n") + "\n"
-}
-
 var stale = []
 for (page in pages) {
 	var target = path.join(root, "docs", "man", "${page.name}.${page.section}")
-	var page_text = convert(file.read(path.join(root, "docs", "manpages", "${page.name}.md")), page)
+	var page_text = manpage.toRoff(file.read(path.join(root, "docs", "manpages", "${page.name}.md")), {
+		name: page.name,
+		section: page.section,
+		title: page.title,
+		source: "dksh ${version}",
+		comment: "Written by tools/mkroff.dksh from docs/manpages/${page.name}.md. Do not edit.",
+	})
 	if (opts.check) {
 		if (!isFile(target) || file.read(target) != page_text) { list.push(stale, target) }
 	} else {

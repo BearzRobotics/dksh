@@ -213,11 +213,15 @@ Turns YAML text you already have into values. To read a file, use yaml.load.
 ### Arguments
     text   the YAML, as a string
 
-A block of "name: value" lines becomes a map (read as m.name); "- item" lines become a list. Numbers and true/false become numbers and booleans; other words stay text, and so does a number too large for dksh. Keys are always strings. An alias (a repeated earlier value) becomes a separate copy.
-
 Only one document is read; several (split by ---) are an error.
 
-A merge key (<<) is not merged: it stays a key named <<. A tag such as !!str is accepted and ignored. yes, no, on and off stay text, 0x1F is read as the number 31, and a date such as 2024-01-01 stays text.
+A merge key (<<) is not merged: it stays a key named <<. A tag such as !!str is accepted and ignored. yes, no, on and off stay text, and 0x1F is read as the number 31.
+
+### Returns
+    the value the document holds: usually a map (read as m.name) for "name: value" lines, or a list for "- item" lines; a single word or number alone comes back as itself
+    true/false become booleans and numbers become int or float; null, ~ or nothing after "name:" becomes null
+    other words, dates such as 2024-01-01 and numbers too large for dksh stay strings; map keys are always strings; an alias (a repeated earlier value) is a separate copy
+    null for empty text
 
 ### Example
 ```dksh
@@ -238,7 +242,10 @@ Turns a value from your script into YAML text. Use it to show data, or to hand i
 ### Arguments
     v   the value to write, usually a map or an array
 
-It gives back a string that ends with a newline. Text that would be read as something else, such as "true", is put in quotes so that it stays text.
+Text that would be read as something else, such as "true", is put in quotes so that it stays text.
+
+### Returns
+    a string: the YAML text, ending with a newline
 
 ### Example
 ```dksh
@@ -265,12 +272,15 @@ list:
 - usage: yaml.load(path)
 - summary: Read a YAML file.
 
-Reads a YAML file and gives back its values. It is yaml.parse for a file.
+Reads a YAML file. It is yaml.parse for a file.
 
 ### Arguments
     path   the file to read
 
 A file that is missing or not readable as one YAML document is an error you can catch with try and catch. See help yaml.parse for how YAML turns into values.
+
+### Returns
+    the value the file holds, usually a map or a list, made as by yaml.parse; null for an empty file
 
 ### Example
 ```dksh
@@ -300,6 +310,9 @@ More: man dksh-language.
 
 A comment above a name that is removed goes with it.
 
+### Returns
+    null (nothing): it is run to change the file; if the file already says the same, it is not touched
+
 ### Example
 ```dksh
 file.write("server.yaml", "# the web port\nport: 80\n")
@@ -320,14 +333,23 @@ port: 8080
 
 The first line names the columns. Use csv.load for a file.
 
-text      the CSV (a table with commas between cells), as a string.
-options   {types: false} keeps every cell as text.
+### Arguments
+    text      the CSV (a table with commas between cells), as a string
+    options   optional map of settings, see below
 
-One map per row, read as row.name. By default numbers and true/false are converted, and an empty cell is "". A quoted cell stays text; quote a cell that holds a comma, quote or line break. A row with the wrong number of cells is an error.
+### Settings
+    types   false: keep every cell as text (default true: numbers and true/false are converted)
+
+Quote a cell that holds a comma, quote or line break. A row with the wrong number of cells is an error, and so is a header with the same name twice.
 
 More: man dksh-language.
 
-Only a comma separates cells. Blank lines are skipped. Empty text, or a header with no rows, gives [].
+Only a comma separates cells. Blank lines are skipped.
+
+### Returns
+    a list with one map per row after the first line; each map has one entry for each column, named as the header names it, so you write row.name
+    a cell is a string, or an int, float or boolean when it looks like one and types is not false; a quoted cell stays a string; an empty cell is ""
+    [] for empty text, or a header with no rows
 
 ### Example
 ```dksh
@@ -357,11 +379,13 @@ Turn records into CSV text with a header line naming the columns. To write a fil
 ### Arguments
     records   a list of maps, one for each row
 
-The columns are all the names, in the order first seen; a missing one leaves the cell empty. A cell with a comma, quote or line break is quoted. An empty list gives "".
-
-There is no line break after the last row.
+The columns are all the names, in the order first seen; a missing or null one leaves the cell empty. A cell with a comma, quote, line break, or a space at its start or end is quoted. A list or map in a cell is written as JSON. One map on its own is written as one row.
 
 Text that looks like a number or true or false is written without quotes, so csv.parse reads it back as a number or a boolean. Read with {types: false} to keep every cell as text.
+
+### Returns
+    a string: the header line and one line per map, with no line break after the last row (except when that row is a single empty cell)
+    "" for an empty list
 
 ### Example
 ```dksh
@@ -390,13 +414,21 @@ Bo,
 - usage: csv.load(path, options)
 - summary: Read a CSV file.
 
-Reads a CSV file (a table with commas between the cells) into records. The first line of the file names the columns.
+Reads a CSV file (a table with commas between the cells). The first line of the file names the columns.
 
-path      the file, as text in quotes.
-options   optional: {types: false} keeps every cell as text.
+### Arguments
+    path      the file, as text in quotes
+    options   optional map of settings, see below
 
-It gives back an array (a list) of maps (named values), one per row. A missing file, or a row with the wrong number of cells, is an error you can catch.
+### Settings
+    types   false: keep every cell as text (default true: numbers and true/false are converted)
+
+A missing file, or a row with the wrong number of cells, is an error you can catch.
 See help csv.parse for how cells become values.
+
+### Returns
+    a list with one map per row, its entries named by the header line; cells are converted as by csv.parse, and an empty cell is ""
+    [] for an empty file, or one with only the header line
 
 ### Example
 ```dksh
@@ -428,10 +460,14 @@ print("${total}\n")
 
 Writes records to a file as CSV (a table with commas between the cells).
 
-path      the file, as text in quotes.
-records   an array (a list) of maps (named values), one per row.
+### Arguments
+    path      the file, as text in quotes
+    records   a list of maps (named values), one per row
 
-The whole file is replaced (old contents are lost) and ends with a line break. To change some rows, load them, change them and save them all. See help csv.stringify for how the header and cells are written.
+The whole file is replaced (old contents are lost) and ends with a line break (an empty list leaves an empty file). To change some rows, load them, change them and save them all. See help csv.stringify for how the header and cells are written.
+
+### Returns
+    null (nothing): it is run to write the file
 
 ### Example
 ```dksh
@@ -461,16 +497,22 @@ Rex,4
 - usage: tsv.parse(text, options)
 - summary: Records from TSV text: the first row names the fields.
 
-Reads TSV text (a table with a tab between cells) into one record per row. The first line names the columns. For a file use tsv.load.
-
-    tsv.parse(text, {types: false})
+Reads TSV text (a table with a tab between cells). The first line names the columns. For a file use tsv.load.
 
 ### Arguments
     text      the TSV, as a string
-    options   optional map: {types: false} keeps every cell as text
+    options   optional map of settings, see below
 
-By default numbers and true/false are converted; types: false keeps text. Quotes are ordinary characters. A row with the wrong number of cells is an error.
+### Settings
+    types   false: keep every cell as text (default true: numbers and true/false are converted)
+
+Quotes are ordinary characters. A row with the wrong number of cells is an error.
 More: man dksh-language.
+
+### Returns
+    a list with one map per row after the first line; each map has one entry for each column, named as the header names it
+    a cell is a string, or an int, float or boolean when it looks like one and types is not false; an empty cell is ""
+    [] for empty text, or a header with no rows
 
 ### Example
 ```dksh
@@ -500,11 +542,13 @@ TSV is a table with a tab between the cells; the first line names the columns. T
 ### Arguments
     records   a list of maps, one for each row
 
-A record without a column leaves that cell empty. A cell that holds a tab or a line break is an error; use csv.stringify for such data.
-
-There is no line break after the last row.
+The columns are all the names, in the order first seen; a missing or null value leaves the cell empty. One map on its own is written as one row. A cell that holds a tab or a line break is an error; use csv.stringify for such data.
 
 More: man dksh-language.
+
+### Returns
+    a string: the header line and one line per map, with no line break after the last row (except when that row is a single empty cell)
+    "" for an empty list
 
 ### Example
 ```dksh
@@ -532,14 +576,22 @@ cannot be written as TSV
 - usage: tsv.load(path, options)
 - summary: Read a TSV file.
 
-Reads a TSV file (a table with a tab between the cells) into records. The first line of the file names the columns.
+Reads a TSV file (a table with a tab between the cells). The first line of the file names the columns.
 
-path      the file, as text in quotes.
-options   optional: {types: false} keeps every cell as text.
+### Arguments
+    path      the file, as text in quotes
+    options   optional map of settings, see below
 
-It gives back an array (a list) of maps (named values), one per row. A missing file, or a row with the wrong number of cells, is an error you can catch.
+### Settings
+    types   false: keep every cell as text (default true: numbers and true/false are converted)
+
+A missing file, or a row with the wrong number of cells, is an error you can catch.
 
 See help tsv.parse for how cells become values.
+
+### Returns
+    a list with one map per row, its entries named by the header line; cells are converted as by tsv.parse, and an empty cell is ""
+    [] for an empty file, or one with only the header line
 
 ### Example
 ```dksh
@@ -558,10 +610,14 @@ apple 3
 
 Writes records to a file as TSV (a table with a tab between the cells).
 
-path      the file, as text in quotes.
-records   an array (a list) of maps (named values), one per row.
+### Arguments
+    path      the file, as text in quotes
+    records   a list of maps (named values), one per row
 
-The whole file is replaced (old contents are lost) and ends with a line break. A cell that holds a tab or a line break is an error. See help tsv.stringify.
+The whole file is replaced (old contents are lost) and ends with a line break (an empty list leaves an empty file). A cell that holds a tab or a line break is an error. See help tsv.stringify.
+
+### Returns
+    null (nothing): it is run to write the file
 
 ### Example
 ```dksh
@@ -578,22 +634,28 @@ Rex	3
 - usage: zsv.parse(text, options)
 - summary: Records from zsv text, each field of its column's type.
 
-Read zsv text into records. zsv is CSV whose header says each column's type, as in n~u8~0~zsv (column n, a small whole number). Use zsv.load for a file.
+Read zsv text. zsv is CSV whose header says each column's type, as in n~u8~0~zsv (column n, a small whole number). Use zsv.load for a file.
 
 ### Arguments
     text      the zsv, as a string
     options   optional map of settings, see below
 
-The options, written {name: value}:
-    partition   only the rows with these values in the grouping column
-    dense       true: add all-null rows where the index skips numbers
-    check       true: verify the index, partitions and checksum too
+### Settings
+    partition   one value, or a list: read only the rows with these in the grouping column (default: all rows)
+    dense       true: add all-null rows where the index skips numbers (default false)
+    check       true: also verify the index, partitions, rpl mark and checksum (default false)
 
-You get a list of maps, one per row, each cell of its column's type. An empty cell is null, "" is empty text. Without the ~zsv mark it is plain CSV, all text.
+Without the ~zsv mark on the header the text is read as plain CSV.
 
-A cell that does not fit its type is an error naming the line. A too large whole number stays text.
+A cell that does not fit its type is an error naming the line.
 
 More: man dksh-language.
+
+### Returns
+    a list with one map per row, with one entry for each column, named as the header names it
+    each value has its column's type: int, float, boolean or string; an empty cell is null and "" is an empty string; a whole number too large for dksh stays a string
+    for plain CSV (no ~zsv mark) every value is a string and an empty cell is ""
+    [] for empty text, or a header with no rows
 
 ### Example
 ```dksh
@@ -609,24 +671,29 @@ print("${rows}\n")
 - usage: zsv.stringify(records, options)
 - summary: Records as zsv text, types chosen from the values.
 
-Turns records (a list of maps, one per row) into zsv text: CSV whose header line says the type of each column. To write a file, use zsv.save.
+Turns records (a list of maps, one per row; one map is one row) into zsv text: CSV whose header line says the type of each column. To write a file, use zsv.save.
 
 ### Arguments
     records   a list of maps, one for each row
     options   optional map of settings, see below
 
-options, written {name: value}:
-    types        column name to type; {date: ""} means none declared
-    detect       true: also read numbers and true/false out of text
-    index        a whole-number column whose values only grow
-    partition    a column to group by
-    rpl          true: mark that every row is one line
-    ts, md5      true: record the time written, or add a checksum
-    sep          a separator other than ,
+### Settings
+    types       a map of column name to type, such as {n: "i32"}; {date: ""} means no type (default: chosen from the values)
+    detect      true: also read numbers and true/false out of strings when choosing types (default false)
+    index       the name of a whole-number column whose values only grow (default: none)
+    partition   the name of a column to group the rows by (default: none)
+    rpl         true: mark that every row is one line; left out if a value has a line break (default false)
+    ts          true: record in the header the time it was written (default false)
+    md5         true: record in the header a checksum of the rows (default false)
+    sep         one character to put between cells instead of a comma (default ",")
 
-Types are chosen from the values: the smallest whole-number type that fits, else f64, bool or str. Dates, lists and maps are written as text.
+Types are chosen from the values: the smallest whole-number type that fits, else f64, bool or str. A column that is all null gets no type. Dates, lists and maps are written as text. With partition, rows of the same group are moved together.
 
 More: man dksh-language.
+
+### Returns
+    a string: the header line and one line per record, ending with a line break
+    "" for an empty list
 
 ### Example
 ```dksh
@@ -643,12 +710,24 @@ n~i8~0~zsv
 - usage: zsv.load(path, options)
 - summary: Read a zsv file.
 
-Reads a zsv file (CSV with a type for each column) into records.
+Reads a zsv file (CSV with a type for each column).
 
-path      the file, as text in quotes.
-options   optional: partition, dense and check, as for zsv.parse. With partition, only the header and those parts of the file are read, which is quick for big files.
+### Arguments
+    path      the file, as text in quotes
+    options   optional map of settings, see below
 
-It gives back an array (a list) of maps (named values), one per row, with numbers as numbers and empty cells as null. A missing file or a badly formed one is an error you can catch.
+### Settings
+    partition   one value, or a list: read only the rows with these in the grouping column (default: all rows)
+    dense       true: add all-null rows where the index skips numbers (default false)
+    check       true: also verify the index, partitions, rpl mark and checksum (default false)
+
+With partition (and not check), only the header and those parts of the file are read, which is quick for big files.
+
+A missing file or a badly formed one is an error you can catch.
+
+### Returns
+    a list with one map per row, as zsv.parse gives: numbers as int or float, true/false as booleans, empty cells as null (all strings for plain CSV)
+    [] for an empty file, or one with only the header line
 
 ### Example
 ```dksh
@@ -677,11 +756,25 @@ print("${zsv.load("sales.zsv", {partition: 2025})}\n")
 
 Writes records to a file as zsv (CSV with a type for each column).
 
-path      the file, as text in quotes.
-records   an array (a list) of maps (named values), one per row.
-options   optional: types, detect, index, partition, rpl, ts, md5 and sep, as explained in help zsv.stringify.
+### Arguments
+    path      the file, as text in quotes
+    records   a list of maps (named values), one per row
+    options   optional map of settings, see below
+
+### Settings
+    types       a map of column name to type; "" means no type (default: chosen from the values)
+    detect      true: also read numbers and true/false out of strings (default false)
+    index       the name of a whole-number column whose values only grow (default: none)
+    partition   the name of a column to group the rows by (default: none)
+    rpl         true: mark that every row is one line (default false)
+    ts          true: record the time written (default false)
+    md5         true: record a checksum of the rows (default false)
+    sep         one character between cells (default ",")
 
 The whole file is replaced. If you edit a zsv file by hand, its partition map or checksum may become wrong: load it with {check: true} to find out, and save the records again to rebuild them.
+
+### Returns
+    null (nothing): it is run to write the file
 
 ### Example
 ```dksh
@@ -709,17 +802,25 @@ n~u8~0~zsv,name~str
 - usage: zsv.schema(path)
 - summary: What the header of a zsv file says.
 
-Reads only the first line of a zsv file (CSV with column types) and returns a map:
-    columns      one map each: name, type, index, partitions
-    separator    the character between cells
-    rowPerLine   whether every row is one line
-    time, md5    when written and checksum, or null
+Reads only the first line of a zsv file (CSV with column types), to tell you what is in it without reading the rows.
 More: man dksh-language.
 
 ### Arguments
     path   the zsv or CSV file to look at
 
-zsv is true when the header carries the ~zsv mark. For a plain CSV file it is false and every column type is null.
+### Returns
+    a map with these entries:
+    zsv          true when the header has the ~zsv mark, false for a plain CSV file
+    columns      a list with one map per column: name, type, index and partitions (below)
+      name         the column name, a string
+      type         a string such as "u8" or "str"; null when the column has no type (always for plain CSV)
+      index        true for the column whose values only grow
+      partitions   for the grouping column, a list of its values as strings; null for every other column
+    separator    the character between cells, a string
+    rowPerLine   true when the header marks every row as one line
+    time         when it was written, in seconds since 1970; null if not recorded
+    md5          the recorded checksum, a string; null if not recorded
+    for an empty file, columns is []
 
 ### Example
 ```dksh
@@ -752,15 +853,15 @@ Reads Ziggy text that you already have. Use ziggy.load for a file.
 ### Arguments
     text   the Ziggy, as a string
 
-    Ziggy                       becomes
-    struct  .{ .k = v }         a map (named values)
-    dictionary  { "k": v }      a map
-    enum  .name                 the string "name"
-    union  .name(v)             the map {name: v}
-
 Braces are optional at the top. An empty document or a name written twice is an error.
 
 More: man dksh-language.
+
+### Returns
+    the value the document holds, usually a map (named values):
+    struct  .{ .k = v }  and dictionary  { "k": v }  become a map; a list becomes a list
+    enum  .name  becomes the string "name"; union  .name(v)  becomes the map {name: v}
+    strings, numbers (int or float), true, false and null stay themselves
 
 ### Example
 ```dksh
@@ -785,6 +886,9 @@ Turns a value into Ziggy text. To write a file, use ziggy.save.
     structs   true: write a map whose names are all plain words as a struct .{ .k = v }, the outer one without braces, as config files look (default false: maps are dictionaries)
 
 A dksh enum value is written as .name. Functions and objects are an error. Text bytes that are not UTF-8 are written as \xNN.
+
+### Returns
+    a string: the Ziggy text, with no newline at the end
 
 ### Example
 ```dksh
@@ -811,12 +915,15 @@ print("${ziggy.stringify({name: "dksh", ports: [80, 443]}, {structs: true})}\n")
 - usage: ziggy.load(path)
 - summary: Read a Ziggy file.
 
-Reads a Ziggy file and gives back its values. It is ziggy.parse for a file.
+Reads a Ziggy file. It is ziggy.parse for a file.
 
 ### Arguments
     path   the file to read
 
 A missing file, or one that is not valid Ziggy, is an error you can catch. See help ziggy.parse for how Ziggy turns into values.
+
+### Returns
+    the value the file holds, usually a map, made as by ziggy.parse
 
 ### Example
 ```dksh
@@ -842,6 +949,9 @@ Writes a value to a file as Ziggy.
     structs   true: write a map whose names are all plain words as a struct .{ .k = v }, the outer one without braces, as config files look (default false: maps are dictionaries)
 
 The whole file is replaced, and comments in the old file are not kept. Only dksh enum values are written as enums, and unions are never written, so do not use this to rewrite a file whose enum or union names another program checks.
+
+### Returns
+    null (nothing): it is run to write the file
 
 ### Example
 ```dksh
@@ -873,16 +983,17 @@ Read XML text (tags such as <a x="1">hi</a>). Use xml.load for a file.
 ### Arguments
     text   the XML, as a string
 
-It gives the outer tag as a map (named values):
-    tag       the tag's name
-    attrs     the name="value" settings in the tag (all text)
-    content   a list of what is inside: text and more tags
-
 Comments, the DOCTYPE line and white space between tags are dropped. External entities (references to other files or web pages) are never read. Badly formed XML is an error saying where.
 
 More, with the size limits: man dksh-language.
 
 Prefixes are kept as written (the tag is "ns:a"); namespaces are not resolved. CDATA is read as ordinary text.
+
+### Returns
+    the outer tag as a map (named values) with three entries:
+    tag       the tag's name, a string
+    attrs     a map of the name="value" settings in the tag, every value a string; {} when there are none
+    content   a list of what is inside: strings for text, and maps of this same shape for tags; [] when empty
 
 ### Example
 ```dksh
@@ -900,12 +1011,16 @@ a 1 hi
 
 Turns a tag, written as a map, into XML text.
 
-element   a map (named values) with tag (the name), and optionally attrs (a map of settings) and content (an array, a list, of text and more tags of the same shape).
-indent    optional: the number of spaces for each level. The default 0 puts everything on one line.
+### Arguments
+    element   a map with tag (the name), and optionally attrs (a map of settings) and content (a list of text and more tags of the same shape)
+    indent    optional: spaces for each level, 0 to 16; the default 0 puts everything on one line
 
 Characters that mean something in XML, such as < and &, are written safely for you (as &lt; and &amp;). A name other than tag, attrs and content in the map is an error.
 
 A tag or attribute name must be a valid XML name (no spaces). A number in content or an attribute is written as text; null is an error. An element that holds text next to other tags is written on one line, whatever the indent.
+
+### Returns
+    a string: the XML text, with no newline at the end and no <?xml ...?> line
 
 ### Example
 ```dksh
@@ -931,12 +1046,18 @@ print("${xml.stringify(pets, 2)}\n")
 - usage: xml.load(path)
 - summary: Read an XML file.
 
-Reads an XML file and gives back the outer tag as a map (named values) with tag, attrs and content. It is xml.parse for a file.
+Reads an XML file. It is xml.parse for a file.
 
 ### Arguments
     path   the file to read
 
 A missing or badly formed file is an error you can catch. See help xml.parse.
+
+### Returns
+    the outer tag as a map (named values) with three entries:
+    tag       the tag's name, a string
+    attrs     a map of the settings in the tag, every value a string; {} when there are none
+    content   a list of text strings and maps of this same shape; [] when empty
 
 ### Example
 ```dksh
@@ -955,11 +1076,15 @@ host alpha
 
 Writes a tag, given as a map, to a file as XML.
 
-path      the file, as text in quotes.
-element   a map with tag, attrs and content, as for xml.stringify.
-indent    optional: spaces for each level, default 2.
+### Arguments
+    path      the file, as text in quotes
+    element   a map with tag, attrs and content, as for xml.stringify
+    indent    optional: spaces for each level, 0 to 16 (default 2)
 
 The whole file is replaced. Comments and a DOCTYPE line in the old file are not kept.
+
+### Returns
+    null (nothing): it is run to write the file
 
 ### Example
 ```dksh
@@ -994,7 +1119,13 @@ Reads a property list, the settings format of macOS (used by launchd, preference
 ### Arguments
     text   the property list, XML or binary, as a string
 
-A dict becomes a map (named values), an array an array (a list), <data> the bytes as a string, and <date> a date and time in UTC (the universal time zone). It can only read; there is no way to write a property list. Text that is not a property list is an error.
+It can only read; there is no way to write a property list. Text that is not a property list is an error.
+
+### Returns
+    the value the property list holds, usually a map (named values):
+    a dict becomes a map, an array a list, a string a string, integer an int, real a float, true/false a boolean
+    <data> becomes a string of the bytes; <date> a datetime, in UTC (the universal time zone) when written with Z, as property lists are
+    the binary form can also hold null, and a UID, which becomes the map {uid: number}
 
 ### Example
 ```dksh
@@ -1013,12 +1144,15 @@ demo true 1 2.5
 - usage: plist.load(path)
 - summary: Read a property list file, XML or binary.
 
-Reads a macOS property list file, XML or binary, and gives back its values. It is plist.parse for a file.
+Reads a macOS property list file, XML or binary. It is plist.parse for a file.
 
 ### Arguments
     path   the file to read
 
 A missing file, or one that is not a property list, is an error you can catch. See help plist.parse.
+
+### Returns
+    the value the file holds, usually a map (named values), made as by plist.parse
 
 ### Example
 ```dksh
@@ -1110,9 +1244,7 @@ Programs such as ps (running programs), df (disk space) and ss (network connecti
 
 It only reads; no program wants a table written back.
 
-(The pipeline stage written table, as in rows |> table, is something else: it draws records as a table. See help table.)
-
-A missing or null field shows as -. A list or a record inside shows as JSON. The result has no final newline.
+(The pipeline stage written table, as in rows |> table, is something else: it draws records as a table. In that drawing a missing or null field shows as -, and a list or a record inside shows as JSON. See help table.)
 
 ### Example
 ```dksh
@@ -1135,11 +1267,14 @@ Turn JSON text you already have into values. To read a file use json.load.
 
 In a script, put the text in single quotes so its double quotes need no escaping.
 
-An object becomes a map (read as m.name), an array a list; text, numbers, true, false and null stay the same (null means "no value").
-
 Badly written JSON is an error with line and column. Names need double quotes. A whole number too big for 64 bits is an error.
 
 A name written twice keeps its last value. A number too big for a float, such as 1e400, becomes inf, which json.stringify cannot write.
+
+### Returns
+    the value the text holds: an object becomes a map (read as m.name), an array a list, text a string
+    true and false are booleans, null is null (no value); a number with a . or an e is a float, any other an int
+    {} gives an empty map and [] an empty list
 
 ### Example
 ```dksh
@@ -1157,12 +1292,14 @@ print("${data.a[1]}\n")
 
 Turns a value from your script into JSON text.
 
-v        the value: a map (named values), array (list), text, number, true/false or null.
-indent   optional: 1 to 16 spaces per level, to spread it over lines for people to read. The default 0 makes one compact line.
+### Arguments
+    v        the value: a map (named values), list, text, number, true/false or null
+    indent   optional: 0 to 16 spaces per level, to spread it over lines for people to read; the default 0 makes one compact line
 
-It gives back a string with no newline at the end. Functions, objects and the numbers "not a number" and infinity cannot be written and are an error. Dates and times are written as text. Bytes that are not valid text (UTF-8) become a replacement mark.
+Functions, objects and the numbers "not a number" and infinity cannot be written and are an error. Dates and times are written as text. Bytes that are not valid text (UTF-8) become a replacement mark.
 
-indent is 0 to 16.
+### Returns
+    a string: the JSON text, with no newline at the end
 
 ### Example
 ```dksh
@@ -1190,12 +1327,15 @@ print("${json.stringify({tags: ["a", "b"]}, 2)}\n")
 - usage: json.load(path)
 - summary: Read a JSON file.
 
-Reads a JSON file and gives back its values. It is json.parse for a file.
+Reads a JSON file. It is json.parse for a file.
 
 ### Arguments
     path   the file to read
 
 A missing file or bad JSON is an error you can catch with try and catch. See help json.parse for how JSON turns into values.
+
+### Returns
+    the value the file holds, usually a map or a list, made as by json.parse
 
 ### Example
 ```dksh
@@ -1226,11 +1366,15 @@ print("${settings.port}\n")
 
 Writes a value to a file as JSON.
 
-path     the file, as text in quotes. Its folder must exist.
-v        the value, usually a map (named values) or an array (a list).
-indent   optional: spaces per level, default 2. Write 0 for one compact line.
+### Arguments
+    path     the file, as text in quotes; its folder must exist
+    v        the value, usually a map (named values) or a list
+    indent   optional: 0 to 16 spaces per level (default 2); 0 writes one compact line
 
 The whole file is replaced. The new file is written beside the old one and then swapped in, so a failed write leaves the old file whole. The file's permissions are kept, and a symbolic link (a shortcut to another file) stays a link.
+
+### Returns
+    null (nothing): it is run to write the file
 
 ### Example
 ```dksh
@@ -1258,12 +1402,17 @@ print(file.read("pet.json"))
 - usage: toml.parse(text)
 - summary: TOML text to a map.
 
-Turns TOML text (name = value lines under [section] headings) that you already have into a map (named values). Use toml.load for a file.
+Turns TOML text (name = value lines under [section] headings) that you already have into values. Use toml.load for a file.
 
 ### Arguments
     text   the TOML, as a string
 
-Each [section] becomes a map inside the result, so port under [server] is read as c.server.port. Dates and times become date-and-time values. Bad TOML, such as a name set twice, is an error that says the line and column.
+Each [section] becomes a map inside the result, so port under [server] is read as c.server.port. Bad TOML, such as a name set twice, is an error that says the line and column.
+
+### Returns
+    a map (named values) with one entry per name; each [section] is a map inside it
+    values are strings, ints, floats, booleans, datetimes (for dates and times), lists and maps
+    {} (an empty map) for empty text
 
 ### Example
 ```dksh
@@ -1299,9 +1448,13 @@ Turns a map (named values) into a TOML document. Maps inside it become [section]
 
 The top level must be a map; anything else is an error.
 
-It gives back a string. A name whose value is null (no value) is left out; a null inside a list is an error, since TOML cannot hold it.
+A name whose value is null (no value) is left out; a null inside a list is an error, since TOML cannot hold it.
 
 Values that are not maps are written first, then each map as a [section], so the order of keys may change.
+
+### Returns
+    a string: the TOML document, ending with a newline
+    "" for an empty map
 
 ### Example
 ```dksh
@@ -1327,12 +1480,15 @@ port = 80
 - usage: toml.load(path)
 - summary: Read a TOML file.
 
-Reads a TOML file and gives back a map (named values). It is toml.parse for a file.
+Reads a TOML file. It is toml.parse for a file.
 
 ### Arguments
     path   the file to read
 
 A missing file or bad TOML is an error you can catch with try and catch. See help toml.parse.
+
+### Returns
+    a map (named values), each [section] a map inside it, made as by toml.parse; {} for an empty file
 
 ### Example
 ```dksh
@@ -1358,6 +1514,9 @@ Writes a map to a TOML file, keeping comments (starting with #) already there.
 Only differences are changed, and comments at the top of the file, set
 off by a blank line, stay even if the first name goes. Comments inside lists and inline tables are LOST, and layout is tidied. A file that is not valid TOML is not overwritten, and a failed write keeps the old one.
 More: man dksh-language.
+
+### Returns
+    null (nothing): it is run to change the file; if nothing differs, the file is not touched
 
 ### Example
 ```dksh
@@ -1396,13 +1555,17 @@ For KEY=value files such as /etc/os-release or .env. Use envfile.load for a file
   - 'single quotes' keep a value as written; "double quotes" read \n and \".
   - Unquoted, a # after a space starts a comment. $HOME is not replaced.
 
-Every value is a string. A repeated name keeps the last value; a line that is not an assignment is an error.
+A repeated name keeps the last value; a line that is not an assignment is an error.
 
 More: man dksh-language.
 
 A quoted value must fit on one line: write \n for a line break.
 
 Spaces around = are allowed. A name must start with a letter or _.
+
+### Returns
+    a map with one entry for each name; every value is a string (KEY= gives "")
+    {} (an empty map) when there are no assignments
 
 ### Example
 ```dksh
@@ -1437,7 +1600,11 @@ Turns a map (named values) into KEY=value lines, one per name.
 
 Every value must be a string; turn a number into text with str() first, or you get an error.
 
-A value is put in quotes only when it needs to be. It gives back a string that ends with a newline.
+A value is put in quotes only when it needs to be.
+
+### Returns
+    a string: one KEY=value line per name, ending with a newline
+    "" for an empty map
 
 ### Example
 ```dksh
@@ -1462,12 +1629,16 @@ PORT=80
 - usage: envfile.load(path)
 - summary: Read a KEY=value file.
 
-Reads a KEY=value file, such as /etc/os-release or a .env file, into a map (named values). It is envfile.parse for a file.
+Reads a KEY=value file, such as /etc/os-release or a .env file, with the same rules as envfile.parse.
 
 ### Arguments
     path   the file to read
 
-Every value is a string. A missing file or a bad line is an error you can catch. See help envfile.parse for the rules.
+A missing file or a bad line is an error you can catch. See help envfile.parse for the rules.
+
+### Returns
+    a map with one entry for each name; every value is a string
+    {} (an empty map) for a file with no assignments
 
 ### Example
 ```dksh
@@ -1499,8 +1670,9 @@ web 8080
 
 Writes a map (named values) to a file as KEY=value lines.
 
-path   the file, as text in quotes.
-map    the whole new contents; every value must be a string.
+### Arguments
+    path   the file, as text in quotes
+    map    the whole new contents; every value must be a string
 
 In an existing file only what differs changes: comment lines, blank lines,
 the order, "export" and comments after a value stay. New names go at the
@@ -1509,6 +1681,9 @@ so while its value is the same, and is otherwise written once.
 
 A file that is not a KEY=value file is not overwritten (an error you can
 catch), and a failed write keeps the old file.
+
+### Returns
+    null (nothing): it is run to change the file; if nothing differs, the file is not touched
 
 ### Example
 ```dksh
@@ -1537,7 +1712,7 @@ PORT=8080
 - usage: ini.parse(text, {duplicates: "last"})
 - summary: INI text to a map; each [section] is a map inside it.
 
-Read INI text (name = value lines under [section] headings, as in .gitconfig or systemd units) into a map (named values). Use ini.load for a file.
+Read INI text (name = value lines under [section] headings, as in .gitconfig or systemd units) into values. Use ini.load for a file.
 
 ### Arguments
     text   the INI text, as a string
@@ -1545,11 +1720,16 @@ Read INI text (name = value lines under [section] headings, as in .gitconfig or 
 ### Settings
     duplicates   "last" keeps the last value of a repeated name (default); "list" makes every value a list of all of them
 
-Each [section] is a map inside the result: name under [user] is c.user.name. Every value is a string. Lines starting with ; or # are comments. A line that is neither is an error.
+Lines starting with ; or # are comments. A line that is neither is an error.
 
 More: man dksh-language.
 
 A value in double quotes loses them. A ; or # after a value is part of the value: only a line that starts with ; or # is a comment. A colon works in place of =.
+
+### Returns
+    a map (named values): names before any section are entries of it, and each [section] is a map inside it, so name under [user] is c.user.name
+    every value is a string; with duplicates: "list" every value is a list of strings, even a name written once
+    {} (an empty map) for text with no names or sections
 
 ### Example
 ```dksh
@@ -1581,9 +1761,13 @@ Turns a map (named values) into INI text.
 
 A value that is itself a map becomes a [section]; the other names are written first, before any section.
 
-A value must be a string, or an array (a list) of strings, which is written as the same name repeated. Numbers must be turned into text with str() first. A map inside a section is an error, since INI files have nothing deeper. It gives back a string.
+A value must be a string, or an array (a list) of strings, which is written as the same name repeated. Numbers must be turned into text with str() first. A map inside a section is an error, since INI files have nothing deeper.
 
 A value with a line break is an error: an INI file cannot hold one.
+
+### Returns
+    a string: the INI text, ending with a newline
+    "" for an empty map
 
 ### Example
 ```dksh
@@ -1611,7 +1795,7 @@ ExecStart = /bin/b
 - usage: ini.load(path, {duplicates: "last"})
 - summary: Read an INI file.
 
-Reads an INI file (name = value lines under [section] headings) into a map (named values). It is ini.parse for a file.
+Reads an INI file (name = value lines under [section] headings). It is ini.parse for a file.
 
 ### Arguments
     path   the file's name, as text in quotes
@@ -1620,6 +1804,10 @@ Reads an INI file (name = value lines under [section] headings) into a map (name
     duplicates   "last" keeps the last value of a repeated name (default); "list" makes every value a list of all of them
 
 A missing file or a bad line is an error you can catch.
+
+### Returns
+    a map (named values) with a map inside for each [section], as ini.parse gives
+    every value is a string, or with duplicates: "list" a list of strings; {} for a file with no names or sections
 
 ### Example
 ```dksh
@@ -1637,8 +1825,9 @@ Ann
 
 Writes a map (named values) to a file in INI form.
 
-path   the file, as text in quotes.
-map    the whole new contents; see help ini.stringify.
+### Arguments
+    path   the file, as text in quotes
+    map    the whole new contents; see help ini.stringify
 
 In an existing file only what differs changes: comment lines, blank lines
 and the order stay. New names go after the others of their section, new
@@ -1647,6 +1836,9 @@ several times stays so while its last value (or its list) is the same.
 
 A file that is not an INI file is not overwritten (an error you can catch),
 and a failed write keeps the old file.
+
+### Returns
+    null (nothing): it is run to change the file; if nothing differs, the file is not touched
 
 ### Example
 ```dksh
@@ -1676,29 +1868,34 @@ name = Bo
 - usage: table.parse(text, options)
 - summary: Columns of text, as in ps, df and ss, to an array of maps.
 
-Turns a table of text in columns, as printed by ps, df or free, into a list of maps, one per row, so you can write row.PID.
+Turns a table of text in columns, as printed by ps, df or free, into records you can use, so you can write row.PID.
 
 ### Arguments
     text      the table, as a string
     options   optional map of settings, see below
 
-The first line names the columns, spaces and tabs separate them, and the last column takes the rest of the line. A missing cell is "". Blank lines are skipped. text is often capture(ps).out.
+The first line names the columns, spaces and tabs separate them, and the last column takes the rest of the line. Blank lines are skipped. text is often capture(ps).out.
 
-options, written {name: value}:
-    columns      names for the columns; the first line is then data
-    header       whether the first line names the columns
-    skip         drop this many lines from the start
-    types        true: turn numbers into numbers ("007", "49%" stay text)
-    separator    one character between columns, such as ":"; no header
-    fixed        true: cut where header words start
-    comment      text that starts a comment, such as "#"
-    quotes       true: "quoted words" are one column
+### Settings
+    columns     a list of names for the columns; the first line is then data, unless header is true (default: none)
+    header      whether the first line names the columns (default true, but false when columns or separator is given)
+    skip        drop this many lines from the start (default 0)
+    types       true: turn numbers into int or float; "007" and "49%" stay strings (default false)
+    separator   one character between columns, such as ":" (default: any run of spaces and tabs)
+    fixed       true: cut each line where the header words start; needs a header (default false)
+    comment     text that starts a comment, such as "#", at the start of a line or after a blank (default: none)
+    quotes      true: "quoted words" are one column (default false)
 
 More: man dksh-language.
 
 Two columns with the same name overwrite each other: the last wins. A header with a space in it, such as "Mounted on", becomes two columns: name them yourself with {columns: [...], skip: 1}.
 
-With header: false the columns are named column1, column2, and so on.
+When there is no header and no columns, the columns are named column1, column2, and so on.
+
+### Returns
+    a list with one map per row, with one entry for each column name
+    every value is a string, or an int or float when types is true and it is a number; a missing cell is ""
+    [] for empty text, or a header with no rows
 
 ### Example
 ```dksh
@@ -1792,7 +1989,8 @@ Writes bytes as base64 text, made of letters, digits, + and /, often ending in =
     url   true: use - and _ instead of + and /, safe in web addresses and file names (default false)
     pad   false: leave off the = at the end (default true)
 
-It gives back the base64 text.
+### Returns
+    a string: the base64 text; "" for empty input
 
 ### Example
 ```dksh
@@ -1824,9 +2022,12 @@ Turns base64 text back into the bytes it stands for.
 
 Both alphabets (with + / or - _) are read, with or without the = at the end, and blanks are ignored.
 
-It gives back a string. Text that is not base64 is an error.
+Text that is not base64 is an error.
 
 Bytes that are not valid text show as a replacement mark but are kept: encoding the result again gives the same base64.
+
+### Returns
+    a string holding the decoded bytes, which need not be readable text; "" for empty input
 
 ### Example
 ```dksh
@@ -1862,7 +2063,8 @@ Makes text safe to put into a web address. Every byte other than letters, digits
 
 Encode each value on its own, not a whole address, or the : and / would be encoded too.
 
-It gives back the encoded string.
+### Returns
+    a string: the encoded text; "" for empty input
 
 ### Example
 ```dksh
@@ -1895,6 +2097,9 @@ A + stays a plus (some web forms use + for a space; change it yourself if you ne
 
 Bytes that are not valid text show as a replacement mark.
 
+### Returns
+    a string: the decoded text; "" for empty input
+
 ### Example
 ```dksh
 print("${url.decode("a%20b%26c")}\n")
@@ -1921,9 +2126,12 @@ Works out the SHA-256 checksum of a piece of text: a fingerprint of 64 character
 ### Arguments
     text   the string to fingerprint
 
-The result is always 64 characters, whatever the length of the text, and the same text always gives the same result. A number must be turned into text first with str().
+The same text always gives the same result. A number must be turned into text first with str().
 
 For a file use hash.sha256File; for a longer fingerprint hash.sha512. Do not use this to store passwords; use a program made for that.
+
+### Returns
+    a string of 64 characters (0-9 and a-f), whatever the length of the text, even for ""
 
 ### Example
 ```dksh
@@ -1957,6 +2165,9 @@ Large files are fine. A missing file is an error.
 
 A folder is an error, as a missing file is.
 
+### Returns
+    a string of 64 characters (0-9 and a-f): the checksum of the bytes in the file
+
 ### Example
 ```dksh
 file.write("data.txt", "abc")
@@ -1988,14 +2199,15 @@ ok
 Signs a message with a secret key (HMAC), showing who sent it and that it was not changed.
 
 ### Arguments
-    algorithm   "sha256" or "sha512"
+    algorithm   "sha256" or "sha512", in lower case
     key         the secret key
     message     the text to sign
 
-The result is lowercase hex: 64 or 128 characters. When checking a signature, compare the whole value.
+When checking a signature, compare the whole value.
 More: man dksh-language.
 
-The algorithm is written in lower case: "sha256" or "sha512".
+### Returns
+    a string of lowercase hex digits (0-9 and a-f): 64 for "sha256", 128 for "sha512"
 
 ### Example
 ```dksh
@@ -2017,6 +2229,9 @@ Works out the SHA-1 checksum (a fingerprint of 40 characters, 0-9 and a-f) of a 
 
 Use it to compare with a number someone has published. It is not safe for security; use hash.sha256 when you have the choice.
 
+### Returns
+    a string of 40 characters (0-9 and a-f)
+
 ### Example
 ```dksh
 print("${hash.sha1("abc")}\n")
@@ -2036,6 +2251,9 @@ Works out the SHA-1 checksum (40 characters) of a file's contents, to compare wi
     path   the file to fingerprint
 
 The file is read in pieces, so it can be large. A missing file is an error.
+
+### Returns
+    a string of 40 characters (0-9 and a-f): the checksum of the bytes in the file
 
 ### Example
 ```dksh
@@ -2060,6 +2278,9 @@ The same text always gives the same result.
 
 Not for storing passwords.
 
+### Returns
+    a string of 128 characters (0-9 and a-f)
+
 ### Example
 ```dksh
 print("${hash.sha512("abc")}\n")
@@ -2079,6 +2300,9 @@ Works out the SHA-512 checksum (128 characters) of a file's contents. Use it whe
     path   the file to fingerprint
 
 The file is read in pieces, so it can be large. A missing file is an error.
+
+### Returns
+    a string of 128 characters (0-9 and a-f): the checksum of the bytes in the file
 
 ### Example
 ```dksh
@@ -2101,6 +2325,9 @@ Works out the MD5 checksum (32 characters, 0-9 and a-f) of a piece of text.
 
 Use it only to compare with a number someone has published. It is not safe for security, because it can be forged.
 
+### Returns
+    a string of 32 characters (0-9 and a-f)
+
 ### Example
 ```dksh
 print("${hash.md5("abc")}\n")
@@ -2121,6 +2348,9 @@ Works out the MD5 checksum (32 characters) of a file's contents, to compare with
 
 The file is read in pieces, so it can be large. A missing file is an error.
 
+### Returns
+    a string of 32 characters (0-9 and a-f): the checksum of the bytes in the file
+
 ### Example
 ```dksh
 file.write("data.txt", "abc")
@@ -2139,6 +2369,9 @@ Works out the CRC32 checksum (8 characters, 0-9 and a-f) of a piece of text. It 
 
 ### Arguments
     text   the string to check
+
+### Returns
+    a string of 8 characters (0-9 and a-f), not a number
 
 ### Example
 ```dksh
@@ -2159,6 +2392,9 @@ Works out the CRC32 checksum (8 characters) of a file's contents, to spot accide
     path   the file to check
 
 The file is read in pieces, so it can be large. A missing file is an error.
+
+### Returns
+    a string of 8 characters (0-9 and a-f), not a number: the checksum of the bytes in the file
 
 ### Example
 ```dksh

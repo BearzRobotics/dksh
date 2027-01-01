@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: the tree-sitter grammar did not parse a command whose program is a variable, such as `$me -x script.dksh`.
+- Fixed: `int()` of a number just outside the range of an int, such as `int(9.25e18)`, crashed dksh. It is a conversion error that can be caught, as other values too large are.
+- Docs: every function and method says what it returns (`Returns`), and its arguments and defaults were read against the code; many rows that were wrong or missing are fixed.
+- New manual page `dksh-reference(7)`: every `help` page, generated from the same source.
+- New shipped module `manpage`: `manpage.toRoff` turns our Markdown pages into man(7), and `manpage.fromRoff` turns man(7) and mdoc(7) pages into Markdown, listing the lines it could not convert. `tools/mkroff.dksh` uses it.
+- `help` usage lines of `pattern.replace`, `pattern.split` and `list.flatten` show defaults that can be typed (`all`, `none`); `null` was never accepted there.
 - The reference docs have one source, `docs/source/*.md`; `tools/mkhelp.py` writes the `help` entries from it. Every `help` page is unchanged; `help --json` lists the entries in a new order.
 - Docs: each `{name: value}` setting in a usage line has its own row, and the test requires it. `help regex` shows that you keep the result and call its methods, calls its argument `expression`, and says where the space goes in an optional word. `help errors` says that errors pass up through callers. `help color` lists the `DKSH_COLORS` names. The second copy of the usage line is gone.
 - Fixed: `regex.replace(...)` and the other pattern methods written on `regex` itself suggested `text.replace(regex, ...)`, which is wrong. The hint now says to make a pattern and call the method on it, and the five `help regex.*` pages begin with that.

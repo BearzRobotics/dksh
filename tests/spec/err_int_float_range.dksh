@@ -1,0 +1,7 @@
+# The edges of int: -2^63 converts, 2^63 and values just outside do not (they crashed dksh).
+print("${int(-9223372036854775808.0)}\n")
+print("${int(9223372036854774784.0)}\n")
+for (f in [9223372036854775808.0, 9.25e18, -9.25e18]) {
+	try { int(f) } catch (e) { print("no\n") }
+}
+print("${int(9.25e18)}\n")

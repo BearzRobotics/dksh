@@ -38,11 +38,12 @@ print("${later}\n")
 - usage: time.now()
 - summary: This moment, with the local offset.
 
-Gives the current date and time as a datetime. It takes no arguments.
-
-The offset is how far your time zone is ahead of or behind UTC (the world's reference time); it is part of the value.
+Gives the current date and time. It takes no arguments.
 
 Read parts of it with a dot (time.now().year, time.now().hour) or turn it into text with time.format. To time how long something takes, use time.measure or time.monotonic instead: the clock can be changed while your script runs.
+
+### Returns
+    a datetime: the date and time now, to fractions of a second, with the offset of your time zone (how far it is ahead of or behind UTC, the world's reference time)
 
 ### Example
 ```dksh
@@ -63,12 +64,17 @@ print("${now.weekday}, ${now.year}-${now.month}-${now.day}\n")
 - usage: time.at(seconds, zone = local)
 - summary: The moment so many seconds after 1970.
 
-Computers often store a moment as a number: the seconds since the start of 1970 (UTC). time.at turns that number into a datetime.
+Computers often store a moment as a number: the seconds since the start of 1970 (UTC). time.at turns that number into a date and time.
 
+### Arguments
     seconds    the number (a fraction is fine); a datetime is also accepted
-    zone       optional: show the moment as seen there, instead of in your local zone
+    zone       optional: show the moment as seen there; without it a number is shown in your local zone, and a datetime is given back unchanged
 
 A zone is written as the TZ setting takes it: a name from the zone database (America/Chicago), UTC, or a rule like EST5EDT. A zone that does not exist is an error.
+
+### Returns
+    a datetime with the offset of the zone (your local zone when none is given)
+    when seconds is a datetime and no zone is given, that same datetime
 
 ### Example
 ```dksh
@@ -92,9 +98,7 @@ print("${time.at(meeting, "Asia/Tokyo")}\n")
 - usage: time.parse(text) | time.parse(text, format)
 - summary: A date, a time or both from text.
 
-Turns text into a datetime.
-
-    time.parse(text, format)
+Turns text into a date and time.
 
 ### Arguments
     text     the date or time as text
@@ -111,6 +115,10 @@ Text that does not fit, or an impossible date, is an error.
 More: man dksh-language.
 
 Without format, an offset must be written +01:00, and numbers need two digits (2026-01-05, 09:30).
+
+### Returns
+    a datetime holding what the text says: a date and time with an offset, one without, a date alone, or a time of day alone
+    nothing is filled in from today; text that does not fit is an error, never null
 
 ### Example
 ```dksh
@@ -133,18 +141,22 @@ print("${time.parse("14/12/2026", "%d/%m/%Y")}\n")
 - usage: time.format(format = "%Y-%m-%d %H:%M:%S", when = now, zone = local)
 - summary: A time as text, with strftime conversions.
 
-    format    the layout; default "%Y-%m-%d %H:%M:%S"
-    when      a datetime or seconds since 1970; default now
-    zone      optional: the zone to show it in (see `help time.at`)
+### Arguments
+    format    optional: the layout (default "%Y-%m-%d %H:%M:%S")
+    when      optional: a datetime or seconds since 1970 (default now)
+    zone      optional: the zone to show it in (see `help time.at`); without it a datetime keeps its own offset, and seconds are shown in your local zone
 
 Codes in the format are replaced, other characters are kept:
     %Y year   %m month   %d day   %H hour   %M minute   %S second
     %A day name   %B month name   %F the date   %T the time
-    %% a percent sign; %-d drops the padding (7, not 07)
+    %% a percent sign; %-m %-d %-H %-I drop the padding (7, not 07)
 
 More: man dksh-language.
 
 Other codes work: %a %b %e %y %I %p %j %z %Z %s %c %D %R. An unknown code (there is no %f) and a lone % are errors. There is no code for fractions of a second.
+
+### Returns
+    a string: the format with its codes filled in; a date alone reads as 00:00, a time of day alone as 1970-01-01
 
 ### Example
 ```dksh
@@ -162,11 +174,15 @@ Monday, 7 December 2026
 
 Find out how slow a piece of work is.
 
+### Arguments
     fn    a function with no arguments, holding the work
 
-It runs once; what it returns is dropped. The answer is a float (a number with a fraction) of seconds, so print it with a format or round it.
+It runs once; what it returns is dropped. An error inside it is passed on.
 
 Write a short function as () => sleep(1), several steps as fn() { ... }.
+
+### Returns
+    a float (a number with a fraction): the seconds the function took; round it before showing it
 
 ### Example
 ```dksh
@@ -182,17 +198,22 @@ true
 - usage: time.duration(text)
 - summary: Seconds, as a float, for text such as 1h30m, 90s or 1.5h.
 
-Lets people write lengths of time the natural way (in a setting or an option) and gives you the number of seconds.
+Lets people write lengths of time the natural way (in a setting or an option) and turns them into seconds.
 
+### Arguments
     text    numbers, each followed by a unit
 
 The units:
     ns  us  ms    billionths, millionths, thousandths of a second
     s   m   h     seconds, minutes, hours
     d   w         days (86400 seconds), weeks
-Pieces add up: 1d2h is a day and two hours. The result is a float (a number with a fraction). A number without a unit, such as "90", or any text that is not a duration, is an error that names it.
+
+Pieces add up: 1d2h is a day and two hours. A number without a unit, such as "90", or any text that is not a duration, is an error that names it.
 
 Units are lower case (1H is an error). A minus sign, months and years are not allowed. Blanks between pieces are fine: "1h 30m".
+
+### Returns
+    a float (a number with a fraction): the length in seconds
 
 ### Example
 ```dksh
@@ -221,9 +242,13 @@ please add a unit, such as 90s
 
 Answers "how long ago was that?".
 
+### Arguments
     t    a datetime, or a number of seconds since 1970
 
-It gives a float (a number with a fraction) of seconds. A moment in the future gives a negative number. A time of day without a date is an error, because it does not say which day.
+A time of day without a date is an error, because it does not say which day.
+
+### Returns
+    a float (a number with a fraction): the seconds from t to now; negative when t is in the future
 
 ### Example
 ```dksh
@@ -248,11 +273,14 @@ if (days > 30) {
 - usage: time.monotonic()
 - summary: Seconds from a clock that never goes back.
 
-Gives a float (a number with a fraction) of seconds from a clock that only moves forward. It takes no arguments.
+Reads a clock that only moves forward. It takes no arguments.
 
 The number on its own means nothing, since where it starts is not defined: take two readings and subtract.
 
 Unlike time.now, it does not jump when someone (or a time server) sets the clock, so it is the one for timing and for timeouts.
+
+### Returns
+    a float (a number with a fraction): the clock reading in seconds
 
 ### Example
 ```dksh
@@ -287,12 +315,16 @@ Gives the date some way after (or, with negative numbers, before) another.
     time.add(t, {months: 1, days: 2})
 
 ### Arguments
-    t   the datetime to start from
+    t       the datetime to start from (or seconds since 1970)
+    units   a map of how far to move, with any of years, months, days, hours, minutes, seconds; negative numbers go back; years and months must be whole
 
-The units are years, months, days, hours, minutes and seconds. If the new month has no such day you get its last day. A plain date takes only days, months and years.
+If the new month has no such day you get its last day. A plain date has no time of day, so it can only move by whole days, months and years.
 More: man dksh-language.
 
-A time of day cannot be added to. weeks is not a unit: write days: 7. On a date, days must be a whole number.
+A time of day cannot be added to. weeks is not a unit: write days: 7.
+
+### Returns
+    a new datetime of the same kind as t (a date stays a date), with the same offset, even across a daylight saving change; t itself is not changed
 
 ### Example
 ```dksh
@@ -320,10 +352,14 @@ print("${reminder}\n")
 
 Rounds a datetime down, for instance to group log lines by day.
 
+### Arguments
     t       the datetime (or seconds since 1970)
     unit    "second", "minute", "hour", "day", "week", "month" or "year"
 
-A week starts on Monday. Every unit drops the fraction of a second. A date stays as it is for units smaller than a day; a time of day has no day, week, month or year.
+A week starts on Monday. Every unit drops the fraction of a second. A date stays as it is for units of a day or smaller; a time of day has no day, week, month or year.
+
+### Returns
+    a new datetime at the start of that unit, of the same kind as t and with the same offset (even across a daylight saving change)
 
 ### Example
 ```dksh
@@ -350,18 +386,23 @@ print("${time.truncate(t, "week")}\n")
 
 For text a person typed, such as "--since yesterday". It reads what time.parse reads without a format, and more:
 
-### Arguments
-    text   what a person typed, such as yesterday or -2h
-
     10:30                    that time today
     2026-12-14               midnight at the start of that day
     now  today  yesterday  tomorrow
     -2h  +1d  90m ago        counted from now
     @86400                   seconds since 1970
 
-The .unix field is seconds since 1970. Text it cannot read, such as "next week", is an error.
+### Arguments
+    text   what a person typed, such as yesterday or -2h
+
+Text it cannot read, such as "next week", is an error.
 
 An offset needs a sign or the word ago: -2h, +1d or 2h ago. 2h alone is an error. Words and units are lower case.
+
+### Returns
+    a datetime; now, an offset such as -2h, and @SECONDS carry the offset of your time zone
+    a time of day (that time today), a date, today, yesterday, tomorrow (each at midnight) and a date and time without an offset give a local date and time, with no offset
+    a full date and time with an offset keeps it
 
 ### Example
 ```dksh
@@ -388,9 +429,13 @@ now is after the cutoff
 - usage: time.fromFiletime(ticks)
 - summary: The moment of a Windows FILETIME.
 
-Windows stores many times (on NTFS disks, in the registry, in event logs) as a FILETIME: a huge count of 100-nanosecond steps since 1601-01-01 UTC. This turns one into a datetime, in your local zone.
+Windows stores many times (on NTFS disks, in the registry, in event logs) as a FILETIME: a huge count of 100-nanosecond steps since 1601-01-01 UTC. This turns one into a date and time.
 
+### Arguments
     ticks    the FILETIME, a whole number
+
+### Returns
+    a datetime with the offset of your local zone
 
 ### Example
 ```dksh
@@ -406,11 +451,15 @@ print("${time.fromFiletime(133801234567890000)}\n")
 - usage: time.toFiletime(t)
 - summary: Windows FILETIME ticks of a datetime or of seconds since 1970.
 
-The reverse of time.fromFiletime: gives a whole number of 100-nanosecond steps since 1601-01-01 UTC, the way Windows stores times.
+The reverse of time.fromFiletime: turns a time into the form Windows stores.
 
+### Arguments
     t    a datetime, or seconds since 1970
 
 A time of day without a date is an error.
+
+### Returns
+    an int: the number of 100-nanosecond steps since 1601-01-01 UTC
 
 ### Example
 ```dksh
@@ -427,9 +476,13 @@ print("${time.toFiletime(0)}\n")
 
 Old disk formats (FAT, as on many USB sticks) and zip files pack a date and time into one 32-bit number. This unpacks it.
 
+### Arguments
     n    that number: the date in the high 16 bits (year since 1980, month, day), the time in the low 16 (hour, minute, seconds divided by two)
 
-The format records no time zone, so the result is local time exactly as written. It covers the years 1980 to 2107, and seconds in steps of 2. A number that does not make a real date is an error.
+The format records no time zone. It covers the years 1980 to 2107, and seconds in steps of 2. A number that does not make a real date is an error.
+
+### Returns
+    a datetime without an offset: the local date and time exactly as written
 
 ### Example
 ```dksh
@@ -446,9 +499,13 @@ print("${time.fromDos(0x5A8E6000)}\n")
 
 The reverse of time.fromDos: packs a date and time into the 32-bit number used by FAT disks and zip files.
 
+### Arguments
     t    a datetime (or seconds since 1970)
 
 The date and time are taken as written, and an odd second is rounded down. Years outside 1980 to 2107, and a time of day without a date, are errors.
+
+### Returns
+    an int: the 32-bit number, the date in the high 16 bits and the time in the low 16
 
 ### Example
 ```dksh
@@ -475,11 +532,15 @@ print("${time.fromDos(n)}\n")
 
 Turns a number of seconds into text people can read, for instance to report how long a job took. It is the reverse of time.duration.
 
-    seconds    0 or more
+### Arguments
+    seconds    a number, 0 or more
 
 It uses days, hours, minutes and seconds, leaving out the ones that are zero. From one second up it rounds to whole seconds; under a second it gives milliseconds; 0 gives "0s". A negative number is an error.
 
 The number must be finite. Below a second it is rounded to whole milliseconds, so 0.9996 shows as 1000ms.
+
+### Returns
+    a string such as "1h 30m 5s", "250ms" or "0s"
 
 ### Example
 ```dksh
@@ -504,7 +565,11 @@ print("${time.formatDuration(90061)}\n")
 - usage: d.year
 - summary: The year.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.year, a whole number such as 2026. It is null (no value) for a time of day, which has no date.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.year.
+
+### Returns
+    an int such as 2026
+    null (no value) for a time of day, which has no date
 
 ### Example
 ```dksh
@@ -520,7 +585,11 @@ print("${meeting.year}\n")
 - usage: d.month
 - summary: The month, 1 to 12.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.month. 1 is January, 12 is December. It is null (no value) for a time of day, which has no date.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.month.
+
+### Returns
+    an int from 1 (January) to 12 (December)
+    null (no value) for a time of day, which has no date
 
 ### Example
 ```dksh
@@ -536,7 +605,11 @@ print("${meeting.month}\n")
 - usage: d.day
 - summary: The day of the month.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.day, a number from 1 to 31. It is null (no value) for a time of day, which has no date.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.day.
+
+### Returns
+    an int from 1 to 31: the day of the month
+    null (no value) for a time of day, which has no date
 
 ### Example
 ```dksh
@@ -552,7 +625,11 @@ print("${meeting.day}\n")
 - usage: d.hour
 - summary: The hour, 0 to 23.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.hour, on a 24-hour clock: 0 is midnight, 23 is 11 at night. It is null (no value) for a plain date.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.hour.
+
+### Returns
+    an int from 0 to 23, on a 24-hour clock: 0 is midnight, 23 is 11 at night
+    null (no value) for a plain date, which has no time
 
 ### Example
 ```dksh
@@ -581,7 +658,11 @@ good morning
 - usage: d.minute
 - summary: The minute.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.minute, 0 to 59. It is null (no value) for a plain date.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.minute.
+
+### Returns
+    an int from 0 to 59
+    null (no value) for a plain date, which has no time
 
 ### Example
 ```dksh
@@ -597,7 +678,11 @@ print("${meeting.minute}\n")
 - usage: d.second
 - summary: The second.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.second, 0 to 59. It is null (no value) for a plain date.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.second.
+
+### Returns
+    an int from 0 to 59 (60 only for a leap second written in text read without a format)
+    null (no value) for a plain date, which has no time
 
 ### Example
 ```dksh
@@ -613,7 +698,11 @@ print("${meeting.second}\n")
 - usage: d.nanosecond
 - summary: The part of a second, in nanoseconds.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.nanosecond. The fraction of the second, counted in billionths. 500000000 is half a second. It is null (no value) for a plain date.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.nanosecond. It is the fraction of the second, counted in billionths.
+
+### Returns
+    an int from 0 to 999999999; 500000000 is half a second, 0 when there is no fraction
+    null (no value) for a plain date, which has no time
 
 ### Example
 ```dksh
@@ -638,7 +727,11 @@ print("${t.nanosecond}\n")
 - usage: d.offset
 - summary: Offset from UTC in minutes; null for a local time.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.offset. How many minutes the time zone is ahead of UTC (the world's reference time). +01:00 is 60; a zone behind UTC is negative. It is null (no value) when the value has no offset: a local date and time, a date or a time of day.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.offset. It says how far the time zone is from UTC (the world's reference time).
+
+### Returns
+    an int: the minutes the zone is ahead of UTC; +01:00 is 60, and a zone behind UTC is negative
+    null (no value) when there is no offset: a local date and time, a date alone or a time of day
 
 ### Example
 ```dksh
@@ -663,7 +756,11 @@ null
 - usage: d.weekday
 - summary: The name of the day.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.weekday. "Monday" to "Sunday", in English. It is null (no value) for a time of day, which has no date.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.weekday.
+
+### Returns
+    a string, "Monday" to "Sunday", in English
+    null (no value) for a time of day, which has no date
 
 ### Example
 ```dksh
@@ -690,7 +787,11 @@ weekend
 - usage: d.unix
 - summary: Seconds since 1970.
 
-Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.unix. The moment as a single number, the seconds since the start of 1970 (UTC). Handy to store or compare. A value without an offset is taken to be in your local zone. It is null (no value) for a time of day, which names no moment. time.at turns the number back into a datetime.
+Read it from a datetime (a value holding a date, a time or both; see `help datetime`) with a dot: d.unix. It is the moment as a single number, handy to store or compare. A value without an offset is taken to be in your local zone. time.at turns the number back into a datetime.
+
+### Returns
+    an int: the whole seconds since the start of 1970 (UTC); a date alone counts from its midnight
+    null (no value) for a time of day, which names no moment
 
 ### Example
 ```dksh

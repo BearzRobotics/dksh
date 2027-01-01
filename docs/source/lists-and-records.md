@@ -6,12 +6,12 @@
 - summary: Length of a string (in characters), array or map.
 
 ### Arguments
-    v   what to measure:
-          - a string (text): the number of characters, so len("héllo") is 5
-          - an array (a list): the number of items
-          - a map (named values): the number of names
+    v   what to measure: a string (text), an array (a list) or a map (named values)
 
-Empty ones give 0. A number or null is an error: use len(str(n)) for digits, and bytes.len for the size in bytes.
+### Returns
+    A whole number: the characters of a string (len("héllo") is 5), the items of an array, or the names in a map. Empty ones give 0. v is not changed.
+
+A number or null is an error: use len(str(n)) for digits, and bytes.len for the size in bytes.
 
 ### Example
 ```dksh
@@ -41,10 +41,11 @@ print("${len(ages)}\n")
 Add one more item to the end of a list. Use it to collect results one at a time.
 
 ### Arguments
-    array   the list to add to; it is changed
+    array   the list to add to
     v       the value to add
 
-The list itself is changed, so there is nothing to assign back.
+### Returns
+    Nothing (null). The list itself is changed, so there is nothing to assign back.
 
 It adds exactly one value per call. A list given as v becomes a single item inside the list; to join two lists use a + b.
 
@@ -75,10 +76,13 @@ print("${squares}\n")
 - usage: list.pop(array)
 - summary: Remove and return the last item.
 
-Take the last item off a list. You get that item back, and the list becomes one shorter.
+Take the last item off a list.
 
 ### Arguments
-    array   the list to take the last item from; it is changed
+    array   the list to take the last item from
+
+### Returns
+    The item that was last. The list is changed: it is now one shorter.
 
 Using it on an empty list is an error, so check len(array) first when it may be empty.
 
@@ -99,10 +103,13 @@ b.txt
 - usage: list.keys(map)
 - summary: The keys, in order.
 
-A map is a set of named values, such as {Ann: 34, Bob: 29}. The names are its keys. This gives them to you as a list, in the order they were added.
+A map is a set of named values, such as {Ann: 34, Bob: 29}. The names are its keys.
 
 ### Arguments
     map   the map whose names you want
+
+### Returns
+    A new list of strings, the keys in the order they were added; [] for an empty map. The map is not changed.
 
 Giving a list or a text is an error.
 
@@ -134,10 +141,13 @@ pears: 3
 - usage: list.values(map)
 - summary: The values, in order.
 
-A map is a set of named values, such as {Ann: 34, Bob: 29}. This gives you just the values (34 and 29) as a list, in the order they were added.
+A map is a set of named values, such as {Ann: 34, Bob: 29}. This gives you just the values (34 and 29).
 
 ### Arguments
     map   the map whose values you want
+
+### Returns
+    A new list of the values in the order they were added; [] for an empty map. The map is not changed, but a list or map inside it is the same one, not a copy.
 
 Use it when you want to calculate with the values and do not need the names.
 
@@ -165,10 +175,13 @@ total: 5
 - usage: list.collect(items)
 - summary: All items of a sequence as an array.
 
-A sequence hands out its items one at a time, only when asked. A function that uses `yield` (give one item and pause) makes one. list.collect asks for all the items and puts them in an array (a list), which you can print, measure with len, or go through again.
+A sequence hands out its items one at a time, only when asked. A function that uses `yield` (give one item and pause) makes one. list.collect asks for all of them, so you can print them, measure them with len, or go through them again.
 
 ### Arguments
     items   a sequence or an array
+
+### Returns
+    A new array (a list) with all the items in order; [] when there are none. Given an array, a copy of it, which leaves the original unchanged.
 
 A string or a map is an error.
 
@@ -201,7 +214,8 @@ Make a list that holds the same value several times, for example to start a row 
     v   the value to repeat
     n   how many times: a whole number from 0 to 10000000
 
-0 gives an empty list.
+### Returns
+    A new list of n items; 0 gives [].
 
 If v is an array or a map, each place gets its own copy, so changing one does not change the others. Other values (an object, a function) are shared: every place holds the same one.
 
@@ -234,14 +248,15 @@ A list of whole numbers that count up or down.
 ### Arguments
     start   the first number
     end     where to stop; it is not included
-    step    how much to add each time (default 1); negative counts down
+    step    how much to add each time; negative counts down (default 1)
 
-A negative step counts down. A step of 0, or more than ten million numbers, is an error.
+### Returns
+    A new list of whole numbers. It is [] when start is already at or past end in the direction of step.
+
+A step of 0, more than ten million numbers, or a float for any argument is an error.
 
 To only count in a loop, write for (i in 0..n): it builds no list.
 More: man dksh-language.
-
-If start is not below end (going up), the list is empty. A float for start, end or step is an error.
 
 ### Example
 ```dksh
@@ -271,9 +286,12 @@ Add up all the numbers in a list.
 ### Arguments
     items   a list of numbers
 
-An empty list gives 0. Text in the list is an error; turn it into numbers first with int(x) or float(x).
+### Returns
+    The total: a whole number if every item is one, otherwise a float. An empty list gives 0. The list is not changed.
 
-It is the same as math.sum (and its error messages say math.sum). There is no "sum" pipeline stage (a step written after |>); call this function instead.
+Text or null in the list is an error; turn text into numbers first with int(x) or float(x).
+
+It is the same as math.sum. There is no "sum" pipeline stage (a step written after |>); call this function instead.
 
 ### Example
 ```dksh
@@ -299,15 +317,18 @@ print("${average:.1f}\n")
 - usage: list.any(items, condition)
 - summary: Is the condition true for some item?
 
-items       the list to check
-condition   a function that takes one item and says true or false,
-            such as  x => x > 2
+### Arguments
+    items       the list or sequence to check
+    condition   a function that takes one item and says true or false, such as x => x > 2
 
-It stops at the first item that passes. An empty list gives false. It is the same as `items |> any(condition)`. A map is not a list: use list.keys(m) or list.values(m).
+### Returns
+    true as soon as one item passes, without testing the rest; false when none does, or the list is empty.
 
-More: man dksh-language.
+It is the same as `items |> any(condition)`. A map is not a list: use list.keys(m) or list.values(m).
 
 The condition must give true or false (x => x > 0), not a number or text.
+
+More: man dksh-language.
 
 ### Example
 ```dksh
@@ -334,13 +355,14 @@ true
 - usage: list.merge(map, more...)
 - summary: Join maps into a new one; a later value wins.
 
-A map holds named values, such as {port: 80, host: "a"}. list.merge puts two or more maps together into a new one.
+A map holds named values, such as {port: 80, host: "a"}. list.merge puts maps together. This is the usual way to lay a person's settings over your defaults.
 
 ### Arguments
     map    the first map
-    more   further maps; a later value wins over an earlier one
+    more   any number of further maps
 
-When two maps have the same name, the value from the later one is used. This is the usual way to lay a person's settings over your defaults.
+### Returns
+    A new map with every name from all the maps. When two have the same name, the value from the later map is used.
 
 The maps you give are not changed. A map inside a map is replaced as a whole, not joined.
 
@@ -374,11 +396,14 @@ print("${a} ${b}\n")
 
 Get the first item in a list that passes a test.
 
-items       the list to look through
-condition   a small function that takes one item and says true or
-            false. Write it as  name => test
+### Arguments
+    items       the list to look through (a sequence is an error)
+    condition   a function that takes one item and says true or false, such as  name => name == "eve"
 
-When no item passes you get null, so check for that, or give a fallback with orelse.
+### Returns
+    The first item that passes, as it is; the list is not changed.
+    null ("no value") when no item passes or the list is empty, so check for that, or give a fallback with orelse.
+
 where(items, condition) gets every item that passes. (The pipeline stage find is different: it searches for text.)
 
 The condition must give true or false (x => x > 0), not a number or text.
@@ -408,10 +433,14 @@ nobody
 - usage: list.contains(items, x)
 - summary: Is x in the list, or a key of the map?
 
-Ask whether a list holds a value, or whether a map has a key (a name). The answer is true or false.
+Ask whether a list holds a value, or whether a map has a key (a name).
 
-items   the list or map to look in
-x       the value to look for
+### Arguments
+    items   the list or map to look in
+    x       the value or key to look for
+
+### Returns
+    true or false.
 
 It is the same as `x in items`. Values are compared with ==, so the numbers 1 and 1.0 are equal, and lists are equal when their contents are. The number 2 is not equal to the text "2".
 
@@ -435,16 +464,19 @@ we have pears
 - usage: list.sort(items, by...)
 - summary: The items in order.
 
-Gives a new list in order, smallest first or A to Z; the original is not changed.
+Put a list in order, smallest first or A to Z.
 
 ### Arguments
-    items   the list to put in order; it is not changed
-    by      optional: a field name ("n"), a function giving the value to sort by, or a function of two items (negative puts the first one first)
+    items   the list or sequence to put in order
+    by      optional: field names ("n") or functions giving the value to sort by, later ones settling ties; or one function of two items, (a, b), whose negative number puts a first
 
-Mixing numbers and text is an error. Capital letters sort first.
+### Returns
+    A new list in order; the original is not changed. An empty list gives []. Equal items keep their order.
+
+Numbers sort with numbers, text with text, and dates and times by time; mixing kinds is an error. true, false and lists need a two-item function. null is an error without by; with a field or one-item function, items whose value is null or missing go last.
+
+Text goes by character code, so capital letters come first and é comes after z. A function of two items returns a number, not true or false.
 More: man dksh-language.
-
-Numbers sort with numbers and text with text. null, true and false, and lists cannot be sorted without a comparison function. Equal items keep their order. Text goes by character code, so capital letters come first and é comes after z. A comparison function returns a number, not true or false.
 
 ### Example
 ```dksh
@@ -469,10 +501,13 @@ print("${list.sort(scores, (a, b) => b - a)}\n")
 - usage: list.reverse(items)
 - summary: The items, last first.
 
-Turn a list around, so the last item comes first. You get a new list; the original is not changed.
+Turn a list around, so the last item comes first.
 
 ### Arguments
-    items   the list to turn around; it is not changed
+    items   the list or sequence to turn around
+
+### Returns
+    A new list; the original is not changed. An empty list gives [].
 
 It is the same as the pipeline stage `items |> reverse`. For the characters of a text, use text.reverse.
 
@@ -499,13 +534,17 @@ print("${list.reverse(list.sort(scores))}\n")
 - usage: list.unique(items, by...)
 - summary: Each item once, the first of the equal ones.
 
-items   the list
-by      optional, what counts as "the same": a field name such as
-        "name", or a function. Without it, the whole item.
+Drop repeats from a list.
 
-The first of equal items is kept, the order stays, and the original is not changed. It is the same as `items |> uniq(by...)`.
+### Arguments
+    items   the list or sequence
+    by      optional: field names of records, such as "name", or functions; items are the same when all of these give equal values (default the whole item)
 
-The field name is for records only.
+### Returns
+    A new list keeping the first of equal items, in the same order; the original is not changed. An empty list gives [].
+    A sequence gives a sequence.
+
+The numbers 1 and 1.0 count as the same. A field name needs records, and one that no record has is an error. It is the same as `items |> uniq(by...)`.
 
 ### Example
 ```dksh
@@ -540,9 +579,12 @@ Bob first came on Tue
 Mixes a list, as shuffling cards does. Every order is equally likely.
 
 ### Arguments
-    items   the list to mix; it is not changed
+    items   the list to mix
 
-The list you give is not changed. The numbers come from the same source as math.random, so math.seed(n) before it repeats the order.
+### Returns
+    A new list with the same items in random order; the list you give is not changed. An empty list gives [].
+
+The numbers come from the same source as math.random, so math.seed(n) before it repeats the order.
 More: man dksh-language.
 
 ### Example
@@ -560,12 +602,16 @@ print("${list.sort(mixed)} ${cards}\n")
 - usage: list.sample(items, n)
 - summary: n different items of a list, picked at random.
 
-Picks n items without taking the same place twice, in random order.
+Picks items at random without taking the same place twice.
 
+### Arguments
     items   a list
     n       how many, from 0 to the length of the list
 
-The list is not changed. A bigger n is an error. For one item use items[math.random(len(items))]. math.seed(n) repeats the pick.
+### Returns
+    A new list of n items in random order; 0 gives []. The list is not changed.
+
+A bigger n is an error. For one item use items[math.random(len(items))]. math.seed(n) repeats the pick.
 More: man dksh-language.
 
 ### Example
@@ -579,19 +625,21 @@ print("${len(list.sample(names, 2))}\n")
 
 ## list.flatten
 - kind: function
-- usage: list.flatten(items, by...)
+- usage: list.flatten(items, by = none)
 - summary: One level of lists spread out.
 
 Turn a list of lists into one list.
 
-items   a list whose items may themselves be lists
-by      optional: a field name as text, such as "tags". Then each
-        record is repeated once for every entry in that field's list.
+### Arguments
+    items   a list or sequence whose items may themselves be lists
+    by      optional: one field name as text, such as "tags" (default none)
 
-Only one level is removed: [[1, [2]]] gives [1, [2]]. Empty lists disappear.
+### Returns
+    A new list with one level of lists opened up, so [[1, [2]]] gives [1, [2]]. Empty lists disappear. items is not changed.
+    With by, each record is repeated once for every entry in that field's list, the field holding that entry. A record whose field is not a list is kept; an empty list drops it.
+    A sequence gives a sequence.
+
 It is the same as the pipeline stage `items |> flatten(by...)`.
-
-With a field name, a record whose field is not a list is kept as it is, and one whose list is empty disappears.
 
 ### Example
 ```dksh
@@ -622,10 +670,13 @@ Hi b
 Put two lists side by side: the first item of one with the first item of the other, and so on.
 
 ### Arguments
-    items   the list that gives the first of each pair
-    other   the list that gives the second
+    items   the list or sequence that gives the first of each pair
+    other   the list or sequence that gives the second
 
-The result is a list of pairs, each pair a list of two values. If one list is longer, its extra items are left out.
+### Returns
+    A new list of pairs, each a list of two values. It is as long as the shorter input; extra items are left out. Neither input is changed.
+    If items is a sequence, the result is a sequence.
+
 It is the same as the pipeline stage `items |> zip(other)`.
 
 ### Example
@@ -656,13 +707,15 @@ Bob is 29
 - usage: list.chunk(items, n)
 - summary: The items in lists of n; the last may be shorter.
 
-Cuts a list into groups of n items; the last may be smaller.
-
-    list.chunk(items, n)     n is a whole number above 0
+Cuts a list into groups.
 
 ### Arguments
-    items   the list to cut up
-    n       items in each group, above 0
+    items   the list or sequence to cut up
+    n       items in each group: a whole number, 1 or more
+
+### Returns
+    A new list of lists, n items in each; the last may be shorter. An empty list gives []. items is not changed.
+    A sequence gives a sequence of lists.
 
 It is the same as the pipeline stage `items |> chunks(n)`.
 More: man dksh-language.
@@ -693,13 +746,15 @@ batch of 1: ["c"]
 - usage: list.insert(array, i, v)
 - summary: Put v before position i.
 
-Add an item somewhere other than the end of a list. The list itself is changed.
+Add an item somewhere other than the end of a list.
 
-array   the list to change
-i       the position the new item should go in front of. Positions
-        start at 0, so 0 puts it at the front. len(array) puts it at
-        the end. A negative number counts from the end.
-v       the value to add
+### Arguments
+    array   the list to change
+    i       the position the new item goes in front of: 0 is the front, len(array) the end; a negative number counts from the end
+    v       the value to add
+
+### Returns
+    Nothing (null). The list itself is changed.
 
 A position outside the list is an error.
 
@@ -728,18 +783,22 @@ print("${queue}\n")
 - usage: list.remove(array, i) | list.remove(map, key)
 - summary: Remove and return an item.
 
-Takes one item out of a list or map (changing it) and returns that item.
+Takes one item out of a list or map.
 
-    list.remove(array, i)     the item at position i (from 0; negative counts from the end)
+    list.remove(array, i)     the item at position i
     list.remove(map, key)     the value under key
 
 ### Arguments
-    array   the list to take from; it is changed
+    array   the list to take from
     i       position of the item, from 0; negative counts from the end
-    map     the map to take from; it is changed
-    key     the name to remove
+    map     the map to take from
+    key     the name to remove, a string
 
-A position outside the list is an error; a missing key gives null. See also list.pop and list.indexOf.
+### Returns
+    The item or value that was removed. The list or map itself is changed.
+    A key the map does not have gives null and changes nothing.
+
+A position outside the list is an error. See also list.pop and list.indexOf.
 More: man dksh-language.
 
 ### Example
@@ -769,10 +828,15 @@ print("${ages}\n")
 - usage: list.indexOf(stringOrArray, x)
 - summary: Position of the first x, or null.
 
-stringOrArray   the list, or text, to search
-x               the item (or piece of text) to look for
+### Arguments
+    stringOrArray   the list, or text, to search
+    x               the item (or piece of text) to look for
 
-The position of the first match, counting from 0, or null ("no value") when there is none. Test with != null: 0 is a real answer. A map is not accepted.
+### Returns
+    A whole number: the position of the first match, counting from 0 (characters, for text). Nothing is changed.
+    null ("no value") when there is none. Test with != null: 0 is a real answer.
+
+A map is not accepted.
 
 ### Example
 ```dksh

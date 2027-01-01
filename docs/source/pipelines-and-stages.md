@@ -13,7 +13,12 @@ Make a new list by changing every item the same way. Both forms mean the same:
     items   a list, or the output before |>
     fn      what to make of one item: a function such as x => x * 10, or .name to take that field of each record
 
-The list you gave is not changed. A sequence (such as a program's output) is changed one item at a time, as needed.
+### Returns
+    a new list with what fn made of each item, in the same order and of the same length; [] for an empty list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+    with .name, each result is that field of the record, or null for a record without it
+
+The list you gave is not changed. Naming a field that no record has is an error.
 Start a line with $rows |> ..., with the $.
 More: man dksh-language.
 
@@ -110,6 +115,10 @@ Keeps only the items that pass a test. A record is named values such as {name: "
     items       a list of records or values
     condition   a field comparison (.age > 30), or a function giving true or false
 
+### Returns
+    a new list of the items that passed, in the same order; [] when none did
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+
 Naming a field no record has is an error. Rows marked "total": true (summary lines) are left out.
 
 Start a line with $rows, not rows.
@@ -137,12 +146,14 @@ print("${where([1, 2, 3, 4], n => n % 2 == 0)}\n")
 - usage: items |> first(n)  or  items |> first
 - summary: The first n items, or the first item.
 
-    items |> first(n)   a list of the first n items (or fewer)
-    items |> first      just the first item, or null when none
-
 ### Arguments
     items   a list, or the output before |>
-    n       how many to take (leave out for one item)
+    n       how many to take, 0 or more (leave out for one item)
+
+### Returns
+    without n: the first item itself, or null when there are no items
+    with n: a list of the first n items, fewer when there are not that many; [] when there are none
+    with n, and items from a program's output (a sequence): a sequence of those items
 
 When the items come from a running command, it is stopped once first has enough, as with | head.
 
@@ -176,12 +187,16 @@ Keep only some of the fields of each record, like keeping some columns of a spre
 
 ### Arguments
     records   a list of records, or one record
-    a         a field to keep
+    a         a field to keep, written .name
     b         another; more may follow
 
-Give one .field for each field to keep. They come out in the order you list them. It works on a list of records or on one record.
+### Returns
+    a list of new records holding only the listed fields, in the order you list them; [] for an empty list
+    for one record: one new record, not a list
+    a listed field that a record lacks is null there
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
-A record that lacks a listed field gets null there. Naming a field that no record has is an error. To remove some fields instead, use reject.
+Naming a field that no record has is an error. To remove some fields instead, use reject.
 
 ### Example
 ```dksh
@@ -204,15 +219,19 @@ Put a list in order.
 
 ### Arguments
     items   the list to put in order
-    field   what to sort by; see below
+    field   what to sort by (optional); more may follow to break ties, see below
+
+### Returns
+    a new list with the same items in order, even when they came from a program's output; [] when there are none
+    the list you gave is not changed
 
 What you give decides the order:
-    nothing              the items themselves
-    .field               that field; give several to break ties
-    a function of one item  sorts by what it returns
-    (a, b) => b - a      compares two; negative puts a first
+    nothing                  the items themselves
+    .field or "field"        that field
+    a function of one item   sorts by what it returns
+    (a, b) => b - a          compares two; a negative number puts a first
 
-Smallest comes first; use |> reverse for largest first. Missing (null) values and rows marked "total": true go last. Equal items keep their order.
+Smallest comes first; use |> reverse for largest first. When sorting by a field or a one-item function, missing (null) values and rows marked "total": true go last. Equal items keep their order.
 
 ### Example
 ```dksh
@@ -236,7 +255,12 @@ Make a new list by changing every item the same way. Both forms mean the same:
     items      a list, or the output before |>
     function   a function that makes the new item from one item, or a .field
 
-The list you gave is not changed. A sequence (such as a program's output) is changed one item at a time, as needed.
+### Returns
+    a new list with what fn made of each item, in the same order and of the same length; [] for an empty list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+    with .name, each result is that field of the record, or null for a record without it
+
+The list you gave is not changed. Naming a field that no record has is an error.
 Start a line with $rows |> ..., with the $.
 More: man dksh-language.
 
@@ -270,12 +294,26 @@ Reads text in a known format into records and lists.
     text |> from("csv", {types: false})
 
 ### Arguments
+    text     the text, or lines of text (such as a program's output)
     format   "json", "jsonl", "csv", "tsv", "zsv", "toml", "yaml", "xml" or "ziggy"
 
 ### Settings
-    types   csv and tsv: false keeps every field as text (default true)
+    types       csv and tsv: false keeps every field as text (default true)
+    partition   zsv: one value, or a list, of the partition column; only those rows are read (default all)
+    dense       zsv: true puts back rows the index column shows are missing, with null fields (default false)
+    check       zsv: true verifies what the file's first line promises (index, partitions, checksum) (default false)
 
-In csv and tsv the first line names the fields, and numbers and true/false are converted (007 and +5 stay text). Bad text is an error that says the line.
+### Returns
+    json: whatever the text holds: a record, list, string, number, true, false or null
+    jsonl: a list with one value per line that is not blank; [] for no lines
+    csv, tsv and zsv: a list of records, one per row, keyed by the names in the first line; [] when there are no rows
+    toml: one record; {} for empty text
+    yaml: whatever the document holds (record, list or single value); null for empty text
+    xml: the top element as a record {tag, attrs, content}: tag is its name, attrs a record of strings, content a list of strings and child elements ({} and [] when empty)
+    ziggy: whatever the text holds; empty text is an error
+    jsonl, csv, tsv and plain zsv reading a program's output give a sequence: one value or record at a time
+
+In csv and tsv the first line names the fields, and numbers and true/false are converted (007, +5 and quoted fields stay text). Bad text is an error that says the line.
 More: man dksh-language.
 
 ### Example
@@ -299,15 +337,21 @@ printf 'code\n42\n' |> from("csv", {types: false})
 - usage: value |> to(format)
 - summary: Write data as text: json, jsonl, csv, tsv, zsv, toml, yaml, xml or ziggy.
 
-Turns data into text in a chosen format; the opposite of from. The result is a string.
+Turns data into text in a chosen format; the opposite of from.
 
 ### Arguments
     value    the data to turn into text
-    format   the format name in quotes, see below
+    format   "json", "jsonl", "csv", "tsv", "zsv", "toml", "yaml", "xml" or "ziggy"
 
-"json", "jsonl", "csv", "tsv", "zsv", "toml", "yaml", "xml" or "ziggy".
+### Settings
+    structs   ziggy only: true writes records as structs .{ .name = v } where the names allow it (default false)
 
-csv and tsv need records and write the names on the first line. tsv cannot hold a tab or line break. toml needs one record, not a list.
+### Returns
+    a string holding the data in that format, with no line break at the end
+    csv and tsv: the line of names and one line per record; an empty list gives ""
+    jsonl: one line of JSON per item
+
+csv and tsv need records and write the names on the first line. tsv cannot hold a tab or line break. toml needs one record, not a list. xml needs a record of the form {tag, attrs, content}, as from("xml") gives.
 
 More: man dksh-language.
 
@@ -339,12 +383,13 @@ pen costs 2
 
 Take from the end of a list.
 
-    items |> last(n)   gives a list of the last n items, in their original order
-    items |> last      gives just the last item, or null when there is none
-
 ### Arguments
     items   a list, or the output before |>
-    n       how many to take (leave out for one item)
+    n       how many to take, 0 or more (leave out for one item)
+
+### Returns
+    without n: the last item itself, or null when there are no items
+    with n: a list of the last n items in their original order, fewer when there are not that many; [] when none
 
 Items from a command are read to the end, but only n of them are kept in memory.
 
@@ -368,7 +413,11 @@ Leave out the first n items and keep the rest, for example to drop a title line.
     items   a list, or the output before |>
     n       how many to leave out, from the start
 
-If there are n items or fewer, nothing is left. To leave out items at the end instead, use drop.
+### Returns
+    a new list of the items after the first n; [] when there are n items or fewer
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+
+To leave out items at the end instead, use drop.
 
 ### Example
 ```dksh
@@ -397,6 +446,10 @@ Leave out the LAST n items and keep the rest. This is the other end from skip, w
 ### Arguments
     items   a list, or the output before |>
     n       how many to leave out, from the end
+
+### Returns
+    a new list without the last n items; [] when there are n items or fewer
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 It holds n items back while reading, so it can only give an item once it knows n more have come after it.
 
@@ -428,7 +481,11 @@ Take items from the start for as long as a test is true, and stop at the first o
     items       a list, or the output before |>
     condition   a function giving true or false, or a field comparison
 
-The first item that fails the test ends the result: later items are not looked at, even if they would pass. A command that is giving the items is stopped there. Compare where, which looks at every item.
+### Returns
+    a new list of the items before the first one that fails the test; [] when the first item already fails
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+
+The first item that fails the test ends the reading: later items are not looked at, even if they would pass. A command that is giving the items is stopped there. Compare where, which looks at every item.
 
 ### Example
 ```dksh
@@ -457,6 +514,10 @@ Throw away items from the start for as long as a test is true, then keep everyth
 ### Arguments
     items       a list, or the output before |>
     condition   a function giving true or false, or a field comparison
+
+### Returns
+    a new list of the first item that fails the test and everything after it; [] when every item passes
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 After the first failure the test is not applied any more, so later items are kept even if they would pass it.
 
@@ -488,7 +549,9 @@ Cut a list into pieces of a fixed size, for example to handle 100 files at a tim
     items   a list, or the output before |>
     n       items in each piece, 1 or more
 
-It gives a list of lists; the last one may be shorter when the items do not divide evenly.
+### Returns
+    a list of lists of n items each; the last is shorter when the items do not divide evenly; [] when there are no items
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -519,7 +582,9 @@ Look at every group of n neighbouring items: the first n, then the same moved on
     items   a list, or the output before |>
     n       items in each group, 1 or more
 
-It gives a list of lists. With fewer than n items the result is empty.
+### Returns
+    a list of lists, each holding n neighbouring items; [] when there are fewer than n items
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 Only n items are held at a time, but each group is a new list of n items, so for a long stream of items the copying costs the length times n.
 
@@ -548,10 +613,19 @@ print("${temps |> window(2) |> map(w => w[1] - w[0])}\n")
 Set a field in every record (named values such as {name: "Ann"}), adding it if missing. The name is from "update" and "insert".
 
     records |> upsert("name", value)
+    records |> upsert("adult", p => p.age > 30)
 
-value is the new value, or a function given the whole record that returns it, such as p => p.age > 30.
+The old records are not changed. insert is an error when the field exists; update leaves records without it alone.
 
-You get new records; the old ones are not changed. insert is an error when the field exists; update leaves records without it alone.
+### Arguments
+    records   a list of records, or one record
+    name      the field to set, as "name" or .name
+    value     the new value, or a function that is given the whole record and returns it
+
+### Returns
+    a list of new records with the field set; [] for an empty list
+    for one record: one new record, not a list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -573,7 +647,14 @@ Swap rows and columns. A list of records (rows) becomes one record that holds a 
     records |> transpose    [{a: 1}, {a: 2}] becomes {a: [1, 2]}
     record |> transpose     {a: [1, 2]} becomes [{a: 1}, {a: 2}]
 
-It takes no arguments. Going from rows to columns, a record that lacks a field gives null there. Going back, every field of the record must be a list, and all lists must be the same length, or it is an error.
+Going from rows to columns, a record that lacks a field gives null there. Going back, every field of the record must be a list, and all lists must be the same length, or it is an error.
+
+### Arguments
+    records   a list of records; or one record whose fields all hold lists of the same length
+
+### Returns
+    for a list of records: one record with a list for each field, such as {name: [..], age: [..]}; {} for an empty list
+    for a record of lists: a list of records, one per position; [] when the lists are empty
 
 ### Example
 ```dksh
@@ -609,13 +690,19 @@ Combine two lists of records that share a value, like looking up each person's t
 ### Arguments
     records   your list of records
     other     the second list of records
-    key       the field both share
-    left      the field name in your records
-    right     the field name in the other records
+    key       the field both share, as .name or "name"
+    left      used instead of key: the field name in your records
+    right     and the field name in the other records
 
-Records with the same .key value become one record with the fields of both. Use two names when the field is called differently (yours first).
+### Settings
+    left   true also keeps your records that have no partner (default false)
 
-A field in both keeps your value; the other is added as name_right. A record with no partner is left out, unless {left: true} keeps yours. A null key matches nothing.
+### Returns
+    a new list of records, one for each pair that match: your fields, then the other record's
+    a field in both keeps your value and the other is added as name_right (the shared key is not repeated)
+    [] when nothing matches; with {left: true}, your records without a partner are included unchanged
+
+Records with the same .key value become one record with the fields of both. Use two names when the field is called differently (yours first). A null key matches nothing.
 
 It suits lists of thousands, not millions.
 
@@ -636,7 +723,12 @@ $people |> join(teams, .team)
 
 Turn one record (a set of named values) into a list of its entries, so that you can go through them one at a time.
 
-It takes no arguments and gives a list of {key, value}: key is the field's name and value is what it holds.
+### Arguments
+    record   one record
+
+### Returns
+    a list with one record {key, value} per field, in the record's order: key is the field's name, value what it holds
+    [] for an empty record
 
 ### Example
 ```dksh
@@ -666,7 +758,15 @@ Bob is 25
 
 Keep the items that contain some text, like searching in a list.
 
-"text" is what to look for; it must not be empty. Upper and lower case are treated as the same. For plain values it looks at the value as text; for records it looks at every field and keeps the record if any field contains it.
+Upper and lower case are treated as the same. For plain values it looks at the value as text; for records it looks at every field and keeps the record if any field contains it.
+
+### Arguments
+    items   a list, or the output before |>
+    text    what to look for; it must not be empty
+
+### Returns
+    a new list of the items or records that contain the text, unchanged; [] when none does
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -697,7 +797,10 @@ Put two lists together and drop the repeats.
     items   your list
     list    the other list
 
-It gives every item that is in either list, each once, in the order first seen: yours first. Items count as the same when == says so.
+### Returns
+    a new list of every item that is in either list, each once, in the order first seen: yours first; [] when both are empty
+
+Items count as the same when == says so.
 
 ### Example
 ```dksh
@@ -728,7 +831,8 @@ Keep what two lists have in common.
     items   your list
     list    the other list
 
-It gives the items of your list that are also in the other list, each once, in your list's order.
+### Returns
+    a new list of your items that are also in the other list, each once, in your list's order; [] when none are
 
 ### Example
 ```dksh
@@ -751,7 +855,8 @@ Take away from one list whatever is in another.
     items   your list
     list    the list of things to take away
 
-It gives the items of your list that are not in the other list, each once, in your list's order.
+### Returns
+    a new list of your items that are not in the other list, each once, in your list's order; [] when none are left
 
 ### Example
 ```dksh
@@ -776,9 +881,13 @@ Drop repeated items, keeping the first of each.
 
 ### Arguments
     items   a list, or the output before |>
-    field   a field to compare by (optional)
+    field   a field to compare by (optional); more may follow, up to 8
 
-Unlike the program uniq, the items need not be sorted first; the order of what is left is the order first seen.
+### Returns
+    a new list without repeats, keeping the first of each, in the order first seen; [] for an empty list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+
+Unlike the program uniq, the items need not be sorted first.
 
 ### Example
 ```dksh
@@ -810,7 +919,10 @@ Ask a yes-or-no question about a list: is the test true for at least one item?
     items       a list, or the output before |>
     condition   a field comparison, or a function giving true or false
 
-It gives true or false. It stops reading at the first item that passes. For an empty list it gives false.
+### Returns
+    true when at least one item passes the test, else false; false for an empty list
+
+It stops reading at the first item that passes.
 
 ### Example
 ```dksh
@@ -843,7 +955,10 @@ Ask a yes-or-no question about a list: is the test true for every item?
     items       a list, or the output before |>
     condition   a field comparison, or a function giving true or false
 
-It gives true or false. It stops reading at the first item that fails. For an empty list it gives true (nothing fails).
+### Returns
+    true when every item passes the test, else false; true for an empty list (nothing fails)
+
+It stops reading at the first item that fails.
 
 ### Example
 ```dksh
@@ -878,7 +993,11 @@ Remove missing values (null, the value that means "nothing here").
 ### Arguments
     items     a list, or the output before |>
     records   a list of records
-    field     the field that must not be null
+    field     the field that must not be null (optional); more may follow, and all must not be null
+
+### Returns
+    a new list without the null items, or without the records where the field is null or missing; [] when nothing is left
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 Naming a field that no record has is an error.
 
@@ -908,10 +1027,15 @@ Keep every field except the ones you name, the opposite of select.
 
 ### Arguments
     records   a list of records, or one record
-    a         a field to remove
+    a         a field to remove, written .name
     b         another; more may follow
 
-Give one .field for each field to remove. It works on a list of records or on one record, and gives new records; the originals are not changed. Naming a field that no record has is an error.
+### Returns
+    a list of new records without the named fields; [] for an empty list
+    for one record: one new record, not a list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+
+The originals are not changed. Naming a field that no record has is an error.
 
 ### Example
 ```dksh
@@ -938,13 +1062,19 @@ $rows |> reject(.id, .note)
 
 Take out the value of one field, without the rest of the record.
 
-    records |> get(.field)    a list with that field's value from each record
+    records |> get(.name)
     records |> get("a.b")     b inside a, for records that hold records
 
 ### Arguments
-    field   one .field, or its name in quotes
+    records   a list of records, or one record
+    field     one .field, or its name in quotes; "a.b" reaches inside
 
-Given a single record (or a command that describes itself as one record, such as printenv), you get the value itself, not a list. A record that lacks the field gives null; if no record has it, that is an error.
+### Returns
+    a list with the field's value from each record, null where a record lacks it; [] for an empty list
+    for one record: the value itself, or null
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+
+A command that describes itself as one record (such as printenv) counts as one record. If no record has the field, that is an error.
 
 ### Example
 ```dksh
@@ -973,7 +1103,13 @@ print("${age}\n")
 
 List the names of the fields that a list of records has, to find out what you can ask for.
 
-It takes no arguments. It gives a list of names, in the order first met; records need not all have the same fields. It needs records: text is an error.
+The records need not all have the same fields. It needs records: text is an error.
+
+### Arguments
+    records   a list of records, or one record
+
+### Returns
+    a list of the field names (strings), each once, in the order first met; [] for an empty list
 
 ### Example
 ```dksh
@@ -993,9 +1129,15 @@ Gathers records that share a value into groups.
 
 ### Arguments
     records   a list of records
-    field     the field, or a function, to group by
+    field     what to group by: .name, "name" or a function of one record
 
-The argument is a .field or a function. You get one record per value, in the order first seen: key (the value), count and items (the records). Rows marked "total": true are left out.
+### Returns
+    a list with one record per group, in the order first seen; [] for no items
+    key     the value the group shares (null for records without the field)
+    count   how many records are in the group
+    items   the list of those records
+
+Rows marked "total": true are left out.
 More: man dksh-language.
 
 ### Example
@@ -1015,7 +1157,13 @@ $people |> groupBy(.team) |> select(.key, .count)
 
 Turn a list round, so that the last item comes first.
 
-It takes no arguments. It reads all items before it can give the first one. A common use is after sortBy, to get the largest first.
+It reads all items before it can give the first one. A common use is after sortBy, to get the largest first.
+
+### Arguments
+    items   a list, or the output before |>
+
+### Returns
+    a new list with the same items, last first; [] for an empty list
 
 ### Example
 ```dksh
@@ -1040,11 +1188,14 @@ print("${scores |> sortBy |> reverse}\n")
 - usage: items |> each(function)
 - summary: Call the function for each item; gives nothing.
 
-Do something with every item, one after the other, such as printing it. Unlike map, it makes no new list: it gives nothing back.
+Do something with every item, one after the other, such as printing it. Unlike map, it makes no new list.
 
 ### Arguments
     items      a list, or the output before |>
     function   what to do with each item
+
+### Returns
+    null: nothing comes back, since it is run for what the function does
 
 To do something and keep the items going to the next stage, use tap.
 
@@ -1067,9 +1218,19 @@ Add a new field to every record.
 
     records |> insert("name", value)
 
-The first argument is the new field's name. The second is its value, or a function that is given the whole record and returns the value, such as r => r.price * 2.
+A function is written like this: r => r.price * 2.
 
 It is an error if a record already has that field (use update to change it, or upsert to set it either way). (The function insert() that works on lists is something else.)
+
+### Arguments
+    records   a list of records, or one record
+    name      the new field's name, as "name" or .name
+    value     its value, or a function that is given the whole record and returns it
+
+### Returns
+    a list of new records with the field added at the end; [] for an empty list
+    for one record: one new record, not a list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -1099,9 +1260,19 @@ Change a field that records already have.
 
     records |> update("name", value)
 
-The first argument is the field's name. The second is the new value, or a function that is given the whole record, such as r => r.price * 2; .price * 2 works too.
+A function is written like this: r => r.price * 2; .price * 2 works too.
 
-Records without the field are left as they are (nothing is added: use upsert for that). Naming a field that no record has is an error.
+Nothing is added to records without the field: use upsert for that. Naming a field that no record has is an error.
+
+### Arguments
+    records   a list of records, or one record
+    name      the field to change, as "name" or .name
+    value     the new value, or a function that is given the whole record and returns it
+
+### Returns
+    a list of records with the field changed; records without the field are as they were; [] for an empty list
+    for one record: one record, not a list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -1129,7 +1300,17 @@ $rows |> update("s", .s * 10) |> map(.s)
 
 Give a field a different name.
 
-old is the name it has, new the name you want; the order of the fields stays. Records without the old name are left as they are. It is an error if a record already has the new name, or if no record has the old one.
+The order of the fields stays. It is an error if a record already has the new name, or if no record has the old one.
+
+### Arguments
+    records   a list of records, or one record
+    old       the name the field has, as "old" or .old
+    new       the name you want
+
+### Returns
+    a list of records with the field renamed; records without the old name are as they were; [] for an empty list
+    for one record: one record, not a list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -1151,8 +1332,14 @@ Fill in missing values (null, or a field that is not there) with a value of your
     items |> default(value)             for items that are null
 
 ### Arguments
-    name    the field to fill in, in quotes (records only)
-    value   what to put where something is missing or null
+    items     a list, or the output before |>
+    name      the field to fill in, in quotes (records only)
+    value     what to put where something is missing or null
+
+### Returns
+    a list with the missing values filled in; other items and fields are as they were; [] for an empty list
+    for one record and a name: one record, not a list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 The other values are left alone, including 0, false and empty text.
 
@@ -1187,9 +1374,14 @@ Spread out lists that sit inside a list, one level deep.
 ### Arguments
     items     a list holding lists
     records   a list of records
-    field     the field holding a list
+    field     the field holding a list (optional)
 
-Only one level is opened: a list inside an inner list stays. With a field, the other fields are copied into each new record; a record whose field is not a list is kept as it is, and one with an empty list gives nothing.
+### Returns
+    a new list, one level flatter; [] when there is nothing to give
+    with a field: new records, one per value in that field's list, with the field holding that single value
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+
+Only one level is opened: a list inside an inner list stays. With a field, the other fields are copied into each new record; a record whose field is not a list is kept as it is, and one with an empty list adds no record.
 
 ### Example
 ```dksh
@@ -1216,7 +1408,12 @@ $posts |> flatten(.tags)
 
 Number the items.
 
-It takes no arguments. Each item becomes {index, item}: index is its position, counting from 0, and item is the value itself.
+### Arguments
+    items   a list, or the output before |>
+
+### Returns
+    a list with one record {index, item} per item: index is its position counting from 0, item the value; [] for none
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -1247,7 +1444,15 @@ for (entry in names |> enumerate) {
 
 Add items at the end of a list.
 
-Give one or more values. A list you give is opened up, so its items are added one by one, not as a list. It gives a new list; the original is not changed.
+The original list is not changed.
+
+### Arguments
+    items   a list, or the output before |>
+    value   one or more values; a list is opened up, so its items are added one by one
+
+### Returns
+    a new list of the old items followed by the added ones
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -1265,7 +1470,13 @@ print("${$($numbers |> append(2, [3, 4]))}\n")
 
 Add items at the start of a list.
 
-Give one or more values; they appear in the order you write them, before the list's own items. A list you give is opened up, one item at a time.
+### Arguments
+    items   a list, or the output before |>
+    value   one or more values; a list is opened up, one item at a time
+
+### Returns
+    a new list of the added values, in the order you write them, followed by the old items
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -1287,6 +1498,15 @@ Add the fields of another record to each record.
     records |> merge(list of records)  the first gets the first extra record, the second the second, and so on
 
 When both have a field with the same name, the one you merge in wins. With a list that is shorter than yours, the remaining records are left as they are.
+
+### Arguments
+    records   a list of records, or one record
+    other     one record, or a list of records
+
+### Returns
+    a list of new records with the extra fields; [] for an empty list
+    for one record: one record, not a list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
 
 ### Example
 ```dksh
@@ -1319,7 +1539,11 @@ Pair up two lists, first with first, second with second.
     items   the list that gives the first of each pair
     list    the list that gives the second
 
-It gives a list of pairs, each a list of two. There are as many pairs as the shorter list has; the rest of the longer one is dropped.
+### Returns
+    a list of pairs, each a list of two: [yours, other]; as many as the shorter list has; [] when either is empty
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+
+The rest of the longer one is dropped.
 
 ### Example
 ```dksh
@@ -1338,7 +1562,13 @@ print("${$($names |> zip(ages))}\n")
 
 How many items there are.
 
-It takes no arguments and gives a whole number. Rows marked "total": true (summary lines that some programs add) are not counted. Items from a command are counted as they arrive, without keeping them in memory.
+Rows marked "total": true (summary lines that some programs add) are not counted. Items from a command are counted as they arrive, without keeping them in memory.
+
+### Arguments
+    items   a list, or the output before |>
+
+### Returns
+    a whole number: how many items there are; 0 for none
 
 ### Example
 ```dksh
@@ -1370,9 +1600,17 @@ Work out the totals of some numbers in one go.
 ### Arguments
     items     a list of numbers
     records   a list of records
-    field     the field holding the numbers
+    field     the field holding the numbers, or a function of the item (optional)
 
-It gives a record with count (how many numbers), sum, min (smallest), max (largest) and avg (the average). Nulls and rows marked "total": true are left out. A value that is not a number is an error. With no numbers, count and sum are 0 and the others are null.
+### Returns
+    one record with these fields:
+    count   how many numbers there were
+    sum     their total: a whole number if all were whole, else a float
+    min     the smallest; null when there are no numbers
+    max     the largest; null when there are no numbers
+    avg     the average, a float; null when there are no numbers (count and sum are then 0)
+
+Nulls and rows marked "total": true are left out. A value that is not a number is an error.
 
 ### Example
 ```dksh
@@ -1404,7 +1642,12 @@ print("${totals.sum} bytes in ${totals.count} files\n")
     item    the next item
     start   the first value of sofar (optional)
 
-The function gets sofar, the result so far, and item, the next one; what it returns is the new sofar. Without a start, the first item is used. An empty list without a start gives null.
+### Returns
+    what the function returned last: any type
+    with no items: start, or null without a start
+    with one item and no start: that item
+
+The function gets sofar, the result so far, and item, the next one; what it returns is the new sofar. Without a start, the first item is used.
 
 ### Example
 ```dksh
@@ -1431,7 +1674,15 @@ print("${numbers |> reduce((sum, n) => sum + n, 10)}\n")
 
 Look at the shape of some records: which fields there are, and what type each holds (int for a whole number, float for a number with a fraction, string for text, bool for true or false, null for nothing). It is a good first step with data you do not know.
 
-It takes no arguments and gives one record {field, type} for each field. Types that differ between records are joined with |, such as int|null. It needs records: text is an error.
+It needs records: text is an error.
+
+### Arguments
+    records   a list of records, or one record
+
+### Returns
+    a list with one record {field, type} per field, in the order first met; [] for an empty list
+    field   the field's name
+    type    the type name, or several joined with | such as int|null (null also when a record lacks the field)
 
 ### Example
 ```dksh
@@ -1463,6 +1714,10 @@ Look at items as they pass by, without changing them. It runs your function for 
     items      a list, or the output before |>
     function   run with each item; its result is ignored
 
+### Returns
+    a new list of the same items, unchanged; [] for an empty list
+    when the items come from a program's output (a sequence), a sequence that gives them one at a time as they are asked for
+
 To only act on the items and give nothing on, use each.
 
 ### Example
@@ -1484,10 +1739,17 @@ saw 2
 
 Cut a piece of text into its lines.
 
-It takes no arguments and gives a list of the lines, without the line breaks. A line break at the very end does not make an extra empty line. Lines ending in CR LF (from Windows files) lose both characters, so
+A line break at the very end does not make an extra empty line. Lines ending in CR LF (from Windows files) lose both characters, so
 joining them again writes plain line breaks.
 
 A text that is just a new line gives one empty line: [""].
+
+### Arguments
+    text   the text to cut; or a list of texts, each of which is cut
+
+### Returns
+    a list of strings, one per line, without the line breaks; [] for empty text
+    for lines coming from a program's output (a sequence), a sequence of them
 
 ### Example
 ```dksh
@@ -1519,10 +1781,13 @@ Draw records as a table of columns, as text.
     records |> table(.name, .size)   only these
 
 ### Arguments
-    records   a list of records
-    field     the columns to show (default all)
+    records   a list of records, or one record
+    field     the columns to show, as .name; more may follow (default all)
 
-The result is a string. On a terminal it fits the screen, leaving out right-hand columns that do not fit. A chain of records ending a statement on a terminal is shown this way anyway. It needs records, not text.
+### Returns
+    a string: the drawn table, with no line break at the end; "" for an empty list
+
+On a terminal it fits the screen, leaving out right-hand columns that do not fit. A chain of records ending a statement on a terminal is shown this way anyway. It needs records, not text.
 
 ### Example
 ```dksh
@@ -1556,10 +1821,13 @@ Show records one field to a line, as text. It is for records too wide to fit in 
     records |> list(.name)    only these fields
 
 ### Arguments
-    records   a list of records
-    field     the fields to show (default all)
+    records   a list of records, or one record
+    field     the fields to show, as .name; more may follow (default all)
 
-The result is a string. It needs records: text is an error.
+### Returns
+    a string: one line "name: value" for each field, with no line break at the end; "" for an empty list
+
+It needs records: text is an error.
 
 ### Example
 ```dksh

@@ -88,6 +88,7 @@ pub fn build(b: *std.Build) void {
         .{ "docs/manpages/dksh-terminal.md", "usr/share/man/man7", "dksh-terminal.7.md" },
         .{ "docs/manpages/dksh-descriptions.md", "usr/share/man/man5", "dksh-descriptions.5.md" },
         .{ "docs/manpages/dksh-modules.md", "usr/share/man/man7", "dksh-modules.7.md" },
+        .{ "docs/manpages/dksh-reference.md", "usr/share/man/man7", "dksh-reference.7.md" },
     };
     // And in roff, for man(1): made from the Markdown by tools/mkroff.dksh and
     // kept in docs/man. A system whose man program reads the Markdown pages
@@ -100,6 +101,7 @@ pub fn build(b: *std.Build) void {
         .{ "dksh-config.5", "usr/share/man/man5" },
         .{ "dksh-descriptions.5", "usr/share/man/man5" },
         .{ "dksh-modules.7", "usr/share/man/man7" },
+        .{ "dksh-reference.7", "usr/share/man/man7" },
     };
     for (roff_pages) |pg| {
         b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path(b.fmt("docs/man/{s}", .{pg[0]})), .{ .custom = pg[1] }, pg[0]).step);
@@ -153,6 +155,8 @@ pub fn build(b: *std.Build) void {
     b.installFile("data/dkshrc.d/45-registry.dksh", "etc/dksh/dkshrc.d/45-registry.dksh");
     b.installFile("modules/migrate/migrate.dksh", "usr/share/dksh/lib/migrate.dksh");
     b.installFile("data/dkshrc.d/60-migrate.dksh", "etc/dksh/dkshrc.d/60-migrate.dksh");
+    b.installFile("modules/manpage/manpage.dksh", "usr/share/dksh/lib/manpage.dksh");
+    b.installFile("data/dkshrc.d/65-manpage.dksh", "etc/dksh/dkshrc.d/65-manpage.dksh");
     b.installFile("modules/disk/disk.dksh", "usr/share/dksh/lib/disk.dksh");
     b.installFile("data/dkshrc.d/40-disk.dksh", "etc/dksh/dkshrc.d/40-disk.dksh");
     if (want_ffi and target.result.os.tag == .linux) {
@@ -253,6 +257,9 @@ pub fn build(b: *std.Build) void {
     const winfiles_tests = b.addSystemCommand(&.{"tests/winfiles.py"});
     winfiles_tests.addArtifactArg(exe);
     winfiles_tests.has_side_effects = true;
+    const manpage_module_tests = b.addSystemCommand(&.{"tests/manpage.py"});
+    manpage_module_tests.addArtifactArg(exe);
+    manpage_module_tests.has_side_effects = true;
     // Every shipped module and example: clean, documented, installed, its calls real, its tests passing.
     const module_tests = b.addSystemCommand(&.{"tests/modules.py"});
     module_tests.addArtifactArg(exe);
@@ -377,6 +384,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&registry_tests.step);
     spec_step.dependOn(&evtx_tests.step);
     spec_step.dependOn(&winfiles_tests.step);
+    spec_step.dependOn(&manpage_module_tests.step);
     spec_step.dependOn(&profile_d_tests.step);
     spec_step.dependOn(&completion_files_tests.step);
     spec_step.dependOn(&module_tests.step);

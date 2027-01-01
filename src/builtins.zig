@@ -1581,7 +1581,8 @@ fn nInt(ip: *Interp, args: []const Value, span: Span) Error!Value {
     switch (args[0]) {
         .int => return args[0],
         .float => |f| {
-            if (std.math.isNan(f) or std.math.isInf(f) or f >= 9.3e18 or f <= -9.3e18) return ip.raiseHint(.conversion, "", span, "cannot convert {d} to int", .{f});
+            // An int is -2^63 up to, not including, 2^63; NaN and the infinities fail the same test.
+            if (!(f >= -0x1p63 and f < 0x1p63)) return ip.raiseHint(.conversion, "", span, "cannot convert {d} to int", .{f});
             return .{ .int = @intFromFloat(f) };
         },
         .bool_ => |b| return .{ .int = @intFromBool(b) },

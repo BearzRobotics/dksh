@@ -246,3 +246,31 @@ f(x)(y)
           (identifier)))
       (arguments
         (identifier)))))
+
+================
+A variable can be the program of a command
+================
+
+$me -x hello.dksh 2>&1
+$x |> first
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (variable_expansion
+            (identifier)))
+        (word
+          (bare_text))
+        (word
+          (bare_text))
+        (redirect))))
+  (chain_statement
+    (variable_expansion
+      (identifier))
+    (pipe_tail
+      (stage
+        (stage_name)))))

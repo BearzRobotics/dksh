@@ -384,6 +384,27 @@ accounts have one (`has_password`) either way. The product key is shown. A file
 of the wrong kind is refused with an error that names it
 (`winfiles.task: FILE is not a scheduled task (the root element is ...)`).
 
+# MANUAL PAGES: manpage
+
+Converts manual pages between dksh's Markdown and the traditional Unix forms.
+The drop-in `65-manpage.dksh` imports it for every shell.
+
+    manpage.toRoff(markdown, {name, section, title, source, comment})
+                              the roff text of a man(7) page
+    manpage.fromRoff(roff)    {markdown, unconverted: [{line, text}]}
+
+`toRoff` reads headings, paragraphs, indented and fenced code, lists, tables,
+definition lists, `code`, **bold**, *italic* and links. `name` defaults to the
+first word under `# NAME`, `section` to `"1"` and `title` to the name.
+
+`fromRoff` reads the ordinary macros of man(7) and mdoc(7). roff is a
+programming language: what it cannot convert, such as a macro the page defines
+for itself, is listed in `unconverted` with its line number. Unpack a
+compressed page first.
+
+    var page = manpage.fromRoff(capture(zcat /usr/share/man/man1/ls.1.gz).out)
+    for (u in page.unconverted) { print("line ${u.line}: ${u.text}\n") }
+
 # BASH AND ZSH STARTUP FILES: migrate
 
 A migration aid for someone coming from bash or zsh: it reads one startup file

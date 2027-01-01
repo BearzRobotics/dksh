@@ -8,10 +8,13 @@
 Check something that must be true, so that a mistake is noticed where it happens and not later.
 
 ### Arguments
-    cond      the thing that must be true, such as len(names) > 0 or port == 80
-    message   text saying what should have been true, added to the error (optional)
+    cond      the thing that must be true, such as len(names) > 0 or port == 80; it must be true or false
+    message   text saying what should have been true, added to the error (default null: none)
 
-When cond is false, assert raises the error "assertion failed" with your message (see help errors). When true, nothing happens.
+### Returns
+    Nothing (null) when cond is true. When it is false, it raises an error instead.
+
+When cond is false, assert raises the error "assertion failed" with your message (see help errors).
 
 ### Example
 ```dksh
@@ -43,9 +46,12 @@ assertion failed: price must not be negative
 
 Pause a script at this line so that you can look around: the values of variables, which function called which, and what happens next, one line at a time. This is done with the debugger (help debugger lists its commands).
 
-It takes no arguments and gives nothing back.
+It takes no arguments.
 
 It only pauses when there is someone to type the commands, that is, when the script runs at a terminal (or under dksh --debug). Without a terminal the script goes on as if the line were not there. It also goes on inside a part that runs in a separate copy of the shell, such as $( ), unless you give the debugger the command set follow-fork child.
+
+### Returns
+    Nothing (null), when the script goes on.
 
 ### Example
 ```dksh
@@ -62,13 +68,17 @@ total is 42
 - usage: debug.pipeStatus()
 - summary: Status of each step of the last `|` pipeline.
 
-A pipeline is two or more commands joined by |, where each one reads what the one before it writes. When a program ends it leaves a number, its exit status: 0 means success, anything else means it failed. debug.pipeStatus() gives the statuses of all the steps of the last | pipeline, so you can see which one failed.
+A pipeline is two or more commands joined by |, where each one reads what the one before it writes. When a program ends it leaves a number, its exit status: 0 means success, anything else means it failed. debug.pipeStatus() is for the statuses of all the steps of the last | pipeline, so you can see which one failed.
 
-It takes no arguments. It gives back a list of whole numbers, one for each step, from left to right.
+It takes no arguments.
 
 It is about | pipelines only, not about chains written with |>. A failed pipeline stops a script, so run it inside status( ) (or if, or ||) when you want to look at the numbers afterwards.
 
 It keeps the numbers of the last | pipeline until the next one runs.
+
+### Returns
+    A list of whole numbers, one for each step, from left to right.
+    [] (an empty list) when no pipeline has run yet.
 
 ### Example
 ```dksh
@@ -99,7 +109,10 @@ Stops with an error of your own, when your script cannot go on.
 
 ### Arguments
     message       the text to show
-    errorObject   or an error value to raise, such as CommandError("no", 2)
+    errorObject   or an error value to raise, such as CommandError("no", 2); other objects are not accepted
+
+### Returns
+    It never returns: it raises the error.
 
 A try and catch around it continues in the catch part; otherwise the script ends and shows the message and line. See help errors.
 More: man dksh-language.
@@ -169,10 +182,18 @@ no cherries
 Error(message) makes an error and error() raises it. error("text") does both, so you need Error mostly for your own kinds of error.
 
 ### Arguments
-    message   what went wrong, as text
+    message   what went wrong, as text (default "")
+
+### Returns
+    An error value (an object), not yet raised. Its fields, also what a caught e has:
+    message      the text
+    file         the file where it was raised, as text ("" until raised)
+    line         the line number there (0 until raised)
+    column       the position in that line (0 until raised)
+    stack        a list of maps {function, file, line, column}, one for each call that led there ([] until raised)
+    errorCode    dksh's code for a known mistake, such as "E0004", as text; otherwise null
 
 class NoStock extends Error makes a new kind. Its init calls super.init(message) and may store more on self. catch (e: NoStock) takes only that kind; catch (e: Error) takes every error.
-The caught e has message, file, line, column and stack (help errors).
 
 ### Example
 ```dksh
@@ -200,18 +221,24 @@ out of apples; reorder apples
 - usage: catch (e: CommandError); error(CommandError(message, status = 1))
 - summary: A failed or missing command; has status and argv. Raise one yourself to end a function with a chosen status.
 
-The error for a command that fails or is not found: e.status is its exit status (not 0), e.argv the command and its words. catch (e: CommandError) takes only these.
+The error for a command that fails or is not found: Its status field is the exit status, its argv field the command and its words. catch (e: CommandError) takes only these.
 
     error(CommandError("jctl: bad option", 2))
 
 ### Arguments
-    message   what went wrong, as text
+    message   what went wrong, as text (default "")
     status    the exit status, 1 to 255 (default 1)
+    argv      a list: the command and its words (default [])
 
-Raise your own like this to end a function or script with a chosen status (1 if left out). return does not set the status, and exit ends the whole shell.
+### Returns
+    An error value of kind CommandError, not yet raised. It has the fields of Error (help Error) and:
+    status    the exit status, a whole number
+    argv      a list of text: the command and its words; [] for one you made without them
+
+Raise your own like this to end a function or script with a chosen status. return does not set the status, and exit ends the whole shell.
 More: man dksh-language.
 
-Give a status from 1 to 255. 0 is accepted but means nothing.
+0 is accepted as a status but means nothing.
 
 ### Example
 ```dksh
@@ -232,7 +259,15 @@ the command ended with status 7
 
 The kind of error you get when a file cannot be read or written: file.read, file.lines, file.write, file.append, and the redirections > >> < (which send a command's output into a file, or read its input from one).
 
-e.path is the file, e.message says why. catch (e: FileError) takes only these errors, so other mistakes are not hidden.
+Its path field is the file, its message says why. catch (e: FileError) takes only these errors, so other mistakes are not hidden.
+
+### Arguments
+    message   what went wrong, as text (default ""), when you make one yourself with FileError(message, path)
+    path      the file it is about, as text (default "")
+
+### Returns
+    FileError(message, path) gives an error value, not yet raised, with the fields of Error (help Error) and:
+    path    the file it is about, as text
 
 ### Example
 ```dksh
@@ -268,7 +303,15 @@ hello stranger
 
 file.lock(path, fn) makes sure only one script at a time runs the function fn, by holding a lock file (help file.lock). LockError is the error you get when the lock cannot be had within the time allowed, or when you ask for a lock you already hold.
 
-It is a kind of FileError, so e.path is the lock file, and a catch (e: FileError) takes it as well.
+It is a kind of FileError, so its path is the lock file, and a catch (e: FileError) takes it as well.
+
+### Arguments
+    message   what went wrong, as text (default ""), when you make one yourself with LockError(message, path)
+    path      the lock file, as text (default "")
+
+### Returns
+    LockError(message, path) gives an error value, not yet raised, with the fields of Error (help Error) and:
+    path    the lock file, as text
 
 ### Example
 ```dksh
@@ -321,6 +364,9 @@ Write a detail that helps when you are hunting for a problem, but would be noise
 ### Arguments
     message   one or more values to write
 
+### Returns
+    Nothing (null), whether or not the line was shown.
+
 You can give several values, separated by commas; they are joined with spaces, as print does.
 
 The line goes to standard error (the place for messages, apart from the results that print writes) as LEVEL: message. The label is colored only when standard error is a terminal, NO_COLOR is empty and TERM is not dumb.
@@ -349,6 +395,9 @@ Write a normal progress message: what the script is doing now.
 ### Arguments
     message   one or more values to write
 
+### Returns
+    Nothing (null), whether or not the line was shown.
+
 You can give several values, separated by commas; they are joined with spaces, as print does.
 
 The line goes to standard error (the place for messages, apart from the results that print writes) as LEVEL: message. The label is colored only when standard error is a terminal, NO_COLOR is empty and TERM is not dumb.
@@ -374,6 +423,9 @@ Write a warning: something is not right, but the script goes on.
 
 ### Arguments
     message   one or more values to write
+
+### Returns
+    Nothing (null), whether or not the line was shown.
 
 You can give several values, separated by commas; they are joined with spaces, as print does.
 
@@ -401,6 +453,9 @@ Write that something failed. The script goes on; to stop it too, use log.fatal o
 ### Arguments
     message   one or more values to write
 
+### Returns
+    Nothing (null), whether or not the line was shown.
+
 You can give several values, separated by commas; they are joined with spaces, as print does.
 
 The line goes to standard error (the place for messages, apart from the results that print writes) as LEVEL: message. The label is colored only when standard error is a terminal, NO_COLOR is empty and TERM is not dumb.
@@ -425,6 +480,9 @@ Write a last message and end the script, when it cannot go on.
 
 ### Arguments
     message   one or more values to write
+
+### Returns
+    It never returns: the script ends.
 
 The line on standard error is FATAL: message.
 
@@ -452,14 +510,17 @@ fine
 Choose how the log functions behave, once near the start of a script. Give only what you want to change.
 
 ### Arguments
-    options   a map of the settings to change, see below
+    options   a map of the settings below (default {}: change nothing)
 
-    level        "debug", "info" (default), "warn", "error" or "off"
-    timestamps   true: start each screen line with the time
-    file         add every passing line to this file, with the time
-    journal      true: also send lines to the system log with logger
-                 (skipped silently if logger is not installed)
-    name         the program name for the journal (default dksh)
+### Settings
+    level        "debug", "info", "warn", "error" or "off" (default "info")
+    timestamps   true: start each screen line with the time (default false)
+    file         add every line that is shown to this file, with the time; null stops that (default null)
+    journal      true: also send lines to the system log with the logger program; skipped silently if it is not installed (default false)
+    name         the program name for the journal; null for the default, dksh
+
+### Returns
+    Nothing (null).
 
 An unknown option, a wrong type or a file that cannot be written is an error.
 More: man dksh-language.
@@ -494,7 +555,10 @@ Ask which log level is in use, or set it. The level is the lowest seriousness th
 ### Arguments
     name   "debug", "info", "warn", "error" or "off"; leave out to ask
 
-With no argument it gives the current level's name as text.
+### Returns
+    With no argument: the current level's name, as text.
+    With a name: nothing (null).
+
 With a name, such as log.level("error"), it sets the level; a name that is not one of the five is an error.
 
 The environment variable DKSH_LOG_LEVEL (a setting given to the script from outside, as in DKSH_LOG_LEVEL=debug dksh backup.dksh) is read the first time logging is used, and a call in the script overrides it.
@@ -530,10 +594,13 @@ Runs a function again when it fails, for things such as network requests.
     fn      the function to run; it takes no arguments
 
 ### Settings
-    delay     seconds to wait after a failure (default 0)
-    backoff   the delay is multiplied by this after each failure (default 1)
+    delay     seconds to wait after a failure, 0 or more (default 0)
+    backoff   the delay is multiplied by this after each failure, more than 0 (default 1)
 
-It returns what fn returns. When every try fails, the last error is raised. exit, Ctrl-C and a timeout are not retried.
+### Returns
+    What fn returns on the first try that works. When none works, it raises the last error instead.
+
+When every try fails, the last error is raised. exit, Ctrl-C and a timeout are not retried.
 More: man dksh-language.
 
 ### Example
@@ -559,11 +626,13 @@ ready after 3 tries
 
 Keep checking until something becomes true, such as a file appearing.
 
-fn        the check: returns true (ready) or false (not yet)
-seconds   the longest time to keep checking
-interval  the pause between checks, in seconds (default 0.5)
+### Arguments
+    fn         the check: a function with no arguments that returns true (ready) or false (not yet); anything else is an error
+    seconds    the longest time to keep checking, 0 or more; fn is called at least once
+    interval   the pause between checks, in seconds, more than 0 (default 0.5)
 
-It gives true as soon as fn says so, or false when time is up. The false is not an error, so look at it.
+### Returns
+    true as soon as fn returns true; false when the time is up. The false is not an error, so look at it.
 
 ### Example
 ```dksh
@@ -602,7 +671,10 @@ Run a function but do not let it take forever.
     seconds   the longest it may take: more than 0, at most a year
     fn        the function to run; it takes no arguments
 
-You get what fn returns. If it takes longer, an error "timed out after N seconds" is raised, which try and catch can take.
+### Returns
+    What fn returns, when it finishes in time. Otherwise it raises an error instead.
+
+If it takes longer, an error "timed out after N seconds" is raised, which try and catch can take.
 
 A program fn started is told to stop (SIGTERM), and killed (SIGKILL) two seconds later. The time is checked between statements, so a loop with an empty body is not stopped. Limits can be nested, up to 8 deep.
 
@@ -625,9 +697,14 @@ timed out after 0.1 seconds
 - usage: debug.gc()
 - summary: Collect garbage now: `{live, collections}`.
 
-dksh frees memory that your script no longer uses, by itself; this is called garbage collection. debug.gc() makes it happen right now and tells you how much memory is still in use. It is for looking into memory use, not something a normal script needs.
+dksh frees memory that your script no longer uses, by itself; this is called garbage collection. debug.gc() makes it happen right now and reports how much memory is still in use. It is for looking into memory use, not something a normal script needs.
 
-It takes no arguments. It gives back a record: live is the number of bytes held by values still in use after the collection, collections is how many collections have happened.
+It takes no arguments.
+
+### Returns
+    A map (a set of named values):
+    live           the bytes held by values still in use after the collection, a whole number
+    collections    how many collections have happened so far, a whole number
 
 ### Example
 ```dksh
@@ -648,10 +725,17 @@ Check that calling a function many times does not use more and more memory. A "l
 ### Arguments
     fn   the function to call; it takes no arguments
 
-Optional second argument:
-    runs    how many more times to call it (default 50)
-    slack   bytes of growth to forgive (default 262144)
-It calls fn once, measures memory, calls fn runs more times and measures again. Growth over slack is an error. When it passes you get {growth, perRun}, in bytes.
+### Settings
+    runs    how many more times to call it, at least 1 (default 50)
+    slack   bytes of growth to forgive, 0 or more (default 262144)
+
+### Returns
+    When it passes, a map (a set of named values):
+    growth    how many bytes live memory grew, a whole number (it may be 0 or below)
+    perRun    growth divided by runs, rounded toward zero
+    When the growth is over slack, it raises an error instead.
+
+It calls fn once, measures memory, calls fn runs more times and measures again. Growth over slack is an error.
 
 ### Example
 ```dksh
@@ -673,12 +757,13 @@ true
 A tool for hunting memory bugs: it runs a function while collecting garbage (freeing unused memory) very often. It finds values the program holds where the collector cannot see them, which would otherwise show up only rarely.
 
 ### Arguments
-    n    collect every n memory requests, 1 or more
-    fn   the function to run
+    n    collect every n memory requests, a whole number, 1 or more
+    fn   the function to run; it takes no arguments
 
-A whole number of 1 or more.
+### Returns
+    What fn returns.
 
-It gives back what fn returns. With a small n it is slow. dksh --test --gc-stress=N does the same for all tests.
+With a small n it is slow. dksh --test --gc-stress=N does the same for all tests.
 
 ### Example
 ```dksh
@@ -778,7 +863,7 @@ Your editor starts dksh --dap itself; see editors/README.md to set it up. The la
 
 Limits: the script's input is empty (input() gives null). Hit counts are not supported. $( ), | steps, subshell and & are stopped in only if the editor supports child debug sessions. It cannot attach to a running script. Stop ends the script's programs too.
 Without an editor:
-    dksh --debug --ex step --ex "print a" --ex continue script.dksh
+    dksh --debug --ex step --ex "print a" --ex "continue" script.dksh
 If it does not work, check that dksh is on the editor's PATH.
 
 More: man dksh(1), and docs/shell.md.
@@ -790,7 +875,7 @@ file.write("count.dksh", 'var a = 1
 print("${a}\n")
 ')
 var me = sys.exe()
-$me --debug --ex step --ex "print a" --ex continue count.dksh 2>&1
+$me --debug --ex step --ex "print a" --ex "continue" count.dksh 2>&1
 ```
 ```output
 top level at count.dksh:1

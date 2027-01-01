@@ -37,6 +37,9 @@ Working... done
 
 Shows its arguments, with one space between each.
 
+### Returns
+    Nothing (null): the text is written to standard output. If it cannot be written (a full disk), the script stops with an error.
+
 It does not end the line: write \n (new line) inside double quotes. In single quotes \n stays as two characters.
 
 To put a value inside text, write ${...} in a double-quoted string, as below.
@@ -68,6 +71,9 @@ Found 2 files: ["a.txt", "b.txt"]
 - summary: Like print, to standard error.
 
 Use it for warnings and error messages. Like print, it puts one space between arguments and adds no newline.
+
+### Returns
+    Nothing (null): the text is written to standard error.
 
 Standard output is for results, standard error for messages to the person. When output is saved to a file or passed to another command, only standard output goes there.
 
@@ -146,20 +152,20 @@ bananas   |  120
 - usage: input(prompt = "")
 - summary: Read a line from standard input; null at its end.
 
-Waits for one line and returns it as a string, without the line ending
-(a Windows ending, CR LF, goes whole).
-
-    input(prompt = "")     prompt is text shown before waiting
+Waits for one line and gives it to your script.
 
 ### Arguments
-    prompt   text shown before waiting (default none)
+    prompt   a string written to standard output before waiting (default none)
 
-It reads "standard input": the keyboard, a file or another command's output. When nothing is left it returns null ("no value"); `orelse` gives a value to use instead.
+### Returns
+    A string: the line typed or read, without its line ending (a Windows ending, CR LF, goes whole). An empty line gives "".
+    A last line that has no line ending is still returned.
+    null ("no value") when nothing is left to read; `orelse` gives a value to use instead.
+
+It reads "standard input": the keyboard, a file or another command's output.
 
 The result is always text: use int(...) to calculate with it. For a password use term.readPassword.
 More: man dksh-language.
-
-The prompt is written to standard output.
 
 ### Example
 ```dksh
@@ -177,7 +183,11 @@ Hello stranger
 
 Read all that is sent into your script, as one string with its newlines.
 
-"Standard input" is the keyboard, a file (`< file`) or a pipe (the `|` that passes one command's output to the next). At the keyboard, it waits until you press Ctrl-D on an empty line. With nothing to read, it gives an empty string.
+### Returns
+    A string with everything that was left to read, newlines included.
+    An empty string "" when there is nothing to read.
+
+"Standard input" is the keyboard, a file (`< file`) or a pipe (the `|` that passes one command's output to the next). At the keyboard, it waits until you press Ctrl-D on an empty line.
 
 To read one line at a time, use input() or file.lines().
 

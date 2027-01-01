@@ -13,7 +13,10 @@ Keep the result in a variable, then call its methods:
 
 ### Arguments
     expression   what to search for, in single quotes
-    flags        optional letters: i ignore capitals, m ^ and $ at every line, s . matches a new line too, x spaces and # comments ignored, u Unicode mode
+    flags        optional letters in one string, such as "im" (default none): i ignore capitals, m ^ and $ at every line, s . matches a new line too, x spaces and # comments ignored, u Unicode mode
+
+### Returns
+    A regex object (the pattern), ready to search with. Nothing is searched yet. An expression that cannot be read, or an unknown flag, is an error.
 
 Build a pattern in steps, and try each one with test.
 
@@ -58,7 +61,7 @@ Mind the brackets
     (ab)  the two characters ab, as a group
     {3}   how many
 
-Methods are test, match, matchAll, replace and split (see `help regex.match`). Lookahead, lookbehind and back-references such as \1 are not supported, so that every pattern runs in linear time. Without the u flag, \d \w \s and the i flag work on ASCII letters only.
+Its methods are test, match, matchAll, replace and split (see `help regex.match`). Lookahead, lookbehind and back-references such as \1 are not supported, so that every pattern runs in linear time. Without the u flag, \d \w \s and the i flag work on ASCII letters only.
 
 Other languages
     Literal text works as it is: regex('день').
@@ -106,13 +109,15 @@ print("${kata.match(line)[0]} ${kanji.match(line)[0]}\n")
 - usage: text.split(s, sep = white space, limit = all)
 - summary: Cut s at each sep.
 
-s       the string to cut
-sep     the text to cut at; it is not part of the pieces
-limit   the most pieces; the last one holds the rest
+### Arguments
+    s       the string to cut
+    sep     the text to cut at; it is not part of the pieces. Leave it out, or give null, to cut at white space
+    limit   the most pieces, 1 or more (default no limit); the last one holds the rest
 
-Without sep, s is cut at runs of white space and empty pieces are left out. With sep, "a,,b" gives an empty piece in the middle. An empty sep cuts between all characters.
-
-limit must be 1 or more. Splitting empty text with a separator gives [""]; without a separator it gives [].
+### Returns
+    A new list of strings, the pieces in order; s is not changed.
+    With sep, "a,,b" gives an empty string in the middle, and empty text gives [""]. An empty sep gives one piece for each character, and [] for empty text.
+    Without sep, runs of white space count as one cut and no piece is empty; empty or blank text gives [].
 
 ### Example
 ```dksh
@@ -139,9 +144,12 @@ print("${parts}\n")
 
 Put the items of a list together into one string, with something between them. It is the opposite of text.split.
 
-array   the list whose items to join; numbers and other values are
-        turned into text
-sep     the text to put between items, such as ", " or "" for none
+### Arguments
+    array   the list whose items to join; numbers, null and other values are turned into text
+    sep     the text to put between items, such as ", " or "" for none
+
+### Returns
+    A new string; the list is not changed. An empty list gives "".
 
 The first argument must be a list: passing a string is an error.
 
@@ -172,7 +180,10 @@ Clean up both ends of a string, for example spaces around what someone typed.
 
 ### Arguments
     s       the string to trim
-    chars   the characters to remove instead of spaces, tabs and new lines (optional)
+    chars   the characters to remove instead of white space (optional)
+
+### Returns
+    A new string without those characters at either end; s is not changed. It is "" when nothing else was there.
 
 chars is a set, not a word: with "ab", every a and b at an end is removed. To remove an exact beginning or ending, use text.trimPrefix or text.trimSuffix.
 
@@ -196,11 +207,14 @@ print("[${text.trim(typed)}]\n")
 
 Clean up only the beginning of a string.
 
-s       the string
-chars   optional: the characters to remove, each on its own,
-        instead of white space
+### Arguments
+    s       the string to trim
+    chars   the characters to remove, each on its own, instead of white space (optional)
 
-See text.trim for both ends and text.trimPrefix to remove an exact beginning.
+### Returns
+    A new string without those characters at the start; s is not changed. It is "" when nothing else was there.
+
+White space means space, tab, new line and carriage return. See text.trim for both ends and text.trimPrefix to remove an exact beginning.
 
 ### Example
 ```dksh
@@ -226,11 +240,14 @@ print("${text.trimStart("007", "0")}\n")
 
 Clean up only the end of a string.
 
-s       the string
-chars   optional: the characters to remove, each on its own,
-        instead of white space
+### Arguments
+    s       the string to trim
+    chars   the characters to remove, each on its own, instead of white space (optional)
 
-See text.trim for both ends and text.trimSuffix to remove an exact ending.
+### Returns
+    A new string without those characters at the end; s is not changed. It is "" when nothing else was there.
+
+White space means space, tab, new line and carriage return. See text.trim for both ends and text.trimSuffix to remove an exact ending.
 
 ### Example
 ```dksh
@@ -256,10 +273,12 @@ print("${text.trimEnd("1.500", "0")}\n")
 
 A prefix is the beginning of a string. This removes that exact beginning, once.
 
-s        the string
-prefix   the exact text to remove from the front
+### Arguments
+    s        the string
+    prefix   the exact text to remove from the front
 
-If s does not start with prefix, you get s back unchanged.
+### Returns
+    A new string without that beginning. If s does not start with prefix, s as it was. s itself is not changed.
 
 ### Example
 ```dksh
@@ -288,10 +307,12 @@ notes
 
 A suffix is the ending of a string. This removes that exact ending, once.
 
-s        the string
-suffix   the exact text to remove from the end
+### Arguments
+    s        the string
+    suffix   the exact text to remove from the end
 
-If s does not end with suffix, you get s back unchanged.
+### Returns
+    A new string without that ending. If s does not end with suffix, s as it was. s itself is not changed.
 
 ### Example
 ```dksh
@@ -318,10 +339,12 @@ photo.jpg
 
 Split a string in two at the first place where sep appears. It is handy for "name=value" lines: any later = stays in the value.
 
-s       the string to split
-sep     the text to split at; it must not be empty
+### Arguments
+    s       the string to split
+    sep     the text to split at; it must not be empty
 
-You get a list of two strings, [before, after], without sep. If sep is not in s you get null ("no value"), so check before using the result.
+### Returns
+    A list of two strings, [before, after], without sep; either may be "". null ("no value") when sep is not in s, so check before using the result. s is not changed.
 
 ### Example
 ```dksh
@@ -350,12 +373,16 @@ not a setting
 - usage: text.contains(s, part)
 - summary: Is part somewhere in s?
 
-Ask whether one string appears inside another. The answer is true or false.
+Ask whether one string appears inside another.
 
-s       the string to look in
-part    the string to look for
+### Arguments
+    s       the string to look in
+    part    the string to look for
 
-It is the same as writing `part in s`. Capital and small letters count as different. The empty string is in every string. For a list use list.contains.
+### Returns
+    true or false. The empty string is in every string.
+
+It is the same as writing `part in s`. Capital and small letters count as different. For a list use list.contains.
 
 ### Example
 ```dksh
@@ -384,10 +411,15 @@ true
 
 Find where one string first appears inside another.
 
-s       the string to search
-part    the string to look for
+### Arguments
+    s       the string to search
+    part    the string to look for
 
-You get the position, counting characters from 0, so the first character is position 0. If part is not there you get null ("no value"). It is the same as list.indexOf(s, part), which also takes a list.
+### Returns
+    A whole number: the position of the first match, counting characters from 0. An empty part gives 0.
+    null ("no value") when part is not there.
+
+It is the same as list.indexOf(s, part), which also takes a list.
 
 ### Example
 ```dksh
@@ -416,10 +448,12 @@ ann
 
 Count how often a piece of text appears in a string.
 
-s       the string to search
-part    the string to count; it must not be empty
+### Arguments
+    s       the string to search
+    part    the string to count; it must not be empty
 
-Occurrences do not overlap: "aa" is in "aaaa" twice, not three times. If it is not there the answer is 0.
+### Returns
+    A whole number, 0 when part is not there. Matches do not overlap: "aa" is in "aaaa" twice, not three times.
 
 This is not the pipeline stage `count`, which counts the items of a list. To count the characters of a string, write len(s).
 
@@ -452,7 +486,10 @@ Adds characters in front of a string, so that columns line up on the right.
     width   the width wanted, 0 to 100000 terminal columns (wide characters count 2)
     fill    the padding character, one column wide (default a space)
 
-A longer string is never cut: use text.fit for that.
+### Returns
+    A new string with fill in front, width columns wide.
+    If s is already that wide or wider, s as it is: nothing is cut (text.fit cuts). s is not changed.
+
 More: man dksh-language.
 
 ### Example
@@ -485,11 +522,14 @@ print("${text.padLeft("total", 10, ".")}\n")
 Adds characters after a string, so that columns line up on the left.
 
 ### Arguments
-    s       the string to pad
+    s       the string to pad (use str(n) for a number)
     width   the width wanted, 0 to 100000 terminal columns (wide characters count 2)
     fill    the padding character, one column wide (default a space)
 
-A longer string is never cut: use text.fit for that.
+### Returns
+    A new string with fill after it, width columns wide.
+    If s is already that wide or wider, s as it is: nothing is cut (text.fit cuts). s is not changed.
+
 More: man dksh-language.
 
 ### Example
@@ -523,7 +563,10 @@ Puts a string in the middle of a width, for titles and banners.
     width   the width wanted, 0 to 100000 terminal columns (wide characters count 2)
     fill    the padding character, one column wide (default a space)
 
-When the space left is odd the extra one goes after the text. A longer string is never cut.
+### Returns
+    A new string with fill on both sides, width columns wide. When the space left is odd the extra one goes after the text.
+    If s is already that wide or wider, s as it is: nothing is cut (text.fit cuts). s is not changed.
+
 More: man dksh-language.
 
 ### Example
@@ -545,6 +588,9 @@ Capitalize like a title: every word starts with a capital, the other letters bec
 
 ### Arguments
     s   the string to capitalize
+
+### Returns
+    A new string; s is not changed.
 
 A word starts at the start of the text and after white space only, so "o'neil" becomes "O'neil" and "jean-luc" becomes "Jean-luc". Letters with accents work too.
 
@@ -578,7 +624,10 @@ Write a string backwards.
 ### Arguments
     s   the string to write backwards
 
-It works character by character. A character here is one Unicode code point (one numbered entry in the standard list of characters), as text.chars gives it, so an accent stored as a separate mark ends up in front of its letter. Bytes that are not valid UTF-8 keep their order among themselves. For a list use list.reverse.
+### Returns
+    A new string with the characters of s, last first; s is not changed.
+
+A character here is one Unicode code point (one numbered entry in the standard list of characters), as text.chars gives it, so an accent stored as a separate mark ends up in front of its letter. A byte that is not valid UTF-8 counts as a character of its own. For a list use list.reverse.
 
 ### Example
 ```dksh
@@ -605,10 +654,14 @@ level is a palindrome
 - summary: s split into its lines.
 
 ### Arguments
-    s   the string to split into lines
+    s   the string to split into lines; a list or sequence of strings is also taken
 
-The line endings are not part of the result, Windows ones (CR LF)
-included. A final new line does not make an extra empty line, but empty lines in the middle are kept. It is the same as `s |> lines`.
+### Returns
+    A list of strings, one for each line, without the line endings (LF or CR LF). s is not changed.
+    A final new line does not make an extra empty line; empty lines in the middle are kept. "" gives [].
+    A list gives one list of all their lines. A sequence (items handed out one at a time) gives a sequence.
+
+It is the same as `s |> lines`.
 
 ### Example
 ```dksh
@@ -643,14 +696,17 @@ Cut or pad a string to an exact width on screen, useful for tables.
 
 ### Arguments
     s         the string to cut or pad
-    columns   the width, in terminal columns (character cells)
+    columns   the width, 0 to 100000 terminal columns (character cells)
 
-Optional settings:
-    align      "left" (default), "right" or "center", when padded
-    ellipsis   text put at the end of a cut string, such as "…"
-    fill       the padding character, one column wide
+### Settings
+    align      where a shorter string sits: "left", "right" or "center" (default "left")
+    ellipsis   text put at the end of a cut string, such as "…"; left out if wider than columns (default "")
+    fill       the padding character, one column wide (default " ")
 
-A wide character is never split in two.
+### Returns
+    A new string exactly columns wide; s is not changed.
+
+A wide character is never split in two: where one does not fit, fill takes its place.
 
 ### Example
 ```dksh
@@ -677,12 +733,15 @@ print("[${text.fit("hello world", 8, {ellipsis: "…"})}]\n")
 
 Text is stored as bytes (numbers from 0 to 255), and an encoding is the rule for turning characters into bytes. dksh text is UTF-8. Use this when a file or program needs another encoding.
 
-s          the string
-encoding   one of "utf-8", "utf-16le", "utf-16be" or "latin1"
-           (also called ISO 8859-1). Write the name exactly so.
+### Arguments
+    s          the string
+    encoding   "utf-8", "utf-16le", "utf-16be" or "latin1" (also called ISO 8859-1); write the name exactly so
 
-The result is a string holding the raw bytes, for saving with file.write. Printing it may show odd characters. A character that latin1 has no code for is an error.
-text.decode goes the other way.
+### Returns
+    A string holding the raw bytes, without a byte order mark; s is not changed. "" gives "".
+    A character that latin1 has no code for, or s not being valid UTF-8, is an error.
+
+Save the result with file.write; printing it may show odd characters. text.decode goes the other way.
 
 ### Example
 ```dksh
@@ -713,7 +772,9 @@ Turns bytes written in another encoding (a rule for storing characters as bytes)
     bytes      the raw bytes, as a string
     encoding   "utf-8", "utf-16le", "utf-16be" or "latin1"
 
-Bytes that are not valid become U+FFFD, the "unknown character" sign.
+### Returns
+    A new string of UTF-8 text. Bytes that are not valid become U+FFFD, the "unknown character" sign. A byte order mark at the start is kept.
+
 More: man dksh-language.
 
 ### Example
@@ -747,7 +808,10 @@ A regular expression is a pattern for searching text, and in it characters such 
 ### Arguments
     s   the text to be matched as written
 
-Use it whenever text from a person or a file goes into a pattern.
+### Returns
+    A new string with a backslash before each of \ . + * ? ( ) | [ ] { } ^ $ and everything else as it was; s is not changed.
+
+Use it whenever text from a person or a file goes into a pattern. With the x flag, spaces and # are still ignored.
 
 ### Example
 ```dksh
@@ -774,16 +838,18 @@ false
 - usage: text.slice(s_or_list, start, length = the rest)
 - summary: Part of a string (counted in characters) or of a list.
 
-Take a piece out of a string or a list. The original is not changed.
+Take a piece out of a string or a list.
 
 ### Arguments
     s_or_list   the string or list to take from
     start       position of the first item, counting from 0; a negative number counts from the end
     length      how many to take (default the rest)
 
-Parts that lie outside are left out, without an error. A negative length is an error.
+### Returns
+    A new string or a new list, matching what was given; the original is not changed.
+    Parts that lie outside are left out, without an error, so the result may be shorter than length, or "" or [].
 
-s[1..3] is shorter and also works (see `help slices`), but there a position outside the value is an error.
+A negative length is an error. s[1..3] is shorter and also works (see `help slices`), but there a position outside the value is an error.
 
 ### Example
 ```dksh
@@ -810,11 +876,14 @@ txt
 
 Make a string by writing another several times in a row.
 
-s   the string to repeat
-n   how many times; 0 gives an empty string, a negative number is
-    an error
+### Arguments
+    s   the string to repeat
+    n   how many times: a whole number, 0 or more
 
-n must be a whole number: 2.5 is an error.
+### Returns
+    A new string; s is not changed. 0 gives "".
+
+A negative n, or a result over 1 GiB, is an error.
 
 ### Example
 ```dksh
@@ -845,7 +914,8 @@ Windows ends each line with two invisible characters, carriage return and line f
 ### Arguments
     s   the text with Windows line endings
 
-A CR that is not followed by LF stays.
+### Returns
+    A new string with every CR LF turned into LF; s is not changed, and no file is touched. A CR that is not followed by LF stays.
 
 To convert a file:
 
@@ -881,6 +951,9 @@ Turn Linux and macOS line endings (line feed, \n) into Windows ones (carriage re
 ### Arguments
     s   the text with Unix line endings
 
+### Returns
+    A new string with CR LF at the line ends; s is not changed, and no file is touched.
+
 A line that already ends in \r\n is left alone, so converting twice changes nothing more.
 
 ### Example
@@ -908,10 +981,13 @@ print("${bytes.len(file.read("notes.txt"))} bytes\n")
 - usage: text.ord(s)
 - summary: The code point of a one-character string.
 
-Every character has a number in the Unicode standard, called its code point: A is 65. This gives you that number.
+Every character has a number in the Unicode standard, called its code point: A is 65.
 
 ### Arguments
     s   a string of exactly one character; anything else is an error
+
+### Returns
+    A whole number, the code point of the character.
 
 text.chr does the reverse.
 
@@ -942,7 +1018,10 @@ The reverse of text.ord: give a number from the Unicode standard (a code point) 
 ### Arguments
     n   the code point of the character wanted
 
-One that is not a character (negative, or in the range reserved for surrogates) is an error.
+### Returns
+    A string holding that one character.
+
+A number that is not a character (negative, above 1114111, or in the range 55296 to 57343 reserved for surrogates) is an error.
 
 ### Example
 ```dksh
@@ -968,10 +1047,14 @@ ABCDE
 - usage: text.startsWith(s, prefix)
 - summary: Does s start with prefix?
 
-Ask whether a string begins with another. The answer is true or false.
+Ask whether a string begins with another.
 
-s        the string to check
-prefix   the beginning you are looking for
+### Arguments
+    s        the string to check
+    prefix   the beginning you are looking for
+
+### Returns
+    true or false. An empty prefix gives true.
 
 Capital and small letters count as different.
 
@@ -1003,10 +1086,14 @@ port=80
 - usage: text.endsWith(s, suffix)
 - summary: Does s end with suffix?
 
-Ask whether a string ends with another. The answer is true or false.
+Ask whether a string ends with another.
 
-s        the string to check
-suffix   the ending you are looking for
+### Arguments
+    s        the string to check
+    suffix   the ending you are looking for
+
+### Returns
+    true or false. An empty suffix gives true.
 
 Capital and small letters count as different, so "A.LOG" does not end with ".log".
 
@@ -1037,13 +1124,16 @@ c.LOG
 - usage: text.replace(s, old, new, count = all)
 - summary: Replace every occurrence of old.
 
-Gives a new string with old swapped for new; the original is not changed.
+Swap one piece of text for another.
 
 ### Arguments
-    s       the string to work on; it is not changed
+    s       the string to work on
     old     the exact text to find, not empty
     new     the text to put in its place; "" deletes
-    count   how many to replace, from the start (default all)
+    count   how many to replace, from the start, 0 or more (default all)
+
+### Returns
+    A new string; s is not changed. If old is not there, or count is 0, it reads the same as s.
 
 The text is exact, not a pattern: for patterns see help regex.replace.
 More: man dksh-language.
@@ -1075,7 +1165,10 @@ Make all letters capitals.
     s   the string to convert
 
 ### Settings
-    lang   "tr" or "az" for Turkish and Azeri: i becomes İ and ı becomes I; any other value is ignored
+    lang   a language tag (default none). "tr" or "az" (Turkish, Azeri): i becomes İ and ı becomes I. Other tags, such as "en-US", use the general rules. "lt" and text that is not a tag are errors.
+
+### Returns
+    A new string; s is not changed.
 
 It converts one character at a time by the standard Unicode rules, so accented, Greek and Cyrillic letters work, and the result is the same on every computer, whatever its language settings (the locale). ß stays ß (it does not become SS). Bytes that are not valid UTF-8 are left as they are.
 
@@ -1108,7 +1201,10 @@ Make all letters small. A common use is comparing what someone typed without car
     s   the string to convert
 
 ### Settings
-    lang   "tr" or "az" for Turkish and Azeri: I becomes ı and İ becomes i; any other value is ignored
+    lang   a language tag (default none). "tr" or "az" (Turkish, Azeri): I becomes ı and İ becomes i. Other tags, such as "en-US", use the general rules. "lt" and text that is not a tag are errors.
+
+### Returns
+    A new string; s is not changed.
 
 It converts one character at a time by the standard Unicode rules, the same on every computer whatever its language settings (the locale). A capital Greek sigma always becomes σ, never the end-of-word form ς. Bytes that are not valid UTF-8 are left as they are.
 
@@ -1136,10 +1232,14 @@ going ahead
 - usage: text.shellQuote(s)
 - summary: s as one word a shell reads back unchanged.
 
-A shell (the program that reads command lines) treats spaces, $, * and other characters specially. This puts quotes around a string so that a shell reads it as one word, exactly as written.
+A shell (the program that reads command lines) treats spaces, $, * and other characters specially. This writes a string so that a shell reads it as one word, exactly as written.
 
 ### Arguments
     s   the string to quote
+
+### Returns
+    A new string, usually s inside single quotes. s comes back without quotes when it is only English letters, digits and _ @ % + = : , . / -
+    An empty s gives two single quotes. s is not changed.
 
 Use it when you build a command line as text, for example one to run on another computer with ssh, or to save in a file. Inside dksh itself you do not need it: a variable used in a command stays one word.
 
@@ -1168,12 +1268,13 @@ hello
 - usage: text.chars(s)
 - summary: The characters of s.
 
-Cut a string into single characters, given as a list. Use it to go through a text letter by letter.
+Cut a string into single characters. Use it to go through a text letter by letter.
 
 ### Arguments
     s   the string to cut into characters
 
-An empty string gives an empty list.
+### Returns
+    A new list of strings, one character each, in order; s is not changed. "" gives [].
 
 A character is one Unicode code point (one numbered entry in the standard list of characters).
 
@@ -1204,10 +1305,13 @@ print("${vowels}\n")
 - usage: text.width(s)
 - summary: How many terminal columns s takes.
 
-Find how much room a string takes on screen, in terminal columns (character cells). Use it to line up output.
+Find how much room a string takes on screen. Use it to line up output.
 
 ### Arguments
     s   the string to measure
+
+### Returns
+    A whole number of terminal columns (character cells), 0 for "".
 
 Most characters take one column. Wide characters (such as Chinese or Japanese ones) and emoji take two, and combining marks (accents added to the letter before) take none. len() is different: it counts characters.
 
@@ -1243,15 +1347,18 @@ Turn any text into ASCII: English letters, digits and common punctuation.
 ### Arguments
     s   the text to convert
 
-mode says what happens to other characters:
-    "translit"   (default) something readable: é becomes e, ß ss,
-                 € EUR
-    "escape"     lose nothing: é becomes \u{e9}; text.fromAscii
-                 reads it back
+### Settings
+    mode          what happens to other characters: "translit", "escape", "drop" or "strict", see below (default "translit")
+    replacement   what "translit" writes for a character with no readable form; it must be ASCII (default "?")
+
+The modes:
+    "translit"   something readable: é becomes e, ß ss, € EUR
+    "escape"     lose nothing: é becomes \u{e9}, and a backslash is doubled; text.fromAscii reads it back
     "drop"       remove them
     "strict"     stop with an error naming the character and line
 
-replacement is what "translit" writes when it has no readable form (default "?").
+### Returns
+    A string of ASCII only; s is not changed. Text that is ASCII already comes back as it is (except that "escape" doubles backslashes).
 
 To convert a file (this overwrites it, and "translit" and "drop" lose characters):
 
@@ -1277,14 +1384,17 @@ An escape is a code of ordinary characters standing for another, such as \u{e9} 
 ### Arguments
     s   the text holding the escapes
 
-The optional settings:
+### Settings
+    form      which escapes to read: "escape", "html" or "both", see below (default "escape")
+    unknown   what to do with one that means nothing: "error" stops, "keep" leaves the text as it is (default "error")
 
-form      (not given) backslash escapes: \u{e9} \uXXXX \UXXXXXXXX
-          \xHH (a byte) and \\ (a backslash)
-          "html" web page ones instead: &#233; &#xE9; &eacute;
-          "both" both kinds
-unknown   an escape that means nothing is an error;
-          "keep" leaves such text as it is
+The forms:
+    "escape"   backslash ones: \u{e9} \uXXXX \UXXXXXXXX \xHH (a byte) and \\ (a backslash)
+    "html"     web page ones: &#233; &#xE9; &eacute;
+    "both"     both kinds
+
+### Returns
+    A new string with the escapes turned into characters; s is not changed. Text without any comes back as it is.
 
 Write the escaped text in single quotes, so dksh does not read the backslashes first. See also text.toAscii.
 
@@ -1312,12 +1422,15 @@ café ☺
 - usage: text.isAscii(s)
 - summary: Is every byte of s ASCII?
 
-Ask whether a string holds only ASCII characters: English letters, digits, common punctuation and control characters. The answer is true or false.
+Ask whether a string holds only ASCII characters: English letters, digits, common punctuation and control characters.
 
 ### Arguments
     s   the string to check
 
-An empty string is ASCII. See text.toAscii to convert one, and text.nonAscii to find the first character that is not.
+### Returns
+    true or false. An empty string gives true.
+
+See text.toAscii to convert one, and text.nonAscii to find the first character that is not.
 
 ### Example
 ```dksh
@@ -1345,10 +1458,13 @@ use resume.txt instead
 - usage: text.isUtf8(s)
 - summary: Is s valid UTF-8?
 
-UTF-8 is the usual way of storing text as bytes. A file may hold other things, such as pictures or text in an old encoding. This asks whether the bytes of s are valid UTF-8: true or false.
+UTF-8 is the usual way of storing text as bytes. A file may hold other things, such as pictures or text in an old encoding. This asks whether the bytes of s are valid UTF-8.
 
 ### Arguments
     s   the string to check
+
+### Returns
+    true or false. An empty string gives true.
 
 If it is not UTF-8 but you know the encoding, text.decode converts it.
 
@@ -1382,7 +1498,14 @@ Finds the first character that is not ASCII (not an English letter, digit or com
 ### Arguments
     s   the string to search
 
-It returns null when all is ASCII. Otherwise a map: index (byte position, from 0), line and column (from 1), codepoint and char (both null for a byte that is not valid UTF-8).
+### Returns
+    null when all of s is ASCII. Otherwise a map about the first character that is not:
+    index       its position in bytes, from 0
+    line        its line, from 1
+    column      its place in that line, in characters, from 1
+    codepoint   its Unicode number; null for a byte that is not valid UTF-8
+    char        the character itself, a string; null for a byte that is not valid UTF-8
+
 More: man dksh-language.
 
 ### Example
@@ -1471,6 +1594,9 @@ Find how many bytes a string takes, for example the size it will have in a file 
 ### Arguments
     s   the string to measure
 
+### Returns
+    A whole number of bytes, 0 for "".
+
 len() counts characters instead. In UTF-8, the usual way of storing text, a letter with an accent takes 2 bytes, so the two can differ.
 
 ### Example
@@ -1495,11 +1621,15 @@ print("${len(word)} characters, ${bytes.len(word)} bytes\n")
 - usage: bytes.random(n)
 - summary: n random bytes from the system, as a binary string.
 
-Gives n bytes (0 to 1048576) from the system's random source, never from math.seed. They are not text: show them with bytes.hex or base64.encode.
-More: man dksh-language.
+Random bytes from the system's random source, never from math.seed.
 
 ### Arguments
     n   how many bytes, 0 to 1048576
+
+### Returns
+    A string of n bytes. They are not text: show them with bytes.hex or base64.encode. 0 gives "".
+
+More: man dksh-language.
 
 ### Example
 ```dksh
@@ -1524,11 +1654,15 @@ print("${len(bytes.hex(bytes.random(8)))}\n")
 
 Take a piece of a string by byte positions, for reading binary data (data that is not text).
 
-s        the string
-start    the first byte, counting from 0; negative counts from the end
-length   optional: how many bytes; without it, all the rest
+### Arguments
+    s        the string
+    start    the first byte, counting from 0; negative counts from the end
+    length   how many bytes (default all the rest)
 
-Unlike text.slice, asking for more bytes than there are is an error. Cutting inside a character gives bytes that are not valid text.
+### Returns
+    A string of those bytes; s is not changed. It is "" when start is the end of s or length is 0.
+
+Unlike text.slice, a start outside the string, or more bytes than there are, is an error. Cutting inside a character gives bytes that are not valid text.
 
 ### Example
 ```dksh
@@ -1561,9 +1695,10 @@ Turns a number of bytes into a size that is easy to read.
 ### Settings
     si   true: steps of 1000 (kB, MB, GB); false: steps of 1024 (KiB, MiB, GiB) (default false)
 
-More: man dksh-language.
+### Returns
+    A string such as "512 B" or "1.5 KiB": at most one decimal, none when it would be .0. A negative n gets a minus sign.
 
-The size must be a whole number.
+More: man dksh-language.
 
 ### Example
 ```dksh
@@ -1588,10 +1723,14 @@ print("${bytes.formatSize(1048576)}\n")
 - usage: bytes.get(s, i)
 - summary: The byte at i, from 0 to 255; a negative i counts from the end.
 
-Read one byte of a string as a number. A byte is a number from 0 to 255.
+Read one byte of a string as a number.
 
-s   the string
-i   which byte, counting from 0; -1 is the last
+### Arguments
+    s   the string
+    i   which byte, counting from 0; -1 is the last
+
+### Returns
+    A whole number from 0 to 255.
 
 A position outside the string is an error.
 
@@ -1617,16 +1756,17 @@ print("${bytes.get(line, -1)}\n")
 - usage: bytes.toInts(s, start = 0, length = the rest)
 - summary: The bytes as a list of numbers.
 
-See a string's bytes as numbers 0 to 255, to find invisible characters.
+See a string's bytes as numbers, to find invisible characters.
 
 ### Arguments
     s        the string to look at
-    start    first byte, from 0
+    start    first byte, from 0 (default 0)
     length   how many bytes (default the rest)
 
-start and length must stay inside the string, otherwise it is an error. bytes.fromInts does the reverse.
+### Returns
+    A new list of whole numbers from 0 to 255, one for each byte; s is not changed. [] when there are no bytes to take.
 
-Unlike bytes.slice, a negative start is an error.
+start and length must stay inside the string, otherwise it is an error. Unlike bytes.slice, a negative start is an error. bytes.fromInts does the reverse.
 
 ### Example
 ```dksh
@@ -1655,6 +1795,9 @@ Build a string from numbers, one byte for each. Use it to make binary data.
 ### Arguments
     list   whole numbers from 0 to 255
 
+### Returns
+    A new string of those bytes; the list is not changed. An empty list gives "".
+
 A number outside that range is an error.
 
 bytes.toInts does the reverse.
@@ -1681,10 +1824,13 @@ print("${bytes.hex(file.read("magic.bin"))}\n")
 - usage: bytes.hex(s)
 - summary: Two lowercase hex digits for each byte.
 
-Show the bytes of a string in hexadecimal ("hex"), a way of writing numbers with the digits 0-9 and a-f that is common for binary data. Each byte becomes two characters.
+Show the bytes of a string in hexadecimal ("hex"), a way of writing numbers with the digits 0-9 and a-f that is common for binary data.
 
 ### Arguments
     s   the string to show
+
+### Returns
+    A new string with two lower case hex digits for each byte, nothing between them; s is not changed. "" gives "".
 
 bytes.fromHex does the reverse.
 
@@ -1714,11 +1860,12 @@ print("${bytes.hex(bytes.slice(data, 0, 3))}\n")
 Turn hexadecimal ("hex") text back into bytes. Hex writes each byte as two of the digits 0-9 and a-f.
 
 ### Arguments
-    text   the hex digits, such as "48 69"
+    text   the hex digits, such as "48 69"; small or capital letters
 
-Spaces may stand between bytes, but not inside one.
+### Returns
+    A string of the bytes; it may not be readable text. Empty or blank text gives "".
 
-An odd number of digits, or a character that is not a hex digit, is an error.
+Spaces, tabs and new lines may stand between bytes, but not inside one. An odd number of digits, or a character that is not a hex digit, is an error.
 
 ### Example
 ```dksh
@@ -1751,13 +1898,15 @@ Read numbers and strings from fixed places in data, such as the start of a binar
 
 The layout codes, one for each field:
     b B  8 bits    h H  16 bits    i I  32 bits    q Q  64 bits
-    f d  32, 64 bit decimal        x    skip a zero byte
+    f d  32, 64 bit decimal        x    skip one byte
     Ns   N bytes of text           Nz   the same, up to a zero byte
-Small letters may be negative, and Q is read as a signed number too, so 2^63 and above come out negative. x skips a byte without checking it. < or > may only come first. Bytes after the layout are ignored. 2H means HH.
 
-Start with < (default) if a number's smallest byte comes first, > if the biggest does.
+Small letters may be negative, and Q is read as a signed number too, so 2^63 and above come out negative. A number before another code repeats it: 2H means HH. Start with < (the default) if a number's smallest byte comes first, > if the biggest does.
 
-You get a list. Data shorter than the layout is an error.
+### Returns
+    A new list with the values in layout order: whole numbers, floats for f and d, strings for Ns and Nz. x adds nothing. s is not changed.
+
+Data shorter than the layout is an error; bytes after it are ignored.
 
 More: man dksh-language.
 
@@ -1775,10 +1924,14 @@ print("${bytes.unpack("<HH", data)}\n")
 - usage: bytes.u8(s, at)
 - summary: The byte at offset at, 0 to 255.
 
-Read one byte as a number. u8 means "unsigned 8-bit": a whole number, never negative, from 0 to 255.
+Read one byte as a number. u8 means "unsigned 8-bit": a whole number, never negative.
 
-s    the data (a string)
-at   the offset: the position in bytes, counting from 0
+### Arguments
+    s    the data (a string)
+    at   the offset: the position in bytes, counting from 0
+
+### Returns
+    A whole number from 0 to 255.
 
 An offset outside the string, including a negative one, is an error. It is like bytes.get(s, at), which also counts negative positions from the end, and like the first value of bytes.unpack("B", s, at).
 
@@ -1813,6 +1966,9 @@ Read a number stored in 2 bytes of binary data (u16: "unsigned 16-bit", never ne
 ### Settings
     big   true: the biggest part comes first ("big endian"); false: the smallest (default false). The file format's description says which.
 
+### Returns
+    A whole number from 0 to 65535. s is not changed.
+
 Fewer than 2 bytes from at is an error. For several values at once, see bytes.unpack.
 
 ### Example
@@ -1841,13 +1997,16 @@ print("${bytes.u16(data, 0, {big: true})}\n")
 Reads a number stored in 4 bytes of binary data (u32: never negative).
 
 ### Arguments
-    s    the data to read from
-    at   where the number starts, in bytes from 0
+    s    the data (a string)
+    at   where the number starts, in bytes, counting from 0
 
 ### Settings
     big   true: the biggest part comes first ("big endian"); false: the smallest (default false). The file format's description says which.
 
-Fewer than 4 bytes left is an error.
+### Returns
+    A whole number from 0 to 4294967295. s is not changed.
+
+Fewer than 4 bytes from at is an error.
 More: man dksh-language.
 
 ### Example
@@ -1882,7 +2041,10 @@ Reads a large number stored in 8 bytes of binary data.
 ### Settings
     big   true: the biggest part comes first ("big endian"); false: the smallest (default false). The file format's description says which.
 
-Fewer than 8 bytes from at is an error. dksh numbers are signed, so 2^63 or more comes out negative.
+### Returns
+    A whole number. dksh numbers are signed, so 2^63 or more comes out negative. s is not changed.
+
+Fewer than 8 bytes from at is an error.
 
 ### Example
 ```dksh
@@ -1911,15 +2073,20 @@ Build binary data with fields at fixed places, the reverse of bytes.unpack.
 
 ### Arguments
     layout   the codes for the fields, see below
-    values   a list with one value for each code
+    values   a list with one value for each code (none for x)
 
+The layout codes:
     b B  8 bits    h H  16 bits    i I  32 bits    q Q  64 bits
     f d  32, 64 bit decimal        x    a zero byte
     Ns   N bytes of text (padded with zeros)
     Nz   the same, read back up to a zero byte
-Small letters may be negative. 2H means HH. Put < first (default, smallest byte first) or > (biggest first).
 
-A value that does not fit, or the wrong number of values, is an error, not a silent cut.
+Small letters may be negative. 2H means HH and takes two values. Put < first (default, smallest byte first) or > (biggest first).
+
+### Returns
+    A new string of bytes laid out as said; the list is not changed.
+
+A value that does not fit, text longer than N, or the wrong number of values is an error, not a silent cut.
 
 ### Example
 ```dksh
@@ -2101,11 +2268,12 @@ This is a method: you call it on a pattern you made, not on the word regex. The 
     var pattern = regex('\d+')
     pattern.test(s)
 
-Does the text fit the pattern? True or false. Make the pattern with regex().
-
 ### Arguments
     pattern   the pattern object, from regex()
     s         the string to search
+
+### Returns
+    true if the pattern fits somewhere in s, otherwise false. s is not changed.
 
 It may match any part of s. To require the whole string, start the pattern with ^ and end it with $.
 More: man dksh-language.
@@ -2132,11 +2300,15 @@ This is a method: you call it on a pattern you made, not on the word regex. The 
     pattern   the pattern object, from regex()
     s         the string to search
 
-null ("no value") if nothing fits, so check first. Otherwise a map:
-    m[0]          all the text that matched
-    m[1], m[2]    each ( ) group; null if it took no part
-    a name        for a group written (?<name>...)
-    m.start, m.end    where it begins and ends (characters)
+### Returns
+    null ("no value") if nothing fits, so check first. Otherwise a map about the first match:
+    m[0]         all the text that matched
+    m[1], m[2]   the text of each ( ) group; null if it took no part
+    m.NAME       for a group written (?<NAME>...), its text under that name, or null
+    m.start      where the match begins, in characters from 0
+    m.end        the position just after its last character
+
+s is not changed.
 
 ### Example
 ```dksh
@@ -2174,7 +2346,11 @@ Find every place where a pattern fits, not only the first.
     pattern   the pattern object, from regex()
     s         the string to search
 
-You get a list with one map per match, as regex.match gives (m[0] is the text found). Matches do not overlap. No match gives an empty list.
+### Returns
+    A list with one map per match, in order; [] when there is no match. s is not changed.
+    Each map is as regex.match gives: "0" the text found, "1", "2" and so on the groups (null if one took no part), named groups under their names, start and end in characters.
+
+Matches do not overlap.
 
 ### Example
 ```dksh
@@ -2200,29 +2376,31 @@ print("${total}\n")
 
 ## regex.replace
 - kind: method
-- usage: pattern.replace(s, replacement, count = null)
+- usage: pattern.replace(s, replacement, count = all)
 - summary: Replace matches; $1 is the first group.
 
 This is a method: you call it on a pattern you made, not on the word regex. The word before the dot is your variable.
     var pattern = regex('\d+')
     pattern.replace(s, ...)
 
-Change every part of a string that fits a pattern. You get a new string.
+Change every part of a string that fits a pattern.
 
 ### Arguments
     pattern       the pattern object, from regex()
-    s             the string to search; it is not changed
-    replacement   what to put in place of each match; in it:
-                      $0       the whole match
-                      $1, $2   group 1, group 2 (${1} if text follows)
-                      ${name}  a named group; write it with braces, plain $name is not read
-                      $$       a dollar sign
-                  Use single quotes. It may also be a function that takes
-                  the match and returns the new text.
-    count         optional: replace only the first count matches; 0 replaces
-                  none, and leaving it out replaces all
+    s             the string to search
+    replacement   a string to put in place of each match, or a function (see below)
+    count         replace only the first count matches, 0 or more (default all)
 
-A group number that does not exist is replaced by nothing.
+In a replacement string, written in single quotes:
+    $0       the whole match
+    $1, $2   group 1, group 2 (write ${1} if text follows)
+    ${name}  a named group; write it with braces, plain $name is not read
+    $$       a dollar sign
+
+A function is called with the match (a map, as regex.match gives) and must return a string. A group that does not exist, or took no part, is replaced by nothing.
+
+### Returns
+    A new string; s is not changed. With no match, or count 0, it reads the same as s.
 
 ### Example
 ```dksh
@@ -2252,7 +2430,7 @@ after:  a2 b44
 
 ## regex.split
 - kind: method
-- usage: pattern.split(s, limit = null)
+- usage: pattern.split(s, limit = all)
 - summary: Cut s at each match.
 
 This is a method: you call it on a pattern you made, not on the word regex. The word before the dot is your variable.
@@ -2263,14 +2441,15 @@ Cuts a string wherever a pattern fits, when the separator varies. (For a fixed o
 
 ### Arguments
     pattern   the pattern object, from regex(); it matches the separators
-    s         the string to cut; it is not changed
-    limit     optional: the most pieces, 1 or more; the last holds the rest. Leave it
-              out for no limit.
+    s         the string to cut
+    limit     the most pieces, 1 or more; the last holds the rest (default no limit)
 
-Separators are dropped; one at the start or end gives an empty piece.
+### Returns
+    A new list of strings; s is not changed. With no match it is [s], so "" gives [""].
+    Separators are dropped, as is text matched by groups. A separator at the start or end gives an empty piece.
+
+A pattern that can match nothing, such as x*, cuts between characters but not at the two ends.
 More: man dksh-language.
-
-Text matched by groups is not added to the result.
 
 ### Example
 ```dksh

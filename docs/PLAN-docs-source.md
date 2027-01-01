@@ -1,7 +1,8 @@
 # Plan: one source for the reference docs, and a `manpage` module
 
-Written 2027-01-01. The owner agreed to it. Built: the source files and the
-generator for `help` (step 1 below). The rest is not built.
+Written 2027-01-01. The owner agreed to it. Built: the source files, the
+generator for `help` and dksh-reference(7), the `Returns` sections and the
+`manpage` module. Not built: the guides' reference tables from these files.
 
 ## The problem
 

@@ -1,0 +1,3 @@
+# Manual pages, our Markdown and man or mdoc, each from the other (help manpage).
+# Rename this file to 65-manpage.dksh.disabled to leave it out.
+import "manpage" as manpage
