@@ -430,6 +430,12 @@ pub fn itemMethod(name: []const u8) []const u8 {
 
 /// `s.upper()`: functions take the value as their first argument.
 pub fn method(object: []const u8, name: []const u8) []const u8 {
+    // `regex.replace(...)`, as the help pages are titled: these are methods of the pattern that regex() makes.
+    if (std.mem.eql(u8, object, "regex")) {
+        for ([_][]const u8{ "test", "match", "matchAll", "replace", "split" }) |f| {
+            if (std.mem.eql(u8, name, f)) return mem.print("`regex` makes a pattern; call `{s}` on that: `var pattern = regex('...')`, then `pattern.{s}(...)`", .{ f, f });
+        }
+    }
     if (std.mem.eql(u8, name, "length") or std.mem.eql(u8, name, "size")) return mem.print("write `len({s})`", .{object});
     if (std.mem.eql(u8, name, "contains")) return mem.print("write `x in {s}`: it asks whether text, a list or a map holds x", .{object});
     if (std.mem.eql(u8, name, "sort")) return mem.print("write `sortBy({s})`", .{object});

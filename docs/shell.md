@@ -1511,10 +1511,11 @@ Length of a string (in characters), array or map.
 
     len(v)
 
-v is what to measure:
-  - a string (text): the number of characters, so len("héllo") is 5
-  - an array (a list): the number of items
-  - a map (named values): the number of names
+Arguments
+    v   what to measure:
+          - a string (text): the number of characters, so len("héllo") is 5
+          - an array (a list): the number of items
+          - a map (named values): the number of names
 
 Empty ones give 0. A number or null is an error: use len(str(n)) for digits, and bytes.len for the size in bytes.
 

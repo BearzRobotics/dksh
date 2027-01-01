@@ -3081,14 +3081,16 @@ if (env.HOME =~ '^/root') {
 
 Use single quotes for patterns, so backslashes need no doubling.
 
+`pattern` below is the value `regex()` gave you, under whatever name you chose.
+
 | Call | Returns |
 |---|---|
 | `regex(pattern, flags = "")` | a compiled regex; an invalid pattern is an error |
-| `re.test(s)` | `bool` |
-| `re.match(s)` | `null`, or a map: `0` is the whole match, `1`... the groups, named groups by name, plus `start` and `end` (in characters) |
-| `re.matchAll(s)` | array of match maps |
-| `re.replace(s, replacement, count = null)` | string; `$1`, `${name}`, `$$` in the replacement refer to groups; a function receives the match map; without `count` every match is replaced, `count = 0` replaces none, a negative count is an error |
-| `re.split(s, limit = null)` | array of strings; `limit` is the most pieces, 1 or more, the last holding the rest |
+| `pattern.test(s)` | `bool` |
+| `pattern.match(s)` | `null`, or a map: `0` is the whole match, `1`... the groups, named groups by name, plus `start` and `end` (in characters) |
+| `pattern.matchAll(s)` | array of match maps |
+| `pattern.replace(s, replacement, count = null)` | string; `$1`, `${name}`, `$$` in the replacement refer to groups; a function receives the match map; without `count` every match is replaced, `count = 0` replaces none, a negative count is an error |
+| `pattern.split(s, limit = null)` | array of strings; `limit` is the most pieces, 1 or more, the last holding the rest |
 
 ```dksh
 var found = regex('(\d+)-(\d+)').match("range 10-20 ok")
@@ -3125,7 +3127,7 @@ last. `match` finds only the first match; use `matchAll` for every one.
 
 ### Syntax
 
-Build a pattern in steps, and try each one with `re.test`.
+Build a pattern in steps, and try each one with `pattern.test`.
 
 **1. Plain characters** stand for themselves. `cat` matches `cat`, also inside
 `bobcat`.

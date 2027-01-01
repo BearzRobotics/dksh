@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: `regex.replace(...)` and the other pattern methods written on `regex` itself suggested `text.replace(regex, ...)`, which is wrong. The hint now says to make a pattern and call the method on it, and the five `help regex.*` pages begin with that.
+- Docs: every `help` entry that takes arguments lists each one and what it takes, and repeated sentences are gone. `tests/help_layout.py` fails when an argument in a usage line has no row.
+- Docs: `help pty.write` says that writing after the program has ended is an error, as it has been since alpha.11.
 - Docs: `help regex.test`, `regex.replace` and `regex.split` say what `s` and the other arguments are.
 - Docs: new `help unicode` topic (also `utf-8`, `utf-16`) and a guide section; `help regex` and the guide end their regex text with patterns for other languages.
 - Fixed: the tree-sitter grammar did not parse a `$` right before the closing quote of a double-quoted string, as in `"^a$"`, so highlighting broke there.

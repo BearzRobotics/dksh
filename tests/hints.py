@@ -38,6 +38,9 @@ CASES = [
     # a name with no one similar: declare it (two equally near names count as none)
     ('print(qqqqzzzz)', "E0001", "`var qqqqzzzz = ...`", 'var qqqqzzzz = 1\nprint(qqqqzzzz)'),
     ('var abc = 1\nvar abd = 1\nprint(abe)', "E0001", "`var abe = ...`", 'var abe = 1\nprint(abe)'),
+    # a pattern method called on `regex` itself, as the help pages are titled
+    ('print(regex.replace("a1", "x"))', "E0012", "`pattern.replace(...)`", 'var pattern = regex("1")\nprint(pattern.replace("a1", "x"))'),
+    ('print(regex.test("a1"))', "E0012", "`pattern.test(...)`", 'var pattern = regex("1")\nprint(pattern.test("a1"))'),
     # similar names
     ('var count = 1\nprint(cont)', "E0001", "`count`", 'var count = 1\nprint(count)'),
     ('prnt("x")', "E0001", "`print`", 'print("x")'),

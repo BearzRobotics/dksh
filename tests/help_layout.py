@@ -12,11 +12,15 @@ Read from `help --json` (src/helpdata.zig). The rules:
     not broken by hand;
   - a usage line and an example line are at most 100 columns;
   - the backticks of a line are paired: a code span is never cut by a line end,
-    because the colors of the rest of the page depend on it.
+    because the colors of the rest of the page depend on it;
+  - every argument named in a usage line has its own row in `details`: the name at the start of an
+    indented or plain line, followed by two spaces or more (`    path   the file to read`). A mention in
+    a sentence does not count: the reader has to be able to find what each argument is.
 Every entry is held to it, the ui.* and term.* ones too.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -38,10 +42,35 @@ def bad(name, why):
     failed.append(f"{name}: {why}")
 
 
+def arguments(usage):
+    """The names between the parentheses of every call in a usage line."""
+    names = []
+    usage = re.sub(r"\{[^{}]*\}|\[[^\[\]]*\]|\"[^\"]*\"", "", usage)  # option maps, lists and text defaults
+    while True:
+        inner = re.search(r"[\w.]*\(([^()]*)\)", usage)  # the innermost call first
+        if not inner:
+            return names
+        for part in inner.group(1).split(","):
+            word = part.split("=")[0].strip().lstrip(".").rstrip(".?")
+            if re.fullmatch(r"[A-Za-z_]\w*", word) and word not in names:
+                names.append(word)
+        usage = usage[:inner.start()] + usage[inner.end():]
+
+
+def listed(name, details):
+    row = r"^\s*(?:[\w.]+,\s*)*%s(?:,\s*[\w.]+)*(?:\s{2,}|,)" % re.escape(name)
+    return re.search(row, details, re.M)
+
+
 for e in entries:
     name = e["name"]
     checked += 1
     details = e.get("details") or ""
+    # the indented usage forms inside the text are not a description of the arguments
+    rows = "\n".join(l for l in details.split("\n") if not re.match(r"\s*[\w.]+\(.*\)\s*$", l))
+    for word in arguments(e.get("usage") or ""):
+        if not listed(word, rows):
+            bad(name, f"the argument `{word}` of the usage line is not listed: add a row `{word}   what it is`")
     for para in details.split("\n\n"):
         prose = [l for l in para.split("\n") if l and not l.startswith(" ")]
         n = sum(len(l) for l in prose)

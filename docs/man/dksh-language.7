@@ -5582,6 +5582,8 @@ if (env.HOME =~ '^/root') {
 .PP
 Use single quotes for patterns, so backslashes need no doubling.
 .PP
+\fBpattern\fR below is the value \fBregex()\fR gave you, under whatever name you chose.
+.PP
 .TS
 allbox;
 lw(32n) lx.
@@ -5601,35 +5603,35 @@ a compiled regex; an invalid pattern is an error
 T}
 T{
 .ad l
-\fBre.test(s)\fR
+\fBpattern.test(s)\fR
 T}	T{
 .ad l
 \fBbool\fR
 T}
 T{
 .ad l
-\fBre.match(s)\fR
+\fBpattern.match(s)\fR
 T}	T{
 .ad l
 \fBnull\fR, or a map: \fB0\fR is the whole match, \fB1\fR... the groups, named groups by name, plus \fBstart\fR and \fBend\fR (in characters)
 T}
 T{
 .ad l
-\fBre.matchAll(s)\fR
+\fBpattern.matchAll(s)\fR
 T}	T{
 .ad l
 array of match maps
 T}
 T{
 .ad l
-\fBre.replace(s, replacement, count = null)\fR
+\fBpattern.replace(s, replacement, count = null)\fR
 T}	T{
 .ad l
 string; \fB$1\fR, \fB${name}\fR, \fB$$\fR in the replacement refer to groups; a function receives the match map; without \fBcount\fR every match is replaced, \fBcount = 0\fR replaces none, a negative count is an error
 T}
 T{
 .ad l
-\fBre.split(s, limit = null)\fR
+\fBpattern.split(s, limit = null)\fR
 T}	T{
 .ad l
 array of strings; \fBlimit\fR is the most pieces, 1 or more, the last holding the rest
@@ -5674,7 +5676,7 @@ A group counts both ways: \fBm[1]\fR is the first group, \fBm.base\fR the one na
 last. \fBmatch\fR finds only the first match; use \fBmatchAll\fR for every one.
 .SS "Syntax"
 .PP
-Build a pattern in steps, and try each one with \fBre.test\fR.
+Build a pattern in steps, and try each one with \fBpattern.test\fR.
 .PP
 \fB1. Plain characters\fR stand for themselves. \fBcat\fR matches \fBcat\fR, also inside
 \fBbobcat\fR.
