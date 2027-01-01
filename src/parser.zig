@@ -2404,7 +2404,17 @@ pub const Parser = struct {
                         'n' => lit.append(mem.gpa, '\n') catch oom(),
                         't' => lit.append(mem.gpa, '\t') catch oom(),
                         'r' => lit.append(mem.gpa, '\r') catch oom(),
-                        '0' => lit.append(mem.gpa, 0) catch oom(),
+                        '0' => {
+                            // \0 and up to three more octal digits, as `echo -e` reads it: `\033` is ESC.
+                            var v: u16 = 0;
+                            var k: usize = 0;
+                            while (k < 3 and p.peekc() >= '0' and p.peekc() <= '7') : (k += 1) {
+                                v = v * 8 + (p.peekc() - '0');
+                                p.pos += 1;
+                            }
+                            if (v > 0x7F) return p.failEscape(p.pos - 2 - k, "`\\0{o}` is above 0177, which is not valid UTF-8 by itself; write the character as `\\u{{{x}}}`", .{ v, v });
+                            lit.append(mem.gpa, @intCast(v)) catch oom();
+                        },
                         '\\' => lit.append(mem.gpa, '\\') catch oom(),
                         '"' => lit.append(mem.gpa, '"') catch oom(),
                         '$' => lit.append(mem.gpa, '$') catch oom(),

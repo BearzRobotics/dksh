@@ -194,7 +194,7 @@ _MEMBERS = [
 def _escaped():
     """The parts of a double-quoted string that are not text."""
     return [
-        (r"\\(?:u\{[0-9a-fA-F]+\}|.|\n)", String.Escape),
+        (r"\\(?:u\{[0-9a-fA-F]+\}|0[0-7]{1,3}|.|\n)", String.Escape),
         (r"\$\{", String.Interpol, "interp"),
         (r"\$\(", String.Interpol, ("cparen", "cmdstart")),
         (r"\$" + NAME, String.Interpol),

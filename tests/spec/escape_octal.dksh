@@ -1,0 +1,5 @@
+# \0 and up to three octal digits is one ASCII character; \0 alone is NUL.
+print("${"\033" == "\e"} ${"\012" == "\n"}\n")
+print("${"a\0101b\07c" == "aAb\x07c"}\n")
+print("${len("\0")} ${len("\08")} ${len("\00331")}\n")
+print("\u{e9}\0176\n")

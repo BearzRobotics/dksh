@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-language.md. Do not edit.
-.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.11" "dksh language"
+.TH DKSH\-LANGUAGE 7 "" "dksh 0.16.0-alpha.12" "dksh language"
 .ad l
 .SH "NAME"
 .PP
@@ -201,6 +201,8 @@ Structs
 Modules
 .IP \(bu 2
 Regular expressions
+.IP \(bu 2
+ASCII and Latin\-1
 .IP \(bu 2
 Formatted output
 .IP \(bu 2
@@ -1275,7 +1277,7 @@ T}
 and \fB${...}\fR are replaced. An \fIescape\fR is a backslash and a letter that stands
 for a character you cannot type easily: \fB\en\fR is a new line, \fB\et\fR a tab.
 .PP
-Escapes in double quotes: \fB\en \et \er \e0 \ee \e\e \e" \e$ \ex41 \eu{263A}\fR. \fB\exHH\fR takes exactly two hex digits and gives an ASCII character (00 to 7F); a byte above 7F is not text by itself, so \fB\exE9\fR is an error (E0127) and \fB\eu{e9}\fR is the way to write é.
+Escapes in double quotes: \fB\en \et \er \e0 \ee \e\e \e" \e$ \ex41 \e033 \eu{263A}\fR. \fB\e0\fR followed by up to three octal digits is the character with that number, as \fBecho \-e\fR reads it, so \fB\e033\fR is the escape character (the same as \fB\ee\fR); \fB\e0\fR with no digits is NUL, and a number above 0177 is an error. \fB\exHH\fR takes exactly two hex digits and gives an ASCII character (00 to 7F); a byte above 7F is not text by itself, so \fB\exE9\fR is an error (E0127) and \fB\eu{e9}\fR is the way to write é.
 .PP
 \fBEscapes in \fBprint\fR, \fBecho\fR and strings.\fR The parser turns the escapes of a
 double\-quoted string into characters before any command sees it, and single
@@ -5670,23 +5672,147 @@ A group counts both ways: \fBm[1]\fR is the first group, \fBm.base\fR the one na
 last. \fBmatch\fR finds only the first match; use \fBmatchAll\fR for every one.
 .SS "Syntax"
 .PP
-The pieces you will use most:
-.IP \(bu 2
-\fBa\fR matches the letter a. \fB\e.\&\fR matches a real dot, because a bare \fB.\&\fR means
-"any one character".
-.IP \(bu 2
-\fB[abc]\fR matches one of a, b or c; \fB[^a\-z]\fR one character that is \fInot\fR a
-small letter. \fB\ed\fR is a digit, \fB\ew\fR a letter, digit or \fB_\fR, \fB\es\fR a space or
-tab; the capital (\fB\eD\fR) means the opposite.
-.IP \(bu 2
-\fB^\fR and \fB$\fR mean the start and the end of the text (they \fIanchor\fR the match).
-.IP \(bu 2
-\fB*\fR means "the thing before, any number of times", \fB+\fR "at least once", \fB?\&\fR
-"once or not at all", \fB{2,4}\fR "two to four times". They take as much as they
-can; with a \fB?\&\fR after them (\fIlazy\fR) as little as they can.
-.IP \(bu 2
-\fB( )\fR makes a \fIgroup\fR whose text you can read afterwards; \fB(?<name> )\fR gives
-it a name; \fBa|b\fR means a or b.
+Build a pattern in steps, and try each one with \fBre.test\fR.
+.PP
+\fB1. Plain characters\fR stand for themselves. \fBcat\fR matches \fBcat\fR, also inside
+\fBbobcat\fR.
+.PP
+\fB2. One character out of several.\fR
+.PP
+.TS
+allbox;
+lw(20n) lx.
+T{
+.ad l
+\fBPattern\fR
+T}	T{
+.ad l
+\fBMatches\fR
+T}
+T{
+.ad l
+\fB.\&\fR
+T}	T{
+.ad l
+any one character
+T}
+T{
+.ad l
+\fBgr[ae]y\fR
+T}	T{
+.ad l
+\fBgray\fR or \fBgrey\fR
+T}
+T{
+.ad l
+\fB[0\-9]\fR
+T}	T{
+.ad l
+any digit; a \fB\-\fR between two characters is a range
+T}
+T{
+.ad l
+\fB[^0\-9]\fR
+T}	T{
+.ad l
+anything that is not a digit
+T}
+T{
+.ad l
+\fB\ed\fR, \fB\ew\fR, \fB\es\fR
+T}	T{
+.ad l
+a digit; a letter, digit or \fB_\fR; white space
+T}
+T{
+.ad l
+\fB\eD\fR, \fB\eW\fR, \fB\eS\fR
+T}	T{
+.ad l
+the opposite of each
+T}
+.TE
+.PP
+\fB3. How many\fR of the thing before.
+.PP
+.TS
+allbox;
+lw(24n) lx lx.
+T{
+.ad l
+\fBPattern\fR
+T}	T{
+.ad l
+\fBMeans\fR
+T}	T{
+.ad l
+\fBMatches\fR
+T}
+T{
+.ad l
+\fBab*c\fR
+T}	T{
+.ad l
+none or more
+T}	T{
+.ad l
+\fBac\fR, \fBabc\fR, \fBabbc\fR
+T}
+T{
+.ad l
+\fBab+c\fR
+T}	T{
+.ad l
+one or more
+T}	T{
+.ad l
+\fBabc\fR, \fBabbc\fR
+T}
+T{
+.ad l
+\fBcolou?r\fR
+T}	T{
+.ad l
+none or one
+T}	T{
+.ad l
+\fBcolor\fR, \fBcolour\fR
+T}
+T{
+.ad l
+\fB\ed{4}\fR, \fB\ed{2,3}\fR, \fB\ed{2,}\fR
+T}	T{
+.ad l
+4; 2 or 3; 2 or more
+T}	T{
+.ad l
+digits
+T}
+.TE
+.PP
+They take as much as they can; with a \fB?\&\fR after them (\fIlazy\fR) as little.
+.PP
+\fB4. Groups\fR treat several characters as one thing. \fB(very )?good\fR matches
+\fBgood\fR and \fBvery good\fR; \fB(cat|dog)s\fR matches \fBcats\fR and \fBdogs\fR, \fB|\fR meaning
+or. A group's text can be read afterwards, as \fBm[1]\fR, \fBm[2]\fR; \fB(?<name> )\fR
+gives it a name.
+.PP
+\fB5. Where it matches.\fR \fB^\fR is the start of the text and \fB$\fR the end (they
+\fIanchor\fR the match), so \fB^cat$\fR matches only \fBcat\fR. \fB\eb\fR is the edge of a word.
+.PP
+The characters \fB.\& * + ?\& ( ) [ ] { } ^ $ | \e\fR have a meaning. Put \fB\e\fR before one
+to mean the character itself: \fB\e.\&\fR is a real dot. Keep the brackets apart:
+\fB[ab]\fR is one character, \fBa\fR or \fBb\fR; \fB(ab)\fR is the two characters \fBab\fR;
+\fB{3}\fR says how many.
+.PP
+.RS 4
+.nf
+print("${regex('gr[ae]y').test("grey")} ${regex('^ab+c$').test("ac")}\en")        # true false
+print("${regex('^(very )?good$').test("good")}\en")                              # true
+var m = regex('(\ed+)x(\ed+)').match("screen 80x24")
+print("${m[1]} by ${m[2]}\en")                                                   # 80 by 24
+.fi
+.RE
 .PP
 The same in a table:
 .PP
@@ -5839,6 +5965,99 @@ error: invalid regex: backreferences are not supported (patterns must run in lin
               ^^
 .fi
 .RE
+.SH "ASCII AND LATIN\-1"
+.PP
+ASCII is the numbers 0 to 127 for the characters of English text. Latin\-1
+(ISO 8859\-1) is its usual extension to 255, and Unicode uses the same numbers.
+\fBtext.ord(c)\fR gives the number of a character and \fBtext.chr(n)\fR the character;
+in a double\-quoted string \fB\ex41\fR (up to \fB\ex7F\fR) and \fB\eu{e9}\fR write one by its
+hex number. Other sets also call themselves extended ASCII, such as the DOS
+one (code page 437); their numbers above 127 differ.
+.PP
+Control characters (128 to 159 are more of them, not listed):
+.PP
+.RS 4
+.nf
+dec hex char      dec hex char      dec hex char      dec hex char
+  0  00  NUL        9  09  TAB       18  12  DC2       27  1B  ESC
+  1  01  SOH       10  0A  LF        19  13  DC3       28  1C  FS
+  2  02  STX       11  0B  VT        20  14  DC4       29  1D  GS
+  3  03  ETX       12  0C  FF        21  15  NAK       30  1E  RS
+  4  04  EOT       13  0D  CR        22  16  SYN       31  1F  US
+  5  05  ENQ       14  0E  SO        23  17  ETB      127  7F  DEL
+  6  06  ACK       15  0F  SI        24  18  CAN
+  7  07  BEL       16  10  DLE       25  19  EM
+  8  08  BS        17  11  DC1       26  1A  SUB
+.fi
+.RE
+.PP
+Often used: 0 is \e0, 7 rings the bell, 8 is backspace, 9 is \et, 10 is \en (new line), 13 is \er, 27 is \ee (escape).
+.PP
+Printable ASCII:
+.PP
+.RS 4
+.nf
+dec hex char      dec hex char      dec hex char      dec hex char
+ 32  20  space     56  38  8         80  50  P        104  68  h
+ 33  21  !\&         57  39  9         81  51  Q        105  69  i
+ 34  22  "         58  3A  :         82  52  R        106  6A  j
+ 35  23  #         59  3B  ;         83  53  S        107  6B  k
+ 36  24  $         60  3C  <         84  54  T        108  6C  l
+ 37  25  %         61  3D  =         85  55  U        109  6D  m
+ 38  26  &         62  3E  >         86  56  V        110  6E  n
+ 39  27  '         63  3F  ?\&         87  57  W        111  6F  o
+ 40  28  (         64  40  @         88  58  X        112  70  p
+ 41  29  )         65  41  A         89  59  Y        113  71  q
+ 42  2A  *         66  42  B         90  5A  Z        114  72  r
+ 43  2B  +         67  43  C         91  5B  [        115  73  s
+ 44  2C  ,         68  44  D         92  5C  \e        116  74  t
+ 45  2D  \-         69  45  E         93  5D  ]        117  75  u
+ 46  2E  .\&         70  46  F         94  5E  ^        118  76  v
+ 47  2F  /         71  47  G         95  5F  _        119  77  w
+ 48  30  0         72  48  H         96  60  grave    120  78  x
+ 49  31  1         73  49  I         97  61  a        121  79  y
+ 50  32  2         74  4A  J         98  62  b        122  7A  z
+ 51  33  3         75  4B  K         99  63  c        123  7B  {
+ 52  34  4         76  4C  L        100  64  d        124  7C  |
+ 53  35  5         77  4D  M        101  65  e        125  7D  }
+ 54  36  6         78  4E  N        102  66  f        126  7E  ~
+ 55  37  7         79  4F  O        103  67  g
+.fi
+.RE
+.PP
+Latin\-1:
+.PP
+.RS 4
+.nf
+dec hex char      dec hex char      dec hex char      dec hex char
+160  A0  nbsp     184  B8  ¸        208  D0  Ð        232  E8  è
+161  A1  ¡        185  B9  ¹        209  D1  Ñ        233  E9  é
+162  A2  ¢        186  BA  º        210  D2  Ò        234  EA  ê
+163  A3  £        187  BB  »        211  D3  Ó        235  EB  ë
+164  A4  ¤        188  BC  ¼        212  D4  Ô        236  EC  ì
+165  A5  ¥        189  BD  ½        213  D5  Õ        237  ED  í
+166  A6  ¦        190  BE  ¾        214  D6  Ö        238  EE  î
+167  A7  §        191  BF  ¿        215  D7  ×        239  EF  ï
+168  A8  ¨        192  C0  À        216  D8  Ø        240  F0  ð
+169  A9  ©        193  C1  Á        217  D9  Ù        241  F1  ñ
+170  AA  ª        194  C2  Â        218  DA  Ú        242  F2  ò
+171  AB  «        195  C3  Ã        219  DB  Û        243  F3  ó
+172  AC  ¬        196  C4  Ä        220  DC  Ü        244  F4  ô
+173  AD  shy      197  C5  Å        221  DD  Ý        245  F5  õ
+174  AE  ®        198  C6  Æ        222  DE  Þ        246  F6  ö
+175  AF  ¯        199  C7  Ç        223  DF  ß        247  F7  ÷
+176  B0  °        200  C8  È        224  E0  à        248  F8  ø
+177  B1  ±        201  C9  É        225  E1  á        249  F9  ù
+178  B2  ²        202  CA  Ê        226  E2  â        250  FA  ú
+179  B3  ³        203  CB  Ë        227  E3  ã        251  FB  û
+180  B4  ´        204  CC  Ì        228  E4  ä        252  FC  ü
+181  B5  µ        205  CD  Í        229  E5  å        253  FD  ý
+182  B6  ¶        206  CE  Î        230  E6  æ        254  FE  þ
+183  B7  ·        207  CF  Ï        231  E7  ç        255  FF  ÿ
+.fi
+.RE
+.PP
+nbsp is a space that does not break a line; shy is a hyphen shown only where a line breaks; grave is the backtick.
 .SH "FORMATTED OUTPUT"
 .PP
 \fBprint(a, b, ...)\fR writes its arguments separated by one space and **adds no
@@ -5999,6 +6218,303 @@ Python's \fB^\fR (centre), \fB,\fR (thousands) and \fB%\fR types do not exist.
 .PP
 The program \fBprintf\fR is still there for command mode (\fBprintf '%s\en' @list\fR).
 The functions \fBprintf\fR and \fBsprintf\fR are gone.
+.SS "Color"
+.PP
+There are two ways to color what a script prints. \fBterm.style\fR names the color
+and is the one to use:
+.PP
+.RS 4
+.nf
+var bad = {fg: "bright\-red", bold: true}
+print("copy ", term.style("failed", bad), "\en")
+.fi
+.RE
+.PP
+It returns the text with the codes around it and the reset after it. It adds
+none when output is not a terminal, when \fBTERM\fR is \fBdumb\fR or when \fBNO_COLOR\fR is
+not empty, and a misspelled color stops the script. The settings are \fBfg\fR, \fBbg\fR,
+\fBbold\fR, \fBdim\fR, \fBunderline\fR and \fBreverse\fR; a color is \fBblack\fR, \fBred\fR, \fBgreen\fR,
+\fByellow\fR, \fBblue\fR, \fBmagenta\fR, \fBcyan\fR or \fBwhite\fR, the same with \fBbright\-\fR in
+front, or a number from 0 to 255. Keep styled text out of file names and data:
+the codes are part of the string.
+.PP
+The other way is to write the escape sequence: the escape character, \fB[\fR, the
+codes joined by \fB;\fR, and \fBm\fR. The escape character is \fB\ee\fR, \fB\e033\fR or \fB\ex1b\fR in
+a double\-quoted string; single quotes leave it as written.
+.PP
+.RS 4
+.nf
+print("\ee[31mred\ee[0m normal\en")
+.fi
+.RE
+.PP
+\fB\ee[0m\fR is the reset. Without it the color stays on for everything printed
+afterwards, the prompt included.
+.PP
+A user sets \fBNO_COLOR\fR (to anything but empty) to ask for no color.
+\fBterm.style\fR does that for you. With escape sequences it is the script's job:
+dksh sends what you write, into files too. Check it yourself:
+.PP
+.RS 4
+.nf
+var red = ""
+var reset = ""
+if ((env.NO_COLOR orelse "") == "") {
+    red = "\ee[31m"
+    reset = "\ee[0m"
+}
+print("${red}failed${reset}\en")
+.fi
+.RE
+.PP
+.TS
+allbox;
+lw(11n) lx lx lx lx.
+T{
+.ad l
+\fBColor\fR
+T}	T{
+.ad l
+\fBText\fR
+T}	T{
+.ad l
+\fBBright text\fR
+T}	T{
+.ad l
+\fBBackground\fR
+T}	T{
+.ad l
+\fBBright background\fR
+T}
+T{
+.ad l
+black
+T}	T{
+.ad l
+\fB30\fR
+T}	T{
+.ad l
+\fB90\fR
+T}	T{
+.ad l
+\fB40\fR
+T}	T{
+.ad l
+\fB100\fR
+T}
+T{
+.ad l
+red
+T}	T{
+.ad l
+\fB31\fR
+T}	T{
+.ad l
+\fB91\fR
+T}	T{
+.ad l
+\fB41\fR
+T}	T{
+.ad l
+\fB101\fR
+T}
+T{
+.ad l
+green
+T}	T{
+.ad l
+\fB32\fR
+T}	T{
+.ad l
+\fB92\fR
+T}	T{
+.ad l
+\fB42\fR
+T}	T{
+.ad l
+\fB102\fR
+T}
+T{
+.ad l
+yellow
+T}	T{
+.ad l
+\fB33\fR
+T}	T{
+.ad l
+\fB93\fR
+T}	T{
+.ad l
+\fB43\fR
+T}	T{
+.ad l
+\fB103\fR
+T}
+T{
+.ad l
+blue
+T}	T{
+.ad l
+\fB34\fR
+T}	T{
+.ad l
+\fB94\fR
+T}	T{
+.ad l
+\fB44\fR
+T}	T{
+.ad l
+\fB104\fR
+T}
+T{
+.ad l
+magenta
+T}	T{
+.ad l
+\fB35\fR
+T}	T{
+.ad l
+\fB95\fR
+T}	T{
+.ad l
+\fB45\fR
+T}	T{
+.ad l
+\fB105\fR
+T}
+T{
+.ad l
+cyan
+T}	T{
+.ad l
+\fB36\fR
+T}	T{
+.ad l
+\fB96\fR
+T}	T{
+.ad l
+\fB46\fR
+T}	T{
+.ad l
+\fB106\fR
+T}
+T{
+.ad l
+white
+T}	T{
+.ad l
+\fB37\fR
+T}	T{
+.ad l
+\fB97\fR
+T}	T{
+.ad l
+\fB47\fR
+T}	T{
+.ad l
+\fB107\fR
+T}
+.TE
+.PP
+.TS
+allbox;
+lw(13n) lx lx.
+T{
+.ad l
+\fBStyle\fR
+T}	T{
+.ad l
+\fBOn\fR
+T}	T{
+.ad l
+\fBOff\fR
+T}
+T{
+.ad l
+bold
+T}	T{
+.ad l
+\fB1\fR
+T}	T{
+.ad l
+\fB22\fR
+T}
+T{
+.ad l
+dim
+T}	T{
+.ad l
+\fB2\fR
+T}	T{
+.ad l
+\fB22\fR
+T}
+T{
+.ad l
+underline
+T}	T{
+.ad l
+\fB4\fR
+T}	T{
+.ad l
+\fB24\fR
+T}
+T{
+.ad l
+reverse
+T}	T{
+.ad l
+\fB7\fR
+T}	T{
+.ad l
+\fB27\fR
+T}
+.TE
+.PP
+.TS
+allbox;
+lw(30n) lx.
+T{
+.ad l
+\fBCode\fR
+T}	T{
+.ad l
+\fBWhat it does\fR
+T}
+T{
+.ad l
+\fB0\fR
+T}	T{
+.ad l
+resets everything
+T}
+T{
+.ad l
+\fB39\fR, \fB49\fR
+T}	T{
+.ad l
+resets the text color, the background
+T}
+T{
+.ad l
+\fB38;5;N\fR, \fB48;5;N\fR
+T}	T{
+.ad l
+text, background color number N (0 to 255)
+T}
+T{
+.ad l
+\fB38;2;R;G;B\fR, \fB48;2;R;G;B\fR
+T}	T{
+.ad l
+text, background in red, green and blue (0 to 255 each)
+T}
+.TE
+.PP
+The last two rows need a terminal that has those colors. In \fBPS1\fR, put \fB\e[\fR and
+\fB\e]\fR around each sequence so that it takes no width on the line. The
+\fB/etc/issue\fR names such as \fB\ee{red}\fR are not understood. \fBhelp color\fR has the
+same tables at the prompt.
 .SH "STANDARD LIBRARY REFERENCE"
 .PP
 Common functions are global. The rest are in groups: \fBpath\fR, \fBjson\fR, \fBtoml\fR,

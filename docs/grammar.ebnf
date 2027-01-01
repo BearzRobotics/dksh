@@ -133,7 +133,9 @@ dqPart       = text | escape | "$" name | interp | "$(" commandList ")" ;
 interp       = "${" expr [ ":" format ] "}" ;
 format       = { "-" | "+" | " " | "#" | "0" } [ digits ] [ "." digits ] [ type ] ;
 type         = "d" | "i" | "u" | "x" | "X" | "o" | "b" | "f" | "F" | "e" | "E" | "g" | "G" | "a" | "A" | "c" | "s" ;
-escape       = "\n" | "\t" | "\r" | "\0" | "\e" | "\\" | '\"' | "\$" | "\u{" hex+ "}"
+escape       = "\n" | "\t" | "\r" | "\e" | "\\" | '\"' | "\$" | "\u{" hex+ "}"
+             | "\0" [ octal [ octal [ octal ] ] ]    (* at most 0177: "\033" is ESC *)
+             | "\x" hex hex                          (* at most 7F *)
              | "\" newline ;                     (* joins the lines *)
 name         = ( letter | "_" ) , { letter | digit | "_" } ;
 

@@ -173,7 +173,8 @@ def errors_in(text):
 
 # scripts that are wrong on purpose (an unterminated string, a bad escape): the lexer may report them
 INVALID = {"err_bad_escape.dksh", "err_slice_assign.dksh", "err_syntax_unclosed.dksh",
-           "err_escape_hex_digits.dksh", "err_escape_hex_short.dksh"}
+           "err_escape_hex_digits.dksh", "err_escape_hex_short.dksh",
+          "err_backtick.dksh"}
 bad_files = {}
 for path in scripts:
     if os.path.basename(path) in INVALID:

@@ -1,0 +1,6 @@
+error[E0127]: `\0351` is above 0177, which is not valid UTF-8 by itself; write the character as `\u{e9}`
+ --> err_escape_octal_high.dksh:1:9
+  |
+1 | print("a\0351\n")
+  |         ^
+more: dksh --explain E0127

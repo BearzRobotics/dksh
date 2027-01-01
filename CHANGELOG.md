@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the tree-sitter grammar did not parse a `$` right before the closing quote of a double-quoted string, as in `"^a$"`, so highlighting broke there.
+
+- Docs: new `help ascii` topic and an ASCII and Latin-1 section in the language guide.
+- Docs: `help regex` and the guide's regex syntax are laid out in five steps, from plain characters to anchors, with what each pattern matches.
+- Changed: in a double-quoted string `\0` followed by octal digits is one character, as `echo -e` and `PS1` read it: `"\033"` is the escape character. It was a NUL followed by the digits as text; write that as `"\x0033"`. Above 0177 is an error.
+- Docs: new `help color` topic (also `colors`, `ansi`) and a Color section in the language guide: `term.style`, the codes, the reset and the prompt.
+- Docs: `help term.style` is laid out in sections.
+- Changed: keywords are drawn in bright blue (`94`) where they were dark blue (`34`), which is hard to read on a dark background. It applies at the prompt and wherever `help` and messages color code. `env.DKSH_COLORS = "+keyword=34"` brings the old color back.
+- Docs: the examples of `help regex.replace` keep the text in a variable and print it before and after, so you see what was changed and that the original stays as it was.
+
 ## 0.16.0-alpha.11 (2026-12-26)
 
 - Changed: an error from `csv.parse`, `tsv.parse`, `csv.load`, `tsv.load`, `csv.save`, `tsv.save`, `csv.stringify` and `tsv.stringify` names that function (`csv.parse: line 2: 3 fields where the first line has 2`). It said `from("csv")` or `to("csv")` for all of them, which a script that never wrote `from` could not place. The stages `from("csv")` and `to("csv")` still say their own name. The TSV error no longer tells you to use `to("csv")`.

@@ -372,12 +372,16 @@ module.exports = grammar({
     string: $ => choice($._triple_string, $._double_string, $._single_string),
     _single_string: $ => seq("'", optional($.string_content_single), "'"),
     string_content_single: _ => token.immediate(prec(1, /[^']+/)),
-    _double_string: $ => seq('"', repeat(choice($.string_content, $.escape_sequence, $.interpolation, $.variable_expansion, $.command_substitution)), '"'),
+    _double_string: $ => seq('"', repeat(choice($.string_content, $.escape_sequence, $.interpolation, $.variable_expansion, $.command_substitution)), choice('"', $._dollar_quote)),
     _triple_string: $ => seq('"""', repeat(choice($.string_content_triple, $.escape_sequence, $.interpolation, $.variable_expansion, $.command_substitution)), '"""'),
+    // a `$` right before the closing quote, as in '"^a$"', is text: it and the quote are one token, which
+    // is longer than the `$` of `$name` and so wins only there
+    _dollar_quote: _ => token.immediate('$"'),
     string_content: _ => token.immediate(prec(1, /([^"\\$]|\$[^A-Za-z_({"\\])+/)),
     string_content_triple: _ => token.immediate(prec(1, /([^"\\$]|"[^"]|""[^"])+/)),
     escape_sequence: _ => token.immediate(choice(
-      /\\[ntr0e\\"$]/,
+      /\\[ntre\\"$]/,
+      /\\0[0-7]{0,3}/,
       /\\u\{[0-9a-fA-F]+\}/,
       /\\x[0-9a-fA-F]{2}/,
       /\\\r?\n/,

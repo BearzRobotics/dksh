@@ -85,3 +85,22 @@ print("today is $(date)")
                 (command
                   (command_name
                     (identifier)))))))))))
+
+==================
+a dollar before the closing quote
+==================
+print("^a$", "$", "$name")
+
+---
+
+(source_file
+  (call_statement
+    (call_expression
+      (identifier)
+      (arguments
+        (string
+          (string_content))
+        (string)
+        (string
+          (variable_expansion
+            (identifier)))))))

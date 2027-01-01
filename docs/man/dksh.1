@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh.md. Do not edit.
-.TH DKSH 1 "" "dksh 0.16.0-alpha.11" "dksh"
+.TH DKSH 1 "" "dksh 0.16.0-alpha.12" "dksh"
 .ad l
 .SH "NAME"
 .PP
@@ -858,7 +858,7 @@ fn complete_deploy(words, word) {
 .RE
 .SS "Suggestions and colors"
 .PP
-A grey suggestion from history follows the cursor. Command words are green when they resolve to a function, builtin or executable and red when they do not; stages after |> are magenta; keywords are blue, quoted text yellow, $variables cyan and comments grey. Both are off when NO_COLOR is set or TERM is dumb. DKSH_COLORS changes the colors; a value that starts with + changes or adds only the entries named.
+A grey suggestion from history follows the cursor. Command words are green when they resolve to a function, builtin or executable and red when they do not; stages after |> are magenta; keywords are bright blue, quoted text yellow, $variables cyan and comments grey. Both are off when NO_COLOR is set or TERM is dumb. DKSH_COLORS changes the colors; a value that starts with + changes or adds only the entries named.
 .SS "The prompt"
 .PP
 There are two ways to set the prompt, and they can be mixed. Whichever of a function named \fBprompt\fR and \fBPS1\fR was set last wins, so a system file sets a baseline and the user's own file overrides it; if neither is set otherwise the default is user@host dir > (# instead of > for root).

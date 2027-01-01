@@ -298,7 +298,7 @@ bytes.
 - `'single quotes'` are literal.
 - `"""triple quotes"""` are multi-line and interpolate. The common leading
   indentation is removed.
-- Escapes in double quotes: `\n \t \r \0 \e \\ \" \$ \xHH` (two hex digits, 00 to 7F) `\u{…}`, and a `\` at the
+- Escapes in double quotes: `\n \t \r \e \\ \" \$ \xHH` (two hex digits, 00 to 7F) `\0NNN` (`\0` and up to three octal digits, at most 0177; alone it is NUL) `\u{…}`, and a `\` at the
   end of a line joins it to the next.
 
 **In command mode, the three rules that fix bash:**

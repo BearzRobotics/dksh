@@ -222,7 +222,7 @@ syn region dkshCmdSub matchgroup=dkshInterpDelim start=/[$@](/ end=/)/ contains=
 
 " --- strings ---------------------------------------------------------------------
 
-syn match dkshEscape /\\\%(u{\x\+}\|x\x\x\|.\)/ contained
+syn match dkshEscape /\\\%(u{\x\+}\|x\x\x\|0\o\{1,3}\|.\)/ contained
 syn cluster dkshInString contains=dkshEscape,dkshInterp,dkshCmdSub,dkshVariable
 syn region dkshString start=/'/ end=/'/
 syn region dkshString start=/"/ skip=/\\./ end=/"/ contains=@dkshInString,@Spell

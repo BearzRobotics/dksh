@@ -67,7 +67,7 @@ cmdsub = {"begin": r"[$@]\(", "end": r"\)", "name": "meta.substitution.dksh",
           "beginCaptures": {"0": {"name": "punctuation.section.substitution.begin.dksh"}},
           "endCaptures": {"0": {"name": "punctuation.section.substitution.end.dksh"}},
           "patterns": NEST}
-inside = [rule("constant.character.escape.dksh", r"\\(u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|.)"), interp, cmdsub,
+inside = [rule("constant.character.escape.dksh", r"\\(u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|0[0-7]{1,3}|.)"), interp, cmdsub,
           rule("variable.other.dksh", r"\$[A-Za-z_]\w*")]
 
 grammar = {

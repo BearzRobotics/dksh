@@ -35,6 +35,9 @@ CASES = [
     ('cat <(echo hi)', "E0128", "`$(command)`", 'echo $(echo hi)'),
     ('echo hi |& cat', "E0128", "`command 2>&1 | other`", 'echo hi 2>&1 | cat'),
     ('echo {1..3}', "E0128", "`1..4`", 'for (i in 1..4) { print(i) }'),
+    # a name with no one similar: declare it (two equally near names count as none)
+    ('print(qqqqzzzz)', "E0001", "`var qqqqzzzz = ...`", 'var qqqqzzzz = 1\nprint(qqqqzzzz)'),
+    ('var abc = 1\nvar abd = 1\nprint(abe)', "E0001", "`var abe = ...`", 'var abe = 1\nprint(abe)'),
     # similar names
     ('var count = 1\nprint(cont)', "E0001", "`count`", 'var count = 1\nprint(count)'),
     ('prnt("x")', "E0001", "`print`", 'print("x")'),
@@ -229,7 +232,7 @@ QUIET = [
     'switch (1) { 1 => {}, else => {} }', 'var s = $(echo a | cat && echo b)', 'echo "(a)"', 'echo a \\(b\\)', 'var ls = 1\nls /', 'var date = 1\ndate +%s > /dev/null',
     'var in = 1\nvar as = 2\nvar else = 3\nvar catch = 4\nvar test = 5\nvar pub = 6\nvar orelse = 7\nvar extends = 8\nvar finally = 9\nprint(in + as)',
 ]
-NO_HINT = ['zzqqxx_nothing', 'print(qqqqzzzz)', 'var abc = 1\nvar abd = 1\nprint(abe)']
+NO_HINT = ['zzqqxx_nothing']
 
 failed = 0
 

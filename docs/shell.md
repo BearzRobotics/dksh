@@ -895,7 +895,7 @@ follows the cursor in grey; Right, End or Ctrl-E accepts it.
 | a command word that is a function, builtin or program | green |
 | a command word that is none of them | red |
 | a stage after `\|>` | magenta |
-| a keyword | blue |
+| a keyword | bright blue |
 | quoted text | yellow |
 | `$variables` | cyan |
 | comments | grey |
@@ -906,10 +906,13 @@ and in messages, tables and `term.style` alike, and with them bold, dim, underli
 and reverse in `term.style` and the `ui` calls: no escape sequence is sent. An empty `NO_COLOR` counts as
 unset, as no-color.org says. `NO_COLOR` wins over `DKSH_COLORS`.
 
+To color what your own scripts print, see `help color` or "Color" in the
+[language guide](language.md#color).
+
 `DKSH_COLORS` changes the colors, the way `LS_COLORS` does for `ls`:
 
 ```dksh
-env.DKSH_COLORS = "command=32:stage=35:missing=31:keyword=34:string=33"
+env.DKSH_COLORS = "command=32:stage=35:missing=31:keyword=94:string=33"
 ```
 
 A value that starts with `+` keeps the entries already set and changes or adds
@@ -921,7 +924,7 @@ everything.
 |---|---|---|
 | `command`, `missing` | a command word that resolves, or does not | `32`, `31` |
 | `stage` | a stage after `|>` | `35` |
-| `keyword`, `string`, `variable`, `comment` | as named | `34`, `33`, `36`, `90` |
+| `keyword`, `string`, `variable`, `comment` | as named | `94`, `33`, `36`, `90` |
 | `suggestion` | the history suggestion | `90` |
 | `error`, `warning`, `location` | messages | `1;31`, `1;33`, `1;34` |
 | `heading`, `directory`, `link` | tables: headings and row numbers, folder and link names | `1;32`, `1;34`, `36` |
