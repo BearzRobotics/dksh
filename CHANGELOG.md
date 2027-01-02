@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0-alpha.13 (2027-01-01)
 
 - `help trap` says that a Ctrl-C landing as a program finishes can be lost.
 - `manpage.fromRoff` follows the definitions and conditions a page makes (`.ds`, `.de`, `.nr`, `.if`, `.ie`), so far fewer lines of pages such as `ssh`, `git` and `bash` are left out.
