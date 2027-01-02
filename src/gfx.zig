@@ -860,7 +860,15 @@ fn render(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 fn checksum(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const b = try bufferOf(ip, args[0], span, "gfx.checksum");
-    const h = std.hash.Fnv1a_64.hash(b.px);
+    // The size is part of the picture: 4 by 1 and 2 by 2 differ.
+    var hasher = std.hash.Fnv1a_64.init();
+    for ([_]usize{ b.w, b.h }) |side| {
+        var le: [8]u8 = undefined;
+        std.mem.writeInt(u64, &le, side, .little);
+        hasher.update(&le);
+    }
+    hasher.update(b.px);
+    const h = hasher.final();
     // A 62-bit number, so it is the same everywhere a script reads it.
     return .{ .int = @intCast(h & 0x3fffffffffffffff) };
 }

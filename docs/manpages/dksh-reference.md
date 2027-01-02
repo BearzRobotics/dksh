@@ -5167,9 +5167,10 @@ A regular expression is a pattern for searching text, and in it characters such 
 ### Returns
 
     A new string with a backslash before each of \ . + * ? ( ) | [ ] { } ^ $
-    and everything else as it was; s is not changed.
+    # and the space; a tab and a line break are written \t, \n and \r.
+    Everything else is as it was; s is not changed.
 
-Use it whenever text from a person or a file goes into a pattern. With the x flag, spaces and # are still ignored.
+Use it whenever text from a person or a file goes into a pattern. The result means the same with the x flag, which skips unescaped spaces and #.
 
 Example:
 
@@ -9047,7 +9048,7 @@ What you give decides the order:
     a function of one item   sorts by what it returns
     (a, b) => b - a          compares two; a negative number puts a first
 
-Smallest comes first; use |> reverse for largest first. When sorting by a field or a one-item function, missing (null) values and rows marked "total": true go last. Equal items keep their order.
+Smallest comes first; use |> reverse for largest first. Rows marked "total": true go last. When sorting by a field or a one-item function, so do missing (null) values. Equal items keep their order.
 
 Example:
 
@@ -12482,7 +12483,7 @@ Gives the path without its last part: the directory (folder) a file is in. For /
 
     a string: the path without its last part; "." when there is no /
 
-Only the text is looked at; nothing is read from the disk. A / at the end is ignored. The "." means the current directory, and path.dir("/") is /. Together with path.base it takes a path apart, and path.join(path.dir(p), path.base(p)) names the same file.
+Only the text is looked at; nothing is read from the disk. A / at the end is ignored, and several together count as one. The "." means the current directory, and path.dir("/") is /. Together with path.base it takes a path apart, and path.join(path.dir(p), path.base(p)) names the same file.
 
 Example:
 
@@ -18006,9 +18007,9 @@ Two buffers with the same pixels give the same number. Use it to test a drawing:
 
 ### Returns
 
-    A whole number, 0 or more, worked out from the pixel bytes only. Buffers
-    of different shapes with the same bytes, such as 4 by 1 and 2 by 2, give
-    the same number.
+    A whole number, 0 or more, worked out from the width, the height and the
+    pixel bytes. Buffers of different shapes, such as 4 by 1 and 2 by 2,
+    give different numbers.
 
 A different number means at least one pixel differs. A new buffer and one cleared to black are counted as different, because a pixel never drawn on is also see-through.
 
@@ -19836,7 +19837,8 @@ Which item of a list is under a cell.
 
 For turning a mouse click on a list into the item clicked.
 
-    rect     the area where the list is drawn, {x, y, width, height}
+    rect     the area where the list is drawn, {x, y, width, height}; null
+             is the whole screen
     scroll   the first item shown (ui.list gives it back as scroll)
     x, y     the cell clicked
 
@@ -20334,7 +20336,7 @@ This is the part of ui.box that draws on the screen. The ui functions are built 
 
     Nothing (null): it only draws.
 
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.box, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.box, which also prints plain lines when there is no screen.
 
 Example:
 
@@ -20365,7 +20367,7 @@ This is the part of ui.label that draws on the screen. The ui functions are buil
 
     Nothing (null): it only draws.
 
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.label, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.label, which also prints plain lines when there is no screen.
 
 Example:
 
@@ -20404,7 +20406,7 @@ This is the part of ui.text that draws on the screen. The ui functions are built
     matches     how many matches of find there are
     selection   only when select is given: the selected text
 
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.text, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.text, which also prints plain lines when there is no screen.
 
 Example:
 
@@ -20438,7 +20440,7 @@ This is the part of ui.list that draws on the screen. The ui functions are built
                past the end
     scroll     the first item shown, moved so the marked one shows
 
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.list, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.list, which also prints plain lines when there is no screen.
 
 Example:
 
@@ -20470,7 +20472,7 @@ This is the part of ui.status that draws on the screen. The ui functions are bui
 
     Nothing (null): it only draws.
 
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.status, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.status, which also prints plain lines when there is no screen.
 
 Example:
 
@@ -20501,7 +20503,7 @@ This is the part of ui.progress that draws on the screen. The ui functions are b
 
     Nothing (null): it only draws.
 
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.progress, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.progress, which also prints plain lines when there is no screen.
 
 Example:
 
@@ -20680,8 +20682,9 @@ It takes no arguments.
 
     A map:
     level      "graphics", "screen" or "text"
-    colors     "none", "16", "256" or "truecolor"; none for NO_COLOR,
-               TERM=dumb and the text level
+    colors     "none", "8", "16", "256" or "truecolor"; none for NO_COLOR,
+               TERM=dumb,
+               the text level and a terminal without colors
     unicode    "unicode" or "ascii", from your language settings (the
                locale)
     pictures   true when the terminal shows pictures
@@ -21290,7 +21293,7 @@ Cut a rect, an area of the screen written {x, y, width, height} in cells, into s
     sizes       one entry per part:
                   whole number   that many cells
                   decimal        such as 0.25, a quarter of the area
-                                 (rounded down)
+                                 (rounded down); 0 to 1
                   "fill"         a share of what is left
 
 ### Returns

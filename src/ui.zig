@@ -51,7 +51,12 @@ pub fn caps(ip: *Interp, args: []const Value, span: Span) Error!Value {
     m.put("level", str(level));
     const bare = std.mem.eql(u8, level, "text") or screen.envText(ip, "NO_COLOR").len > 0 or std.mem.eql(u8, screen.envText(ip, "TERM"), "dumb");
     const colorterm = screen.envText(ip, "COLORTERM");
-    const colors: []const u8 = if (bare) "none" else if (contains(colorterm, "truecolor") or contains(colorterm, "24bit")) "truecolor" else if (terminfo.colorCount() >= 256) "256" else "16";
+    const colors: []const u8 = if (bare) "none" else if (contains(colorterm, "truecolor") or contains(colorterm, "24bit")) "truecolor" else switch (terminfo.colorCount()) {
+        256 => "256",
+        16 => "16",
+        8 => "8",
+        else => "none",
+    };
     m.put("colors", str(colors));
     var utf8 = false;
     for ([_][]const u8{ "LC_ALL", "LC_CTYPE", "LANG" }) |name| {

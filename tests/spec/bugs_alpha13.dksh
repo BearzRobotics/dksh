@@ -1,0 +1,51 @@
+# Bugs found in alpha.12 while every function's return value was written down.
+var rows = [{n: 2}, {total: true, n: 0}, {n: 1}]
+print("${rows |> sortBy((a, b) => a.n - b.n)}\n")
+print("${[3, {total: true}, 1] |> sortBy}\n")
+
+# a setting given as null is its default
+print("${text.upper("a", {lang: null})} ${text.lower("A", {lang: null})}\n")
+print("${bytes.u16("ab", 0, {big: null})} ${bytes.formatSize(2048, {si: null})}\n")
+print("[${text.fit("a", 3, {align: null})}]\n")
+
+# whole numbers are rounded exactly
+print("${math.round(9007199254740993, 0)} ${math.round(9007199254740993, -1)}\n")
+print("${math.round(1234, -2)} ${math.round(1250, -2)} ${math.round(-1250, -2)}\n")
+try { math.round(9223372036854775807, -1) } catch (e) { print("too big\n") }
+
+try { bytes.pack("f", [1e300]) } catch (e) { print("does not fit\n") }
+print("${bytes.len(bytes.pack("d", [1e300]))}\n")
+
+try { time.fromDos(0x5A8E001F) } catch (e) { print("not a time\n") }
+print("${time.fromDos(0x5A8E001D)}\n")
+
+# a Windows line ending does not stay in a password
+var dksh = sys.exe()
+var typed = $(printf 'abc\r\n' | $dksh -c 'print("${len(term.readPassword())}\n")')
+print("${typed}\n")
+
+var choice = $(printf '\n' | $dksh -c 'var i = ui.menu(["a", "b"], {selected: -1}); print("\nchoice ${i}\n")')
+print("${choice}\n")
+
+print("${path.dir("a//b")} ${path.dir("//a")}\n")
+print("${ui.rowAt(null, 2, 0, 3)}\n")
+try { ui.split(null, "rows", [2.5]) } catch (e) { print("${e.message}\n") }
+try { ui.frame(ui.canvas({width: 4, height: 2}), "m", {x: 0}) } catch (e) { print("${e.message}\n") }
+
+var one = gfx.buffer(4, 1)
+var two = gfx.buffer(2, 2)
+print("${gfx.checksum(one) == gfx.checksum(two)}\n")
+
+var odd = "a b#c\td.e"
+print("${text.regexEscape(odd)}\n")
+print("${regex("^" + text.regexEscape(odd) + "$", "x").test(odd)}\n")
+
+var t = time.parse("2025-03-04T05:06:07")
+print("${time.format("%-m/%-d %-H:%-M:%-S %-y %-j|%m %M %e", t)}\n")
+
+try { text.repeat("a", "b") } catch (e) { print("${e.message}\n") }
+try { text.chr("b") } catch (e) { print("${e.message}\n") }
+try { text.toAscii(1) } catch (e) { print("${e.message}\n") }
+
+var mono = $(env TERM=vt100 $dksh -c 'print("${ui.caps().colors}\n")')
+print("${mono}\n")

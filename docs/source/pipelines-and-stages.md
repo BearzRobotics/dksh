@@ -231,7 +231,7 @@ What you give decides the order:
     a function of one item   sorts by what it returns
     (a, b) => b - a          compares two; a negative number puts a first
 
-Smallest comes first; use |> reverse for largest first. When sorting by a field or a one-item function, missing (null) values and rows marked "total": true go last. Equal items keep their order.
+Smallest comes first; use |> reverse for largest first. Rows marked "total": true go last. When sorting by a field or a one-item function, so do missing (null) values. Equal items keep their order.
 
 ### Example
 ```dksh

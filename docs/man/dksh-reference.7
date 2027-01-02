@@ -1,5 +1,5 @@
 .\" Written by tools/mkroff.dksh from docs/manpages/dksh-reference.md. Do not edit.
-.TH DKSH\-REFERENCE 7 "" "dksh 0.16.0-alpha.12" "dksh reference"
+.TH DKSH\-REFERENCE 7 "" "dksh 0.16.0-alpha.13" "dksh reference"
 .ad l
 .SH "NAME"
 .PP
@@ -6858,11 +6858,12 @@ s   the text to be matched as written
 .RS 4
 .nf
 A new string with a backslash before each of \e .\& + * ?\& ( ) | [ ] { } ^ $
-and everything else as it was; s is not changed.
+# and the space; a tab and a line break are written \et, \en and \er.
+Everything else is as it was; s is not changed.
 .fi
 .RE
 .PP
-Use it whenever text from a person or a file goes into a pattern. With the x flag, spaces and # are still ignored.
+Use it whenever text from a person or a file goes into a pattern. The result means the same with the x flag, which skips unescaped spaces and #.
 .PP
 Example:
 .PP
@@ -12118,7 +12119,7 @@ a function of one item   sorts by what it returns
 .fi
 .RE
 .PP
-Smallest comes first; use |> reverse for largest first. When sorting by a field or a one\-item function, missing (null) values and rows marked "total": true go last. Equal items keep their order.
+Smallest comes first; use |> reverse for largest first. Rows marked "total": true go last. When sorting by a field or a one\-item function, so do missing (null) values. Equal items keep their order.
 .PP
 Example:
 .PP
@@ -16791,7 +16792,7 @@ a string: the path without its last part; "." when there is no /
 .fi
 .RE
 .PP
-Only the text is looked at; nothing is read from the disk. A / at the end is ignored. The "." means the current directory, and path.dir("/") is /. Together with path.base it takes a path apart, and path.join(path.dir(p), path.base(p)) names the same file.
+Only the text is looked at; nothing is read from the disk. A / at the end is ignored, and several together count as one. The "." means the current directory, and path.dir("/") is /. Together with path.base it takes a path apart, and path.join(path.dir(p), path.base(p)) names the same file.
 .PP
 Example:
 .PP
@@ -24294,9 +24295,9 @@ buffer   the number gfx.buffer gave you
 .PP
 .RS 4
 .nf
-A whole number, 0 or more, worked out from the pixel bytes only.\& Buffers
-of different shapes with the same bytes, such as 4 by 1 and 2 by 2, give
-the same number.
+A whole number, 0 or more, worked out from the width, the height and the
+pixel bytes.\& Buffers of different shapes, such as 4 by 1 and 2 by 2,
+give different numbers.
 .fi
 .RE
 .PP
@@ -26792,7 +26793,8 @@ For turning a mouse click on a list into the item clicked.
 .PP
 .RS 4
 .nf
-rect     the area where the list is drawn, {x, y, width, height}
+rect     the area where the list is drawn, {x, y, width, height}; null
+         is the whole screen
 scroll   the first item shown (ui.list gives it back as scroll)
 x, y     the cell clicked
 .fi
@@ -27466,7 +27468,7 @@ Nothing (null): it only draws.
 .fi
 .RE
 .PP
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.box, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.box, which also prints plain lines when there is no screen.
 .PP
 Example:
 .PP
@@ -27510,7 +27512,7 @@ Nothing (null): it only draws.
 .fi
 .RE
 .PP
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.label, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.label, which also prints plain lines when there is no screen.
 .PP
 Example:
 .PP
@@ -27562,7 +27564,7 @@ selection   only when select is given: the selected text
 .fi
 .RE
 .PP
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.text, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.text, which also prints plain lines when there is no screen.
 .PP
 Example:
 .PP
@@ -27609,7 +27611,7 @@ scroll     the first item shown, moved so the marked one shows
 .fi
 .RE
 .PP
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.list, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.list, which also prints plain lines when there is no screen.
 .PP
 Example:
 .PP
@@ -27654,7 +27656,7 @@ Nothing (null): it only draws.
 .fi
 .RE
 .PP
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.status, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.status, which also prints plain lines when there is no screen.
 .PP
 Example:
 .PP
@@ -27698,7 +27700,7 @@ Nothing (null): it only draws.
 .fi
 .RE
 .PP
-It writes nothing when standard output is not a terminal or the terminal cannot move the cursor. When only the input is not a terminal, it still draws. Most scripts should use ui.progress, which also prints plain lines when there is no screen.
+It writes nothing without a screen: when input or output is not a terminal, or the terminal cannot move the cursor. Most scripts should use ui.progress, which also prints plain lines when there is no screen.
 .PP
 Example:
 .PP
@@ -27939,8 +27941,9 @@ It takes no arguments.
 .nf
 A map:
 level      "graphics", "screen" or "text"
-colors     "none", "16", "256" or "truecolor"; none for NO_COLOR,
-           TERM=dumb and the text level
+colors     "none", "8", "16", "256" or "truecolor"; none for NO_COLOR,
+           TERM=dumb,
+           the text level and a terminal without colors
 unicode    "unicode" or "ascii", from your language settings (the
            locale)
 pictures   true when the terminal shows pictures
@@ -28765,7 +28768,7 @@ direction   "rows" (top to bottom) or "columns" (side by side)
 sizes       one entry per part:
               whole number   that many cells
               decimal        such as 0.25, a quarter of the area
-                             (rounded down)
+                             (rounded down); 0 to 1
               "fill"         a share of what is left
 .fi
 .RE

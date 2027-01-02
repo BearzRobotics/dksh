@@ -965,10 +965,15 @@ fn sortBy(ip: *Interp, input: Value, by: []const Value, span: Span) Error!Value 
     if (by.len == 0 or comparator) {
         const out = if (input == .seq) listLikeSeq(input.seq) else listLike(input.array);
         const src: []const Value = if (input == .array) input.array.items.items else (try seq.collect(ip, input.seq, span)).array.items.items;
-        out.items.appendSlice(mem.gpa, src) catch oom();
+        var totals: std.ArrayList(Value) = .empty;
+        defer totals.deinit(mem.gpa);
+        for (src) |item| {
+            if (isTotal(item)) totals.append(mem.gpa, item) catch oom() else push(out, item);
+        }
         const tmp = mem.gpa.alloc(Value, out.items.items.len) catch oom();
         defer mem.gpa.free(tmp);
         try builtins.mergeSort(ip, out.items.items, tmp, if (comparator) by[0] else null, span);
+        for (totals.items) |t| push(out, t);
         return .{ .array = out };
     }
     for (by) |f| if (f != .str) try needCall(ip, f, span);

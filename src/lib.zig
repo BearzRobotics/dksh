@@ -209,10 +209,19 @@ pub fn round(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const digits = args[1].int;
     if (digits < -15 or digits > 15) return ip.raise(span, "math.round: the digits are -15 to 15, got {d}", .{digits});
     if (args[0] != .int and args[0] != .float) return ip.raise(span, "math.round() needs a number, got {s}", .{args[0].typeName()});
-    const x: f64 = if (args[0] == .int) @floatFromInt(args[0].int) else args[0].float;
+    if (args[0] == .int) {
+        const n = args[0].int;
+        if (digits >= 0) return args[0];
+        // 10 to the 15 at most, so the step fits; half goes away from zero.
+        const step = std.math.powi(i64, 10, -digits) catch unreachable;
+        const rest = @rem(n, step);
+        const away: i64 = if (@abs(rest) * 2 >= step) (if (n < 0) -step else step) else 0;
+        const r = std.math.add(i64, n - rest, away) catch return ip.raise(span, "math.round: {d} rounded does not fit in an int", .{n});
+        return .{ .int = r };
+    }
+    const x: f64 = args[0].float;
     const scale = std.math.pow(f64, 10, @floatFromInt(@abs(digits)));
     if (digits > 0) {
-        if (args[0] == .int) return args[0];
         const r = @round(x * scale) / scale;
         return .{ .float = if (std.math.isFinite(r)) r else x };
     }

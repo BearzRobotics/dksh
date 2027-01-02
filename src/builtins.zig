@@ -1503,8 +1503,11 @@ fn nInput(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len > 0) sys.write(1, try needStr(ip, args[0], span, "input: the prompt"));
     term.lineModes();
     defer term.keyModes();
-    const line = try readInput();
-    // CR LF ends a line as LF does.
+    return withoutCr(try readInput());
+}
+
+/// CR LF ends a line as LF does.
+fn withoutCr(line: Value) Value {
     if (line == .str and std.mem.endsWith(u8, line.str, "\r")) return .{ .str = line.str[0 .. line.str.len - 1] };
     return line;
 }
@@ -1540,7 +1543,7 @@ fn nReadPassword(ip: *Interp, args: []const Value, span: Span) Error!Value {
         _ = linux.tcsetattr(0, .FLUSH, &raw);
     }
     sys.write(2, prompt);
-    const v = try readInput();
+    const v = withoutCr(try readInput());
     if (have_tty) {
         _ = linux.tcsetattr(0, .FLUSH, &saved);
         sys.write(2, "\n");
@@ -1851,6 +1854,7 @@ fn caseLang(ip: *Interp, args: []const Value, span: Span, name: []const u8) Erro
     var it = args[1].map.m.iterator();
     while (it.next()) |e| if (!std.mem.eql(u8, e.key_ptr.*, "lang")) return ip.raise(span, "{s}: unknown option {s}; the option is lang", .{ name, e.key_ptr.* });
     const v = args[1].map.get("lang") orelse return .default;
+    if (v == .null_) return .default;
     if (v != .str) return ip.raise(span, "{s}: lang is a language tag such as \"tr\", got {s}", .{ name, v.typeName() });
     return case.Lang.parse(v.str) orelse {
         if (case.Lang.unsupported(v.str)) return ip.raise(span, "{s}: dksh has no special case rules for \"{s}\" yet; the languages with their own rules are tr and az (any other well formed tag uses the general rules)", .{ name, v.str });
@@ -1939,8 +1943,9 @@ fn nDirName(ip: *Interp, args: []const Value, span: Span) Error!Value {
     var p = try needStr(ip, args[0], span, "path.dir: the path");
     while (p.len > 1 and p[p.len - 1] == '/') p = p[0 .. p.len - 1];
     const i = std.mem.lastIndexOfScalar(u8, p, '/') orelse return .{ .str = "." };
-    if (i == 0) return .{ .str = "/" };
-    return .{ .str = p[0..i] };
+    // The slashes before the last part are one separator, however many.
+    const parent = std.mem.trimEnd(u8, p[0..i], "/");
+    return .{ .str = if (parent.len == 0) "/" else parent };
 }
 
 fn nGlob(ip: *Interp, args: []const Value, span: Span) Error!Value {
@@ -2281,7 +2286,7 @@ fn rxReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const re = args[0].regex;
     // No count: every match. A count of 0: none, as text.replace.
     const limit: i64 = if (args.len > 3) try needInt(ip, args[3], span, "re.replace: the count") else std.math.maxInt(i64);
-    if (limit < 0) return ip.raise(span, "replace: the count is the most replacements, 0 or more, got {d}", .{limit});
+    if (limit < 0) return ip.raise(span, "regex.replace: the count is the most replacements, 0 or more, got {d}", .{limit});
     var out: std.ArrayList(u8) = .empty;
     const subj = regex.subject(s);
     var pos: usize = 0;
@@ -2295,7 +2300,7 @@ fn rxReplace(ip: *Interp, args: []const Value, span: Span) Error!Value {
             .str => |r| expandReplacement(re, s, caps, r, &out),
             else => {
                 const r = try ip.callValue(args[2], &.{matchMap(re, s, caps)}, span);
-                if (r != .str) return ip.raise(span, "replacement function must return a string, got {s}", .{r.typeName()});
+                if (r != .str) return ip.raise(span, "regex.replace: the replacement function must return a string, got {s}", .{r.typeName()});
                 out.appendSlice(mem.gpa, r.str) catch @panic("out of memory");
             },
         }
@@ -2317,7 +2322,7 @@ fn rxSplit(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const re = args[0].regex;
     const limit: i64 = if (args.len > 2) try needInt(ip, args[2], span, "re.split: the limit") else std.math.maxInt(i64);
     // As text.split: a limit is a number of pieces.
-    if (limit < 1) return ip.raise(span, "split: the limit is the most pieces to make, 1 or more, got {d}", .{limit});
+    if (limit < 1) return ip.raise(span, "regex.split: the limit is the most pieces to make, 1 or more, got {d}", .{limit});
     const subj = regex.subject(s);
     const out = Value.newArray();
     var pos: usize = 0;

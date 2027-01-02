@@ -100,8 +100,8 @@ const to_keys = [_][]const u8{ "mode", "replacement" };
 
 /// `toAscii(s, {mode: "translit", replacement: "?"})`.
 pub fn toAscii(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "toAscii");
-    const o = try screen.Options.of(ip, "toAscii", if (args.len > 1) args[1] else null, &to_keys, span);
+    const s = try needStr(ip, args[0], span, "text.toAscii");
+    const o = try screen.Options.of(ip, "text.toAscii", if (args.len > 1) args[1] else null, &to_keys, span);
     const mode_name = try o.text("mode", "translit");
     const mode = std.meta.stringToEnum(Mode, mode_name) orelse
         return ip.raise(span, "text.toAscii: mode is \"translit\", \"escape\", \"drop\" or \"strict\", not \"{s}\"", .{mode_name});
@@ -270,8 +270,8 @@ fn readEntity(s: []const u8, i: usize, looks: *bool) ?Escape {
 
 /// `fromAscii(s, {form: "escape", unknown: "error"})`.
 pub fn fromAscii(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "fromAscii");
-    const o = try screen.Options.of(ip, "fromAscii", if (args.len > 1) args[1] else null, &from_keys, span);
+    const s = try needStr(ip, args[0], span, "text.fromAscii");
+    const o = try screen.Options.of(ip, "text.fromAscii", if (args.len > 1) args[1] else null, &from_keys, span);
     const form_name = try o.text("form", "escape");
     const form = std.meta.stringToEnum(Form, form_name) orelse
         return ip.raise(span, "text.fromAscii: form is \"escape\", \"html\" or \"both\", not \"{s}\"", .{form_name});
@@ -318,18 +318,18 @@ pub fn fromAscii(ip: *Interp, args: []const Value, span: Span) Error!Value {
 // ------------------------------------------------------- checks on a string
 
 pub fn isAscii(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .bool_ = allAscii(try needStr(ip, args[0], span, "isAscii")) };
+    return .{ .bool_ = allAscii(try needStr(ip, args[0], span, "text.isAscii")) };
 }
 
 pub fn isUtf8(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    return .{ .bool_ = std.unicode.utf8ValidateSlice(try needStr(ip, args[0], span, "isUtf8")) };
+    return .{ .bool_ = std.unicode.utf8ValidateSlice(try needStr(ip, args[0], span, "text.isUtf8")) };
 }
 
 /// The first character that is not ASCII, or null: `{index, line, column,
 /// codepoint, char}`. `index` is the byte offset from 0; `line` and `column`
 /// count from 1. For a byte that is not UTF-8, `codepoint` and `char` are null.
 pub fn nonAscii(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const s = try needStr(ip, args[0], span, "nonAscii");
+    const s = try needStr(ip, args[0], span, "text.nonAscii");
     var i: usize = 0;
     while (i < s.len and s[i] < 0x80) i += 1;
     if (i == s.len) return .null_;

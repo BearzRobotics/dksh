@@ -921,7 +921,7 @@ Gives the path without its last part: the directory (folder) a file is in. For /
 ### Returns
     a string: the path without its last part; "." when there is no /
 
-Only the text is looked at; nothing is read from the disk. A / at the end is ignored. The "." means the current directory, and path.dir("/") is /. Together with path.base it takes a path apart, and path.join(path.dir(p), path.base(p)) names the same file.
+Only the text is looked at; nothing is read from the disk. A / at the end is ignored, and several together count as one. The "." means the current directory, and path.dir("/") is /. Together with path.base it takes a path apart, and path.join(path.dir(p), path.base(p)) names the same file.
 
 ### Example
 ```dksh

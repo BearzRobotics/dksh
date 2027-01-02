@@ -12,6 +12,9 @@ fn whole() {
 # The cells a size asks for out of `total`: a whole number is that many cells, a
 # fraction below 1 is that share of the total.
 fn cellsFor(size, total) {
+	if (type(size) == "float" && (size < 0.0 || size > 1.0)) {
+		error("ui.split: a decimal size is a share of the area, 0 to 1, got ${size}; write cells as a whole number")
+	}
 	if (type(size) == "float" || (size > 0 && size < 1)) {
 		return math.floor(total * size)
 	}

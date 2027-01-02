@@ -213,7 +213,7 @@ pub fn fromDos(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const hour: u8 = @intCast(clock >> 11);
     const minute: u8 = @intCast((clock >> 5) & 63);
     const second: u8 = @intCast((clock & 31) * 2);
-    if (month < 1 or month > 12 or day < 1 or day > daysIn(year, month) or hour > 23 or minute > 59)
+    if (month < 1 or month > 12 or day < 1 or day > daysIn(year, month) or hour > 23 or minute > 59 or second > 59)
         return ip.raise(span, "time.fromDos: {d} is not a valid DOS date and time", .{n});
     return .{ .datetime = datetime.create(.{ .kind = .local, .year = year, .month = month, .day = day, .hour = hour, .minute = minute, .second = second }) };
 }

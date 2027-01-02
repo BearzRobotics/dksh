@@ -458,15 +458,16 @@ pub fn strftime(fmt: []const u8, c: Civil, ts: i64) []const u8 {
             conv = fmt[i];
         }
         const h12: u8 = if (c.hour % 12 == 0) 12 else c.hour % 12;
+        const before = out.items.len;
         switch (conv) {
             'Y' => printYear(&out, c.year),
             'y' => out.print(mem.gpa, "{d:0>2}", .{unsigned(@mod(c.year, 100))}) catch {},
             'C' => out.print(mem.gpa, "{d:0>2}", .{unsigned(@divFloor(c.year, 100))}) catch {},
-            'm' => if (no_pad) out.print(mem.gpa, "{d}", .{c.month}) catch {} else out.print(mem.gpa, "{d:0>2}", .{c.month}) catch {},
-            'd' => if (no_pad) out.print(mem.gpa, "{d}", .{c.day}) catch {} else out.print(mem.gpa, "{d:0>2}", .{c.day}) catch {},
+            'm' => out.print(mem.gpa, "{d:0>2}", .{c.month}) catch {},
+            'd' => out.print(mem.gpa, "{d:0>2}", .{c.day}) catch {},
             'e' => out.print(mem.gpa, "{d: >2}", .{c.day}) catch {},
-            'H' => if (no_pad) out.print(mem.gpa, "{d}", .{c.hour}) catch {} else out.print(mem.gpa, "{d:0>2}", .{c.hour}) catch {},
-            'I' => if (no_pad) out.print(mem.gpa, "{d}", .{h12}) catch {} else out.print(mem.gpa, "{d:0>2}", .{h12}) catch {},
+            'H' => out.print(mem.gpa, "{d:0>2}", .{c.hour}) catch {},
+            'I' => out.print(mem.gpa, "{d:0>2}", .{h12}) catch {},
             'k' => out.print(mem.gpa, "{d: >2}", .{c.hour}) catch {},
             'l' => out.print(mem.gpa, "{d: >2}", .{h12}) catch {},
             'M' => out.print(mem.gpa, "{d:0>2}", .{c.min}) catch {},
@@ -508,6 +509,10 @@ pub fn strftime(fmt: []const u8, c: Civil, ts: i64) []const u8 {
                 out.append(mem.gpa, '%') catch {};
                 out.append(mem.gpa, conv) catch {};
             },
+        }
+        // '-' drops the leading zeros or spaces of any number.
+        if (no_pad and std.mem.indexOfScalar(u8, "yCmdeHIklMSjUWV", conv) != null) {
+            while (out.items.len > before + 1 and (out.items[before] == '0' or out.items[before] == ' ')) _ = out.orderedRemove(before);
         }
     }
     return out.items;

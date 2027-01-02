@@ -245,6 +245,7 @@ fn readUnit(ip: *Interp, args: []const Value, span: Span, comptime who: []const 
         var it = args[2].map.m.iterator();
         while (it.next()) |e| {
             if (!std.mem.eql(u8, e.key_ptr.*, "big")) return ip.raise(span, "{s}: no option \"{s}\"; there is big", .{ who, e.key_ptr.* });
+            if (e.value_ptr.* == .null_) continue;
             if (e.value_ptr.* != .bool_) return ip.raise(span, "{s}: big must be true or false, got {s}", .{ who, e.value_ptr.typeName() });
             big = e.value_ptr.bool_;
         }
@@ -305,6 +306,8 @@ fn pack(ip: *Interp, args: []const Value, span: Span) Error!Value {
                         .float => |x| x,
                         else => return ip.raise(span, "{s}: value {d} must be a number, got {s}", .{ who, k - 1, v.typeName() }),
                     };
+                    if (it.code == 'f' and std.math.isFinite(f) and !std.math.isFinite(@as(f32, @floatCast(f))))
+                        return ip.raise(span, "{s}: {d} does not fit in f (a 32 bit decimal); use d", .{ who, f });
                     const bits: u64 = if (it.code == 'f') @as(u32, @bitCast(@as(f32, @floatCast(f)))) else @bitCast(f);
                     writeUnsigned(out[at .. at + w], w, l.big, bits);
                 } else {

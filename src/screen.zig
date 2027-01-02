@@ -405,7 +405,7 @@ fn at(o: *Out, x: usize, y: usize) void {
 }
 
 fn emit(o: *Out) void {
-    if (sys.isatty(1) and terminfo.drawable()) sys.write(1, o.items);
+    if (!textLevel()) sys.write(1, o.items);
 }
 
 /// No cursor to place: the level is "text". Unlike asking for the level, this

@@ -1,0 +1,29 @@
+[{n: 1}, {n: 2}, {total: true, n: 0}]
+[1, 3, {total: true}]
+A a
+25185 2 KiB
+[a  ]
+9007199254740993 9007199254740990
+1200 1300 -1300
+too big
+does not fit
+8
+not a time
+2025-04-14T00:00:58
+3
+1) a
+2) b
+Choose [1]: 
+choice 0
+a /
+5
+ui.split: a decimal size is a share of the area, 0 to 1, got 2.5; write cells as a whole number
+ui.frame: the rect needs x, y, width and height
+false
+a\ b\#c\td\.e
+true
+3/4 5:6:7 25 63|03 06  4
+text.repeat: the count must be an int, got string
+text.chr: the code point must be an int, got string
+text.toAscii: the text must be a string, got int
+none

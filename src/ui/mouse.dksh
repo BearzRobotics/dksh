@@ -27,6 +27,8 @@ fn uiHit(rect, x, y) {
 # The caller checks that the item exists.
 fn uiRowAt(rect, scroll, x, y) {
 	if (!uiHit(rect, x, y)) { return null }
+	# null is the whole screen, which starts in row 0
+	if (rect == null) { return scroll + y }
 	return scroll + y - rect.y
 }
 

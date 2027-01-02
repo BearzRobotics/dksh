@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: `ui.box`, `ui.label` and the other drawing functions wrote escape codes when input was piped and output was a terminal.
+- Fixed: `ui.menu` with a negative `selected` showed `Choose [0]` and returned -1; it starts at the first choice.
+- Fixed: `term.readPassword` kept the carriage return of a Windows line ending.
+- Fixed: `sortBy` with a two-item function, or with no argument, did not keep total rows last.
+- Fixed: `{lang: null}`, `{big: null}`, `{si: null}` and `{align: null}` were errors; each means the default.
+- Fixed: `math.round(x, 0)` and negative digits lost precision on large whole numbers.
+- Fixed: `bytes.pack("f", ...)` wrote infinity for a number too big for 32 bits; it is an error.
+- Fixed: `time.fromDos` accepted 60 and 62 seconds.
+- Fixed: `path.dir("a//b")` returned `a/`.
+- Fixed: `ui.rowAt(null, ...)` was an error; null is the whole screen.
+- Changed: a decimal size above 1 or below 0 in `ui.split` is an error; 2.5 was read as 250%.
+- Fixed: `ui.frame` with a partial rect showed the library's internals instead of saying what is missing.
+- Changed: `ui.caps().colors` says `8` or `none` for such terminals; it said `16`.
+- Changed: `gfx.checksum` includes the width and height, so its numbers differ from earlier versions.
+- Changed: `text.regexEscape` also escapes spaces, `#`, tabs and line breaks, which the `x` flag skipped.
+- Fixed: `time.format` ignored the `-` in `%-M`, `%-S`, `%-j` and other number codes.
+- Fixed: some errors of `text.` and `regex.` functions did not name the group.
 ## 0.16.0-alpha.12 (2027-01-01)
 
 - Fixed: the tree-sitter grammar did not parse a command whose program is a variable, such as `$me -x script.dksh`.

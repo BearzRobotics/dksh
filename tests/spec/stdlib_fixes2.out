@@ -39,7 +39,7 @@ error: text.lines: needs text, got int
 "c" 
 "in" 
 f00 foo f0o 
-error: replace: the count is the most replacements, 0 or more, got -1
-error: split: the limit is the most pieces to make, 1 or more, got 0
-error: split: the limit is the most pieces to make, 1 or more, got -1
+error: regex.replace: the count is the most replacements, 0 or more, got -1
+error: regex.split: the limit is the most pieces to make, 1 or more, got 0
+error: regex.split: the limit is the most pieces to make, 1 or more, got -1
 [["f", "", ""], ["foo"], ["f", "o"]]

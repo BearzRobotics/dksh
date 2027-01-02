@@ -82,7 +82,7 @@ pub fn unix2dos(ip: *Interp, args: []const Value, span: Span) Error!Value {
 /// `repeat(s, n)`: the string n times.
 pub fn repeat(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args[0] != .str) return ip.raise(span, "text.repeat: needs a string, got {s}", .{args[0].typeName()});
-    const n = try needInt(ip, args[1], span, "repeat", "the count");
+    const n = try needInt(ip, args[1], span, "text.repeat", "the count");
     if (n < 0) return ip.raise(span, "text.repeat: the count must not be negative", .{});
     const total = std.math.mul(usize, args[0].str.len, @intCast(n)) catch return ip.raise(span, "text.repeat: the result is too large", .{});
     if (total > 1 << 30) return ip.raise(span, "text.repeat: the result is too large", .{});
@@ -105,7 +105,7 @@ pub fn ord(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 /// `chr(n)`: the character with that code point.
 pub fn chr(ip: *Interp, args: []const Value, span: Span) Error!Value {
-    const n = try needInt(ip, args[0], span, "chr", "the code point");
+    const n = try needInt(ip, args[0], span, "text.chr", "the code point");
     if (n < 0 or n > 0x10ffff or (n >= 0xd800 and n <= 0xdfff)) return ip.raise(span, "text.chr: {d} is not a character", .{n});
     var buf: [4]u8 = undefined;
     const len = std.unicode.utf8Encode(@intCast(n), &buf) catch return ip.raise(span, "text.chr: {d} is not a character", .{n});
@@ -178,10 +178,10 @@ pub fn formatSize(ip: *Interp, args: []const Value, span: Span) Error!Value {
         if (args[1] != .map) return ip.raise(span, "bytes.formatSize: the options are {{si: true}}", .{});
         var it = args[1].map.m.iterator();
         while (it.next()) |e| if (!std.mem.eql(u8, e.key_ptr.*, "si")) return ip.raise(span, "bytes.formatSize: unknown option {s}; the option is si", .{e.key_ptr.*});
-        if (args[1].map.get("si")) |v| {
+        if (args[1].map.get("si")) |v| if (v != .null_) {
             if (v != .bool_) return ip.raise(span, "bytes.formatSize: si is true or false", .{});
             si = v.bool_;
-        }
+        };
     }
     const base: f64 = if (si) 1000 else 1024;
     const names = if (si) [_][]const u8{ "B", "kB", "MB", "GB", "TB", "PB", "EB" } else [_][]const u8{ "B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB" };

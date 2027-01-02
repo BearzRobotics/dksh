@@ -7,6 +7,9 @@
 # characters on the layer, with the title in its top edge. The inside is left
 # as it is.
 fn uiFrame(canvas, layer, rect, title = "", style = {}) {
+	if (type(rect) != "map" || rect.x == null || rect.y == null || rect.width == null || rect.height == null) {
+		error("ui.frame: the rect needs x, y, width and height")
+	}
 	if (rect.width < 2 || rect.height < 2) { return }
 	var x = rect.x
 	var y = rect.y

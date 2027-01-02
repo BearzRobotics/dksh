@@ -165,7 +165,7 @@ fn uiMenu(items, settings = {}) {
 	}
 	if (len(items) == 0) { return null }
 	var title = ui.plain(str(settings.title orelse ""), false)
-	var at = math.min(settings.selected orelse 0, len(items) - 1)
+	var at = math.max(0, math.min(settings.selected orelse 0, len(items) - 1))
 	if (plainly()) { return menuText(items, title, at) }
 	var widest = std.text.width(title) + 2
 	for (item in items) {

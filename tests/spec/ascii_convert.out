@@ -31,6 +31,6 @@ text.fromAscii: `\q` is not a known escape at line 2, column 4 (byte 6); use {un
 text.fromAscii: `&foo;` is not a known entity at line 1, column 1 (byte 0); use {unknown: "keep"} to leave such text as it is
 text.fromAscii: `\u{110000}` is not a known escape at line 1, column 1 (byte 0); use {unknown: "keep"} to leave such text as it is
 text.fromAscii: `\uD83D` is not a known escape at line 1, column 1 (byte 0); use {unknown: "keep"} to leave such text as it is
-toAscii: the text must be a string, got int
-toAscii: unknown setting `nope`
+text.toAscii: the text must be a string, got int
+text.toAscii: unknown setting `nope`
 text.fromAscii: form is "escape", "html" or "both", not "bad"

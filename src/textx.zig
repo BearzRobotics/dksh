@@ -211,6 +211,7 @@ pub fn fit(ip: *Interp, args: []const Value, span: Span) Error!Value {
         while (it.next()) |e| {
             const key = e.key_ptr.*;
             if (std.mem.eql(u8, key, "align")) {
+                if (e.value_ptr.* == .null_) continue;
                 const a = try needStr(ip, e.value_ptr.*, span, "text.fit", "align");
                 how = std.meta.stringToEnum(Align, a) orelse return ip.raise(span, "text.fit: align is \"left\", \"right\" or \"center\", not \"{s}\"", .{a});
             } else if (std.mem.eql(u8, key, "ellipsis")) {
@@ -354,7 +355,19 @@ pub fn regexEscape(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const s = try needStr(ip, args[0], span, "text.regexEscape", "the text");
     var out: std.ArrayList(u8) = .empty;
     for (s) |c| {
-        if (std.mem.indexOfScalar(u8, "\\.+*?()|[]{}^$", c) != null) out.append(mem.gpa, '\\') catch @panic("out of memory");
+        // A space and # too: the x flag would otherwise skip them. A tab or a
+        // line break is written by name for the same reason.
+        const named: ?[]const u8 = switch (c) {
+            '\t' => "\\t",
+            '\n' => "\\n",
+            '\r' => "\\r",
+            else => null,
+        };
+        if (named) |n| {
+            out.appendSlice(mem.gpa, n) catch @panic("out of memory");
+            continue;
+        }
+        if (std.mem.indexOfScalar(u8, "\\.+*?()|[]{}^$ #", c) != null) out.append(mem.gpa, '\\') catch @panic("out of memory");
         out.append(mem.gpa, c) catch @panic("out of memory");
     }
     return .{ .str = out.items };
