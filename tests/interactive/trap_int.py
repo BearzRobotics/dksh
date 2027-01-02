@@ -40,7 +40,9 @@ check("and the prompt is back", out.rstrip().endswith("PS>"), out)
 s.clear(); s.send("echo still-here\r"); s.read(1.0)
 out = s.text().replace("\r", "")
 check("the trap does not run again later", "GOTTRAP" not in out and "\nstill-here\n" in out, out)
-out = ctrl_c_during(s, 'for (i in 0..50) { print("RUNNING-" + "MARK\\n"); sleep 0.1 }')
+# sleep(0.1), the built-in: a program such as `sleep 0.1` has the terminal while it runs, and a Ctrl-C
+# that lands as it finishes is lost (in bash too), which made this check fail now and then.
+out = ctrl_c_during(s, 'for (i in 0..50) { print("RUNNING-" + "MARK\\n"); sleep(0.1) }')
 check("in a loop it still runs, once", out.count("GOTTRAP-INT") == 1, out)
 s.close()
 

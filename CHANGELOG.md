@@ -19,6 +19,7 @@
 - Changed: `text.regexEscape` also escapes spaces, `#`, tabs and line breaks, which the `x` flag skipped.
 - Fixed: `time.format` ignored the `-` in `%-M`, `%-S`, `%-j` and other number codes.
 - Fixed: some errors of `text.` and `regex.` functions did not name the group.
+- Fixed: the tree-sitter grammar read a keyword used as a command argument (`sh --ex continue`, `echo for`) as the start of a statement.
 ## 0.16.0-alpha.12 (2027-01-01)
 
 - Fixed: the tree-sitter grammar did not parse a command whose program is a variable, such as `$me -x script.dksh`.

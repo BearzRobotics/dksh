@@ -221,12 +221,19 @@ module.exports = grammar({
     )),
     _command_rest: $ => seq(
       choice(
-        seq($.command_name, repeat(choice($.word, $.redirect))),
+        seq($.command_name, repeat(choice($._argument, $.redirect))),
         $.redirect,
       ),
-      repeat(choice($.word, $.redirect)),
+      repeat(choice($._argument, $.redirect)),
     ),
 
+    // Statements need no separator here, so `sh --ex continue` would end the command at `continue`:
+    // after a command, on its line, the words that start a statement are arguments.
+    _argument: $ => choice($.word, alias($._keyword_argument, $.word)),
+    _keyword_argument: $ => alias(choice(
+      'break', 'class', 'const', 'continue', 'defer', 'enum', 'fn', 'for', 'if', 'import', 'pub', 'return',
+      'struct', 'subshell', 'switch', 'try', 'var', 'while', 'yield',
+    ), $.bare_text),
     command_name: $ => choice($.identifier, $.bare_text, $.string, $._keyword_word, prec(-1, $.variable_expansion)),
     // `NAME=value` before a command (or alone): set for that command only
     assign_word: $ => choice(seq($.assign_name, prec.dynamic(2, $.word)), $.assign_name),
