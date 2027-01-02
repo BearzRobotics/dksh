@@ -307,16 +307,20 @@ time is up
 
 ## time.add
 - kind: function
-- usage: time.add(t, {years, months, days, hours, minutes, seconds})
+- usage: time.add(t, {years, months, days, hours, minutes, seconds}, zone = null)
 - summary: A datetime moved by calendar units.
 
 Gives the date some way after (or, with negative numbers, before) another.
 
     time.add(t, {months: 1, days: 2})
+    time.add(t, {days: 1}, "America/Chicago")
 
 ### Arguments
     t       the datetime to start from (or seconds since 1970)
     units   a map of how far to move, with any of years, months, days, hours, minutes, seconds; negative numbers go back; years and months must be whole
+    zone    optional name of a time zone, such as "America/Chicago" (default null: none)
+
+With no zone a day is 24 hours and the offset stays as it was. Give a zone when the clocks there may change in between (daylight saving): t is converted to that zone, years, months and days keep the time on the clock, and the offset is the one the zone has on the new date. Hours, minutes and seconds are time that passes.
 
 If the new month has no such day you get its last day. A plain date has no time of day, so it can only move by whole days, months and years.
 More: man dksh-language.
@@ -324,7 +328,7 @@ More: man dksh-language.
 A time of day cannot be added to. weeks is not a unit: write days: 7.
 
 ### Returns
-    a new datetime of the same kind as t (a date stays a date), with the same offset, even across a daylight saving change; t itself is not changed
+    a new datetime of the same kind as t (a date stays a date), with the same offset, even across a daylight saving change, unless you give a zone; t itself is not changed
 
 ### Example
 ```dksh
@@ -345,9 +349,20 @@ print("${reminder}\n")
 2026-12-13T08:30:00
 ```
 
+### Example: the same time tomorrow across a clock change
+```dksh
+var t = time.parse("2027-03-13T12:00:00-06:00")
+print("${time.add(t, {days: 1})}\n")
+print("${time.add(t, {days: 1}, "America/Chicago")}\n")
+```
+```output
+2027-03-14T12:00:00-06:00
+2027-03-14T12:00:00-05:00
+```
+
 ## time.truncate
 - kind: function
-- usage: time.truncate(t, unit)
+- usage: time.truncate(t, unit, zone = null)
 - summary: The start of the second, minute, hour, day, week, month or year.
 
 Rounds a datetime down, for instance to group log lines by day.
@@ -355,11 +370,14 @@ Rounds a datetime down, for instance to group log lines by day.
 ### Arguments
     t       the datetime (or seconds since 1970)
     unit    "second", "minute", "hour", "day", "week", "month" or "year"
+    zone    optional name of a time zone, such as "America/Chicago" (default null: none)
+
+With no zone the offset stays as it was, so on the day the clocks change (daylight saving) the "start of the day" can be an hour from midnight. Give a zone to get that zone's midnight: t is converted to it, and the offset is the one it has at that moment.
 
 A week starts on Monday. Every unit drops the fraction of a second. A date stays as it is for units of a day or smaller; a time of day has no day, week, month or year.
 
 ### Returns
-    a new datetime at the start of that unit, of the same kind as t and with the same offset (even across a daylight saving change)
+    a new datetime at the start of that unit, of the same kind as t and with the same offset (even across a daylight saving change), unless you give a zone
 
 ### Example
 ```dksh
@@ -377,6 +395,17 @@ print("${time.truncate(t, "week")}\n")
 ```
 ```output
 2026-12-14T00:00:00
+```
+
+### Example: midnight on the day the clocks change
+```dksh
+var t = time.parse("2027-03-14T12:00:00-05:00")
+print("${time.truncate(t, "day")}\n")
+print("${time.truncate(t, "day", "America/Chicago")}\n")
+```
+```output
+2027-03-14T00:00:00-05:00
+2027-03-14T00:00:00-06:00
 ```
 
 ## time.when

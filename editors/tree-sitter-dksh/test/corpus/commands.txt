@@ -292,3 +292,23 @@ echo continue for
           (bare_text))
         (word
           (bare_text))))))
+
+==================
+braces and lone marks are arguments
+==================
+echo {} . ]
+
+---
+
+(source_file
+  (command_list
+    (pipeline
+      (command
+        (command_name
+          (identifier))
+        (word
+          (bare_text))
+        (word
+          (bare_text))
+        (word
+          (bare_text))))))

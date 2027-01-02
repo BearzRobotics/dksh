@@ -3,6 +3,8 @@
 Written 2027-01-01. The owner agreed to it. Built: the source files, the
 generator for `help` and dksh-reference(7), the `Returns` sections and the
 `manpage` module. Not built: the guides' reference tables from these files.
+They are written by hand; `tests/guide_tables.py` fails when a call in one
+no longer agrees with `help`.
 
 ## The problem
 

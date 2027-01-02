@@ -229,7 +229,9 @@ module.exports = grammar({
 
     // Statements need no separator here, so `sh --ex continue` would end the command at `continue`:
     // after a command, on its line, the words that start a statement are arguments.
-    _argument: $ => choice($.word, alias($._keyword_argument, $.word)),
+    _argument: $ => choice($.word, alias($._keyword_argument, $.word), alias($._punctuation, $.word)),
+    // `ls .`, `echo [`: a mark that stands alone as an argument
+    _punctuation: $ => alias(choice('.', ',', '[', ']'), $.bare_text),
     _keyword_argument: $ => alias(choice(
       'break', 'class', 'const', 'continue', 'defer', 'enum', 'fn', 'for', 'if', 'import', 'pub', 'return',
       'struct', 'subshell', 'switch', 'try', 'var', 'while', 'yield',
@@ -252,6 +254,7 @@ module.exports = grammar({
       $.bare_text,
       alias($.glob, $.bare_text),
       alias($.dotted_text, $.bare_text),
+      alias($.brace_text, $.bare_text),
       $.string,
       $.variable_expansion,
       $.command_substitution,
@@ -265,6 +268,8 @@ module.exports = grammar({
     )),
     // a word with a dot after a name (file.txt): only as an argument, where `a.b` cannot be a member
     dotted_text: _ => token(/[A-Za-z0-9_]+\.[^\s"'$|&;<>(){}\[\]]*/),
+    // `{}` or `{a,b}c` as an argument: braces that a space or a newline would make a map or a block
+    brace_text: _ => token(/\{([^\s{}"'$;|&()]*,[^\s{}"'$;|&()]*)?\}[^\s"'$|&;<>(){}\[\]]*/),
     home: _ => token(seq('~', optional(/[A-Za-z_][\w-]*/))),
     line_splice: $ => choice(seq('@(', $.command_list, ')'), seq('@', $.identifier, repeat(seq('.', $.identifier)))),
 

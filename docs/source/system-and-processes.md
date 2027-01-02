@@ -368,6 +368,8 @@ A signal with no trap of its own that ends the script skips the "EXIT" function:
 
 Your function waits until the running program has finished. KILL and STOP cannot be trapped.
 
+At the prompt a program that is running has the terminal, so Ctrl-C goes to it; your script hears of it when the program ends because of it. A press that lands just as the program is finishing reaches nobody, and a loop of short programs carries on: press Ctrl-C again. Other shells do the same.
+
 More: man dksh-language.
 
 ### Example

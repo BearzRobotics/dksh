@@ -18,7 +18,8 @@ print(page.markdown)
 `toRoff` reads the Markdown that `docs/manpages/template.md` shows.
 `tools/mkroff.dksh` uses it for dksh's own pages.
 
-`fromRoff` reads the ordinary macros. roff is a programming language: a page
-that defines its own macros or uses conditionals is converted in part, and every
-line left out is in `unconverted` with its number. Check that list before you
+`fromRoff` reads the ordinary macros, and follows the strings, macros, number
+registers and simple conditions a page defines. roff is a programming language:
+a page that uses more of it is converted in part, and every line left out is in
+`unconverted` with its number. Check that list before you
 rely on the result.

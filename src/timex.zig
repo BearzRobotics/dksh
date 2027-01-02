@@ -64,6 +64,31 @@ fn inZone(ip: *Interp, v: Value, zone: []const u8, span: Span, who: []const u8) 
     return datetime.fromUnix(ts, m.nanosecond, zone) orelse outside(ip, span, who);
 }
 
+/// The zone argument of `time.add` and `time.truncate`; null when none was given.
+fn zoneArg(ip: *Interp, args: []const Value, span: Span, comptime who: []const u8) Error!?[]const u8 {
+    if (args.len < 3 or args[2] == .null_) return null;
+    return try needStr(ip, args[2], span, who, "the zone");
+}
+
+/// The moment a clock in `zone` shows `wall`. A time that comes twice (clocks set back) keeps the offset
+/// `preferred` when that is one of the two, else it is the first; a time that is skipped (clocks set forward)
+/// lands as far after the jump.
+fn atWall(wall: i64, nanosecond: u32, preferred: ?i64, zone: []const u8) ?DateTime {
+    const saved = time.useZone(zone);
+    defer time.restoreZone(saved);
+    const before: i64 = time.localCivil(wall - 86400, zone).offset;
+    const after: i64 = time.localCivil(wall + 86400, zone).offset;
+    var ts = wall - before;
+    for ([_]?i64{ preferred, before, after }) |candidate| {
+        const offset = candidate orelse continue;
+        if (time.localCivil(wall - offset, zone).offset == offset) {
+            ts = wall - offset;
+            break;
+        }
+    }
+    return datetime.fromUnix(ts, nanosecond, zone);
+}
+
 /// `time.at(seconds, zone = local)`
 pub fn at(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args.len < 2) return lib.timeAt(ip, args, span);
@@ -85,7 +110,8 @@ pub fn format(ip: *Interp, args: []const Value, span: Span) Error!Value {
 
 // ----------------------------------------------------------- add, truncate
 
-/// `time.add(t, {years, months, days, hours, minutes, seconds})`: calendar arithmetic. A month that is
+/// `time.add(t, {years, months, days, hours, minutes, seconds}, zone = none)`: calendar arithmetic; with a zone,
+/// years, months and days keep the time on that zone's clock. A month that is
 /// shorter than the day keeps the last day (Jan 31 plus a month is Feb 28 or 29). The offset stays.
 pub fn add(ip: *Interp, args: []const Value, span: Span) Error!Value {
     const who = "time.add";
@@ -93,6 +119,7 @@ pub fn add(ip: *Interp, args: []const Value, span: Span) Error!Value {
     if (args[1] != .map) return ip.raise(span, "time.add: the second argument is {{years, months, days, hours, minutes, seconds}}, got {s}", .{args[1].typeName()});
     var months: i64 = 0;
     var seconds: f64 = 0;
+    var days: f64 = 0;
     var it = args[1].map.m.iterator();
     while (it.next()) |e| {
         const key = e.key_ptr.*;
@@ -107,7 +134,7 @@ pub fn add(ip: *Interp, args: []const Value, span: Span) Error!Value {
             if (n != @floor(n)) return ip.raise(span, "time.add: {s} must be a whole number", .{key});
             months += @as(i64, @intFromFloat(n)) * (if (key[0] == 'y') @as(i64, 12) else 1);
         } else if (std.mem.eql(u8, key, "days")) {
-            seconds += n * 86400;
+            days += n;
         } else if (std.mem.eql(u8, key, "hours")) {
             seconds += n * 3600;
         } else if (std.mem.eql(u8, key, "minutes")) {
@@ -117,6 +144,12 @@ pub fn add(ip: *Interp, args: []const Value, span: Span) Error!Value {
         } else return ip.raise(span, "time.add: no unit \"{s}\"; there are years, months, days, hours, minutes and seconds", .{key});
     }
     if (d.kind == .clock) return ip.raise(span, "{s}: {s} has no date; add to a time of day with time.when first", .{ who, d.text() });
+    // A date has no offset, so a zone changes nothing for it.
+    const zone = if (d.kind == .date) null else try zoneArg(ip, args, span, "time.add");
+    if (zone) |z| d = try inZone(ip, args[0], z, span, who);
+    // Without a zone a day is 24 hours. With one, whole days are days of the calendar.
+    const calendar_days: i64 = if (zone != null) @intFromFloat(@trunc(days)) else 0;
+    seconds += (days - @as(f64, @floatFromInt(calendar_days))) * 86400;
     if (months != 0) {
         const total = @as(i64, d.year) * 12 + (@as(i64, d.month) - 1) + months;
         if (total < 0 or @divFloor(total, 12) > 9999) return outside(ip, span, who);
@@ -124,10 +157,15 @@ pub fn add(ip: *Interp, args: []const Value, span: Span) Error!Value {
         d.month = @intCast(@mod(total, 12) + 1);
         d.day = @min(d.day, daysIn(d.year, d.month));
     }
+    if (zone) |z| if (months != 0 or calendar_days != 0) {
+        d = atWall(d.wallSeconds() + calendar_days * 86400, d.nanosecond, @as(i64, d.offset) * 60, z) orelse return outside(ip, span, who);
+    };
     if (seconds != 0) d = datetime.move(d, seconds) catch |err| switch (err) {
         error.NotWholeDays => return ip.raise(span, "time.add: a date has no time of day; add whole days, or years and months", .{}),
         else => return outside(ip, span, who),
     };
+    // Hours and less are time that passes: the offset may have changed on the way.
+    if (zone) |z| d = try inZone(ip, .{ .datetime = datetime.create(d) }, z, span, who);
     return give(d);
 }
 
@@ -141,6 +179,8 @@ pub fn truncate(ip: *Interp, args: []const Value, span: Span) Error!Value {
         return ip.raise(span, "time.truncate: the units are second, minute, hour, day, week, month and year, not \"{s}\"", .{name});
     if (d.kind == .clock and @intFromEnum(unit) > @intFromEnum(Unit.hour)) return ip.raise(span, "time.truncate: a time of day has no {s}", .{name});
     if (d.kind == .date and @intFromEnum(unit) < @intFromEnum(Unit.day)) return give(d);
+    const zone = if (d.kind == .date or d.kind == .clock) null else try zoneArg(ip, args, span, "time.truncate");
+    if (zone) |z| d = try inZone(ip, args[0], z, span, "time.truncate");
     d.nanosecond = 0;
     if (@intFromEnum(unit) >= @intFromEnum(Unit.minute)) d.second = 0;
     if (@intFromEnum(unit) >= @intFromEnum(Unit.hour)) d.minute = 0;
@@ -154,6 +194,11 @@ pub fn truncate(ip: *Interp, args: []const Value, span: Span) Error!Value {
     }
     if (unit == .month or unit == .year) d.day = 1;
     if (unit == .year) d.month = 1;
+    // The offset that the zone has at the start of the unit. Within an hour that comes twice, keep ours.
+    if (zone) |z| {
+        const ours: ?i64 = if (@intFromEnum(unit) < @intFromEnum(Unit.day)) @as(i64, d.offset) * 60 else null;
+        d = atWall(d.wallSeconds(), d.nanosecond, ours, z) orelse return outside(ip, span, "time.truncate");
+    }
     return give(d);
 }
 

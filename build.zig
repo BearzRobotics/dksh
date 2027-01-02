@@ -309,6 +309,9 @@ pub fn build(b: *std.Build) void {
     const manpage_tests = b.addSystemCommand(&.{"tests/manpages.py"});
     manpage_tests.addArtifactArg(exe);
     manpage_tests.has_side_effects = true; // reads files the build does not track
+    const guide_table_tests = b.addSystemCommand(&.{"tests/guide_tables.py"});
+    guide_table_tests.addArtifactArg(exe);
+    guide_table_tests.has_side_effects = true;
     // `zig build manpages` writes the generated manual pages from their sources: dksh-language(7) and
     // dksh-scripting(7) from the guides (tools/mkmanuals.py), then every roff page from the Markdown ones
     // (tools/mkroff.dksh, run with the dksh just built). `release-check` and CI only check; run this after
@@ -396,6 +399,7 @@ pub fn build(b: *std.Build) void {
     spec_step.dependOn(&stage_stream.step);
     spec_step.dependOn(&signals_script.step);
     spec_step.dependOn(&manpage_tests.step);
+    spec_step.dependOn(&guide_table_tests.step);
     // Before a release, and on every push: the generated manual pages are current, and the examples in the
     // documents and in `help` print what they say. It checks and never writes, so that a package holds
     // what was committed.

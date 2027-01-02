@@ -228,17 +228,153 @@ pub fn toRoff(markdown, settings = {}) {
 
 # Special characters roff writes as \(xx.
 const CHARS = {"bu": "•", "dq": "\"", "aq": "'", "co": "©", "em": "—", "en": "–", "lq": "“", "rq": "”", "oq": "‘", "cq": "’",
-	"rs": "\\", "ha": "^", "ti": "~", "mu": "×", "->": "→", "<-": "←", "<=": "≤", ">=": "≥", "+-": "±", "de": "°", "rg": "®", "tm": "™"}
+	"rs": "\\", "ga": "`", "bv": "|", "aa": "´", "Tm": "™", "ha": "^", "ti": "~", "mu": "×", "->": "→", "<-": "←", "<=": "≤", ">=": "≥", "+-": "±", "de": "°", "rg": "®", "tm": "™"}
 
 fn report(st, what) {
 	if (len(st.unconverted) > 0 && st.unconverted[len(st.unconverted) - 1].line == st.line) { return }
 	list.push(st.unconverted, {line: st.line, text: what})
 }
 
+# Strings every man page may use without defining them.
+const STRINGS = {"lq": "“", "rq": "”", "R": "®", "Tm": "™", "Ge": "≥", "Le": "≤"}
+
+# ---- definitions and conditions, carried out before the page is read
+
+# Whether a condition of .if or .ie holds for a page read as text by groff; null when it cannot be told.
+fn holds(st, cond) {
+	var not = std.text.startsWith(cond, "!")
+	var c = not ? cond[1..] : cond
+	var truth = null
+	# a number register, alone or compared with a number; one never set is 0
+	var register = regex('^\\n(?:\((..)|\[([^\]]+)\]|(.))(?:=(\d+))?$').match(c)
+	if (register != null && (register[1] orelse register[2] orelse register[3]) != ".g") {
+		var key = register[1] orelse register[2] orelse register[3]
+		var value = key in st.numbers ? st.numbers[key] : 0
+		truth = register[4] == null ? value > 0 : value == int(register[4])
+	} else if (c == "n" || c == "\\n(.g" || c == "\\n[.g]") {
+		truth = true
+	} else if (c == "t" || c == "v") {
+		truth = false
+	}
+	if (truth == null) { return null }
+	return not ? !truth : truth
+}
+
+# How many more blocks a line opens (`\{`) than it closes (`\}`).
+fn opens(line) {
+	return len(regex('\\\{').matchAll(line)) - len(regex('\\\}').matchAll(line))
+}
+
+# Macros that a page may define and that are read here as what they are for.
+const KNOWN_OWN = ["FN", "QN", "Q"]
+
+# The page's lines with .de macros expanded, .ig blocks dropped and .if, .ie and .el decided:
+# a list of {line, text}, `line` being the number in the page as given.
+fn prepared(st, lines) {
+	var out = []
+	var defined = {}
+	var other = true
+	var queue = []
+	for (n in 0..len(lines)) { list.push(queue, {line: n + 1, text: lines[n], depth: 0}) }
+	var i = 0
+	while (i < len(queue)) {
+		var entry = queue[i]
+		var source = entry.text
+		i += 1
+		st.line = entry.line
+		var req = regex('^[.\x27]\s*([A-Za-z][A-Za-z0-9]{0,2})\b\s*(.*)$').match(source)
+		if (req == null) {
+			# a line that only closes a block
+			if (!regex('^[.\x27]\s*\\\}').test(source)) { list.push(out, entry) }
+			continue
+		}
+		var name = req[1]
+		var rest = regex('\s*\\".*$').replace(req[2], "")
+		if (name == "de" || name == "ig") {
+			var parts = words(rest)
+			var end = name == "de" ? (len(parts) > 1 ? "." + parts[1] : "..") : (len(parts) > 0 ? "." + parts[0] : "..")
+			var body = []
+			while (i < len(queue) && std.text.trim(queue[i].text) != end) {
+				list.push(body, queue[i].text)
+				i += 1
+			}
+			i += 1
+			if (name == "de" && len(parts) > 0) { defined[parts[0]] = body }
+		} else if (name == "nr") {
+			var m = regex('^(\S+)\s+(\d+)$').match(rest)
+			if (m != null) { st.numbers[m[1]] = int(m[2]) }
+		} else if (name == "as") {
+			var m = regex('^(\S+)\s*"?(.*)$').match(rest)
+			if (m != null) { st.strings[m[1]] = (m[1] in st.strings ? st.strings[m[1]] : "") + m[2] }
+		} else if (name == "ds") {
+			var m = regex('^(\S+)\s*"?(.*)$').match(rest)
+			if (m != null) { st.strings[m[1]] = m[2] }
+		} else if (name == "if" || name == "ie" || name == "el") {
+			var cond = ""
+			var body = rest
+			if (name != "el") {
+				var m = regex('^(\S+)\s*(.*)$').match(rest)
+				if (m != null) {
+					cond = m[1]
+					body = m[2]
+				}
+			}
+			var truth = name == "el" ? other : holds(st, cond)
+			if (truth == null) {
+				report(st, source)
+				truth = false
+			}
+			if (name == "ie") { other = !truth }
+			var depth = opens(source)
+			body = regex('^\\\{\s*').replace(body, "")
+			if (truth) {
+				# what follows on the line is a request or text of its own
+				body = regex('\\\}\s*$').replace(body, "")
+				if (std.text.trim(body) != "") {
+					i -= 1
+					queue[i] = {line: entry.line, text: body, depth: entry.depth}
+				}
+			} else {
+				while (depth > 0 && i < len(queue)) {
+					depth += opens(queue[i].text)
+					i += 1
+				}
+			}
+		} else if (name in defined && !(name in KNOWN_OWN) && entry.depth < 8) {
+			var given = words(rest)
+			var expanded = []
+			for (line in defined[name]) {
+				var t = regex('\\\\?\\\$([1-9*@])').replace(line, fn(m) {
+					if (m[1] == "*" || m[1] == "@") { return std.text.join(given, " ") }
+					var k = int(m[1]) - 1
+					return k < len(given) ? given[k] : ""
+				})
+				list.push(expanded, {line: entry.line, text: std.text.replace(t, "\\\\", "\\"), depth: entry.depth + 1})
+			}
+			queue = queue[..i] + expanded + queue[i..]
+		} else {
+			list.push(out, entry)
+		}
+	}
+	return out
+}
+
 # One line of roff text as Markdown. `fonts` false drops bold and italic (inside code).
 fn unroff(st, s, fonts = true) {
 	var t = std.text.replace(s, "\\\\", "\x01")
 	t = std.text.replace(t, "\\e", "\x01")
+	# \*x, \*(xx and \*[name]: a string the page (or man itself) defined
+	var depth = 0
+	while (depth < 4 && std.text.contains(t, "\\*")) {
+		t = regex('\\\*(?:\((..)|\[([^\]]+)\]|(.))').replace(t, fn(m) {
+			var key = m[1] orelse m[2] orelse m[3]
+			if (key in st.strings) { return st.strings[key] }
+			if (key in STRINGS) { return STRINGS[key] }
+			report(st, s)
+			return m[0]
+		})
+		depth += 1
+	}
 	t = regex('\s*\\".*$').replace(t, "")
 	t = regex('\\\((..)|\\\[([^\]]+)\]').replace(t, fn(m) {
 		var key = m[1] orelse m[2]
@@ -246,7 +382,12 @@ fn unroff(st, s, fonts = true) {
 		report(st, s)
 		return m[0]
 	})
-	t = regex('\\[&|^%:),/]').replace(t, "")
+	t = regex('\\[&|^%:),/c{}]').replace(t, "")
+	# colors, and moves up, down and sideways: nothing to see in text
+	t = regex('\\m(?:\[[^\]]*\]|\(..|.)|\\[ud]|\\[vh]\x27[^\x27]*\x27').replace(t, "")
+	t = std.text.replace(std.text.replace(t, "\\`", "`"), "\\\x27", "\x27")
+	# a backslash left at the end stood before a space that was trimmed
+	t = regex('\\$').replace(t, " ")
 	t = std.text.replace(std.text.replace(std.text.replace(t, "\\-", "-"), "\\ ", " "), "\\~", " ")
 	t = std.text.replace(std.text.replace(t, "\\0", " "), "\\.", ".")
 	if (fonts) {
@@ -424,15 +565,18 @@ fn mdoc(st, tokens) {
 
 # A man(7) or mdoc(7) page as our Markdown: {markdown, unconverted: [{line, text}]}.
 pub fn fromRoff(roff) {
-	var st = {blocks: [], para: [], code: [], unconverted: [], term: null, item: "", wantTerm: false, line: 0, name: "", url: ""}
+	var st = {blocks: [], para: [], code: [], unconverted: [], term: null, item: "", wantTerm: false, line: 0, name: "", url: "", strings: {}, numbers: {}, ref: []}
 	var lines = std.text.split(regex('(^|[^\\])\\\n').replace(roff, '$1'), "\n")
+	var source = prepared(st, lines)
+	lines = []
+	for (e in source) { list.push(lines, e.text) }
 	var pre = false
 	var lists = []
 	var i = 0
 	while (i < len(lines)) {
 		var line = lines[i]
 		i += 1
-		st.line = i
+		st.line = source[i - 1].line
 		var req = regex('^[.\x27]\s*(\\"|[A-Za-z][A-Za-z0-9]{0,2})?\s*(.*)$').match(line)
 		if (req == null) {
 			if (pre) {
@@ -448,12 +592,27 @@ pub fn fromRoff(roff) {
 		var rest = req[2]
 		if (name == "\\\"" || (name == "" && (rest == "" || std.text.startsWith(rest, "\\\"")))) { continue }
 		var given = words(rest)
+		if (name in ["Q", "QN"] && len(given) > 0) {
+			# quoted text, then what follows it
+			var quoted = "“" + unroff(st, given[0], false) + "”" + (len(given) > 1 ? unroff(st, given[1]) : "")
+			if (pre) { list.push(st.code, quoted) } else { add(st, quoted) }
+			continue
+		}
+		if (name == "FN" && len(given) > 0) {
+			add(st, wrap("*", unroff(st, given[0], false)) + (len(given) > 1 ? unroff(st, given[1]) : ""))
+			continue
+		}
+		# mdoc: one part of a reference, .%A author, .%T title and so on
+		if (name == "" && std.text.startsWith(rest, "%")) {
+			list.push(st.ref, unroff(st, std.text.join(given[1..], " ")))
+			continue
+		}
 		if (pre && name != "fi" && name != "EE" && name != "Ed") {
 			if (name in ["B", "I", "BR", "BI", "IR", "RB", "RI", "IB", "SM", "SB"]) {
 				list.push(st.code, unroff(st, std.text.join(given, name in ["B", "I", "SM", "SB"] ? " " : ""), false))
 			} else if (name in ["sp", "br", "Pp"]) {
 				list.push(st.code, "")
-			} else if (!(name in ["ft", "PP", "RS", "RE", "in", "ta", "ne"])) {
+			} else if (!(name in ["ft", "PP", "RS", "RE", "in", "ta", "ne", "nf", "ti", "ad", "na", "hy", "nh", "ul"])) {
 				report(st, line)
 			}
 			continue
@@ -462,7 +621,7 @@ pub fn fromRoff(roff) {
 			heading(st, "#", unroff(st, std.text.join(given, " ")))
 		} else if (name == "SS" || name == "Ss") {
 			heading(st, "##", unroff(st, std.text.join(given, " ")))
-		} else if (name in ["PP", "P", "LP", "Pp", "sp", "RS", "RE"]) {
+		} else if (name in ["PP", "P", "LP", "HP", "Pp", "sp", "RS", "RE"]) {
 			flush(st)
 		} else if (name in ["nf", "EX", "Bd"]) {
 			flush(st)
@@ -548,11 +707,19 @@ pub fn fromRoff(roff) {
 			add(st, system[name] + std.text.join(given, " "))
 		} else if (name in CALLABLE) {
 			add(st, mdoc(st, [name] + given))
-		} else if (name == "de" || name == "ig") {
-			report(st, line)
-			while (i < len(lines) && lines[i] != "..") { i += 1 }
-			i += 1
-		} else if (!(name in ["", "ad", "na", "hy", "nh", "br", "PD", "DT", "ne", "in", "ta", "ft", "Dd", "Os", "IX", "AT", "UC", "fam", "nr", "ds", "Sm", "Xo", "Xc", "Ek", "Bk"])) {
+		} else if (name == "Sx") {
+			add(st, std.text.join(given, " "))
+		} else if (name == "Pf" && len(given) > 1) {
+			# a prefix stuck to the word after it, which may be a macro
+			var after = given[1..]
+			add(st, unroff(st, given[0]) + (after[0] in CALLABLE || after[0] == "Ox" ? mdoc(st, after[0] == "Ox" ? ["No", "OpenBSD"] + after[1..] : after) : std.text.join(after, " ")))
+		} else if (name == "Rs") {
+			flush(st)
+		} else if (name == "Re") {
+			if (len(st.ref) > 0) { add(st, std.text.join(st.ref, ", ") + ".") }
+			st.ref = []
+			flush(st)
+		} else if (!(name in ["", "ad", "na", "hy", "nh", "br", "PD", "DT", "ne", "in", "ta", "ft", "Dd", "Os", "IX", "AT", "UC", "fam", "nr", "ti", "ul", "ll", "Sm", "Xo", "Xc", "Ek", "Bk"])) {
 			report(st, line)
 		}
 	}

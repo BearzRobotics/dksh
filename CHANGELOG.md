@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `help trap` says that a Ctrl-C landing as a program finishes can be lost.
+- `manpage.fromRoff` follows the definitions and conditions a page makes (`.ds`, `.de`, `.nr`, `.if`, `.ie`), so far fewer lines of pages such as `ssh`, `git` and `bash` are left out.
+- Fixed: the tree-sitter grammar misread `.`, `,`, `[`, `]` and braces as arguments (`ls .`, `echo {a,b}c`).
+- A test compares the function tables of the guides with `help`.
+- `time.add` and `time.truncate` take an optional time zone, so that the result has the offset the zone has at that date (daylight saving).
 - Fixed: `ui.box`, `ui.label` and the other drawing functions wrote escape codes when input was piped and output was a terminal.
 - Fixed: `ui.menu` with a negative `selected` showed `Choose [0]` and returned -1; it starts at the first choice.
 - Fixed: `term.readPassword` kept the carriage return of a Windows line ending.

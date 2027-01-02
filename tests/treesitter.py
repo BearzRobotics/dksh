@@ -36,8 +36,8 @@ INVALID = {"err_bad_escape.dksh", "err_slice_assign.dksh", "err_syntax_unclosed.
            "err_escape_hex_digits.dksh", "err_escape_hex_short.dksh",
           "err_backtick.dksh", "err_for_pair.dksh"}
 
-# valid dksh the grammar does not take: a bare word with braces and a comma (`echo {a,b}c`)
-OUTSIDE_GRAMMAR = {"warn_braces.dksh"}
+# valid dksh the grammar does not take
+OUTSIDE_GRAMMAR = set()
 
 
 def check(name, ok, detail=None):

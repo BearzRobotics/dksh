@@ -1,0 +1,25 @@
+# time.add and time.truncate with a time zone: the offset follows the date.
+var z = "America/Chicago"
+var spring = time.parse("2027-03-13T12:00:00-06:00")
+print("${time.add(spring, {days: 1})}\n")
+print("${time.add(spring, {days: 1}, z)}\n")
+print("${time.add(spring, {hours: 24}, z)}\n")
+print("${time.add(spring, {months: 1}, z)}\n")
+print("${time.add(spring, {days: 1.5}, z)}\n")
+print("${time.add(spring, {days: -1}, null)}\n")
+
+# 02:30 is skipped on the 14th; 01:30 comes twice on November 7
+print("${time.add(time.parse("2027-03-13T02:30:00-06:00"), {days: 1}, z)}\n")
+print("${time.add(time.parse("2027-11-06T01:30:00-05:00"), {days: 1}, z)}\n")
+var second = time.parse("2027-11-07T01:30:45-06:00")
+print("${time.truncate(second, "hour", z)} ${time.truncate(second, "day", z)}\n")
+
+var t = time.parse("2027-03-14T12:00:00-05:00")
+for (unit in ["day", "week", "month", "year"]) { print("${unit} ${time.truncate(t, unit, z)}\n") }
+print("${time.truncate(t, "day", "UTC")}\n")
+
+# a date has no offset
+print("${time.add(time.parse("2027-03-13"), {days: 1}, z)} ${time.truncate(time.parse("2027-03-13"), "month", z)}\n")
+
+try { time.truncate(t, "day", "Nowhere/City") } catch (e) { print("${e.message}\n") }
+try { time.add(t, {days: 1}, 5) } catch (e) { print("${e.message}\n") }
