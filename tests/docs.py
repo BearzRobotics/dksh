@@ -72,6 +72,9 @@ def sandbox():
     base = ["bwrap", "--ro-bind", "/", "/", "--tmpfs", "/tmp", "--tmpfs", "/home",
             "--tmpfs", "/mnt", "--tmpfs", "/var/tmp", "--dev", "/dev", "--proc", "/proc",
             "--unshare-all", "--die-with-parent", "--clearenv"]
+    # The examples run with what was just built, as on a machine with no dksh installed (as CI is).
+    if os.path.isdir("/usr/share/dksh"):
+        base += ["--tmpfs", "/usr/share/dksh"]
     for name, value in [("PATH", "/usr/bin:/bin"), ("HOME", "/home/u"), ("USER", "u"),
                         ("LANG", "C.UTF-8"), ("NO_COLOR", "1")]:
         base += ["--setenv", name, value]
@@ -103,6 +106,9 @@ def guide():
             # The binary and the files are bound again: /tmp and /home are hidden.
             helper = os.path.join(ROOT, "zig-out/usr/bin/dksh-ffi")
             more = ["--ro-bind", helper, "/tmp/bin/dksh-ffi"] if os.path.exists(helper) else []
+            # the shipped modules of this build, where `import` looks first
+            more += ["--ro-bind", os.path.join(ROOT, "zig-out/usr/share/dksh/lib"), "/tmp/data/dksh/lib",
+                     "--setenv", "XDG_DATA_HOME", "/tmp/data"]
             command = box + more + ["--ro-bind", DKSH, "/tmp/bin/dksh",
                              "--ro-bind", source.name, "/tmp/w/ex.dksh",
                              "--ro-bind", lib.name, "/tmp/w/lib/disks.dksh",
