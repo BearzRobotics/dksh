@@ -4501,8 +4501,8 @@ A `datetime` is one of the four kinds TOML has: with an offset
 | `time.parse(text, format)` | any of the four forms above; with a `format`, as strptime reads it (`%Y %y %m %d %e %j %H %I %M %S %f %p %b %B %a %A %z %s %T %F %R %D`) |
 | `time.format(format = "%Y-%m-%d %H:%M:%S", when = now, zone)` | text via `strftime` conversions; `when` is a datetime or seconds, shown in `zone` when given |
 | `time.monotonic()` | seconds from a clock that never goes back; use the difference of two readings |
-| `time.add(t, {years, months, days, hours, minutes, seconds})` | calendar arithmetic: Jan 31 plus a month is the last day of February |
-| `time.truncate(t, unit)` | the start of the `second`, `minute`, `hour`, `day`, `week` (Monday), `month` or `year` |
+| `time.add(t, {years, months, days, hours, minutes, seconds}, zone = null)` | calendar arithmetic: Jan 31 plus a month is the last day of February |
+| `time.truncate(t, unit, zone = null)` | the start of the `second`, `minute`, `hour`, `day`, `week` (Monday), `month` or `year` |
 | `time.measure(fn)` | run `fn()` and return the seconds it took, a float |
 | `time.duration(text)` | seconds, as a float, for `"1h30m"`, `"90s"`, `"2d"`, `"1.5h"`, `"250ms"`, `"1d2h"`; units `ns us ms s m h d w`; text that is not a duration is an error |
 | `time.formatDuration(seconds)` | seconds as `1h 30m 5s` (`250ms` under a second): the other way from `time.duration` |
@@ -4518,10 +4518,13 @@ A few rules:
   `%A`) are read but not checked. `%I` needs `%p`.
 - `time.add`: `years` and `months` must be whole numbers. The other units are
   added to the time as it is written, and the offset stays: across a daylight-saving
-  change the offset shown is the old one (the instant is right; for the zone's own
-  offset use `time.at(t.unix + 3600)`). A time of day
+  change the offset shown is the old one (the instant is right). A time of day
   without a date cannot be moved. A unit that does not exist, such as `weeks`,
   is an error.
+- `time.add` and `time.truncate` take a time zone, such as `"America/Chicago"`,
+  as a third argument. The offset is then the one the zone has on the new date,
+  years, months and days keep the time on the clock, and `time.truncate(t, "day",
+  zone)` is that zone's midnight.
 - `time.format` shows a date without a time of day as 00:00.
 
 Fields: `year month day hour minute second nanosecond offset` (minutes),

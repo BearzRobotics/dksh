@@ -245,12 +245,18 @@ fn holds(st, cond) {
 	var not = std.text.startsWith(cond, "!")
 	var c = not ? cond[1..] : cond
 	var truth = null
-	# a number register, alone or compared with a number; one never set is 0
-	var register = regex('^\\n(?:\((..)|\[([^\]]+)\]|(.))(?:=(\d+))?$').match(c)
-	if (register != null && (register[1] orelse register[2] orelse register[3]) != ".g") {
-		var key = register[1] orelse register[2] orelse register[3]
-		var value = key in st.numbers ? st.numbers[key] : 0
-		truth = register[4] == null ? value > 0 : value == int(register[4])
+	# a number register, alone or compared with a number; one the page never set is 0
+	var register = regex('^\\n(?:\((..)|\[([^\]]+)\]|(.))(?:([<>]?=?)(-?\d+))?$').match(c)
+	var numbers = regex('^(-?\d+)([<>]=?|==?)(-?\d+)$').match(c)
+	var key = register == null ? null : register[1] orelse register[2] orelse register[3]
+	if (key != null && key != ".g") {
+		# a register whose name starts with a dot is roff's own, and not known here
+		if (!std.text.startsWith(key, ".")) {
+			var value = key in st.numbers ? st.numbers[key] : 0
+			if (value != null) { truth = register[4] == null || register[4] == "" ? value > 0 : compare(value, register[4], int(register[5])) }
+		}
+	} else if (numbers != null) {
+		truth = compare(int(numbers[1]), numbers[2], int(numbers[3]))
 	} else if (c == "n" || c == "\\n(.g" || c == "\\n[.g]") {
 		truth = true
 	} else if (c == "t" || c == "v") {
@@ -260,9 +266,49 @@ fn holds(st, cond) {
 	return not ? !truth : truth
 }
 
+fn compare(a, how, b) {
+	if (how == "<") { return a < b }
+	if (how == ">") { return a > b }
+	if (how == "<=") { return a <= b }
+	if (how == ">=") { return a >= b }
+	return a == b
+}
+
 # How many more blocks a line opens (`\{`) than it closes (`\}`).
 fn opens(line) {
+	if (!std.text.contains(line, "\\")) { return 0 }
 	return len(regex('\\\{').matchAll(line)) - len(regex('\\\}').matchAll(line))
+}
+
+# The page's lines, a line ending in `\` joined to the next; each keeps the number of its first line.
+fn joined(lines) {
+	var out = []
+	var n = 0
+	while (n < len(lines)) {
+		var number = n + 1
+		var whole = lines[n]
+		n += 1
+		while (n < len(lines) && std.text.endsWith(whole, "\\") && !std.text.endsWith(whole, "\\\\")) {
+			whole = whole[..(len(whole) - 1)] + lines[n]
+			n += 1
+		}
+		list.push(out, {line: number, text: whole, depth: 0})
+	}
+	return out
+}
+
+# The next line to read: one an expansion or a condition put back, else the page's next.
+fn take(pending) {
+	if (len(pending.back) > 0) { return list.pop(pending.back) }
+	if (pending.at >= len(pending.lines)) { return null }
+	pending.at += 1
+	return pending.lines[pending.at - 1]
+}
+
+# Whether a line ends the body of .de or .ig: `..`, or the named macro; roff allows spaces after the dot.
+fn endsBody(line, end) {
+	var m = regex('^[.\x27]\s*(\S+)').match(line)
+	return m != null && m[1] == end
 }
 
 # Macros that a page may define and that are read here as what they are for.
@@ -273,15 +319,18 @@ const KNOWN_OWN = ["FN", "QN", "Q"]
 fn prepared(st, lines) {
 	var out = []
 	var defined = {}
-	var other = true
-	var queue = []
-	for (n in 0..len(lines)) { list.push(queue, {line: n + 1, text: lines[n], depth: 0}) }
-	var i = 0
-	while (i < len(queue)) {
-		var entry = queue[i]
+	# for each .ie still waiting for its .el, whether that .el is to be read
+	var others = []
+	var pending = {lines: joined(lines), at: 0, back: []}
+	while (true) {
+		var entry = take(pending)
+		if (entry == null) { break }
 		var source = entry.text
-		i += 1
 		st.line = entry.line
+		if (!std.text.startsWith(source, ".") && !std.text.startsWith(source, "'")) {
+			list.push(out, entry)
+			continue
+		}
 		var req = regex('^[.\x27]\s*([A-Za-z][A-Za-z0-9]{0,2})\b\s*(.*)$').match(source)
 		if (req == null) {
 			# a line that only closes a block
@@ -292,17 +341,43 @@ fn prepared(st, lines) {
 		var rest = regex('\s*\\".*$').replace(req[2], "")
 		if (name == "de" || name == "ig") {
 			var parts = words(rest)
-			var end = name == "de" ? (len(parts) > 1 ? "." + parts[1] : "..") : (len(parts) > 0 ? "." + parts[0] : "..")
+			var at = name == "de" ? 1 : 0
+			var end = len(parts) > at ? parts[at] : "."
 			var body = []
-			while (i < len(queue) && std.text.trim(queue[i].text) != end) {
-				list.push(body, queue[i].text)
-				i += 1
+			var closed = false
+			var read = []
+			while (true) {
+				var line = take(pending)
+				if (line == null) { break }
+				if (endsBody(line.text, end)) {
+					closed = true
+					break
+				}
+				list.push(read, line)
+				list.push(body, line.text)
 			}
-			i += 1
-			if (name == "de" && len(parts) > 0) { defined[parts[0]] = body }
+			if (!closed) {
+				# no end: read what follows as it stands, and say so
+				report(st, source)
+				while (len(read) > 0) { list.push(pending.back, list.pop(read)) }
+			} else if (name == "de" && len(parts) > 0) {
+				defined[parts[0]] = body
+			}
 		} else if (name == "nr") {
-			var m = regex('^(\S+)\s+(\d+)$').match(rest)
-			if (m != null) { st.numbers[m[1]] = int(m[2]) }
+			var m = regex('^(\S+)\s+([-+]?)(\d+)(?:\s+\d+)?$').match(rest)
+			if (m != null) {
+				var old = m[1] in st.numbers ? st.numbers[m[1]] : 0
+				var n = int(m[3])
+				if (m[2] == "") {
+					st.numbers[m[1]] = n
+				} else {
+					st.numbers[m[1]] = old == null ? null : (m[2] == "+" ? old + n : old - n)
+				}
+			} else {
+				# a value worked out in a way not followed here: the register is no longer known
+				var parts = words(rest)
+				if (len(parts) > 0) { st.numbers[parts[0]] = null }
+			}
 		} else if (name == "as") {
 			var m = regex('^(\S+)\s*"?(.*)$').match(rest)
 			if (m != null) { st.strings[m[1]] = (m[1] in st.strings ? st.strings[m[1]] : "") + m[2] }
@@ -310,48 +385,50 @@ fn prepared(st, lines) {
 			var m = regex('^(\S+)\s*"?(.*)$').match(rest)
 			if (m != null) { st.strings[m[1]] = m[2] }
 		} else if (name == "if" || name == "ie" || name == "el") {
-			var cond = ""
 			var body = rest
-			if (name != "el") {
-				var m = regex('^(\S+)\s*(.*)$').match(rest)
+			var truth = null
+			if (name == "el") {
+				truth = len(others) > 0 ? list.pop(others) : null
+			} else {
+				var m = regex('^(.*?)(\s+|\\\{)(.*)$').match(rest)
 				if (m != null) {
-					cond = m[1]
-					body = m[2]
+					# the brace that ended the condition belongs to the body
+					body = (std.text.trim(m[2]) == "" ? "" : m[2]) + m[3]
+					truth = holds(st, m[1])
 				}
 			}
-			var truth = name == "el" ? other : holds(st, cond)
+			# what cannot be decided is kept, both ways of it, and reported: nothing is lost in silence
+			if (name == "ie") { list.push(others, truth == null ? true : !truth) }
 			if (truth == null) {
 				report(st, source)
-				truth = false
+				truth = true
 			}
-			if (name == "ie") { other = !truth }
 			var depth = opens(source)
-			body = regex('^\\\{\s*').replace(body, "")
+			body = regex('^\s*\\\{\s*').replace(body, "")
 			if (truth) {
 				# what follows on the line is a request or text of its own
 				body = regex('\\\}\s*$').replace(body, "")
-				if (std.text.trim(body) != "") {
-					i -= 1
-					queue[i] = {line: entry.line, text: body, depth: entry.depth}
-				}
+				if (std.text.trim(body) != "") { list.push(pending.back, {line: entry.line, text: body, depth: entry.depth}) }
 			} else {
-				while (depth > 0 && i < len(queue)) {
-					depth += opens(queue[i].text)
-					i += 1
+				while (depth > 0) {
+					var line = take(pending)
+					if (line == null) { break }
+					depth += opens(line.text)
 				}
 			}
 		} else if (name in defined && !(name in KNOWN_OWN) && entry.depth < 8) {
 			var given = words(rest)
 			var expanded = []
 			for (line in defined[name]) {
-				var t = regex('\\\\?\\\$([1-9*@])').replace(line, fn(m) {
+				var t = regex('\\\\?\\n(?:\(\.\$|\[\.\$\])').replace(line, fn(m) { return str(len(given)) })
+				t = regex('\\\\?\\\$([1-9*@])').replace(t, fn(m) {
 					if (m[1] == "*" || m[1] == "@") { return std.text.join(given, " ") }
 					var k = int(m[1]) - 1
 					return k < len(given) ? given[k] : ""
 				})
 				list.push(expanded, {line: entry.line, text: std.text.replace(t, "\\\\", "\\"), depth: entry.depth + 1})
 			}
-			queue = queue[..i] + expanded + queue[i..]
+			while (len(expanded) > 0) { list.push(pending.back, list.pop(expanded)) }
 		} else {
 			list.push(out, entry)
 		}
@@ -361,6 +438,7 @@ fn prepared(st, lines) {
 
 # One line of roff text as Markdown. `fonts` false drops bold and italic (inside code).
 fn unroff(st, s, fonts = true) {
+	if (!std.text.contains(s, "\\")) { return s }
 	var t = std.text.replace(s, "\\\\", "\x01")
 	t = std.text.replace(t, "\\e", "\x01")
 	# \*x, \*(xx and \*[name]: a string the page (or man itself) defined
@@ -566,7 +644,7 @@ fn mdoc(st, tokens) {
 # A man(7) or mdoc(7) page as our Markdown: {markdown, unconverted: [{line, text}]}.
 pub fn fromRoff(roff) {
 	var st = {blocks: [], para: [], code: [], unconverted: [], term: null, item: "", wantTerm: false, line: 0, name: "", url: "", strings: {}, numbers: {}, ref: []}
-	var lines = std.text.split(regex('(^|[^\\])\\\n').replace(roff, '$1'), "\n")
+	var lines = std.text.split(roff, "\n")
 	var source = prepared(st, lines)
 	lines = []
 	for (e in source) { list.push(lines, e.text) }
@@ -725,6 +803,7 @@ pub fn fromRoff(roff) {
 	}
 	flush(st)
 	if (len(st.code) > 0) { fence(st) }
+	st.unconverted = st.unconverted |> sortBy(.line)
 	return {markdown: std.text.join(st.blocks, "\n\n") + "\n", unconverted: st.unconverted}
 }
 

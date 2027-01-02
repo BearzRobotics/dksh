@@ -210,8 +210,9 @@ pub fn fit(ip: *Interp, args: []const Value, span: Span) Error!Value {
         var it = args[2].map.m.iterator();
         while (it.next()) |e| {
             const key = e.key_ptr.*;
+            // A setting given as null is left at its default.
+            if (e.value_ptr.* == .null_ and (std.mem.eql(u8, key, "align") or std.mem.eql(u8, key, "ellipsis") or std.mem.eql(u8, key, "fill"))) continue;
             if (std.mem.eql(u8, key, "align")) {
-                if (e.value_ptr.* == .null_) continue;
                 const a = try needStr(ip, e.value_ptr.*, span, "text.fit", "align");
                 how = std.meta.stringToEnum(Align, a) orelse return ip.raise(span, "text.fit: align is \"left\", \"right\" or \"center\", not \"{s}\"", .{a});
             } else if (std.mem.eql(u8, key, "ellipsis")) {
@@ -361,6 +362,8 @@ pub fn regexEscape(ip: *Interp, args: []const Value, span: Span) Error!Value {
             '\t' => "\\t",
             '\n' => "\\n",
             '\r' => "\\r",
+            0x0b => "\\v",
+            0x0c => "\\f",
             else => null,
         };
         if (named) |n| {

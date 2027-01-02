@@ -27,3 +27,5 @@ text.repeat: the count must be an int, got string
 text.chr: the code point must be an int, got string
 text.toAscii: the text must be a string, got int
 none
+[abc]
+true

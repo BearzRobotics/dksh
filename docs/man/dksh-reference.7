@@ -6858,8 +6858,9 @@ s   the text to be matched as written
 .RS 4
 .nf
 A new string with a backslash before each of \e .\& + * ?\& ( ) | [ ] { } ^ $
-# and the space; a tab and a line break are written \et, \en and \er.
-Everything else is as it was; s is not changed.
+# and the space; a tab, a line break, a vertical tab and a form feed are
+written \et, \en, \er, \ev and \ef.\& Everything else is as it was; s is not
+changed.
 .fi
 .RE
 .PP
@@ -22453,9 +22454,9 @@ A time of day cannot be added to. weeks is not a unit: write days: 7.
 .PP
 .RS 4
 .nf
-a new datetime of the same kind as t (a date stays a date), with the
-same offset, even across a daylight saving change, unless you give a
-zone; t itself is not changed
+a new datetime; t itself is not changed.\& With no zone it is of the same
+kind as t, with the same offset, even across a daylight saving change.
+With a zone it has that zone's offset (a date stays a date)
 .fi
 .RE
 .PP
@@ -22542,8 +22543,8 @@ A week starts on Monday. Every unit drops the fraction of a second. A date stays
 .RS 4
 .nf
 a new datetime at the start of that unit, of the same kind as t and with
-the same offset (even across a daylight saving change), unless you give
-a zone
+the same offset (even across a daylight saving change).\& With a zone it
+has that zone's offset (a date stays a date)
 .fi
 .RE
 .PP

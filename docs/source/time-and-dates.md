@@ -328,7 +328,7 @@ More: man dksh-language.
 A time of day cannot be added to. weeks is not a unit: write days: 7.
 
 ### Returns
-    a new datetime of the same kind as t (a date stays a date), with the same offset, even across a daylight saving change, unless you give a zone; t itself is not changed
+    a new datetime; t itself is not changed. With no zone it is of the same kind as t, with the same offset, even across a daylight saving change. With a zone it has that zone's offset (a date stays a date)
 
 ### Example
 ```dksh
@@ -377,7 +377,7 @@ With no zone the offset stays as it was, so on the day the clocks change (daylig
 A week starts on Monday. Every unit drops the fraction of a second. A date stays as it is for units of a day or smaller; a time of day has no day, week, month or year.
 
 ### Returns
-    a new datetime at the start of that unit, of the same kind as t and with the same offset (even across a daylight saving change), unless you give a zone
+    a new datetime at the start of that unit, of the same kind as t and with the same offset (even across a daylight saving change). With a zone it has that zone's offset (a date stays a date)
 
 ### Example
 ```dksh

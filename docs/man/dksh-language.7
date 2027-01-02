@@ -9300,14 +9300,14 @@ seconds from a clock that never goes back; use the difference of two readings
 T}
 T{
 .ad l
-\fBtime.add(t, {years, months, days, hours, minutes, seconds})\fR
+\fBtime.add(t, {years, months, days, hours, minutes, seconds}, zone = null)\fR
 T}	T{
 .ad l
 calendar arithmetic: Jan 31 plus a month is the last day of February
 T}
 T{
 .ad l
-\fBtime.truncate(t, unit)\fR
+\fBtime.truncate(t, unit, zone = null)\fR
 T}	T{
 .ad l
 the start of the \fBsecond\fR, \fBminute\fR, \fBhour\fR, \fBday\fR, \fBweek\fR (Monday), \fBmonth\fR or \fByear\fR
@@ -9371,10 +9371,14 @@ space, or none. A date needs the year, the month and the day. Day names (\fB%a\f
 .IP \(bu 2
 \fBtime.add\fR: \fByears\fR and \fBmonths\fR must be whole numbers. The other units are
 added to the time as it is written, and the offset stays: across a daylight\-saving
-change the offset shown is the old one (the instant is right; for the zone's own
-offset use \fBtime.at(t.unix + 3600)\fR). A time of day
+change the offset shown is the old one (the instant is right). A time of day
 without a date cannot be moved. A unit that does not exist, such as \fBweeks\fR,
 is an error.
+.IP \(bu 2
+\fBtime.add\fR and \fBtime.truncate\fR take a time zone, such as \fB"America/Chicago"\fR,
+as a third argument. The offset is then the one the zone has on the new date,
+years, months and days keep the time on the clock, and \fBtime.truncate(t, "day",
+zone)\fR is that zone's midnight.
 .IP \(bu 2
 \fBtime.format\fR shows a date without a time of day as 00:00.
 .PP

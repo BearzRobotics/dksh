@@ -809,7 +809,7 @@ A regular expression is a pattern for searching text, and in it characters such 
     s   the text to be matched as written
 
 ### Returns
-    A new string with a backslash before each of \ . + * ? ( ) | [ ] { } ^ $ # and the space; a tab and a line break are written \t, \n and \r. Everything else is as it was; s is not changed.
+    A new string with a backslash before each of \ . + * ? ( ) | [ ] { } ^ $ # and the space; a tab, a line break, a vertical tab and a form feed are written \t, \n, \r, \v and \f. Everything else is as it was; s is not changed.
 
 Use it whenever text from a person or a file goes into a pattern. The result means the same with the x flag, which skips unescaped spaces and #.
 

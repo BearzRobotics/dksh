@@ -5167,8 +5167,9 @@ A regular expression is a pattern for searching text, and in it characters such 
 ### Returns
 
     A new string with a backslash before each of \ . + * ? ( ) | [ ] { } ^ $
-    # and the space; a tab and a line break are written \t, \n and \r.
-    Everything else is as it was; s is not changed.
+    # and the space; a tab, a line break, a vertical tab and a form feed are
+    written \t, \n, \r, \v and \f. Everything else is as it was; s is not
+    changed.
 
 Use it whenever text from a person or a file goes into a pattern. The result means the same with the x flag, which skips unescaped spaces and #.
 
@@ -16663,9 +16664,9 @@ A time of day cannot be added to. weeks is not a unit: write days: 7.
 
 ### Returns
 
-    a new datetime of the same kind as t (a date stays a date), with the
-    same offset, even across a daylight saving change, unless you give a
-    zone; t itself is not changed
+    a new datetime; t itself is not changed. With no zone it is of the same
+    kind as t, with the same offset, even across a daylight saving change.
+    With a zone it has that zone's offset (a date stays a date)
 
 Example:
 
@@ -16731,8 +16732,8 @@ A week starts on Monday. Every unit drops the fraction of a second. A date stays
 ### Returns
 
     a new datetime at the start of that unit, of the same kind as t and with
-    the same offset (even across a daylight saving change), unless you give
-    a zone
+    the same offset (even across a daylight saving change). With a zone it
+    has that zone's offset (a date stays a date)
 
 Example:
 

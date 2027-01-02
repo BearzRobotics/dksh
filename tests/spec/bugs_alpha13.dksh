@@ -49,3 +49,7 @@ try { text.toAscii(1) } catch (e) { print("${e.message}\n") }
 
 var mono = $(env TERM=vt100 $dksh -c 'print("${ui.caps().colors}\n")')
 print("${mono}\n")
+
+print("[${text.fit("abcdef", 3, {ellipsis: null, fill: null})}]\n")
+var feed = "a\x0cb\x0bc"
+print("${regex("^" + text.regexEscape(feed) + "$", "x").test(feed)}\n")
